@@ -32,6 +32,12 @@
 #define PICTURE_SVGFILE                 1
 #define PICTURE_SVGINLINE               2
 #define PICTURE_CANVAS                  3
+#define COOKIES                         32
+#define COOKIEHOST                      64
+#define COOKIENAME                      64
+#define COOKIEVALUE                     1024
+#define COOKIESIZE                      2048
+#define REFRESHDELAY                    5
 
 struct image
 {
@@ -69,6 +75,15 @@ struct picturesource
 
 };
 
+struct cookie
+{
+
+    char host[COOKIEHOST];
+    char name[COOKIENAME];
+    char value[COOKIEVALUE];
+
+};
+
 struct loading
 {
 
@@ -99,6 +114,10 @@ static struct layout_picture pictures[PICTURES];
 static struct picturesource sources[PICTURES];
 static struct html_document *svgdocument;
 static struct loading loading;
+static struct cookie cookies[COOKIES];
+static unsigned int nextcookie;
+static char cookieline[COOKIESIZE];
+static char scripted[URLSIZE];
 static unsigned int heapbase;
 static unsigned int picturecount;
 static unsigned int heapused;
@@ -525,6 +544,186 @@ static unsigned int dechunk(char *data, unsigned int count)
 
 }
 
+static void hostof(char *out, unsigned int size, char *url)
+{
+
+    unsigned int scheme = findscheme(url);
+    unsigned int start = (scheme) ? scheme + 3 : 0;
+    unsigned int end = originlength(url);
+    unsigned int i;
+
+    for (i = start; i < end; i++)
+    {
+
+        if (url[i] == '@')
+            start = i + 1;
+
+    }
+
+    for (i = start; i < end && url[i] != ':'; i++);
+
+    copystring(out, size, url + start, i - start);
+
+}
+
+static unsigned int matchhost(char *domain, char *host)
+{
+
+    unsigned int domainlength = cstring_length(domain);
+    unsigned int hostlength = cstring_length(host);
+
+    if (!domainlength || domainlength > hostlength || !buffer_match(host + hostlength - domainlength, domain, domainlength))
+        return 0;
+
+    return domainlength == hostlength || host[hostlength - domainlength - 1] == '.';
+
+}
+
+static void storecookie(char *host, char *text, unsigned int length)
+{
+
+    unsigned int end = buffer_findbyte(text, length, ';');
+    unsigned int equals = buffer_findbyte(text, end, '=');
+    unsigned int remove = equals + 1 == end;
+    struct cookie *cookie = 0;
+    char domain[COOKIEHOST];
+    unsigned int i;
+
+    /* the jar goes to webc through sh, so nothing with a quote is kept */
+    if (!equals || equals >= end || equals >= COOKIENAME || end - equals - 1 >= COOKIEVALUE || buffer_findbyte(text, length, '"') < length)
+        return;
+
+    copystring(domain, COOKIEHOST, host, cstring_length(host));
+
+    for (i = end; i < length; i++)
+    {
+
+        unsigned int start;
+        unsigned int stop;
+
+        if (text[i] != ';')
+            continue;
+
+        for (start = i + 1; start < length && text[start] == ' '; start++);
+        for (stop = start; stop < length && text[stop] != ';'; stop++);
+
+        if (matchprefix(text + start, stop - start, "domain=") && stop - start > 7)
+        {
+
+            char *name = text + start + 7 + (text[start + 7] == '.');
+
+            copystring(domain, COOKIEHOST, name, text + stop - name);
+
+            if (!matchhost(domain, host))
+                return;
+
+        }
+
+        /* a cookie is removed by an age of zero or by expiring in 1970 */
+        if (matchprefix(text + start, stop - start, "max-age=0") || matchprefix(text + start, stop - start, "max-age=-"))
+            remove = 1;
+
+        if (matchprefix(text + start, stop - start, "expires="))
+        {
+
+            unsigned int j;
+
+            for (j = start; j + 4 <= stop; j++)
+            {
+
+                if (buffer_match(text + j, "1970", 4))
+                    remove = 1;
+
+            }
+
+        }
+
+    }
+
+    for (i = 0; i < COOKIES; i++)
+    {
+
+        if (cookies[i].name[0] && cstring_match(cookies[i].host, domain) && cstring_length(cookies[i].name) == equals && buffer_match(cookies[i].name, text, equals))
+            cookie = &cookies[i];
+
+    }
+
+    if (remove)
+    {
+
+        if (cookie)
+            cookie->name[0] = '\0';
+
+        return;
+
+    }
+
+    for (i = 0; !cookie && i < COOKIES; i++)
+    {
+
+        if (!cookies[i].name[0])
+            cookie = &cookies[i];
+
+    }
+
+    if (!cookie)
+    {
+
+        cookie = &cookies[nextcookie];
+        nextcookie = (nextcookie + 1) % COOKIES;
+
+    }
+
+    copystring(cookie->host, COOKIEHOST, domain, cstring_length(domain));
+    copystring(cookie->name, COOKIENAME, text, equals);
+    copystring(cookie->value, COOKIEVALUE, text + equals + 1, end - equals - 1);
+
+}
+
+static unsigned int writecookies(char *out, unsigned int size, char *url)
+{
+
+    unsigned int count = 0;
+    char host[COOKIEHOST];
+    unsigned int i;
+
+    hostof(host, COOKIEHOST, url);
+
+    for (i = 0; i < COOKIES; i++)
+    {
+
+        if (cookies[i].name[0] && matchhost(cookies[i].host, host))
+            count += cstring_write_fmt(out, size, count, (count) ? "; %s=%s" : "%s=%s", cookies[i].name, cookies[i].value);
+
+    }
+
+    out[(count < size) ? count : size - 1] = '\0';
+
+    return count;
+
+}
+
+static void savecookies(char *url, char *data, unsigned int end)
+{
+
+    char *value = findheader(data, end, "set-cookie");
+    char host[COOKIEHOST];
+
+    hostof(host, COOKIEHOST, url);
+
+    while (value)
+    {
+
+        unsigned int length = headerlength(value);
+
+        storecookie(host, value, length);
+
+        value = findheader(value + length, end - (value + length - data), "set-cookie");
+
+    }
+
+}
+
 static void seterror(char *text)
 {
 
@@ -579,14 +778,20 @@ static struct page loadhttp(char *url)
     for (redirects = 0; redirects < REDIRECTS; redirects++)
     {
 
-        unsigned int count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\"", url);
-        unsigned int end = findheaderend(source, count);
-        unsigned int status = (end > 12 && matchprefix(source, count, "http/")) ? cstring_read_value(source + 9, 3, 10) : 0;
+        unsigned int count;
+        unsigned int end;
+        unsigned int status;
         char *type;
         char *encoding;
         char *redirect;
         unsigned int kind;
         unsigned int chunked;
+
+        writecookies(cookieline, COOKIESIZE, url);
+
+        count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\"", url, cookieline);
+        end = findheaderend(source, count);
+        status = (end > 12 && matchprefix(source, count, "http/")) ? cstring_read_value(source + 9, 3, 10) : 0;
 
         if (!count)
         {
@@ -605,6 +810,8 @@ static struct page loadhttp(char *url)
             return page(0, 0);
 
         }
+
+        savecookies(url, source, end);
 
         redirect = findheader(source, end, "location");
 
@@ -1640,6 +1847,9 @@ static void runscripts(void)
 
     js_reset(js, document, scheme == CSS_SCHEME_DARK, system_unixtime("clock:0"));
     js_setview(js, viewwidth, viewheight, measurenode);
+    js_setlocation(js, current);
+    writecookies(cookieline, COOKIESIZE, current);
+    js_setcookie(js, cookieline);
 
     for (node = 1; node < count; node++)
     {
@@ -1725,12 +1935,92 @@ static unsigned int clicknode(unsigned int node)
 
 }
 
+static void takescripted(void)
+{
+
+    char *cookie = js_getcookie(js);
+    char *target = js_navigation(js);
+
+    if (cookie)
+    {
+
+        char host[COOKIEHOST];
+
+        hostof(host, COOKIEHOST, current);
+        storecookie(host, cookie, cstring_length(cookie));
+
+    }
+
+    /* the main loop opens it, so a page that keeps navigating does not nest */
+    if (target && !(resolve(scripted, URLSIZE, base, target) && issafe(scripted)))
+        scripted[0] = '\0';
+
+}
+
+static void metarefresh(void)
+{
+
+    unsigned int node;
+
+    for (node = 1; node < document->nodecount; node++)
+    {
+
+        char *equiv = (document->nodes[node].type == HTML_NODE_ELEMENT) ? html_getattribute(document, node, "http-equiv") : 0;
+        char *content = (equiv) ? html_getattribute(document, node, "content") : 0;
+        unsigned int length = (content) ? cstring_length(content) : 0;
+        unsigned int delay = 0;
+        unsigned int i;
+
+        if (!content || !matchprefix(equiv, cstring_length(equiv), "refresh"))
+            continue;
+
+        for (i = 0; cstring_isdigit(content[i]); i++)
+            delay = delay * 10 + content[i] - '0';
+
+        /* without timers a refresh is followed at once, so a slow one, often a periodic reload, is left alone */
+        if (delay > REFRESHDELAY)
+            return;
+
+        for (; i < length && !matchprefix(content + i, length - i, "url="); i++);
+
+        if (i < length)
+        {
+
+            char link[URLSIZE];
+            unsigned int start = i + 4 + (content[i + 4] == '\'' || content[i + 4] == '"');
+            unsigned int stop = length;
+
+            if (stop > start && (content[stop - 1] == '\'' || content[stop - 1] == '"'))
+                stop--;
+
+            copystring(link, URLSIZE, content + start, stop - start);
+
+            if (!(resolve(scripted, URLSIZE, base, link) && issafe(scripted)))
+                scripted[0] = '\0';
+
+        }
+
+        else
+        {
+
+            copystring(scripted, URLSIZE, current, cstring_length(current));
+
+        }
+
+        return;
+
+    }
+
+}
+
 static void navigate(char *url, unsigned int push)
 {
 
     char target[URLSIZE];
     struct page loaded;
     unsigned int start = 0;
+
+    scripted[0] = '\0';
 
     while (url[start] == ' ')
         start++;
@@ -1808,6 +2098,11 @@ static void navigate(char *url, unsigned int push)
 
     loadstyles();
     runscripts();
+    takescripted();
+
+    if (!scripted[0])
+        metarefresh();
+
     addpictures();
     showstate();
 
@@ -1884,11 +2179,25 @@ static void onmain(struct message *message)
             navigate((url[0]) ? url : "about:home", 1);
 
             /* pictures load one at a time, after the messages that are waiting */
-            while ((loading.node) ? channel_drain(0) : channel_process(0))
+            while ((loading.node || scripted[0]) ? channel_drain(0) : channel_process(0))
             {
 
-                if (loading.node)
+                if (scripted[0])
+                {
+
+                    char next[URLSIZE];
+
+                    copystring(next, URLSIZE, scripted, cstring_length(scripted));
+                    navigate(next, 0);
+
+                }
+
+                else if (loading.node)
+                {
+
                     loadnextpicture();
+
+                }
 
             }
 
@@ -1975,6 +2284,8 @@ static void onwmevent(struct message *message)
         else if (kv_match(event, "q=stop"))
         {
 
+            scripted[0] = '\0';
+
             stoploading();
 
         }
@@ -2034,7 +2345,13 @@ static void onwmevent(struct message *message)
             char url[URLSIZE];
 
             if (clicknode(layout_findnode(layout, x, y)))
+            {
+
+                takescripted();
                 render();
+
+            }
+
             else if (anchor && resolve(url, URLSIZE, base, html_getattribute(document, anchor, "href")))
                 navigate(url, 1);
 

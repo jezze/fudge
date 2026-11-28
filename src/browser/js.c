@@ -375,7 +375,9 @@
 #define VIEW_ZERO                       3
 #define NATIVE_DATEPARSE                186
 #define NATIVE_DATEUTC                  187
-/* ordinary natives stay below 240, canvas methods begin at 320, where the ranges of date methods and math functions begin */
+/* ordinary natives stay below 240, canvas methods begin at 320, where the ranges of date methods and math functions begin, location methods follow the canvas */
+#define NATIVE_NAVIGATE                 356
+#define NATIVE_RELOAD                   357
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -7983,6 +7985,30 @@ static void urlpart(struct js_engine *js, unsigned int object, char *name, char 
 
 }
 
+static void spliturl(struct js_engine *js, unsigned int object, char *text, unsigned int length)
+{
+
+    unsigned int scheme = buffer_findbyte(text, length, ':');
+    unsigned int host = (scheme + 2 < length && text[scheme + 1] == '/' && text[scheme + 2] == '/') ? scheme + 3 : scheme + 1;
+    unsigned int path;
+    unsigned int query;
+    unsigned int fragment;
+
+    for (path = host; path < length && text[path] != '/' && text[path] != '?' && text[path] != '#'; path++);
+    for (query = path; query < length && text[query] != '?' && text[query] != '#'; query++);
+    for (fragment = query; fragment < length && text[fragment] != '#'; fragment++);
+
+    urlpart(js, object, "href", text, length);
+    urlpart(js, object, "protocol", text, (scheme < length) ? scheme + 1 : 0);
+    urlpart(js, object, "host", text + host, path - host);
+    urlpart(js, object, "hostname", text + host, path - host);
+    urlpart(js, object, "origin", text, path);
+    urlpart(js, object, "pathname", (query > path) ? text + path : "/", (query > path) ? query - path : 1);
+    urlpart(js, object, "search", text + query, fragment - query);
+    urlpart(js, object, "hash", text + fragment, length - fragment);
+
+}
+
 static struct js_value newurl(struct js_engine *js, struct js_value *address, struct js_value *base)
 {
 
@@ -7990,11 +8016,6 @@ static struct js_value newurl(struct js_engine *js, struct js_value *address, st
     char *href = getstring(js, tostring(js, address));
     char *root = (base->type == JS_STRING) ? getstring(js, base->number) : "http://localhost/";
     unsigned int length = 0;
-    unsigned int scheme;
-    unsigned int host;
-    unsigned int path;
-    unsigned int query;
-    unsigned int fragment;
     unsigned int object;
 
     if (!buffer_findbyte(root, cstring_length(root), ':') || buffer_findbyte(root, cstring_length(root), ':') == cstring_length(root))
@@ -8066,21 +8087,7 @@ static struct js_value newurl(struct js_engine *js, struct js_value *address, st
     if (!object)
         return undefined();
 
-    scheme = buffer_findbyte(text, length, ':');
-    host = (scheme + 2 < length && text[scheme + 1] == '/' && text[scheme + 2] == '/') ? scheme + 3 : scheme + 1;
-
-    for (path = host; path < length && text[path] != '/' && text[path] != '?' && text[path] != '#'; path++);
-    for (query = path; query < length && text[query] != '?' && text[query] != '#'; query++);
-    for (fragment = query; fragment < length && text[fragment] != '#'; fragment++);
-
-    urlpart(js, object, "href", text, length);
-    urlpart(js, object, "protocol", text, (scheme < length) ? scheme + 1 : 0);
-    urlpart(js, object, "host", text + host, path - host);
-    urlpart(js, object, "hostname", text + host, path - host);
-    urlpart(js, object, "origin", text, path);
-    urlpart(js, object, "pathname", (query > path) ? text + path : "/", (query > path) ? query - path : 1);
-    urlpart(js, object, "search", text + query, fragment - query);
-    urlpart(js, object, "hash", text + fragment, length - fragment);
+    spliturl(js, object, text, length);
 
     return value(JS_OBJECT, object);
 
@@ -11844,6 +11851,25 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
         return call->arguments[0];
 
+    case NATIVE_NAVIGATE:
+        {
+
+            struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
+            struct js_value href = value(JS_STRING, tostring(js, first));
+
+            /* the browser opens what href says once the scripts are done */
+            if (location && location->value.type == JS_OBJECT)
+                putproperty(js, location->value.number, internstring(js, "href"), &href);
+
+            return undefined();
+
+        }
+
+    case NATIVE_RELOAD:
+        js->reload = 1;
+
+        return undefined();
+
     case NATIVE_RANDOMUUID:
         {
 
@@ -14182,7 +14208,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
         struct js_value empty = value(JS_STRING, internstring(js, ""));
 
-        /* no cookies are kept, and pages are not opened from a referrer */
+        /* the browser gives the cookies, and pages are not opened from a referrer */
         putproperty(js, js->documentobject, internstring(js, "cookie"), &empty);
         putproperty(js, js->documentobject, internstring(js, "referrer"), &empty);
 
@@ -14320,6 +14346,9 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "WeakSet", js->natives[NATIVE_NEWSET]);
     addglobal(js, "navigator", newobject(js, KIND_PLAIN, 0, 0));
     addglobal(js, "location", newobject(js, KIND_PLAIN, 0, 0));
+    addmethod(js, "location", "assign", NATIVE_NAVIGATE);
+    addmethod(js, "location", "replace", NATIVE_NAVIGATE);
+    addmethod(js, "location", "reload", NATIVE_RELOAD);
     addglobal(js, "Function", js->natives[NATIVE_FUNCTION]);
     addglobal(js, "NodeList", js->natives[NATIVE_ARRAY]);
     addglobal(js, "HTMLCollection", js->natives[NATIVE_ARRAY]);
@@ -14667,3 +14696,63 @@ void js_runtimers(struct js_engine *js)
 
 }
 
+void js_setlocation(struct js_engine *js, char *url)
+{
+
+    struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
+
+    js->reload = 0;
+    js->locationhref = 0;
+
+    if (location && location->value.type == JS_OBJECT)
+    {
+
+        spliturl(js, location->value.number, url, cstring_length(url));
+
+        js->locationhref = getproperty(js, &location->value, internstring(js, "href")).number;
+
+    }
+
+}
+
+char *js_navigation(struct js_engine *js)
+{
+
+    struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
+    struct js_value href;
+
+    if (!location)
+        return 0;
+
+    /* location = "..." puts a string where the object was */
+    if (location->value.type == JS_STRING)
+        return getstring(js, location->value.number);
+
+    if (location->value.type != JS_OBJECT)
+        return 0;
+
+    href = getproperty(js, &location->value, internstring(js, "href"));
+
+    return (href.type == JS_STRING && (href.number != js->locationhref || js->reload)) ? getstring(js, href.number) : 0;
+
+}
+
+void js_setcookie(struct js_engine *js, char *cookie)
+{
+
+    struct js_value text = value(JS_STRING, addstring(js, cookie, cstring_length(cookie)));
+
+    putproperty(js, js->documentobject, internstring(js, "cookie"), &text);
+
+    js->cookie = text.number;
+
+}
+
+char *js_getcookie(struct js_engine *js)
+{
+
+    struct js_property *text = findproperty(js, js->documentobject, internstring(js, "cookie"));
+
+    return (text && text->value.type == JS_STRING && text->value.number != js->cookie) ? getstring(js, text->value.number) : 0;
+
+}

@@ -1,7 +1,7 @@
 #define JOB_COMMANDS                    8
 #define JOB_PATHS                       16
 #define JOB_OPTIONS                     16
-#define JOB_STRINGSSIZE                 512
+#define JOB_STRINGSSIZE                 4096
 #define JOB_ERRORSIZE                   128
 #define JOB_ROUTES                      (PIPE_ROUTES - 2)
 

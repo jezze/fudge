@@ -30,6 +30,9 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
     char *path = (url->path) ? url->path : "";
     char *mark = (url->query) ? "?" : "";
     char *query = (url->query) ? url->query : "";
+    char *cookie = option_getstring("cookie");
+    char *cookiename = (cookie[0]) ? "Cookie: " : "";
+    char *cookieend = (cookie[0]) ? "\r\n" : "";
     unsigned int target = fs_spawn(1, "initrd:bin/socket");
 
     if (target)
@@ -48,7 +51,7 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
         if ((message = channel_poll(1, target, MESSAGE_TYPE_READY)))
         {
 
-            channel_send_fmt(1, target, MESSAGE_TYPE_QUERYREQUEST, "GET /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\nConnection: close\r\n\r\n", path, mark, query, url->host);
+            channel_send_fmt(1, target, MESSAGE_TYPE_QUERYREQUEST, "GET /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\n%s%s%sConnection: close\r\n\r\n", path, mark, query, url->host, cookiename, cookie, cookieend);
 
             while ((message = channel_poll(1, target, MESSAGE_TYPE_DATA)))
                 channel_forward(0, source, MESSAGE_TYPE_DATA, message);
@@ -92,6 +95,7 @@ void init(void)
 {
 
     option_add("url", "");
+    option_add("cookie", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

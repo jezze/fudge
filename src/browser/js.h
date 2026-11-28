@@ -188,6 +188,9 @@ struct js_engine
     unsigned int storage;
     unsigned int date;
     unsigned int dark;
+    unsigned int reload;
+    unsigned int locationhref;
+    unsigned int cookie;
     unsigned int steps;
     unsigned int depth;
     unsigned int generator;
@@ -215,3 +218,7 @@ void js_run(struct js_engine *js, char *source, unsigned int count);
 void js_dispatch(struct js_engine *js, unsigned int node, char *type);
 unsigned int js_click(struct js_engine *js, unsigned int node);
 void js_runtimers(struct js_engine *js);
+void js_setlocation(struct js_engine *js, char *url);
+char *js_navigation(struct js_engine *js);
+void js_setcookie(struct js_engine *js, char *cookie);
+char *js_getcookie(struct js_engine *js);
