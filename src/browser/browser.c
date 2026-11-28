@@ -1264,40 +1264,27 @@ static unsigned int loadbackground(unsigned int node)
 
 }
 
-static void loadpictures(void)
+static void addpictures(void)
 {
 
     unsigned int node;
 
     picturecount = 0;
     heapused = 0;
+    heapbase = 0;
 
     buffer_clear(layout->picture, sizeof (unsigned short) * HTML_NODES);
     buffer_clear(layout->background, sizeof (unsigned short) * HTML_NODES);
 
-    /* background images are named in the styles, so they are computed first */
-    css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
-
     for (node = 1; node < document->nodecount; node++)
     {
 
-        char *src = (document->nodes[node].tag == HTML_TAG_IMG) ? html_getattribute(document, node, "src") : 0;
-        char url[URLSIZE];
-
-        if (src && buffer_match(src, "data:", 5))
-            layout->picture[node] = loadpicture(src);
-        else if (src && resolve(url, URLSIZE, base, src) && issafe(url))
-            layout->picture[node] = loadpicture(url);
-        else if (document->nodes[node].tag == HTML_TAG_SVG)
+        if (document->nodes[node].tag == HTML_TAG_SVG)
             layout->picture[node] = addinlinesvg(node);
         else if (document->nodes[node].tag == HTML_TAG_CANVAS)
             layout->picture[node] = addcanvas(node);
 
-        layout->background[node] = (document->nodes[node].type == HTML_NODE_ELEMENT) ? loadbackground(node) : 0;
-
     }
-
-    heapbase = heapused;
 
 }
 
@@ -1482,6 +1469,56 @@ static void render(void)
     channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= frame extent \"%u\"\n", &extent);
     rasterize();
     paintpage();
+
+}
+
+static void loadpictures(void)
+{
+
+    unsigned int shown = picturecount;
+    unsigned int pending = 0;
+    unsigned int node;
+
+    /* background images are named in the styles, so they are computed first */
+    css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
+
+    for (node = 1; node < document->nodecount; node++)
+    {
+
+        char *src = (document->nodes[node].tag == HTML_TAG_IMG) ? html_getattribute(document, node, "src") : 0;
+        char url[URLSIZE];
+
+        /* a picture is decoded below heapbase, a render draws the svgs above it */
+        heapused = heapbase;
+
+        if (src && buffer_match(src, "data:", 5))
+            layout->picture[node] = loadpicture(src);
+        else if (src && resolve(url, URLSIZE, base, src) && issafe(url))
+            layout->picture[node] = loadpicture(url);
+
+        if (document->nodes[node].type == HTML_NODE_ELEMENT)
+            layout->background[node] = loadbackground(node);
+
+        heapbase = heapused;
+
+        if ((src && layout->picture[node]) || layout->background[node])
+            pending = 1;
+
+        /* a picture used again is shown with the next new one */
+        if (pending && picturecount > shown)
+        {
+
+            render();
+
+            shown = picturecount;
+            pending = 0;
+
+        }
+
+    }
+
+    if (pending)
+        render();
 
 }
 
@@ -1740,13 +1777,14 @@ static void navigate(char *url, unsigned int push)
 
     loadstyles();
     runscripts();
-    loadpictures();
+    addpictures();
     showstate();
 
     scrolly = 0;
 
     channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= frame scroll \"0\"\n");
     render();
+    loadpictures();
 
 }
 
