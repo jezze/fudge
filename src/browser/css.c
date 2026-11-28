@@ -8473,7 +8473,21 @@ char *css_backgroundbase(struct css_sheet *sheet, struct css_style *style)
 
 }
 
-void css_parse(struct css_sheet *sheet, char *text, unsigned int count, unsigned int origin)
+unsigned int css_matchmedia(char *media)
+{
+
+    struct parser parser;
+
+    parser.scheme = CSS_SCHEME_ANY;
+    parser.minwidth = 0;
+    parser.maxwidth = NOLIMIT;
+
+    /* no width makes it match, so it is never needed */
+    return !media || evaluatemedia(&parser, media, 0, cstring_length(media));
+
+}
+
+void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int count, unsigned int origin)
 {
 
     struct parser parser;
@@ -8486,7 +8500,9 @@ void css_parse(struct css_sheet *sheet, char *text, unsigned int count, unsigned
     parser.minwidth = 0;
     parser.maxwidth = NOLIMIT;
 
-    parseblock(&parser, 0, count);
+    /* a media attribute is a media query list, as after @media */
+    if (!media || evaluatemedia(&parser, media, 0, cstring_length(media)))
+        parseblock(&parser, 0, count);
 
 }
 
@@ -8504,7 +8520,7 @@ void css_reset(struct css_sheet *sheet)
     sheet->pool[0] = '\0';
     sheet->full = 0;
 
-    css_parse(sheet, agent, cstring_length(agent), CSS_ORIGIN_AGENT);
+    css_parse(sheet, 0, agent, cstring_length(agent), CSS_ORIGIN_AGENT);
 
 }
 

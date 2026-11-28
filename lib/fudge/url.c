@@ -185,6 +185,8 @@ unsigned int url_parse(struct url *url, void *buffer, unsigned int buffersize, c
             case '\0':
             case '/':
             case ':':
+            case '?':
+            case '#':
                 state = URL_HOST;
                 i--;
 
@@ -247,6 +249,20 @@ unsigned int url_parse(struct url *url, void *buffer, unsigned int buffersize, c
 
                 break;
 
+            case '?':
+                url->host = createstring(&pos, start, end, 0);
+                state = URL_QUERY;
+                start = next;
+
+                break;
+
+            case '#':
+                url->host = createstring(&pos, start, end, 0);
+                state = URL_FRAGMENT;
+                start = next;
+
+                break;
+
             default:
                 break;
 
@@ -268,6 +284,20 @@ unsigned int url_parse(struct url *url, void *buffer, unsigned int buffersize, c
             case '/':
                 url->port = createstring(&pos, start, end, 0);
                 state = URL_PATH;
+                start = next;
+
+                break;
+
+            case '?':
+                url->port = createstring(&pos, start, end, 0);
+                state = URL_QUERY;
+                start = next;
+
+                break;
+
+            case '#':
+                url->port = createstring(&pos, start, end, 0);
+                state = URL_FRAGMENT;
                 start = next;
 
                 break;

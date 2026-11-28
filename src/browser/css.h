@@ -414,5 +414,6 @@ void css_setbase(struct css_sheet *sheet, char *url);
 char *css_backgroundurl(struct css_sheet *sheet, struct css_style *style);
 char *css_backgroundbase(struct css_sheet *sheet, struct css_style *style);
 char *css_findcustom(struct css_sheet *sheet, struct html_document *document, unsigned int node, char *name, unsigned int length);
-void css_parse(struct css_sheet *sheet, char *text, unsigned int count, unsigned int origin);
+unsigned int css_matchmedia(char *media);
+void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int count, unsigned int origin);
 void css_compute(struct css_sheet *sheet, struct html_document *document, struct css_style *styles, unsigned int width, unsigned int height, unsigned int scheme);

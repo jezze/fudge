@@ -27,6 +27,9 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
     char *mode = (secure) ? "tls" : "tcp";
     char *port = (url->port) ? url->port : ((secure) ? "443" : "80");
 
+    char *path = (url->path) ? url->path : "";
+    char *mark = (url->query) ? "?" : "";
+    char *query = (url->query) ? url->query : "";
     unsigned int target = fs_spawn(1, "initrd:bin/socket");
 
     if (target)
@@ -45,7 +48,7 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
         if ((message = channel_poll(1, target, MESSAGE_TYPE_READY)))
         {
 
-            channel_send_fmt(1, target, MESSAGE_TYPE_QUERYREQUEST, "GET /%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\nConnection: close\r\n\r\n", (url->path) ? url->path : "", url->host);
+            channel_send_fmt(1, target, MESSAGE_TYPE_QUERYREQUEST, "GET /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\nConnection: close\r\n\r\n", path, mark, query, url->host);
 
             while ((message = channel_poll(1, target, MESSAGE_TYPE_DATA)))
                 channel_forward(0, source, MESSAGE_TYPE_DATA, message);

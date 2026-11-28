@@ -774,10 +774,6 @@ static void loadstyles(void)
     {
 
         struct html_node *element = &document->nodes[node];
-        char *media = (element->type == HTML_NODE_ELEMENT) ? html_getattribute(document, node, "media") : 0;
-
-        if (media && !(matchprefix(media, cstring_length(media), "all") || matchprefix(media, cstring_length(media), "screen")))
-            continue;
 
         if (element->tag == HTML_TAG_STYLE && element->first)
         {
@@ -785,7 +781,7 @@ static void loadstyles(void)
             struct html_node *text = &document->nodes[element->first];
 
             css_setbase(sheet, 0);
-            css_parse(sheet, html_getstring(document, text->text), text->length, CSS_ORIGIN_AUTHOR);
+            css_parse(sheet, html_getattribute(document, node, "media"), html_getstring(document, text->text), text->length, CSS_ORIGIN_AUTHOR);
 
         }
 
@@ -794,9 +790,10 @@ static void loadstyles(void)
 
             char *rel = html_getattribute(document, node, "rel");
             char *href = html_getattribute(document, node, "href");
+            char *media = html_getattribute(document, node, "media");
             char url[URLSIZE];
 
-            if (rel && href && cstring_match_substring(rel, "stylesheet") && !cstring_match_substring(rel, "alternate") && resolve(url, URLSIZE, base, href) && issafe(url))
+            if (rel && href && cstring_match_substring(rel, "stylesheet") && !cstring_match_substring(rel, "alternate") && css_matchmedia(media) && resolve(url, URLSIZE, base, href) && issafe(url))
             {
 
                 struct page sheetpage = load(url);
@@ -806,7 +803,7 @@ static void loadstyles(void)
                 {
 
                     css_setbase(sheet, url);
-                    css_parse(sheet, source, sheetpage.count, CSS_ORIGIN_AUTHOR);
+                    css_parse(sheet, media, source, sheetpage.count, CSS_ORIGIN_AUTHOR);
                     css_setbase(sheet, 0);
 
                 }
