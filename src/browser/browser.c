@@ -69,6 +69,15 @@ struct picturesource
 
 };
 
+struct loading
+{
+
+    unsigned int node;
+    unsigned int shown;
+    unsigned int pending;
+
+};
+
 struct page
 {
 
@@ -89,6 +98,7 @@ static struct image tables;
 static struct layout_picture pictures[PICTURES];
 static struct picturesource sources[PICTURES];
 static struct html_document *svgdocument;
+static struct loading loading;
 static unsigned int heapbase;
 static unsigned int picturecount;
 static unsigned int heapused;
@@ -1286,6 +1296,13 @@ static void addpictures(void)
 
     }
 
+    /* background images are named in the styles, so they are computed first */
+    css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
+
+    loading.node = 1;
+    loading.shown = picturecount;
+    loading.pending = 0;
+
 }
 
 static unsigned int placesvg(struct layout_picture *picture, unsigned int node, unsigned int needed)
@@ -1472,21 +1489,19 @@ static void render(void)
 
 }
 
-static void loadpictures(void)
+static void loadnextpicture(void)
 {
 
-    unsigned int shown = picturecount;
-    unsigned int pending = 0;
-    unsigned int node;
-
-    /* background images are named in the styles, so they are computed first */
-    css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
-
-    for (node = 1; node < document->nodecount; node++)
+    while (loading.node && loading.node < document->nodecount)
     {
 
+        unsigned int node = loading.node++;
+        unsigned int element = document->nodes[node].type == HTML_NODE_ELEMENT;
         char *src = (document->nodes[node].tag == HTML_TAG_IMG) ? html_getattribute(document, node, "src") : 0;
         char url[URLSIZE];
+
+        if (!src && !(element && css_backgroundurl(sheet, &styles[node])))
+            continue;
 
         /* a picture is decoded below heapbase, a render draws the svgs above it */
         heapused = heapbase;
@@ -1496,29 +1511,31 @@ static void loadpictures(void)
         else if (src && resolve(url, URLSIZE, base, src) && issafe(url))
             layout->picture[node] = loadpicture(url);
 
-        if (document->nodes[node].type == HTML_NODE_ELEMENT)
+        if (element)
             layout->background[node] = loadbackground(node);
 
         heapbase = heapused;
 
         if ((src && layout->picture[node]) || layout->background[node])
-            pending = 1;
+            loading.pending = 1;
 
-        /* a picture used again is shown with the next new one */
-        if (pending && picturecount > shown)
-        {
-
-            render();
-
-            shown = picturecount;
-            pending = 0;
-
-        }
+        break;
 
     }
 
-    if (pending)
+    if (loading.node >= document->nodecount)
+        loading.node = 0;
+
+    /* a picture used again is shown with the next new one */
+    if (loading.pending && (picturecount > loading.shown || !loading.node))
+    {
+
         render();
+
+        loading.shown = picturecount;
+        loading.pending = 0;
+
+    }
 
 }
 
@@ -1784,7 +1801,6 @@ static void navigate(char *url, unsigned int push)
 
     channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= frame scroll \"0\"\n");
     render();
-    loadpictures();
 
 }
 
@@ -1852,7 +1868,16 @@ static void onmain(struct message *message)
 
             showscheme();
             navigate((url[0]) ? url : "about:home", 1);
-            channel_hold(0);
+
+            /* pictures load one at a time, after the messages that are waiting */
+            while ((loading.node) ? channel_drain(0) : channel_process(0))
+            {
+
+                if (loading.node)
+                    loadnextpicture();
+
+            }
+
             channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
             fs_munmap(1, tables.target, tables.id);
 
