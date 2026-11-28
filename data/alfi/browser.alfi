@@ -4,6 +4,7 @@
 + button id "back" in "top" label "<" mode "disabled" onclick "q=back"
 + button id "forward" in "top" label ">" mode "disabled" onclick "q=forward"
 + button id "reload" in "top" label "Reload" onclick "q=reload"
++ button id "stop" in "top" label "Stop" mode "disabled" onclick "q=stop"
 + box id "addressbox" in "top" mode "edit" padding "3" span "1" onchange "q=address&url=" onenter "q=go&url="
 + text id "address" in "addressbox"
 + button in "top" label "Go" onclick "q=go"

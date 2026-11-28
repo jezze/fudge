@@ -1489,6 +1489,20 @@ static void render(void)
 
 }
 
+static void stoploading(void)
+{
+
+    loading.node = 0;
+
+    if (loading.pending)
+        render();
+
+    loading.pending = 0;
+
+    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= stop mode \"disabled\"\n");
+
+}
+
 static void loadnextpicture(void)
 {
 
@@ -1524,11 +1538,11 @@ static void loadnextpicture(void)
     }
 
     if (loading.node >= document->nodecount)
-        loading.node = 0;
-
-    /* a picture used again is shown with the next new one */
-    if (loading.pending && (picturecount > loading.shown || !loading.node))
+        stoploading();
+    else if (loading.pending && picturecount > loading.shown)
     {
+
+        /* a picture used again is shown with the next new one */
 
         render();
 
@@ -1740,7 +1754,7 @@ static void navigate(char *url, unsigned int push)
         pushhistory(target);
 
     copystring(current, URLSIZE, target, cstring_length(target));
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Loading - Browser\"\n");
+    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Loading - Browser\"\n= stop mode \"normal\"\n");
 
     copystring(fetched, URLSIZE, target, cstring_length(target));
 
@@ -1955,6 +1969,13 @@ static void onwmevent(struct message *message)
         {
 
             navigate(current, 0);
+
+        }
+
+        else if (kv_match(event, "q=stop"))
+        {
+
+            stoploading();
 
         }
 
