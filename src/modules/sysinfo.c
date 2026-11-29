@@ -472,7 +472,7 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
         spinlock_acquire(&spinlock);
 
         statresponse->count = stat(request->id, statresponse + 1);
-        status = kernel_placereply(source, server.inode, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + statresponse->count, response);
+        status = kernel_place(server.inode, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + statresponse->count, response);
 
         spinlock_release(&spinlock);
 
@@ -495,7 +495,7 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
         response.id = walk(request->parent ? request->parent : ROOT, request->length, (char *)(request + 1));
 
-        return kernel_placereply(source, server.inode, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(server.inode, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 

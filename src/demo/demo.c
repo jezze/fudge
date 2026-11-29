@@ -10,6 +10,8 @@
 
 unsigned int *framebuffer;
 unsigned int wmax, hmax, wmid, hmid;
+static void onvideoinfo(struct message *message);
+
 static struct keys keys;
 static unsigned int framecount;
 
@@ -89,7 +91,7 @@ static void onkeypress(struct message *message)
     struct message_keypress *keypress = message_validate(MESSAGE_TYPE_KEYPRESS, message->data, message->length);
 
     if (keypress && keys_getcode(&keys, keypress->scancode) == KEYS_KEY_ESCAPE)
-        channel_close(0);
+        channel_close();
 
 }
 
@@ -101,8 +103,7 @@ static void ungrab(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMUNGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMUNGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -119,8 +120,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -128,19 +128,30 @@ static void onmain(struct message *message)
     {
 
         struct message_videoconf videoconf;
+        struct message_videoinfo videoinfo;
+        struct message reply;
 
         videoconf.width = option_getdecimal("width");
         videoconf.height = option_getdecimal("height");
         videoconf.bpp = option_getdecimal("bpp");
 
-        channel_send(0, video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-        channel_send(1, video, MESSAGE_TYPE_INFO, 0, 0);
-        channel_wait(1, video, MESSAGE_TYPE_VIDEOINFO, 0, 0);
-        channel_send(0, keyboard, MESSAGE_TYPE_LINK, 0, 0);
-        channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
-        channel_hold(0);
-        channel_send(0, keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
-        channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
+        if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+        {
+
+            message_init(&reply, MESSAGE_TYPE_VIDEOINFO, video, sizeof (struct message_videoinfo), &videoinfo);
+
+            reply.page = 0;
+
+            onvideoinfo(&reply);
+
+        }
+
+        channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+        channel_hold();
+        channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

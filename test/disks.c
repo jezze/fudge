@@ -26,7 +26,7 @@ static unsigned int matches(unsigned int target, unsigned int id, unsigned int s
     unsigned int offset = 0;
     unsigned int count;
 
-    while ((count = fs_read(1, target, id, buffer.bytes, PAGE_SIZE, offset)))
+    while ((count = fs_read(target, id, buffer.bytes, PAGE_SIZE, offset)))
     {
 
         unsigned int i;
@@ -52,8 +52,8 @@ static unsigned int writeback(char *path)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int parent = (target) ? fs_walk(1, target, 0, "tfat:") : 0;
-    unsigned int id = (parent) ? fs_create(1, target, parent, "written.txt", 11) : 0;
+    unsigned int parent = (target) ? fs_walk(target, 0, "tfat:") : 0;
+    unsigned int id = (parent) ? fs_create(target, parent, "written.txt", 11) : 0;
     unsigned int offset;
 
     if (!id)
@@ -68,7 +68,7 @@ static unsigned int writeback(char *path)
         for (i = 0; i < count; i++)
             buffer.bytes[i] = 'a' + (offset + i) % 26;
 
-        if (fs_write_all(1, target, id, buffer.bytes, count, offset) != count)
+        if (fs_write_all(target, id, buffer.bytes, count, offset) != count)
             return 0;
 
     }
@@ -81,7 +81,7 @@ static unsigned int check(char *path)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
 
     return id && matches(target, id, SIZE);
 
@@ -104,7 +104,7 @@ static void onmain(struct message *message)
     if (!found)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "skipped: no disk\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "skipped: no disk\n");
 
         return;
 
@@ -114,12 +114,12 @@ static void onmain(struct message *message)
     {
 
         if (!check(paths[i]))
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%s did not read back\n", paths[i]);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s did not read back\n", paths[i]);
 
     }
 
     if (!writeback("tfat:written.txt"))
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "tfat:written.txt did not read back\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "tfat:written.txt did not read back\n");
 
 }
 

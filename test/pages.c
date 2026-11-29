@@ -56,10 +56,10 @@ static void onmain(struct message *message)
     count = allocall();
 
     if (count != PAGE_TASKLIMIT)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "a task got %u pages before its limit\n", &count);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "a task got %u pages before its limit\n", &count);
 
     if (call_pagealloc(0))
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "a task at its limit got a page\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "a task at its limit got a page\n");
 
     for (i = 0; i < count; i++)
     {
@@ -77,22 +77,22 @@ static void onmain(struct message *message)
         struct block *block = (struct block *)((unsigned long)PAGE_VBASE + (unsigned long)(held[i] - 1) * PAGE_SIZE);
 
         if (block->bytes[0] != (unsigned char)i || block->bytes[PAGE_SIZE - 1] != (unsigned char)i)
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "page %u does not keep its bytes\n", &held[i]);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "page %u does not keep its bytes\n", &held[i]);
 
     }
 
     if (count && call_place(0, message->source, MESSAGE_TYPE_DATA, PAGE_SIZE + 1, 0, held[0]) == MESSAGE_OK)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "a count larger than a page was given\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "a count larger than a page was given\n");
 
     freeall(count);
 
     if (count && call_pagefree(held[0]) == MESSAGE_OK)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "a page was freed twice\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "a page was freed twice\n");
 
     count = allocall();
 
     if (count != PAGE_TASKLIMIT)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "a task got %u pages after freeing\n", &count);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "a task got %u pages after freeing\n", &count);
 
     freeall(count);
 
@@ -101,7 +101,7 @@ static void onmain(struct message *message)
     if (free != before)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%u pages free at the end, %u at the start\n", &free, &before);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u pages free at the end, %u at the start\n", &free, &before);
         system_run(message->source, "mq -query .held -format \"held page {page} owner {owner} origin {origin} queued {queued} count {count} source {source}\" sysinfo:pages.mq");
 
     }

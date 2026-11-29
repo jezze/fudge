@@ -38,7 +38,7 @@ static unsigned int oninfo(struct video_interface *interface, unsigned int sourc
         videoinfo.bpp = interface->bpp;
         videoinfo.connected = interface->connected;
 
-        return kernel_placereply(source, interface->resource.inode, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo);
+        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo);
 
     }
 
@@ -104,7 +104,7 @@ static unsigned int onvideomoderequest(struct video_interface *interface, unsign
 
     addmode(&videomodes, interface->width, interface->height, interface->bpp);
 
-    return kernel_placereply(source, interface->resource.inode, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes);
+    return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes);
 
 }
 

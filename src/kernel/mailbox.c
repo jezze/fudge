@@ -51,26 +51,7 @@ static unsigned int pick(struct mailbox *mailbox, struct message_box *boxes, uns
 static unsigned int unpromised(struct mailbox *mailbox)
 {
 
-    return mailbox->free.count - mailbox->reply - mailbox->reserved;
-
-}
-
-/* slots a placement leaves free: task mail leaves the reply slot; notifies also leave one to task mail, so a slot freed in a flooded mailbox goes to a task retrying a send, not to the next event */
-static unsigned int getkeep(unsigned int mode)
-{
-
-    switch (mode)
-    {
-
-    case MAILBOX_NOTIFY:
-        return MAILBOX_REPLYSLOTS + MAILBOX_MAILSLOTS;
-
-    case MAILBOX_MAIL:
-        return MAILBOX_REPLYSLOTS;
-
-    }
-
-    return 0;
+    return mailbox->free.count - ((mailbox->pending) ? 1 : 0);
 
 }
 
@@ -92,13 +73,12 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
 
         spinlock_acquire(&mailbox->spinlock);
 
-        if (mode == MAILBOX_REPLY)
-            mailbox->reply = 0;
+        /* the first message from the target of the request is its answer, and takes the slot held for it */
+        if (mailbox->pending == source)
+            mailbox->pending = 0;
 
-        if (mode == MAILBOX_KEPT && mailbox->reserved)
-            mailbox->reserved--;
-
-        if (unpromised(mailbox) > getkeep(mode))
+        /* a notify leaves a slot to task mail, so a slot freed in a flooded mailbox goes to a task retrying a send, not to the next event */
+        if (unpromised(mailbox) > ((mode == MAILBOX_NOTIFY) ? MAILBOX_MAILSLOTS : 0))
         {
 
             struct list_item *item = mailbox->free.head;
@@ -120,24 +100,6 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
     }
 
     return status;
-
-}
-
-static void checkselflock(struct mailbox *mailbox)
-{
-
-    struct task *task = pool_gettask(mailbox->itask);
-
-    if (task && !unpromised(mailbox) && !mailbox->reserved && !mailbox->queued.head)
-        debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "task %u sleeps on its own full mailbox", &mailbox->itask);
-
-}
-
-void mailbox_sleep(struct mailbox *mailbox)
-{
-
-    checkselflock(mailbox);
-    kernel_signal(mailbox->itask, TASK_SIGNAL_BLOCK);
 
 }
 
@@ -170,7 +132,7 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *boxes, un
     }
 
     if (flags & MESSAGE_FLAG_BLOCK)
-        mailbox_sleep(mailbox);
+        kernel_signal(mailbox->itask, TASK_SIGNAL_BLOCK);
 
     return MESSAGE_RETRY;
 
@@ -185,21 +147,17 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
 }
 
-/* the one reply slot of a call into the kernel is promised before the call is run */
-unsigned int mailbox_reservereply(struct mailbox *mailbox)
+unsigned int mailbox_reserve(struct mailbox *mailbox, unsigned int target)
 {
 
     unsigned int status;
 
-    if (!mailbox->itask)
-        return MESSAGE_FAILED;
-
     spinlock_acquire(&mailbox->spinlock);
 
-    if (!mailbox->reply && unpromised(mailbox))
-        mailbox->reply = 1;
+    status = (mailbox->pending || mailbox->free.count) ? MESSAGE_OK : MESSAGE_RETRY;
 
-    status = (mailbox->reply) ? MESSAGE_OK : MESSAGE_RETRY;
+    if (status == MESSAGE_OK)
+        mailbox->pending = target;
 
     spinlock_release(&mailbox->spinlock);
 
@@ -207,50 +165,34 @@ unsigned int mailbox_reservereply(struct mailbox *mailbox)
 
 }
 
-void mailbox_unreservereply(struct mailbox *mailbox)
+void mailbox_release(struct mailbox *mailbox, unsigned int target)
 {
 
     spinlock_acquire(&mailbox->spinlock);
 
-    mailbox->reply = 0;
+    if (mailbox->pending == target)
+        mailbox->pending = 0;
 
     spinlock_release(&mailbox->spinlock);
 
 }
 
-/* a service that answers later keeps the promised slot past the call */
-unsigned int mailbox_keepreply(struct mailbox *mailbox)
+void mailbox_fail(struct mailbox *mailbox, unsigned int target)
 {
 
-    unsigned int status;
+    struct message_status message;
+    unsigned int pending;
 
     spinlock_acquire(&mailbox->spinlock);
 
-    status = (mailbox->reply) ? MESSAGE_OK : MESSAGE_FAILED;
-
-    if (mailbox->reply)
-    {
-
-        mailbox->reply = 0;
-        mailbox->reserved++;
-
-    }
+    pending = mailbox->pending == target;
 
     spinlock_release(&mailbox->spinlock);
 
-    return status;
+    message.code = MESSAGE_STATUS_ABORTED;
 
-}
-
-void mailbox_unreserve(struct mailbox *mailbox)
-{
-
-    spinlock_acquire(&mailbox->spinlock);
-
-    if (mailbox->reserved)
-        mailbox->reserved--;
-
-    spinlock_release(&mailbox->spinlock);
+    if (pending)
+        mailbox_place(mailbox, MAILBOX_MAIL, target, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
 
 }
 
@@ -261,8 +203,7 @@ void mailbox_reset(struct mailbox *mailbox)
 
     mailbox->itask = 0;
     mailbox->ichannel = 0;
-    mailbox->reply = 0;
-    mailbox->reserved = 0;
+    mailbox->pending = 0;
 
     list_init(&mailbox->free);
     list_init(&mailbox->queued);

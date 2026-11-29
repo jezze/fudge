@@ -277,7 +277,7 @@ static unsigned int grow(unsigned int size)
 
     size = (size + HEAPGROW - 1) & ~(HEAPGROW - 1);
 
-    if (size > HEAPSIZE || fs_write(1, memtarget, memid, &zero, 1, size - 1) != 1)
+    if (size > HEAPSIZE || fs_write(memtarget, memid, &zero, 1, size - 1) != 1)
         return 0;
 
 
@@ -501,9 +501,9 @@ static struct directory *getdirectory(char *path, unsigned int length)
 
     directory->path[length] = '\0';
     directory->target = fs_auth(directory->path);
-    id = (directory->target) ? fs_walk(1, directory->target, 0, directory->path) : 0;
+    id = (directory->target) ? fs_walk(directory->target, 0, directory->path) : 0;
 
-    while (id && (count = fs_read(1, directory->target, id, data, MESSAGE_SIZE, offset)))
+    while (id && (count = fs_read(directory->target, id, data, MESSAGE_SIZE, offset)))
     {
 
         struct record *records = realloc(directory->records, (directory->count + count / sizeof (struct record)) * sizeof (struct record));
@@ -565,7 +565,7 @@ static unsigned int lookup(const char *path, unsigned int *target, struct record
             record[0] = current[0];
 
             /* some services (ext2srv) list files without their size */
-            if (record->type == RECORD_TYPE_NORMAL && !record->size && !fs_stat(1, target[0], current->id, record))
+            if (record->type == RECORD_TYPE_NORMAL && !record->size && !fs_stat(target[0], current->id, record))
                 return 0;
 
             return current->id;
@@ -631,7 +631,7 @@ FILE *fopen(const char *path, const char *mode)
         if (!file->data)
             return 0;
 
-        file->size = fs_read_full(1, target, id, file->data, record.size, 0);
+        file->size = fs_read_full(target, id, file->data, record.size, 0);
 
         file->offset = 0;
         file->used = 1;
@@ -750,7 +750,7 @@ unsigned int port_init(char *path)
     cstring_write_zero(root, PATHSIZE, cstring_write(root, PATHSIZE, path, 0));
 
     memtarget = fs_auth("mem:");
-    memparent = (memtarget) ? fs_walk(1, memtarget, 0, "mem:") : 0;
+    memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
 
     for (i = 0; i < 64 && memparent && !memid; i++)
     {
@@ -759,12 +759,12 @@ unsigned int port_init(char *path)
 
         cstring_write_fmt(name, 32, 0, "pop%u\\0", &i);
 
-        memid = fs_create(1, memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, name, cstring_length(name));
 
     }
 
     if (memid)
-        heap = fs_mmap(1, memtarget, memid, HEAPSIZE);
+        heap = fs_mmap(memtarget, memid, HEAPSIZE);
 
     return heap != 0;
 
@@ -774,10 +774,10 @@ void port_destroy(void)
 {
 
     if (heap)
-        fs_munmap(1, memtarget, memid);
+        fs_munmap(memtarget, memid);
 
     if (memid)
-        fs_remove(1, memtarget, fs_walk(1, memtarget, 0, "mem:"), memid);
+        fs_remove(memtarget, fs_walk(memtarget, 0, "mem:"), memid);
 
 }
 

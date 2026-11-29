@@ -19,7 +19,7 @@ static void setoption(unsigned int target, char *key, unsigned int value)
     char text[16];
 
     cstring_write_fmt(text, 16, 0, "%u\\0", &value);
-    channel_sendoption(1, target, key, text);
+    channel_sendoption(target, key, text);
 
 }
 
@@ -42,10 +42,10 @@ static void start(unsigned int target, unsigned int prev, unsigned int next)
 
     }
 
-    channel_send(1, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
     if (!prev)
-        channel_send(1, target, MESSAGE_TYPE_TERM, 0, 0);
+        channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
 }
 
@@ -60,9 +60,9 @@ static void onmain(struct message *message)
     unsigned int i;
 
     /* spawning waits on channel 1 and drops other mail there, so all are spawned before any starts */
-    targets[0] = fs_spawn(1, "initrd:test/source");
-    targets[1] = fs_spawn(1, "initrd:test/stage");
-    targets[2] = fs_spawn(1, "initrd:test/sink");
+    targets[0] = fs_spawn("initrd:test/source");
+    targets[1] = fs_spawn("initrd:test/stage");
+    targets[2] = fs_spawn("initrd:test/sink");
 
     for (i = 0; i < STAGES; i++)
     {
@@ -70,7 +70,7 @@ static void onmain(struct message *message)
         if (!targets[i])
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%s spawn failed\n", names[i]);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s spawn failed\n", names[i]);
 
             return;
 
@@ -81,13 +81,13 @@ static void onmain(struct message *message)
     setoption(targets[0], "target", targets[1]);
     setoption(targets[0], "bytes", bytes);
     setoption(targets[1], "target", targets[2]);
-    channel_sendoption(1, targets[1], "mode", "double");
-    channel_sendoption(1, targets[2], "mode", "double");
+    channel_sendoption(targets[1], "mode", "double");
+    channel_sendoption(targets[2], "mode", "double");
     setoption(targets[2], "bytes", bytes);
     setoption(targets[2], "delay", delay);
     start(targets[0], 0, targets[1]);
 
-    while (done < STAGES && (current = channel_pick(1)))
+    while (done < STAGES && (current = channel_pick()))
     {
 
         struct message_status *status;
@@ -101,7 +101,7 @@ static void onmain(struct message *message)
         {
 
         case MESSAGE_TYPE_ERROR:
-            channel_send(0, message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
+            channel_send(message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
 
             break;
 
@@ -120,7 +120,7 @@ static void onmain(struct message *message)
             status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
 
             if (!status || status->code != MESSAGE_STATUS_OK)
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%s did not exit cleanly\n", names[i]);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s did not exit cleanly\n", names[i]);
 
             done++;
 

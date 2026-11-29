@@ -31,7 +31,7 @@ static void sendcursor(unsigned int position)
 
     message.wmcursor.position = position;
 
-    channel_send(0, wm, MESSAGE_TYPE_WMCURSOR, sizeof (message), &message);
+    channel_send(wm, MESSAGE_TYPE_WMCURSOR, sizeof (message), &message);
 
 }
 
@@ -54,7 +54,7 @@ static void sendchunk(char *data, unsigned int count)
 
     offset += buffer_write(buffer, MESSAGE_SIZE, "\"\n", 2, offset);
 
-    channel_send(0, wm, MESSAGE_TYPE_DATA, offset, buffer);
+    channel_send(wm, MESSAGE_TYPE_DATA, offset, buffer);
 
     chunks++;
 
@@ -70,14 +70,14 @@ static void setwrap(void)
     for (i = 0; i < chunks; i++)
         offset += cstring_write_fmt(buffer, MESSAGE_SIZE, offset, "= chunk%u wrap \"%s\"\n", &i, wraps[wrap]);
 
-    channel_send(0, wm, MESSAGE_TYPE_DATA, offset, buffer);
+    channel_send(wm, MESSAGE_TYPE_DATA, offset, buffer);
 
 }
 
 static void setbuttons(void)
 {
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= save mode \"%s\"\n= saveas mode \"%s\"\n", (loaded && exists) ? "normal" : "disabled", (loaded) ? "normal" : "disabled");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= save mode \"%s\"\n= saveas mode \"%s\"\n", (loaded && exists) ? "normal" : "disabled", (loaded) ? "normal" : "disabled");
 
 }
 
@@ -85,9 +85,9 @@ static void settitle(void)
 {
 
     if (path[0])
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Text Editor (%s)\"\n", path + fs_dirlength(path));
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Text Editor (%s)\"\n", path + fs_dirlength(path));
     else
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Text Editor\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Text Editor\"\n");
 
 }
 
@@ -102,7 +102,7 @@ static void clearfile(void)
         offset += cstring_write_fmt(buffer, MESSAGE_SIZE, offset, "- chunk%u\n", &i);
 
     if (offset)
-        channel_send(0, wm, MESSAGE_TYPE_DATA, offset, buffer);
+        channel_send(wm, MESSAGE_TYPE_DATA, offset, buffer);
 
     chunks = 0;
     loaded = 0;
@@ -122,7 +122,7 @@ static void showfile(void)
     {
 
         unsigned int target = fs_auth(path);
-        unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+        unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
 
         if (id)
         {
@@ -131,7 +131,7 @@ static void showfile(void)
             unsigned int offset = 0;
             unsigned int count;
 
-            while (offset < MAXSIZE && (count = fs_read(1, target, id, data, CHUNKSIZE, offset)))
+            while (offset < MAXSIZE && (count = fs_read(target, id, data, CHUNKSIZE, offset)))
             {
 
                 sendchunk(data, count);
@@ -143,7 +143,7 @@ static void showfile(void)
             if (offset >= MAXSIZE)
             {
 
-                channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 16 KB are shown)\"\n", &chunks);
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 16 KB are shown)\"\n", &chunks);
 
                 chunks++;
 
@@ -157,7 +157,7 @@ static void showfile(void)
         else
         {
 
-            channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" label \"Could not open %s\"\n", &chunks, path);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" label \"Could not open %s\"\n", &chunks, path);
 
             chunks++;
 
@@ -176,7 +176,7 @@ static void showfile(void)
 
     }
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" display \"inline\" wrap \"%s\"\n", &chunks, wraps[wrap]);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" display \"inline\" wrap \"%s\"\n", &chunks, wraps[wrap]);
     sendcursor(0);
 
     chunks++;
@@ -188,14 +188,14 @@ static void showfile(void)
 static unsigned int replacefile(unsigned int target, unsigned int parent, char *name, unsigned int count)
 {
 
-    unsigned int id = fs_walk(1, target, parent, name);
+    unsigned int id = fs_walk(target, parent, name);
 
-    if (id && !fs_remove(1, target, parent, id))
+    if (id && !fs_remove(target, parent, id))
         return 0;
 
-    id = fs_create(1, target, parent, name, cstring_length(name));
+    id = fs_create(target, parent, name, cstring_length(name));
 
-    return id && fs_write_all(1, target, id, savedata, count, 0) == count;
+    return id && fs_write_all(target, id, savedata, count, 0) == count;
 
 }
 
@@ -207,9 +207,9 @@ static unsigned int writefile(void)
     unsigned int saved = 0;
     struct message *message;
 
-    channel_sendid(0, wm, MESSAGE_TYPE_WMREAD, "content");
+    channel_sendid(wm, MESSAGE_TYPE_WMREAD, "content");
 
-    while ((message = channel_poll(0, wm, MESSAGE_TYPE_WMTEXT)) && message->length)
+    while ((message = channel_poll(wm, MESSAGE_TYPE_WMTEXT)) && message->length)
     {
 
         count += buffer_write(savedata, SAVESIZE, message->data, message->length, count);
@@ -228,15 +228,15 @@ static unsigned int writefile(void)
         cstring_write_fmt(backup, 256, 0, "%s~\\0", name);
 
         target = fs_auth(path);
-        parent = (target) ? fs_walkparent(1, target, path) : 0;
+        parent = (target) ? fs_walkparent(target, path) : 0;
 
         if (parent && replacefile(target, parent, backup, count) && replacefile(target, parent, name, count))
         {
 
-            unsigned int id = fs_walk(1, target, parent, backup);
+            unsigned int id = fs_walk(target, parent, backup);
 
             if (id)
-                fs_remove(1, target, parent, id);
+                fs_remove(target, parent, id);
 
             saved = 1;
 
@@ -288,7 +288,7 @@ static void saveas(char *newpath)
 static void choose(char *mode)
 {
 
-    unsigned int target = fs_spawn(1, "initrd:bin/wfile");
+    unsigned int target = fs_spawn("initrd:bin/wfile");
 
     if (target)
     {
@@ -297,11 +297,11 @@ static void choose(char *mode)
 
         choosing = (cstring_match(mode, "save")) ? CHOOSE_SAVE : CHOOSE_OPEN;
 
-        channel_sendoption(0, target, "mode", mode);
-        channel_sendoption(0, target, "wm-service", option_getstring("wm-service"));
+        channel_sendoption(target, "mode", mode);
+        channel_sendoption(target, "wm-service", option_getstring("wm-service"));
         message_initpipe(&pipe);
-        channel_send(0, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-        channel_send(0, target, MESSAGE_TYPE_TERM, 0, 0);
+        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
     }
 
@@ -317,10 +317,10 @@ static void onmain(struct message *message)
 
         char *alfi = "initrd:data/alfi/wedit.alfi";
 
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         showfile();
-        channel_hold(0);
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_hold();
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
 

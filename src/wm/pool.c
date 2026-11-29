@@ -339,7 +339,7 @@ static void destroyraw(struct pool_rawresource *resource)
     resource->source = strpool_updatestring(resource->source, 0);
 
     if (resource->data && !ismapped(resource->target, resource->id))
-        fs_munmap(1, resource->target, resource->id);
+        fs_munmap(resource->target, resource->id);
 
 }
 
@@ -413,10 +413,10 @@ struct pool_rawresource *pool_createraw(struct widget *widget, char *source)
         resource->height = height;
         resource->source = strpool_updatestring(0, source);
         resource->target = fs_auth(source);
-        resource->id = (resource->target) ? fs_walk(1, resource->target, 0, source) : 0;
+        resource->id = (resource->target) ? fs_walk(resource->target, 0, source) : 0;
 
-        if (resource->id && width && height && width <= 0x4000 && height <= 0x4000 && fs_stat(1, resource->target, resource->id, &record) && record.size / 4 / width >= height)
-            resource->data = fs_mmap(1, resource->target, resource->id, 0);
+        if (resource->id && width && height && width <= 0x4000 && height <= 0x4000 && fs_stat(resource->target, resource->id, &record) && record.size / 4 / width >= height)
+            resource->data = fs_mmap(resource->target, resource->id, 0);
 
         return resource;
 
@@ -448,7 +448,7 @@ static void loadatlasdata(struct text_atlas *atlas, unsigned int target, unsigne
     unsigned int i;
 
     for (i = 0; i < atlas->height; i++)
-        fs_read_full(1, target, id, atlas->bdata + i * atlas->width, atlas->width, offset + i * align);
+        fs_read_full(target, id, atlas->bdata + i * atlas->width, atlas->width, offset + i * align);
 
 }
 
@@ -467,8 +467,8 @@ static void loadatlas(struct text_font *font, unsigned int target, unsigned int 
         unsigned int bitmapcount;
         unsigned int i;
 
-        fs_read_full(1, target, id, &bdfencoding, sizeof (struct pcf_bdfencoding), bdfentry->offset + 4);
-        fs_read_full(1, target, id, &bitmapcount, sizeof (unsigned int), bitmapentry->offset + 4);
+        fs_read_full(target, id, &bdfencoding, sizeof (struct pcf_bdfencoding), bdfentry->offset + 4);
+        fs_read_full(target, id, &bitmapcount, sizeof (unsigned int), bitmapentry->offset + 4);
 
         bitmapalign = 1 << (bitmapentry->format & PCF_FORMAT_PADMASK);
         bitmapcount = pcf_convert32(bitmapcount, bitmapentry->format);
@@ -483,7 +483,7 @@ static void loadatlas(struct text_font *font, unsigned int target, unsigned int 
 
             bdfoffset = pcf_getbdfoffset(bdfentry, &bdfencoding, i);
 
-            fs_read_full(1, target, id, &index, sizeof (unsigned short), bdfentry->offset + 4 + sizeof (struct pcf_bdfencoding) + 2 * bdfoffset);
+            fs_read_full(target, id, &index, sizeof (unsigned short), bdfentry->offset + 4 + sizeof (struct pcf_bdfencoding) + 2 * bdfoffset);
 
             index = pcf_convert16(index, bdfentry->format);
 
@@ -495,7 +495,7 @@ static void loadatlas(struct text_font *font, unsigned int target, unsigned int 
 
                 struct pcf_metricsdata_compressed metrics;
 
-                fs_read_full(1, target, id, &metrics, sizeof (struct pcf_metricsdata_compressed), metricsentry->offset + 6 + sizeof (struct pcf_metricsdata_compressed) * index);
+                fs_read_full(target, id, &metrics, sizeof (struct pcf_metricsdata_compressed), metricsentry->offset + 6 + sizeof (struct pcf_metricsdata_compressed) * index);
 
                 atlas->width = metrics.width - 0x80;
                 atlas->height = (metrics.ascent - 0x80) + (metrics.descent - 0x80);
@@ -507,14 +507,14 @@ static void loadatlas(struct text_font *font, unsigned int target, unsigned int 
 
                 struct pcf_metricsdata metrics;
 
-                fs_read_full(1, target, id, &metrics, sizeof (struct pcf_metricsdata), metricsentry->offset + 8 + sizeof (struct pcf_metricsdata) * index);
+                fs_read_full(target, id, &metrics, sizeof (struct pcf_metricsdata), metricsentry->offset + 8 + sizeof (struct pcf_metricsdata) * index);
 
                 atlas->width = pcf_convert16(metrics.width, metricsentry->format);
                 atlas->height = pcf_convert16(metrics.ascent, metricsentry->format) + pcf_convert16(metrics.descent, metricsentry->format);
 
             }
 
-            fs_read_full(1, target, id, &bitmapoffset, sizeof (unsigned int), bitmapentry->offset + 8 + 4 * index);
+            fs_read_full(target, id, &bitmapoffset, sizeof (unsigned int), bitmapentry->offset + 8 + 4 * index);
 
             bitmapoffset = pcf_convert32(bitmapoffset, bitmapentry->format);
 
@@ -534,14 +534,14 @@ void pool_loadfont(unsigned int index, char *path)
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, path);
+        unsigned int id = fs_walk(target, 0, path);
 
         if (id)
         {
 
             struct pcf_header header;
 
-            fs_read_full(1, target, id, &header, sizeof (struct pcf_header), 0);
+            fs_read_full(target, id, &header, sizeof (struct pcf_header), 0);
 
             header.entries = pcf_convert32(header.entries, PCF_FORMAT_DEFAULT);
 
@@ -552,7 +552,7 @@ void pool_loadfont(unsigned int index, char *path)
                 struct pcf_entry entries[24];
                 unsigned int i;
 
-                fs_read_full(1, target, id, entries, sizeof (struct pcf_entry) * header.entries, sizeof (struct pcf_header));
+                fs_read_full(target, id, entries, sizeof (struct pcf_entry) * header.entries, sizeof (struct pcf_header));
 
                 for (i = 0; i < header.entries; i++)
                 {

@@ -8,7 +8,7 @@ static void onmain(struct message *message)
     unsigned int i;
 
     for (i = 0; i < count; i++)
-        channel_send(0, message->source, MESSAGE_TYPE_DATA, sizeof (unsigned int), &i);
+        channel_send(message->source, MESSAGE_TYPE_DATA, sizeof (unsigned int), &i);
 
 }
 

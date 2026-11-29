@@ -38,8 +38,8 @@ static void onconsoledata(struct message *message)
             data[i] = '\n';
 
         default:
-            if (socket_send_tcp(0, ethernet, &local, &remotes[0], &router, 1, &data[i]))
-                channel_send(0, output, MESSAGE_TYPE_DATA, 1, &data[i]);
+            if (socket_send_tcp(ethernet, &local, &remotes[0], &router, 1, &data[i]))
+                channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
 
             break;
 
@@ -59,7 +59,7 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.repeat = 0;
     armed = (ms) ? 1 : 0;
 
-    channel_send(0, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
@@ -67,7 +67,7 @@ static void ontimerexpire(struct message *message)
 {
 
     if (armed)
-        channel_close(0);
+        channel_close();
 
 }
 
@@ -90,13 +90,13 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
         socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), "local-address", "address", address, 32));
         socket_bind_tcps(&local, option_getstring("local-port"), mtwist_rand(&state), mtwist_rand(&state));
-        socket_resolvelocal(0, ethernet, &local);
-        channel_send(0, ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        socket_resolvelocal(ethernet, &local);
+        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(0, ethernet, &local, &router);
+        socket_resolveremote(ethernet, &local, &router);
 
         if (timer)
             settimeout(timer, 0);
@@ -106,19 +106,19 @@ static void onmain(struct message *message)
 
             socket_listen_tcp(ethernet, &local, remotes, 64, &router);
 
-            while ((count = socket_receive(0, ethernet, &local, remotes, 64, &router, buffer, MESSAGE_SIZE)))
-                channel_send(0, output, MESSAGE_TYPE_DATA, count, buffer);
+            while ((count = socket_receive(ethernet, &local, remotes, 64, &router, buffer, MESSAGE_SIZE)))
+                channel_send(output, MESSAGE_TYPE_DATA, count, buffer);
 
         }
 
         else
         {
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_ERROR, "No answer from the router\n");
+            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "No answer from the router\n");
 
         }
 
-        channel_send(0, ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

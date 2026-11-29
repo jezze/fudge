@@ -43,8 +43,6 @@ void task_reset(struct task *task)
     unsigned int i;
 
     task->state = TASK_STATE_DEAD;
-    task->retries = 0;
-    task->sendingto = 0;
     task->aborted = 0;
     task->started = 0;
     task->mmap = 0;

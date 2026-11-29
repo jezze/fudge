@@ -5,7 +5,7 @@
 static void onmain(struct message *message)
 {
 
-    unsigned int helper = fs_spawn(1, "initrd:test/longmsg");
+    unsigned int helper = fs_spawn("initrd:test/longmsg");
     unsigned int errors = 0;
     unsigned int sent = 0;
     struct message *current;
@@ -14,17 +14,17 @@ static void onmain(struct message *message)
     if (!helper)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "spawn failed\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "spawn failed\n");
 
         return;
 
     }
 
     message_initpipe(&pipe);
-    channel_send(1, helper, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-    channel_send(1, helper, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(helper, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(helper, MESSAGE_TYPE_TERM, 0, 0);
 
-    while ((current = channel_pick(1)))
+    while ((current = channel_pick()))
     {
 
         if (current->source != helper)
@@ -42,7 +42,7 @@ static void onmain(struct message *message)
     }
 
     if (errors != 2 || sent)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%u errors, %u too long messages sent\n", &errors, &sent);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u errors, %u too long messages sent\n", &errors, &sent);
 
 }
 

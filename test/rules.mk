@@ -375,19 +375,6 @@ L:=\
 
 include $(DIR_MK)/tbin.mk
 
-B:=\
-    $(DIR_TEST)/window1 \
-
-O:=\
-    $(DIR_TEST)/window1.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/hash/hash.a \
-
-include $(DIR_MK)/tbin.mk
-
 $(DIR_BUILDTESTINITRD): $(DIR_BUILDINITRD) $(TESTBIN) $(DIR_TEST)/boot.sh
 	@echo BUILD TESTINITRD $@
 	@rm -rf $@

@@ -58,7 +58,7 @@ static void print(unsigned int source, struct message *message)
         offset += cstring_write_fmt(data, 120, offset, "|\n");
         page += 16;
 
-        channel_send(0, source, MESSAGE_TYPE_DATA, offset, data);
+        channel_send(source, MESSAGE_TYPE_DATA, offset, data);
 
     }
 
@@ -76,7 +76,7 @@ static void onpath(struct message *message)
 
     page = 0;
 
-    fs_read_each(1, message->source, message->data, print);
+    fs_read_each(message->source, message->data, print);
 
 }
 

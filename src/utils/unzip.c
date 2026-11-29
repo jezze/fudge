@@ -53,19 +53,19 @@ static unsigned int createmem(void)
     unsigned int i;
 
     memtarget = fs_auth("mem:");
-    memparent = (memtarget) ? fs_walk(1, memtarget, 0, "mem:") : 0;
+    memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
 
     for (i = 0; i < NUM_NAMES && memparent && !memid; i++)
     {
 
         cstring_write_fmt(name, 32, 0, "unzip%u\\0", &i);
 
-        memid = fs_create(1, memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, name, cstring_length(name));
 
     }
 
     if (memid)
-        data = fs_mmap(1, memtarget, memid, MEMSIZE);
+        data = fs_mmap(memtarget, memid, MEMSIZE);
 
     return data != 0;
 
@@ -79,7 +79,7 @@ static unsigned int fit(unsigned int count, unsigned int extra)
 
         unsigned char zero = 0;
 
-        return !(count + extra) || fs_write(1, memtarget, memid, &zero, 1, count + extra - 1) == 1;
+        return !(count + extra) || fs_write(memtarget, memid, &zero, 1, count + extra - 1) == 1;
 
     }
 
@@ -115,7 +115,7 @@ static unsigned int isdirectory(unsigned int target, unsigned int id)
 
     struct record record;
 
-    return fs_stat(1, target, id, &record) && record.type == RECORD_TYPE_DIRECTORY;
+    return fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY;
 
 }
 
@@ -161,12 +161,12 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
         buffer_write(parentpath, PATHSIZE, name, length, 0);
 
         parentpath[length] = '\0';
-        parent = fs_walk(1, target, directory, parentpath);
+        parent = fs_walk(target, directory, parentpath);
 
         if (!parent)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", parentpath);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", parentpath);
 
             return 0;
 
@@ -179,15 +179,15 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
 
         unsigned int id;
 
-        id = fs_walk(1, target, parent, base);
+        id = fs_walk(target, parent, base);
 
         if (id)
         {
 
-            if (isdirectory(target, id) || !fs_remove(1, target, parent, id))
+            if (isdirectory(target, id) || !fs_remove(target, parent, id))
             {
 
-                channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", name);
+                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", name);
 
                 return 0;
 
@@ -195,27 +195,27 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
 
         }
 
-        id = fs_create(1, target, parent, base, cstring_length(base));
+        id = fs_create(target, parent, base, cstring_length(base));
 
         if (!id)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", name);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", name);
 
             return 0;
 
         }
 
-        if (fs_write_all(1, target, id, output, count, 0) != count)
+        if (fs_write_all(target, id, output, count, 0) != count)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be written: %s\n", name);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be written: %s\n", name);
 
             return 0;
 
         }
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "%s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", name);
 
     }
 
@@ -237,7 +237,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (!fit(size, 0))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive %s: %s\n", fiterror(size, 0), archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive %s: %s\n", fiterror(size, 0), archive);
 
         return;
 
@@ -263,16 +263,16 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     else
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Name does not end with .gz: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Name does not end with .gz: %s\n", archive);
 
         return;
 
     }
 
-    if (fs_read_full(1, starget, sid, data, size, 0) != size || data[2] != 8 || size < 18)
+    if (fs_read_full(starget, sid, data, size, 0) != size || data[2] != 8 || size < 18)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive could not be read: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive could not be read: %s\n", archive);
 
         return;
 
@@ -303,7 +303,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (offset + 8 > size)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
 
         return;
 
@@ -312,7 +312,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (!fit(size, usize))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File %s: %s\n", fiterror(size, usize), archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File %s: %s\n", fiterror(size, usize), archive);
 
         return;
 
@@ -321,7 +321,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (!inflate(data + offset, size - offset - 8, data + size, usize, &consumed) || crc32(data + size, usize) != read32(data + offset + consumed))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
 
         return;
 
@@ -352,7 +352,7 @@ static void extract(unsigned int source, unsigned int starget, unsigned int sid,
     if (!safename(name))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsafe name skipped: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsafe name skipped: %s\n", name);
 
         return;
 
@@ -361,7 +361,7 @@ static void extract(unsigned int source, unsigned int starget, unsigned int sid,
     if (read16(header + 8) & 0x01 || (method != 0 && method != 8))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported method or encryption: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported method or encryption: %s\n", name);
 
         return;
 
@@ -370,16 +370,16 @@ static void extract(unsigned int source, unsigned int starget, unsigned int sid,
     if (!fit(csize, (method) ? usize : 0))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File %s: %s\n", fiterror(csize, (method) ? usize : 0), name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File %s: %s\n", fiterror(csize, (method) ? usize : 0), name);
 
         return;
 
     }
 
-    if (fs_read_full(1, starget, sid, local, 30, offset) != 30 || read32(local) != 0x04034B50)
+    if (fs_read_full(starget, sid, local, 30, offset) != 30 || read32(local) != 0x04034B50)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", name);
 
         return;
 
@@ -389,10 +389,10 @@ static void extract(unsigned int source, unsigned int starget, unsigned int sid,
 
     output = (method) ? data + csize : data;
 
-    if (fs_read_full(1, starget, sid, data, csize, offset) != csize)
+    if (fs_read_full(starget, sid, data, csize, offset) != csize)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", name);
 
         return;
 
@@ -401,7 +401,7 @@ static void extract(unsigned int source, unsigned int starget, unsigned int sid,
     if ((method && !inflate(data, csize, output, usize, &consumed)) || (!method && csize != usize) || crc32(output, usize) != crc)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File is damaged: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File is damaged: %s\n", name);
 
         return;
 
@@ -420,10 +420,10 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     unsigned int offset;
     unsigned int i;
 
-    if (tail < EOCDSIZE || !fit(tail, 0) || fs_read_full(1, starget, sid, data, tail, size - tail) != tail)
+    if (tail < EOCDSIZE || !fit(tail, 0) || fs_read_full(starget, sid, data, tail, size - tail) != tail)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive could not be read: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive could not be read: %s\n", archive);
 
         return;
 
@@ -434,7 +434,7 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     if (!i)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
 
         return;
 
@@ -446,7 +446,7 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     if (entries == 0xFFFF || offset == 0xFFFFFFFF)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Zip64 is not supported: %s\n", archive);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Zip64 is not supported: %s\n", archive);
 
         return;
 
@@ -455,12 +455,12 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     for (i = 0; i < entries; i++)
     {
 
-        unsigned int count = fs_read_full(1, starget, sid, header, HEADERSIZE, offset);
+        unsigned int count = fs_read_full(starget, sid, header, HEADERSIZE, offset);
 
         if (count < 46 || read32(header) != 0x02014B50 || 46 + read16(header + 28) > count || read16(header + 28) >= PATHSIZE)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
 
             return;
 
@@ -490,7 +490,7 @@ static void onterm(struct message *message)
 {
 
     unsigned int starget = fs_auth(archive);
-    unsigned int sid = (starget) ? fs_walk(1, starget, 0, archive) : 0;
+    unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
     unsigned int dtarget = (paths == 2) ? fs_auth(destination) : starget;
     unsigned int did = 0;
     struct record record;
@@ -499,40 +499,40 @@ static void onterm(struct message *message)
     if (paths < 1 || paths > 2)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Usage: unzip <archive> [<directory>]\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: unzip <archive> [<directory>]\n");
 
         return;
 
     }
 
-    if (!sid || !fs_stat(1, starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
+    if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "File not found: %s\n", archive);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File not found: %s\n", archive);
 
         return;
 
     }
 
     if (dtarget)
-        did = (paths == 2) ? fs_walk(1, dtarget, 0, destination) : fs_walkparent(1, dtarget, archive);
+        did = (paths == 2) ? fs_walk(dtarget, 0, destination) : fs_walkparent(dtarget, archive);
 
     if (!did || !isdirectory(dtarget, did))
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
 
         return;
 
     }
 
-    if (fs_read_full(1, starget, sid, magic, 4, 0) != 4)
+    if (fs_read_full(starget, sid, magic, 4, 0) != 4)
         magic[0] = 0;
 
     if (!(magic[0] == 0x1F && magic[1] == 0x8B) && !(magic[0] == 'P' && magic[1] == 'K'))
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Not a zip or gzip file: %s\n", archive);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not a zip or gzip file: %s\n", archive);
 
         return;
 
@@ -546,19 +546,19 @@ static void onterm(struct message *message)
         else
             unzip(message->source, starget, sid, record.size, dtarget, did);
 
-        fs_munmap(1, memtarget, memid);
+        fs_munmap(memtarget, memid);
 
     }
 
     else
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
 
     }
 
     if (memid)
-        fs_remove(1, memtarget, memparent, memid);
+        fs_remove(memtarget, memparent, memid);
 
 }
 

@@ -19,7 +19,7 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.ms = ms;
     timerrequest.repeat = 0;
 
-    channel_send(0, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
@@ -33,9 +33,7 @@ static unsigned int getticks(char *service)
 
         struct message_timerinfo timerinfo;
 
-        channel_send(1, timer, MESSAGE_TYPE_INFO, 0, 0);
-
-        if (channel_wait(1, timer, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo))
+        if (channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo))
             return timerinfo.counter;
 
     }
@@ -52,7 +50,7 @@ static void ontlsdata(unsigned int count, void *data)
     unsigned int offset;
 
     for (offset = 0; offset < count; offset += MESSAGE_SIZE)
-        channel_send(0, requester, MESSAGE_TYPE_DATA, (count - offset < MESSAGE_SIZE) ? count - offset : MESSAGE_SIZE, buffer + offset);
+        channel_send(requester, MESSAGE_TYPE_DATA, (count - offset < MESSAGE_SIZE) ? count - offset : MESSAGE_SIZE, buffer + offset);
 
     if (timer)
         settimeout(timer, option_getdecimal("timeout"));
@@ -90,14 +88,14 @@ static void requesttls(unsigned int ethernet, struct message *message)
     error = tls_request(&connection, message->length, message->data);
 
     if (error)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "TLS error %u\n", &error);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "TLS error %u\n", &error);
 
 }
 
 static void ontimerexpire(struct message *message)
 {
 
-    channel_close(0);
+    channel_close();
 
 }
 
@@ -120,8 +118,8 @@ static void onqueryrequest(struct message *message)
         if (cstring_match(optmode, "tls") && !tls_loadanchors(message->source, option_getstring("certificates")))
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "No certificates in %s\n", option_getstring("certificates"));
-            channel_close(0);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No certificates in %s\n", option_getstring("certificates"));
+            channel_close();
 
             return;
 
@@ -130,18 +128,18 @@ static void onqueryrequest(struct message *message)
         if (timer)
             settimeout(timer, timeout);
 
-        socket_resolveremote(0, ethernet, &local, &router);
+        socket_resolveremote(ethernet, &local, &router);
 
         if (cstring_match(optmode, "tcp"))
         {
 
-            socket_connect_tcp(0, ethernet, &local, &remote, &router);
-            socket_send_tcp(0, ethernet, &local, &remote, &router, message->length, message->data);
+            socket_connect_tcp(ethernet, &local, &remote, &router);
+            socket_send_tcp(ethernet, &local, &remote, &router, message->length, message->data);
 
-            while (remote.info.tcp.state == TCP_STATE_ESTABLISHED && (count = socket_receive(0, ethernet, &local, &remote, 1, &router, buffer, MESSAGE_SIZE)))
+            while (remote.info.tcp.state == TCP_STATE_ESTABLISHED && (count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, MESSAGE_SIZE)))
             {
 
-                channel_send(0, message->source, MESSAGE_TYPE_DATA, count, buffer);
+                channel_send(message->source, MESSAGE_TYPE_DATA, count, buffer);
 
                 if (timer)
                     settimeout(timer, timeout);
@@ -153,7 +151,7 @@ static void onqueryrequest(struct message *message)
         if (cstring_match(optmode, "tls"))
         {
 
-            socket_connect_tcp(0, ethernet, &local, &remote, &router);
+            socket_connect_tcp(ethernet, &local, &remote, &router);
             requesttls(ethernet, message);
 
         }
@@ -161,11 +159,11 @@ static void onqueryrequest(struct message *message)
         if (cstring_match(optmode, "udp"))
         {
 
-            socket_send_udp(0, ethernet, &local, &remote, &router, message->length, message->data);
+            socket_send_udp(ethernet, &local, &remote, &router, message->length, message->data);
 
-            count = socket_receive(0, ethernet, &local, &remote, 1, &router, buffer, MESSAGE_SIZE);
+            count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, MESSAGE_SIZE);
 
-            channel_send(0, message->source, MESSAGE_TYPE_DATA, count, buffer);
+            channel_send(message->source, MESSAGE_TYPE_DATA, count, buffer);
 
         }
 
@@ -174,7 +172,7 @@ static void onqueryrequest(struct message *message)
 
     }
 
-    channel_close(0);
+    channel_close();
 
 }
 
@@ -195,18 +193,18 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&remote, option_getstring("remote-address"));
         socket_bind_tcpv(&remote, option_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
         socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
-        socket_resolvelocal(0, ethernet, &local);
-        channel_send(0, ethernet, MESSAGE_TYPE_LINK, 0, 0);
-        channel_send(0, message->source, MESSAGE_TYPE_READY, 0, 0);
-        channel_hold(0);
-        channel_send(0, ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        socket_resolvelocal(ethernet, &local);
+        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(message->source, MESSAGE_TYPE_READY, 0, 0);
+        channel_hold();
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 
     else
     {
 
-        channel_close(0);
+        channel_close();
 
     }
 

@@ -7,7 +7,7 @@ static void list(unsigned int source, char *path)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     unsigned char data[MESSAGE_SIZE];
     unsigned int count;
     unsigned int offset = 0;
@@ -15,13 +15,13 @@ static void list(unsigned int source, char *path)
     if (!id)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         return;
 
     }
 
-    while ((count = fs_read(1, target, id, data, MESSAGE_SIZE, offset)))
+    while ((count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
     {
 
         unsigned int i;
@@ -32,9 +32,9 @@ static void list(unsigned int source, char *path)
             struct record *record = (struct record *)(data + i);
 
             if (record->type == RECORD_TYPE_DIRECTORY)
-                channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "%w/\n", record->name, &record->length);
+                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w/\n", record->name, &record->length);
             else
-                channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "%w\n", record->name, &record->length);
+                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w\n", record->name, &record->length);
 
             offset = record->offset;
 

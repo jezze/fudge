@@ -4,7 +4,7 @@
 static void onmain(struct message *message)
 {
 
-    channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "Hello World!\n");
+    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "Hello World!\n");
 
 }
 

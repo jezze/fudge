@@ -20,7 +20,7 @@ static void onmain(struct message *message)
         for (i = 0; i < count; i++)
             piece[i] = 'a' + (sent + i) % 26;
 
-        if (!channel_send(0, message->source, MESSAGE_TYPE_DATA, count, piece))
+        if (!channel_send(message->source, MESSAGE_TYPE_DATA, count, piece))
             return;
 
         sent += count;

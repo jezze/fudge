@@ -4,7 +4,7 @@
 static void output(unsigned int source, struct message *message)
 {
 
-    channel_forward(0, source, MESSAGE_TYPE_DATA, message);
+    channel_forward(source, MESSAGE_TYPE_DATA, message);
 
 }
 
@@ -18,7 +18,7 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    fs_read_each(1, message->source, message->data, output);
+    fs_read_each(message->source, message->data, output);
 
 }
 

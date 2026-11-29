@@ -365,7 +365,7 @@ static void flush(void)
 
     }
 
-    channel_sendid(0, wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
 
     flushing = 1;
     dirty = 0;
@@ -392,10 +392,8 @@ static void setupvideo(void)
     videoconf.height = option_getdecimal("height");
     videoconf.bpp = option_getdecimal("bpp");
 
-    channel_send(0, video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-    channel_send(1, video, MESSAGE_TYPE_INFO, 0, 0);
-
-    if (channel_wait(1, video, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
+    channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
+    if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
     {
 
         framebuffer = (unsigned int *)videoinfo.framebuffer;
@@ -412,8 +410,7 @@ static void enterfullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -424,14 +421,14 @@ static void enterfullscreen(void)
     fullscreen = 1;
     wanted = 1;
 
-    channel_send(0, keyboard, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
 static void leavefullscreen(void)
 {
 
-    channel_send(0, keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
     releaseall();
 
     framebuffer = 0;
@@ -441,8 +438,7 @@ static void leavefullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMUNGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMUNGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -452,14 +448,14 @@ static void leavefullscreen(void)
 static void switchscreen(unsigned int on)
 {
 
-    channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (on)
         enterfullscreen();
     else
         leavefullscreen();
 
-    channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
@@ -483,7 +479,7 @@ static void sendaudio(void)
 
     }
 
-    channel_send(1, audio, MESSAGE_TYPE_DATA, count, audiodata);
+    channel_send(audio, MESSAGE_TYPE_DATA, count, audiodata);
 
 }
 
@@ -596,7 +592,7 @@ int SDL_PushEvent(SDL_Event *event)
 int SDL_PollEvent(SDL_Event *event)
 {
 
-    if (!closed && !channel_drain(0))
+    if (!closed && !channel_drain())
         closed = 1;
 
     if (!closed && wanted != fullscreen)
@@ -630,7 +626,7 @@ void SDL_Delay(Uint32 ms)
     while (!closed && ticks < target)
     {
 
-        if (!channel_process(0))
+        if (!channel_process())
             closed = 1;
 
     }
@@ -758,7 +754,7 @@ void glue_present(SDL_Surface *surface)
     videoflush.width = totw;
     videoflush.height = toth;
 
-    channel_send(0, video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+    channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
 }
 
@@ -771,19 +767,19 @@ static unsigned int createscreen(void)
     unsigned int i;
 
     screentarget = fs_auth("mem:");
-    parent = (screentarget) ? fs_walk(1, screentarget, 0, "mem:") : 0;
+    parent = (screentarget) ? fs_walk(screentarget, 0, "mem:") : 0;
 
     for (i = 0; i < SCREENS && parent && !screenid; i++)
     {
 
         cstring_write_fmt(screenname, 32, 0, "popscreen%u\\0", &i);
 
-        screenid = fs_create(1, screentarget, parent, screenname, cstring_length(screenname));
+        screenid = fs_create(screentarget, parent, screenname, cstring_length(screenname));
 
     }
 
-    if (screenid && fs_write(1, screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
-        screen = fs_mmap(1, screentarget, screenid, 0);
+    if (screenid && fs_write(screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
+        screen = fs_mmap(screentarget, screenid, 0);
 
     return screen != 0;
 
@@ -796,8 +792,8 @@ static void showwindow(void)
     unsigned int width = SCREENWIDTH;
     unsigned int height = SCREENHEIGHT;
 
-    channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &width, &height);
+    channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &width, &height);
 
 }
 
@@ -805,7 +801,7 @@ void glue_exit(int status)
 {
 
     if (timer)
-        channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (fullscreen)
         leavefullscreen();
@@ -813,16 +809,16 @@ void glue_exit(int status)
     if (screen)
     {
 
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-        fs_munmap(1, screentarget, screenid);
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        fs_munmap(screentarget, screenid);
 
     }
 
     if (screenid)
-        fs_remove(1, screentarget, fs_walk(1, screentarget, 0, "mem:"), screenid);
+        fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
     port_destroy();
-    channel_exit(0);
+    channel_exit();
     call_despawn();
 
     for (;;);
@@ -840,8 +836,8 @@ static void onmain(struct message *message)
     if (!keyboard || !timer || !video)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not find the keyboard, timer or video service\n");
-        channel_close(0);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not find the keyboard, timer or video service\n");
+        channel_close();
 
         return;
 
@@ -850,8 +846,8 @@ static void onmain(struct message *message)
     if (!port_init(option_getstring("data")))
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
-        channel_close(0);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
+        channel_close();
 
         return;
 
@@ -862,7 +858,7 @@ static void onmain(struct message *message)
     else
         enterfullscreen();
 
-    channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
     g_argc = 1;
     g_argv = arguments;

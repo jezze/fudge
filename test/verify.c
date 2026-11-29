@@ -66,11 +66,11 @@ static void onterm(struct message *message)
     unsigned int total = option_getdecimal("bytes");
 
     if (wrong)
-        channel_send_fmt(0, owner, MESSAGE_TYPE_DATA, "verify fail: %u bytes differ, first at %u\n", &wrong, &first);
+        channel_send_fmt(owner, MESSAGE_TYPE_DATA, "verify fail: %u bytes differ, first at %u\n", &wrong, &first);
     else if (position != total)
-        channel_send_fmt(0, owner, MESSAGE_TYPE_DATA, "verify fail: %u of %u bytes\n", &position, &total);
+        channel_send_fmt(owner, MESSAGE_TYPE_DATA, "verify fail: %u of %u bytes\n", &position, &total);
     else
-        channel_send_fmt(0, owner, MESSAGE_TYPE_DATA, "verify ok %u\n", &position);
+        channel_send_fmt(owner, MESSAGE_TYPE_DATA, "verify ok %u\n", &position);
 
 }
 

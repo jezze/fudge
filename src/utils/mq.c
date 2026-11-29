@@ -442,7 +442,7 @@ static void output(struct parser *ps, char *format)
 
         length = getvalue(ps, &start);
 
-        channel_send_fmt(0, ps->source, MESSAGE_TYPE_DATA, "%w\n", start, &length);
+        channel_send_fmt(ps->source, MESSAGE_TYPE_DATA, "%w\n", start, &length);
 
         return;
 
@@ -510,7 +510,7 @@ static void output(struct parser *ps, char *format)
 
     line[c] = '\n';
 
-    channel_send(0, ps->source, MESSAGE_TYPE_DATA, c + 1, line);
+    channel_send(ps->source, MESSAGE_TYPE_DATA, c + 1, line);
 
 }
 
@@ -710,7 +710,7 @@ static void parse(unsigned int source, char *input, char *query)
     skip_separators(&doc);
 
     if (!walk(&doc, &path))
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Key not found: %s\n", query);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Key not found: %s\n", query);
 
 }
 
@@ -732,13 +732,13 @@ static void onpath(struct message *message)
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, message->data);
+        unsigned int id = fs_walk(target, 0, message->data);
 
         if (id)
         {
 
             static char buffer[INPUT_SIZE];
-            unsigned int count = fs_read_full(1, target, id, buffer, INPUT_SIZE - 1, 0);
+            unsigned int count = fs_read_full(target, id, buffer, INPUT_SIZE - 1, 0);
 
             if (count)
             {
@@ -754,7 +754,7 @@ static void onpath(struct message *message)
         else
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
 
         }
 
@@ -763,7 +763,7 @@ static void onpath(struct message *message)
     else
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", message->data);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", message->data);
 
     }
 
@@ -775,7 +775,7 @@ static void onterm(struct message *message)
     if (datacount == INPUT_SIZE)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Input too large\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Input too large\n");
 
     }
 

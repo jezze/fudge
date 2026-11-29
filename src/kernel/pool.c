@@ -76,6 +76,31 @@ static unsigned int encodetaskrow(struct taskrow *taskrow)
 
 }
 
+static void failwaiting(unsigned int inode)
+{
+
+    unsigned int itask;
+
+    for (itask = 1; itask < POOL_TASKS; itask++)
+    {
+
+        struct task *task = &taskrows[itask].task;
+        unsigned int i;
+
+        for (i = 1; i < MESSAGE_CHANNELS; i++)
+        {
+
+            struct mailboxrow *mailboxrow = getmailboxrow(task->imailbox[i]);
+
+            if (mailboxrow)
+                mailbox_fail(&mailboxrow->mailbox, inode);
+
+        }
+
+    }
+
+}
+
 struct core *pool_getcore(unsigned int icore)
 {
 
@@ -203,6 +228,8 @@ static void unpicknode(unsigned int inode)
     if (noderow)
     {
 
+        failwaiting(inode);
+
         noderow->generation++;
 
         list_add(&freenodes, &noderow->item);
@@ -289,6 +316,8 @@ unsigned int pool_renewnode(unsigned int inode)
 
     if (noderow)
     {
+
+        failwaiting(inode);
 
         noderow->generation++;
 

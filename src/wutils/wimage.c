@@ -21,14 +21,14 @@ static void createmem(void)
     unsigned int i;
 
     memtarget = fs_auth("mem:");
-    memparent = (memtarget) ? fs_walk(1, memtarget, 0, "mem:") : 0;
+    memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
 
     for (i = 0; i < NUM_NAMES && memparent && !memid; i++)
     {
 
         cstring_write_fmt(memname, 32, 0, "wimage%u\\0", &i);
 
-        memid = fs_create(1, memtarget, memparent, memname, cstring_length(memname));
+        memid = fs_create(memtarget, memparent, memname, cstring_length(memname));
 
     }
 
@@ -40,7 +40,7 @@ static void showimage(void)
     if (!wm || !path[0])
         return;
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Image Viewer (%s)\"\n= frame flow \"%s\"\n", path + fs_dirlength(path), flows[mode]);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Image Viewer (%s)\"\n= frame flow \"%s\"\n", path + fs_dirlength(path), flows[mode]);
 
     if (memid)
     {
@@ -52,7 +52,7 @@ static void showimage(void)
         size[count] = 0;
 
         if (count)
-            channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= image source \"mem:%s\" %s", memname, size);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= image source \"mem:%s\" %s", memname, size);
 
     }
 
@@ -61,18 +61,18 @@ static void showimage(void)
 static void choose(void)
 {
 
-    unsigned int target = fs_spawn(1, "initrd:bin/wfile");
+    unsigned int target = fs_spawn("initrd:bin/wfile");
 
     if (target)
     {
 
         struct message_pipe pipe;
 
-        channel_sendoption(0, target, "mode", "select");
-        channel_sendoption(0, target, "wm-service", option_getstring("wm-service"));
+        channel_sendoption(target, "mode", "select");
+        channel_sendoption(target, "wm-service", option_getstring("wm-service"));
         message_initpipe(&pipe);
-        channel_send(0, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-        channel_send(0, target, MESSAGE_TYPE_TERM, 0, 0);
+        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
     }
 
@@ -89,13 +89,13 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/wimage.alfi";
 
         createmem();
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         showimage();
-        channel_hold(0);
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_hold();
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
         if (memid)
-            fs_remove(1, memtarget, memparent, memid);
+            fs_remove(memtarget, memparent, memid);
 
     }
 
@@ -105,7 +105,7 @@ static void onpath(struct message *message)
 {
 
     if (path[0])
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= image source \"\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= image source \"\"\n");
 
     cstring_write_fmt(path, 256, 0, "%s\\0", message->data);
     showimage();
@@ -134,7 +134,7 @@ static void onwmevent(struct message *message)
 
             }
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "= mode label \"%s\"\n= frame flow \"%s\"\n", labels[mode], flows[mode]);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= mode label \"%s\"\n= frame flow \"%s\"\n", labels[mode], flows[mode]);
 
         }
 

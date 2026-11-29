@@ -4,7 +4,7 @@
 static void ondata(struct message *message)
 {
 
-    channel_forward(0, message->source, message->type, message);
+    channel_forward(message->source, message->type, message);
 
 }
 

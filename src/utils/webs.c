@@ -15,7 +15,7 @@ static void sendresponse(unsigned int ethernet, unsigned int source, struct sock
 {
 
     unsigned int target = fs_auth("root:");
-    unsigned int root = fs_walk(1, target, 0, "data/html");
+    unsigned int root = fs_walk(target, 0, "data/html");
     unsigned int id;
     struct record record;
     char buffer[4096];
@@ -24,9 +24,9 @@ static void sendresponse(unsigned int ethernet, unsigned int source, struct sock
     if (cstring_length(request) == 1 && request[0] == '/')
         cstring_write_zero(request, 128, cstring_write(request, 128, "/index.html", 0));
 
-    id = fs_walk(1, target, root, request + 1);
+    id = fs_walk(target, root, request + 1);
 
-    if (id && fs_stat(1, target, id, &record))
+    if (id && fs_stat(target, id, &record))
     {
 
         unsigned int offset;
@@ -36,10 +36,10 @@ static void sendresponse(unsigned int ethernet, unsigned int source, struct sock
         count += cstring_write(buffer, 4096, "Content-Type: text/html\r\n", count);
         count += cstring_write_fmt(buffer, 4096, count, "Content-Length: %u\r\n\r\n", &record.size);
 
-        socket_send_tcp(0, ethernet, &local, remote, &router, count, buffer);
+        socket_send_tcp(ethernet, &local, remote, &router, count, buffer);
 
-        for (offset = 0; (count = fs_read(1, target, id, buffer, 4096, offset)); offset += count)
-            socket_send_tcp(0, ethernet, &local, remote, &router, count, buffer);
+        for (offset = 0; (count = fs_read(target, id, buffer, 4096, offset)); offset += count)
+            socket_send_tcp(ethernet, &local, remote, &router, count, buffer);
 
     }
 
@@ -50,7 +50,7 @@ static void sendresponse(unsigned int ethernet, unsigned int source, struct sock
         count += cstring_write(buffer, 4096, "Server: Webs/1.0.0 (Fudge)\r\n", count);
         count += cstring_write(buffer, 4096, "Content-Length: 0\r\n\r\n", count);
 
-        socket_send_tcp(0, ethernet, &local, remote, &router, count, buffer);
+        socket_send_tcp(ethernet, &local, remote, &router, count, buffer);
 
     }
 
@@ -67,7 +67,7 @@ static void handlehttppacket(unsigned int ethernet, unsigned int source, struct 
         char buffer[4096];
         unsigned int count = ring_read(&input, buffer, newline);
 
-        channel_send(0, source, MESSAGE_TYPE_DATA, count, buffer);
+        channel_send(source, MESSAGE_TYPE_DATA, count, buffer);
 
         if (count > 4 && buffer_match(buffer, "GET ", 4))
         {
@@ -95,7 +95,7 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.repeat = 0;
     armed = (ms) ? 1 : 0;
 
-    channel_send(0, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
@@ -103,7 +103,7 @@ static void ontimerexpire(struct message *message)
 {
 
     if (armed)
-        channel_close(0);
+        channel_close();
 
 }
 
@@ -124,13 +124,13 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
         socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), "local-address", "address", address, 32));
         socket_bind_tcpv(&local, option_getdecimal("local-port"), mtwist_rand(&state), mtwist_rand(&state));
-        socket_resolvelocal(0, ethernet, &local);
-        channel_send(0, ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        socket_resolvelocal(ethernet, &local);
+        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(0, ethernet, &local, &router);
+        socket_resolveremote(ethernet, &local, &router);
 
         if (timer)
             settimeout(timer, 0);
@@ -140,7 +140,7 @@ static void onmain(struct message *message)
 
             socket_listen_tcp(ethernet, &local, remotes, 64, &router);
 
-            while ((m = channel_poll(0, ethernet, MESSAGE_TYPE_DATA)))
+            while ((m = channel_poll(ethernet, MESSAGE_TYPE_DATA)))
             {
 
                 struct socket *remote;
@@ -150,7 +150,7 @@ static void onmain(struct message *message)
                 if (remote)
                 {
 
-                    socket_handle_arp(0, ethernet, &local, remote, m->length, m->data);
+                    socket_handle_arp(ethernet, &local, remote, m->length, m->data);
 
                 }
 
@@ -160,7 +160,7 @@ static void onmain(struct message *message)
                 {
 
                     unsigned char buffer[4096];
-                    unsigned int count = socket_handle_tcp(0, ethernet, &local, remote, &router, m->length, m->data, 4096, buffer);
+                    unsigned int count = socket_handle_tcp(ethernet, &local, remote, &router, m->length, m->data, 4096, buffer);
 
                     if (count)
                     {
@@ -179,11 +179,11 @@ static void onmain(struct message *message)
         else
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "No answer from the router\n");
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No answer from the router\n");
 
         }
 
-        channel_send(0, ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

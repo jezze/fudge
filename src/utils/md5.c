@@ -21,7 +21,7 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    fs_read_each(1, message->source, message->data, sumdata);
+    fs_read_each(message->source, message->data, sumdata);
 
 }
 
@@ -38,7 +38,7 @@ static void onterm(struct message *message)
     for (i = 0; i < 16; i++)
         cstring_write_value(output, 32, digest[i], 16, 2, i * 2);
 
-    channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "%w\n", output, &l);
+    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%w\n", output, &l);
 
 }
 

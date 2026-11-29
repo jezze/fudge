@@ -194,7 +194,7 @@ static struct message_audioinfo getinfo(void)
 
     struct message_audioinfo audioinfo;
 
-    if (!channel_send(1, audio, MESSAGE_TYPE_INFO, 0, 0) || !channel_wait(1, audio, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo))
+    if (!channel_request(audio, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo))
         buffer_clear(&audioinfo, sizeof (struct message_audioinfo));
 
     return audioinfo;
@@ -204,7 +204,7 @@ static struct message_audioinfo getinfo(void)
 static void senddata(unsigned int count, void *buffer)
 {
 
-    channel_send(1, audio, MESSAGE_TYPE_DATA, count, buffer);
+    channel_send(audio, MESSAGE_TYPE_DATA, count, buffer);
     getinfo();
 
 }
@@ -352,7 +352,7 @@ static unsigned int readwav(struct wav *wav, unsigned int target, unsigned int i
     unsigned char fmt[FMTSIZE];
     unsigned int count = (size < FMTSIZE) ? size : FMTSIZE;
 
-    if (size < 16 || fs_read_full(1, target, id, fmt, count, offset) != count)
+    if (size < 16 || fs_read_full(target, id, fmt, count, offset) != count)
         return 0;
 
     wav->tag = read16(fmt);
@@ -384,7 +384,7 @@ static void play(unsigned int source, struct wav *wav, unsigned int target, unsi
     if (!passthrough)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "No 16-bit format from audio service: %s\n", option_getstring("audio-service"));
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "No 16-bit format from audio service: %s\n", option_getstring("audio-service"));
 
         return;
 
@@ -396,7 +396,7 @@ static void play(unsigned int source, struct wav *wav, unsigned int target, unsi
     resampler.started = 0;
 
     /* whole frames per message, since the drivers drop a partial one */
-    while (offset < end && (count = fs_read_full(1, target, id, buffer, (end - offset < chunksize) ? end - offset : chunksize, offset)))
+    while (offset < end && (count = fs_read_full(target, id, buffer, (end - offset < chunksize) ? end - offset : chunksize, offset)))
     {
 
         if (passthrough == 1)
@@ -422,16 +422,16 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
     unsigned int offset = sizeof (struct riff);
     unsigned int found = 0;
 
-    if (fs_read_full(1, target, id, &riff, sizeof (struct riff), 0) != sizeof (struct riff) || !buffer_match(riff.id, "RIFF", 4) || !buffer_match(riff.format, "WAVE", 4))
+    if (fs_read_full(target, id, &riff, sizeof (struct riff), 0) != sizeof (struct riff) || !buffer_match(riff.id, "RIFF", 4) || !buffer_match(riff.format, "WAVE", 4))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Not a WAV file: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a WAV file: %s\n", path);
 
         return;
 
     }
 
-    while (fs_read_full(1, target, id, &chunk, sizeof (struct chunk), offset) == sizeof (struct chunk))
+    while (fs_read_full(target, id, &chunk, sizeof (struct chunk), offset) == sizeof (struct chunk))
     {
 
         unsigned int size = read32(&chunk.size);
@@ -445,7 +445,7 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
         {
 
             if (!found || !checkwav(&wav))
-                channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Not a supported WAV file: %s\n", path);
+                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a supported WAV file: %s\n", path);
             else
                 play(source, &wav, target, id, offset, (size > 0xFFFFFFFF - offset) ? 0xFFFFFFFF : offset + size);
 
@@ -457,7 +457,7 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
 
     }
 
-    channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "No sound data in: %s\n", path);
+    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "No sound data in: %s\n", path);
 
 }
 
@@ -467,7 +467,7 @@ static unsigned int lookup(unsigned int source)
     audio = channel_lookup(option_getstring("audio-service"));
 
     if (!audio)
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Audio service not found: %s\n", option_getstring("audio-service"));
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Audio service not found: %s\n", option_getstring("audio-service"));
 
     return audio;
 
@@ -517,12 +517,12 @@ static void onpath(struct message *message)
 {
 
     unsigned int target = fs_auth(message->data);
-    unsigned int id = (target) ? fs_walk(1, target, 0, message->data) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, message->data) : 0;
 
     if (!id)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
 
         return;
 

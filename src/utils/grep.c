@@ -18,7 +18,7 @@ static void checkline(unsigned int source)
         match = buffer_match(line + i, substr, substrcount);
 
     if (match)
-        channel_send(0, source, MESSAGE_TYPE_DATA, linecount, line);
+        channel_send(source, MESSAGE_TYPE_DATA, linecount, line);
 
     linecount = 0;
 
@@ -66,7 +66,7 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    if (fs_read_each(1, message->source, message->data, check))
+    if (fs_read_each(message->source, message->data, check))
         flush(message->source);
 
 }

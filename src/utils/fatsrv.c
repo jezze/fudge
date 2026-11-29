@@ -39,8 +39,7 @@ static void sendblockrequest(unsigned int event, unsigned int reply, unsigned in
     request.count = count * sectorsize;
     request.page = page_number((void *)blockbuffer);
 
-    if (channel_send(1, block, event, sizeof (struct message_blockrequest), &request))
-        channel_wait(1, block, reply, sizeof (struct message_blockresponse), &response);
+    channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response);
 
 }
 
@@ -395,9 +394,7 @@ static unsigned int getnow(unsigned short *date, unsigned short *time)
 
         struct message_clockinfo clockinfo;
 
-        channel_send(1, clock, MESSAGE_TYPE_INFO, 0, 0);
-
-        if (!channel_wait(1, clock, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo) || clockinfo.year < 1980)
+        if (!channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo) || clockinfo.year < 1980)
             return 0;
 
         *date = ((clockinfo.year - 1980) << 9) | (clockinfo.month << 5) | clockinfo.day;
@@ -1461,7 +1458,7 @@ static void oncreaterequest(struct message *message)
 
     response.id = (request) ? createfile((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->count) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
+    channel_send(message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 
 }
 
@@ -1484,7 +1481,7 @@ static void onreadrequest(struct message *message)
     else
         count = readfile(getcluster(&entry), fat_read32(&entry.size), request->offset, request->count, PAGE_SIZE, data);
 
-    channel_give(0, message->source, MESSAGE_TYPE_DATA, count, data);
+    channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
 
 }
 
@@ -1496,7 +1493,7 @@ static void onremoverequest(struct message *message)
 
     response.status = (request) ? removenode(request->parent, request->id) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
+    channel_send(message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
 
 }
 
@@ -1509,7 +1506,7 @@ static void onstatrequest(struct message *message)
 
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, data);
+    channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, data);
 
 }
 
@@ -1521,7 +1518,7 @@ static void onwalkrequest(struct message *message)
 
     response.id = (request) ? walk((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->length) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+    channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
 }
 
@@ -1534,7 +1531,7 @@ static void onwriterequest(struct message *message)
 
     response.count = (data) ? writefile(request->id, request->offset, request->count, data) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+    channel_send(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
 }
 
@@ -1550,9 +1547,7 @@ static void onmain(struct message *message)
 
         struct fat fat;
 
-        channel_send(1, block, MESSAGE_TYPE_INFO, 0, 0);
-
-        if (!channel_wait(1, block, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
+        if (!channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
             return;
 
         sectorsize = 512;
@@ -1583,7 +1578,7 @@ static void onmain(struct message *message)
             if (total > (0xFFFFFFFF - partsector) / (sectorsize / MESSAGE_SECTORSIZE) || total > 0xFFFFFFFF / (sectorsize / sizeof (struct fat_entry)))
             {
 
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Volume too large: %s\n", option_getstring("service"));
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Volume too large: %s\n", option_getstring("service"));
 
                 return;
 
@@ -1592,13 +1587,13 @@ static void onmain(struct message *message)
             if (call_announce(0, cstring_length(option_getstring("service")), option_getstring("service")) != MESSAGE_OK)
             {
 
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
 
                 return;
 
             }
 
-            channel_hold(0);
+            channel_hold();
 
         }
 

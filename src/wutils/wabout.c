@@ -350,7 +350,7 @@ static void render(void)
     drawtext(ticks, 0, 0);
     drawmirror(ticks);
     buffer_copy(screen, frame, SCREENSIZE);
-    channel_sendid(0, wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
 
     flushing = 1;
     dirty = 0;
@@ -612,7 +612,7 @@ static void playsound(void)
 
     }
 
-    channel_send(1, audio, MESSAGE_TYPE_DATA, FRAMES * 4, sounddata);
+    channel_send(audio, MESSAGE_TYPE_DATA, FRAMES * 4, sounddata);
 
 }
 
@@ -649,19 +649,19 @@ static unsigned int createscreen(void)
     unsigned int i;
 
     screentarget = fs_auth("mem:");
-    parent = (screentarget) ? fs_walk(1, screentarget, 0, "mem:") : 0;
+    parent = (screentarget) ? fs_walk(screentarget, 0, "mem:") : 0;
 
     for (i = 0; i < SCREENS && parent && !screenid; i++)
     {
 
         cstring_write_fmt(screenname, 32, 0, "aboutscreen%u\\0", &i);
 
-        screenid = fs_create(1, screentarget, parent, screenname, cstring_length(screenname));
+        screenid = fs_create(screentarget, parent, screenname, cstring_length(screenname));
 
     }
 
-    if (screenid && fs_write(1, screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
-        screen = fs_mmap(1, screentarget, screenid, 0);
+    if (screenid && fs_write(screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
+        screen = fs_mmap(screentarget, screenid, 0);
 
     return screen != 0;
 
@@ -671,10 +671,10 @@ static void destroyscreen(void)
 {
 
     if (screen)
-        fs_munmap(1, screentarget, screenid);
+        fs_munmap(screentarget, screenid);
 
     if (screenid)
-        fs_remove(1, screentarget, fs_walk(1, screentarget, 0, "mem:"), screenid);
+        fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
 }
 
@@ -692,7 +692,7 @@ static void setupaudio(void)
     buffer_clear(sounddata, FRAMES * 4);
 
     for (i = 0; i < 3; i++)
-        channel_send(1, audio, MESSAGE_TYPE_DATA, FRAMES * 4, sounddata);
+        channel_send(audio, MESSAGE_TYPE_DATA, FRAMES * 4, sounddata);
 
 }
 
@@ -710,7 +710,7 @@ static void onmain(struct message *message)
         unsigned int width = WIDTH;
         unsigned int height = HEIGHT;
 
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
         if (timer && createscreen())
         {
@@ -718,17 +718,17 @@ static void onmain(struct message *message)
             setupgraphics();
             setupsound();
             setupaudio();
-            channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &width, &height);
-            channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &width, &height);
+            channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
         }
 
-        channel_hold(0);
+        channel_hold();
 
         if (screen)
-            channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+            channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
         destroyscreen();
 
     }

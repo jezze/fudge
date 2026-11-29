@@ -18,7 +18,7 @@ static void invert(unsigned int target, struct message *message)
     for (i = 0; i < message->length; i++)
         block->bytes[i] = ~block->bytes[i];
 
-    channel_forward(0, target, MESSAGE_TYPE_DATA, message);
+    channel_forward(target, MESSAGE_TYPE_DATA, message);
 
 }
 
@@ -48,7 +48,7 @@ static void expand(unsigned int target, struct message *message)
         if (used == PAGE_SIZE)
         {
 
-            channel_give(0, target, MESSAGE_TYPE_DATA, used, output);
+            channel_give(target, MESSAGE_TYPE_DATA, used, output);
 
             output = 0;
 
@@ -57,7 +57,7 @@ static void expand(unsigned int target, struct message *message)
     }
 
     if (output)
-        channel_give(0, target, MESSAGE_TYPE_DATA, used, output);
+        channel_give(target, MESSAGE_TYPE_DATA, used, output);
 
 }
 

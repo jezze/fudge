@@ -114,7 +114,7 @@ static void flush(void)
     }
 
     video_render(screen, LCD_WIDTH, 1, 1, LCD_WIDTH, LCD_HEIGHT, 0, 0);
-    channel_sendid(0, wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
 
     flushing = 1;
     dirty = 0;
@@ -190,7 +190,7 @@ static void ontimertick(struct message *message)
         videoflush.width = totw;
         videoflush.height = toth;
 
-        channel_send(0, video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+        channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
     }
 
@@ -212,7 +212,7 @@ static void ontimertick(struct message *message)
 
         }
 
-        channel_send(1, audio, MESSAGE_TYPE_DATA, AUDIO_SAMPLES * 4, sounddata);
+        channel_send(audio, MESSAGE_TYPE_DATA, AUDIO_SAMPLES * 4, sounddata);
 
     }
 
@@ -228,10 +228,8 @@ static void setupvideo(void)
     videoconf.height = option_getdecimal("height");
     videoconf.bpp = option_getdecimal("bpp");
 
-    channel_send(0, video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-    channel_send(1, video, MESSAGE_TYPE_INFO, 0, 0);
-
-    if (channel_wait(1, video, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
+    channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
+    if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
     {
 
         framebuffer = (unsigned int *)(unsigned long)videoinfo.framebuffer;
@@ -254,8 +252,7 @@ static void enterfullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -266,14 +263,14 @@ static void enterfullscreen(void)
     fullscreen = 1;
     wanted = 1;
 
-    channel_send(0, keyboard, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
 static void leavefullscreen(void)
 {
 
-    channel_send(0, keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
 
     gb.direct.joypad = 0xFF;
     framebuffer = 0;
@@ -283,8 +280,7 @@ static void leavefullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMUNGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMUNGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -293,27 +289,27 @@ static void leavefullscreen(void)
 static void switchscreen(unsigned int on)
 {
 
-    channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (on)
         enterfullscreen();
     else
         leavefullscreen();
 
-    channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
 static void run(void)
 {
 
-    while (channel_drain(0))
+    while (channel_drain())
     {
 
         if (wanted != fullscreen)
             switchscreen(wanted);
 
-        if (!channel_process(0))
+        if (!channel_process())
             break;
 
     }
@@ -405,14 +401,14 @@ static void load(unsigned int source, unsigned int target, unsigned int id)
 
     char romname[16];
 
-    fs_read_full(1, target, id, rom, 0x80000, 0);
+    fs_read_full(target, id, rom, 0x80000, 0);
     gb_init(&gb, &gb_rom_read, &gb_cart_ram_read, &gb_cart_ram_write, &gb_error);
     audio_init();
 
     if (getsavesize(&gb))
-        fs_read_full(1, target, id, cart_ram, getsavesize(&gb), 0x80000);
+        fs_read_full(target, id, cart_ram, getsavesize(&gb), 0x80000);
 
-    channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "ROM: %s\n", getromname(&gb, romname));
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "ROM: %s\n", getromname(&gb, romname));
 
 }
 
@@ -430,7 +426,7 @@ static void setupaudio(void)
     buffer_clear(sound, sizeof (sound));
 
     for (i = 0; i < 3; i++)
-        channel_send(1, audio, MESSAGE_TYPE_DATA, sizeof (sound), sound);
+        channel_send(audio, MESSAGE_TYPE_DATA, sizeof (sound), sound);
 
 }
 
@@ -442,19 +438,19 @@ static unsigned int createscreen(void)
     unsigned int i;
 
     screentarget = fs_auth("mem:");
-    parent = (screentarget) ? fs_walk(1, screentarget, 0, "mem:") : 0;
+    parent = (screentarget) ? fs_walk(screentarget, 0, "mem:") : 0;
 
     for (i = 0; i < SCREENS && parent && !screenid; i++)
     {
 
         cstring_write_fmt(screenname, 32, 0, "gameboyscreen%u\\0", &i);
 
-        screenid = fs_create(1, screentarget, parent, screenname, cstring_length(screenname));
+        screenid = fs_create(screentarget, parent, screenname, cstring_length(screenname));
 
     }
 
-    if (screenid && fs_write(1, screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
-        screen = fs_mmap(1, screentarget, screenid, 0);
+    if (screenid && fs_write(screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
+        screen = fs_mmap(screentarget, screenid, 0);
 
     return screen != 0;
 
@@ -464,10 +460,10 @@ static void destroyscreen(void)
 {
 
     if (screen)
-        fs_munmap(1, screentarget, screenid);
+        fs_munmap(screentarget, screenid);
 
     if (screenid)
-        fs_remove(1, screentarget, fs_walk(1, screentarget, 0, "mem:"), screenid);
+        fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
 }
 
@@ -478,8 +474,8 @@ static void showwindow(void)
     unsigned int width = LCD_WIDTH;
     unsigned int height = LCD_HEIGHT;
 
-    channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Gameboy (%s)\"\n= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", path + fs_dirlength(path), screenname, &width, &height);
+    channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Gameboy (%s)\"\n= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", path + fs_dirlength(path), screenname, &width, &height);
 
 }
 
@@ -503,7 +499,7 @@ static void onpath(struct message *message)
         return;
 
     target = fs_auth(path);
-    id = (target) ? fs_walk(1, target, 0, path) : 0;
+    id = (target) ? fs_walk(target, 0, path) : 0;
 
     if (!id)
         return;
@@ -522,15 +518,15 @@ static void onpath(struct message *message)
     else
         enterfullscreen();
 
-    channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
     run();
-    channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (fullscreen)
         leavefullscreen();
 
     if (screen)
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     destroyscreen();
 

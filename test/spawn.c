@@ -8,7 +8,7 @@
 static unsigned int start(void)
 {
 
-    unsigned int target = fs_spawn(1, "initrd:test/peer");
+    unsigned int target = fs_spawn("initrd:test/peer");
 
     if (target)
     {
@@ -16,7 +16,7 @@ static unsigned int start(void)
         struct message_pipe pipe;
 
         message_initpipe(&pipe);
-        channel_send(1, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
     }
 
@@ -27,9 +27,9 @@ static unsigned int start(void)
 static unsigned int finish(unsigned int target)
 {
 
-    channel_send(1, target, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
-    return (channel_poll(1, target, MESSAGE_TYPE_STATUS)) ? 1 : 0;
+    return (channel_poll(target, MESSAGE_TYPE_STATUS)) ? 1 : 0;
 
 }
 
@@ -48,7 +48,7 @@ static void onmain(struct message *message)
         if (!target || !finish(target))
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "sequential spawn %u failed\n", &i);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sequential spawn %u failed\n", &i);
 
             return;
 
@@ -64,7 +64,7 @@ static void onmain(struct message *message)
         if (!targets[started])
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "concurrent spawn %u failed\n", &started);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "concurrent spawn %u failed\n", &started);
 
             break;
 
@@ -76,7 +76,7 @@ static void onmain(struct message *message)
     {
 
         if (!finish(targets[i]))
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "concurrent task %u gave no status\n", &i);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "concurrent task %u gave no status\n", &i);
 
     }
 

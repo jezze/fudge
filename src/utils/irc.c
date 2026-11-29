@@ -22,7 +22,7 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.repeat = 0;
     armed = (ms) ? 1 : 0;
 
-    channel_send(0, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
@@ -30,7 +30,7 @@ static void ontimerexpire(struct message *message)
 {
 
     if (armed)
-        channel_close(0);
+        channel_close();
 
 }
 
@@ -49,7 +49,7 @@ static void interpret(void *buffer, unsigned int count)
     if (data[0] == '/')
     {
 
-        socket_send_tcp(0, ethernet, &local, &remote, &router, count - 1, data + 1);
+        socket_send_tcp(ethernet, &local, &remote, &router, count - 1, data + 1);
 
     }
 
@@ -58,7 +58,7 @@ static void interpret(void *buffer, unsigned int count)
 
         char outputdata[4096];
 
-        socket_send_tcp(0, ethernet, &local, &remote, &router, cstring_write_fmt(outputdata, 4096, 0, "PRIVMSG %s :%w", option_getstring("channel"), buffer, &count), outputdata);
+        socket_send_tcp(ethernet, &local, &remote, &router, cstring_write_fmt(outputdata, 4096, 0, "PRIVMSG %s :%w", option_getstring("channel"), buffer, &count), outputdata);
 
     }
 
@@ -106,7 +106,7 @@ static void onconsoledata(struct message *message)
 
         default:
             ring_write(&input, &data[i], 1);
-            channel_send(0, output, MESSAGE_TYPE_DATA, 1, &data[i]);
+            channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
 
             if (data[i] == '\n' && (length = ring_read(&input, buffer, 4096)))
                 interpret(buffer, length);
@@ -140,18 +140,18 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&remote, option_getstring("remote-address"));
         socket_bind_tcpv(&remote, option_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
         socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
-        socket_resolvelocal(0, ethernet, &local);
+        socket_resolvelocal(ethernet, &local);
 
         if (cstring_length(option_getstring("domain")))
             dnsresolve(&remote, option_getstring("domain"));
 
-        channel_send(0, ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(0, ethernet, &local, &router);
-        socket_connect_tcp(0, ethernet, &local, &remote, &router);
+        socket_resolveremote(ethernet, &local, &router);
+        socket_connect_tcp(ethernet, &local, &remote, &router);
 
         if (timer)
             settimeout(timer, 0);
@@ -159,22 +159,22 @@ static void onmain(struct message *message)
         if (remote.info.tcp.state == TCP_STATE_ESTABLISHED)
         {
 
-            socket_send_tcp(0, ethernet, &local, &remote, &router, buildrequest(4096, buffer), buffer);
+            socket_send_tcp(ethernet, &local, &remote, &router, buildrequest(4096, buffer), buffer);
 
-            while ((count = socket_receive(0, ethernet, &local, &remote, 1, &router, buffer, 4096)))
-                channel_send(0, output, MESSAGE_TYPE_DATA, count, buffer);
+            while ((count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, 4096)))
+                channel_send(output, MESSAGE_TYPE_DATA, count, buffer);
 
         }
 
         else
         {
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_ERROR, "Could not connect\n");
-            channel_close(0);
+            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "Could not connect\n");
+            channel_close();
 
         }
 
-        channel_send(0, ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

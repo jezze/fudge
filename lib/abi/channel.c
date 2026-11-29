@@ -15,13 +15,13 @@ struct inbox
     struct message_box held;
     unsigned int index;
     unsigned int count;
-    unsigned int used;
     unsigned int state;
 
 };
 
 static void (*listeners[CHANNEL_EVENTS])(struct message *message);
-static struct inbox inboxes[MESSAGE_CHANNELS];
+static struct inbox inbox;
+static unsigned int depth;
 static unsigned int owner;
 static unsigned int status;
 static struct message_pipe pipe;
@@ -50,17 +50,17 @@ static unsigned int resolve(unsigned int target)
 
 }
 
-/* where a message to the owner or the previous stage really goes: to = the event sent, target = the task */
-static struct message_route route(unsigned int ichannel, unsigned int target, unsigned int event)
+static struct message_route route(unsigned int target, unsigned int event)
 {
 
+    /* where a message to the owner or the previous stage really goes: to = the event sent, target = the task */
     struct message_route result;
 
     result.event = event;
     result.to = event;
     result.target = target;
 
-    if (!ichannel && (target == owner || (pipe.prev && target == pipe.prev)))
+    if (target == owner || (pipe.prev && target == pipe.prev))
     {
 
         struct message_route *found = findroute(event);
@@ -104,11 +104,8 @@ static void setpipe(struct message *message)
 
 }
 
-static unsigned int frominput(unsigned int ichannel, unsigned int source)
+static unsigned int frominput(unsigned int source)
 {
-
-    if (ichannel)
-        return 1;
 
     if (pipe.prev)
         return source == pipe.prev;
@@ -120,19 +117,21 @@ static unsigned int frominput(unsigned int ichannel, unsigned int source)
 
 }
 
-/* mail was copied out when picked, so only a page given with a message is left to give back */
 static void finish(struct message *message)
 {
 
+    /* mail was copied out when picked, so only a page given with a message is left to give back */
     if (message->page)
         page_free(message->data);
 
+    message->page = 0;
+
 }
 
-/* a box is moved or copied whole: mail data is its own payload, a page stays where it is */
 static void copybox(struct message_box *to, struct message_box *from)
 {
 
+    /* a box is moved or copied whole: mail data is its own payload, a page stays where it is */
     buffer_copy(to, from, sizeof (struct message_box));
 
     if (from->message.data == from->payload)
@@ -140,28 +139,28 @@ static void copybox(struct message_box *to, struct message_box *from)
 
 }
 
-static unsigned int fill(unsigned int ichannel, struct inbox *inbox, unsigned int flags)
+static unsigned int fill(unsigned int flags)
 {
 
     unsigned int status;
     unsigned int i;
 
-    for (i = 0; inbox->index + i < inbox->count; i++)
-        copybox(&inbox->boxes[i], &inbox->boxes[inbox->index + i]);
+    for (i = 0; inbox.index + i < inbox.count; i++)
+        copybox(&inbox.boxes[i], &inbox.boxes[inbox.index + i]);
 
-    inbox->index = 0;
-    inbox->count = i;
+    inbox.index = 0;
+    inbox.count = i;
 
-    if (inbox->count == MESSAGE_SLOTS)
+    if (inbox.count == MESSAGE_SLOTS)
         return MESSAGE_OK;
 
-    status = call_pick(ichannel, &inbox->boxes[inbox->count], MESSAGE_SLOTS - inbox->count, flags);
+    status = call_pick(0, &inbox.boxes[inbox.count], MESSAGE_SLOTS - inbox.count, flags);
 
     if (status == MESSAGE_OK)
     {
 
-        while (inbox->count < MESSAGE_SLOTS && inbox->boxes[inbox->count].message.type)
-            inbox->count++;
+        while (inbox.count < MESSAGE_SLOTS && inbox.boxes[inbox.count].message.type)
+            inbox.count++;
 
     }
 
@@ -169,74 +168,65 @@ static unsigned int fill(unsigned int ichannel, struct inbox *inbox, unsigned in
 
 }
 
-/* pages come in the mailbox with the mail, in the order all of it was sent */
-/* into a box of the caller's: a handler may pick more on the same channel before it is done with this one */
-static unsigned int take(unsigned int ichannel, struct message_box *box, unsigned int flags)
+static unsigned int take(struct message_box *box, unsigned int flags)
 {
 
-    struct inbox *inbox = &inboxes[ichannel];
+    /* the message held from the last pick is finished with: a handler may pick more before it is done with its own */
+    finish(&inbox.held.message);
 
-    inbox->used = 1;
-
-    channel_done(ichannel);
-
-    if (inbox->index == inbox->count)
+    if (inbox.index == inbox.count)
     {
 
-        unsigned int status = fill(ichannel, inbox, flags);
+        unsigned int status = fill(flags);
 
         if (status != MESSAGE_OK)
             return status;
 
     }
 
-    copybox(box, &inbox->boxes[inbox->index++]);
+    copybox(box, &inbox.boxes[inbox.index++]);
 
     return MESSAGE_OK;
 
 }
 
-/* the message is the caller's until its next pick on the channel, and so is a page given with it */
-static struct message *hand(unsigned int ichannel, struct message_box *box)
+static struct message *hand(struct message_box *box)
 {
 
-    struct inbox *inbox = &inboxes[ichannel];
+    /* the message is the caller's until its next pick, and so is a page given with it */
+    copybox(&inbox.held, box);
 
-    copybox(&inbox->held, box);
-
-    return &inbox->held.message;
+    return &inbox.held.message;
 
 }
 
-static unsigned int canpick(unsigned int ichannel)
+static unsigned int canpick(void)
 {
 
-    return ichannel < MESSAGE_CHANNELS && inboxes[ichannel].state != CHANNEL_STATE_CLOSED;
+    return inbox.state != CHANNEL_STATE_CLOSED;
 
 }
 
-static void dispatch(unsigned int ichannel, struct message *message)
+static void apply(struct message *message)
 {
 
-    struct inbox *inbox = &inboxes[ichannel];
-
-    if (message->type == MESSAGE_TYPE_MAIN && !ichannel)
-        setpipe(message);
-
-    if (message->type < CHANNEL_EVENTS && listeners[message->type])
-        listeners[message->type](message);
-
+    /* what a message does to the channel itself, before any listener sees it */
     switch (message->type)
     {
 
+    case MESSAGE_TYPE_MAIN:
+        setpipe(message);
+
+        break;
+
     case MESSAGE_TYPE_TERM:
-        if (inbox->state == CHANNEL_STATE_OPENED && frominput(ichannel, message->source))
-            inbox->state = CHANNEL_STATE_CLOSING;
+        if (inbox.state == CHANNEL_STATE_OPENED && frominput(message->source))
+            inbox.state = CHANNEL_STATE_CLOSING;
 
         break;
 
     case MESSAGE_TYPE_INTERRUPT:
-        inbox->state = CHANNEL_STATE_CLOSED;
+        inbox.state = CHANNEL_STATE_CLOSED;
 
         break;
 
@@ -244,39 +234,25 @@ static void dispatch(unsigned int ichannel, struct message *message)
 
 }
 
-/* while a send waits, queued mail is moved into the inbox on every channel, which frees its slots for whoever waits on this task; nothing is handled out of turn */
-static void relieve(void)
+static void dispatch(struct message *message)
 {
 
-    unsigned int i;
+    apply(message);
 
-    /* only channels already in use: a pick on any other would take a mailbox from the pool for nothing */
-    for (i = 0; i < MESSAGE_CHANNELS; i++)
-    {
-
-        if (inboxes[i].used && canpick(i))
-            fill(i, &inboxes[i], 0);
-
-    }
+    if (message->type < CHANNEL_EVENTS && listeners[message->type])
+        listeners[message->type](message);
 
 }
 
-static unsigned int pick(unsigned int ichannel, struct message_box *box)
+static unsigned int pick(struct message_box *box)
 {
 
-    while (canpick(ichannel))
+    /* a blocking pick waits for any mail at all, so it is only allowed outside a request */
+    while (!depth && canpick())
     {
 
-        unsigned int status = take(ichannel, box, MESSAGE_FLAG_BLOCK);
-
-        switch (status)
+        switch (take(box, MESSAGE_FLAG_BLOCK))
         {
-
-        case MESSAGE_RETRY:
-            if (ichannel)
-                relieve();
-
-            continue;
 
         case MESSAGE_OK:
             return box->message.type;
@@ -292,26 +268,23 @@ static unsigned int pick(unsigned int ichannel, struct message_box *box)
 
 }
 
-/* the payload is the data given, or the page given */
 static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
 {
 
     unsigned int status;
 
-    if (ichannel < MESSAGE_CHANNELS)
-        inboxes[ichannel].used = 1;
-
+    /* a refused send handles this task's own mail before it tries again: whoever waits on this task may be the one in the way */
     while ((status = call_place(ichannel, target, event, count, data, page)) == MESSAGE_RETRY)
-        relieve();
+        channel_drain();
 
     return status == MESSAGE_OK;
 
 }
 
-/* the payload goes in a new page; the page is the receiver's to free once read */
-static unsigned int placepage(unsigned int ichannel, unsigned int target, unsigned int event, unsigned int count, void *data)
+static unsigned int placepage(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
+    /* the payload goes in a new page; the page is the receiver's to free once read */
     void *page;
 
     if (count > PAGE_SIZE)
@@ -321,7 +294,7 @@ static unsigned int placepage(unsigned int ichannel, unsigned int target, unsign
 
     buffer_copy(page, data, count);
 
-    if (channel_give(ichannel, target, event, count, page))
+    if (channel_give(target, event, count, page))
         return event;
 
     page_free(page);
@@ -330,33 +303,75 @@ static unsigned int placepage(unsigned int ichannel, unsigned int target, unsign
 
 }
 
-/* control is small and never cut short: one too large fails, reported where this task reports its errors */
 unsigned int channel_toolong(void)
 {
 
+    /* control is small and never cut short: one too large fails, reported where this task reports its errors */
     char *error = "Control message too long\n";
 
     if (owner)
-        channel_send(0, owner, MESSAGE_TYPE_ERROR, cstring_length(error), error);
+        channel_send(owner, MESSAGE_TYPE_ERROR, cstring_length(error), error);
 
     return 0;
 
 }
 
-static unsigned int place(unsigned int ichannel, unsigned int target, unsigned int event, unsigned int count, void *data)
+static unsigned int place(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
     if (message_isdata(event))
-        return placepage(ichannel, target, event, count, data);
+        return placepage(target, event, count, data);
 
     if (count > MESSAGE_CONTROLSIZE)
         return channel_toolong();
 
-    return (deliver(ichannel, target, event, count, data, 0)) ? event : 0;
+    return (deliver(0, target, event, count, data, 0)) ? event : 0;
 
 }
 
-unsigned int channel_send(unsigned int ichannel, unsigned int target, unsigned int event, unsigned int count, void *data)
+static void flush(unsigned int ichannel)
+{
+
+    /* anything still in a reply channel when a request starts is from an earlier one */
+    struct message_box box;
+
+    while (call_pick(ichannel, &box, 1, 0) == MESSAGE_OK)
+        finish(&box.message);
+
+}
+
+static unsigned int await(unsigned int ichannel, unsigned int target, struct message_box *box)
+{
+
+    /* the reply comes first; the task's own mail is handled while there is none, and it sleeps only when both are empty */
+    for (;;)
+    {
+
+        unsigned int status = call_pick(ichannel, box, 1, 0);
+
+        if (status == MESSAGE_RETRY)
+        {
+
+            channel_drain();
+
+            status = call_pick(ichannel, box, 1, MESSAGE_FLAG_BLOCK);
+
+        }
+
+        if (status == MESSAGE_FAILED)
+            return 0;
+
+        if (status == MESSAGE_OK && box->message.source == target)
+            return 1;
+
+        if (status == MESSAGE_OK)
+            finish(&box->message);
+
+    }
+
+}
+
+unsigned int channel_send(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
     struct message_route to;
@@ -382,30 +397,30 @@ unsigned int channel_send(unsigned int ichannel, unsigned int target, unsigned i
 
     }
 
-    to = route(ichannel, target, event);
+    to = route(target, event);
 
-    return place(ichannel, to.target, to.to, count, data);
-
-}
-
-/* a page this task holds goes to the target as named, unrouted; once given it is the receiver's */
-unsigned int channel_give(unsigned int ichannel, unsigned int target, unsigned int event, unsigned int count, void *page)
-{
-
-    return (count <= PAGE_SIZE && deliver(ichannel, target, event, count, 0, page_number(page))) ? event : 0;
+    return place(to.target, to.to, count, data);
 
 }
 
-/* data that came in a page goes on in that page; the message no longer holds it */
-unsigned int channel_forward(unsigned int ichannel, unsigned int target, unsigned int event, struct message *message)
+unsigned int channel_give(unsigned int target, unsigned int event, unsigned int count, void *page)
 {
 
-    struct message_route to = route(ichannel, target, event);
+    /* a page this task holds goes to the target as named, unrouted; once given it is the receiver's */
+    return (count <= PAGE_SIZE && deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
+
+}
+
+unsigned int channel_forward(unsigned int target, unsigned int event, struct message *message)
+{
+
+    /* data that came in a page goes on in that page; the message no longer holds it */
+    struct message_route to = route(target, event);
 
     if (message->page && message_isdata(to.to))
     {
 
-        if (!deliver(ichannel, to.target, to.to, message->length, 0, message->page))
+        if (!deliver(0, to.target, to.to, message->length, 0, message->page))
             return 0;
 
         message->page = 0;
@@ -414,11 +429,11 @@ unsigned int channel_forward(unsigned int ichannel, unsigned int target, unsigne
 
     }
 
-    return channel_send(ichannel, target, event, message->length, message->data);
+    return channel_send(target, event, message->length, message->data);
 
 }
 
-unsigned int channel_sendoption(unsigned int ichannel, unsigned int target, char *key, char *value)
+unsigned int channel_sendoption(unsigned int target, char *key, char *value)
 {
 
     struct message_option option;
@@ -430,11 +445,11 @@ unsigned int channel_sendoption(unsigned int ichannel, unsigned int target, char
     buffer_copy(option.key, key, cstring_length(key));
     buffer_copy(option.value, value, cstring_length(value));
 
-    return channel_send(ichannel, target, MESSAGE_TYPE_OPTION, sizeof (struct message_option), &option);
+    return channel_send(target, MESSAGE_TYPE_OPTION, sizeof (struct message_option), &option);
 
 }
 
-unsigned int channel_sendid(unsigned int ichannel, unsigned int target, unsigned int event, char *id)
+unsigned int channel_sendid(unsigned int target, unsigned int event, char *id)
 {
 
     struct message_id message;
@@ -445,11 +460,11 @@ unsigned int channel_sendid(unsigned int ichannel, unsigned int target, unsigned
     buffer_clear(&message, sizeof (struct message_id));
     buffer_copy(message.id, id, cstring_length(id));
 
-    return channel_send(ichannel, target, event, sizeof (struct message_id), &message);
+    return channel_send(target, event, sizeof (struct message_id), &message);
 
 }
 
-unsigned int channel_sendpath(unsigned int ichannel, unsigned int target, char *path)
+unsigned int channel_sendpath(unsigned int target, char *path)
 {
 
     struct message_path message;
@@ -460,37 +475,77 @@ unsigned int channel_sendpath(unsigned int ichannel, unsigned int target, char *
     buffer_clear(&message, sizeof (struct message_path));
     buffer_copy(message.path, path, cstring_length(path));
 
-    return channel_send(ichannel, target, MESSAGE_TYPE_PATH, sizeof (struct message_path), &message);
+    return channel_send(target, MESSAGE_TYPE_PATH, sizeof (struct message_path), &message);
 
 }
 
-unsigned int channel_send_fmtv(unsigned int ichannel, unsigned int target, unsigned int event, char *fmt, void **args)
+unsigned int channel_send_fmtv(unsigned int target, unsigned int event, char *fmt, void **args)
 {
 
     char buffer[MESSAGE_SIZE];
 
-    return channel_send(ichannel, target, event, cstring_write_fmtv(buffer, MESSAGE_SIZE, 0, fmt, args), buffer);
+    return channel_send(target, event, cstring_write_fmtv(buffer, MESSAGE_SIZE, 0, fmt, args), buffer);
 
 }
 
-struct message *channel_pick(unsigned int ichannel)
+unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
 {
 
     struct message_box box;
+    unsigned int length = 0;
 
-    return (pick(ichannel, &box)) ? hand(ichannel, &box) : 0;
+    /* the request goes out on the channel below the caller, which takes only its reply; the reply's payload is copied out if it is the event asked for */
+    if (depth + 1 >= MESSAGE_CHANNELS)
+        return 0;
 
-}
+    depth++;
 
-unsigned int channel_process(unsigned int ichannel)
-{
+    flush(depth);
 
-    struct message_box box;
-
-    if (pick(ichannel, &box))
+    if (deliver(depth, target, event, count, data, 0) && await(depth, target, &box))
     {
 
-        dispatch(ichannel, &box.message);
+        if (box.message.type == reply)
+            length = buffer_read(buffer, capacity, box.message.data, box.message.length, 0);
+
+        finish(&box.message);
+
+    }
+
+    depth--;
+
+    return length;
+
+}
+
+struct message *channel_pick(void)
+{
+
+    /* the caller handles the message itself; only what it does to the channel is applied */
+    struct message_box box;
+
+    if (pick(&box))
+    {
+
+        apply(&box.message);
+
+        return hand(&box);
+
+    }
+
+    return 0;
+
+}
+
+unsigned int channel_process(void)
+{
+
+    struct message_box box;
+
+    if (pick(&box))
+    {
+
+        dispatch(&box.message);
         finish(&box.message);
 
         return box.message.type;
@@ -501,57 +556,53 @@ unsigned int channel_process(unsigned int ichannel)
 
 }
 
-/* what is waiting is handled without blocking: 1 if the channel is empty now, 0 if it closed */
-unsigned int channel_drain(unsigned int ichannel)
+unsigned int channel_drain(void)
 {
 
+    /* what is waiting is handled without blocking: 1 if the channel is empty now, 0 if it closed */
     struct message_box box;
     unsigned int status = MESSAGE_FAILED;
 
-    while (canpick(ichannel) && (status = take(ichannel, &box, 0)) == MESSAGE_OK)
+    while (canpick() && (status = take(&box, 0)) == MESSAGE_OK)
     {
 
-        dispatch(ichannel, &box.message);
+        dispatch(&box.message);
         finish(&box.message);
 
     }
 
-    return canpick(ichannel) && status == MESSAGE_RETRY;
+    return canpick() && status == MESSAGE_RETRY;
 
 }
 
-/* until the channel is closed; a term only ends channel_loop */
-void channel_hold(unsigned int ichannel)
+void channel_hold(void)
 {
 
-    while (channel_process(ichannel));
+    /* until the channel is closed; a term only ends channel_loop */
+    while (channel_process());
 
 }
 
-void channel_loop(unsigned int ichannel)
+void channel_loop(void)
 {
 
-    while (ichannel < MESSAGE_CHANNELS && inboxes[ichannel].state == CHANNEL_STATE_OPENED && channel_process(ichannel));
+    while (inbox.state == CHANNEL_STATE_OPENED && channel_process());
 
 }
 
-static struct message *poll(unsigned int ichannel, unsigned int source, unsigned int event, unsigned int pages)
+struct message *channel_poll(unsigned int source, unsigned int event)
 {
 
+    /* mail from the source is the caller's when it is the event asked for, or any event if none is; all other mail is handled */
     struct message_box box;
 
-    while (pick(ichannel, &box))
+    while (pick(&box))
     {
 
-        /* a reply given in a page is the caller's, not data for the listeners */
-        if (pages && box.message.source == source && box.message.page)
-            return hand(ichannel, &box);
+        if (box.message.source == source && (!event || box.message.type == event))
+            return hand(&box);
 
-        dispatch(ichannel, &box.message);
-
-        if (!pages && box.message.source == source && box.message.type == event)
-            return hand(ichannel, &box);
-
+        dispatch(&box.message);
         finish(&box.message);
 
         if (box.message.source == source && box.message.type == MESSAGE_TYPE_STATUS)
@@ -563,25 +614,10 @@ static struct message *poll(unsigned int ichannel, unsigned int source, unsigned
 
 }
 
-struct message *channel_poll(unsigned int ichannel, unsigned int source, unsigned int event)
+unsigned int channel_wait(unsigned int source, unsigned int event, unsigned int count, void *data)
 {
 
-    return poll(ichannel, source, event, 0);
-
-}
-
-/* a reply comes in a page from the source; mail from the source meanwhile goes to the listeners as usual */
-struct message *channel_pollreply(unsigned int ichannel, unsigned int source)
-{
-
-    return poll(ichannel, source, 0, 1);
-
-}
-
-unsigned int channel_wait(unsigned int ichannel, unsigned int source, unsigned int event, unsigned int count, void *data)
-{
-
-    struct message *message = channel_poll(ichannel, source, event);
+    struct message *message = channel_poll(source, event);
 
     return (message) ? buffer_read(data, count, message->data, message->length, 0) : 0;
 
@@ -591,6 +627,7 @@ static unsigned int walk(unsigned int target, unsigned int parent, char *path, u
 {
 
     struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
+    struct message_walkresponse response;
 
     if (length > MESSAGE_PATHSIZE)
         return channel_toolong();
@@ -601,16 +638,7 @@ static unsigned int walk(unsigned int target, unsigned int parent, char *path, u
     message.request.parent = parent;
     message.request.length = length;
 
-    if (channel_send(1, target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message))
-    {
-
-        struct message_walkresponse response;
-
-        return (channel_wait(1, target, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
 
 }
 
@@ -618,9 +646,9 @@ static unsigned int readvalue(unsigned int target, unsigned int id)
 {
 
     struct message_readrequest request;
-    struct message *message;
+    char value[16];
     void *page = page_alloc();
-    unsigned int value = 0;
+    unsigned int count = 0;
 
     request.id = id;
     request.offset = 0;
@@ -628,30 +656,13 @@ static unsigned int readvalue(unsigned int target, unsigned int id)
     request.flags = 0;
     request.page = page_hand(page, target);
 
-    if (!request.page)
-    {
+    if (request.page)
+        count = channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, 16, value);
 
-        page_free(page);
-
-        return 0;
-
-    }
-
-    if (channel_send(1, target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request) && (message = channel_pollreply(1, target)))
-    {
-
-        if (message->length <= 16)
-            value = cstring_read_value(message->data, message->length, 10);
-
-        channel_done(1);
-
-        return value;
-
-    }
-
+    /* a page that came back as the reply is freed already; one that did not is still this task's unless a task took it */
     page_free(page);
 
-    return value;
+    return cstring_read_value(value, count, 10);
 
 }
 
@@ -683,18 +694,6 @@ unsigned int channel_lookup(char *name)
 
 }
 
-/* the message last picked or polled on this channel is finished with now, rather than at the next pick */
-void channel_done(unsigned int ichannel)
-{
-
-    struct message *message = &inboxes[ichannel].held.message;
-
-    finish(message);
-
-    message->page = 0;
-
-}
-
 void channel_bind(unsigned int event, void (*callback)(struct message *message))
 {
 
@@ -702,11 +701,10 @@ void channel_bind(unsigned int event, void (*callback)(struct message *message))
 
 }
 
-void channel_close(unsigned int ichannel)
+void channel_close(void)
 {
 
-    if (ichannel < MESSAGE_CHANNELS)
-        inboxes[ichannel].state = CHANNEL_STATE_CLOSED;
+    inbox.state = CHANNEL_STATE_CLOSED;
 
 }
 
@@ -717,13 +715,13 @@ void channel_setstatus(unsigned int code)
 
 }
 
-void channel_exit(unsigned int ichannel)
+void channel_exit(void)
 {
 
     unsigned int i;
 
     for (i = 0; i < pipe.nterms; i++)
-        place(ichannel, resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
+        place(resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
 
     if (owner)
     {
@@ -732,64 +730,54 @@ void channel_exit(unsigned int ichannel)
 
         message.code = status;
 
-        place(ichannel, owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
+        place(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
 
     }
 
 }
 
-static void abortdrain(void)
+static void abortplace(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
+    /* the task is going: what waits for it is dropped unread, only to make room for whoever is refused by it */
     struct message_box boxes[MESSAGE_SLOTS];
-    unsigned int i;
 
-    for (i = 0; i < MESSAGE_CHANNELS; i++)
+    while (call_place(0, target, event, count, data, 0) == MESSAGE_RETRY)
     {
 
-        unsigned int j;
+        unsigned int i;
 
-        if (!inboxes[i].used || call_pick(i, boxes, MESSAGE_SLOTS, 0) != MESSAGE_OK)
+        if (call_pick(0, boxes, MESSAGE_SLOTS, 0) != MESSAGE_OK)
             continue;
 
-        for (j = 0; j < MESSAGE_SLOTS && boxes[j].message.type; j++)
-            finish(&boxes[j].message);
+        for (i = 0; i < MESSAGE_SLOTS && boxes[i].message.type; i++)
+            finish(&boxes[i].message);
 
     }
 
 }
 
-static void abortplace(unsigned int ichannel, unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    do
-    {
-
-        abortdrain();
-
-    } while (call_place(ichannel, target, event, count, data, 0) == MESSAGE_RETRY);
-
-}
-
-void channel_abort(unsigned int ichannel)
+void channel_abort(void)
 {
 
     unsigned int i;
+
+    depth = 0;
 
     if (owner)
     {
 
         struct message_error error;
-        struct message_route to = route(ichannel, owner, MESSAGE_TYPE_ERROR);
+        struct message_route to = route(owner, MESSAGE_TYPE_ERROR);
 
         buffer_clear(&error, sizeof (struct message_error));
         buffer_copy(error.text, "Process aborted\n", 16);
-        abortplace(ichannel, to.target, to.to, sizeof (struct message_error), &error);
+        abortplace(to.target, to.to, sizeof (struct message_error), &error);
 
     }
 
     for (i = 0; i < pipe.nterms && i < PIPE_ROUTES; i++)
-        abortplace(ichannel, resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
+        abortplace(resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
 
     if (owner)
     {
@@ -798,7 +786,7 @@ void channel_abort(unsigned int ichannel)
 
         message.code = MESSAGE_STATUS_ABORTED;
 
-        abortplace(ichannel, owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
+        abortplace(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
 
     }
 

@@ -88,7 +88,7 @@ static void ontimertick(struct message *message)
     R(5, 7, cA, sA)
     R(5, 8, cB, sB)
 
-    channel_send(0, output, MESSAGE_TYPE_DATA, 2, sequence);
+    channel_send(output, MESSAGE_TYPE_DATA, 2, sequence);
 
     for (k = 0; k < SCREENSIZE; k += 80)
     {
@@ -96,7 +96,7 @@ static void ontimertick(struct message *message)
         char *offset = b + k;
         unsigned int count = 80;
 
-        channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "%w\n", offset, &count);
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "%w\n", offset, &count);
 
     }
 
@@ -112,9 +112,9 @@ static void onmain(struct message *message)
 
         output = message->source;
 
-        channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
-        channel_hold(0);
-        channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+        channel_hold();
+        channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

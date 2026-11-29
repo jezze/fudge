@@ -18,7 +18,7 @@ static int accumulator;
 static void refresh(unsigned int wm, int value)
 {
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= result label \"%i\"\n", &value);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= result label \"%i\"\n", &value);
 
 }
 
@@ -36,7 +36,7 @@ static void fail(unsigned int wm)
 {
 
     clear();
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= result label \"Error\"\n");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= result label \"Error\"\n");
 
 }
 
@@ -166,9 +166,9 @@ static void onmain(struct message *message)
 
         char *alfi = "initrd:data/alfi/wcalc.alfi";
 
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-        channel_hold(0);
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_hold();
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
 

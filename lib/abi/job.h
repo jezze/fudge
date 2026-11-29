@@ -43,13 +43,13 @@ struct job
 
 };
 
-unsigned int job_spawn(struct job *job, unsigned int ichannel, char *bindir);
-void job_run(struct job *job, unsigned int ichannel, char *pwd);
-void job_abort(struct job *job, unsigned int ichannel);
+unsigned int job_spawn(struct job *job, char *bindir);
+void job_run(struct job *job, char *pwd);
+void job_abort(struct job *job);
 void job_detach(struct job *job);
 unsigned int job_exist(struct job *job, unsigned int target);
 unsigned int job_exit(struct job *job, unsigned int target);
-void job_kill(struct job *job, unsigned int ichannel, unsigned int target);
-void job_sendfirst(struct job *job, unsigned int ichannel, unsigned int event, unsigned int count, void *buffer);
-void job_sendall(struct job *job, unsigned int ichannel, unsigned int event, unsigned int count, void *buffer);
+void job_kill(struct job *job, unsigned int target);
+void job_sendfirst(struct job *job, unsigned int event, unsigned int count, void *buffer);
+void job_sendall(struct job *job, unsigned int event, unsigned int count, void *buffer);
 unsigned int job_count(struct job *job);

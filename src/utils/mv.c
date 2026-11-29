@@ -20,7 +20,7 @@ static void onterm(struct message *message)
 {
 
     if (paths != 2)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Usage: mv <source> <destination>\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: mv <source> <destination>\n");
 
 }
 

@@ -33,7 +33,7 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
     char *cookie = option_getstring("cookie");
     char *cookiename = (cookie[0]) ? "Cookie: " : "";
     char *cookieend = (cookie[0]) ? "\r\n" : "";
-    unsigned int target = fs_spawn(1, "initrd:bin/socket");
+    unsigned int target = fs_spawn("initrd:bin/socket");
 
     if (target)
     {
@@ -41,20 +41,20 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
         struct message_pipe pipe;
         struct message *message;
 
-        channel_sendoption(1, target, "mode", mode);
-        channel_sendoption(1, target, "remote-address", address);
-        channel_sendoption(1, target, "remote-port", port);
-        channel_sendoption(1, target, "server-name", url->host);
+        channel_sendoption(target, "mode", mode);
+        channel_sendoption(target, "remote-address", address);
+        channel_sendoption(target, "remote-port", port);
+        channel_sendoption(target, "server-name", url->host);
         message_initpipe(&pipe);
-        channel_send(1, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
-        if ((message = channel_poll(1, target, MESSAGE_TYPE_READY)))
+        if ((message = channel_poll(target, MESSAGE_TYPE_READY)))
         {
 
-            channel_send_fmt(1, target, MESSAGE_TYPE_QUERYREQUEST, "GET /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\n%s%s%sConnection: close\r\n\r\n", path, mark, query, url->host, cookiename, cookie, cookieend);
+            channel_send_fmt(target, MESSAGE_TYPE_QUERYREQUEST, "GET /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\n%s%s%sConnection: close\r\n\r\n", path, mark, query, url->host, cookiename, cookie, cookieend);
 
-            while ((message = channel_poll(1, target, MESSAGE_TYPE_DATA)))
-                channel_forward(0, source, MESSAGE_TYPE_DATA, message);
+            while ((message = channel_poll(target, MESSAGE_TYPE_DATA)))
+                channel_forward(source, MESSAGE_TYPE_DATA, message);
 
         }
 
@@ -85,7 +85,7 @@ static void onmain(struct message *message)
         else if (system_resolve(url.host, address, 32))
             opensocket(message->source, &url, address);
         else
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not resolve: %s\n", url.host);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not resolve: %s\n", url.host);
 
     }
 

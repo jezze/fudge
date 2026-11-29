@@ -4,13 +4,12 @@
 
 .global channel_send_fmt
 channel_send_fmt:
-    leal 20(%esp), %eax
+    leal 16(%esp), %eax
     pushl %eax
-    pushl 20(%esp)
-    pushl 20(%esp)
-    pushl 20(%esp)
-    pushl 20(%esp)
+    pushl 16(%esp)
+    pushl 16(%esp)
+    pushl 16(%esp)
     call channel_send_fmtv
-    addl $20, %esp
+    addl $16, %esp
     ret
 

@@ -1,9 +1,6 @@
-#define MAILBOX_REPLYSLOTS              1
 #define MAILBOX_MAILSLOTS               1
 #define MAILBOX_NOTIFY                  0
 #define MAILBOX_MAIL                    1
-#define MAILBOX_REPLY                   2
-#define MAILBOX_KEPT                    3
 
 struct mailbox
 {
@@ -17,17 +14,14 @@ struct mailbox
     struct list_item items[MESSAGE_SLOTS];
     struct list free;
     struct list queued;
-    unsigned int reply;
-    unsigned int reserved;
+    unsigned int pending;
 
 };
 
-void mailbox_sleep(struct mailbox *mailbox);
 unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *boxes, unsigned int count, unsigned int flags);
-unsigned int mailbox_reservereply(struct mailbox *mailbox);
-void mailbox_unreservereply(struct mailbox *mailbox);
-unsigned int mailbox_keepreply(struct mailbox *mailbox);
-void mailbox_unreserve(struct mailbox *mailbox);
+unsigned int mailbox_reserve(struct mailbox *mailbox, unsigned int target);
+void mailbox_release(struct mailbox *mailbox, unsigned int target);
+void mailbox_fail(struct mailbox *mailbox, unsigned int target);
 unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned int source, unsigned int event, unsigned int count, void *data);
 void mailbox_reset(struct mailbox *mailbox);
 void mailbox_register(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel);

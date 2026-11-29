@@ -52,7 +52,7 @@ static unsigned int writeramp(unsigned int target, unsigned int id)
 
     putheader();
 
-    if (fs_write_all(1, target, id, chunk, HEADERSIZE, 0) != HEADERSIZE)
+    if (fs_write_all(target, id, chunk, HEADERSIZE, 0) != HEADERSIZE)
         return 0;
 
     for (frame = 0; frame < FRAMES; frame++)
@@ -68,7 +68,7 @@ static unsigned int writeramp(unsigned int target, unsigned int id)
         if (count == PAGE_SIZE || frame == FRAMES - 1)
         {
 
-            if (fs_write_all(1, target, id, chunk, count, offset) != count)
+            if (fs_write_all(target, id, chunk, count, offset) != count)
                 return 0;
 
             offset += count;
@@ -86,13 +86,13 @@ static void onmain(struct message *message)
 {
 
     unsigned int target = fs_auth("mem:");
-    unsigned int parent = (target) ? fs_walk(1, target, 0, "mem:") : 0;
-    unsigned int id = (parent) ? fs_create(1, target, parent, "ramp.wav", 8) : 0;
+    unsigned int parent = (target) ? fs_walk(target, 0, "mem:") : 0;
+    unsigned int id = (parent) ? fs_create(target, parent, "ramp.wav", 8) : 0;
 
     if (!channel_lookup("mixer"))
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "no mixer, skipped\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "no mixer, skipped\n");
 
         return;
 
@@ -101,14 +101,14 @@ static void onmain(struct message *message)
     if (!id || !writeramp(target, id))
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "mem:ramp.wav could not be written\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "mem:ramp.wav could not be written\n");
 
         return;
 
     }
 
     if (!system_run(message->source, "sound mem:ramp.wav"))
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "sound did not exit cleanly\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sound did not exit cleanly\n");
 
 }
 

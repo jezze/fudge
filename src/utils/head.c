@@ -19,7 +19,7 @@ static void output(unsigned int source, struct message *message)
     }
 
     if (i)
-        channel_send(0, source, MESSAGE_TYPE_DATA, i, data);
+        channel_send(source, MESSAGE_TYPE_DATA, i, data);
 
 }
 
@@ -35,7 +35,7 @@ static void onpath(struct message *message)
 
     lines = 0;
 
-    fs_read_each(1, message->source, message->data, output);
+    fs_read_each(message->source, message->data, output);
 
 }
 

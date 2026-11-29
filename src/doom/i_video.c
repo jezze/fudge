@@ -448,7 +448,7 @@ static void flush(void)
 
     }
 
-    channel_sendid(0, wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
 
     flushing = 1;
     dirty = 0;
@@ -535,7 +535,7 @@ void I_FinishUpdate(void)
     videoflush.width = outwidth;
     videoflush.height = outheight;
 
-    channel_send(0, videotarget, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+    channel_send(videotarget, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
 }
 
@@ -556,10 +556,8 @@ static void setmode(void)
     videoconf.height = option_getdecimal("height");
     videoconf.bpp = 4;
 
-    channel_send(0, videotarget, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-    channel_send(1, videotarget, MESSAGE_TYPE_INFO, 0, 0);
-
-    if (channel_wait(1, videotarget, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
+    channel_send(videotarget, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
+    if (channel_request(videotarget, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
     {
 
         framebuffer = (unsigned int *)videoinfo.framebuffer;
@@ -618,8 +616,7 @@ static void enterfullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -630,10 +627,10 @@ static void enterfullscreen(void)
     fullscreen = 1;
     wanted = 1;
 
-    channel_send(0, keyboard, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
 
     if (mouse)
-        channel_send(0, mouse, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(mouse, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
@@ -641,10 +638,10 @@ static void enterfullscreen(void)
 static void leavefullscreen(void)
 {
 
-    channel_send(0, keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (mouse)
-        channel_send(0, mouse, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(mouse, MESSAGE_TYPE_UNLINK, 0, 0);
 
     mousex = 0;
     mousey = 0;
@@ -665,8 +662,7 @@ static void leavefullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMUNGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMUNGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -687,7 +683,7 @@ static void switchscreen(unsigned int on)
 void I_StartTic(void)
 {
 
-    if (!channel_drain(0))
+    if (!channel_drain())
         I_SafeExit(0);
 
     if (wanted != fullscreen)
@@ -746,19 +742,19 @@ static unsigned int createscreen(void)
     screenwidth = SCREENWIDTH;
     screenheight = SCREENHEIGHT;
     screentarget = fs_auth("mem:");
-    parent = (screentarget) ? fs_walk(1, screentarget, 0, "mem:") : 0;
+    parent = (screentarget) ? fs_walk(screentarget, 0, "mem:") : 0;
 
     for (i = 0; i < SCREENS && parent && !screenid; i++)
     {
 
         cstring_write_fmt(screenname, 32, 0, "doomscreen%u\\0", &i);
 
-        screenid = fs_create(1, screentarget, parent, screenname, cstring_length(screenname));
+        screenid = fs_create(screentarget, parent, screenname, cstring_length(screenname));
 
     }
 
-    if (screenid && fs_write(1, screentarget, screenid, &zero, 4, screenwidth * screenheight * 4 - 4) == 4)
-        screen = fs_mmap(1, screentarget, screenid, 0);
+    if (screenid && fs_write(screentarget, screenid, &zero, 4, screenwidth * screenheight * 4 - 4) == 4)
+        screen = fs_mmap(screentarget, screenid, 0);
 
     return screen != 0;
 
@@ -769,8 +765,8 @@ static void showwindow(void)
 
     char *alfi = "initrd:data/alfi/doom.alfi";
 
-    channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &screenwidth, &screenheight);
+    channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &screenwidth, &screenheight);
 
 }
 
@@ -783,13 +779,13 @@ static void shutdowngraphics(void)
     if (screen)
     {
 
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-        fs_munmap(1, screentarget, screenid);
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        fs_munmap(screentarget, screenid);
 
     }
 
     if (screenid)
-        fs_remove(1, screentarget, fs_walk(1, screentarget, 0, "mem:"), screenid);
+        fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
 }
 

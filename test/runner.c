@@ -1,7 +1,7 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define TESTS                           19
+#define TESTS                           18
 #define PATHSIZE                        64
 #define DEADLINE                        30000
 #define GRACE                           5000
@@ -24,7 +24,6 @@ static struct test tests[TESTS] = {
     {"pingpong", 0},
     {"flood", 0},
     {"window0", 0},
-    {"window1", 0},
     {"deadlock", 0},
     {"abort", 0},
     {"stale", 0},
@@ -53,7 +52,7 @@ static void arm(unsigned int id, unsigned int ms)
     timerrequest.repeat = 0;
 
     if (timer)
-        channel_send(1, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+        channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
@@ -85,24 +84,24 @@ static unsigned int run(unsigned int id, char *name)
     struct message *message;
 
     cstring_write_fmt(path, PATHSIZE, 0, "initrd:test/%s\\0", name);
-    channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s start\n", name);
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s start\n", name);
 
-    target = fs_spawn(1, path);
+    target = fs_spawn(path);
 
     if (!target)
     {
 
-        channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s: spawn failed\n", name);
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: spawn failed\n", name);
 
         return RESULT_FAIL;
 
     }
 
-    channel_send(1, target, MESSAGE_TYPE_MAIN, 0, 0);
-    channel_send(1, target, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
+    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
     arm(id, DEADLINE);
 
-    while ((message = channel_pick(1)))
+    while ((message = channel_pick()))
     {
 
         struct message_status *status;
@@ -115,13 +114,13 @@ static unsigned int run(unsigned int id, char *name)
             {
 
                 call_kill(target);
-                channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s: did not abort, killed\n", name);
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: did not abort, killed\n", name);
 
                 return RESULT_HANG;
 
             }
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s: deadline passed, mailbox %u, aborting\n", name, &target);
+            channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: deadline passed, mailbox %u, aborting\n", name, &target);
             dump();
             call_kill(target);
             arm(id, GRACE);
@@ -141,7 +140,7 @@ static unsigned int run(unsigned int id, char *name)
             error = message_validate(MESSAGE_TYPE_ERROR, message->data, message->length);
 
             if (error)
-                channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s: %s", name, error->text);
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: %s", name, error->text);
 
             break;
 
@@ -174,10 +173,10 @@ static void onmain(struct message *message)
     output = channel_lookup("console:0");
     timer = channel_lookup("timer:0");
 
-    channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test boot ok\n");
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "test boot ok\n");
 
     if (!timer)
-        channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test runner: no timer:0, tests have no deadline\n");
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "test runner: no timer:0, tests have no deadline\n");
 
     for (i = 0; i < TESTS; i++)
     {
@@ -190,7 +189,7 @@ static void onmain(struct message *message)
             if (result == RESULT_OK)
             {
 
-                channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s fixed, take it off the known list\n", tests[i].name);
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s fixed, take it off the known list\n", tests[i].name);
 
                 failed++;
 
@@ -199,7 +198,7 @@ static void onmain(struct message *message)
             else
             {
 
-                channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s known: %s\n", tests[i].name, tests[i].known);
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s known: %s\n", tests[i].name, tests[i].known);
 
                 known++;
 
@@ -210,7 +209,7 @@ static void onmain(struct message *message)
         else if (result == RESULT_OK)
         {
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s ok\n", tests[i].name);
+            channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s ok\n", tests[i].name);
 
             passed++;
 
@@ -219,7 +218,7 @@ static void onmain(struct message *message)
         else
         {
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "test %s %s\n", tests[i].name, (result == RESULT_HANG) ? "hang" : "fail");
+            channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s %s\n", tests[i].name, (result == RESULT_HANG) ? "hang" : "fail");
 
             failed++;
 
@@ -227,7 +226,7 @@ static void onmain(struct message *message)
 
     }
 
-    channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "tests done %u passed %u failed %u known\n", &passed, &failed, &known);
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "tests done %u passed %u failed %u known\n", &passed, &failed, &known);
 
 }
 

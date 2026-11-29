@@ -165,7 +165,7 @@ static void sendinfo(unsigned int target)
     audioinfo.channels = 2;
     audioinfo.bits = 16;
 
-    channel_send(0, target, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
+    channel_send(target, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
 
 }
 
@@ -385,7 +385,7 @@ static unsigned int setformat(unsigned int target, unsigned int value)
     audioconf.channels = 2;
     audioconf.bits = 16;
 
-    return channel_send(0, target, MESSAGE_TYPE_AUDIOCONF, sizeof (struct message_audioconf), &audioconf);
+    return channel_send(target, MESSAGE_TYPE_AUDIOCONF, sizeof (struct message_audioconf), &audioconf);
 
 }
 
@@ -621,7 +621,7 @@ static void onreadrequest(struct message *message)
     for (i = request->offset; request->id == ROOT && i < ROOTRECORDS && (c + 1) * sizeof (struct record) <= request->count; i++)
         record_init(&listing->records[c++], ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
 
-    channel_give(0, message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
+    channel_give(message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
 
 }
 
@@ -638,7 +638,7 @@ static void onstatrequest(struct message *message)
 
         result.response.count = (request->id == ROOT) ? sizeof (struct record) : 0;
 
-        channel_send(0, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + result.response.count, &result);
+        channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + result.response.count, &result);
 
     }
 
@@ -655,7 +655,7 @@ static void onwalkrequest(struct message *message)
 
         response.id = walk(request->parent, request->length, (char *)(request + 1));
 
-        channel_send(0, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -679,15 +679,13 @@ static void onmain(struct message *message)
     if (!timer)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Timer service not found: %s\n", option_getstring("timer-service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Timer service not found: %s\n", option_getstring("timer-service"));
 
         return;
 
     }
 
-    channel_send(1, timer, MESSAGE_TYPE_INFO, 0, 0);
-
-    if (!channel_wait(1, timer, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) || !timerinfo.hz)
+    if (!channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) || !timerinfo.hz)
         return;
 
     hz = timerinfo.hz;
@@ -695,15 +693,15 @@ static void onmain(struct message *message)
     if (call_announce(0, cstring_length(option_getstring("service")), option_getstring("service")) != MESSAGE_OK)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
 
         return;
 
     }
 
-    channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
-    channel_hold(0);
-    channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+    channel_hold();
+    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 

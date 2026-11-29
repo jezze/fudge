@@ -161,7 +161,7 @@ unsigned int tls_loadanchors(unsigned int source, char *path)
     incert = 0;
 
     br_pem_decoder_init(&pem);
-    fs_read_each(1, source, path, onpemdata);
+    fs_read_each(source, path, onpemdata);
 
     return nanchors;
 
@@ -199,7 +199,7 @@ unsigned int tls_request(struct tls_connection *connection, unsigned int count, 
 
             buffer = br_ssl_engine_sendrec_buf(engine, &length);
 
-            socket_send_tcp(0, connection->ethernet, connection->local, connection->remote, connection->router, length, buffer);
+            socket_send_tcp(connection->ethernet, connection->local, connection->remote, connection->router, length, buffer);
             br_ssl_engine_sendrec_ack(engine, length);
 
             continue;
@@ -248,7 +248,7 @@ unsigned int tls_request(struct tls_connection *connection, unsigned int count, 
                     break;
 
                 pendingoffset = 0;
-                pendingcount = socket_receive(0, connection->ethernet, connection->local, connection->remote, 1, connection->router, received, MESSAGE_SIZE);
+                pendingcount = socket_receive(connection->ethernet, connection->local, connection->remote, 1, connection->router, received, MESSAGE_SIZE);
 
                 if (!pendingcount)
                     break;

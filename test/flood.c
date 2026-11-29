@@ -10,7 +10,7 @@ static void setoption(unsigned int target, char *key, unsigned int value)
     char text[16];
 
     cstring_write_fmt(text, 16, 0, "%u\\0", &value);
-    channel_sendoption(1, target, key, text);
+    channel_sendoption(target, key, text);
 
 }
 
@@ -22,8 +22,8 @@ static void start(unsigned int target)
 
     message_initpipe(&pipe);
     setoption(target, "count", count);
-    channel_send(1, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-    channel_send(1, target, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
 }
 
@@ -58,12 +58,12 @@ static void onmain(struct message *message)
     {
 
         next[started] = 0;
-        targets[started] = fs_spawn(1, "initrd:test/sender");
+        targets[started] = fs_spawn("initrd:test/sender");
 
         if (!targets[started])
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "sender %u spawn failed\n", &started);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u spawn failed\n", &started);
 
             break;
 
@@ -75,7 +75,7 @@ static void onmain(struct message *message)
     for (i = 0; i < started; i++)
         start(targets[i]);
 
-    while (done < started && (current = channel_pick(1)))
+    while (done < started && (current = channel_pick()))
     {
 
         struct message_status *status;
@@ -96,7 +96,7 @@ static void onmain(struct message *message)
             buffer_copy(&value, current->data, sizeof (unsigned int));
 
             if (value != next[i])
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "sender %u sent %u, expected %u\n", &i, &value, &next[i]);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u sent %u, expected %u\n", &i, &value, &next[i]);
 
             next[i] = value + 1;
 
@@ -106,7 +106,7 @@ static void onmain(struct message *message)
             status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
 
             if (!status || status->code != MESSAGE_STATUS_OK)
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "sender %u did not exit cleanly\n", &i);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u did not exit cleanly\n", &i);
 
             done++;
 
@@ -120,7 +120,7 @@ static void onmain(struct message *message)
     {
 
         if (next[i] != COUNT)
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "sender %u: %u of its messages arrived\n", &i, &next[i]);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u: %u of its messages arrived\n", &i, &next[i]);
 
     }
 

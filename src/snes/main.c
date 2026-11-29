@@ -206,7 +206,7 @@ static void flush(void)
     }
 
     draw(screen, WIDTH, 1);
-    channel_sendid(0, wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
 
     flushing = 1;
     dirty = 0;
@@ -243,7 +243,7 @@ static void present(void)
     videoflush.width = totw;
     videoflush.height = toth;
 
-    channel_send(0, video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+    channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
 }
 
@@ -270,7 +270,7 @@ static void sendaudio(unsigned int count)
 
     }
 
-    channel_send(1, audio, MESSAGE_TYPE_DATA, count * 4, audiodata);
+    channel_send(audio, MESSAGE_TYPE_DATA, count * 4, audiodata);
 
     audioahead += count;
 
@@ -339,10 +339,8 @@ static void setupvideo(void)
     videoconf.height = option_getdecimal("height");
     videoconf.bpp = option_getdecimal("bpp");
 
-    channel_send(0, video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-    channel_send(1, video, MESSAGE_TYPE_INFO, 0, 0);
-
-    if (channel_wait(1, video, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
+    channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
+    if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
     {
 
         framebuffer = (unsigned int *)videoinfo.framebuffer;
@@ -373,8 +371,7 @@ static void enterfullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -385,14 +382,14 @@ static void enterfullscreen(void)
     fullscreen = 1;
     wanted = 1;
 
-    channel_send(0, keyboard, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
 static void leavefullscreen(void)
 {
 
-    channel_send(0, keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
     releaseall();
     setupcolumns(1);
 
@@ -403,8 +400,7 @@ static void leavefullscreen(void)
     if (wm)
     {
 
-        channel_send(1, wm, MESSAGE_TYPE_WMUNGRAB, 0, 0);
-        channel_wait(1, wm, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_request(wm, MESSAGE_TYPE_WMUNGRAB, 0, 0, MESSAGE_TYPE_WMACK, 0, 0);
 
     }
 
@@ -413,21 +409,21 @@ static void leavefullscreen(void)
 static void switchscreen(unsigned int on)
 {
 
-    channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (on)
         enterfullscreen();
     else
         leavefullscreen();
 
-    channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
 }
 
 static void run(void)
 {
 
-    while (channel_drain(0))
+    while (channel_drain())
     {
 
         unsigned int due;
@@ -463,7 +459,7 @@ static void run(void)
 
         }
 
-        else if (!channel_process(0))
+        else if (!channel_process())
             break;
 
     }
@@ -615,19 +611,19 @@ static unsigned int createscreen(void)
     unsigned int i;
 
     screentarget = fs_auth("mem:");
-    parent = (screentarget) ? fs_walk(1, screentarget, 0, "mem:") : 0;
+    parent = (screentarget) ? fs_walk(screentarget, 0, "mem:") : 0;
 
     for (i = 0; i < SCREENS && parent && !screenid; i++)
     {
 
         cstring_write_fmt(screenname, 32, 0, "snesscreen%u\\0", &i);
 
-        screenid = fs_create(1, screentarget, parent, screenname, cstring_length(screenname));
+        screenid = fs_create(screentarget, parent, screenname, cstring_length(screenname));
 
     }
 
-    if (screenid && fs_write(1, screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
-        screen = fs_mmap(1, screentarget, screenid, 0);
+    if (screenid && fs_write(screentarget, screenid, &zero, 4, SCREENSIZE - 4) == 4)
+        screen = fs_mmap(screentarget, screenid, 0);
 
     return screen != 0;
 
@@ -637,10 +633,10 @@ static void destroyscreen(void)
 {
 
     if (screen)
-        fs_munmap(1, screentarget, screenid);
+        fs_munmap(screentarget, screenid);
 
     if (screenid)
-        fs_remove(1, screentarget, fs_walk(1, screentarget, 0, "mem:"), screenid);
+        fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
 }
 
@@ -652,8 +648,8 @@ static void showwindow(char *path)
     unsigned int height = HEIGHT;
 
     setupcolumns(1);
-    channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"SNES (%s)\"\n= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", path + fs_dirlength(path), screenname, &width, &height);
+    channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"SNES (%s)\"\n= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", path + fs_dirlength(path), screenname, &width, &height);
 
 }
 
@@ -661,14 +657,14 @@ static unsigned int load(unsigned int source, char *path)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     struct record record;
     unsigned char *data;
 
-    if (!id || !fs_stat(1, target, id, &record))
+    if (!id || !fs_stat(target, id, &record))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         return 0;
 
@@ -677,10 +673,10 @@ static unsigned int load(unsigned int source, char *path)
     data = malloc(record.size);
     snes = snes_init();
 
-    if (!data || !snes || fs_read_full(1, target, id, data, record.size, 0) != record.size)
+    if (!data || !snes || fs_read_full(target, id, data, record.size, 0) != record.size)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Could not read: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not read: %s\n", path);
 
         return 0;
 
@@ -689,7 +685,7 @@ static unsigned int load(unsigned int source, char *path)
     if (!snes_loadRom(snes, data, record.size))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Not a supported SNES ROM: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a supported SNES ROM: %s\n", path);
 
         return 0;
 
@@ -714,7 +710,7 @@ static void onpath(struct message *message)
     if (!keyboard || !timer || !video)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not find the keyboard, timer or video service\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not find the keyboard, timer or video service\n");
 
         return;
 
@@ -723,7 +719,7 @@ static void onpath(struct message *message)
     if (!port_init())
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
 
         return;
 
@@ -746,15 +742,15 @@ static void onpath(struct message *message)
         else
             enterfullscreen();
 
-        channel_send(0, timer, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
         run();
-        channel_send(0, timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
         if (fullscreen)
             leavefullscreen();
 
         if (screen)
-            channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+            channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
 

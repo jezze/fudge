@@ -31,7 +31,7 @@ static char text[TEXTSIZE];
 static unsigned int readpng(struct png *png, void *buffer, unsigned int count, unsigned int offset)
 {
 
-    return fs_read_full(1, filetarget, fileid, buffer, count, offset);
+    return fs_read_full(filetarget, fileid, buffer, count, offset);
 
 }
 
@@ -68,7 +68,7 @@ static unsigned int decodepng(void)
 static unsigned int readgif(struct gif *gif, void *buffer, unsigned int count, unsigned int offset)
 {
 
-    return fs_read_full(1, filetarget, fileid, buffer, count, offset);
+    return fs_read_full(filetarget, fileid, buffer, count, offset);
 
 }
 
@@ -95,7 +95,7 @@ static unsigned int decodegif(void)
 static unsigned int readjpeg(struct jpeg *jpeg, void *buffer, unsigned int count, unsigned int offset)
 {
 
-    return fs_read_full(1, filetarget, fileid, buffer, count, offset);
+    return fs_read_full(filetarget, fileid, buffer, count, offset);
 
 }
 
@@ -133,7 +133,7 @@ static unsigned int decodejpeg(void)
 static unsigned int openpcx(struct pcx_header *header)
 {
 
-    if (fs_read_full(1, filetarget, fileid, header, sizeof (struct pcx_header), 0) != sizeof (struct pcx_header))
+    if (fs_read_full(filetarget, fileid, header, sizeof (struct pcx_header), 0) != sizeof (struct pcx_header))
         return 0;
 
     pcx_convertheader(header);
@@ -146,15 +146,15 @@ static unsigned int openpcx(struct pcx_header *header)
         buffer_clear(colormap, 768);
         buffer_copy(colormap, header->palette, 48);
 
-        if (fs_stat(1, filetarget, fileid, &record) && record.size > sizeof (struct pcx_header) + 768 + 1)
+        if (fs_stat(filetarget, fileid, &record) && record.size > sizeof (struct pcx_header) + 768 + 1)
         {
 
             unsigned char magic;
 
-            fs_read_full(1, filetarget, fileid, &magic, 1, record.size - 768 - 1);
+            fs_read_full(filetarget, fileid, &magic, 1, record.size - 768 - 1);
 
             if (magic == PCX_COLORMAP_MAGIC)
-                fs_read_full(1, filetarget, fileid, colormap, 768, record.size - 768);
+                fs_read_full(filetarget, fileid, colormap, 768, record.size - 768);
 
         }
 
@@ -182,7 +182,7 @@ static unsigned int decodepcx(struct pcx_header *header)
 
         unsigned int *row = pixels + y * width;
 
-        fs_read_full(1, filetarget, fileid, rawline, bpl * 2, offset);
+        fs_read_full(filetarget, fileid, rawline, bpl * 2, offset);
 
         offset += pcx_readline(rawline, bpl, line);
 
@@ -204,7 +204,7 @@ static unsigned int decodepcx(struct pcx_header *header)
 static unsigned int opentoffee(void)
 {
 
-    if (!toffee_parse(&toffee, text, fs_read_full(1, filetarget, fileid, text, TEXTSIZE, 0)))
+    if (!toffee_parse(&toffee, text, fs_read_full(filetarget, fileid, text, TEXTSIZE, 0)))
         return 0;
 
     width = option_getdecimal("width");
@@ -393,7 +393,7 @@ static unsigned int decode(unsigned int type, struct pcx_header *header)
 static unsigned int findtarget(unsigned int target, char *path)
 {
 
-    unsigned int id = fs_walk(1, target, 0, path);
+    unsigned int id = fs_walk(target, 0, path);
 
     if (!id)
     {
@@ -401,9 +401,9 @@ static unsigned int findtarget(unsigned int target, char *path)
         char *name = path + fs_dirlength(path);
         unsigned int parent;
 
-        parent = fs_walkparent(1, target, path);
+        parent = fs_walkparent(target, path);
 
-        return (parent && cstring_length(name)) ? fs_create(1, target, parent, name, cstring_length(name)) : 0;
+        return (parent && cstring_length(name)) ? fs_create(target, parent, name, cstring_length(name)) : 0;
 
     }
 
@@ -419,7 +419,7 @@ static unsigned int fit(unsigned int target, unsigned int id)
 
         unsigned char zero = 0;
 
-        return fs_write(1, target, id, &zero, 1, width * height * 4 - 1) == 1;
+        return fs_write(target, id, &zero, 1, width * height * 4 - 1) == 1;
 
     }
 
@@ -436,12 +436,12 @@ static void convert(unsigned int reply, char *path, char *to)
     unsigned int id;
 
     filetarget = fs_auth(path);
-    fileid = (filetarget) ? fs_walk(1, filetarget, 0, path) : 0;
+    fileid = (filetarget) ? fs_walk(filetarget, 0, path) : 0;
 
     if (!fileid)
     {
 
-        channel_send_fmt(0, reply, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -450,7 +450,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!open(type, &header))
     {
 
-        channel_send_fmt(0, reply, MESSAGE_TYPE_ERROR, "Not an image: %s\n", path);
+        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Not an image: %s\n", path);
 
         return;
 
@@ -461,29 +461,29 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!id || !fit(target, id))
     {
 
-        channel_send_fmt(0, reply, MESSAGE_TYPE_ERROR, "Image does not fit: %s\n", to);
+        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Image does not fit: %s\n", to);
 
         return;
 
     }
 
-    pixels = fs_mmap(1, target, id, 0);
+    pixels = fs_mmap(target, id, 0);
 
     if (!pixels)
     {
 
-        channel_send_fmt(0, reply, MESSAGE_TYPE_ERROR, "File could not be mapped: %s\n", to);
+        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "File could not be mapped: %s\n", to);
 
         return;
 
     }
 
     if (decode(type, &header))
-        channel_send_fmt(0, reply, MESSAGE_TYPE_DATA, "width \"%u\" height \"%u\"\n", &width, &height);
+        channel_send_fmt(reply, MESSAGE_TYPE_DATA, "width \"%u\" height \"%u\"\n", &width, &height);
     else
-        channel_send_fmt(0, reply, MESSAGE_TYPE_ERROR, "Image could not be decoded: %s\n", path);
+        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Image could not be decoded: %s\n", path);
 
-    fs_munmap(1, target, id);
+    fs_munmap(target, id);
 
 }
 
@@ -503,7 +503,7 @@ static void onterm(struct message *message)
 {
 
     if (paths != 2)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Usage: mapimage [-width <n>] [-height <n>] [-scale <percent>] [-palette <colors>] <image> <file>\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: mapimage [-width <n>] [-height <n>] [-scale <percent>] [-palette <colors>] <image> <file>\n");
 
 }
 

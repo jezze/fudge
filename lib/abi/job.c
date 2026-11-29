@@ -158,7 +158,7 @@ static void setpipe(struct job *job, unsigned int index, struct message_pipe *pi
 
 }
 
-unsigned int job_spawn(struct job *job, unsigned int ichannel, char *bindir)
+unsigned int job_spawn(struct job *job, char *bindir)
 {
 
     unsigned int i;
@@ -168,10 +168,10 @@ unsigned int job_spawn(struct job *job, unsigned int ichannel, char *bindir)
 
         struct job_command *command = &job->commands[i];
 
-        command->target = fs_spawn_relative(ichannel, command->program, bindir);
+        command->target = fs_spawn_relative(command->program, bindir);
 
         if (!command->target)
-            command->target = fs_spawn(ichannel, command->program);
+            command->target = fs_spawn(command->program);
 
         if (!command->target)
         {
@@ -188,7 +188,7 @@ unsigned int job_spawn(struct job *job, unsigned int ichannel, char *bindir)
 
 }
 
-void job_run(struct job *job, unsigned int ichannel, char *pwd)
+void job_run(struct job *job, char *pwd)
 {
 
     unsigned int i;
@@ -201,12 +201,12 @@ void job_run(struct job *job, unsigned int ichannel, char *pwd)
         unsigned int j;
 
         setpipe(job, i - 1, &pipe);
-        channel_sendoption(ichannel, command->target, "pwd", pwd);
+        channel_sendoption(command->target, "pwd", pwd);
 
         for (j = 0; j < command->noptions; j++)
-            channel_sendoption(ichannel, command->target, command->keys[j], command->values[j]);
+            channel_sendoption(command->target, command->keys[j], command->values[j]);
 
-        channel_send(ichannel, command->target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(command->target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
         for (j = 0; j < command->npaths; j++)
         {
@@ -215,7 +215,7 @@ void job_run(struct job *job, unsigned int ichannel, char *pwd)
             unsigned int length = fs_absolute(absolute, 1024, pwd, command->paths[j]);
 
             if (length)
-                channel_sendpath(ichannel, command->target, absolute);
+                channel_sendpath(command->target, absolute);
 
         }
 
@@ -223,7 +223,7 @@ void job_run(struct job *job, unsigned int ichannel, char *pwd)
 
 }
 
-void job_abort(struct job *job, unsigned int ichannel)
+void job_abort(struct job *job)
 {
 
     unsigned int i;
@@ -234,7 +234,7 @@ void job_abort(struct job *job, unsigned int ichannel)
         struct job_command *command = &job->commands[i];
 
         if (command->target)
-            channel_send(ichannel, command->target, MESSAGE_TYPE_TERM, 0, 0);
+            channel_send(command->target, MESSAGE_TYPE_TERM, 0, 0);
 
     }
 
@@ -275,7 +275,7 @@ unsigned int job_exit(struct job *job, unsigned int target)
 
 }
 
-void job_kill(struct job *job, unsigned int ichannel, unsigned int target)
+void job_kill(struct job *job, unsigned int target)
 {
 
     unsigned int i;
@@ -288,7 +288,7 @@ void job_kill(struct job *job, unsigned int ichannel, unsigned int target)
         if (command->target && call_kill(command->target) != MESSAGE_OK)
         {
 
-            channel_send_fmt(ichannel, target, MESSAGE_TYPE_ERROR, "Killed: %s\n", command->program);
+            channel_send_fmt(target, MESSAGE_TYPE_ERROR, "Killed: %s\n", command->program);
 
             command->target = 0;
 
@@ -298,7 +298,7 @@ void job_kill(struct job *job, unsigned int ichannel, unsigned int target)
 
 }
 
-void job_sendfirst(struct job *job, unsigned int ichannel, unsigned int event, unsigned int count, void *buffer)
+void job_sendfirst(struct job *job, unsigned int event, unsigned int count, void *buffer)
 {
 
     unsigned int i;
@@ -311,7 +311,7 @@ void job_sendfirst(struct job *job, unsigned int ichannel, unsigned int event, u
         if (command->target)
         {
 
-            channel_send(ichannel, command->target, event, count, buffer);
+            channel_send(command->target, event, count, buffer);
 
             break;
 
@@ -321,7 +321,7 @@ void job_sendfirst(struct job *job, unsigned int ichannel, unsigned int event, u
 
 }
 
-void job_sendall(struct job *job, unsigned int ichannel, unsigned int event, unsigned int count, void *buffer)
+void job_sendall(struct job *job, unsigned int event, unsigned int count, void *buffer)
 {
 
     unsigned int i;
@@ -332,7 +332,7 @@ void job_sendall(struct job *job, unsigned int ichannel, unsigned int event, uns
         struct job_command *command = &job->commands[i];
 
         if (command->target)
-            channel_send(ichannel, command->target, event, count, buffer);
+            channel_send(command->target, event, count, buffer);
 
     }
 

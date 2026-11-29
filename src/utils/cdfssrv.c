@@ -56,21 +56,13 @@ static unsigned int sendblockrequest(unsigned int sector, unsigned int count)
 {
 
     struct message_blockrequest request;
+    struct message_blockresponse response;
 
     request.sector = partsector + sector * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE);
     request.count = count;
     request.page = page_number((void *)blockbuffer);
 
-    if (channel_send(1, block, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request))
-    {
-
-        struct message_blockresponse response;
-
-        return (channel_wait(1, block, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response)) ? response.count : 0;
-
-    }
-
-    return 0;
+    return (channel_request(block, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response)) ? response.count : 0;
 
 }
 
@@ -583,7 +575,7 @@ static void onreadrequest(struct message *message)
     else
         count = readfile(&node, request->offset, request->count, PAGE_SIZE, data);
 
-    channel_give(0, message->source, MESSAGE_TYPE_DATA, count, data);
+    channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
 
 }
 
@@ -596,7 +588,7 @@ static void onstatrequest(struct message *message)
 
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, data);
+    channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, data);
 
 }
 
@@ -608,7 +600,7 @@ static void onwalkrequest(struct message *message)
 
     response.id = (request) ? walk((request->parent) ? request->parent : root, (char *)(request + 1), request->length) : 0;
 
-    channel_send(0, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+    channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
 }
 
@@ -621,9 +613,7 @@ static void onmain(struct message *message)
     if (block)
     {
 
-        channel_send(1, block, MESSAGE_TYPE_INFO, 0, 0);
-
-        if (!channel_wait(1, block, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
+        if (!channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
             return;
 
         if (findroot())
@@ -632,13 +622,13 @@ static void onmain(struct message *message)
             if (call_announce(0, cstring_length(option_getstring("service")), option_getstring("service")) != MESSAGE_OK)
             {
 
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
 
                 return;
 
             }
 
-            channel_hold(0);
+            channel_hold();
 
         }
 

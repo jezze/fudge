@@ -110,7 +110,7 @@ static unsigned int updateundefined(unsigned int source)
 
                 cstring_write_fmt(module, 32, 0, "initrd:kernel/%w.ko.map\\0", symbol, &underscore);
 
-                count = fs_read_path(1, module, data, 4096);
+                count = fs_read_path(module, data, 4096);
 
                 if (count)
                     address = findsymbol(data, count, length, symbol, "L");
@@ -133,7 +133,7 @@ static unsigned int updateundefined(unsigned int source)
 
                 mapdata[i + width + 1] = 'U';
 
-                channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %w\n", symbol, &namelength);
+                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %w\n", symbol, &namelength);
 
                 unresolved++;
 
@@ -157,7 +157,7 @@ static unsigned int readword(unsigned int target, unsigned int id, unsigned int 
 
     unsigned int value;
 
-    fs_read_full(1, target, id, &value, 4, offset);
+    fs_read_full(target, id, &value, 4, offset);
 
     return value;
 
@@ -167,7 +167,7 @@ static void writedata(unsigned int write, unsigned int target, unsigned int id, 
 {
 
     if (write)
-        fs_write_all(1, target, id, data, count, offset);
+        fs_write_all(target, id, data, count, offset);
 
 }
 
@@ -235,7 +235,7 @@ static unsigned int relocateriscv(unsigned int write, unsigned int target, unsig
 
     case ELF_RELOC_RISCV_ADD64:
     case ELF_RELOC_RISCV_SUB64:
-        fs_read_full(1, target, id, &data, 8, fileoffset);
+        fs_read_full(target, id, &data, 8, fileoffset);
 
         data = (type == ELF_RELOC_RISCV_ADD64) ? data + value : data - value;
 
@@ -445,7 +445,7 @@ static unsigned int findunresolved32(unsigned int source, unsigned int target, u
             if (stringheader->size > 4096)
                 PANIC(source);
 
-            fs_read_full(1, target, id, strings, stringheader->size, stringheader->offset);
+            fs_read_full(target, id, strings, stringheader->size, stringheader->offset);
 
             for (j = 0; j < relocationheader->size / relocationheader->esize; j++)
             {
@@ -453,13 +453,13 @@ static unsigned int findunresolved32(unsigned int source, unsigned int target, u
                 struct elf_relocationa relocation;
                 struct elf_symbol symbol;
 
-                fs_read_full(1, target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
-                fs_read_full(1, target, id, &symbol, symbolheader->esize, symbolheader->offset + (relocation.info >> 8) * symbolheader->esize);
+                fs_read_full(target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
+                fs_read_full(target, id, &symbol, symbolheader->esize, symbolheader->offset + (relocation.info >> 8) * symbolheader->esize);
 
                 if (!symbol.shindex && !findsymbol(mapdata, mapcount, cstring_length(strings + symbol.name), strings + symbol.name, "TA"))
                 {
 
-                    channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
+                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -497,7 +497,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
             if (stringheader->size > 4096)
                 PANIC(source);
 
-            fs_read_full(1, target, id, strings, stringheader->size, stringheader->offset);
+            fs_read_full(target, id, strings, stringheader->size, stringheader->offset);
 
             hicount = 0;
 
@@ -511,13 +511,13 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                 unsigned int offset;
                 unsigned int value;
 
-                fs_read_full(1, target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
-                fs_read_full(1, target, id, &symbol, symbolheader->esize, symbolheader->offset + (relocation.info >> 8) * symbolheader->esize);
+                fs_read_full(target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
+                fs_read_full(target, id, &symbol, symbolheader->esize, symbolheader->offset + (relocation.info >> 8) * symbolheader->esize);
 
                 if (relocationheader->type == ELF_SECTION_TYPE_RELA)
                     value = relocation.addend;
                 else
-                    fs_read_full(1, target, id, &value, 4, dataheader->offset + relocation.offset);
+                    fs_read_full(target, id, &value, 4, dataheader->offset + relocation.offset);
 
                 address = (symbol.shindex) ? base + sectionheaders[symbol.shindex].offset + symbol.value : findsymbol(mapdata, mapcount, cstring_length(strings + symbol.name), strings + symbol.name, "TA");
                 place = base + dataheader->offset + relocation.offset;
@@ -528,7 +528,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                     if (!relocateriscv(write, target, id, relocation.info & 0xFF, address + relocation.addend, place, dataheader->offset + relocation.offset))
                     {
 
-                        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -567,7 +567,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                     if (offset + 0x02000000 >= 0x04000000)
                     {
 
-                        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Branch out of range: %s\n", strings + symbol.name);
+                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Branch out of range: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -581,7 +581,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                     break;
 
                 default:
-                    channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -611,7 +611,7 @@ static unsigned int link32(unsigned int source, unsigned int target, unsigned in
     if (header->shcount >= 64)
         return 0;
 
-    fs_read_full(1, target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
+    fs_read_full(target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
 
     if (findunresolved32(source, target, id, sectionheaders, header->shcount))
         return 0;
@@ -637,7 +637,7 @@ static unsigned int link32(unsigned int source, unsigned int target, unsigned in
 
             sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
 
-            fs_write_all(1, target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
+            fs_write_all(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
 
         }
 
@@ -668,7 +668,7 @@ static unsigned int findunresolved64(unsigned int source, unsigned int target, u
             if (stringheader->size > 4096)
                 PANIC(source);
 
-            fs_read_full(1, target, id, strings, stringheader->size, stringheader->offset);
+            fs_read_full(target, id, strings, stringheader->size, stringheader->offset);
 
             for (j = 0; j < relocationheader->size / relocationheader->esize; j++)
             {
@@ -676,13 +676,13 @@ static unsigned int findunresolved64(unsigned int source, unsigned int target, u
                 struct elf64_relocation relocation;
                 struct elf64_symbol symbol;
 
-                fs_read_full(1, target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
-                fs_read_full(1, target, id, &symbol, symbolheader->esize, symbolheader->offset + relocation.symbol * symbolheader->esize);
+                fs_read_full(target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
+                fs_read_full(target, id, &symbol, symbolheader->esize, symbolheader->offset + relocation.symbol * symbolheader->esize);
 
                 if (!symbol.shindex && !findsymbol(mapdata, mapcount, cstring_length(strings + symbol.name), strings + symbol.name, "TA"))
                 {
 
-                    channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
+                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -720,7 +720,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
             if (stringheader->size > 4096)
                 PANIC(source);
 
-            fs_read_full(1, target, id, strings, stringheader->size, stringheader->offset);
+            fs_read_full(target, id, strings, stringheader->size, stringheader->offset);
 
             hicount = 0;
 
@@ -732,8 +732,8 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                 unsigned long value;
                 unsigned int value32;
 
-                fs_read_full(1, target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
-                fs_read_full(1, target, id, &symbol, symbolheader->esize, symbolheader->offset + relocation.symbol * symbolheader->esize);
+                fs_read_full(target, id, &relocation, relocationheader->esize, relocationheader->offset + j * relocationheader->esize);
+                fs_read_full(target, id, &symbol, symbolheader->esize, symbolheader->offset + relocation.symbol * symbolheader->esize);
 
                 value = (symbol.shindex) ? base + sectionheaders[symbol.shindex].offset + symbol.value : findsymbol(mapdata, mapcount, cstring_length(strings + symbol.name), strings + symbol.name, "TA");
                 value += relocation.addend;
@@ -746,7 +746,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                     if (status != RELOCATE_OK)
                     {
 
-                        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, (status == RELOCATE_RANGE) ? "Branch out of range: %s\n" : "Unsupported relocation: %s\n", strings + symbol.name);
+                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, (status == RELOCATE_RANGE) ? "Branch out of range: %s\n" : "Unsupported relocation: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -762,7 +762,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                     if (!relocateriscv(write, target, id, relocation.type, value, base + dataheader->offset + relocation.offset, dataheader->offset + relocation.offset))
                     {
 
-                        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -797,7 +797,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                     break;
 
                 default:
-                    channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -825,7 +825,7 @@ static unsigned int link64(unsigned int source, unsigned int target, unsigned in
     if (header->shcount >= 64)
         return 0;
 
-    fs_read_full(1, target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
+    fs_read_full(target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
 
     if (findunresolved64(source, target, id, sectionheaders, header->shcount))
         return 0;
@@ -851,7 +851,7 @@ static unsigned int link64(unsigned int source, unsigned int target, unsigned in
 
             sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
 
-            fs_write_all(1, target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
+            fs_write_all(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
 
         }
 
@@ -864,7 +864,7 @@ static unsigned int link64(unsigned int source, unsigned int target, unsigned in
 static void onmain(struct message *message)
 {
 
-    kernelcount = fs_read_path(1, "initrd:kernel/fudge.map", kerneldata, 8192);
+    kernelcount = fs_read_path("initrd:kernel/fudge.map", kerneldata, 8192);
 
 }
 
@@ -876,14 +876,14 @@ static void load(unsigned int source, char *path)
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, path);
+        unsigned int id = fs_walk(target, 0, path);
 
         if (id)
         {
 
             struct elf64_header header;
 
-            if (fs_read_full(1, target, id, &header, ELF64_HEADER_SIZE, 0) >= ELF_HEADER_SIZE && elf_validate((struct elf_header *)&header))
+            if (fs_read_full(target, id, &header, ELF64_HEADER_SIZE, 0) >= ELF_HEADER_SIZE && elf_validate((struct elf_header *)&header))
             {
 
                 unsigned int class = (sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32;
@@ -891,14 +891,14 @@ static void load(unsigned int source, char *path)
                 if (header.identify[ELF_IDENTITY_CLASS] != class)
                 {
 
-                    channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported module format: %s\n", path);
+                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported module format: %s\n", path);
 
                 }
 
                 else
                 {
 
-                    unsigned int address = fs_map(1, target, id);
+                    unsigned int address = fs_map(target, id);
 
                     if (address)
                     {
@@ -907,12 +907,12 @@ static void load(unsigned int source, char *path)
 
                         cstring_write_fmt(mapname, 256, 0, "%s.map\\0", path);
 
-                        mapcount = fs_read_path(1, mapname, mapdata, 4096);
+                        mapcount = fs_read_path(mapname, mapdata, 4096);
 
                         if (mapcount && countsymbols('L'))
                         {
 
-                            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Already loaded: %s\n", path);
+                            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Already loaded: %s\n", path);
 
                         }
 
@@ -925,7 +925,7 @@ static void load(unsigned int source, char *path)
                             {
 
                                 relocate(address + textoffset);
-                                fs_write_all(1, target, fs_walk(1, target, 0, mapname), mapdata, mapcount, 0);
+                                fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
                                 call_load(target, id);
 
                             }

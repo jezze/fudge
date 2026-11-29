@@ -30,14 +30,14 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.ms = ms;
     timerrequest.repeat = 0;
 
-    channel_send(0, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
 static void ontimerexpire(struct message *message)
 {
 
-    channel_close(0);
+    channel_close();
 
 }
 
@@ -192,14 +192,14 @@ static unsigned int exchange(unsigned int ethernet, unsigned int timer, unsigned
     if (timer)
         settimeout(timer, option_getdecimal("timeout"));
 
-    socket_send_udp(0, ethernet, &local, &broadcast, &broadcast, buildmessage(buffer, 4096, type, lease), buffer);
+    socket_send_udp(ethernet, &local, &broadcast, &broadcast, buildmessage(buffer, 4096, type, lease), buffer);
 
     do
     {
 
         socket_init(&server);
 
-        count = socket_receive(0, ethernet, &local, &server, 1, &broadcast, buffer, 4096);
+        count = socket_receive(ethernet, &local, &server, 1, &broadcast, buffer, 4096);
 
         if (count)
         {
@@ -244,17 +244,17 @@ static unsigned int savefile(char *path, char *data, unsigned int count)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int parent = (target) ? fs_walkparent(1, target, path) : 0;
-    unsigned int id = (parent) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
 
-    if (parent && (!id || fs_remove(1, target, parent, id)))
+    if (parent && (!id || fs_remove(target, parent, id)))
     {
 
         char *name = path + fs_dirlength(path);
 
-        id = fs_create(1, target, parent, name, cstring_length(name));
+        id = fs_create(target, parent, name, cstring_length(name));
 
-        return id && fs_write_all(1, target, id, data, count, 0) == count;
+        return id && fs_write_all(target, id, data, count, 0) == count;
 
     }
 
@@ -291,8 +291,8 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&broadcast, "255.255.255.255");
         socket_bind_udpv(&broadcast, DHCP_SERVERPORT);
         buffer_copy(broadcast.haddress, haddress, ETHERNET_ADDRSIZE);
-        socket_resolvelocal(0, ethernet, &local);
-        channel_send(0, ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        socket_resolvelocal(ethernet, &local);
+        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         reply = exchange(ethernet, timer, DHCP_DISCOVER, &lease);
 
@@ -302,7 +302,7 @@ static void onmain(struct message *message)
         if (timer)
             settimeout(timer, 0);
 
-        channel_send(0, ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
         if (reply == DHCP_ACK)
         {
@@ -310,16 +310,16 @@ static void onmain(struct message *message)
             char data[512];
 
             if (savefile(SYSTEM_LEASE, data, writelease(data, 512, device, &lease)))
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
             else
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not save lease: %s\n", SYSTEM_LEASE);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not save lease: %s\n", SYSTEM_LEASE);
 
         }
 
         else
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "No lease for %s\n", device);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No lease for %s\n", device);
 
         }
 
@@ -328,7 +328,7 @@ static void onmain(struct message *message)
     else
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Ethernet service not found: %s\n", device);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Ethernet service not found: %s\n", device);
 
     }
 

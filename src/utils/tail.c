@@ -66,7 +66,7 @@ static void flush(unsigned int source)
         if (count > MESSAGE_SIZE)
             count = MESSAGE_SIZE;
 
-        channel_send(0, source, MESSAGE_TYPE_DATA, count, buffer + index);
+        channel_send(source, MESSAGE_TYPE_DATA, count, buffer + index);
 
         offset += count;
 
@@ -87,7 +87,7 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    if (fs_read_each(1, message->source, message->data, store))
+    if (fs_read_each(message->source, message->data, store))
         flush(message->source);
 
 }

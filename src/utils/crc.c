@@ -21,7 +21,7 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    fs_read_each(1, message->source, message->data, sumdata);
+    fs_read_each(message->source, message->data, sumdata);
 
 }
 
@@ -30,7 +30,7 @@ static void onterm(struct message *message)
 
     unsigned int crc = crc_finalize(&sum);
 
-    channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "%u\n", &crc);
+    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%u\n", &crc);
 
 }
 

@@ -44,7 +44,7 @@ static void ondata(struct message *message)
 
             unsigned int at = position + i;
 
-            channel_send_fmt(0, owner, MESSAGE_TYPE_ERROR, "sink got a wrong byte at %u\n", &at);
+            channel_send_fmt(owner, MESSAGE_TYPE_ERROR, "sink got a wrong byte at %u\n", &at);
 
         }
 
@@ -53,7 +53,7 @@ static void ondata(struct message *message)
     position += message->length;
 
     if (++pages == option_getdecimal("report"))
-        channel_send_fmt(0, owner, MESSAGE_TYPE_DATA, "sink running\n");
+        channel_send_fmt(owner, MESSAGE_TYPE_DATA, "sink running\n");
 
     wait(option_getdecimal("delay"));
 
@@ -73,7 +73,7 @@ static void onterm(struct message *message)
     unsigned int total = option_getdecimal("bytes") * ((cstring_match(option_getstring("mode"), "double")) ? 2 : 1);
 
     if (position != total)
-        channel_send_fmt(0, owner, MESSAGE_TYPE_ERROR, "sink got %u bytes, expected %u\n", &position, &total);
+        channel_send_fmt(owner, MESSAGE_TYPE_ERROR, "sink got %u bytes, expected %u\n", &position, &total);
 
 }
 

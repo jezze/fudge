@@ -226,7 +226,7 @@ static unsigned int onstatrequest(struct unitsrv *unitsrv, unsigned int source, 
         else
             response->count = 0;
 
-        return kernel_placereply(source, unitsrv->server.inode, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
+        return kernel_place(unitsrv->server.inode, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
 
     }
 
@@ -245,7 +245,7 @@ static unsigned int onwalkrequest(struct unitsrv *unitsrv, unsigned int source, 
 
         response.id = walk(unitsrv, request->parent, request->length, (char *)(request + 1));
 
-        return kernel_placereply(source, unitsrv->server.inode, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(unitsrv->server.inode, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -269,7 +269,7 @@ static unsigned int onremoverequest(struct unitsrv *unitsrv, unsigned int source
         if (response.status)
             pool_detachnode(device);
 
-        return kernel_placereply(source, unitsrv->server.inode, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
+        return kernel_place(unitsrv->server.inode, source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
 
     }
 

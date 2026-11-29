@@ -638,7 +638,7 @@ static void run(char *pwd)
         if (!parseline(&job, script, scriptcount, &offset))
         {
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_ERROR, "%s\n", job.error);
+            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "%s\n", job.error);
 
             return;
 
@@ -647,11 +647,11 @@ static void run(char *pwd)
         if (!job.ncommands)
             continue;
 
-        if (!job_spawn(&job, 1, BINPATH))
+        if (!job_spawn(&job, BINPATH))
         {
 
-            channel_send_fmt(0, output, MESSAGE_TYPE_ERROR, "%s\n", job.error);
-            job_abort(&job, 0);
+            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "%s\n", job.error);
+            job_abort(&job);
 
             continue;
 
@@ -660,10 +660,10 @@ static void run(char *pwd)
         if (job.background)
             job.output = channel_lookup("log");
 
-        job_run(&job, 0, pwd);
+        job_run(&job, pwd);
 
         if (!inputopen || job.background)
-            job_sendfirst(&job, 0, MESSAGE_TYPE_TERM, 0, 0);
+            job_sendfirst(&job, MESSAGE_TYPE_TERM, 0, 0);
 
         if (job.background)
             job_detach(&job);
@@ -671,10 +671,10 @@ static void run(char *pwd)
         while (job_count(&job))
         {
 
-            if (!channel_process(0))
+            if (!channel_process())
             {
 
-                job_sendall(&job, 0, MESSAGE_TYPE_INTERRUPT, 0, 0);
+                job_sendall(&job, MESSAGE_TYPE_INTERRUPT, 0, 0);
 
                 return;
 
@@ -707,19 +707,19 @@ static void onconsoledata(struct message *message)
             continue;
 
         if (i > start)
-            job_sendfirst(&job, 0, MESSAGE_TYPE_CONSOLEDATA, i - start, data + start);
+            job_sendfirst(&job, MESSAGE_TYPE_CONSOLEDATA, i - start, data + start);
 
         if (interrupts++)
-            job_kill(&job, 0, output);
+            job_kill(&job, output);
         else
-            job_sendall(&job, 0, MESSAGE_TYPE_INTERRUPT, 0, 0);
+            job_sendall(&job, MESSAGE_TYPE_INTERRUPT, 0, 0);
 
         start = i + 1;
 
     }
 
     if (i > start)
-        job_sendfirst(&job, 0, MESSAGE_TYPE_CONSOLEDATA, i - start, data + start);
+        job_sendfirst(&job, MESSAGE_TYPE_CONSOLEDATA, i - start, data + start);
 
 }
 
@@ -727,9 +727,9 @@ static void ondata(struct message *message)
 {
 
     if (job_exist(&job, message->source))
-        channel_forward(0, output, MESSAGE_TYPE_DATA, message);
+        channel_forward(output, MESSAGE_TYPE_DATA, message);
     else if (running)
-        job_sendfirst(&job, 0, MESSAGE_TYPE_DATA, message->length, message->data);
+        job_sendfirst(&job, MESSAGE_TYPE_DATA, message->length, message->data);
     else
         append(message->data, message->length);
 
@@ -739,7 +739,7 @@ static void onerror(struct message *message)
 {
 
     if (job_exist(&job, message->source))
-        channel_forward(0, output, MESSAGE_TYPE_ERROR, message);
+        channel_forward(output, MESSAGE_TYPE_ERROR, message);
 
 }
 
@@ -760,7 +760,7 @@ static void appenddata(unsigned int source, struct message *message)
 static void onpath(struct message *message)
 {
 
-    if (fs_read_each(1, message->source, message->data, appenddata))
+    if (fs_read_each(message->source, message->data, appenddata))
         append("\n", 1);
 
 }
@@ -792,7 +792,7 @@ static void onterm(struct message *message)
 
             inputopen = 0;
 
-            job_sendfirst(&job, 0, MESSAGE_TYPE_TERM, 0, 0);
+            job_sendfirst(&job, MESSAGE_TYPE_TERM, 0, 0);
 
         }
 
@@ -806,7 +806,7 @@ static void onterm(struct message *message)
     run(option_getstring("pwd"));
 
     if (option_getdecimal("export"))
-        channel_sendoption(0, output, "pwd", option_getstring("pwd"));
+        channel_sendoption(output, "pwd", option_getstring("pwd"));
 
 }
 

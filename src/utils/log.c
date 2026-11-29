@@ -27,7 +27,7 @@ static void onloginfo(struct message *message)
         while (count && text[count - 1] == '\n')
             count--;
 
-        channel_send_fmt(0, output, MESSAGE_TYPE_DATA, "[%s] %w\n", levels[loginfo->level], text, &count);
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "[%s] %w\n", levels[loginfo->level], text, &count);
 
     }
 
@@ -43,9 +43,9 @@ static void onmain(struct message *message)
 
         output = (cstring_length(option_getstring("output-service"))) ? channel_lookup(option_getstring("output-service")) : message->source;
 
-        channel_send(0, log, MESSAGE_TYPE_LINK, 0, 0);
-        channel_hold(0);
-        channel_send(0, log, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(log, MESSAGE_TYPE_LINK, 0, 0);
+        channel_hold();
+        channel_send(log, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

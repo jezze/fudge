@@ -9,7 +9,7 @@ static char received[MESSAGE_SIZE];
 static unsigned int start(void)
 {
 
-    unsigned int target = fs_spawn(1, "initrd:test/peer");
+    unsigned int target = fs_spawn("initrd:test/peer");
 
     if (target)
     {
@@ -17,7 +17,7 @@ static unsigned int start(void)
         struct message_pipe pipe;
 
         message_initpipe(&pipe);
-        channel_send(1, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
     }
 
@@ -28,9 +28,9 @@ static unsigned int start(void)
 static unsigned int finish(unsigned int target)
 {
 
-    channel_send(1, target, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
-    return (channel_poll(1, target, MESSAGE_TYPE_STATUS)) ? 1 : 0;
+    return (channel_poll(target, MESSAGE_TYPE_STATUS)) ? 1 : 0;
 
 }
 
@@ -43,7 +43,7 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
 
         return;
 
@@ -58,19 +58,19 @@ static void onmain(struct message *message)
         for (j = 0; j < count; j++)
             sent[j] = i + j;
 
-        if (!channel_send(1, peer, MESSAGE_TYPE_DATA, count, sent))
+        if (!channel_send(peer, MESSAGE_TYPE_DATA, count, sent))
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "round %u send failed\n", &i);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "round %u send failed\n", &i);
 
             break;
 
         }
 
-        if (channel_wait(1, peer, MESSAGE_TYPE_DATA, MESSAGE_SIZE, received) != count || !buffer_match(sent, received, count))
+        if (channel_wait(peer, MESSAGE_TYPE_DATA, MESSAGE_SIZE, received) != count || !buffer_match(sent, received, count))
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "round %u echo differs\n", &i);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "round %u echo differs\n", &i);
 
             break;
 
@@ -79,7 +79,7 @@ static void onmain(struct message *message)
     }
 
     if (!finish(peer))
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
 
 }
 

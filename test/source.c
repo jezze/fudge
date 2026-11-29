@@ -29,7 +29,7 @@ static void onmain(struct message *message)
 
             /* control, so it needs no page of the ones this task has run out of */
             if (!announced++)
-                channel_send(0, message->source, MESSAGE_TYPE_READY, 0, 0);
+                channel_send(message->source, MESSAGE_TYPE_READY, 0, 0);
 
             block = page_alloc();
 
@@ -44,15 +44,15 @@ static void onmain(struct message *message)
 
             unsigned int address = (unsigned long)block;
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "%u", &address);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%u", &address);
 
         }
 
-        if (!channel_give(0, target, MESSAGE_TYPE_DATA, count, block))
+        if (!channel_give(target, MESSAGE_TYPE_DATA, count, block))
         {
 
             page_free(block);
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "source could not give at byte %u\n", &sent);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "source could not give at byte %u\n", &sent);
 
             return;
 

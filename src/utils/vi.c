@@ -102,7 +102,7 @@ static void flush(void)
 {
 
     if (outcount)
-        channel_send(0, output, MESSAGE_TYPE_DATA, outcount, outdata);
+        channel_send(output, MESSAGE_TYPE_DATA, outcount, outdata);
 
     outcount = 0;
 
@@ -448,21 +448,21 @@ static void writeclipboard(void)
     char *path = option_getstring("clipboard");
     char *name = path + fs_dirlength(path);
     unsigned int target = fs_auth(path);
-    unsigned int parent = (target) ? fs_walkparent(1, target, path) : 0;
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
     unsigned int id;
 
     if (!parent)
         return;
 
-    id = fs_walk(1, target, 0, path);
+    id = fs_walk(target, 0, path);
 
-    if (id && !fs_remove(1, target, parent, id))
+    if (id && !fs_remove(target, parent, id))
         return;
 
-    id = fs_create(1, target, parent, name, cstring_length(name));
+    id = fs_create(target, parent, name, cstring_length(name));
 
     if (id)
-        fs_write_all(1, target, id, yank, yankcount, 0);
+        fs_write_all(target, id, yank, yankcount, 0);
 
 }
 
@@ -1081,7 +1081,7 @@ static void loadfile(void)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     struct record record;
     unsigned int lines;
 
@@ -1102,7 +1102,7 @@ static void loadfile(void)
 
     }
 
-    if (!fs_stat(1, target, id, &record) || record.type == RECORD_TYPE_DIRECTORY || record.size > TEXTSIZE)
+    if (!fs_stat(target, id, &record) || record.type == RECORD_TYPE_DIRECTORY || record.size > TEXTSIZE)
     {
 
         setmessage("\"%s\" is a directory or too large\\0", filename(), (void *)0, (void *)0);
@@ -1113,7 +1113,7 @@ static void loadfile(void)
 
     }
 
-    textcount = fs_read_full(1, target, id, text, record.size, 0);
+    textcount = fs_read_full(target, id, text, record.size, 0);
 
     if (textcount && text[textcount - 1] == '\n')
         textcount--;
@@ -1130,7 +1130,7 @@ static unsigned int writefile(char *name)
 {
 
     unsigned int target = fs_auth(name);
-    unsigned int parent = (target) ? fs_walkparent(1, target, name) : 0;
+    unsigned int parent = (target) ? fs_walkparent(target, name) : 0;
     char *base = name + fs_dirlength(name);
     unsigned int newline = eol && textcount;
     unsigned int lines = (textcount) ? linenumber(textcount) + 1 : 0;
@@ -1146,9 +1146,9 @@ static unsigned int writefile(char *name)
 
     }
 
-    id = fs_walk(1, target, parent, base);
+    id = fs_walk(target, parent, base);
 
-    if (id && !fs_remove(1, target, parent, id))
+    if (id && !fs_remove(target, parent, id))
     {
 
         setmessage("E212: Can't replace file: %s\\0", name, (void *)0, (void *)0);
@@ -1157,9 +1157,9 @@ static unsigned int writefile(char *name)
 
     }
 
-    id = fs_create(1, target, parent, base, cstring_length(base));
+    id = fs_create(target, parent, base, cstring_length(base));
 
-    if (!id || fs_write_all(1, target, id, text, textcount, 0) != textcount || (newline && fs_write_all(1, target, id, "\n", 1, textcount) != 1))
+    if (!id || fs_write_all(target, id, text, textcount, 0) != textcount || (newline && fs_write_all(target, id, "\n", 1, textcount) != 1))
     {
 
         setmessage("E212: Can't write file: %s\\0", name, (void *)0, (void *)0);
@@ -1215,7 +1215,7 @@ static void quit(unsigned int force)
     if (modified && !force)
         setmessage("E37: No write since last change (add ! to override)\\0", (void *)0, (void *)0, (void *)0);
     else
-        channel_close(0);
+        channel_close();
 
 }
 
@@ -2368,7 +2368,7 @@ static void onmain(struct message *message)
     setsize(option_getdecimal("rows"), option_getdecimal("columns"));
     emitstring("\033[?1049h\033[?2048h\033[H\033[2J");
     render();
-    channel_hold(0);
+    channel_hold();
     emitstring("\033[?2048l\033[2J\033[H\033[?1049l");
     flush();
 

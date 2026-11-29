@@ -6,7 +6,7 @@ static unsigned int event;
 static void senddata(unsigned int source, struct message *message)
 {
 
-    channel_forward(0, source, event, message);
+    channel_forward(source, event, message);
 
 }
 
@@ -26,31 +26,31 @@ static void onpath(struct message *message)
 
         event = (event) ? event : MESSAGE_TYPE_DATA;
 
-        fs_read_each(1, message->source, message->data, senddata);
+        fs_read_each(message->source, message->data, senddata);
 
         return;
 
     }
 
     target = fs_auth(message->data);
-    id = (target) ? fs_walk(1, target, 0, message->data) : 0;
+    id = (target) ? fs_walk(target, 0, message->data) : 0;
 
     if (!id)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
 
         return;
 
     }
 
-    while (fs_read_full(1, target, id, header, 8, offset) == 8 && header[1] <= MESSAGE_SIZE)
+    while (fs_read_full(target, id, header, 8, offset) == 8 && header[1] <= MESSAGE_SIZE)
     {
 
-        if (fs_read_full(1, target, id, data, header[1], offset + 8) != header[1])
+        if (fs_read_full(target, id, data, header[1], offset + 8) != header[1])
             break;
 
-        channel_send(0, message->source, event, header[1], data);
+        channel_send(message->source, event, header[1], data);
 
         offset += 8 + header[1];
 

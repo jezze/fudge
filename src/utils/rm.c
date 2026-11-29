@@ -16,20 +16,20 @@ static void onpath(struct message *message)
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, path);
+        unsigned int id = fs_walk(target, 0, path);
 
         if (id)
         {
 
-            if (!fs_remove(1, target, fs_walkparent(1, target, path), id))
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "File could not be removed: %s\n", path);
+            if (!fs_remove(target, fs_walkparent(target, path), id))
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File could not be removed: %s\n", path);
 
         }
 
         else
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         }
 

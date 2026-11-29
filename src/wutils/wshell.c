@@ -73,7 +73,7 @@ static void sendconsole(void *data, unsigned int count)
 
         consoledata.count = buffer_write(consoledata.data, MESSAGE_CONSOLESIZE, (char *)data + offset, count - offset, 0);
 
-        channel_send(0, shell, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
+        channel_send(shell, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
 
     }
 
@@ -767,7 +767,7 @@ static void flushoutput(struct output *output)
 {
 
     if (output->count && wm)
-        channel_send(0, wm, MESSAGE_TYPE_DATA, output->count, output->data);
+        channel_send(wm, MESSAGE_TYPE_DATA, output->count, output->data);
 
     output->count = 0;
 
@@ -794,7 +794,7 @@ static void sendcursor(unsigned int position)
     message.wmcursor.position = position;
 
     if (wm)
-        channel_send(0, wm, MESSAGE_TYPE_WMCURSOR, sizeof (message), &message);
+        channel_send(wm, MESSAGE_TYPE_WMCURSOR, sizeof (message), &message);
 
 }
 
@@ -810,7 +810,7 @@ static void sendselect(unsigned int anchor, unsigned int end)
     message.wmselect.end = end;
 
     if (wm)
-        channel_send(0, wm, MESSAGE_TYPE_WMSELECT, sizeof (message), &message);
+        channel_send(wm, MESSAGE_TYPE_WMSELECT, sizeof (message), &message);
 
 }
 
@@ -944,7 +944,7 @@ static void onstatus(struct message *message)
 
         shell = 0;
 
-        channel_close(0);
+        channel_close();
 
     }
 
@@ -960,20 +960,20 @@ static void onmain(struct message *message)
 
         char *alfi = "initrd:data/alfi/wshell.alfi";
 
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-        shell = fs_spawn(1, "initrd:bin/shell");
+        shell = fs_spawn("initrd:bin/shell");
 
         if (shell)
         {
 
             struct message_pipe pipe;
 
-            channel_sendoption(0, shell, "pwd", option_getstring("pwd"));
-            channel_sendoption(0, shell, "console-service", "");
-            channel_sendoption(0, shell, "keyboard-service", "");
+            channel_sendoption(shell, "pwd", option_getstring("pwd"));
+            channel_sendoption(shell, "console-service", "");
+            channel_sendoption(shell, "keyboard-service", "");
             message_initpipe(&pipe);
-            channel_send(0, shell, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+            channel_send(shell, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
         }
 
@@ -986,7 +986,7 @@ static void onmain(struct message *message)
 
         render(&term);
 
-        while (channel_process(0) && channel_drain(0))
+        while (channel_process() && channel_drain())
         {
 
             if (term.changed)
@@ -998,11 +998,11 @@ static void onmain(struct message *message)
         {
 
             sendconsole("\003", 1);
-            channel_send(0, shell, MESSAGE_TYPE_TERM, 0, 0);
+            channel_send(shell, MESSAGE_TYPE_TERM, 0, 0);
 
         }
 
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
 

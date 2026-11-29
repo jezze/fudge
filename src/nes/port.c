@@ -84,7 +84,7 @@ static unsigned int grow(unsigned int size)
 
     size = (size + HEAPGROW - 1) & ~(HEAPGROW - 1);
 
-    if (size > HEAPSIZE || fs_write(1, memtarget, memid, &zero, 1, size - 1) != 1)
+    if (size > HEAPSIZE || fs_write(memtarget, memid, &zero, 1, size - 1) != 1)
         return 0;
 
     heapsize = size;
@@ -128,7 +128,7 @@ unsigned int port_init(void)
     unsigned int i;
 
     memtarget = fs_auth("mem:");
-    memparent = (memtarget) ? fs_walk(1, memtarget, 0, "mem:") : 0;
+    memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
 
     for (i = 0; i < 64 && memparent && !memid; i++)
     {
@@ -137,12 +137,12 @@ unsigned int port_init(void)
 
         cstring_write_fmt(name, 32, 0, "nes%u\\0", &i);
 
-        memid = fs_create(1, memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, name, cstring_length(name));
 
     }
 
     if (memid)
-        heap = fs_mmap(1, memtarget, memid, HEAPSIZE);
+        heap = fs_mmap(memtarget, memid, HEAPSIZE);
 
     return heap != 0;
 
@@ -152,10 +152,10 @@ void port_destroy(void)
 {
 
     if (heap)
-        fs_munmap(1, memtarget, memid);
+        fs_munmap(memtarget, memid);
 
     if (memid)
-        fs_remove(1, memtarget, fs_walk(1, memtarget, 0, "mem:"), memid);
+        fs_remove(memtarget, fs_walk(memtarget, 0, "mem:"), memid);
 
 }
 

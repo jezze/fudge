@@ -149,6 +149,20 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
+static unsigned int lend(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
+{
+
+    struct page_lease lease = page_borrow(source, page);
+    unsigned int status = (lease.status == MESSAGE_OK) ? kernel_place(source, target, event, count, lease.data) : MESSAGE_FAILED;
+
+    /* a service in the kernel reads the page in place, and the page is freed once it took the message */
+    if (status == MESSAGE_OK)
+        page_free(itask, page);
+
+    return status;
+
+}
+
 static unsigned int place(unsigned int itask, void *stack)
 {
 
@@ -166,83 +180,16 @@ static unsigned int place(unsigned int itask, void *stack)
         if (!mailbox)
             return MESSAGE_FAILED;
 
-        if (target)
-        {
+        /* a request from a reply channel holds a slot there for its answer until the answer lands */
+        status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
-            struct task *task = pool_gettask(itask);
-
-            /* a full target never puts the sender to sleep, it retries; the target is woken in case it waits on another channel and must run its full channel 0 */
-            status = (args->page) ? page_send(itask, args->page, target, args->event, args->count, inode) : kernel_place(inode, args->target, args->event, args->count, args->data);
-
-            if (status == MESSAGE_RETRY)
-            {
-
-                struct task *peer = pool_gettask(target->itask);
-
-                kernel_signal(target->itask, TASK_SIGNAL_UNBLOCK);
-
-                task->sendingto = target->itask;
-
-                /* each waits for room in the other's mailbox that neither will ever make: the send fails rather than both waiting forever */
-                if (peer && peer->sendingto == itask && task->retries >= TASK_RETRIESDEADLOCK && peer->retries >= TASK_RETRIESDEADLOCK)
-                {
-
-                    debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Tasks %u and %u wait to send to each other", &itask, &target->itask);
-
-                    task->retries = 0;
-                    task->sendingto = 0;
-
-                    return MESSAGE_FAILED;
-
-                }
-
-                if (++task->retries == TASK_RETRIESLOG)
-                    debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "task %u keeps retrying a send to task %u", &itask, &target->itask);
-
-            }
-
-            else
-            {
-
-                task->retries = 0;
-                task->sendingto = 0;
-
-            }
-
-            return status;
-
-        }
-
-        /* a kernel server answers into a slot of the caller's mailbox reserved before any work is done; no room even after reclaiming: the caller sleeps until mail arrives there or a sender to it is refused, then places again */
-        status = mailbox_reservereply(mailbox);
-
-        if (status == MESSAGE_RETRY)
-            mailbox_sleep(mailbox);
-
-        if (status != MESSAGE_OK)
-            return status;
-
-        if (args->page)
-        {
-
-            /* a service in the kernel reads the page in place, and the page is freed once it took the message */
-            struct page_lease lease = page_borrow(inode, args->page);
-
-            status = (lease.status == MESSAGE_OK) ? kernel_place(inode, args->target, args->event, args->count, lease.data) : MESSAGE_FAILED;
-
-            if (status == MESSAGE_OK)
-                page_free(itask, args->page);
-
-        }
-
-        else
-        {
-
+        if (status == MESSAGE_OK && args->page)
+            status = (target) ? page_send(itask, args->page, target, args->event, args->count, inode) : lend(itask, inode, args->target, args->event, args->count, args->page);
+        else if (status == MESSAGE_OK)
             status = kernel_place(inode, args->target, args->event, args->count, args->data);
 
-        }
-
-        mailbox_unreservereply(mailbox);
+        if (status != MESSAGE_OK)
+            mailbox_release(mailbox, args->target);
 
         return status;
 

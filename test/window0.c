@@ -13,7 +13,7 @@ static unsigned int firstvalue;
 static unsigned int start(void)
 {
 
-    unsigned int target = fs_spawn(1, "initrd:test/peer");
+    unsigned int target = fs_spawn("initrd:test/peer");
 
     if (target)
     {
@@ -21,7 +21,7 @@ static unsigned int start(void)
         struct message_pipe pipe;
 
         message_initpipe(&pipe);
-        channel_send(1, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
     }
 
@@ -32,9 +32,9 @@ static unsigned int start(void)
 static unsigned int finish(unsigned int target)
 {
 
-    channel_send(1, target, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
-    return (channel_poll(1, target, MESSAGE_TYPE_STATUS)) ? 1 : 0;
+    return (channel_poll(target, MESSAGE_TYPE_STATUS)) ? 1 : 0;
 
 }
 
@@ -70,25 +70,25 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
 
         return;
 
     }
 
     for (i = 0; i < WINDOW; i++)
-        channel_send(0, peer, MESSAGE_TYPE_INFO, sizeof (unsigned int), &i);
+        channel_send(peer, MESSAGE_TYPE_INFO, sizeof (unsigned int), &i);
 
-    while (received < WINDOW && channel_process(0));
+    while (received < WINDOW && channel_process());
 
     if (received != WINDOW)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%u of %u echoes\n", &received, &i);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u of %u echoes\n", &received, &i);
 
     if (disorder)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%u echoes out of order, first was %u where %u was due\n", &disorder, &firstvalue, &firstexpected);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u echoes out of order, first was %u where %u was due\n", &disorder, &firstvalue, &firstexpected);
 
     if (!finish(peer))
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
 
 }
 

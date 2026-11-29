@@ -9,13 +9,13 @@ static void onpath(struct message *message)
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, message->data);
+        unsigned int id = fs_walk(target, 0, message->data);
         struct record record;
 
-        if (id && fs_stat(1, target, id, &record) && record.type != RECORD_TYPE_DIRECTORY)
+        if (id && fs_stat(target, id, &record) && record.type != RECORD_TYPE_DIRECTORY)
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Not a directory: %s\n", message->data);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not a directory: %s\n", message->data);
 
         }
 
@@ -29,14 +29,14 @@ static void onpath(struct message *message)
 
             /* formatted in full, so a directory too long for an option fails rather than being cut short */
             cstring_write_fmt(pwd, MESSAGE_SIZE, 0, "%s%s\\0", path, slash);
-            channel_sendoption(0, message->source, "pwd", pwd);
+            channel_sendoption(message->source, "pwd", pwd);
 
         }
 
         else
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", message->data);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", message->data);
 
         }
 
@@ -45,7 +45,7 @@ static void onpath(struct message *message)
     else
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", message->data);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", message->data);
 
     }
 

@@ -634,7 +634,7 @@ static unsigned int grow(unsigned int size)
 
     size = (size + HEAPGROW - 1) & ~(HEAPGROW - 1);
 
-    if (size > HEAPSIZE || fs_write(1, memtarget, memid, &zero, 1, size - 1) != 1)
+    if (size > HEAPSIZE || fs_write(memtarget, memid, &zero, 1, size - 1) != 1)
         return 0;
 
 
@@ -825,9 +825,9 @@ static struct location locate(const char *path)
         return location;
 
     location.target = fs_auth(full);
-    location.id = (location.target) ? fs_walk(1, location.target, 0, full) : 0;
+    location.id = (location.target) ? fs_walk(location.target, 0, full) : 0;
 
-    if (location.id && fs_stat(1, location.target, location.id, &record))
+    if (location.id && fs_stat(location.target, location.id, &record))
     {
 
         location.type = record.type;
@@ -899,7 +899,7 @@ FILE *fopen(const char *path, const char *mode)
         if (!file->data)
             return 0;
 
-        file->size = fs_read_full(1, location.target, location.id, file->data, location.size, 0);
+        file->size = fs_read_full(location.target, location.id, file->data, location.size, 0);
         file->offset = 0;
         file->used = 1;
 
@@ -1110,7 +1110,7 @@ int read(int fd, void *out, size_t count)
     if (descriptor->offset + count > descriptor->size)
         count = descriptor->size - descriptor->offset;
 
-    total = fs_read_full(1, descriptor->target, descriptor->id, out, count, descriptor->offset);
+    total = fs_read_full(descriptor->target, descriptor->id, out, count, descriptor->offset);
     descriptor->offset += total;
 
     return total;
@@ -2242,7 +2242,7 @@ unsigned int port_init(char *path)
     cstring_write_zero(root, PATHSIZE, cstring_write(root, PATHSIZE, path, 0));
 
     memtarget = fs_auth("mem:");
-    memparent = (memtarget) ? fs_walk(1, memtarget, 0, "mem:") : 0;
+    memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
 
     for (i = 0; i < 64 && memparent && !memid; i++)
     {
@@ -2251,12 +2251,12 @@ unsigned int port_init(char *path)
 
         cstring_write_fmt(name, 32, 0, "doom%u\\0", &i);
 
-        memid = fs_create(1, memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, name, cstring_length(name));
 
     }
 
     if (memid)
-        heap = fs_mmap(1, memtarget, memid, HEAPSIZE);
+        heap = fs_mmap(memtarget, memid, HEAPSIZE);
 
     return heap != 0;
 
@@ -2266,10 +2266,10 @@ void port_destroy(void)
 {
 
     if (heap)
-        fs_munmap(1, memtarget, memid);
+        fs_munmap(memtarget, memid);
 
     if (memid)
-        fs_remove(1, memtarget, fs_walk(1, memtarget, 0, "mem:"), memid);
+        fs_remove(memtarget, fs_walk(memtarget, 0, "mem:"), memid);
 
     heap = 0;
     memid = 0;

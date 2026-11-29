@@ -748,7 +748,7 @@ static struct page page(unsigned int count, unsigned int kind)
 static struct page loadfile(char *url)
 {
 
-    unsigned int count = fs_read_path(1, url, source, SOURCESIZE);
+    unsigned int count = fs_read_path(url, source, SOURCESIZE);
 
     if (!count)
     {
@@ -1050,7 +1050,7 @@ static unsigned int createimage(struct image *image, unsigned int first)
     unsigned int i;
 
     image->target = fs_auth("mem:");
-    image->parent = (image->target) ? fs_walk(1, image->target, 0, "mem:") : 0;
+    image->parent = (image->target) ? fs_walk(image->target, 0, "mem:") : 0;
     image->id = 0;
 
     for (i = first; i < NAMES && image->parent && !image->id; i++)
@@ -1058,7 +1058,7 @@ static unsigned int createimage(struct image *image, unsigned int first)
 
         cstring_write_fmt(image->name, NAMESIZE, 0, "browser%u\\0", &i);
 
-        image->id = fs_create(1, image->target, image->parent, image->name, cstring_length(image->name));
+        image->id = fs_create(image->target, image->parent, image->name, cstring_length(image->name));
 
     }
 
@@ -1070,7 +1070,7 @@ static void removeimage(struct image *image)
 {
 
     if (image->id)
-        fs_remove(1, image->target, image->parent, image->id);
+        fs_remove(image->target, image->parent, image->id);
 
 }
 
@@ -1078,7 +1078,7 @@ static unsigned int readpicture(void *buffer, unsigned int count, unsigned int o
 {
 
     if (pngid)
-        return fs_read_full(1, pngtarget, pngid, buffer, count, offset);
+        return fs_read_full(pngtarget, pngid, buffer, count, offset);
 
     if (offset >= pngcount)
         return 0;
@@ -1159,10 +1159,10 @@ static unsigned int decodepicture(struct layout_picture *picture)
     if (width > HEAPSIZE / 4 / height || heapused + size > HEAPSIZE || extra > HEAPSIZE - heapused - size)
         return 0;
 
-    if (fs_write(1, heap.target, heap.id, &zero, 1, heapused + size + extra - 1) != 1)
+    if (fs_write(heap.target, heap.id, &zero, 1, heapused + size + extra - 1) != 1)
         return 0;
 
-    pixels = fs_mmap(1, heap.target, heap.id, 0);
+    pixels = fs_mmap(heap.target, heap.id, 0);
 
     if (!pixels)
         return 0;
@@ -1194,7 +1194,7 @@ static unsigned int decodepicture(struct layout_picture *picture)
 
     }
 
-    fs_munmap(1, heap.target, heap.id);
+    fs_munmap(heap.target, heap.id);
 
     if (y < height)
         return 0;
@@ -1257,16 +1257,16 @@ static unsigned int storesvg(struct layout_picture *picture, struct picturesourc
     if (!root || !heap.id || heapused + count + 4 > HEAPSIZE)
         return 0;
 
-    if (fs_write(1, heap.target, heap.id, &zero, 1, heapused + count - 1) != 1)
+    if (fs_write(heap.target, heap.id, &zero, 1, heapused + count - 1) != 1)
         return 0;
 
-    data = fs_mmap(1, heap.target, heap.id, 0);
+    data = fs_mmap(heap.target, heap.id, 0);
 
     if (!data)
         return 0;
 
     buffer_copy(data + heapused, source, count);
-    fs_munmap(1, heap.target, heap.id);
+    fs_munmap(heap.target, heap.id);
 
     size = svg_measure(svgdocument, root, 16);
 
@@ -1358,8 +1358,8 @@ static unsigned int loadpicture(char *url)
     {
 
         pngtarget = fs_auth(url);
-        pngid = (pngtarget) ? fs_walk(1, pngtarget, 0, url) : 0;
-        pngcount = (pngid) ? fs_read_full(1, pngtarget, pngid, source, SOURCESIZE, 0) : 0;
+        pngid = (pngtarget) ? fs_walk(pngtarget, 0, url) : 0;
+        pngcount = (pngid) ? fs_read_full(pngtarget, pngid, source, SOURCESIZE, 0) : 0;
 
         /* a file that fits is read from memory, a larger one is streamed */
         if (pngcount < SOURCESIZE)
@@ -1567,7 +1567,7 @@ static void rasterize(void)
     if (needed == heapbase)
         return;
 
-    pixels = (fs_write(1, heap.target, heap.id, &zero, 1, needed - 1) == 1) ? fs_mmap(1, heap.target, heap.id, 0) : 0;
+    pixels = (fs_write(heap.target, heap.id, &zero, 1, needed - 1) == 1) ? fs_mmap(heap.target, heap.id, 0) : 0;
 
     for (i = 0; i < picturecount; i++)
     {
@@ -1618,7 +1618,7 @@ static void rasterize(void)
     }
 
     if (pixels)
-        fs_munmap(1, heap.target, heap.id);
+        fs_munmap(heap.target, heap.id);
     else
         heapused = heapbase;
 
@@ -1639,10 +1639,10 @@ static void paintpage(void)
     limit = MAXBYTES / 4 / viewwidth;
     height = (viewheight > limit) ? limit : viewheight;
 
-    if (fs_write(1, image->target, image->id, &zero, 1, viewwidth * height * 4 - 1) != 1)
+    if (fs_write(image->target, image->id, &zero, 1, viewwidth * height * 4 - 1) != 1)
         return;
 
-    canvas.pixels = fs_mmap(1, image->target, image->id, 0);
+    canvas.pixels = fs_mmap(image->target, image->id, 0);
     canvas.width = viewwidth;
     canvas.height = height;
     canvas.top = scrolly;
@@ -1650,10 +1650,10 @@ static void paintpage(void)
     canvas.scratchsize = 0;
 
     /* the heap grows by scratch space for drawing transformed boxes, after the pictures in it */
-    if (heap.id && heapused + PAINT_SCRATCH * 4 <= HEAPSIZE && fs_write(1, heap.target, heap.id, &zero, 1, heapused + PAINT_SCRATCH * 4 - 1) == 1)
+    if (heap.id && heapused + PAINT_SCRATCH * 4 <= HEAPSIZE && fs_write(heap.target, heap.id, &zero, 1, heapused + PAINT_SCRATCH * 4 - 1) == 1)
         canvas.scratchsize = PAINT_SCRATCH;
 
-    canvas.heap = (heapused || canvas.scratchsize) ? fs_mmap(1, heap.target, heap.id, 0) : 0;
+    canvas.heap = (heapused || canvas.scratchsize) ? fs_mmap(heap.target, heap.id, 0) : 0;
 
     if (canvas.heap && canvas.scratchsize)
         canvas.scratch = canvas.heap + heapused / 4;
@@ -1662,13 +1662,13 @@ static void paintpage(void)
         paint_document(&canvas, layout);
 
     if (canvas.heap)
-        fs_munmap(1, heap.target, heap.id);
+        fs_munmap(heap.target, heap.id);
 
     if (!canvas.pixels)
         return;
 
-    fs_munmap(1, image->target, image->id);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= page source \"mem:%s\" width \"%u\" height \"%u\"\n", image->name, &viewwidth, &height);
+    fs_munmap(image->target, image->id);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= page source \"mem:%s\" width \"%u\" height \"%u\"\n", image->name, &viewwidth, &height);
 
     nextimage = (nextimage + 1) % IMAGES;
 
@@ -1690,7 +1690,7 @@ static void render(void)
     if (scrolly > extent - viewheight)
         scrolly = extent - viewheight;
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= frame extent \"%u\"\n", &extent);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame extent \"%u\"\n", &extent);
     rasterize();
     paintpage();
 
@@ -1706,7 +1706,7 @@ static void stoploading(void)
 
     loading.pending = 0;
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= stop mode \"disabled\"\n");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= stop mode \"disabled\"\n");
 
 }
 
@@ -1772,19 +1772,19 @@ static void showstate(void)
         title[0] = '\0';
 
     if (title[0])
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"%s - Browser\"\n", title);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"%s - Browser\"\n", title);
     else
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Browser\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Browser\"\n");
 
     copystring(typed, URLSIZE, current, cstring_length(current));
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= address label \"%s\"\n= back mode \"%s\"\n= forward mode \"%s\"\n", current, (historyindex > 0) ? "normal" : "disabled", (historyindex + 1 < historycount) ? "normal" : "disabled");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= address label \"%s\"\n= back mode \"%s\"\n= forward mode \"%s\"\n", current, (historyindex > 0) ? "normal" : "disabled", (historyindex + 1 < historycount) ? "normal" : "disabled");
 
 }
 
 static void showscheme(void)
 {
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= scheme label \"%s\"\n", (scheme == CSS_SCHEME_DARK) ? "Light" : "Dark");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= scheme label \"%s\"\n", (scheme == CSS_SCHEME_DARK) ? "Light" : "Dark");
 
 }
 
@@ -2044,7 +2044,7 @@ static void navigate(char *url, unsigned int push)
         pushhistory(target);
 
     copystring(current, URLSIZE, target, cstring_length(target));
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Loading - Browser\"\n= stop mode \"normal\"\n");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Loading - Browser\"\n= stop mode \"normal\"\n");
 
     copystring(fetched, URLSIZE, target, cstring_length(target));
 
@@ -2108,7 +2108,7 @@ static void navigate(char *url, unsigned int push)
 
     scrolly = 0;
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= frame scroll \"0\"\n");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame scroll \"0\"\n");
     render();
 
 }
@@ -2120,14 +2120,14 @@ static void loadfonts(void)
 
     /* the outlines are read while drawing, so every font keeps its own buffer */
     for (i = 0; i < FONT_FACES; i++)
-        font_load(fonts, i, fs_read_path(1, fontpaths[i], fonts->faces[i].data, FONT_DATA));
+        font_load(fonts, i, fs_read_path(fontpaths[i], fonts->faces[i].data, FONT_DATA));
 
 }
 
 static unsigned int mapstore(struct image *image)
 {
 
-    struct store *store = (image->id) ? fs_mmap(1, image->target, image->id, sizeof (struct store)) : 0;
+    struct store *store = (image->id) ? fs_mmap(image->target, image->id, sizeof (struct store)) : 0;
 
     if (!store)
         return 0;
@@ -2170,7 +2170,7 @@ static void onmain(struct message *message)
             layout->pictures = pictures;
 
             loadfonts();
-            channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+            channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
             if (cstring_match(option_getstring("scheme"), "dark"))
                 scheme = CSS_SCHEME_DARK;
@@ -2179,7 +2179,7 @@ static void onmain(struct message *message)
             navigate((url[0]) ? url : "about:home", 1);
 
             /* pictures load one at a time, after the messages that are waiting */
-            while ((loading.node || scripted[0]) ? channel_drain(0) : channel_process(0))
+            while ((loading.node || scripted[0]) ? channel_drain() : channel_process())
             {
 
                 if (scripted[0])
@@ -2201,8 +2201,8 @@ static void onmain(struct message *message)
 
             }
 
-            channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-            fs_munmap(1, tables.target, tables.id);
+            channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+            fs_munmap(tables.target, tables.id);
 
         }
 

@@ -55,14 +55,14 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    fs_read_each(1, message->source, message->data, sum);
+    fs_read_each(message->source, message->data, sum);
 
 }
 
 static void onterm(struct message *message)
 {
 
-    channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "%u\n%u\n%u\n", &lines, &words, &bytes);
+    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%u\n%u\n%u\n", &lines, &words, &bytes);
 
 }
 

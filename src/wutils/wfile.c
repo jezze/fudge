@@ -22,7 +22,7 @@ static char filename[256];
 static void updatepath(unsigned int wm)
 {
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= path label \"%s\"\n", path);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= path label \"%s\"\n", path);
 
 }
 
@@ -50,9 +50,9 @@ static void setbuttons(unsigned int wm)
         return;
 
     if (opener)
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= open mode \"%s\"\n", (count == 1) ? "normal" : "disabled");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= open mode \"%s\"\n", (count == 1) ? "normal" : "disabled");
     else
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= copy mode \"%s\"\n= cut mode \"%s\"\n= paste mode \"%s\"\n= delete mode \"%s\"\n", mode, mode, pastemode, mode);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= copy mode \"%s\"\n= cut mode \"%s\"\n= paste mode \"%s\"\n= delete mode \"%s\"\n", mode, mode, pastemode, mode);
 
 }
 
@@ -62,7 +62,7 @@ static void sendcontent(unsigned int wm)
     rows = 0;
     listing = 0;
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "@- files\n@- actions\n= info display \"none\"\n= notfound display \"none\"\n");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- files\n@- actions\n= info display \"none\"\n= notfound display \"none\"\n");
     setbuttons(wm);
 
 }
@@ -79,7 +79,7 @@ static void listdirectory(unsigned int wm, unsigned int target, unsigned int id)
 
     sendcontent(wm);
 
-    while ((count = fs_read(1, target, id, data, MESSAGE_SIZE, offset)))
+    while ((count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
     {
 
         unsigned int i;
@@ -95,7 +95,7 @@ static void listdirectory(unsigned int wm, unsigned int target, unsigned int id)
             if (c + 512 > MESSAGE_SIZE)
             {
 
-                channel_send(0, wm, MESSAGE_TYPE_DATA, c, d);
+                channel_send(wm, MESSAGE_TYPE_DATA, c, d);
 
                 c = 0;
 
@@ -119,7 +119,7 @@ static void listdirectory(unsigned int wm, unsigned int target, unsigned int id)
     }
 
     if (c)
-        channel_send(0, wm, MESSAGE_TYPE_DATA, c, d);
+        channel_send(wm, MESSAGE_TYPE_DATA, c, d);
 
     rows = (row < ROWS) ? row : ROWS;
     listing = 1;
@@ -181,11 +181,11 @@ static void showfile(unsigned int wm, struct record *record)
         start = buffer_eachbyte(path, length, ':', 0);
 
     sendcontent(wm);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= info display \"block\"\n= info-name label \"%s\"\n= info-path label \"Path: %s\"\n", path + start, path);
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= info-size label \"Size: %u bytes\"\n= info-id label \"Id: %u\"\n", &record->size, &record->id);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info display \"block\"\n= info-name label \"%s\"\n= info-path label \"Path: %s\"\n", path + start, path);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info-size label \"Size: %u bytes\"\n= info-id label \"Id: %u\"\n", &record->size, &record->id);
 
     for (i = 0; getline(labels, nlabels, i, label, 64); i++)
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "@ actions %u label \"%s\"\n", &i, label);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ actions %u label \"%s\"\n", &i, label);
 
 }
 
@@ -193,25 +193,25 @@ static void updatecontent(unsigned int wm)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     struct record record;
 
     if (!id)
     {
 
         sendcontent(wm);
-        channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= notfound display \"block\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notfound display \"block\"\n");
 
     }
 
-    else if (fs_stat(1, target, id, &record) && record.type != RECORD_TYPE_DIRECTORY)
+    else if (fs_stat(target, id, &record) && record.type != RECORD_TYPE_DIRECTORY)
     {
 
         if (saver)
         {
 
             cstring_write_fmt(filename, 256, 0, "%s\\0", path + fs_dirlength(path));
-            channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= name label \"%s\"\n", filename);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= name label \"%s\"\n", filename);
 
             path[fs_dirlength(path)] = '\0';
 
@@ -227,9 +227,9 @@ static void updatecontent(unsigned int wm)
             if (cstring_length(command))
                 system_run(0, "%s \"%s\" &", command, path);
             else
-                channel_sendpath(0, opener, path);
+                channel_sendpath(opener, path);
 
-            channel_close(0);
+            channel_close();
 
         }
 
@@ -274,22 +274,22 @@ static void writeclipboard(char *data, unsigned int count)
     char *clippath = option_getstring("clipboard");
     char *name = clippath + fs_dirlength(clippath);
     unsigned int target = fs_auth(clippath);
-    unsigned int parent = (target) ? fs_walkparent(1, target, clippath) : 0;
+    unsigned int parent = (target) ? fs_walkparent(target, clippath) : 0;
 
     if (parent)
     {
 
         unsigned int id;
 
-        id = fs_walk(1, target, 0, clippath);
+        id = fs_walk(target, 0, clippath);
 
-        if (id && !fs_remove(1, target, parent, id))
+        if (id && !fs_remove(target, parent, id))
             return;
 
-        id = fs_create(1, target, parent, name, cstring_length(name));
+        id = fs_create(target, parent, name, cstring_length(name));
 
         if (id && count)
-            fs_write_all(1, target, id, data, count, 0);
+            fs_write_all(target, id, data, count, 0);
 
     }
 
@@ -325,7 +325,7 @@ static void paste(void)
 
     char *clippath = option_getstring("clipboard");
     unsigned int target = fs_auth(clippath);
-    unsigned int id = (target) ? fs_walk(1, target, 0, clippath) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, clippath) : 0;
 
     if (id)
     {
@@ -335,7 +335,7 @@ static void paste(void)
         unsigned int start;
         unsigned int i;
 
-        count = fs_read_full(1, target, id, pasted, CLIPBOARD_SIZE - 1, 0);
+        count = fs_read_full(target, id, pasted, CLIPBOARD_SIZE - 1, 0);
 
         cut = clipcut && count == clipcount && buffer_match(pasted, clipboard, count);
         pasted[count] = '\0';
@@ -395,8 +395,8 @@ static void savefile(void)
         char full[256];
 
         fs_absolute(full, 256, path, filename);
-        channel_sendpath(0, saver, full);
-        channel_close(0);
+        channel_sendpath(saver, full);
+        channel_close();
 
     }
 
@@ -418,7 +418,7 @@ static void sendvolumes(unsigned int wm)
         if (c + 512 > MESSAGE_SIZE)
         {
 
-            channel_send(0, wm, MESSAGE_TYPE_DATA, c, d);
+            channel_send(wm, MESSAGE_TYPE_DATA, c, d);
 
             c = 0;
 
@@ -429,7 +429,7 @@ static void sendvolumes(unsigned int wm)
     }
 
     if (c)
-        channel_send(0, wm, MESSAGE_TYPE_DATA, c, d);
+        channel_send(wm, MESSAGE_TYPE_DATA, c, d);
 
 }
 
@@ -449,17 +449,17 @@ static void onmain(struct message *message)
 
         char *alfi = "initrd:data/alfi/wfile.alfi";
 
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
         if (saver)
-            channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Save As\"\n= browse display \"none\"\n= saveas display \"block\"\n");
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Save As\"\n= browse display \"none\"\n= saveas display \"block\"\n");
         else if (opener)
-            channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= window label \"Open\"\n= browse display \"none\"\n= openas display \"block\"\n");
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Open\"\n= browse display \"none\"\n= openas display \"block\"\n");
 
         sendvolumes(wm);
         changepath(wm, "initrd:");
-        channel_hold(0);
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_hold();
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
 

@@ -326,7 +326,7 @@ static void flush(void)
 {
 
     if (outcount)
-        channel_send(0, wm, MESSAGE_TYPE_DATA, outcount, out);
+        channel_send(wm, MESSAGE_TYPE_DATA, outcount, out);
 
     outcount = 0;
 
@@ -805,7 +805,7 @@ static void findvideos(void)
             copystring(video->device, DEVICENAME, name, cstring_length(name));
 
             video->configured = 0;
-            video->enabled = channel_send(1, channel, MESSAGE_TYPE_INFO, 0, 0) && channel_wait(1, channel, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.connected;
+            video->enabled = channel_request(channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.connected;
             video->width = 0;
             video->height = 0;
             video->bpp = 4;
@@ -1239,7 +1239,7 @@ static void sendlines(unsigned int target, unsigned int event, char *data, unsig
 
         }
 
-        channel_send(0, target, event, length, data + offset);
+        channel_send(target, event, length, data + offset);
 
         offset += length;
 
@@ -1251,17 +1251,17 @@ static unsigned int savefile(char *path, char *data, unsigned int count)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int parent = (target) ? fs_walkparent(1, target, path) : 0;
-    unsigned int id = (parent) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
 
-    if (parent && (!id || fs_remove(1, target, parent, id)))
+    if (parent && (!id || fs_remove(target, parent, id)))
     {
 
         char *name = path + fs_dirlength(path);
 
-        id = fs_create(1, target, parent, name, cstring_length(name));
+        id = fs_create(target, parent, name, cstring_length(name));
 
-        return id && fs_write_all(1, target, id, data, count, 0) == count;
+        return id && fs_write_all(target, id, data, count, 0) == count;
 
     }
 
@@ -1465,7 +1465,7 @@ static unsigned int loadresolutions(char *device)
     resolutions[count].label = "Preferred";
     count++;
 
-    if (channel && channel_send(1, channel, MESSAGE_TYPE_VIDEOMODEREQUEST, 0, 0) && channel_wait(1, channel, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes))
+    if (channel && channel_request(channel, MESSAGE_TYPE_VIDEOMODEREQUEST, 0, 0, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes))
     {
 
         unsigned int i;
@@ -1769,11 +1769,11 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/wsettings.alfi";
 
         loadconfig();
-        channel_send(0, wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         renderarea("general");
 
-        channel_hold(0);
-        channel_send(0, wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        channel_hold();
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
 
@@ -1809,7 +1809,7 @@ static void onpath(struct message *message)
 
     }
 
-    channel_send_fmt(0, wm, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= %s label \"%s\"\n", selecting, path);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= %s label \"%s\"\n", selecting, path);
 
 }
 
@@ -1915,11 +1915,11 @@ static void onwmevent(struct message *message)
 
                 char data[512];
 
-                channel_send(0, message->source, MESSAGE_TYPE_DATA, writenetworkfields(data, 512, 0, getselected(&config.network)), data);
+                channel_send(message->source, MESSAGE_TYPE_DATA, writenetworkfields(data, 512, 0, getselected(&config.network)), data);
 
             }
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "= %s label \"%s\"\n= save mode \"normal\"\n", kv_getstring(event, "id="), kv_getstring(event, "label="));
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= %s label \"%s\"\n= save mode \"normal\"\n", kv_getstring(event, "id="), kv_getstring(event, "label="));
 
         }
 
@@ -1930,7 +1930,7 @@ static void onwmevent(struct message *message)
 
             setfield(id, kv_getstring(event, "value="));
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n");
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n");
 
         }
 
@@ -1952,7 +1952,7 @@ static void onwmevent(struct message *message)
             else if (devices && getselected(devices))
                 getselected(devices)->enabled = enabled;
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "= %s-enabled label \"%s\"\n= save mode \"normal\"\n", kind, (enabled) ? "On" : "Off");
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= %s-enabled label \"%s\"\n= save mode \"normal\"\n", kind, (enabled) ? "On" : "Off");
 
         }
 
@@ -1965,7 +1965,7 @@ static void onwmevent(struct message *message)
             if (index < config.ncolors)
                 copystring(config.colors[index].value, 16, value, cstring_length(value));
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "= s%u color \"%s\"\n= save mode \"normal\"\n", &index, value);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= s%u color \"%s\"\n= save mode \"normal\"\n", &index, value);
 
         }
 
@@ -1975,14 +1975,14 @@ static void onwmevent(struct message *message)
             static char data[0x8000];
 
             if (savefile(option_getstring("config"), data, writeconfig(data, 0x8000)) && savefile(option_getstring("video-config"), data, writevideo(data, 0x8000)) && savefile(option_getstring("keyboard-config"), data, writekeyboard(data, 0x8000)) && savefile(option_getstring("mouse-config"), data, writemouse(data, 0x8000)) && savefile(option_getstring("touch-config"), data, writetouch(data, 0x8000)) && savefile(config.bindingpath, data, writebindings(data, 0x8000)) && savefile(config.themepath, data, writetheme(data, 0x8000)) && savefile(option_getstring("audio-config"), data, writeaudio(data, 0x8000)) && savefile(option_getstring("localization-config"), data, writelocalization(data, 0x8000)) && savefile(option_getstring("network-config"), data, writenetwork(data, 0x8000)))
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_DATA, "= save mode \"disabled\"\n");
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= save mode \"disabled\"\n");
 
         }
 
         else if (kv_match(event, "q=open"))
         {
 
-            unsigned int target = fs_spawn(1, "initrd:bin/wfile");
+            unsigned int target = fs_spawn("initrd:bin/wfile");
             char *id = kv_getstring(event, "id=");
 
             copystring(selecting, 32, id, cstring_length(id));
@@ -1992,11 +1992,11 @@ static void onwmevent(struct message *message)
 
                 struct message_pipe pipe;
 
-                channel_sendoption(0, target, "mode", "select");
-                channel_sendoption(0, target, "wm-service", option_getstring("wm-service"));
+                channel_sendoption(target, "mode", "select");
+                channel_sendoption(target, "wm-service", option_getstring("wm-service"));
                 message_initpipe(&pipe);
-                channel_send(0, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-                channel_send(0, target, MESSAGE_TYPE_TERM, 0, 0);
+                channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+                channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
             }
 

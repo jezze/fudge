@@ -188,6 +188,8 @@ struct state
 
 };
 
+static void onvideoinfo(struct message *message);
+
 static struct state state;
 static struct {struct touchcontact contacts[TOUCH_CONTACTS]; unsigned int pointer; unsigned int downtime; unsigned int travel; unsigned int fingers; unsigned int button; unsigned int pressed; unsigned int speed; unsigned int time; unsigned int tapped; unsigned int taptime; unsigned int dragging; unsigned int secondtap; int accx; int accy; int accw; int motionx; int motiony; int wheel;} touch;
 static unsigned int linebuffer[LINEBUFFER];
@@ -265,12 +267,31 @@ static void selectvideos(void)
         if (channel && (!config || config->enabled))
             addvideo(device, (config) ? &config->videoconf : &preferred);
         else if (channel)
-            channel_send(0, channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &off);
+            channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &off);
 
     }
 
     if (!state.nvideos)
         addvideo("video:0", &preferred);
+
+}
+
+static void requestvideoinfo(unsigned int channel)
+{
+
+    struct message_videoinfo videoinfo;
+    struct message message;
+
+    if (channel_request(channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+    {
+
+        message_init(&message, MESSAGE_TYPE_VIDEOINFO, channel, sizeof (struct message_videoinfo), &videoinfo);
+
+        message.page = 0;
+
+        onvideoinfo(&message);
+
+    }
 
 }
 
@@ -280,10 +301,9 @@ static void configurevideo(unsigned int channel)
     unsigned char black[768];
 
     buffer_clear(black, 768);
-    channel_send(0, channel, MESSAGE_TYPE_VIDEOCMAP, 768, &black);
-    channel_send(0, channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[0].videoconf);
-    channel_send(1, channel, MESSAGE_TYPE_INFO, 0, 0);
-    channel_wait(1, channel, MESSAGE_TYPE_VIDEOINFO, 0, 0);
+    channel_send(channel, MESSAGE_TYPE_VIDEOCMAP, 768, &black);
+    channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[0].videoconf);
+    requestvideoinfo(channel);
 
 }
 
@@ -302,9 +322,8 @@ static void setupvideos(void)
         if (channel)
         {
 
-            channel_send(0, channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[i].videoconf);
-            channel_send(1, channel, MESSAGE_TYPE_INFO, 0, 0);
-            channel_wait(1, channel, MESSAGE_TYPE_VIDEOINFO, 0, 0);
+            channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[i].videoconf);
+            requestvideoinfo(channel);
 
         }
 
@@ -453,19 +472,19 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     target = fs_auth(path);
 
     if (image->pixels)
-        fs_munmap(1, target, fs_walk(1, target, 0, path));
+        fs_munmap(target, fs_walk(target, 0, path));
 
     count = system_feed(0, 0, reply, 63, "mapimage -scale %u -palette \"%s\" initrd:data/toffee/%s.tof %s", &scale, palette, name, path);
     image->pixels = 0;
     image->width = getquotednumber(reply, count, 0);
     image->height = getquotednumber(reply, count, 1);
-    id = (target) ? fs_walk(1, target, 0, path) : 0;
+    id = (target) ? fs_walk(target, 0, path) : 0;
 
-    if (id && image->width && image->height && fs_stat(1, target, id, &record) && record.size / 4 / image->width >= image->height)
-        image->pixels = fs_mmap(1, target, id, 0);
+    if (id && image->width && image->height && fs_stat(target, id, &record) && record.size / 4 / image->width >= image->height)
+        image->pixels = fs_mmap(target, id, 0);
 
     if (!image->pixels)
-        channel_send_fmt(0, state.owner, MESSAGE_TYPE_ERROR, "Could not load image: initrd:data/toffee/%s.tof\n", name);
+        channel_send_fmt(state.owner, MESSAGE_TYPE_ERROR, "Could not load image: initrd:data/toffee/%s.tof\n", name);
 
 }
 
@@ -1018,7 +1037,7 @@ static void applyinputs(void)
     {
 
         if (!islinked(&linked, state.linked.targets[i]))
-            channel_send(0, state.linked.targets[i], MESSAGE_TYPE_UNLINK, 0, 0);
+            channel_send(state.linked.targets[i], MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 
@@ -1026,7 +1045,7 @@ static void applyinputs(void)
     {
 
         if (!islinked(&state.linked, linked.targets[i]))
-            channel_send(0, linked.targets[i], MESSAGE_TYPE_LINK, 0, 0);
+            channel_send(linked.targets[i], MESSAGE_TYPE_LINK, 0, 0);
 
     }
 
@@ -1322,7 +1341,7 @@ static void update(void)
             videoflush.width = updated.size.w;
             videoflush.height = updated.size.h;
 
-            channel_send(0, video->channel, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+            channel_send(video->channel, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
         }
 
@@ -1455,7 +1474,7 @@ static void sendtextevent(unsigned int source, char *action, char *text)
         message.wmevent.type = 1;
         message.wmevent.length = alength + tlength + 1;
 
-        channel_send(0, source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
+        channel_send(source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
 
     }
 
@@ -2660,19 +2679,19 @@ static unsigned int createclipboard(unsigned int target, char *path)
 {
 
     char *name = path + fs_dirlength(path);
-    unsigned int parent = (target) ? fs_walkparent(1, target, path) : 0;
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
 
     if (parent)
     {
 
         unsigned int id;
 
-        id = fs_walk(1, target, 0, path);
+        id = fs_walk(target, 0, path);
 
-        if (id && !fs_remove(1, target, parent, id))
+        if (id && !fs_remove(target, parent, id))
             return 0;
 
-        return fs_create(1, target, parent, name, cstring_length(name));
+        return fs_create(target, parent, name, cstring_length(name));
 
     }
 
@@ -2715,7 +2734,7 @@ static unsigned int copymarked(struct widget *widget)
                 unsigned int stop = util_clamp((int)end - (int)base, 0, length);
 
                 if (offset < stop)
-                    count += fs_write_all(1, target, id, label + offset, stop - offset, count);
+                    count += fs_write_all(target, id, label + offset, stop - offset, count);
 
                 base += length;
 
@@ -2738,7 +2757,7 @@ static void pastetext(struct widget *widget)
     unsigned int cursor = util_min(widget->cursor, pool_gettextlength(widget));
     unsigned int multiline = widget_isscrollable(widget);
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
 
     if (id && pool_gettextat(widget, cursor))
     {
@@ -2750,7 +2769,7 @@ static void pastetext(struct widget *widget)
 
         cursor = removemarked(widget, cursor);
 
-        while (!stopped && (count = fs_read(1, target, id, data, MESSAGE_SIZE, position)))
+        while (!stopped && (count = fs_read(target, id, data, MESSAGE_SIZE, position)))
         {
 
             unsigned int length = (multiline) ? count : buffer_findbyte(data, count, '\n');
@@ -2879,7 +2898,7 @@ static void clickwidget(struct widget *widget)
             struct util_region rclose = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_CLOSE);
 
             if (util_region_intersects(&rclose, state.mouseposition.x, state.mouseposition.y))
-                channel_send(0, widget->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
+                channel_send(widget->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
 
         }
 
@@ -3270,7 +3289,7 @@ static void draw(void)
     state.drawpending = 0;
 
     for (i = 0; i < state.nflushes; i++)
-        channel_send(0, state.flushes[i], MESSAGE_TYPE_WMACK, 0, 0);
+        channel_send(state.flushes[i], MESSAGE_TYPE_WMACK, 0, 0);
 
     state.nflushes = 0;
 
@@ -3619,7 +3638,7 @@ static unsigned int sendaction(unsigned int type)
     if (!state.focusedwindow)
         return 0;
 
-    channel_send(0, state.focusedwindow->source, type, 0, 0);
+    channel_send(state.focusedwindow->source, type, 0, 0);
 
     return 1;
 
@@ -3633,7 +3652,7 @@ static unsigned int dobinding(struct bind_binding *binding)
 
     case BIND_ACTION_CLOSE:
         if (state.focusedwindow)
-            channel_send(0, state.focusedwindow->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
+            channel_send(state.focusedwindow->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
 
         break;
 
@@ -3825,7 +3844,7 @@ static void onkeypress(struct message *message)
                     buffer_copy(&wmkeypress.unicode, state.keys.code.value, wmkeypress.length);
                     wmkeypress.keymod = state.keys.mod;
 
-                    channel_send(0, state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
+                    channel_send(state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
 
                     state.pressedsources[keypress->scancode & 0x7F] = state.focusedwindow->source;
 
@@ -3866,7 +3885,7 @@ static void onkeyrelease(struct message *message)
             wmkeyrelease.unicode = 0;
             wmkeyrelease.length = 0;
 
-            channel_send(0, target, MESSAGE_TYPE_WMKEYRELEASE, sizeof (struct message_wmkeyrelease), &wmkeyrelease);
+            channel_send(target, MESSAGE_TYPE_WMKEYRELEASE, sizeof (struct message_wmkeyrelease), &wmkeyrelease);
 
         }
 
@@ -3883,7 +3902,7 @@ static void requestclock(unsigned int ms)
     timerrequest.ms = ms;
     timerrequest.repeat = 0;
 
-    channel_send(0, state.timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(state.timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
@@ -3892,9 +3911,7 @@ static void showclock(void)
 
     struct message_clockinfo clockinfo;
 
-    channel_send(1, state.clock, MESSAGE_TYPE_INFO, 0, 0);
-
-    if (channel_wait(1, state.clock, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
+    if (channel_request(state.clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
     {
 
         unsigned char hours;
@@ -3976,7 +3993,7 @@ static void onreadrequest(struct message *message)
     for (i = request->offset; request->id == ROOT && i < ROOTRECORDS && (c + 1) * sizeof (struct record) <= request->count; i++)
         record_init(&listing->records[c++], ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
 
-    channel_give(0, message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
+    channel_give(message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
 
 }
 
@@ -3993,7 +4010,7 @@ static void onstatrequest(struct message *message)
 
         result.response.count = (request->id == ROOT) ? sizeof (struct record) : 0;
 
-        channel_send(0, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + result.response.count, &result);
+        channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + result.response.count, &result);
 
     }
 
@@ -4010,7 +4027,7 @@ static void onwalkrequest(struct message *message)
 
         response.id = walk(request->parent, request->length, (char *)(request + 1));
 
-        channel_send(0, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -4032,7 +4049,7 @@ static void onmain(struct message *message)
     if (call_announce(0, cstring_length(option_getstring("service")), option_getstring("service")) != MESSAGE_OK)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
 
         return;
 
@@ -4052,7 +4069,7 @@ static void onmain(struct message *message)
 
     draw();
 
-    while (channel_process(0) && channel_drain(0))
+    while (channel_process() && channel_drain())
         draw();
 
     if (state.clock && state.timer)
@@ -5027,7 +5044,7 @@ static void onwmgrab(struct message *message)
     state.state = STATE_GRABBED;
 
     bindinput(0);
-    channel_send(0, message->source, MESSAGE_TYPE_WMACK, 0, 0);
+    channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
 
 }
 
@@ -5165,7 +5182,7 @@ static void onwmread(struct message *message)
                 unsigned int offset;
 
                 for (offset = 0; offset < length; offset += MESSAGE_SIZE)
-                    channel_send(0, source, MESSAGE_TYPE_WMTEXT, util_min(length - offset, MESSAGE_SIZE), label + offset);
+                    channel_send(source, MESSAGE_TYPE_WMTEXT, util_min(length - offset, MESSAGE_SIZE), label + offset);
 
             }
 
@@ -5173,7 +5190,7 @@ static void onwmread(struct message *message)
 
     }
 
-    channel_send(0, source, MESSAGE_TYPE_WMTEXT, 0, 0);
+    channel_send(source, MESSAGE_TYPE_WMTEXT, 0, 0);
 
 }
 
@@ -5182,12 +5199,12 @@ static void parsefile(unsigned int source, char *path)
 
     char data[RENDERFILE_SIZE];
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(1, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     unsigned int offset = 0;
     unsigned int kept = 0;
     unsigned int count;
 
-    while (id && (count = fs_read(1, target, id, data + kept, RENDERFILE_SIZE - kept, offset)))
+    while (id && (count = fs_read(target, id, data + kept, RENDERFILE_SIZE - kept, offset)))
     {
 
         unsigned int total = kept + count;
@@ -5244,7 +5261,7 @@ static void onwmflush(struct message *message)
     if (state.nflushes < FLUSHES)
         state.flushes[state.nflushes++] = message->source;
     else
-        channel_send(0, message->source, MESSAGE_TYPE_WMACK, 0, 0);
+        channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
 
 }
 
@@ -5255,7 +5272,7 @@ static void onwmungrab(struct message *message)
     state.keys.mod = 0;
 
     bindinput(1);
-    channel_send(0, message->source, MESSAGE_TYPE_WMACK, 0, 0);
+    channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
     configurevideo(state.video[0].channel);
 
 }

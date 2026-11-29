@@ -128,7 +128,7 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
         response->count = (request->id == MESSAGE_ROOT) ? sizeof (struct record) : 0;
 
-        return kernel_placereply(source, MESSAGE_ROOT, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
+        return kernel_place(MESSAGE_ROOT, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
 
     }
 
@@ -147,7 +147,7 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
         response.id = walk(request->parent, request->length, (char *)(request + 1));
 
-        return kernel_placereply(source, MESSAGE_ROOT, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(MESSAGE_ROOT, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 

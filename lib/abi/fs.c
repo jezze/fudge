@@ -35,10 +35,11 @@ unsigned int fs_auth(char *path)
 
 }
 
-unsigned int fs_create(unsigned int ichannel, unsigned int target, unsigned int parent, void *buffer, unsigned int count)
+unsigned int fs_create(unsigned int target, unsigned int parent, void *buffer, unsigned int count)
 {
 
     struct {struct message_createrequest request; char name[RECORD_NAMESIZE];} message;
+    struct message_createresponse response;
 
     if (count > RECORD_NAMESIZE)
         return channel_toolong();
@@ -49,16 +50,7 @@ unsigned int fs_create(unsigned int ichannel, unsigned int target, unsigned int 
     message.request.parent = parent;
     message.request.count = count;
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_CREATEREQUEST, sizeof (message), &message))
-    {
-
-        struct message_createresponse response;
-
-        return (channel_wait(ichannel, target, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response)) ? response.id : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_CREATEREQUEST, sizeof (message), &message, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response)) ? response.id : 0;
 
 }
 
@@ -146,75 +138,49 @@ unsigned int fs_dirlength(char *path)
 
 }
 
-unsigned int fs_map(unsigned int ichannel, unsigned int target, unsigned int id)
+unsigned int fs_map(unsigned int target, unsigned int id)
 {
 
     struct message_maprequest request;
+    struct message_mapresponse response;
 
     request.id = id;
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_MAPREQUEST, sizeof (struct message_maprequest), &request))
-    {
-
-        struct message_mapresponse response;
-
-        return (channel_wait(ichannel, target, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response)) ? response.address : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_MAPREQUEST, sizeof (struct message_maprequest), &request, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response)) ? response.address : 0;
 
 }
 
-void *fs_mmap(unsigned int ichannel, unsigned int target, unsigned int id, unsigned int size)
+void *fs_mmap(unsigned int target, unsigned int id, unsigned int size)
 {
 
     struct message_mmaprequest request;
+    struct message_mmapresponse response;
 
     request.id = id;
     request.size = size;
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_MMAPREQUEST, sizeof (struct message_mmaprequest), &request))
-    {
-
-        struct message_mmapresponse response;
-
-        return (channel_wait(ichannel, target, MESSAGE_TYPE_MMAPRESPONSE, sizeof (struct message_mmapresponse), &response)) ? (void *)(unsigned long)response.address : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_MMAPREQUEST, sizeof (struct message_mmaprequest), &request, MESSAGE_TYPE_MMAPRESPONSE, sizeof (struct message_mmapresponse), &response)) ? (void *)(unsigned long)response.address : 0;
 
 }
 
-unsigned int fs_munmap(unsigned int ichannel, unsigned int target, unsigned int id)
+unsigned int fs_munmap(unsigned int target, unsigned int id)
 {
 
     struct message_munmaprequest request;
+    struct message_munmapresponse response;
 
     request.id = id;
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_MUNMAPREQUEST, sizeof (struct message_munmaprequest), &request))
-    {
-
-        struct message_munmapresponse response;
-
-        return (channel_wait(ichannel, target, MESSAGE_TYPE_MUNMAPRESPONSE, sizeof (struct message_munmapresponse), &response)) ? response.status : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_MUNMAPREQUEST, sizeof (struct message_munmaprequest), &request, MESSAGE_TYPE_MUNMAPRESPONSE, sizeof (struct message_munmapresponse), &response)) ? response.status : 0;
 
 }
 
-/* the reader brings the page, so it counts against the reader and the reader sleeps for one at its limit; the service fills it and gives it back */
-/* the reply is held until the next pick on this channel or channel_done, unless forwarded first */
-static struct message *readreply(unsigned int ichannel, unsigned int target, unsigned int id, unsigned int count, unsigned int offset)
+unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
     struct message_readrequest request;
-    struct message *message;
     void *page = page_alloc();
+    unsigned int total = 0;
 
     request.id = id;
     request.offset = offset;
@@ -222,38 +188,18 @@ static struct message *readreply(unsigned int ichannel, unsigned int target, uns
     request.flags = 0;
     request.page = page_hand(page, target);
 
-    if (!request.page)
-    {
+    /* the reader brings the page, so it counts against the reader and the reader sleeps for one at its limit; the service fills it and gives it back as the reply */
+    if (request.page)
+        total = channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, count, buffer);
 
-        page_free(page);
-
-        return 0;
-
-    }
-
-    if (channel_send(ichannel, target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request) && (message = channel_pollreply(ichannel, target)))
-        return message;
-
-    /* no answer: the page is still this task's unless a task took it, and then it goes back with that task */
+    /* a page that came back as the reply is freed already; one that did not is still this task's unless a task took it */
     page_free(page);
-
-    return 0;
-
-}
-
-unsigned int fs_read(unsigned int ichannel, unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
-{
-
-    struct message *message = readreply(ichannel, target, id, count, offset);
-    unsigned int total = (message) ? buffer_read(buffer, count, message->data, message->length, 0) : 0;
-
-    channel_done(ichannel);
 
     return total;
 
 }
 
-unsigned int fs_read_full(unsigned int ichannel, unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+unsigned int fs_read_full(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
     unsigned char *rbuffer = buffer;
@@ -261,26 +207,28 @@ unsigned int fs_read_full(unsigned int ichannel, unsigned int target, unsigned i
     unsigned int roffset;
     unsigned int rcount;
 
-    for (roffset = offset; rtotal < count && (rcount = fs_read(ichannel, target, id, rbuffer + rtotal, count - rtotal, roffset)); roffset += rcount)
+    for (roffset = offset; rtotal < count && (rcount = fs_read(target, id, rbuffer + rtotal, count - rtotal, roffset)); roffset += rcount)
         rtotal += rcount;
 
     return rtotal;
 
 }
 
-unsigned int fs_read_each(unsigned int ichannel, unsigned int source, char *path, void (*each)(unsigned int source, struct message *message))
+unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned int source, struct message *message))
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(ichannel, target, 0, path) : 0;
-    struct message *message;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     struct record record;
+    struct message message;
     unsigned int offset = 0;
+    unsigned int count;
+    void *data;
 
     if (!target)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", path);
 
         return 0;
 
@@ -289,102 +237,89 @@ unsigned int fs_read_each(unsigned int ichannel, unsigned int source, char *path
     if (!id)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         return 0;
 
     }
 
-    if (fs_stat(ichannel, target, id, &record) && record.type == RECORD_TYPE_DIRECTORY)
+    if (fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Not a file: %s\n", path);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a file: %s\n", path);
 
         return 0;
 
     }
 
-    while ((message = readreply(ichannel, target, id, PAGE_SIZE, offset)) && message->length)
+    data = page_alloc();
+
+    /* each piece is handed over as data from the file, in a page of this task's that it may read but not keep */
+    while ((count = fs_read(target, id, data, PAGE_SIZE, offset)))
     {
 
-        offset += message->length;
+        message_init(&message, MESSAGE_TYPE_DATA, target, count, data);
 
-        each(source, message);
+        message.page = 0;
+        offset += count;
 
-        /* unless each forwarded the page, it goes back to the pool now */
-        channel_done(ichannel);
+        each(source, &message);
 
     }
 
-    channel_done(ichannel);
+    page_free(data);
 
     return 1;
 
 }
 
-unsigned int fs_read_path(unsigned int ichannel, char *path, void *buffer, unsigned int count)
+unsigned int fs_read_path(char *path, void *buffer, unsigned int count)
 {
 
     unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(ichannel, target, 0, path) : 0;
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
 
-    return (id) ? fs_read_full(ichannel, target, id, buffer, count, 0) : 0;
+    return (id) ? fs_read_full(target, id, buffer, count, 0) : 0;
 
 }
 
-unsigned int fs_remove(unsigned int ichannel, unsigned int target, unsigned int parent, unsigned int id)
+unsigned int fs_remove(unsigned int target, unsigned int parent, unsigned int id)
 {
 
     struct message_removerequest request;
+    struct message_removeresponse response;
 
     request.parent = parent;
     request.id = id;
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_REMOVEREQUEST, sizeof (struct message_removerequest), &request))
-    {
-
-        struct message_removeresponse response;
-
-        return (channel_wait(ichannel, target, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response)) ? response.status : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_REMOVEREQUEST, sizeof (struct message_removerequest), &request, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response)) ? response.status : 0;
 
 }
 
-unsigned int fs_stat(unsigned int ichannel, unsigned int target, unsigned int id, struct record *record)
+unsigned int fs_stat(unsigned int target, unsigned int id, struct record *record)
 {
 
     struct message_statrequest request;
+    unsigned char data[MESSAGE_SIZE];
+    struct message_statresponse *response;
 
     request.id = id;
+    response = message_validate(MESSAGE_TYPE_STATRESPONSE, data, channel_request(target, MESSAGE_TYPE_STATREQUEST, sizeof (struct message_statrequest), &request, MESSAGE_TYPE_STATRESPONSE, MESSAGE_SIZE, data));
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_STATREQUEST, sizeof (struct message_statrequest), &request))
-    {
+    if (!response || response->count > sizeof (struct record))
+        return 0;
 
-        unsigned char data[MESSAGE_SIZE];
-        struct message_statresponse *response;
+    buffer_copy(record, response + 1, response->count);
 
-        response = message_validate(MESSAGE_TYPE_STATRESPONSE, data, channel_wait(ichannel, target, MESSAGE_TYPE_STATRESPONSE, MESSAGE_SIZE, data));
-
-        if (!response || response->count > sizeof (struct record))
-            return 0;
-
-        buffer_copy(record, response + 1, response->count);
-
-        return response->count;
-
-    }
-
-    return 0;
+    return response->count;
 
 }
 
-unsigned int fs_walk(unsigned int ichannel, unsigned int target, unsigned int parent, char *path)
+unsigned int fs_walk(unsigned int target, unsigned int parent, char *path)
 {
 
     struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
+    struct message_walkresponse response;
 
     /* TODO: Handle this stuff better */
     path += buffer_eachbyte(path, cstring_length(path), ':', 0);
@@ -398,20 +333,11 @@ unsigned int fs_walk(unsigned int ichannel, unsigned int target, unsigned int pa
     message.request.parent = parent;
     message.request.length = cstring_length(path);
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message))
-    {
-
-        struct message_walkresponse response;
-
-        return (channel_wait(ichannel, target, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
-
-    }
-
-    return 0;
+    return (channel_request(target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
 
 }
 
-unsigned int fs_walkparent(unsigned int ichannel, unsigned int target, char *path)
+unsigned int fs_walkparent(unsigned int target, char *path)
 {
 
     unsigned int length = fs_dirlength(path);
@@ -425,7 +351,7 @@ unsigned int fs_walkparent(unsigned int ichannel, unsigned int target, char *pat
 
         directory[length] = '\0';
 
-        return fs_walk(ichannel, target, 0, directory);
+        return fs_walk(target, 0, directory);
 
     }
 
@@ -433,11 +359,12 @@ unsigned int fs_walkparent(unsigned int ichannel, unsigned int target, char *pat
 
 }
 
-/* the data goes in a page the request names; the writer keeps the page and frees it once answered */
-unsigned int fs_write(unsigned int ichannel, unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+unsigned int fs_write(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
+    /* the data goes in a page the request names; the writer keeps the page and frees it once answered */
     struct message_writerequest request;
+    struct message_writeresponse response;
     void *page = page_alloc();
     unsigned int written = 0;
 
@@ -448,15 +375,8 @@ unsigned int fs_write(unsigned int ichannel, unsigned int target, unsigned int i
 
     buffer_copy(page, buffer, request.count);
 
-    if (channel_send(ichannel, target, MESSAGE_TYPE_WRITEREQUEST, sizeof (struct message_writerequest), &request))
-    {
-
-        struct message_writeresponse response;
-
-        if (channel_wait(ichannel, target, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response))
-            written = response.count;
-
-    }
+    if (channel_request(target, MESSAGE_TYPE_WRITEREQUEST, sizeof (struct message_writerequest), &request, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response))
+        written = response.count;
 
     page_free(page);
 
@@ -464,7 +384,7 @@ unsigned int fs_write(unsigned int ichannel, unsigned int target, unsigned int i
 
 }
 
-unsigned int fs_write_all(unsigned int ichannel, unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+unsigned int fs_write_all(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
     unsigned char *b = buffer;
@@ -473,7 +393,7 @@ unsigned int fs_write_all(unsigned int ichannel, unsigned int target, unsigned i
     while (c < count)
     {
 
-        unsigned int written = fs_write(ichannel, target, id, b + c, count - c, offset + c);
+        unsigned int written = fs_write(target, id, b + c, count - c, offset + c);
 
         if (!written)
             break;
@@ -486,17 +406,17 @@ unsigned int fs_write_all(unsigned int ichannel, unsigned int target, unsigned i
 
 }
 
-static unsigned int copyfile(unsigned int ichannel, unsigned int target, unsigned int id, unsigned int memtarget, unsigned int memid)
+static unsigned int copyfile(unsigned int target, unsigned int id, unsigned int memtarget, unsigned int memid)
 {
 
     char buffer[SPAWNCHUNK];
     unsigned int offset = 0;
     unsigned int count;
 
-    while ((count = fs_read(ichannel, target, id, buffer, SPAWNCHUNK, offset)))
+    while ((count = fs_read(target, id, buffer, SPAWNCHUNK, offset)))
     {
 
-        if (fs_write_all(ichannel, memtarget, memid, buffer, count, offset) != count)
+        if (fs_write_all(memtarget, memid, buffer, count, offset) != count)
             return 0;
 
         offset += count;
@@ -507,11 +427,11 @@ static unsigned int copyfile(unsigned int ichannel, unsigned int target, unsigne
 
 }
 
-static unsigned int spawn(unsigned int ichannel, unsigned int target, unsigned int id)
+static unsigned int spawn(unsigned int target, unsigned int id)
 {
 
     unsigned int memtarget = fs_auth("mem:");
-    unsigned int memparent = (memtarget) ? fs_walk(ichannel, memtarget, 0, "mem:") : 0;
+    unsigned int memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
     unsigned int memid = 0;
     unsigned int inode = 0;
     unsigned int i;
@@ -523,17 +443,17 @@ static unsigned int spawn(unsigned int ichannel, unsigned int target, unsigned i
 
         cstring_write_fmt(name, SPAWNNAMESIZE, 0, "spawn%u\\0", &i);
 
-        memid = fs_create(ichannel, memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, name, cstring_length(name));
 
     }
 
     if (memid)
     {
 
-        if (copyfile(ichannel, target, id, memtarget, memid))
+        if (copyfile(target, id, memtarget, memid))
             inode = call_spawn(memtarget, memid);
 
-        fs_remove(ichannel, memtarget, memparent, memid);
+        fs_remove(memtarget, memparent, memid);
 
     }
 
@@ -541,7 +461,7 @@ static unsigned int spawn(unsigned int ichannel, unsigned int target, unsigned i
 
 }
 
-unsigned int fs_spawn(unsigned int ichannel, char *path)
+unsigned int fs_spawn(char *path)
 {
 
     unsigned int target = fs_auth(path);
@@ -549,10 +469,10 @@ unsigned int fs_spawn(unsigned int ichannel, char *path)
     if (target)
     {
 
-        unsigned int id = fs_walk(ichannel, target, 0, path);
+        unsigned int id = fs_walk(target, 0, path);
 
         if (id)
-            return spawn(ichannel, target, id);
+            return spawn(target, id);
 
     }
 
@@ -560,7 +480,7 @@ unsigned int fs_spawn(unsigned int ichannel, char *path)
 
 }
 
-unsigned int fs_spawn_relative(unsigned int ichannel, char *path, char *parent)
+unsigned int fs_spawn_relative(char *path, char *parent)
 {
 
     unsigned int target = fs_auth(parent);
@@ -568,10 +488,10 @@ unsigned int fs_spawn_relative(unsigned int ichannel, char *path, char *parent)
     if (target)
     {
 
-        unsigned int id = fs_walk(ichannel, target, fs_walk(ichannel, target, 0, parent), path);
+        unsigned int id = fs_walk(target, fs_walk(target, 0, parent), path);
 
         if (id)
-            return spawn(ichannel, target, id);
+            return spawn(target, id);
 
     }
 

@@ -16,14 +16,14 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.ms = ms;
     timerrequest.repeat = 0;
 
-    channel_send(0, timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
 
 }
 
 static void ontimerexpire(struct message *message)
 {
 
-    channel_close(0);
+    channel_close();
 
 }
 
@@ -61,8 +61,8 @@ static void reply(unsigned int source, unsigned short type, char *name, void *rd
 
         unsigned char *addr = rddata;
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_QUERYRESPONSE, "type\\01\\0name\\0%w\\0data\\0%c.%c.%c.%c\\0", fullname, &fullnamelength, &addr[0], &addr[1], &addr[2], &addr[3]);
-        channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "%w has address %c.%c.%c.%c\n", fullname, &fullnamelength, &addr[0], &addr[1], &addr[2], &addr[3]);
+        channel_send_fmt(source, MESSAGE_TYPE_QUERYRESPONSE, "type\\01\\0name\\0%w\\0data\\0%c.%c.%c.%c\\0", fullname, &fullnamelength, &addr[0], &addr[1], &addr[2], &addr[3]);
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w has address %c.%c.%c.%c\n", fullname, &fullnamelength, &addr[0], &addr[1], &addr[2], &addr[3]);
 
     }
 
@@ -72,8 +72,8 @@ static void reply(unsigned int source, unsigned short type, char *name, void *rd
         char alias[256];
         unsigned int aliaslength = dns_writename(alias, 256, rddata, buffer);
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_QUERYRESPONSE, "type\\05\\0name\\0%w\\0data\\0%w\\0", fullname, &fullnamelength, alias, &aliaslength);
-        channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "%w is an alias for %w\n", fullname, &fullnamelength, alias, &aliaslength);
+        channel_send_fmt(source, MESSAGE_TYPE_QUERYRESPONSE, "type\\05\\0name\\0%w\\0data\\0%w\\0", fullname, &fullnamelength, alias, &aliaslength);
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w is an alias for %w\n", fullname, &fullnamelength, alias, &aliaslength);
 
     }
 
@@ -99,16 +99,16 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&remote, system_address(option_getstring("ethernet-service"), "remote-address", "dns", address, 32));
         socket_bind_udpv(&remote, option_getdecimal("remote-port"));
         socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
-        socket_resolvelocal(0, ethernet, &local);
-        channel_send(0, ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        socket_resolvelocal(ethernet, &local);
+        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(0, ethernet, &local, &router);
-        socket_send_udp(0, ethernet, &local, &remote, &router, buildrequest(4096, buffer), buffer);
+        socket_resolveremote(ethernet, &local, &router);
+        socket_send_udp(ethernet, &local, &remote, &router, buildrequest(4096, buffer), buffer);
 
-        count = socket_receive(0, ethernet, &local, &remote, 1, &router, buffer, 4096);
+        count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, 4096);
 
         if (timer)
             settimeout(timer, 0);
@@ -151,7 +151,7 @@ static void onmain(struct message *message)
 
         }
 
-        channel_send(0, ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

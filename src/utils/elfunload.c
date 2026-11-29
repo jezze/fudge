@@ -39,7 +39,7 @@ static void onpath(struct message *message)
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, message->data);
+        unsigned int id = fs_walk(target, 0, message->data);
 
         if (id)
         {
@@ -48,19 +48,19 @@ static void onpath(struct message *message)
 
             cstring_write_fmt(mapname, 256, 0, "%s.map\\0", message->data);
 
-            mapcount = fs_read_path(1, mapname, mapdata, 4096);
+            mapcount = fs_read_path(mapname, mapdata, 4096);
 
             if (!marksymbols('L', 'X'))
-                channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Not loaded: %s\n", message->data);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not loaded: %s\n", message->data);
             else if (call_unload(target, id) == MESSAGE_OK)
-                fs_write_all(1, target, fs_walk(1, target, 0, mapname), mapdata, mapcount, 0);
+                fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
 
         }
 
         else
         {
 
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
 
         }
 

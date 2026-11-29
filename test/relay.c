@@ -18,7 +18,7 @@ static void setoption(unsigned int target, char *key, unsigned int value)
     char text[16];
 
     cstring_write_fmt(text, 16, 0, "%u\\0", &value);
-    channel_sendoption(1, target, key, text);
+    channel_sendoption(target, key, text);
 
 }
 
@@ -34,8 +34,8 @@ static unsigned char expected(unsigned int at)
 static void onmain(struct message *message)
 {
 
-    unsigned int source = fs_spawn(1, "initrd:test/source");
-    unsigned int tr = fs_spawn(1, "initrd:bin/tr");
+    unsigned int source = fs_spawn("initrd:test/source");
+    unsigned int tr = fs_spawn("initrd:bin/tr");
     unsigned int bytes = BYTES;
     unsigned int report = 1;
     unsigned int reported = 0;
@@ -49,7 +49,7 @@ static void onmain(struct message *message)
     if (!source || !tr)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "spawn failed\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "spawn failed\n");
 
         return;
 
@@ -58,8 +58,8 @@ static void onmain(struct message *message)
     setoption(source, "target", tr);
     setoption(source, "bytes", bytes);
     setoption(source, "report", report);
-    channel_sendoption(1, tr, "f", "a");
-    channel_sendoption(1, tr, "t", "b");
+    channel_sendoption(tr, "f", "a");
+    channel_sendoption(tr, "t", "b");
     message_initpipe(&pipe);
 
     pipe.prev = source;
@@ -68,7 +68,7 @@ static void onmain(struct message *message)
     pipe.routes[0].to = MESSAGE_TYPE_DATA;
     pipe.routes[0].target = 0;
 
-    channel_send(1, tr, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(tr, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
     message_initpipe(&pipe);
 
     /* tr ends when its input does, so the source tells it on exit, as the stage before it in a real pipe */
@@ -77,10 +77,10 @@ static void onmain(struct message *message)
     pipe.terms[0].to = MESSAGE_TYPE_TERM;
     pipe.terms[0].target = tr;
 
-    channel_send(1, source, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-    channel_send(1, source, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(source, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(source, MESSAGE_TYPE_TERM, 0, 0);
 
-    while (done < STAGES && (current = channel_pick(1)))
+    while (done < STAGES && (current = channel_pick()))
     {
 
         if (current->source != source && current->source != tr)
@@ -123,7 +123,7 @@ static void onmain(struct message *message)
             break;
 
         case MESSAGE_TYPE_ERROR:
-            channel_send(0, message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
+            channel_send(message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
 
             break;
 
@@ -137,10 +137,10 @@ static void onmain(struct message *message)
     }
 
     if (position != bytes || wrong)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "%u of %u bytes, %u wrong\n", &position, &bytes, &wrong);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u of %u bytes, %u wrong\n", &position, &bytes, &wrong);
 
     if (!reported || first != reported)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "the first page was copied: given at %u, arrived at %u\n", &reported, &first);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "the first page was copied: given at %u, arrived at %u\n", &reported, &first);
 
 }
 

@@ -25,7 +25,7 @@ static unsigned int isdirectory(unsigned int target, unsigned int id)
 
     struct record record;
 
-    return fs_stat(1, target, id, &record) && record.type == RECORD_TYPE_DIRECTORY;
+    return fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY;
 
 }
 
@@ -86,9 +86,9 @@ static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned in
     while (total < size)
     {
 
-        unsigned int count = fs_read_full(1, starget, sid, buffer, (size - total < COPYSIZE) ? size - total : COPYSIZE, offset + total);
+        unsigned int count = fs_read_full(starget, sid, buffer, (size - total < COPYSIZE) ? size - total : COPYSIZE, offset + total);
 
-        if (!count || fs_write_all(1, target, id, buffer, count, total) != count)
+        if (!count || fs_write_all(target, id, buffer, count, total) != count)
             return 0;
 
         total += count;
@@ -110,7 +110,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
     if (!safename(name) || !base[0])
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsafe name skipped: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsafe name skipped: %s\n", name);
 
         return;
 
@@ -124,12 +124,12 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
         buffer_write(parentpath, PATHSIZE, name, length, 0);
 
         parentpath[length] = '\0';
-        parent = fs_walk(1, target, directory, parentpath);
+        parent = fs_walk(target, directory, parentpath);
 
         if (!parent)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", parentpath);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", parentpath);
 
             return;
 
@@ -137,15 +137,15 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
 
     }
 
-    id = fs_walk(1, target, parent, base);
+    id = fs_walk(target, parent, base);
 
     if (id)
     {
 
-        if (isdirectory(target, id) || !fs_remove(1, target, parent, id))
+        if (isdirectory(target, id) || !fs_remove(target, parent, id))
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", name);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", name);
 
             return;
 
@@ -153,12 +153,12 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
 
     }
 
-    id = fs_create(1, target, parent, base, cstring_length(base));
+    id = fs_create(target, parent, base, cstring_length(base));
 
     if (!id)
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", name);
 
         return;
 
@@ -167,13 +167,13 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
     if (!copyfile(starget, sid, offset, size, target, id))
     {
 
-        channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be written: %s\n", name);
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be written: %s\n", name);
 
         return;
 
     }
 
-    channel_send_fmt(0, source, MESSAGE_TYPE_DATA, "%s\n", name);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", name);
 
 }
 
@@ -190,10 +190,10 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
         char name[PATHSIZE];
         unsigned int fsize;
 
-        if (size - offset < TAR_BLOCK_SIZE || fs_read_full(1, starget, sid, &header, TAR_BLOCK_SIZE, offset) != TAR_BLOCK_SIZE)
+        if (size - offset < TAR_BLOCK_SIZE || fs_read_full(starget, sid, &header, TAR_BLOCK_SIZE, offset) != TAR_BLOCK_SIZE)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
 
             return;
 
@@ -207,7 +207,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
         if (!tar_validate(&header) || fsize > size - offset - TAR_BLOCK_SIZE)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
 
             return;
 
@@ -218,7 +218,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
         if (skipnext)
         {
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Long name not supported, skipped: %s\n", name);
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Long name not supported, skipped: %s\n", name);
 
             skipnext = 0;
 
@@ -248,7 +248,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
                 break;
 
             default:
-                channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "Unsupported entry skipped: %s\n", name);
+                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported entry skipped: %s\n", name);
 
                 break;
 
@@ -278,7 +278,7 @@ static void onterm(struct message *message)
 {
 
     unsigned int starget = fs_auth(archive);
-    unsigned int sid = (starget) ? fs_walk(1, starget, 0, archive) : 0;
+    unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
     unsigned int dtarget = (paths == 2) ? fs_auth(destination) : starget;
     unsigned int did = 0;
     struct record record;
@@ -286,28 +286,28 @@ static void onterm(struct message *message)
     if (paths < 1 || paths > 2)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Usage: untar <archive> [<directory>]\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: untar <archive> [<directory>]\n");
 
         return;
 
     }
 
-    if (!sid || !fs_stat(1, starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
+    if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "File not found: %s\n", archive);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File not found: %s\n", archive);
 
         return;
 
     }
 
     if (dtarget)
-        did = (paths == 2) ? fs_walk(1, dtarget, 0, destination) : fs_walkparent(1, dtarget, archive);
+        did = (paths == 2) ? fs_walk(dtarget, 0, destination) : fs_walkparent(dtarget, archive);
 
     if (!did || !isdirectory(dtarget, did))
     {
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
 
         return;
 

@@ -85,7 +85,7 @@ static void scandirectory(char *directory, char *prefix, unsigned int prefixcoun
     if (target)
     {
 
-        unsigned int id = fs_walk(1, target, 0, directory);
+        unsigned int id = fs_walk(target, 0, directory);
 
         if (id)
         {
@@ -94,7 +94,7 @@ static void scandirectory(char *directory, char *prefix, unsigned int prefixcoun
             unsigned int count;
             unsigned int offset = 0;
 
-            while ((count = fs_read(1, target, id, data, MESSAGE_SIZE, offset)))
+            while ((count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
             {
 
                 unsigned int i;
@@ -183,10 +183,10 @@ static void onterm(struct message *message)
 
     count += buffer_write(output, INPUTSIZE, "\n", 1, count);
 
-    channel_send(0, message->source, MESSAGE_TYPE_DATA, count, output);
+    channel_send(message->source, MESSAGE_TYPE_DATA, count, output);
 
     if (nmatches > 1 && commoncount == prefixcount)
-        channel_send(0, message->source, MESSAGE_TYPE_DATA, listcount, list);
+        channel_send(message->source, MESSAGE_TYPE_DATA, listcount, list);
 
 }
 

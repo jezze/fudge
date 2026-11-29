@@ -8,7 +8,7 @@
 static unsigned int start(char *command, unsigned int length, unsigned int input)
 {
 
-    unsigned int sh = fs_spawn(1, "initrd:bin/sh");
+    unsigned int sh = fs_spawn("initrd:bin/sh");
 
     if (sh)
     {
@@ -19,16 +19,16 @@ static unsigned int start(char *command, unsigned int length, unsigned int input
         char value[16];
 
         cstring_write_fmt(value, 16, 0, "%u\\0", &input);
-        channel_sendoption(1, sh, "pwd", option_getstring("pwd"));
-        channel_sendoption(1, sh, "input", value);
+        channel_sendoption(sh, "pwd", option_getstring("pwd"));
+        channel_sendoption(sh, "input", value);
         message_initpipe(&pipe);
-        channel_send(1, sh, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(sh, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
 
         for (offset = 0; offset < length; offset += MESSAGE_SIZE)
-            channel_send(1, sh, MESSAGE_TYPE_DATA, (length - offset < MESSAGE_SIZE) ? length - offset : MESSAGE_SIZE, command + offset);
+            channel_send(sh, MESSAGE_TYPE_DATA, (length - offset < MESSAGE_SIZE) ? length - offset : MESSAGE_SIZE, command + offset);
 
-        channel_send(1, sh, MESSAGE_TYPE_DATA, 1, "\n");
-        channel_send(1, sh, MESSAGE_TYPE_TERM, 0, 0);
+        channel_send(sh, MESSAGE_TYPE_DATA, 1, "\n");
+        channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
 
     }
 
@@ -40,17 +40,20 @@ unsigned int system_runv(unsigned int target, char *fmt, void **args)
 {
 
     char command[MESSAGE_SIZE];
+    unsigned int sh;
 
     if (!target)
         target = channel_lookup("log");
 
-    if (start(command, cstring_write_fmtv(command, MESSAGE_SIZE, 0, fmt, args), 0))
+    sh = start(command, cstring_write_fmtv(command, MESSAGE_SIZE, 0, fmt, args), 0);
+
+    if (sh)
     {
 
         struct message *message;
         struct message_status *status;
 
-        while ((message = channel_pick(1)))
+        while ((message = channel_poll(sh, 0)))
         {
 
             switch (message->type)
@@ -58,7 +61,7 @@ unsigned int system_runv(unsigned int target, char *fmt, void **args)
 
             case MESSAGE_TYPE_ERROR:
             case MESSAGE_TYPE_DATA:
-                channel_forward(0, target, message->type, message);
+                channel_forward(target, message->type, message);
 
                 break;
 
@@ -92,11 +95,11 @@ unsigned int system_feedv(void *input, unsigned int inputcount, void *output, un
         unsigned int offset;
 
         for (offset = 0; offset < inputcount; offset += MESSAGE_SIZE)
-            channel_send(1, sh, MESSAGE_TYPE_DATA, (inputcount - offset < MESSAGE_SIZE) ? inputcount - offset : MESSAGE_SIZE, data + offset);
+            channel_send(sh, MESSAGE_TYPE_DATA, (inputcount - offset < MESSAGE_SIZE) ? inputcount - offset : MESSAGE_SIZE, data + offset);
 
-        channel_send(1, sh, MESSAGE_TYPE_TERM, 0, 0);
+        channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
 
-        while ((message = channel_pick(1)))
+        while ((message = channel_poll(sh, 0)))
         {
 
             switch (message->type)
@@ -173,9 +176,7 @@ unsigned int system_unixtime(char *service)
 
         struct message_clockinfo clockinfo;
 
-        channel_send(1, clock, MESSAGE_TYPE_INFO, 0, 0);
-
-        if (!channel_wait(1, clock, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
+        if (!channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
             return 0;
 
         return time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);

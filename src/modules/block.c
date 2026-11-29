@@ -15,7 +15,7 @@ static unsigned int oninfo(struct block_interface *interface, unsigned int sourc
         blockinfo.blocksize = interface->blocksize;
         blockinfo.blockcount = interface->blockcount;
 
-        return kernel_placereply(source, interface->resource.inode, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
+        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
 
     }
 
@@ -40,10 +40,7 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
         if (!session->source)
         {
 
-            unsigned int status = kernel_keepreply(source);
-
-            if (status != MESSAGE_OK)
-                return status;
+            unsigned int status;
 
             /* the driver fills the page the requester brought, which stays the requester's */
             session->type = BLOCK_TYPE_READ;
@@ -55,14 +52,8 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
 
             status = interface->startsession(session);
 
-            if (status != MESSAGE_OK && session->source)
-            {
-
+            if (status != MESSAGE_OK)
                 session->source = 0;
-
-                kernel_unreserve(source);
-
-            }
 
             return status;
 
@@ -93,10 +84,7 @@ static unsigned int onblockwriterequest(struct block_interface *interface, unsig
         if (!session->source)
         {
 
-            unsigned int status = kernel_keepreply(source);
-
-            if (status != MESSAGE_OK)
-                return status;
+            unsigned int status;
 
             session->type = BLOCK_TYPE_WRITE;
             session->source = source;
@@ -107,14 +95,8 @@ static unsigned int onblockwriterequest(struct block_interface *interface, unsig
 
             status = interface->startsession(session);
 
-            if (status != MESSAGE_OK && session->source)
-            {
-
+            if (status != MESSAGE_OK)
                 session->source = 0;
-
-                kernel_unreserve(source);
-
-            }
 
             return status;
 
@@ -176,12 +158,12 @@ void block_session_done(struct block_interface *interface, struct block_session 
     {
 
     case BLOCK_TYPE_READ:
-        kernel_placereserved(session->source, interface->resource.inode, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response);
+        kernel_place(interface->resource.inode, session->source, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response);
 
         break;
 
     case BLOCK_TYPE_WRITE:
-        kernel_placereserved(session->source, interface->resource.inode, MESSAGE_TYPE_BLOCKWRITERESPONSE, sizeof (struct message_blockresponse), &response);
+        kernel_place(interface->resource.inode, session->source, MESSAGE_TYPE_BLOCKWRITERESPONSE, sizeof (struct message_blockresponse), &response);
 
         break;
 

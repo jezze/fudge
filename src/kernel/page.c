@@ -208,6 +208,10 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
     list_inititem(&rows[page].item, &rows[page].message);
     spinlock_acquire(&mailbox->spinlock);
     list_add_unsafe(&mailbox->queued, &rows[page].item);
+
+    if (mailbox->pending == source)
+        mailbox->pending = 0;
+
     spinlock_release(&mailbox->spinlock);
     kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
 

@@ -20,7 +20,7 @@ static unsigned int console;
 static void print(void *buffer, unsigned int count)
 {
 
-    channel_send(0, console, MESSAGE_TYPE_DATA, count, buffer);
+    channel_send(console, MESSAGE_TYPE_DATA, count, buffer);
 
 }
 
@@ -237,7 +237,7 @@ static void sendconsole(void *data, unsigned int count)
 
         consoledata.count = buffer_write(consoledata.data, MESSAGE_CONSOLESIZE, (char *)data + offset, count - offset, 0);
 
-        channel_send(0, sh, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
+        channel_send(sh, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
 
     }
 
@@ -273,7 +273,7 @@ static void run(void)
 
     }
 
-    sh = fs_spawn(1, "initrd:bin/sh");
+    sh = fs_spawn("initrd:bin/sh");
 
     if (!sh)
     {
@@ -285,12 +285,12 @@ static void run(void)
 
     }
 
-    channel_sendoption(0, sh, "pwd", option_getstring("pwd"));
-    channel_sendoption(0, sh, "export", "1");
+    channel_sendoption(sh, "pwd", option_getstring("pwd"));
+    channel_sendoption(sh, "export", "1");
     message_initpipe(&pipe);
-    channel_send(0, sh, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-    channel_send(0, sh, MESSAGE_TYPE_DATA, linecount, line);
-    channel_send(0, sh, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(sh, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
+    channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
 
 }
 
@@ -633,7 +633,7 @@ static void onstatus(struct message *message)
         sh = 0;
 
         if (status && status->code == MESSAGE_STATUS_EXIT)
-            channel_close(0);
+            channel_close();
         else
             showprompt();
 
@@ -663,19 +663,19 @@ static void onmain(struct message *message)
     console = (cstring_length(consoleservice)) ? channel_lookup(consoleservice) : message->source;
 
     if (console)
-        channel_send(0, console, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(console, MESSAGE_TYPE_LINK, 0, 0);
 
     if (keyboard)
-        channel_send(0, keyboard, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
 
     clearline();
-    channel_hold(0);
+    channel_hold();
 
     if (console)
-        channel_send(0, console, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(console, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (keyboard)
-        channel_send(0, keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 

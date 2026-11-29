@@ -13,7 +13,7 @@ static void store(unsigned int source, void *data, unsigned int count)
     if (id)
     {
 
-        unsigned int written = fs_write_all(1, target, id, data, count, offset);
+        unsigned int written = fs_write_all(target, id, data, count, offset);
 
         offset += written;
 
@@ -22,7 +22,7 @@ static void store(unsigned int source, void *data, unsigned int count)
 
             id = 0;
 
-            channel_send_fmt(0, source, MESSAGE_TYPE_ERROR, "File could not be written\n");
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be written\n");
 
         }
 
@@ -76,7 +76,7 @@ static void onmain(struct message *message)
     case MESSAGE_TYPE_MAIN:
     case MESSAGE_TYPE_OPTION:
     case MESSAGE_TYPE_PATH:
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Event can not be recorded\n");
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Event can not be recorded\n");
 
         break;
 
@@ -99,27 +99,27 @@ static void onpath(struct message *message)
     unsigned int parent;
 
     target = fs_auth(path);
-    id = (target) ? fs_walk(1, target, 0, path) : 0;
+    id = (target) ? fs_walk(target, 0, path) : 0;
     offset = 0;
 
     if (!create && !append)
     {
 
         if (!id)
-            channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         return;
 
     }
 
-    parent = (target) ? fs_walkparent(1, target, path) : 0;
+    parent = (target) ? fs_walkparent(target, path) : 0;
 
     if (!parent)
     {
 
         id = 0;
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -130,28 +130,28 @@ static void onpath(struct message *message)
 
         struct record record;
 
-        if (fs_stat(1, target, id, &record))
+        if (fs_stat(target, id, &record))
             offset = record.size;
 
         return;
 
     }
 
-    if (id && !fs_remove(1, target, parent, id))
+    if (id && !fs_remove(target, parent, id))
     {
 
         id = 0;
 
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", path);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", path);
 
         return;
 
     }
 
-    id = (cstring_length(name)) ? fs_create(1, target, parent, name, cstring_length(name)) : 0;
+    id = (cstring_length(name)) ? fs_create(target, parent, name, cstring_length(name)) : 0;
 
     if (!id)
-        channel_send_fmt(0, message->source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", path);
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", path);
 
 }
 
