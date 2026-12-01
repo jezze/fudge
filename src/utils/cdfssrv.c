@@ -619,7 +619,7 @@ static void onmain(struct message *message)
         if (findroot())
         {
 
-            if (call_announce(0, cstring_length(option_getstring("service")), option_getstring("service")) != MESSAGE_OK)
+            if (!channel_announce(option_getstring("service")))
             {
 
                 channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));

@@ -191,7 +191,8 @@ static unsigned int place(unsigned int itask, void *stack)
         if (status != MESSAGE_OK)
             mailbox_release(mailbox, args->target);
 
-        return status;
+        /* a target with no mailbox is a kernel server, which never waits on a task */
+        return (target || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 
     }
 

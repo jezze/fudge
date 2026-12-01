@@ -16,6 +16,7 @@ void channel_loop(void);
 struct message *channel_poll(unsigned int source, unsigned int event);
 unsigned int channel_wait(unsigned int source, unsigned int event, unsigned int count, void *data);
 unsigned int channel_lookup(char *name);
+unsigned int channel_announce(char *name);
 void channel_bind(unsigned int event, void (*callback)(struct message *message));
 void channel_close(void);
 void channel_setstatus(unsigned int code);

@@ -291,7 +291,7 @@ static unsigned int flush(void)
 
         struct device *device = &devices.list[i];
 
-        if (device->pending && call_place(0, device->target, MESSAGE_TYPE_DATA, device->pending, device->output, 0) == MESSAGE_RETRY)
+        if (device->pending && (call_place(0, device->target, MESSAGE_TYPE_DATA, device->pending, device->output, 0) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
             done = 0;
         else
             device->pending = 0;
@@ -690,7 +690,7 @@ static void onmain(struct message *message)
 
     hz = timerinfo.hz;
 
-    if (call_announce(0, cstring_length(option_getstring("service")), option_getstring("service")) != MESSAGE_OK)
+    if (!channel_announce(option_getstring("service")))
     {
 
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));

@@ -273,11 +273,16 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 
     unsigned int status;
 
-    /* a refused send handles this task's own mail before it tries again: whoever waits on this task may be the one in the way */
-    while ((status = call_place(ichannel, target, event, count, data, page)) == MESSAGE_RETRY)
-        channel_drain();
+    /* a refused send handles this task's own mail before it tries again: whoever waits on this task may be the one in the way, but a kernel server never is */
+    while (((status = call_place(ichannel, target, event, count, data, page)) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
+    {
 
-    return status == MESSAGE_OK;
+        if (!(status & MESSAGE_KERNEL))
+            channel_drain();
+
+    }
+
+    return ((status & ~MESSAGE_KERNEL) == MESSAGE_OK) ? status : 0;
 
 }
 
@@ -340,10 +345,10 @@ static void flush(unsigned int ichannel)
 
 }
 
-static unsigned int await(unsigned int ichannel, unsigned int target, struct message_box *box)
+static unsigned int await(unsigned int ichannel, unsigned int target, unsigned int kernel, struct message_box *box)
 {
 
-    /* the reply comes first; the task's own mail is handled while there is none, and it sleeps only when both are empty */
+    /* the reply comes first; the task's own mail is handled while there is none, and it sleeps only when both are empty; a kernel server never waits on a task, so its reply is waited for alone */
     for (;;)
     {
 
@@ -352,7 +357,8 @@ static unsigned int await(unsigned int ichannel, unsigned int target, struct mes
         if (status == MESSAGE_RETRY)
         {
 
-            channel_drain();
+            if (!kernel)
+                channel_drain();
 
             status = call_pick(ichannel, box, 1, MESSAGE_FLAG_BLOCK);
 
@@ -493,6 +499,7 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 
     struct message_box box;
     unsigned int length = 0;
+    unsigned int status;
 
     /* the request goes out on the channel below the caller, which takes only its reply; the reply's payload is copied out if it is the event asked for */
     if (depth + 1 >= MESSAGE_CHANNELS)
@@ -502,7 +509,9 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 
     flush(depth);
 
-    if (deliver(depth, target, event, count, data, 0) && await(depth, target, &box))
+    status = deliver(depth, target, event, count, data, 0);
+
+    if (status && await(depth, target, status & MESSAGE_KERNEL, &box))
     {
 
         if (box.message.type == reply)
@@ -694,6 +703,13 @@ unsigned int channel_lookup(char *name)
 
 }
 
+unsigned int channel_announce(char *name)
+{
+
+    return call_announce(0, cstring_length(name), name) == MESSAGE_OK;
+
+}
+
 void channel_bind(unsigned int event, void (*callback)(struct message *message))
 {
 
@@ -742,7 +758,7 @@ static void abortplace(unsigned int target, unsigned int event, unsigned int cou
     /* the task is going: what waits for it is dropped unread, only to make room for whoever is refused by it */
     struct message_box boxes[MESSAGE_SLOTS];
 
-    while (call_place(0, target, event, count, data, 0) == MESSAGE_RETRY)
+    while ((call_place(0, target, event, count, data, 0) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
     {
 
         unsigned int i;
