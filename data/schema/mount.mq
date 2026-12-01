@@ -1,0 +1,31 @@
+{
+  sections: [
+    {
+      label: Mounts
+      fields: [
+        {
+          path: mounts
+          type: table
+          columns: [
+            {
+              path: name
+              label: Name
+            }
+            {
+              path: service
+              label: Service
+            }
+            {
+              path: index
+              label: Index
+            }
+            {
+              path: partition
+              label: Partition
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

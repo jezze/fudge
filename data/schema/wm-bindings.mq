@@ -1,0 +1,31 @@
+{
+  sections: [
+    {
+      label: Bindings
+      fields: [
+        {
+          path: binding
+          type: table
+          columns: [
+            {
+              path: key
+              label: Key
+            }
+            {
+              path: mod
+              label: Modifier
+            }
+            {
+              path: action
+              label: Action
+            }
+            {
+              path: command
+              label: Command
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

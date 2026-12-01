@@ -1,0 +1,47 @@
+{
+  sections: [
+    {
+      label: Network
+      fields: [
+        {
+          path: networks
+          type: records
+          key: device
+          label: Device
+          fields: [
+            {
+              path: type
+              label: Type
+              type: choice
+              default: static
+              options: [
+                { value: static label: Static }
+                { value: dynamic label: Dynamic }
+              ]
+            }
+            {
+              path: address
+              label: Address
+              when: type=static
+            }
+            {
+              path: route
+              label: Router
+              when: type=static
+            }
+            {
+              path: netmask
+              label: Netmask
+              when: type=static
+            }
+            {
+              path: dns
+              label: DNS
+              when: type=static
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

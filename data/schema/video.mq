@@ -1,0 +1,45 @@
+{
+  sections: [
+    {
+      label: Video
+      fields: [
+        {
+          path: devices
+          type: records
+          key: device
+          fields: [
+            {
+              path: enabled
+              label: Enabled
+              type: choice
+              default: on
+              options: [
+                { value: on label: On }
+                { value: off label: Off }
+              ]
+            }
+            {
+              path: width
+              label: Width
+            }
+            {
+              path: height
+              label: Height
+            }
+            {
+              path: bpp
+              label: "Bytes per pixel"
+              type: choice
+              default: 4
+              options: [
+                { value: 2 label: "16 bit" }
+                { value: 3 label: "24 bit" }
+                { value: 4 label: "32 bit" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

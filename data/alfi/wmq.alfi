@@ -1,5 +1,7 @@
 + window id "window" label "Config Editor"
 + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
++ layout id "top" in "base" flow "horizontal" spacing "2"
++ cycle id "area" in "top" span "1" data "areas" onclick "q=area&value={key}" label "Values"
 + layout id "main" in "base" flow "horizontal-stretch" span "1"
 + box id "content" in "main" flow "vertical-stretch" padding "2" overflow "scroll" span "1"
 + layout id "bottom" in "base" flow "horizontal" spacing "2"

@@ -1,0 +1,27 @@
+{
+  sections: [
+    {
+      label: "File types"
+      fields: [
+        {
+          path: filetypes
+          type: table
+          columns: [
+            {
+              path: suffix
+              label: Suffix
+            }
+            {
+              path: label
+              label: Action
+            }
+            {
+              path: command
+              label: Command
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

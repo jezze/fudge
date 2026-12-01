@@ -203,7 +203,6 @@ static void skip_key(struct parser *ps)
 
 static void skip_value(struct parser *ps);
 
-/* a stray } inside an array is no value, step over it so array loops always move */
 static void skip_element(struct parser *ps)
 {
 

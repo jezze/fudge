@@ -1,0 +1,25 @@
+{
+  sections: [
+    {
+      label: Colors
+      fields: [
+        {
+          path: colors
+          type: table
+          group: name
+          grouplabel: Widget
+          columns: [
+            {
+              path: name
+              type: label
+            }
+            {
+              path: value
+              type: color
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

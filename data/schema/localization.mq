@@ -1,0 +1,36 @@
+{
+  sections: [
+    {
+      label: Localization
+      fields: [
+        {
+          path: language
+          label: Language
+          type: choice
+          default: en_US
+          options: [
+            { value: en_US label: "English (US)" }
+            { value: en_GB label: "English (UK)" }
+            { value: sv_SE label: Swedish }
+          ]
+        }
+        {
+          path: timezone
+          label: Timezone
+          type: choice
+          default: UTC
+          options: [
+            { value: UTC label: "Coordinated Universal Time (UTC)" }
+            { value: WET label: "Western European Time (WET)" }
+            { value: CET label: "Central European Time (CET)" }
+            { value: EET label: "Eastern European Time (EET)" }
+            { value: EST label: "Eastern Time (EST)" }
+            { value: CST label: "Central Time (CST)" }
+            { value: MST label: "Mountain Time (MST)" }
+            { value: PST label: "Pacific Time (PST)" }
+          ]
+        }
+      ]
+    }
+  ]
+}
