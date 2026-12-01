@@ -102,24 +102,6 @@ unsigned int page_getfree(void)
 
 }
 
-unsigned int page_getheld(unsigned int itask)
-{
-
-    unsigned int count = 0;
-    unsigned int page;
-
-    for (page = 1; page <= PAGE_COUNT; page++)
-    {
-
-        if (rows[page].owner == itask)
-            count++;
-
-    }
-
-    return count;
-
-}
-
 struct page_info page_getinfo(unsigned int page)
 {
 

@@ -20,7 +20,6 @@ struct page_lease
 
 unsigned long page_getbase(void);
 unsigned int page_getfree(void);
-unsigned int page_getheld(unsigned int itask);
 struct page_info page_getinfo(unsigned int page);
 unsigned int page_alloc(unsigned int itask);
 unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source);

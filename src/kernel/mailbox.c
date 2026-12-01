@@ -16,7 +16,7 @@ static unsigned int unpromised(struct mailbox *mailbox)
 
 }
 
-unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned int source, unsigned int event, unsigned int count, void *data)
+unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
 
     unsigned int status;
@@ -52,7 +52,7 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
     if (mailbox->pending == source)
         mailbox->pending = 0;
 
-    if (unpromised(mailbox) > ((mode == MAILBOX_NOTIFY) ? MAILBOX_MAILSLOTS : 0))
+    if (unpromised(mailbox) > keep)
     {
 
         struct list_item *item = mailbox->free.head;
@@ -143,7 +143,7 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
 
-    return (mailbox) ? mailbox_place(mailbox, MAILBOX_MAIL, source, event, count, data) : MESSAGE_FAILED;
+    return (mailbox) ? mailbox_place(mailbox, 0, source, event, count, data) : MESSAGE_FAILED;
 
 }
 
@@ -180,7 +180,6 @@ void mailbox_release(struct mailbox *mailbox, unsigned int target)
 void mailbox_fail(struct mailbox *mailbox, unsigned int target)
 {
 
-    struct message_status message;
     unsigned int pending;
 
     spinlock_acquire(&mailbox->spinlock);
@@ -189,10 +188,16 @@ void mailbox_fail(struct mailbox *mailbox, unsigned int target)
 
     spinlock_release(&mailbox->spinlock);
 
-    message.code = MESSAGE_STATUS_ABORTED;
-
     if (pending)
-        mailbox_place(mailbox, MAILBOX_MAIL, target, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
+    {
+
+        struct message_status message;
+
+        message.code = MESSAGE_STATUS_ABORTED;
+
+        mailbox_place(mailbox, 0, target, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
+
+    }
 
 }
 

@@ -183,10 +183,15 @@ static unsigned int place(unsigned int itask, void *stack)
         /* a request from a reply channel holds a slot there for its answer until the answer lands */
         status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
-        if (status == MESSAGE_OK && args->page)
-            status = (target) ? page_send(itask, args->page, target, args->event, args->count, inode) : lend(itask, inode, args->target, args->event, args->count, args->page);
-        else if (status == MESSAGE_OK)
-            status = kernel_place(inode, args->target, args->event, args->count, args->data);
+        if (status == MESSAGE_OK)
+        {
+
+            if (args->page)
+                status = (target) ? page_send(itask, args->page, target, args->event, args->count, inode) : lend(itask, inode, args->target, args->event, args->count, args->page);
+            else
+                status = kernel_place(inode, args->target, args->event, args->count, args->data);
+
+        }
 
         if (status != MESSAGE_OK)
             mailbox_release(mailbox, args->target);

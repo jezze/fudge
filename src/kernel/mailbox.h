@@ -1,6 +1,4 @@
-#define MAILBOX_MAILSLOTS               1
-#define MAILBOX_NOTIFY                  0
-#define MAILBOX_MAIL                    1
+#define MAILBOX_KEEP                    1
 #define MAILBOX_REPLYSLOTS              4
 
 struct mailbox
@@ -24,7 +22,7 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 unsigned int mailbox_reserve(struct mailbox *mailbox, unsigned int target);
 void mailbox_release(struct mailbox *mailbox, unsigned int target);
 void mailbox_fail(struct mailbox *mailbox, unsigned int target);
-unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned int source, unsigned int event, unsigned int count, void *data);
+unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data);
 void mailbox_reset(struct mailbox *mailbox);
 void mailbox_register(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel);
 void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct list_item *items, unsigned int slots);
