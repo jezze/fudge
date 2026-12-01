@@ -9,7 +9,6 @@
 #include "debug.h"
 #include "page.h"
 
-/* mail is copied out with its payload and its slot is free again at once; a page given to the task stays where it is */
 static unsigned int pick(struct mailbox *mailbox, struct message_box *box)
 {
 
@@ -58,7 +57,6 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
 
         status = page_deliver(mailbox, event, source, count, data);
 
-        /* data that can't be given as a page still answers the request waiting for it */
         if (status != MESSAGE_OK)
             mailbox_fail(mailbox, source);
 
@@ -76,11 +74,9 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
 
         spinlock_acquire(&mailbox->spinlock);
 
-        /* the first message from the target of the request is its answer, and takes the slot held for it */
         if (mailbox->pending == source)
             mailbox->pending = 0;
 
-        /* a notify leaves a slot to task mail, so a slot freed in a flooded mailbox goes to a task retrying a send, not to the next event */
         if (unpromised(mailbox) > ((mode == MAILBOX_NOTIFY) ? MAILBOX_MAILSLOTS : 0))
         {
 
@@ -112,7 +108,6 @@ void mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int
     spinlock_acquire(&mailbox->spinlock);
     list_add_unsafe(&mailbox->queued, item);
 
-    /* a page takes no slot, but from the target of the request it is still the answer */
     if (mailbox->pending == source)
         mailbox->pending = 0;
 
