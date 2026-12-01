@@ -4415,6 +4415,45 @@ static struct js_value query(struct js_engine *js, unsigned int root, char *sele
 
 }
 
+static struct js_value textvalue(struct js_engine *js, unsigned int root)
+{
+
+    struct html_document *document = js->document;
+    unsigned int start = js->stringcount;
+    unsigned int count = 0;
+    unsigned int node;
+
+    /* nothing adds strings while the text is gathered, so it is written straight after the last one, with no size limit */
+    for (node = html_next(document, root, root); node; node = html_next(document, node, root))
+    {
+
+        struct html_node *text = &document->nodes[node];
+
+        if (text->type != HTML_NODE_TEXT || html_isgenerated(document, node))
+            continue;
+
+        if (start + count + text->length + 1 > JS_STRINGSIZE)
+        {
+
+            throwerror(js, NATIVE_TYPEERROR, "Out of string memory");
+
+            return value(JS_STRING, internstring(js, ""));
+
+        }
+
+        buffer_copy(js->strings + start + count, html_getstring(document, text->text), text->length);
+
+        count += text->length;
+
+    }
+
+    js->strings[start + count] = '\0';
+    js->stringcount += count + 1;
+
+    return value(JS_STRING, start);
+
+}
+
 static unsigned int collecttext(struct js_engine *js, unsigned int root, char *out, unsigned int size)
 {
 
@@ -5179,14 +5218,8 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         }
 
-        if (cstring_match(text, "textContent") || cstring_match(text, "innerText"))
-        {
-
-            unsigned int length = collecttext(js, object->data, js->text, TEXTSIZE);
-
-            return value(JS_STRING, addstring(js, js->text, length));
-
-        }
+        if (cstring_match(text, "textContent") || cstring_match(text, "innerText") || (cstring_match(text, "value") && js->document->nodes[object->data].tag == HTML_TAG_TEXTAREA))
+            return textvalue(js, object->data);
 
         if (cstring_match(text, "value") && (js->document->nodes[object->data].tag == HTML_TAG_SELECT || (js->document->nodes[object->data].tag == HTML_TAG_OPTION && !html_getattribute(js->document, object->data, "value"))))
             return selectvalue(js, object->data);
@@ -6067,6 +6100,36 @@ static struct js_value listof(struct js_engine *js, struct js_value *source)
     unsigned int i;
 
     copyvalue(&result, source);
+
+    if (source->type == JS_STRING)
+    {
+
+        unsigned int text = source->number;
+        unsigned int start = 0;
+
+        result = newarray(js);
+
+        /* a string spreads into characters, keeping the bytes of one utf-8 character together */
+        for (i = 1; start < cstring_length(getstring(js, text)); i++)
+        {
+
+            struct js_value piece;
+            char c = getstring(js, text)[i];
+
+            if (c && ((unsigned char)c & 0xC0) == 0x80)
+                continue;
+
+            piece = value(JS_STRING, addstring(js, getstring(js, text) + start, i - start));
+
+            pusharray(js, &result, &piece);
+
+            start = i;
+
+        }
+
+        return result;
+
+    }
 
     if (kind == KIND_PLAIN)
         return drain(js, source);
@@ -9985,8 +10048,9 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         {
 
             struct js_value result = newarray(js);
-            unsigned int length = (first->type == JS_STRING) ? cstring_length(getstring(js, first->number)) : 0;
+            unsigned int length = 0;
 
+            /* strings, maps and sets become arrays first, so only array-likes are left */
             call->arguments[0] = listof(js, first);
 
             if (first->type == JS_OBJECT)
@@ -10001,7 +10065,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             for (i = 0; i < length && !js->throwing; i++)
             {
 
-                struct js_value item = (first->type == JS_STRING) ? value(JS_STRING, addstring(js, getstring(js, first->number) + i, 1)) : itemat(js, first, i);
+                struct js_value item = itemat(js, first, i);
 
                 pusharray(js, &result, &item);
 
@@ -13304,6 +13368,16 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
 
                 b = evaluate(js, js->nodes[child].b, scope);
                 name = internstring(js, getstring(js, tostring(js, &b)));
+
+            }
+
+            /* __proto__ in a literal sets the prototype instead of making a property */
+            if (js->nodes[child].c == 0 && cstring_match(getstring(js, name), "__proto__"))
+            {
+
+                js->objects[object].parent = (a.type == JS_OBJECT) ? (unsigned int)a.number : 0;
+
+                continue;
 
             }
 
