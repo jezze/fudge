@@ -8,16 +8,9 @@
 #define CHANNEL_STATE_CLOSING           1
 #define CHANNEL_STATE_CLOSED            2
 
-struct inbox
-{
-
-    struct message_box held;
-    unsigned int state;
-
-};
-
 static void (*listeners[CHANNEL_EVENTS])(struct message *message);
-static struct inbox inbox;
+static struct message_box held;
+static unsigned int state;
 static unsigned int depth;
 static unsigned int owner;
 static unsigned int status;
@@ -28,7 +21,7 @@ static struct message_route *findroute(unsigned int event)
 
     unsigned int i;
 
-    for (i = 0; i < pipe.nroutes && i < PIPE_ROUTES; i++)
+    for (i = 0; i < pipe.nroutes; i++)
     {
 
         if (pipe.routes[i].event == event)
@@ -126,7 +119,7 @@ static void finish(struct message *message)
 static unsigned int take(struct message_box *box, unsigned int flags)
 {
 
-    finish(&inbox.held.message);
+    finish(&held.message);
 
     return call_pick(0, box, flags);
 
@@ -135,19 +128,19 @@ static unsigned int take(struct message_box *box, unsigned int flags)
 static struct message *hand(struct message_box *box)
 {
 
-    buffer_copy(&inbox.held, box, sizeof (struct message_box));
+    buffer_copy(&held, box, sizeof (struct message_box));
 
     if (box->message.data == box->payload)
-        inbox.held.message.data = inbox.held.payload;
+        held.message.data = held.payload;
 
-    return &inbox.held.message;
+    return &held.message;
 
 }
 
 static unsigned int canpick(void)
 {
 
-    return inbox.state != CHANNEL_STATE_CLOSED;
+    return state != CHANNEL_STATE_CLOSED;
 
 }
 
@@ -163,13 +156,13 @@ static void apply(struct message *message)
         break;
 
     case MESSAGE_TYPE_TERM:
-        if (inbox.state == CHANNEL_STATE_OPENED && frominput(message->source))
-            inbox.state = CHANNEL_STATE_CLOSING;
+        if (state == CHANNEL_STATE_OPENED && frominput(message->source))
+            state = CHANNEL_STATE_CLOSING;
 
         break;
 
     case MESSAGE_TYPE_INTERRUPT:
-        inbox.state = CHANNEL_STATE_CLOSED;
+        state = CHANNEL_STATE_CLOSED;
 
         break;
 
@@ -528,7 +521,7 @@ void channel_hold(void)
 void channel_loop(void)
 {
 
-    while (inbox.state == CHANNEL_STATE_OPENED && channel_process());
+    while (state == CHANNEL_STATE_OPENED && channel_process());
 
 }
 
@@ -651,7 +644,7 @@ void channel_bind(unsigned int event, void (*callback)(struct message *message))
 void channel_close(void)
 {
 
-    inbox.state = CHANNEL_STATE_CLOSED;
+    state = CHANNEL_STATE_CLOSED;
 
 }
 
@@ -709,7 +702,7 @@ void channel_abort(void)
 
     }
 
-    for (i = 0; i < pipe.nterms && i < PIPE_ROUTES; i++)
+    for (i = 0; i < pipe.nterms; i++)
         abortplace(resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
 
     if (owner)
