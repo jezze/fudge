@@ -11,10 +11,7 @@
 struct inbox
 {
 
-    struct message_box boxes[MESSAGE_SLOTS];
     struct message_box held;
-    unsigned int index;
-    unsigned int count;
     unsigned int state;
 
 };
@@ -139,54 +136,13 @@ static void copybox(struct message_box *to, struct message_box *from)
 
 }
 
-static unsigned int fill(unsigned int flags)
-{
-
-    unsigned int status;
-    unsigned int i;
-
-    for (i = 0; inbox.index + i < inbox.count; i++)
-        copybox(&inbox.boxes[i], &inbox.boxes[inbox.index + i]);
-
-    inbox.index = 0;
-    inbox.count = i;
-
-    if (inbox.count == MESSAGE_SLOTS)
-        return MESSAGE_OK;
-
-    status = call_pick(0, &inbox.boxes[inbox.count], MESSAGE_SLOTS - inbox.count, flags);
-
-    if (status == MESSAGE_OK)
-    {
-
-        while (inbox.count < MESSAGE_SLOTS && inbox.boxes[inbox.count].message.type)
-            inbox.count++;
-
-    }
-
-    return status;
-
-}
-
 static unsigned int take(struct message_box *box, unsigned int flags)
 {
 
     /* the message held from the last pick is finished with: a handler may pick more before it is done with its own */
     finish(&inbox.held.message);
 
-    if (inbox.index == inbox.count)
-    {
-
-        unsigned int status = fill(flags);
-
-        if (status != MESSAGE_OK)
-            return status;
-
-    }
-
-    copybox(box, &inbox.boxes[inbox.index++]);
-
-    return MESSAGE_OK;
+    return call_pick(0, box, 1, flags);
 
 }
 
