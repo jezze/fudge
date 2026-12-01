@@ -132,14 +132,14 @@ static unsigned int despawn(unsigned int itask, void *stack)
 static unsigned int pick(unsigned int itask, void *stack)
 {
 
-    struct {void *caller; unsigned int ichannel; struct message_box *messages; unsigned int count; unsigned int flags;} *args = stack;
+    struct {void *caller; unsigned int ichannel; struct message_box *box; unsigned int flags;} *args = stack;
 
-    if (args->count <= MESSAGE_SLOTS && (!args->count || (args->messages && checkargs(args->messages, sizeof (struct message_box) * args->count))))
+    if (args->box && checkargs(args->box, sizeof (struct message_box)))
     {
 
         struct mailbox *mailbox = pool_getnodemailbox(kernel_getchannelinode(itask, args->ichannel));
 
-        return (mailbox) ? mailbox_pick(mailbox, args->messages, args->count, args->flags) : MESSAGE_FAILED;
+        return (mailbox) ? mailbox_pick(mailbox, args->box, args->flags) : MESSAGE_FAILED;
 
     }
 

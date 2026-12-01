@@ -72,7 +72,6 @@ call_pick:
     sw a0, 8(sp)
     sd a1, 16(sp)
     sw a2, 24(sp)
-    sw a3, 28(sp)
     callindex CALL_INDEX_PICK
 
 .global call_place

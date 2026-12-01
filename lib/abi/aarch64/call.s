@@ -72,7 +72,6 @@ call_pick:
     str w0, [sp, #8]
     str x1, [sp, #16]
     str w2, [sp, #24]
-    str w3, [sp, #28]
     callindex CALL_INDEX_PICK
 
 .global call_place

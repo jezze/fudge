@@ -73,7 +73,6 @@ call_pick:
     movl %edi, 8(%rsp)
     movq %rsi, 16(%rsp)
     movl %edx, 24(%rsp)
-    movl %ecx, 28(%rsp)
     callindex CALL_INDEX_PICK
 
 .global call_place

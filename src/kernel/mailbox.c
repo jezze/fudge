@@ -10,41 +10,34 @@
 #include "page.h"
 
 /* mail is copied out with its payload and its slot is free again at once; a page given to the task stays where it is */
-static unsigned int pick(struct mailbox *mailbox, struct message_box *boxes, unsigned int count)
+static unsigned int pick(struct mailbox *mailbox, struct message_box *box)
 {
 
-    unsigned int n = 0;
+    struct list_item *item = mailbox->queued.head;
+    struct message *message;
 
-    while (n < count && mailbox->queued.head)
+    if (!item)
+        return 0;
+
+    message = item->data;
+
+    list_remove_unsafe(&mailbox->queued, item);
+    buffer_copy(&box->message, message, sizeof (struct message));
+
+    if (!message->page)
     {
 
-        struct list_item *item = mailbox->queued.head;
-        struct message *message = item->data;
+        struct message_box *mail = item->data;
 
-        list_remove_unsafe(&mailbox->queued, item);
-        buffer_copy(&boxes[n].message, message, sizeof (struct message));
+        buffer_copy(box->payload, mail->payload, message->length);
 
-        if (!message->page)
-        {
+        box->message.data = box->payload;
 
-            struct message_box *box = item->data;
-
-            buffer_copy(boxes[n].payload, box->payload, message->length);
-
-            boxes[n].message.data = boxes[n].payload;
-
-            list_add_unsafe(&mailbox->free, item);
-
-        }
-
-        n++;
+        list_add_unsafe(&mailbox->free, item);
 
     }
 
-    if (n < count)
-        boxes[n].message.type = 0;
-
-    return n;
+    return 1;
 
 }
 
@@ -128,29 +121,22 @@ void mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int
 
 }
 
-unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *boxes, unsigned int count, unsigned int flags)
+unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsigned int flags)
 {
 
-    unsigned int n;
+    unsigned int picked;
 
     spinlock_acquire(&mailbox->spinlock);
 
-    n = pick(mailbox, boxes, count);
+    picked = pick(mailbox, box);
 
     spinlock_release(&mailbox->spinlock);
 
-    if (n)
+    if (picked)
     {
 
-        unsigned int i;
-
-        for (i = 0; i < n; i++)
-        {
-
-            if (boxes[i].message.page)
-                page_picked(boxes[i].message.page);
-
-        }
+        if (box->message.page)
+            page_picked(box->message.page);
 
         return MESSAGE_OK;
 

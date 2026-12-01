@@ -128,7 +128,7 @@ static unsigned int take(struct message_box *box, unsigned int flags)
 
     finish(&inbox.held.message);
 
-    return call_pick(0, box, 1, flags);
+    return call_pick(0, box, flags);
 
 }
 
@@ -277,7 +277,7 @@ static unsigned int discard(unsigned int ichannel)
 {
 
     struct message_box box;
-    unsigned int status = call_pick(ichannel, &box, 1, 0);
+    unsigned int status = call_pick(ichannel, &box, 0);
 
     if (status == MESSAGE_OK)
         finish(&box.message);
@@ -292,7 +292,7 @@ static unsigned int await(unsigned int ichannel, unsigned int target, unsigned i
     for (;;)
     {
 
-        unsigned int status = call_pick(ichannel, box, 1, 0);
+        unsigned int status = call_pick(ichannel, box, 0);
 
         if (status == MESSAGE_RETRY)
         {
@@ -300,7 +300,7 @@ static unsigned int await(unsigned int ichannel, unsigned int target, unsigned i
             if (!kernel)
                 channel_drain();
 
-            status = call_pick(ichannel, box, 1, MESSAGE_FLAG_BLOCK);
+            status = call_pick(ichannel, box, MESSAGE_FLAG_BLOCK);
 
         }
 

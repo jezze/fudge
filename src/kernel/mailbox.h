@@ -20,7 +20,7 @@ struct mailbox
 };
 
 void mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source);
-unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *boxes, unsigned int count, unsigned int flags);
+unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsigned int flags);
 unsigned int mailbox_reserve(struct mailbox *mailbox, unsigned int target);
 void mailbox_release(struct mailbox *mailbox, unsigned int target);
 void mailbox_fail(struct mailbox *mailbox, unsigned int target);
