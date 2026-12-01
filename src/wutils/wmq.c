@@ -17,6 +17,10 @@
 #define AREA_SIZE                       64
 #define NUM_DEVICES                     8
 #define DEVICE_SIZE                     32
+#define LINES_SIZE                      0x8000
+#define LINE_SIZE                       512
+#define NUM_ONCE                        16
+#define ONCE_SIZE                       32
 #define ROW_COST                        7
 #define NODE_OBJECT                     1
 #define NODE_ARRAY                      2
@@ -115,6 +119,16 @@ struct config
 
 };
 
+struct batch
+{
+
+    char data[LINES_SIZE];
+    unsigned int count;
+    char once[NUM_ONCE][ONCE_SIZE];
+    unsigned int nonce;
+
+};
+
 struct arealabel
 {
 
@@ -158,6 +172,7 @@ static unsigned int isselecting;
 static char pending[LABEL_SIZE];
 static unsigned int newrecord = NODE_NONE;
 static char newdevice[DEVICE_SIZE];
+static struct batch batch;
 
 static char peek(struct parser *parser)
 {
@@ -1886,6 +1901,251 @@ static struct opened openschema(char *path)
 
 }
 
+static unsigned int findpath(unsigned int context, struct text path)
+{
+
+    while (path.length && context != NODE_NONE)
+    {
+
+        struct text key = path;
+
+        key.length = buffer_findbyte(path.start, path.length, '.');
+        context = findchild(file, context, key);
+        path.start += key.length;
+        path.length -= key.length;
+
+        if (path.length)
+        {
+
+            path.start++;
+            path.length--;
+
+        }
+
+    }
+
+    return context;
+
+}
+
+static void addline(struct batch *batch, struct text text)
+{
+
+    if (batch->count + text.length + 1 >= LINES_SIZE)
+        return;
+
+    batch->count += buffer_write(batch->data, LINES_SIZE, text.start, text.length, batch->count);
+    batch->count += buffer_write(batch->data, LINES_SIZE, "\n", 1, batch->count);
+
+}
+
+static void addonce(struct batch *batch, struct text text)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < batch->nonce; i++)
+    {
+
+        if (matchtext(maketext(batch->once[i]), text))
+            return;
+
+    }
+
+    if (batch->nonce < NUM_ONCE && text.length < ONCE_SIZE)
+    {
+
+        cstring_write_fmt(batch->once[batch->nonce], ONCE_SIZE, 0, "%w\\0", text.start, &text.length);
+
+        batch->nonce++;
+
+    }
+
+    addline(batch, text);
+
+}
+
+static void addformat(struct batch *batch, struct text format, unsigned int context)
+{
+
+    char line[LINE_SIZE];
+    struct text text;
+    unsigned int count = 0;
+
+    while (format.length)
+    {
+
+        unsigned int open = buffer_findbyte(format.start, format.length, '{');
+        struct text key;
+        unsigned int node;
+
+        count += buffer_write(line, LINE_SIZE, format.start, open, count);
+
+        if (open == format.length)
+            break;
+
+        format.start += open + 1;
+        format.length -= open + 1;
+        key = format;
+        key.length = buffer_findbyte(format.start, format.length, '}');
+        node = findchild(file, context, key);
+
+        if (istyped(file, node, NODE_SCALAR))
+        {
+
+            struct text value = gettext(file, node);
+
+            count += buffer_write(line, LINE_SIZE, value.start, value.length, count);
+
+        }
+
+        if (key.length == format.length)
+            break;
+
+        format.start += key.length + 1;
+        format.length -= key.length + 1;
+
+    }
+
+    text.start = line;
+    text.length = count;
+
+    addline(batch, text);
+
+}
+
+static void addfile(struct batch *batch)
+{
+
+    unsigned int list = findchild(&schema, 0, maketext("apply"));
+    unsigned int entry;
+
+    if (!istyped(&schema, list, NODE_ARRAY))
+        return;
+
+    for (entry = list + 1; entry < schema.nodes[list].next; entry = schema.nodes[entry].next)
+    {
+
+        struct text line = getattribute(entry, "line");
+        struct text query = getattribute(entry, "query");
+        struct text format = getattribute(entry, "format");
+
+        if (line.length)
+            addonce(batch, line);
+
+        if (!format.length)
+            continue;
+
+        if (query.length)
+        {
+
+            unsigned int array = findpath(0, query);
+            unsigned int element;
+
+            if (!istyped(file, array, NODE_ARRAY))
+                continue;
+
+            for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
+                addformat(batch, format, element);
+
+        }
+
+        else
+        {
+
+            addformat(batch, format, 0);
+
+        }
+
+    }
+
+}
+
+static unsigned int sendlines(unsigned int target, struct batch *batch)
+{
+
+    unsigned int offset = 0;
+
+    while (offset < batch->count)
+    {
+
+        unsigned int length = batch->count - offset;
+
+        if (length > MESSAGE_SIZE)
+        {
+
+            length = MESSAGE_SIZE;
+
+            while (length && batch->data[offset + length - 1] != '\n')
+                length--;
+
+            if (!length)
+                return 0;
+
+        }
+
+        if (!channel_send(target, MESSAGE_TYPE_CONFIG, length, batch->data + offset))
+            return 0;
+
+        offset += length;
+
+    }
+
+    return 1;
+
+}
+
+static void publish(unsigned int source)
+{
+
+    unsigned int target = channel_lookup(option_getstring("config-service"));
+    unsigned int i;
+
+    if (!target)
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Config service not found: %s\"\n", option_getstring("config-service"));
+
+        return;
+
+    }
+
+    batch.count = 0;
+    batch.nonce = 0;
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        if (!files[i].loaded)
+            continue;
+
+        config = &files[i];
+        file = &config->document;
+
+        if (schemaowner != i)
+        {
+
+            loadschema();
+
+            schemaowner = i;
+
+        }
+
+        addfile(&batch);
+
+    }
+
+    setarea(area);
+
+    if (!batch.count)
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Nothing to apply\"\n");
+    else if (sendlines(target, &batch))
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Applied\"\n");
+    else
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Could not apply\"\n");
+
+}
+
 static void spawnselect(void)
 {
 
@@ -2144,12 +2404,20 @@ static void onwmevent(struct message *message)
 
     }
 
+    else if (kv_match(event, "q=apply"))
+    {
+
+        publish(message->source);
+
+    }
+
 }
 
 void init(void)
 {
 
     option_add("wm-service", "wm");
+    option_add("config-service", "config");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

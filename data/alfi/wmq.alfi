@@ -7,4 +7,5 @@
 + layout id "bottom" in "base" flow "horizontal" spacing "2"
 + button in "bottom" label "Open" onclick "q=open"
 + button id "save" in "bottom" mode "disabled" label "Save" onclick "q=save"
++ button in "bottom" label "Apply" onclick "q=apply"
 + text id "status" in "bottom" valign "middle" label ""

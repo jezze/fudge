@@ -28,4 +28,8 @@
       ]
     }
   ]
+  apply: [
+    { line: bindings }
+    { query: binding format: "binding {key} {mod} {action} {command}" }
+  ]
 }

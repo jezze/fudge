@@ -710,6 +710,7 @@ static void onmain(struct message *message)
 
     static char data[0x1000];
     unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    unsigned int config;
     struct message_timerinfo timerinfo;
 
     configlines("devices", 7);
@@ -743,8 +744,18 @@ static void onmain(struct message *message)
 
     }
 
+    config = channel_lookup(option_getstring("config-service"));
+
     channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+
     channel_hold();
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
     channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
@@ -758,6 +769,7 @@ void init(void)
         ring_init(&clients[i].ring, RINGSIZE, buffers[i]);
 
     option_add("service", "mixer");
+    option_add("config-service", "config");
     option_add("config", "initrd:data/config/audio.mq");
     option_add("timer-service", "timer:0");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);

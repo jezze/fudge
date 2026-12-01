@@ -1,3 +1,4 @@
+configsrv &
 log -output-service console:0 &
 mq -query ".networks[type=dynamic]" -format "dhcpsrv -ethernet-service {device} &" data/config/network.mq | sh &
 respawn -command "shell -keyboard-service keyboard:1" &

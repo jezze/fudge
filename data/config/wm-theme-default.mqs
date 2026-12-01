@@ -22,4 +22,7 @@
       ]
     }
   ]
+  apply: [
+    { query: colors format: "color {name} {value}" }
+  ]
 }

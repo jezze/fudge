@@ -4036,6 +4036,8 @@ static void onwalkrequest(struct message *message)
 static void onmain(struct message *message)
 {
 
+    unsigned int config = channel_lookup(option_getstring("config-service"));
+
     state.owner = message->source;
 
     loadconfig(option_getstring("config"));
@@ -4054,6 +4056,9 @@ static void onmain(struct message *message)
         return;
 
     }
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
 
     applyinputs();
     configurevideo(state.video[0].channel);
@@ -4078,6 +4083,9 @@ static void onmain(struct message *message)
     state.inputs.count = 0;
 
     applyinputs();
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 
@@ -5338,6 +5346,7 @@ void init(void)
     setupwidgets();
     render_init();
     option_add("service", "wm");
+    option_add("config-service", "config");
     option_add("config", "initrd:data/config/wm.mq");
     option_add("video-config", "initrd:data/config/video.mq");
     option_add("keyboard-config", "initrd:data/config/keyboard.mq");

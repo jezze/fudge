@@ -45,4 +45,8 @@
       ]
     }
   ]
+  apply: [
+    { line: videos }
+    { query: devices format: "video {width} {height} {bpp} {device} {enabled}" }
+  ]
 }
