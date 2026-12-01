@@ -95,6 +95,7 @@ src/wutils/wcalc
 src/wutils/wedit
 src/wutils/wfile
 src/wutils/wconnect
+src/wutils/wmq
 src/wutils/wsettings
 src/wutils/wshell
 src/wutils/wimage

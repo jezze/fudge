@@ -27,13 +27,22 @@ struct parser
 
 };
 
+struct value
+{
+
+    char *start;
+    unsigned int length;
+
+};
+
 static char data[INPUT_SIZE];
 static unsigned int datacount;
 
 static void next(struct parser *ps)
 {
 
-    ps->pos++;
+    if (ps->pos[0])
+        ps->pos++;
 
 }
 
@@ -68,6 +77,7 @@ static int is_scalar_end(struct parser *ps)
     case ',':
     case '}':
     case ']':
+    case '\0':
         return 1;
 
     default:
@@ -80,7 +90,7 @@ static int is_scalar_end(struct parser *ps)
 static int is_key_end(struct parser *ps)
 {
 
-    return *ps->pos == ':';
+    return ps->pos[0] == ':' || ps->pos[0] == '\0';
 
 }
 
@@ -108,14 +118,14 @@ static int is_array_start(struct parser *ps)
 static int is_object_end(struct parser *ps)
 {
 
-    return *ps->pos == '}';
+    return ps->pos[0] == '}' || ps->pos[0] == '\0';
 
 }
 
 static int is_array_end(struct parser *ps)
 {
 
-    return *ps->pos == ']';
+    return ps->pos[0] == ']' || ps->pos[0] == '\0';
 
 }
 
@@ -165,7 +175,7 @@ static void skip_string(struct parser *ps)
 
     next(ps);
 
-    while (!is_quote(ps))
+    while (!is_quote(ps) && ps->pos[0])
         next(ps);
 
     next(ps);
@@ -192,6 +202,19 @@ static void skip_key(struct parser *ps)
 }
 
 static void skip_value(struct parser *ps);
+
+/* a stray } inside an array is no value, step over it so array loops always move */
+static void skip_element(struct parser *ps)
+{
+
+    char *start = ps->pos;
+
+    skip_value(ps);
+
+    if (ps->pos == start)
+        next(ps);
+
+}
 
 static void skip_object(struct parser *ps)
 {
@@ -221,7 +244,7 @@ static void skip_array(struct parser *ps)
     while (!is_array_end(ps))
     {
 
-        skip_value(ps);
+        skip_element(ps);
         skip_separators(ps);
 
     }
@@ -298,7 +321,7 @@ static int find_element(struct parser *ps, struct piece *piece)
         if (is_array_end(ps))
             return 0;
 
-        skip_value(ps);
+        skip_element(ps);
         skip_separators(ps);
 
     }
@@ -384,27 +407,37 @@ static void parse_piece(struct parser *ps, struct piece *piece)
 
 }
 
-static unsigned int getvalue(struct parser *ps, char **start)
+static struct value getvalue(struct parser *ps)
 {
 
-    unsigned int quoted = is_quote(ps);
-    unsigned int length;
+    struct value value;
 
-    *start = ps->pos;
+    value.start = ps->pos;
 
-    skip_value(ps);
-
-    length = ps->pos - *start;
-
-    if (quoted)
+    if (is_quote(ps))
     {
 
-        *start = *start + 1;
-        length -= 2;
+        value.start++;
+
+        skip_string(ps);
+
+        value.length = ps->pos - value.start;
+
+        if (value.length && ps->pos[-1] == '"')
+            value.length--;
 
     }
 
-    return length;
+    else
+    {
+
+        skip_value(ps);
+
+        value.length = ps->pos - value.start;
+
+    }
+
+    return value;
 
 }
 
@@ -416,12 +449,9 @@ static unsigned int matchfilter(struct parser *ps, struct piece *piece)
     if (is_object_start(&element) && find_key(&element, piece))
     {
 
-        char *start;
-        unsigned int length;
+        struct value value = getvalue(&element);
 
-        length = getvalue(&element, &start);
-
-        return length == piece->vlen && buffer_match(start, piece->value, length);
+        return value.length == piece->vlen && buffer_match(value.start, piece->value, value.length);
 
     }
 
@@ -434,15 +464,13 @@ static void output(struct parser *ps, char *format)
 
     char line[MESSAGE_SIZE];
     unsigned int c = 0;
-    char *start;
-    unsigned int length;
 
-    if (!*format)
+    if (!format[0])
     {
 
-        length = getvalue(ps, &start);
+        struct value value = getvalue(ps);
 
-        channel_send_fmt(ps->source, MESSAGE_TYPE_DATA, "%w\n", start, &length);
+        channel_send_fmt(ps->source, MESSAGE_TYPE_DATA, "%w\n", value.start, &value.length);
 
         return;
 
@@ -460,7 +488,7 @@ static void output(struct parser *ps, char *format)
             struct parser element = *ps;
 
             output(&element, format);
-            skip_value(ps);
+            skip_element(ps);
             skip_separators(ps);
 
         }
@@ -489,8 +517,9 @@ static void output(struct parser *ps, char *format)
             if (is_object_start(&field) && find_key(&field, &piece))
             {
 
-                length = getvalue(&field, &start);
-                c += buffer_write(line, MESSAGE_SIZE - 1, start, length, c);
+                struct value value = getvalue(&field);
+
+                c += buffer_write(line, MESSAGE_SIZE - 1, value.start, value.length, c);
 
             }
 
@@ -531,7 +560,7 @@ static unsigned int walk_key_in_array(struct parser *ps, struct parser *path)
         element = *ps;
         count += walk(&element, path);
 
-        skip_value(ps);
+        skip_element(ps);
         skip_separators(ps);
 
     }
@@ -621,7 +650,7 @@ static unsigned int walk_filter(struct parser *ps, struct parser *path)
 
             }
 
-            skip_value(ps);
+            skip_element(ps);
             skip_separators(ps);
 
         }

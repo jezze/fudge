@@ -61,6 +61,11 @@
       command: "wedit"
     }
     {
+      suffix: ".mq"
+      label: "Edit"
+      command: "wmq"
+    }
+    {
       suffix: ".nes"
       label: "Play"
       command: "root:bin/nes"
