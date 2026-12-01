@@ -12,6 +12,9 @@
 #define ID_SIZE                         32
 #define ACTION_SIZE                     64
 #define PATH_SIZE                       256
+#define NUM_FILES                       10
+#define NUM_AREAS                       32
+#define AREA_SIZE                       64
 #define ROW_COST                        7
 #define NODE_OBJECT                     1
 #define NODE_ARRAY                      2
@@ -88,20 +91,60 @@ struct page
 
 };
 
-static struct document file;
+struct config
+{
+
+    char path[PATH_SIZE];
+    char schemapath[PATH_SIZE];
+    struct document document;
+    unsigned int loaded;
+    unsigned int changed;
+    unsigned int selected[NUM_NODES];
+
+};
+
+struct arealabel
+{
+
+    char text[LABEL_SIZE];
+
+};
+
+struct opened
+{
+
+    unsigned int file;
+    char *error;
+
+};
+
+struct area
+{
+
+    unsigned int file;
+    unsigned int section;
+    char label[AREA_SIZE];
+
+};
+
+static struct config files[NUM_FILES];
+static unsigned int nfiles;
+static struct config *config = &files[0];
+static struct document *file = &files[0].document;
 static struct document schema;
-static unsigned int loaded;
-static unsigned int hasschema;
-static char filepath[PATH_SIZE];
-static char schemapath[PATH_SIZE];
+static unsigned int schemaowner = NUM_FILES;
+static struct area areas[NUM_AREAS];
+static unsigned int nareas;
+static unsigned int area;
 static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
 static unsigned int section;
 static unsigned int page;
-static unsigned int selected[NUM_NODES];
 static struct target selecting;
+static unsigned int selectingfile;
 static unsigned int isselecting;
+static char pending[LABEL_SIZE];
 
 static char peek(struct parser *parser)
 {
@@ -516,7 +559,7 @@ static struct target resolve(unsigned int context, unsigned int field)
 
         key.length = buffer_findbyte(path.start, path.length, '.');
         target.parent = target.node;
-        target.node = findchild(&file, target.parent, key);
+        target.node = findchild(file, target.parent, key);
         path.start += key.length;
         path.length -= key.length;
 
@@ -552,9 +595,9 @@ static unsigned int isenabled(unsigned int context, unsigned int field)
 
     value.start = when.start + key.length + 1;
     value.length = when.length - key.length - 1;
-    node = findchild(&file, context, key);
+    node = findchild(file, context, key);
 
-    return istyped(&file, node, NODE_SCALAR) && matchtext(gettext(&file, node), value);
+    return istyped(file, node, NODE_SCALAR) && matchtext(gettext(file, node), value);
 
 }
 
@@ -587,19 +630,19 @@ static unsigned int splice(unsigned int offset, unsigned int removed, char *text
     static char copy[INPUT_SIZE];
     unsigned int count = 0;
 
-    if (file.count - removed + length >= INPUT_SIZE)
+    if (file->count - removed + length >= INPUT_SIZE)
         return 0;
 
-    count += buffer_write(copy, INPUT_SIZE, file.data, offset, count);
+    count += buffer_write(copy, INPUT_SIZE, file->data, offset, count);
     count += buffer_write(copy, INPUT_SIZE, text, length, count);
-    count += buffer_write(copy, INPUT_SIZE, file.data + offset + removed, file.count - offset - removed, count);
+    count += buffer_write(copy, INPUT_SIZE, file->data + offset + removed, file->count - offset - removed, count);
 
-    buffer_copy(file.data, copy, count);
+    buffer_copy(file->data, copy, count);
 
-    file.count = count;
-    loaded = parse(&file);
+    file->count = count;
+    config->loaded = parse(file);
 
-    return loaded;
+    return config->loaded;
 
 }
 
@@ -609,10 +652,10 @@ static unsigned int change(unsigned int id, char *value)
     char buffer[INSERT_SIZE];
     struct node *node;
 
-    if (!isvalid(value) || !istyped(&file, id, NODE_SCALAR))
+    if (!isvalid(value) || !istyped(file, id, NODE_SCALAR))
         return 0;
 
-    node = &file.nodes[id];
+    node = &file->nodes[id];
 
     return splice(node->start, node->length, buffer, writevalue(buffer, 0, value, node->quoted || needsquotes(value, cstring_length(value))));
 
@@ -626,17 +669,34 @@ static unsigned int insert(unsigned int parent, struct text key, char *value)
     unsigned int last = NODE_NONE;
     unsigned int child;
     unsigned int offset;
+    unsigned int multiline;
     unsigned int count = 0;
 
-    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE || !istyped(&file, parent, NODE_OBJECT))
+    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE || !istyped(file, parent, NODE_OBJECT))
         return 0;
 
-    node = &file.nodes[parent];
+    node = &file->nodes[parent];
+    multiline = buffer_findbyte(file->data + node->start, node->length, '\n') < node->length;
 
-    for (child = parent + 1; child < node->next; child = file.nodes[child].next)
+    for (child = parent + 1; child < node->next; child = file->nodes[child].next)
         last = child;
 
-    if (last == NODE_NONE)
+    if (last == NODE_NONE && multiline)
+    {
+
+        unsigned int line = node->start;
+
+        while (line && (file->data[line - 1] == ' ' || file->data[line - 1] == '\t'))
+            line--;
+
+        offset = node->start + 1;
+        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
+        count += buffer_write(buffer, INSERT_SIZE, file->data + line, node->start - line, count);
+        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "  ");
+
+    }
+
+    else if (last == NODE_NONE)
     {
 
         offset = node->start + 1;
@@ -644,24 +704,24 @@ static unsigned int insert(unsigned int parent, struct text key, char *value)
 
     }
 
-    else if (buffer_findbyte(file.data + node->start, node->length, '\n') < node->length)
+    else if (multiline)
     {
 
-        unsigned int line = file.nodes[last].key;
+        unsigned int line = file->nodes[last].key;
 
-        while (line && (file.data[line - 1] == ' ' || file.data[line - 1] == '\t'))
+        while (line && (file->data[line - 1] == ' ' || file->data[line - 1] == '\t'))
             line--;
 
-        offset = file.nodes[last].start + file.nodes[last].length;
+        offset = file->nodes[last].start + file->nodes[last].length;
         count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
-        count += buffer_write(buffer, INSERT_SIZE, file.data + line, file.nodes[last].key - line, count);
+        count += buffer_write(buffer, INSERT_SIZE, file->data + line, file->nodes[last].key - line, count);
 
     }
 
     else
     {
 
-        offset = file.nodes[last].start + file.nodes[last].length;
+        offset = file->nodes[last].start + file->nodes[last].length;
         count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
 
     }
@@ -669,7 +729,7 @@ static unsigned int insert(unsigned int parent, struct text key, char *value)
     count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w: ", key.start, &key.length);
     count += writevalue(buffer, count, value, needsquotes(value, cstring_length(value)));
 
-    if (last == NODE_NONE)
+    if (last == NODE_NONE && !multiline)
         count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
 
     return splice(offset, 0, buffer, count);
@@ -686,63 +746,31 @@ static unsigned int apply(struct target target, char *value)
 
 }
 
+static unsigned int exists(char *path)
+{
+
+    unsigned int target = fs_auth(path);
+
+    return target && fs_walk(target, 0, path);
+
+}
+
 static unsigned int loadschema(void)
 {
 
-    if (load(&schema, schemapath))
+    if (load(&schema, config->schemapath))
         return 0;
 
     return istyped(&schema, findchild(&schema, 0, maketext("sections")), NODE_ARRAY);
 
 }
 
-static struct text getdirname(void)
+static void startempty(void)
 {
 
-    unsigned int end = fs_dirlength(filepath);
-    unsigned int start = (end) ? end - 1 : 0;
-    struct text name;
+    file->count = cstring_write_fmt(file->data, INPUT_SIZE, 0, "{\n}\n");
 
-    while (start && filepath[start - 1] != '/' && filepath[start - 1] != ':')
-        start--;
-
-    name.start = filepath + start;
-    name.length = (end && filepath[end - 1] == '/') ? end - 1 - start : 0;
-
-    return name;
-
-}
-
-static unsigned int findschema(void)
-{
-
-    unsigned int count = cstring_length(filepath);
-    unsigned int dir = fs_dirlength(filepath);
-    struct text dirname = getdirname();
-
-    if (cstring_length(option_getstring("schema")))
-    {
-
-        cstring_write_fmt(schemapath, PATH_SIZE, 0, "%s\\0", option_getstring("schema"));
-
-        return loadschema();
-
-    }
-
-    if (count < 3 || !buffer_match(filepath + count - 3, ".mq", 3))
-        return 0;
-
-    cstring_write_fmt(schemapath, PATH_SIZE, 0, "%ss\\0", filepath);
-
-    if (loadschema())
-        return 1;
-
-    if (!dirname.length)
-        return 0;
-
-    cstring_write_fmt(schemapath, PATH_SIZE, 0, "%w%w.mqs\\0", filepath, &dir, dirname.start, &dirname.length);
-
-    return loadschema();
+    parse(file);
 
 }
 
@@ -818,8 +846,8 @@ static struct text getvalue(struct target target)
 
     struct text value;
 
-    if (istyped(&file, target.node, NODE_SCALAR))
-        value = gettext(&file, target.node);
+    if (istyped(file, target.node, NODE_SCALAR))
+        value = gettext(file, target.node);
     else
         value = getattribute(target.field, "default");
 
@@ -839,7 +867,7 @@ static unsigned int iseditable(struct target target)
     if (target.node == NODE_NONE)
         return target.parent != NODE_NONE;
 
-    return istyped(&file, target.node, NODE_SCALAR) && gettext(&file, target.node).length <= VALUE_SIZE;
+    return istyped(file, target.node, NODE_SCALAR) && gettext(file, target.node).length <= VALUE_SIZE;
 
 }
 
@@ -1059,8 +1087,8 @@ static void rendermissing(struct page *page, unsigned int field)
 static struct text getprefix(unsigned int element, struct text key)
 {
 
-    unsigned int node = findchild(&file, element, key);
-    struct text text = (istyped(&file, node, NODE_SCALAR)) ? gettext(&file, node) : maketext("");
+    unsigned int node = findchild(file, element, key);
+    struct text text = (istyped(file, node, NODE_SCALAR)) ? gettext(file, node) : maketext("");
 
     text.length = buffer_findbyte(text.start, text.length, '-');
 
@@ -1074,7 +1102,7 @@ static unsigned int isnewprefix(unsigned int array, unsigned int element, struct
     struct text prefix = getprefix(element, key);
     unsigned int other;
 
-    for (other = array + 1; other < element; other = file.nodes[other].next)
+    for (other = array + 1; other < element; other = file->nodes[other].next)
     {
 
         if (matchtext(getprefix(other, key), prefix))
@@ -1092,17 +1120,17 @@ static struct text getgroup(unsigned int field, unsigned int array, struct text 
     unsigned int index = 0;
     unsigned int element;
 
-    for (element = array + 1; element < file.nodes[array].next; element = file.nodes[element].next)
+    for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
 
-        if (isnewprefix(array, element, key) && index++ == selected[field])
+        if (isnewprefix(array, element, key) && index++ == config->selected[field])
             return getprefix(element, key);
 
     }
 
-    selected[field] = 0;
+    config->selected[field] = 0;
 
-    return (array + 1 < file.nodes[array].next) ? getprefix(array + 1, key) : maketext("");
+    return (array + 1 < file->nodes[array].next) ? getprefix(array + 1, key) : maketext("");
 
 }
 
@@ -1117,7 +1145,7 @@ static void addgroup(unsigned int field, unsigned int array, struct text key, st
     cstring_write_fmt(id, ID_SIZE, 0, "g%u\\0", &field);
     addchooser(id, (label.length) ? label : maketext("Group"), "group", field, 1, group);
 
-    for (element = array + 1; element < file.nodes[array].next; element = file.nodes[element].next)
+    for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
 
         if (isnewprefix(array, element, key))
@@ -1246,7 +1274,7 @@ static void rendertable(struct page *page, unsigned int field, unsigned int arra
 
     toppage = page->current;
 
-    for (element = array + 1; element < file.nodes[array].next; element = file.nodes[element].next)
+    for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
 
         if (key.length && !matchtext(getprefix(element, key), group))
@@ -1269,9 +1297,9 @@ static void rendertable(struct page *page, unsigned int field, unsigned int arra
 static struct text getrecordlabel(unsigned int element, struct text key)
 {
 
-    unsigned int node = findchild(&file, element, key);
+    unsigned int node = findchild(file, element, key);
 
-    return (istyped(&file, node, NODE_SCALAR)) ? gettext(&file, node) : maketext("?");
+    return (istyped(file, node, NODE_SCALAR)) ? gettext(file, node) : maketext("?");
 
 }
 
@@ -1280,13 +1308,13 @@ static void renderrecords(struct page *page, unsigned int field, unsigned int ar
 
     struct text key = getattribute(field, "key");
     struct text label = getattribute(field, "label");
-    unsigned int count = countchildren(&file, array);
+    unsigned int count = (istyped(file, array, NODE_ARRAY)) ? countchildren(file, array) : 0;
     unsigned int element;
 
-    if (selected[field] >= count)
-        selected[field] = 0;
+    if (config->selected[field] >= count)
+        config->selected[field] = 0;
 
-    element = getchild(&file, array, selected[field]);
+    element = (count) ? getchild(file, array, config->selected[field]) : NODE_NONE;
 
     if (take(page, ROW_COST))
     {
@@ -1298,7 +1326,7 @@ static void renderrecords(struct page *page, unsigned int field, unsigned int ar
         addchooser(id, (label.length) ? label : maketext("Device"), "record", field, count, (count) ? getrecordlabel(element, key) : maketext("None found"));
 
         for (index = 0; index < count; index++)
-            addchoice(id, index, getrecordlabel(getchild(&file, array, index), key));
+            addchoice(id, index, getrecordlabel(getchild(file, array, index), key));
 
     }
 
@@ -1315,12 +1343,12 @@ static void renderfield(struct page *page, unsigned int field, unsigned int cont
 
         struct target target = resolve(context, field);
 
-        if (!istyped(&file, target.node, NODE_ARRAY))
-            rendermissing(page, field);
-        else if (istype(field, "table"))
+        if (istype(field, "records"))
+            renderrecords(page, field, target.node);
+        else if (istyped(file, target.node, NODE_ARRAY))
             rendertable(page, field, target.node);
         else
-            renderrecords(page, field, target.node);
+            rendermissing(page, field);
 
     }
 
@@ -1358,248 +1386,54 @@ static unsigned int getsection(void)
 
 }
 
-static unsigned int writelabel(char *label, unsigned int offset, unsigned int id)
-{
-
-    struct node *node = &file.nodes[id];
-
-    if (node->parent == NODE_NONE)
-        return offset;
-
-    offset = writelabel(label, offset, node->parent);
-
-    if (file.nodes[node->parent].type == NODE_OBJECT)
-        return offset + cstring_write_fmt(label, LABEL_SIZE - 1, offset, (offset) ? ".%w" : "%w", file.data + node->key, &node->keylength);
-
-    return offset + cstring_write_fmt(label, LABEL_SIZE - 1, offset, "[%u]", &node->index);
-
-}
-
-static struct text writetitle(char *label, unsigned int id)
-{
-
-    unsigned int count = writelabel(label, 0, id);
-
-    cstring_write_fmt(label, LABEL_SIZE, count, (count) ? "\\0" : "Value\\0");
-
-    return maketext(label);
-
-}
-
-static struct target maketarget(unsigned int node)
-{
-
-    struct target target;
-
-    target.node = node;
-    target.parent = NODE_NONE;
-    target.field = NODE_NONE;
-    target.enabled = 1;
-
-    return target;
-
-}
-
-static void renderplainfield(struct page *page, unsigned int id)
-{
-
-    if (take(page, ROW_COST))
-    {
-
-        char label[LABEL_SIZE];
-        char row[ID_SIZE];
-        char value[ID_SIZE];
-
-        cstring_write_fmt(row, ID_SIZE, 0, "p%u\\0", &id);
-        cstring_write_fmt(value, ID_SIZE, 0, "p%u-value\\0", &id);
-        beginrow(row);
-        addlabel(row, writetitle(label, id));
-        addbox(value, maketarget(id), "change");
-
-    }
-
-}
-
-static void renderplainempty(struct page *page, unsigned int id)
-{
-
-    if (take(page, 5))
-    {
-
-        char label[LABEL_SIZE];
-        char row[ID_SIZE];
-        char value[ID_SIZE];
-
-        cstring_write_fmt(row, ID_SIZE, 0, "p%u\\0", &id);
-        cstring_write_fmt(value, ID_SIZE, 0, "p%u-value\\0", &id);
-        beginrow(row);
-        addlabel(row, writetitle(label, id));
-        addtext(value, maketext("Empty"), "normal");
-
-    }
-
-}
-
-static unsigned int sameshape(unsigned int first, unsigned int element)
-{
-
-    unsigned int a = first + 1;
-    unsigned int b = element + 1;
-
-    if (file.nodes[element].type != NODE_OBJECT)
-        return 0;
-
-    while (a < file.nodes[first].next && b < file.nodes[element].next)
-    {
-
-        if (file.nodes[a].type != NODE_SCALAR || file.nodes[b].type != NODE_SCALAR || !matchtext(getkey(&file, a), getkey(&file, b)))
-            return 0;
-
-        a = file.nodes[a].next;
-        b = file.nodes[b].next;
-
-    }
-
-    return a == file.nodes[first].next && b == file.nodes[element].next;
-
-}
-
-static unsigned int istable(unsigned int id)
-{
-
-    unsigned int first = id + 1;
-    unsigned int element;
-
-    if (file.nodes[id].type != NODE_ARRAY || first == file.nodes[id].next || file.nodes[first].type != NODE_OBJECT || first + 1 == file.nodes[first].next)
-        return 0;
-
-    for (element = first; element < file.nodes[id].next; element = file.nodes[element].next)
-    {
-
-        if (!sameshape(first, element))
-            return 0;
-
-    }
-
-    return 1;
-
-}
-
-static void addplainheader(unsigned int id)
-{
-
-    char label[LABEL_SIZE];
-    char row[ID_SIZE];
-    unsigned int column;
-
-    cstring_write_fmt(row, ID_SIZE, 0, "t%u\\0", &id);
-    beginrow(row);
-    cstring_write_fmt(row, ID_SIZE, 0, "t%u-row\\0", &id);
-    addtext(row, writetitle(label, id), "bold");
-    cstring_write_fmt(row, ID_SIZE, 0, "h%u\\0", &id);
-    beginrow(row);
-    cstring_write_fmt(row, ID_SIZE, 0, "h%u-row\\0", &id);
-
-    for (column = id + 2; column < file.nodes[id + 1].next; column = file.nodes[column].next)
-        addtext(row, getkey(&file, column), "bold");
-
-}
-
-static void renderplaintable(struct page *page, unsigned int id)
-{
-
-    unsigned int first = id + 1;
-    unsigned int columns = countchildren(&file, first);
-    unsigned int cost = 1 + 2 * columns;
-    unsigned int toppage;
-    unsigned int element;
-
-    if (take(page, 4 + columns))
-        addplainheader(id);
-
-    toppage = page->current;
-
-    for (element = first; element < file.nodes[id].next; element = file.nodes[element].next)
-    {
-
-        if (take(page, cost))
-        {
-
-            unsigned int column;
-            char row[ID_SIZE];
-
-            if (page->current != toppage && isfirst(page, cost))
-                addplainheader(id);
-
-            cstring_write_fmt(row, ID_SIZE, 0, "r%u\\0", &element);
-            beginrow(row);
-            cstring_write_fmt(row, ID_SIZE, 0, "r%u-row\\0", &element);
-
-            for (column = element + 1; column < file.nodes[element].next; column = file.nodes[column].next)
-                addbox(row, maketarget(column), "change");
-
-        }
-
-    }
-
-}
-
-static void renderplain(struct page *page, unsigned int id)
-{
-
-    unsigned int child;
-
-    if (file.nodes[id].type == NODE_SCALAR)
-    {
-
-        renderplainfield(page, id);
-
-        return;
-
-    }
-
-    if (file.nodes[id].next == id + 1)
-    {
-
-        renderplainempty(page, id);
-
-        return;
-
-    }
-
-    if (istable(id))
-    {
-
-        renderplaintable(page, id);
-
-        return;
-
-    }
-
-    for (child = id + 1; child < file.nodes[id].next; child = file.nodes[child].next)
-        renderplain(page, child);
-
-}
-
 static void renderbody(struct page *page)
 {
 
-    if (!loaded)
-        return;
-
-    if (hasschema)
+    if (nfiles && config->loaded)
         renderfields(page, getlist(getsection(), "fields"), 0);
-    else
-        renderplain(page, 0);
 
 }
 
-static struct text getarealabel(void)
+static struct arealabel getarealabel(unsigned int index)
 {
 
-    struct text label = (hasschema) ? getattribute(getsection(), "label") : maketext("Values");
+    struct arealabel label;
+    struct area *entry = &areas[index];
+    char *name = files[entry->file].path + fs_dirlength(files[entry->file].path);
+    unsigned int shared = 0;
+    unsigned int i;
 
-    return (label.length) ? label : maketext("Values");
+    for (i = 0; i < nareas; i++)
+    {
+
+        if (i != index && cstring_match(areas[i].label, entry->label))
+            shared = 1;
+
+    }
+
+    if (shared)
+        cstring_write_fmt(label.text, LABEL_SIZE, 0, "%s (%s)\\0", entry->label, name);
+    else
+        cstring_write_fmt(label.text, LABEL_SIZE, 0, "%s\\0", entry->label);
+
+    return label;
+
+}
+
+static unsigned int haschanges(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        if (files[i].changed)
+            return 1;
+
+    }
+
+    return 0;
 
 }
 
@@ -1608,7 +1442,7 @@ static void render(char *status)
 
     struct page counter;
     struct page current;
-    struct text area = getarealabel();
+    struct arealabel label;
     unsigned int npages;
     unsigned int shown;
 
@@ -1628,14 +1462,22 @@ static void render(char *status)
     current.used = 0;
     shown = page + 1;
 
+    if (nareas)
+        label = getarealabel(area);
+    else
+        cstring_write_fmt(label.text, LABEL_SIZE, 0, "No file\\0");
+
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= area label \"%w\"\n- content\n+ box id \"content\" in \"main\" flow \"vertical-stretch\" padding \"2\" overflow \"scroll\" span \"1\"\n", area.start, &area.length);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= area label \"%s\"\n- content\n+ box id \"content\" in \"main\" flow \"vertical-stretch\" padding \"2\" overflow \"scroll\" span \"1\"\n", label.text);
 
     renderbody(&current);
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Config Editor (%s)\"\n= prev mode \"%s\"\n= next mode \"%s\"\n= page label \"%u / %u\"\n= status label \"%s\"\n", filepath + fs_dirlength(filepath), (page) ? "normal" : "disabled", (shown < npages) ? "normal" : "disabled", &shown, &npages, status);
+    if (nfiles)
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Config Editor (%s)\"\n", config->path + fs_dirlength(config->path));
+
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= prev mode \"%s\"\n= next mode \"%s\"\n= page label \"%u / %u\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (page) ? "normal" : "disabled", (shown < npages) ? "normal" : "disabled", &shown, &npages, status);
 
     flush();
 
@@ -1644,57 +1486,168 @@ static void render(char *status)
 static void sendareas(void)
 {
 
-    unsigned int sections = findchild(&schema, 0, maketext("sections"));
+    unsigned int index;
 
     reserve();
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- areas\n");
 
-    if (hasschema && loaded)
+    for (index = 0; index < nareas; index++)
     {
 
-        unsigned int entry;
-        unsigned int index = 0;
+        struct arealabel label = getarealabel(index);
 
-        for (entry = sections + 1; entry < schema.nodes[sections].next; entry = schema.nodes[entry].next)
-        {
+        reserve();
 
-            struct text label = getattribute(entry, "label");
-
-            reserve();
-
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ areas \"%u\" label \"%w\"\n", &index, label.start, &label.length);
-
-            index++;
-
-        }
-
-    }
-
-    else
-    {
-
-        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ areas \"0\" label \"Values\"\n");
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ areas \"%u\" label \"%s\"\n", &index, label.text);
 
     }
 
 }
 
-static void openfile(void)
+static void setarea(unsigned int index)
 {
 
-    char *error = load(&file, filepath);
+    if (index >= nareas)
+        index = 0;
 
-    loaded = !error;
-    section = 0;
+    area = index;
+    config = &files[areas[index].file];
+    file = &config->document;
+    section = areas[index].section;
     page = 0;
-    isselecting = 0;
 
-    buffer_clear(selected, sizeof (selected));
-    hasschema = findschema();
-    sendareas();
-    render((error) ? error : "");
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= save mode \"disabled\"\n");
+    if (schemaowner != areas[index].file)
+    {
+
+        loadschema();
+
+        schemaowner = areas[index].file;
+
+    }
+
+}
+
+static unsigned int findarea(unsigned int index)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nareas; i++)
+    {
+
+        if (areas[i].file == index)
+            return i;
+
+    }
+
+    return 0;
+
+}
+
+static void addareas(unsigned int index)
+{
+
+    unsigned int sections = findchild(&schema, 0, maketext("sections"));
+    unsigned int entry;
+    unsigned int count = 0;
+
+    for (entry = sections + 1; entry < schema.nodes[sections].next && nareas < NUM_AREAS; entry = schema.nodes[entry].next)
+    {
+
+        struct text label = getattribute(entry, "label");
+
+        if (!label.length)
+            label = maketext("Values");
+
+        areas[nareas].file = index;
+        areas[nareas].section = count++;
+
+        cstring_write_fmt(areas[nareas].label, AREA_SIZE, 0, "%w\\0", label.start, &label.length);
+
+        nareas++;
+
+    }
+
+}
+
+static struct opened openschema(char *path)
+{
+
+    unsigned int count = cstring_length(path);
+    unsigned int length = count - 1;
+    struct opened opened;
+    unsigned int i;
+
+    opened.file = NUM_FILES;
+    opened.error = 0;
+
+    if (count < 5 || !buffer_match(path + count - 4, ".mqs", 4))
+    {
+
+        opened.error = "Not a schema (.mqs) file";
+
+        return opened;
+
+    }
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        if (cstring_match(files[i].schemapath, path))
+        {
+
+            opened.file = i;
+
+            return opened;
+
+        }
+
+    }
+
+    if (nfiles >= NUM_FILES)
+    {
+
+        opened.error = "Too many files open";
+
+        return opened;
+
+    }
+
+    config = &files[nfiles];
+    file = &config->document;
+    config->changed = 0;
+    config->loaded = 0;
+    schemaowner = nfiles;
+
+    cstring_write_fmt(config->schemapath, PATH_SIZE, 0, "%s\\0", path);
+    cstring_write_fmt(config->path, PATH_SIZE, 0, "%w\\0", path, &length);
+    buffer_clear(config->selected, sizeof (config->selected));
+
+    if (!loadschema())
+    {
+
+        opened.error = "Schema could not be read";
+        schemaowner = NUM_FILES;
+
+        return opened;
+
+    }
+
+    if (exists(config->path))
+        opened.error = load(file, config->path);
+    else
+        startempty();
+
+    if (opened.error)
+        return opened;
+
+    config->loaded = 1;
+    opened.file = nfiles++;
+
+    addareas(opened.file);
+
+    return opened;
 
 }
 
@@ -1738,16 +1691,16 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
     if (apply(target, value))
     {
 
+        config->changed = 1;
+
         if (redraw || target.node == NODE_NONE)
             render("");
         else
-            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"\"\n");
-
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n");
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= status label \"\"\n");
 
     }
 
-    else if (loaded)
+    else if (config->loaded)
     {
 
         channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Value not accepted: no quotes allowed\"\n");
@@ -1763,6 +1716,29 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
 
 }
 
+static void save(unsigned int source)
+{
+
+    unsigned int failed = 0;
+    unsigned int i;
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        if (!files[i].changed)
+            continue;
+
+        if (files[i].loaded && savefile(files[i].path, files[i].document.data, files[i].document.count))
+            files[i].changed = 0;
+        else
+            failed++;
+
+    }
+
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"%s\"\n= status label \"%s\"\n", (failed) ? "normal" : "disabled", (failed) ? "Could not save every file" : "Saved");
+
+}
+
 static void onmain(struct message *message)
 {
 
@@ -1775,8 +1751,13 @@ static void onmain(struct message *message)
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-        if (filepath[0])
-            openfile();
+        if (nareas)
+            setarea(0);
+
+        sendareas();
+        render((pending[0] || nfiles) ? pending : "Open a schema (.mqs) file");
+
+        pending[0] = '\0';
 
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
@@ -1788,21 +1769,48 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
+    struct opened opened;
+
     if (isselecting)
     {
 
         isselecting = 0;
 
-        edit(wm, selecting, message->data, 1);
+        if (nfiles && selectingfile == areas[area].file)
+            edit(wm, selecting, message->data, 1);
 
         return;
 
     }
 
-    cstring_write_fmt(filepath, PATH_SIZE, 0, "%s\\0", message->data);
+    opened = openschema(message->data);
 
-    if (wm)
-        openfile();
+    if (opened.error && !pending[0])
+        cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, message->data);
+
+    if (!wm)
+        return;
+
+    if (opened.file < nfiles)
+    {
+
+        setarea(findarea(opened.file));
+        sendareas();
+        render((opened.error) ? pending : "");
+
+    }
+
+    else
+    {
+
+        if (nareas)
+            setarea(area);
+
+        render(pending);
+
+    }
+
+    pending[0] = '\0';
 
 }
 
@@ -1811,107 +1819,106 @@ static void onwmevent(struct message *message)
 
     struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
 
-    if (event)
+    if (!event)
+        return;
+
+    if (kv_match(event, "q=open"))
     {
 
-        if (kv_match(event, "q=change"))
-        {
+        isselecting = 0;
 
-            edit(message->source, gettarget(event), kv_getstring(event, "value="), 0);
+        spawnselect();
 
-        }
+        return;
 
-        else if (kv_match(event, "q=color"))
-        {
+    }
 
-            struct target target = gettarget(event);
-            struct name name = getname(target);
-            char *value = kv_getstring(event, "value=");
+    if (!nfiles)
+        return;
 
-            edit(message->source, target, value, 0);
+    if (kv_match(event, "q=change"))
+    {
 
-            if (target.node != NODE_NONE && isvalid(value))
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= s%s color \"%s\"\n", name.id, value);
+        edit(message->source, gettarget(event), kv_getstring(event, "value="), 0);
 
-        }
+    }
 
-        else if (kv_match(event, "q=choose"))
-        {
+    else if (kv_match(event, "q=color"))
+    {
 
-            edit(message->source, gettarget(event), kv_getstring(event, "value="), 1);
+        struct target target = gettarget(event);
+        struct name name = getname(target);
+        char *value = kv_getstring(event, "value=");
 
-        }
+        edit(message->source, target, value, 0);
 
-        else if (kv_match(event, "q=record") || kv_match(event, "q=group"))
-        {
+        if (target.node != NODE_NONE && isvalid(value))
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= s%s color \"%s\"\n", name.id, value);
 
-            unsigned int field = kv_getvalue(event, "field=", 10);
+    }
 
-            if (field < NUM_NODES)
-                selected[field] = kv_getvalue(event, "value=", 10);
+    else if (kv_match(event, "q=choose"))
+    {
 
-            page = 0;
+        edit(message->source, gettarget(event), kv_getstring(event, "value="), 1);
 
-            render("");
+    }
 
-        }
+    else if (kv_match(event, "q=record") || kv_match(event, "q=group"))
+    {
 
-        else if (kv_match(event, "q=area"))
-        {
+        unsigned int field = kv_getvalue(event, "field=", 10);
 
-            section = kv_getvalue(event, "value=", 10);
-            page = 0;
+        if (field < NUM_NODES)
+            config->selected[field] = kv_getvalue(event, "value=", 10);
 
-            render("");
+        page = 0;
 
-        }
+        render("");
 
-        else if (kv_match(event, "q=select"))
-        {
+    }
 
-            selecting = gettarget(event);
-            isselecting = 1;
+    else if (kv_match(event, "q=area"))
+    {
 
-            spawnselect();
+        setarea(kv_getvalue(event, "value=", 10));
+        render("");
 
-        }
+    }
 
-        else if (kv_match(event, "q=save"))
-        {
+    else if (kv_match(event, "q=select"))
+    {
 
-            if (loaded && savefile(filepath, file.data, file.count))
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= save mode \"disabled\"\n= status label \"Saved\"\n");
-            else
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= status label \"Could not save\"\n");
+        selecting = gettarget(event);
+        selectingfile = areas[area].file;
+        isselecting = 1;
 
-        }
+        spawnselect();
 
-        else if (kv_match(event, "q=prev") && page)
-        {
+    }
 
-            page--;
+    else if (kv_match(event, "q=save"))
+    {
 
-            render("");
+        save(message->source);
 
-        }
+    }
 
-        else if (kv_match(event, "q=next"))
-        {
+    else if (kv_match(event, "q=prev") && page)
+    {
 
-            page++;
+        page--;
 
-            render("");
+        render("");
 
-        }
+    }
 
-        else if (kv_match(event, "q=open"))
-        {
+    else if (kv_match(event, "q=next"))
+    {
 
-            isselecting = 0;
+        page++;
 
-            spawnselect();
-
-        }
+        render("");
 
     }
 
@@ -1921,7 +1928,6 @@ void init(void)
 {
 
     option_add("wm-service", "wm");
-    option_add("schema", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

@@ -61,11 +61,6 @@
       command: "wedit"
     }
     {
-      suffix: ".mq"
-      label: "Edit"
-      command: "wmq"
-    }
-    {
       suffix: ".mqs"
       label: "View"
       command: "wedit"
