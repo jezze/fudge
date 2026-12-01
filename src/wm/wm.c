@@ -1447,6 +1447,16 @@ static void launch(char *command)
 
 }
 
+static void opensettings(char *path)
+{
+
+    unsigned int target = fs_auth(path);
+
+    if (target && fs_walk(target, 0, path))
+        system_run(0, "%s \"%s\" &", option_getstring("settings"), path);
+
+}
+
 static void sendtextevent(unsigned int source, char *action, char *text)
 {
 
@@ -2896,9 +2906,12 @@ static void clickwidget(struct widget *widget)
         {
 
             struct util_region rclose = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_CLOSE);
+            struct util_region rmenu = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MENU);
 
             if (util_region_intersects(&rclose, state.mouseposition.x, state.mouseposition.y))
                 channel_send(widget->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
+            else if (widget->settings && util_region_intersects(&rmenu, state.mouseposition.x, state.mouseposition.y))
+                opensettings(strpool_getstring(widget->settings));
 
         }
 
@@ -5237,10 +5250,45 @@ static void parsefile(unsigned int source, char *path)
 
 }
 
+static void setsettings(unsigned int source, char *data, unsigned int count)
+{
+
+    char alfi[256];
+    char path[256];
+    struct list_item *current = 0;
+    unsigned int length = buffer_findbyte(data, count, '\0');
+    unsigned int colon = buffer_findbyte(data, length, ':');
+    unsigned int volume = (colon < length) ? colon + 1 : 0;
+    unsigned int dir;
+    unsigned int name;
+
+    cstring_write_fmt(alfi, 256, 0, "%w\\0", data, &length);
+
+    dir = fs_dirlength(alfi);
+    name = cstring_length(alfi) - dir;
+
+    if (name > 5 && buffer_match(alfi + dir + name - 5, ".alfi", 5))
+        name -= 5;
+
+    cstring_write_fmt(path, 256, 0, "%wdata/config/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
+
+    while ((current = pool_nextsource(current, source)))
+    {
+
+        struct widget *widget = current->data;
+
+        if (widget->type == WIDGET_TYPE_WINDOW)
+            widget->settings = strpool_updatestring(widget->settings, path);
+
+    }
+
+}
+
 static void onwmrenderfile(struct message *message)
 {
 
     parsefile(message->source, message->data);
+    setsettings(message->source, message->data, message->length);
     finishrender(message->source);
 
 }
@@ -5347,6 +5395,7 @@ void init(void)
     render_init();
     option_add("service", "wm");
     option_add("config-service", "config");
+    option_add("settings", "initrd:bin/wmq");
     option_add("config", "initrd:data/config/wm.mq");
     option_add("video-config", "initrd:data/config/video.mq");
     option_add("keyboard-config", "initrd:data/config/keyboard.mq");

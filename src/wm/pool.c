@@ -379,6 +379,7 @@ void pool_destroy(struct widget *widget)
 
     widget->raw = strpool_updatestring(widget->raw, 0);
     widget->instance = strpool_updatestring(widget->instance, 0);
+    widget->settings = strpool_updatestring(widget->settings, 0);
 
     widget_unsetattributes(widget);
     list_move(&freelist, &widgetlist, finditem(widget));

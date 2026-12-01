@@ -55,6 +55,7 @@ struct widget
     unsigned int destroyed;
     unsigned int raw;
     unsigned int instance;
+    unsigned int settings;
     unsigned int rowfirst;
     unsigned int rowcount;
     unsigned int rowstride;
