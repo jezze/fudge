@@ -994,36 +994,32 @@ static unsigned int take(struct budget *budget, unsigned int cost)
 
 }
 
-static struct name getname(struct target target)
+static void writename(struct name *name, struct target target)
 {
-
-    struct name name;
 
     if (target.node != NODE_NONE)
     {
 
-        cstring_write_fmt(name.id, ID_SIZE, 0, "n%u\\0", &target.node);
-        cstring_write_fmt(name.action, ACTION_SIZE, 0, "node=%u\\0", &target.node);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "n%u\\0", &target.node);
+        cstring_write_fmt(name->action, ACTION_SIZE, 0, "node=%u\\0", &target.node);
 
     }
 
     else if (target.parent != NODE_NONE)
     {
 
-        cstring_write_fmt(name.id, ID_SIZE, 0, "m%u-%u\\0", &target.parent, &target.field);
-        cstring_write_fmt(name.action, ACTION_SIZE, 0, "parent=%u&field=%u\\0", &target.parent, &target.field);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "m%u-%u\\0", &target.parent, &target.field);
+        cstring_write_fmt(name->action, ACTION_SIZE, 0, "parent=%u&field=%u\\0", &target.parent, &target.field);
 
     }
 
     else
     {
 
-        cstring_write_fmt(name.id, ID_SIZE, 0, "d%u-%u\\0", &target.create, &target.field);
-        cstring_write_fmt(name.action, ACTION_SIZE, 0, "create=%u&field=%u&device=%s\\0", &target.create, &target.field, target.device);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "d%u-%u\\0", &target.create, &target.field);
+        cstring_write_fmt(name->action, ACTION_SIZE, 0, "create=%u&field=%u&device=%s\\0", &target.create, &target.field, target.device);
 
     }
-
-    return name;
 
 }
 
@@ -1085,8 +1081,10 @@ static void addtext(char *parent, struct text text, char *weight)
 static void addbox(char *parent, struct target target, char *event)
 {
 
-    struct name name = getname(target);
+    struct name name;
     struct text value = getvalue(target);
+
+    writename(&name, target);
 
     reserve();
 
@@ -1097,8 +1095,10 @@ static void addbox(char *parent, struct target target, char *event)
 static void addswatch(char *parent, struct target target)
 {
 
-    struct name name = getname(target);
+    struct name name;
     struct text value = getvalue(target);
+
+    writename(&name, target);
 
     reserve();
 
@@ -1109,7 +1109,9 @@ static void addswatch(char *parent, struct target target)
 static void addselect(char *parent, struct target target)
 {
 
-    struct name name = getname(target);
+    struct name name;
+
+    writename(&name, target);
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ button in \"%s\" mode \"%s\" label \"Select\" onclick \"q=select&%s\"\n", parent, (iseditable(target)) ? "normal" : "disabled", name.action);
 
@@ -1141,9 +1143,11 @@ static void addcycle(char *parent, struct target target)
 {
 
     unsigned int options = getlist(target.field, "options");
-    struct name name = getname(target);
+    struct name name;
     struct text label = getchoicelabel(options, getvalue(target));
     unsigned int option;
+
+    writename(&name, target);
 
     reserve();
 
@@ -1457,7 +1461,6 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
     if (take(budget, ROW_COST + cost))
         addtop(field, array, columns, group);
 
-
     for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
 
@@ -1506,15 +1509,14 @@ static void addrecord(struct records *records, unsigned int element, struct text
 
 }
 
-static struct records getrecords(unsigned int field, unsigned int array)
+static void findrecords(struct records *records, unsigned int field, unsigned int array)
 {
 
     struct text key = getattribute(field, "key");
     struct text kind = getattribute(field, "discover");
-    struct records records;
     unsigned int i;
 
-    records.count = 0;
+    records->count = 0;
 
     if (istyped(file, array, NODE_ARRAY))
     {
@@ -1522,7 +1524,7 @@ static struct records getrecords(unsigned int field, unsigned int array)
         unsigned int element;
 
         for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
-            addrecord(&records, element, getrecordlabel(element, key));
+            addrecord(records, element, getrecordlabel(element, key));
 
     }
 
@@ -1534,20 +1536,20 @@ static struct records getrecords(unsigned int field, unsigned int array)
         cstring_write_fmt(name, DEVICE_SIZE, 0, "%w:%u\\0", kind.start, &kind.length, &i);
 
         if (channel_lookup(name))
-            addrecord(&records, NODE_NONE, maketext(name));
+            addrecord(records, NODE_NONE, maketext(name));
 
     }
-
-    return records;
 
 }
 
 static void renderrecords(struct budget *budget, unsigned int field, unsigned int array)
 {
 
-    struct records records = getrecords(field, array);
+    struct records records;
     struct text label = getattribute(field, "label");
     unsigned int index;
+
+    findrecords(&records, field, array);
 
     if (config->selected[field] >= records.count)
         config->selected[field] = 0;
@@ -1645,10 +1647,9 @@ static void renderbody(struct budget *budget)
 
 }
 
-static struct arealabel getarealabel(unsigned int index)
+static void writearealabel(struct arealabel *label, unsigned int index)
 {
 
-    struct arealabel label;
     struct area *entry = &areas[index];
     char *name = files[entry->file].path + fs_dirlength(files[entry->file].path);
     unsigned int shared = 0;
@@ -1663,11 +1664,9 @@ static struct arealabel getarealabel(unsigned int index)
     }
 
     if (shared)
-        cstring_write_fmt(label.text, LABEL_SIZE, 0, "%s (%s)\\0", entry->label, name);
+        cstring_write_fmt(label->text, LABEL_SIZE, 0, "%s (%s)\\0", entry->label, name);
     else
-        cstring_write_fmt(label.text, LABEL_SIZE, 0, "%s\\0", entry->label);
-
-    return label;
+        cstring_write_fmt(label->text, LABEL_SIZE, 0, "%s\\0", entry->label);
 
 }
 
@@ -1698,7 +1697,7 @@ static void render(char *status)
     budget.full = 0;
 
     if (nareas)
-        label = getarealabel(area);
+        writearealabel(&label, area);
     else
         cstring_write_fmt(label.text, LABEL_SIZE, 0, "No file\\0");
 
@@ -1730,7 +1729,9 @@ static void sendareas(void)
     for (index = 0; index < nareas; index++)
     {
 
-        struct arealabel label = getarealabel(index);
+        struct arealabel label;
+
+        writearealabel(&label, index);
 
         reserve();
 
@@ -2086,8 +2087,10 @@ static void onwmevent(struct message *message)
     {
 
         struct target target = gettarget(event);
-        struct name name = getname(target);
+        struct name name;
         char *value = kv_getstring(event, "value=");
+
+        writename(&name, target);
 
         edit(message->source, target, value, 0);
 
