@@ -132,6 +132,7 @@
 #define KIND_MAP                        17
 #define KIND_SET                        18
 #define KIND_GETTER                     19
+#define KIND_ATTRIBUTES                 20
 #define ACCESSOR_GET                    1
 #define ACCESSOR_SET                    2
 #define NATIVE_NOOP                     0
@@ -476,6 +477,7 @@
 #define ARRAYMETHODS                    35
 #define LOCATIONFIELDS                  8
 #define NAVIGATORFIELDS                 5
+#define TIMERCHAIN                      32
 #define COLLECTIONMETHODS               11
 #define SYMBOLS                         4
 #define REPEATMAX                       0x7FFF
@@ -722,6 +724,13 @@ static unsigned int parsepostfix(struct parser *parser);
 static void parsepattern(struct parser *parser, unsigned int declarator);
 static unsigned int parseitem(struct parser *parser);
 static unsigned int parseclass(struct parser *parser);
+
+static int hexdigit(char c)
+{
+
+    return (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
+
+}
 
 static unsigned int isspace(char c)
 {
@@ -1372,26 +1381,130 @@ static unsigned int looseequal(struct js_engine *js, struct js_value *a, struct 
 
 }
 
-static char readescaped(struct parser *parser)
+static unsigned int readhex(struct parser *parser, unsigned int digits)
+{
+
+    unsigned int codepoint = 0;
+    unsigned int i;
+
+    for (i = 0; i < digits && parser->offset < parser->count; i++)
+    {
+
+        int digit = hexdigit(parser->source[parser->offset]);
+
+        if (digit < 0)
+            break;
+
+        codepoint = codepoint * 16 + digit;
+        parser->offset++;
+
+    }
+
+    return codepoint;
+
+}
+
+static unsigned int readunicode(struct parser *parser)
+{
+
+    unsigned int codepoint;
+    unsigned int offset;
+    unsigned int low;
+
+    if (parser->offset < parser->count && parser->source[parser->offset] == '{')
+    {
+
+        parser->offset++;
+        codepoint = readhex(parser, 6);
+
+        if (parser->offset < parser->count && parser->source[parser->offset] == '}')
+            parser->offset++;
+
+        return codepoint;
+
+    }
+
+    codepoint = readhex(parser, 4);
+
+    if (codepoint < 0xD800 || codepoint >= 0xDC00 || parser->offset + 6 > parser->count || parser->source[parser->offset] != '\\' || parser->source[parser->offset + 1] != 'u')
+        return codepoint;
+
+    /* a surrogate pair written as two escapes is one code point */
+    offset = parser->offset;
+    parser->offset += 2;
+    low = readhex(parser, 4);
+
+    if (low >= 0xDC00 && low < 0xE000)
+        return 0x10000 + ((codepoint - 0xD800) << 10) + (low - 0xDC00);
+
+    parser->offset = offset;
+
+    return codepoint;
+
+}
+
+static unsigned int readescape(struct parser *parser)
 {
 
     char c = parser->source[parser->offset++];
 
-    if (c != '\\' || parser->offset >= parser->count)
-        return c;
+    switch (c)
+    {
 
-    c = parser->source[parser->offset++];
-
-    if (c == 'n')
+    case 'n':
         return '\n';
 
-    if (c == 't')
+    case 't':
         return '\t';
 
-    if (c == 'r')
+    case 'r':
         return '\r';
 
-    return c;
+    case 'b':
+        return '\b';
+
+    case 'f':
+        return '\f';
+
+    case 'v':
+        return '\v';
+
+    case 'x':
+        return readhex(parser, 2);
+
+    case 'u':
+        return readunicode(parser);
+
+    case '\r':
+        if (parser->offset < parser->count && parser->source[parser->offset] == '\n')
+            parser->offset++;
+
+        return 0;
+
+    case '\n':
+        return 0;
+
+    }
+
+    return (unsigned char)c;
+
+}
+
+static unsigned int scanescaped(struct parser *parser)
+{
+
+    struct js_engine *js = parser->js;
+    char c = parser->source[parser->offset++];
+
+    if (js->stringcount + 5 >= JS_STRINGSIZE)
+        return 0;
+
+    if (c != '\\' || parser->offset >= parser->count)
+        js->strings[js->stringcount++] = c;
+    else
+        js->stringcount += utf8_write(js->strings + js->stringcount, 4, readescape(parser));
+
+    return 1;
 
 }
 
@@ -1407,8 +1520,6 @@ static void scantemplate(struct parser *parser)
     while (parser->offset < parser->count && source[parser->offset] != '`')
     {
 
-        char c;
-
         if (source[parser->offset] == '$' && parser->offset + 1 < parser->count && source[parser->offset + 1] == '{')
         {
 
@@ -1419,9 +1530,7 @@ static void scantemplate(struct parser *parser)
 
         }
 
-        c = readescaped(parser);
-
-        if (js->stringcount + 2 >= JS_STRINGSIZE)
+        if (!scanescaped(parser))
         {
 
             parser->failed = 1;
@@ -1429,8 +1538,6 @@ static void scantemplate(struct parser *parser)
             return;
 
         }
-
-        js->strings[js->stringcount++] = c;
 
     }
 
@@ -1699,9 +1806,7 @@ static void nexttoken(struct parser *parser)
         while (parser->offset < parser->count && source[parser->offset] != quote)
         {
 
-            char c = readescaped(parser);
-
-            if (parser->js->stringcount + 2 >= JS_STRINGSIZE)
+            if (!scanescaped(parser))
             {
 
                 parser->failed = 1;
@@ -1709,8 +1814,6 @@ static void nexttoken(struct parser *parser)
                 return;
 
             }
-
-            parser->js->strings[parser->js->stringcount++] = c;
 
         }
 
@@ -4921,6 +5024,45 @@ static struct js_value linkpart(struct js_engine *js, unsigned int node, unsigne
 
 }
 
+static unsigned int findattribute(struct js_engine *js, unsigned int node, char *name)
+{
+
+    struct html_node *element = &js->document->nodes[node];
+    unsigned int i;
+
+    for (i = 0; i < element->attributes; i++)
+    {
+
+        if (cstring_match(html_getstring(js->document, js->document->attributes[element->attribute + i].name), name))
+            break;
+
+    }
+
+    return i;
+
+}
+
+static struct js_value attributevalue(struct js_engine *js, unsigned int index)
+{
+
+    struct html_attribute *attribute = &js->document->attributes[index];
+    struct js_value created = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+    struct js_value name;
+    struct js_value text;
+
+    if (!created.number)
+        return undefined();
+
+    name = stringvalue(js, html_getstring(js->document, attribute->name));
+    text = stringvalue(js, html_getstring(js->document, attribute->value));
+
+    putproperty(js, created.number, internstring(js, "name"), &name);
+    putproperty(js, created.number, internstring(js, "value"), &text);
+
+    return created;
+
+}
+
 static struct js_value getproperty(struct js_engine *js, struct js_value *target, unsigned int name)
 {
 
@@ -5165,6 +5307,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "dataset"))
             return cachedobject(js, target, name, KIND_DATASET, object->data);
 
+        if (cstring_match(text, "attributes"))
+            return cachedobject(js, target, name, KIND_ATTRIBUTES, object->data);
+
         if (cstring_match(text, "querySelector"))
             return value(JS_OBJECT, nativefor(js, NATIVE_QUERYSELECTOR));
 
@@ -5238,6 +5383,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
     case KIND_DOCUMENT:
         if (cstring_match(text, "documentElement"))
             return elementvalue(js, js->document->html);
+
+        if (cstring_match(text, "currentScript"))
+            return elementvalue(js, js->script);
 
         if (cstring_match(text, "body"))
             return elementvalue(js, js->document->body);
@@ -5347,6 +5495,24 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return value(JS_OBJECT, nativefor(js, NATIVE_CLASSCONTAINS));
 
         break;
+
+    case KIND_ATTRIBUTES:
+        {
+
+            struct html_node *node = &js->document->nodes[object->data];
+            unsigned int index;
+
+            if (cstring_match(text, "length"))
+                return value(JS_NUMBER, node->attributes);
+
+            index = (cstring_isdigit(text[0])) ? parseinteger(text) : findattribute(js, object->data, text);
+
+            if (index < node->attributes)
+                return attributevalue(js, node->attribute + index);
+
+            break;
+
+        }
 
     case KIND_DATASET:
         {
@@ -6827,13 +6993,6 @@ static unsigned int reescape(struct js_regex *re, unsigned int index, char c)
     node->negated = (c >= 'A' && c <= 'Z');
 
     return index;
-
-}
-
-static int hexdigit(char c)
-{
-
-    return (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
 
 }
 
@@ -12130,8 +12289,18 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return undefined();
 
     case NATIVE_SETTIMEOUT:
-        if (!isfunction(js, first) || js->timercount >= JS_TIMERS)
+        if (!isfunction(js, first))
             return value(JS_NUMBER, 0);
+
+        /* a full table drops the timer, which is counted so it shows */
+        if (js->timercount >= JS_TIMERS)
+        {
+
+            js->errors++;
+
+            return value(JS_NUMBER, 0);
+
+        }
 
         js->timers[js->timercount++] = first->number;
 
@@ -12291,7 +12460,19 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return (self->type == JS_STRING) ? value(JS_STRING, self->number) : undefined();
 
     case NATIVE_ADDEVENTLISTENER:
-        if (call->count >= 2 && isfunction(js, second) && js->listenercount < JS_LISTENERS)
+        if (call->count < 2 || !isfunction(js, second))
+            return undefined();
+
+        /* a full table drops the listener, which is counted so it shows */
+        if (js->listenercount >= JS_LISTENERS)
+        {
+
+            js->errors++;
+
+            return undefined();
+
+        }
+
         {
 
             struct js_listener *listener = &js->listeners[js->listenercount++];
@@ -13853,7 +14034,8 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
     if (node->c == LOOP_OF)
         source = listof(js, &source);
 
-    if (node->c == LOOP_OF || js->objects[source.number].kind == KIND_ARRAY)
+    /* for-in takes an array's keys like any object's, so holes are skipped and named keys are kept */
+    if (node->c == LOOP_OF)
     {
 
         for (i = 0; js->objects[source.number].kind == KIND_ARRAY && i < js->objects[source.number].data; i++)
@@ -14258,6 +14440,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->regexcount = 0;
     js->throwing = 0;
     js->changed = 0;
+    js->script = 0;
     js->errors = 0;
     js->timercount = 0;
     js->scratchbusy = 0;
@@ -14506,6 +14689,16 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
         }
 
+        {
+
+            struct js_value yes = value(JS_BOOLEAN, 1);
+            struct js_property *navigator = findproperty(js, js->global, internstring(js, "navigator"));
+
+            /* cookies are kept, and consent banners give up without this */
+            putproperty(js, navigator->value.number, internstring(js, "cookieEnabled"), &yes);
+
+        }
+
         prototype = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
 
         putproperty(js, js->natives[NATIVE_ELEMENT], internstring(js, "prototype"), &prototype);
@@ -14624,12 +14817,124 @@ void js_run(struct js_engine *js, char *source, unsigned int count)
 
 }
 
+static struct js_value compilehandler(struct js_engine *js, char *text)
+{
+
+    struct parser parser;
+    unsigned int nodes = js->nodecount;
+    unsigned int reals = js->realcount;
+    unsigned int count = cstring_write_fmt(js->text, JS_TEXTSIZE, 0, "(function(event){%s\n})", text);
+    unsigned int expression;
+
+    parser.js = js;
+    parser.source = js->text;
+    parser.count = count;
+    parser.offset = 0;
+    parser.failed = 0;
+    parser.token.type = TOKEN_END;
+    parser.more = 0;
+    parser.noin = 0;
+    parser.uses = 0;
+    parser.star = 0;
+    parser.functions = 0;
+
+    nexttoken(&parser);
+
+    expression = parseexpression(&parser);
+
+    /* a handler longer than the text buffer is cut off, and then it does not parse */
+    if (parser.failed || parser.token.type != TOKEN_END)
+    {
+
+        js->nodecount = nodes;
+        js->realcount = reals;
+        js->errors++;
+
+        return undefined();
+
+    }
+
+    return evaluate(js, expression, js->global);
+
+}
+
+static struct js_value findhandler(struct js_engine *js, unsigned int node, unsigned int name, unsigned int window)
+{
+
+    char text[SELECTORSIZE];
+    unsigned int element = (node) ? node : (window) ? js->document->body : 0;
+    struct js_property *property = 0;
+    unsigned int handler;
+    char *source;
+
+    text[cstring_write_fmt(text, SELECTORSIZE - 1, 0, "on%s", getstring(js, name))] = '\0';
+    handler = internstring(js, text);
+
+    if (node && node < HTML_NODES && js->elements[node])
+        property = findproperty(js, js->elements[node], handler);
+
+    if (!node)
+        property = findproperty(js, js->global, handler);
+
+    if (!node && !(property && isfunction(js, &property->value)))
+        property = findproperty(js, js->documentobject, handler);
+
+    if (property && isfunction(js, &property->value))
+        return property->value;
+
+    if (!element || element >= HTML_NODES || js->document->nodes[element].type != HTML_NODE_ELEMENT)
+        return undefined();
+
+    source = html_getattribute(js->document, element, text);
+
+    return (source) ? compilehandler(js, source) : undefined();
+
+}
+
+static unsigned int callhandler(struct js_engine *js, struct js_value *function, struct js_value *current, struct js_value *event)
+{
+
+    struct call *call = takecall(js, function, current);
+    struct js_value result;
+
+    if (!call)
+        return 0;
+
+    copyvalue(&call->arguments[0], event);
+
+    call->count = 1;
+    js->throwing = 0;
+    result = runcall(js, call);
+
+    /* a listener that throws is counted, as a browser would report it, and the rest still run */
+    if (js->throwing)
+        js->errors++;
+
+    js->throwing = 0;
+
+    /* an on-handler that returns false cancels the event */
+    if (result.type == JS_BOOLEAN && !result.number)
+    {
+
+        struct js_value yes = value(JS_BOOLEAN, 1);
+
+        putproperty(js, event->number, internstring(js, "defaultPrevented"), &yes);
+
+    }
+
+    return 1;
+
+}
+
 static unsigned int dispatch(struct js_engine *js, unsigned int node, struct js_value *event, unsigned int name)
 {
 
     unsigned int count = js->listenercount;
     unsigned int handled = 0;
     struct js_value current = (node && node != JS_MEDIA) ? nodevalue(js, node) : value(JS_OBJECT, js->documentobject);
+    struct js_value target = getproperty(js, event, internstring(js, "target"));
+    struct js_value handler;
+    struct js_value stopped;
     unsigned int i;
 
     putproperty(js, event->number, internstring(js, "currentTarget"), &current);
@@ -14639,36 +14944,29 @@ static unsigned int dispatch(struct js_engine *js, unsigned int node, struct js_
 
         struct js_listener *listener = &js->listeners[i];
         struct js_value function = value(JS_OBJECT, listener->function);
-        struct js_value stopped;
-        struct call *call;
 
         if (listener->node != node || listener->type != name)
             continue;
 
-        call = takecall(js, &function, &current);
+        if (!callhandler(js, &function, &current, event))
+            return handled;
 
-        if (!call)
-            break;
-
-        copyvalue(&call->arguments[0], event);
-
-        call->count = 1;
-        js->throwing = 0;
-
-        runcall(js, call);
-
-        /* a listener that throws is counted, as a browser would report it, and the rest still run */
-        if (js->throwing)
-            js->errors++;
-
-        js->throwing = 0;
         handled++;
         stopped = getproperty(js, event, internstring(js, "@@immediate"));
 
         if (truthy(js, &stopped))
-            break;
+            return handled;
 
     }
+
+    if (node == JS_MEDIA)
+        return handled;
+
+    /* onclick and the like, set as a property or written in the markup; body's onload belongs to the window */
+    handler = findhandler(js, node, name, target.type == JS_OBJECT && (unsigned int)target.number == js->documentobject);
+
+    if (isfunction(js, &handler) && callhandler(js, &handler, &current, event))
+        handled++;
 
     return handled;
 
@@ -14740,10 +15038,11 @@ unsigned int js_click(struct js_engine *js, unsigned int node)
 void js_runtimers(struct js_engine *js)
 {
 
+    unsigned int limit = js->timercount + TIMERCHAIN;
     unsigned int i;
 
-    /* timers set by timers run too; the table never shrinks here, so this ends */
-    for (i = 0; i < js->timercount; i++)
+    /* timers set by timers run too, but only so many, since an animation loop sets one every frame */
+    for (i = 0; i < js->timercount && i < limit; i++)
     {
 
         struct js_value function = value(JS_OBJECT, js->timers[i]);

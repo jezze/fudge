@@ -16,9 +16,9 @@
 #define JS_CANVAS_CLEARRECT             10
 #define JS_CANVAS_TEXT                  11
 #define JS_INTERNS                      65536
-#define JS_LISTENERS                    64
+#define JS_LISTENERS                    1024
 #define JS_NATIVES                      384
-#define JS_TIMERS                       32
+#define JS_TIMERS                       256
 #define JS_SCRATCH                      8192
 #define JS_TEXTSIZE                     4096
 #define JS_REGEXNODES                   128
@@ -208,6 +208,7 @@ struct js_engine
     unsigned int throwing;
     struct js_value thrown;
     unsigned int changed;
+    unsigned int script;
     unsigned int errors;
 
 };

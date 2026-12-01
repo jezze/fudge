@@ -1861,6 +1861,7 @@ static void runscripts(void)
             continue;
 
         src = html_getattribute(document, node, "src");
+        js->script = node;
 
         if (src)
         {
@@ -1887,6 +1888,8 @@ static void runscripts(void)
         }
 
     }
+
+    js->script = 0;
 
     js_dispatch(js, 0, "DOMContentLoaded");
     js_dispatch(js, 0, "load");
