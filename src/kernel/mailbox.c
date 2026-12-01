@@ -113,6 +113,21 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
 
 }
 
+void mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source)
+{
+
+    spinlock_acquire(&mailbox->spinlock);
+    list_add_unsafe(&mailbox->queued, item);
+
+    /* a page takes no slot, but from the target of the request it is still the answer */
+    if (mailbox->pending == source)
+        mailbox->pending = 0;
+
+    spinlock_release(&mailbox->spinlock);
+    kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
+
+}
+
 unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *boxes, unsigned int count, unsigned int flags)
 {
 

@@ -421,7 +421,6 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
             unsigned int span = (head + entry->msize + 0xFFF) & ~0xFFF;
             unsigned char *target = (unsigned char *)(entry->paddress + head);
 
-            /* clear the whole pages first: the parts before and after the segment must not keep the previous task's bytes */
             buffer_clear((void *)entry->paddress, span);
 
             if (id)

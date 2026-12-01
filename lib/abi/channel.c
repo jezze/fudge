@@ -50,7 +50,6 @@ static unsigned int resolve(unsigned int target)
 static struct message_route route(unsigned int target, unsigned int event)
 {
 
-    /* where a message to the owner or the previous stage really goes: to = the event sent, target = the task */
     struct message_route result;
 
     result.event = event;
@@ -117,7 +116,6 @@ static unsigned int frominput(unsigned int source)
 static void finish(struct message *message)
 {
 
-    /* mail was copied out when picked, so only a page given with a message is left to give back */
     if (message->page)
         page_free(message->data);
 
@@ -125,21 +123,9 @@ static void finish(struct message *message)
 
 }
 
-static void copybox(struct message_box *to, struct message_box *from)
-{
-
-    /* a box is moved or copied whole: mail data is its own payload, a page stays where it is */
-    buffer_copy(to, from, sizeof (struct message_box));
-
-    if (from->message.data == from->payload)
-        to->message.data = to->payload;
-
-}
-
 static unsigned int take(struct message_box *box, unsigned int flags)
 {
 
-    /* the message held from the last pick is finished with: a handler may pick more before it is done with its own */
     finish(&inbox.held.message);
 
     return call_pick(0, box, 1, flags);
@@ -149,8 +135,10 @@ static unsigned int take(struct message_box *box, unsigned int flags)
 static struct message *hand(struct message_box *box)
 {
 
-    /* the message is the caller's until its next pick, and so is a page given with it */
-    copybox(&inbox.held, box);
+    buffer_copy(&inbox.held, box, sizeof (struct message_box));
+
+    if (box->message.data == box->payload)
+        inbox.held.message.data = inbox.held.payload;
 
     return &inbox.held.message;
 
@@ -166,7 +154,6 @@ static unsigned int canpick(void)
 static void apply(struct message *message)
 {
 
-    /* what a message does to the channel itself, before any listener sees it */
     switch (message->type)
     {
 
@@ -203,7 +190,6 @@ static void dispatch(struct message *message)
 static unsigned int pick(struct message_box *box)
 {
 
-    /* a blocking pick waits for any mail at all, so it is only allowed outside a request */
     while (!depth && canpick())
     {
 
@@ -229,7 +215,6 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 
     unsigned int status;
 
-    /* a refused send handles this task's own mail before it tries again: whoever waits on this task may be the one in the way, but a kernel server never is */
     while (((status = call_place(ichannel, target, event, count, data, page)) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
     {
 
@@ -245,7 +230,6 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 static unsigned int placepage(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
-    /* the payload goes in a new page; the page is the receiver's to free once read */
     void *page;
 
     if (count > PAGE_SIZE)
@@ -267,7 +251,6 @@ static unsigned int placepage(unsigned int target, unsigned int event, unsigned 
 unsigned int channel_toolong(void)
 {
 
-    /* control is small and never cut short: one too large fails, reported where this task reports its errors */
     char *error = "Control message too long\n";
 
     if (owner)
@@ -290,21 +273,22 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
 
 }
 
-static void flush(unsigned int ichannel)
+static unsigned int discard(unsigned int ichannel)
 {
 
-    /* anything still in a reply channel when a request starts is from an earlier one */
     struct message_box box;
+    unsigned int status = call_pick(ichannel, &box, 1, 0);
 
-    while (call_pick(ichannel, &box, 1, 0) == MESSAGE_OK)
+    if (status == MESSAGE_OK)
         finish(&box.message);
+
+    return status;
 
 }
 
 static unsigned int await(unsigned int ichannel, unsigned int target, unsigned int kernel, struct message_box *box)
 {
 
-    /* the reply comes first; the task's own mail is handled while there is none, and it sleeps only when both are empty; a kernel server never waits on a task, so its reply is waited for alone */
     for (;;)
     {
 
@@ -339,7 +323,6 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
     struct message_route to;
     struct message_error error;
 
-    /* an error is a fixed control message: the text given, up to its end, goes in the struct */
     if (event == MESSAGE_TYPE_ERROR)
     {
 
@@ -368,7 +351,6 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_give(unsigned int target, unsigned int event, unsigned int count, void *page)
 {
 
-    /* a page this task holds goes to the target as named, unrouted; once given it is the receiver's */
     return (count <= PAGE_SIZE && deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
 
 }
@@ -376,7 +358,6 @@ unsigned int channel_give(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_forward(unsigned int target, unsigned int event, struct message *message)
 {
 
-    /* data that came in a page goes on in that page; the message no longer holds it */
     struct message_route to = route(target, event);
 
     if (message->page && message_isdata(to.to))
@@ -457,13 +438,12 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
     unsigned int length = 0;
     unsigned int status;
 
-    /* the request goes out on the channel below the caller, which takes only its reply; the reply's payload is copied out if it is the event asked for */
     if (depth + 1 >= MESSAGE_CHANNELS)
         return 0;
 
     depth++;
 
-    flush(depth);
+    while (discard(depth) == MESSAGE_OK);
 
     status = deliver(depth, target, event, count, data, 0);
 
@@ -486,7 +466,6 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 struct message *channel_pick(void)
 {
 
-    /* the caller handles the message itself; only what it does to the channel is applied */
     struct message_box box;
 
     if (pick(&box))
@@ -524,7 +503,6 @@ unsigned int channel_process(void)
 unsigned int channel_drain(void)
 {
 
-    /* what is waiting is handled without blocking: 1 if the channel is empty now, 0 if it closed */
     struct message_box box;
     unsigned int status = MESSAGE_FAILED;
 
@@ -543,7 +521,6 @@ unsigned int channel_drain(void)
 void channel_hold(void)
 {
 
-    /* until the channel is closed; a term only ends channel_loop */
     while (channel_process());
 
 }
@@ -558,7 +535,6 @@ void channel_loop(void)
 struct message *channel_poll(unsigned int source, unsigned int event)
 {
 
-    /* mail from the source is the caller's when it is the event asked for, or any event if none is; all other mail is handled */
     struct message_box box;
 
     while (pick(&box))
@@ -624,7 +600,6 @@ static unsigned int readvalue(unsigned int target, unsigned int id)
     if (request.page)
         count = channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, 16, value);
 
-    /* a page that came back as the reply is freed already; one that did not is still this task's unless a task took it */
     page_free(page);
 
     return cstring_read_value(value, count, 10);
@@ -712,20 +687,8 @@ static void abortplace(unsigned int target, unsigned int event, unsigned int cou
 {
 
     /* the task is going: what waits for it is dropped unread, only to make room for whoever is refused by it */
-    struct message_box boxes[MESSAGE_SLOTS];
-
     while ((call_place(0, target, event, count, data, 0) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
-    {
-
-        unsigned int i;
-
-        if (call_pick(0, boxes, MESSAGE_SLOTS, 0) != MESSAGE_OK)
-            continue;
-
-        for (i = 0; i < MESSAGE_SLOTS && boxes[i].message.type; i++)
-            finish(&boxes[i].message);
-
-    }
+        discard(0);
 
 }
 
@@ -733,8 +696,6 @@ void channel_abort(void)
 {
 
     unsigned int i;
-
-    depth = 0;
 
     if (owner)
     {

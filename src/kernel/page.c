@@ -24,10 +24,8 @@ struct pagerow
 
 };
 
-/* pages are numbered from 1, so row 0 means none; a given page waits in the receiver's mailbox as its own message, in order with the mail */
 static struct pagerow rows[PAGE_COUNT + 1];
 static unsigned char waiting[POOL_TASKS];
-/* a page counts against the task that took it from the pool until someone frees it, wherever it is by then */
 static unsigned int charged[POOL_TASKS];
 static unsigned long base;
 static unsigned int freehead;
@@ -162,9 +160,12 @@ unsigned int page_alloc(unsigned int itask)
 
     }
 
-    /* marked while still locked, so a page freed right after this wakes the task */
     else
+    {
+
         waiting[itask] = 1;
+
+    }
 
     spinlock_release(&spinlock);
 
@@ -172,7 +173,6 @@ unsigned int page_alloc(unsigned int itask)
 
 }
 
-/* the page goes to the task as a message of its own, in order with the mail, from the channel it was sent on */
 unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source)
 {
 
@@ -184,7 +184,6 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
 
     spinlock_acquire(&spinlock);
 
-    /* a task marked dead may not have handed back its pages yet, but must get no more */
     if (rows[page].owner == itask && !rows[page].queued && task->state != TASK_STATE_DEAD)
     {
 
@@ -206,20 +205,12 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
     rows[page].message.page = page;
 
     list_inititem(&rows[page].item, &rows[page].message);
-    spinlock_acquire(&mailbox->spinlock);
-    list_add_unsafe(&mailbox->queued, &rows[page].item);
-
-    if (mailbox->pending == source)
-        mailbox->pending = 0;
-
-    spinlock_release(&mailbox->spinlock);
-    kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
+    mailbox_queue(mailbox, &rows[page].item, source);
 
     return MESSAGE_OK;
 
 }
 
-/* data placed by the kernel for a task: the page is taken for the receiver and counts against it; at its limit the message fails, as into a full mailbox */
 unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned int source, unsigned int count, void *data)
 {
 
@@ -240,7 +231,6 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
 }
 
-/* the receiver picked the page's message from its mailbox: from now it holds the page */
 void page_picked(unsigned int page)
 {
 
@@ -281,7 +271,6 @@ unsigned int page_free(unsigned int itask, unsigned int page)
 
 }
 
-/* a reader brings its own page with a request: handed to a task, that task now holds it; a service in the kernel uses it where it is */
 unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int target)
 {
 
@@ -294,7 +283,6 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
 
     spinlock_acquire(&spinlock);
 
-    /* as with give: a task marked dead may already have handed back its pages, and a page made its own now would never come back */
     if (rows[page].owner == itask && !rows[page].queued && (!task || task->state != TASK_STATE_DEAD))
     {
 
@@ -353,7 +341,6 @@ unsigned int page_answer(unsigned int target, struct page_lease *lease, unsigned
 
 }
 
-/* the task's mailboxes were reset already, so pages still waiting in them are released with the rest */
 void page_untask(unsigned int itask)
 {
 
@@ -372,7 +359,6 @@ void page_untask(unsigned int itask)
     }
 
     charged[itask] = 0;
-
     waiting[itask] = 0;
 
     wakewaiting();
@@ -394,7 +380,6 @@ void page_setup(unsigned long address)
     for (page = PAGE_COUNT; page > 0; page--)
         release(page);
 
-    /* every task must be able to reach its limit at once, or tasks waiting for pages could wait on each other */
     if (PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT)
         debug_fmt(DEBUG_CRITICAL, __FILE__, __LINE__, "The page pool is smaller than every task at its limit");
 
