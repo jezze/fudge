@@ -689,48 +689,60 @@ static unsigned int apply(struct target target, char *value)
 static unsigned int loadschema(void)
 {
 
-    if (cstring_match(schemapath, filepath) || load(&schema, schemapath))
+    if (load(&schema, schemapath))
         return 0;
 
     return istyped(&schema, findchild(&schema, 0, maketext("sections")), NODE_ARRAY);
 
 }
 
-static void findschema(void)
+static struct text getdirname(void)
 {
 
+    unsigned int end = fs_dirlength(filepath);
+    unsigned int start = (end) ? end - 1 : 0;
+    struct text name;
+
+    while (start && filepath[start - 1] != '/' && filepath[start - 1] != ':')
+        start--;
+
+    name.start = filepath + start;
+    name.length = (end && filepath[end - 1] == '/') ? end - 1 - start : 0;
+
+    return name;
+
+}
+
+static unsigned int findschema(void)
+{
+
+    unsigned int count = cstring_length(filepath);
     unsigned int dir = fs_dirlength(filepath);
-    unsigned int start;
-    unsigned int length;
+    struct text dirname = getdirname();
 
     if (cstring_length(option_getstring("schema")))
     {
 
         cstring_write_fmt(schemapath, PATH_SIZE, 0, "%s\\0", option_getstring("schema"));
 
-        hasschema = loadschema();
-
-        return;
+        return loadschema();
 
     }
 
-    cstring_write_fmt(schemapath, PATH_SIZE, 0, "initrd:data/schema/%s\\0", filepath + dir);
+    if (count < 3 || !buffer_match(filepath + count - 3, ".mq", 3))
+        return 0;
 
-    hasschema = loadschema();
+    cstring_write_fmt(schemapath, PATH_SIZE, 0, "%ss\\0", filepath);
 
-    if (hasschema || dir < 2)
-        return;
+    if (loadschema())
+        return 1;
 
-    start = dir - 1;
+    if (!dirname.length)
+        return 0;
 
-    while (start && filepath[start - 1] != '/' && filepath[start - 1] != ':')
-        start--;
+    cstring_write_fmt(schemapath, PATH_SIZE, 0, "%w%w.mqs\\0", filepath, &dir, dirname.start, &dirname.length);
 
-    length = dir - 1 - start;
-
-    cstring_write_fmt(schemapath, PATH_SIZE, 0, "initrd:data/schema/%w.mq\\0", filepath + start, &length);
-
-    hasschema = loadschema();
+    return loadschema();
 
 }
 
@@ -1679,7 +1691,7 @@ static void openfile(void)
     isselecting = 0;
 
     buffer_clear(selected, sizeof (selected));
-    findschema();
+    hasschema = findschema();
     sendareas();
     render((error) ? error : "");
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= save mode \"disabled\"\n");
