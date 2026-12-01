@@ -7,6 +7,7 @@
           path: devices
           type: records
           key: device
+          discover: video
           fields: [
             {
               path: enabled
@@ -21,10 +22,12 @@
             {
               path: width
               label: Width
+              default: 0
             }
             {
               path: height
               label: Height
+              default: 0
             }
             {
               path: bpp

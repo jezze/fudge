@@ -5,7 +5,7 @@
 #define INPUT_SIZE                      0x10000
 #define NUM_NODES                       2048
 #define NUM_DEPTH                       16
-#define NUM_WIDGETS                     256
+#define NUM_WIDGETS                     512
 #define LABEL_SIZE                      256
 #define VALUE_SIZE                      256
 #define INSERT_SIZE                     1024
@@ -15,6 +15,8 @@
 #define NUM_FILES                       10
 #define NUM_AREAS                       32
 #define AREA_SIZE                       64
+#define NUM_DEVICES                     8
+#define DEVICE_SIZE                     32
 #define ROW_COST                        7
 #define NODE_OBJECT                     1
 #define NODE_ARRAY                      2
@@ -71,6 +73,17 @@ struct target
     unsigned int parent;
     unsigned int field;
     unsigned int enabled;
+    unsigned int create;
+    char device[DEVICE_SIZE];
+
+};
+
+struct records
+{
+
+    unsigned int count;
+    unsigned int elements[NUM_DEVICES];
+    char names[NUM_DEVICES][DEVICE_SIZE];
 
 };
 
@@ -82,12 +95,11 @@ struct name
 
 };
 
-struct page
+struct budget
 {
 
-    unsigned int wanted;
-    unsigned int current;
     unsigned int used;
+    unsigned int full;
 
 };
 
@@ -140,11 +152,12 @@ static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
 static unsigned int section;
-static unsigned int page;
 static struct target selecting;
 static unsigned int selectingfile;
 static unsigned int isselecting;
 static char pending[LABEL_SIZE];
+static unsigned int newrecord = NODE_NONE;
+static char newdevice[DEVICE_SIZE];
 
 static char peek(struct parser *parser)
 {
@@ -551,6 +564,17 @@ static struct target resolve(unsigned int context, unsigned int field)
     target.parent = NODE_NONE;
     target.field = field;
     target.enabled = 1;
+    target.create = NODE_NONE;
+    target.device[0] = '\0';
+
+    if (context == NODE_NONE && newrecord != NODE_NONE)
+    {
+
+        target.create = newrecord;
+
+        cstring_write_fmt(target.device, DEVICE_SIZE, 0, "%s\\0", newdevice);
+
+    }
 
     while (path.length && target.node != NODE_NONE)
     {
@@ -587,6 +611,8 @@ static unsigned int isenabled(unsigned int context, unsigned int field)
     struct text key = when;
     struct text value;
     unsigned int node;
+    unsigned int fields;
+    unsigned int sibling;
 
     key.length = buffer_findbyte(when.start, when.length, '=');
 
@@ -597,7 +623,20 @@ static unsigned int isenabled(unsigned int context, unsigned int field)
     value.length = when.length - key.length - 1;
     node = findchild(file, context, key);
 
-    return istyped(file, node, NODE_SCALAR) && matchtext(gettext(file, node), value);
+    if (istyped(file, node, NODE_SCALAR))
+        return matchtext(gettext(file, node), value);
+
+    fields = schema.nodes[field].parent;
+
+    for (sibling = fields + 1; sibling < schema.nodes[fields].next; sibling = schema.nodes[sibling].next)
+    {
+
+        if (matchtext(getattribute(sibling, "path"), key))
+            return matchtext(getattribute(sibling, "default"), value);
+
+    }
+
+    return 0;
 
 }
 
@@ -661,7 +700,7 @@ static unsigned int change(unsigned int id, char *value)
 
 }
 
-static unsigned int insert(unsigned int parent, struct text key, char *value)
+static unsigned int insert(unsigned int parent, struct text key, char *value, unsigned int raw)
 {
 
     char buffer[INSERT_SIZE];
@@ -727,12 +766,154 @@ static unsigned int insert(unsigned int parent, struct text key, char *value)
     }
 
     count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w: ", key.start, &key.length);
-    count += writevalue(buffer, count, value, needsquotes(value, cstring_length(value)));
+    count += writevalue(buffer, count, value, !raw && needsquotes(value, cstring_length(value)));
 
     if (last == NODE_NONE && !multiline)
         count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
 
     return splice(offset, 0, buffer, count);
+
+}
+
+static unsigned int findline(unsigned int offset)
+{
+
+    unsigned int line = offset;
+
+    while (line && file->data[line - 1] != '\n')
+        line--;
+
+    return line;
+
+}
+
+static unsigned int getindent(unsigned int line, unsigned int end)
+{
+
+    unsigned int indent = 0;
+
+    while (line + indent < end && (file->data[line + indent] == ' ' || file->data[line + indent] == '\t'))
+        indent++;
+
+    return indent;
+
+}
+
+static unsigned int append(unsigned int array, char *element, unsigned int length)
+{
+
+    char buffer[INSERT_SIZE];
+    struct node *node = &file->nodes[array];
+    unsigned int last = NODE_NONE;
+    unsigned int child;
+    unsigned int count = 0;
+    unsigned int offset;
+
+    for (child = array + 1; child < node->next; child = file->nodes[child].next)
+        last = child;
+
+    if (last != NODE_NONE)
+    {
+
+        unsigned int line = findline(file->nodes[last].start);
+
+        offset = file->nodes[last].start + file->nodes[last].length;
+
+        if (buffer_findbyte(file->data + node->start, node->length, '\n') < node->length)
+        {
+
+            count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
+            count += buffer_write(buffer, INSERT_SIZE, file->data + line, getindent(line, file->nodes[last].start), count);
+
+        }
+
+        else
+        {
+
+            count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
+
+        }
+
+        count += buffer_write(buffer, INSERT_SIZE, element, length, count);
+
+    }
+
+    else
+    {
+
+        unsigned int line = findline(node->start);
+        unsigned int indent = getindent(line, node->start);
+
+        offset = node->start + 1;
+        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
+        count += buffer_write(buffer, INSERT_SIZE, file->data + line, indent, count);
+        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "  ");
+        count += buffer_write(buffer, INSERT_SIZE, element, length, count);
+        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
+        count += buffer_write(buffer, INSERT_SIZE, file->data + line, indent, count);
+
+    }
+
+    return splice(offset, (last == NODE_NONE) ? node->length - 2 : 0, buffer, count);
+
+}
+
+static unsigned int createrecord(struct target target, char *value)
+{
+
+    char element[INSERT_SIZE];
+    struct target array = resolve(0, target.create);
+    struct text key = getattribute(target.create, "key");
+    unsigned int fields = getlist(target.create, "fields");
+    unsigned int count = 0;
+    unsigned int field;
+
+    if (target.create == NODE_NONE || !isvalid(value) || !isvalid(target.device) || !key.length)
+        return 0;
+
+    if (array.node == NODE_NONE)
+    {
+
+        if (!insert(array.parent, lastsegment(getattribute(target.create, "path")), "[]", 1))
+            return 0;
+
+        array = resolve(0, target.create);
+
+    }
+
+    if (!istyped(file, array.node, NODE_ARRAY))
+        return 0;
+
+    count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w: ", key.start, &key.length);
+    count += writevalue(element, count, target.device, needsquotes(target.device, cstring_length(target.device)));
+
+    for (field = fields + 1; fields != NODE_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    {
+
+        struct text path = getattribute(field, "path");
+        struct text fallback = getattribute(field, "default");
+        char text[VALUE_SIZE + 1];
+
+        if (field != target.field && (!fallback.length || fallback.length > VALUE_SIZE))
+            continue;
+
+        if (buffer_findbyte(path.start, path.length, '.') < path.length)
+            continue;
+
+        cstring_write_fmt(text, VALUE_SIZE + 1, 0, "%w\\0", fallback.start, &fallback.length);
+        count += cstring_write_fmt(element, INSERT_SIZE, count, " %w: ", path.start, &path.length);
+        count += writevalue(element, count, (field == target.field) ? value : text, needsquotes((field == target.field) ? value : text, cstring_length((field == target.field) ? value : text)));
+
+    }
+
+    count += cstring_write_fmt(element, INSERT_SIZE, count, " }");
+
+    if (!append(array.node, element, count))
+        return 0;
+
+    config->selected[target.create] = countchildren(file, resolve(0, target.create).node) - 1;
+
+    return 1;
 
 }
 
@@ -742,7 +923,10 @@ static unsigned int apply(struct target target, char *value)
     if (target.node != NODE_NONE)
         return change(target.node, value);
 
-    return insert(target.parent, lastsegment(getattribute(target.field, "path")), value);
+    if (target.parent != NODE_NONE)
+        return insert(target.parent, lastsegment(getattribute(target.field, "path")), value, 0);
+
+    return createrecord(target, value);
 
 }
 
@@ -792,27 +976,21 @@ static void reserve(void)
 
 }
 
-static unsigned int take(struct page *page, unsigned int cost)
+static unsigned int take(struct budget *budget, unsigned int cost)
 {
 
-    if (page->used && page->used + cost > NUM_WIDGETS)
+    if (budget->used + cost > NUM_WIDGETS)
     {
 
-        page->current++;
-        page->used = 0;
+        budget->full = 1;
+
+        return 0;
 
     }
 
-    page->used += cost;
+    budget->used += cost;
 
-    return page->current == page->wanted;
-
-}
-
-static unsigned int isfirst(struct page *page, unsigned int cost)
-{
-
-    return page->used == cost;
+    return 1;
 
 }
 
@@ -829,11 +1007,19 @@ static struct name getname(struct target target)
 
     }
 
-    else
+    else if (target.parent != NODE_NONE)
     {
 
         cstring_write_fmt(name.id, ID_SIZE, 0, "m%u-%u\\0", &target.parent, &target.field);
         cstring_write_fmt(name.action, ACTION_SIZE, 0, "parent=%u&field=%u\\0", &target.parent, &target.field);
+
+    }
+
+    else
+    {
+
+        cstring_write_fmt(name.id, ID_SIZE, 0, "d%u-%u\\0", &target.create, &target.field);
+        cstring_write_fmt(name.action, ACTION_SIZE, 0, "create=%u&field=%u&device=%s\\0", &target.create, &target.field, target.device);
 
     }
 
@@ -865,7 +1051,7 @@ static unsigned int iseditable(struct target target)
         return 0;
 
     if (target.node == NODE_NONE)
-        return target.parent != NODE_NONE;
+        return target.parent != NODE_NONE || target.create != NODE_NONE;
 
     return istyped(file, target.node, NODE_SCALAR) && gettext(file, target.node).length <= VALUE_SIZE;
 
@@ -1043,12 +1229,12 @@ static void addchoice(char *id, unsigned int index, struct text label)
 
 }
 
-static void renderfields(struct page *page, unsigned int fields, unsigned int context);
+static void renderfields(struct budget *budget, unsigned int fields, unsigned int context);
 
-static void rendervalue(struct page *page, unsigned int field, unsigned int context)
+static void rendervalue(struct budget *budget, unsigned int field, unsigned int context)
 {
 
-    if (take(page, ROW_COST))
+    if (take(budget, ROW_COST))
     {
 
         struct target target = resolve(context, field);
@@ -1065,10 +1251,10 @@ static void rendervalue(struct page *page, unsigned int field, unsigned int cont
 
 }
 
-static void rendermissing(struct page *page, unsigned int field)
+static void rendermissing(struct budget *budget, unsigned int field)
 {
 
-    if (take(page, 5))
+    if (take(budget, 5))
     {
 
         char id[ID_SIZE];
@@ -1253,14 +1439,13 @@ static void addrow(unsigned int element, unsigned int columns)
 
 }
 
-static void rendertable(struct page *page, unsigned int field, unsigned int array)
+static void rendertable(struct budget *budget, unsigned int field, unsigned int array)
 {
 
     unsigned int columns = getlist(field, "columns");
     struct text key = getattribute(field, "group");
     struct text group;
     unsigned int cost;
-    unsigned int toppage;
     unsigned int element;
 
     if (columns == NODE_NONE || columns + 1 == schema.nodes[columns].next)
@@ -1269,10 +1454,9 @@ static void rendertable(struct page *page, unsigned int field, unsigned int arra
     cost = getcost(columns);
     group = (key.length) ? getgroup(field, array, key) : maketext("");
 
-    if (take(page, ROW_COST + cost))
+    if (take(budget, ROW_COST + cost))
         addtop(field, array, columns, group);
 
-    toppage = page->current;
 
     for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
@@ -1280,15 +1464,8 @@ static void rendertable(struct page *page, unsigned int field, unsigned int arra
         if (key.length && !matchtext(getprefix(element, key), group))
             continue;
 
-        if (take(page, cost))
-        {
-
-            if (page->current != toppage && isfirst(page, cost))
-                addtop(field, array, columns, group);
-
+        if (take(budget, cost))
             addrow(element, columns);
-
-        }
 
     }
 
@@ -1303,39 +1480,113 @@ static struct text getrecordlabel(unsigned int element, struct text key)
 
 }
 
-static void renderrecords(struct page *page, unsigned int field, unsigned int array)
+static void addrecord(struct records *records, unsigned int element, struct text name)
 {
 
-    struct text key = getattribute(field, "key");
-    struct text label = getattribute(field, "label");
-    unsigned int count = (istyped(file, array, NODE_ARRAY)) ? countchildren(file, array) : 0;
-    unsigned int element;
+    unsigned int i;
 
-    if (config->selected[field] >= count)
-        config->selected[field] = 0;
-
-    element = (count) ? getchild(file, array, config->selected[field]) : NODE_NONE;
-
-    if (take(page, ROW_COST))
+    for (i = 0; i < records->count; i++)
     {
 
-        unsigned int index;
-        char id[ID_SIZE];
-
-        cstring_write_fmt(id, ID_SIZE, 0, "k%u\\0", &field);
-        addchooser(id, (label.length) ? label : maketext("Device"), "record", field, count, (count) ? getrecordlabel(element, key) : maketext("None found"));
-
-        for (index = 0; index < count; index++)
-            addchoice(id, index, getrecordlabel(getchild(file, array, index), key));
+        if (matchtext(maketext(records->names[i]), name))
+            return;
 
     }
 
-    if (count)
-        renderfields(page, getlist(field, "fields"), element);
+    if (records->count < NUM_DEVICES && name.length < DEVICE_SIZE)
+    {
+
+        records->elements[records->count] = element;
+
+        cstring_write_fmt(records->names[records->count], DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+        records->count++;
+
+    }
 
 }
 
-static void renderfield(struct page *page, unsigned int field, unsigned int context)
+static struct records getrecords(unsigned int field, unsigned int array)
+{
+
+    struct text key = getattribute(field, "key");
+    struct text kind = getattribute(field, "discover");
+    struct records records;
+    unsigned int i;
+
+    records.count = 0;
+
+    if (istyped(file, array, NODE_ARRAY))
+    {
+
+        unsigned int element;
+
+        for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
+            addrecord(&records, element, getrecordlabel(element, key));
+
+    }
+
+    for (i = 0; kind.length && i < NUM_DEVICES; i++)
+    {
+
+        char name[DEVICE_SIZE];
+
+        cstring_write_fmt(name, DEVICE_SIZE, 0, "%w:%u\\0", kind.start, &kind.length, &i);
+
+        if (channel_lookup(name))
+            addrecord(&records, NODE_NONE, maketext(name));
+
+    }
+
+    return records;
+
+}
+
+static void renderrecords(struct budget *budget, unsigned int field, unsigned int array)
+{
+
+    struct records records = getrecords(field, array);
+    struct text label = getattribute(field, "label");
+    unsigned int index;
+
+    if (config->selected[field] >= records.count)
+        config->selected[field] = 0;
+
+    index = config->selected[field];
+
+    if (take(budget, ROW_COST))
+    {
+
+        unsigned int i;
+        char id[ID_SIZE];
+
+        cstring_write_fmt(id, ID_SIZE, 0, "k%u\\0", &field);
+        addchooser(id, (label.length) ? label : maketext("Device"), "record", field, records.count, (records.count) ? maketext(records.names[index]) : maketext("None found"));
+
+        for (i = 0; i < records.count; i++)
+            addchoice(id, i, maketext(records.names[i]));
+
+    }
+
+    if (!records.count)
+        return;
+
+    if (records.elements[index] == NODE_NONE)
+    {
+
+        newrecord = field;
+
+        cstring_write_fmt(newdevice, DEVICE_SIZE, 0, "%s\\0", records.names[index]);
+
+    }
+
+    renderfields(budget, getlist(field, "fields"), records.elements[index]);
+
+    newrecord = NODE_NONE;
+
+}
+
+static void renderfield(struct budget *budget, unsigned int field, unsigned int context)
 {
 
     if (istype(field, "table") || istype(field, "records"))
@@ -1344,24 +1595,24 @@ static void renderfield(struct page *page, unsigned int field, unsigned int cont
         struct target target = resolve(context, field);
 
         if (istype(field, "records"))
-            renderrecords(page, field, target.node);
+            renderrecords(budget, field, target.node);
         else if (istyped(file, target.node, NODE_ARRAY))
-            rendertable(page, field, target.node);
+            rendertable(budget, field, target.node);
         else
-            rendermissing(page, field);
+            rendermissing(budget, field);
 
     }
 
     else
     {
 
-        rendervalue(page, field, context);
+        rendervalue(budget, field, context);
 
     }
 
 }
 
-static void renderfields(struct page *page, unsigned int fields, unsigned int context)
+static void renderfields(struct budget *budget, unsigned int fields, unsigned int context)
 {
 
     unsigned int field;
@@ -1370,7 +1621,7 @@ static void renderfields(struct page *page, unsigned int fields, unsigned int co
         return;
 
     for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
-        renderfield(page, field, context);
+        renderfield(budget, field, context);
 
 }
 
@@ -1386,11 +1637,11 @@ static unsigned int getsection(void)
 
 }
 
-static void renderbody(struct page *page)
+static void renderbody(struct budget *budget)
 {
 
     if (nfiles && config->loaded)
-        renderfields(page, getlist(getsection(), "fields"), 0);
+        renderfields(budget, getlist(getsection(), "fields"), 0);
 
 }
 
@@ -1440,27 +1691,11 @@ static unsigned int haschanges(void)
 static void render(char *status)
 {
 
-    struct page counter;
-    struct page current;
+    struct budget budget;
     struct arealabel label;
-    unsigned int npages;
-    unsigned int shown;
 
-    counter.wanted = NUM_NODES;
-    counter.current = 0;
-    counter.used = 0;
-
-    renderbody(&counter);
-
-    npages = counter.current + 1;
-
-    if (page >= npages)
-        page = npages - 1;
-
-    current.wanted = page;
-    current.current = 0;
-    current.used = 0;
-    shown = page + 1;
+    budget.used = 0;
+    budget.full = 0;
 
     if (nareas)
         label = getarealabel(area);
@@ -1471,13 +1706,13 @@ static void render(char *status)
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= area label \"%s\"\n- content\n+ box id \"content\" in \"main\" flow \"vertical-stretch\" padding \"2\" overflow \"scroll\" span \"1\"\n", label.text);
 
-    renderbody(&current);
+    renderbody(&budget);
     reserve();
 
     if (nfiles)
         outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Config Editor (%s)\"\n", config->path + fs_dirlength(config->path));
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= prev mode \"%s\"\n= next mode \"%s\"\n= page label \"%u / %u\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (page) ? "normal" : "disabled", (shown < npages) ? "normal" : "disabled", &shown, &npages, status);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (budget.full && !status[0]) ? "List cut short, too many entries" : status);
 
     flush();
 
@@ -1515,7 +1750,6 @@ static void setarea(unsigned int index)
     config = &files[areas[index].file];
     file = &config->document;
     section = areas[index].section;
-    page = 0;
 
     if (schemaowner != areas[index].file)
     {
@@ -1680,6 +1914,11 @@ static struct target gettarget(struct message_wmevent *event)
     target.parent = (kv_match(event, "parent=")) ? kv_getvalue(event, "parent=", 10) : NODE_NONE;
     target.field = (kv_match(event, "field=")) ? kv_getvalue(event, "field=", 10) : NODE_NONE;
     target.enabled = 1;
+    target.create = (kv_match(event, "create=")) ? kv_getvalue(event, "create=", 10) : NODE_NONE;
+    target.device[0] = '\0';
+
+    if (kv_match(event, "device="))
+        cstring_write_fmt(target.device, DEVICE_SIZE, 0, "%s\\0", kv_getstring(event, "device="));
 
     return target;
 
@@ -1872,8 +2111,6 @@ static void onwmevent(struct message *message)
         if (field < NUM_NODES)
             config->selected[field] = kv_getvalue(event, "value=", 10);
 
-        page = 0;
-
         render("");
 
     }
@@ -1901,24 +2138,6 @@ static void onwmevent(struct message *message)
     {
 
         save(message->source);
-
-    }
-
-    else if (kv_match(event, "q=prev") && page)
-    {
-
-        page--;
-
-        render("");
-
-    }
-
-    else if (kv_match(event, "q=next"))
-    {
-
-        page++;
-
-        render("");
 
     }
 

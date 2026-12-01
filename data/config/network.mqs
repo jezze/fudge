@@ -7,6 +7,7 @@
           path: networks
           type: records
           key: device
+          discover: ethernet
           label: Device
           fields: [
             {

@@ -7,6 +7,7 @@
           path: devices
           type: records
           key: device
+          discover: mouse
           fields: [
             {
               path: enabled
