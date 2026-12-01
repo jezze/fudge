@@ -178,8 +178,9 @@ machine.
 
 make test builds a second ramdisk (fudge.test.cpio, and fudge.test.iso for
 multiboot2 configurations) whose init runs the test programs in test/ instead of
-starting the system. test/run boots it in QEMU without a display and reads the
-results from the serial port:
+starting the system. test/run boots it in QEMU without a display, reads the
+results from the serial port and prints them as each test finishes, in TAP (Test
+Anything Protocol), so any TAP consumer can read them:
 
 ```sh
 $ make test
@@ -188,18 +189,23 @@ $ test/run
 
 -s sets the number of CPUs (default 4) and -t the timeout in seconds (default 300).
 test/run exits with 0 when every test passed, 1 when one failed and 2 when the
-boot hung, naming the test that was running.
+boot hung, reported as Bail out! naming the test that was running.
+
+Each test is one TAP test point. What a test prints, the kernel and log messages
+and the line naming the test about to run are diagnostics, starting with #.
 
 Each test has a deadline in test/runner.c. A test that passes it is aborted and
-reported as hung, and the next test runs. Before the abort, the runner prints the
-task and mailbox tables from sysinfo, one line each starting with dump. Known problems are tests, not notes:
-the known list in test/runner.c names each failing test with the reason it fails.
-Such a test is reported as known instead of failed, and once it passes it is
-reported as fixed and counts as a failure until it is taken off the list.
+reported as not ok and hung, and the next test runs. Before the abort, the runner
+prints the task and mailbox tables from sysinfo, one line each starting with # dump.
+Known problems are tests, not notes: the known list in test/runner.c names each
+failing test with the reason it fails. Such a test is reported as not ok with the
+reason as its TODO, and once it passes it is reported as not ok, to be taken off
+the list.
 
 Where the machine has a sound card (all but arm), test/run records what it plays and
 checks that the ramp the audio test plays came out complete and in order, reported as
-test audio-out.
+the test audio-out after the runner's tests. Where it attaches a disk, the test
+disks-attached checks that the disks test read it rather than skipped.
 
 ## Disk images
 

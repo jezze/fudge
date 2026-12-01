@@ -104,12 +104,23 @@ esac
 
 test -n "${drive}" && makedisk
 
+# prints the serial lines that are complete and not shown yet: the runner's TAP as it is, kernel and log messages as diagnostics
+shown=0
+
+show() {
+    lines=$(tr -d '\r\003' < "${log}" | wc -l)
+    tr -d '\r\003' < "${log}" | sed -n "$((shown + 1)),${lines}p" | sed -n -e '/^\(TAP version \|ok \|not ok \|# \)/p' -e 's/^\[/# [/p'
+    shown=${lines}
+}
+
 ${cmd} ${audio:--audio none} ${drive} -display none -no-reboot -serial file:"${log}" > /dev/null 2>&1 &
 pid=${!}
 deadline=$((SECONDS + timeout))
 
-while kill -0 ${pid} 2> /dev/null && ! grep -q "^tests done" "${log}" && test ${SECONDS} -lt ${deadline}
+# the runner ends with its plan
+while kill -0 ${pid} 2> /dev/null && ! grep -aq "^1\.\.[0-9]" "${log}" && test ${SECONDS} -lt ${deadline}
 do
+    show
     sleep 1
 done
 
@@ -128,37 +139,59 @@ fi
 
 kill ${pid} 2> /dev/null || true
 wait ${pid} 2> /dev/null || true
-tr -d '\r\003' < "${log}" | grep -a "^test\|^dump\|^\[" || true
+show
 
-if ! grep -q "^tests done" "${log}"
+if ! grep -aq "^1\.\.[0-9]" "${log}"
 then
-    hung=$(tr -d '\r\003' < "${log}" | sed -n 's/^test \(.*\) start$/\1/p' | tail -n 1)
-    echo "TIMEOUT after ${timeout}s on ${arch}-${loader} smp ${smp}${hung:+, in test ${hung}}"
+    hung=$(tr -d '\r\003' < "${log}" | sed -n 's/^# running \(.*\)$/\1/p' | tail -n 1)
+    echo "Bail out! Timeout after ${timeout}s on ${arch}-${loader} smp ${smp}${hung:+, in test ${hung}}"
     exit 2
 fi
+
+count=$(tr -d '\r\003' < "${log}" | grep -ac "^\(not \)\?ok " || true)
+failed=$(tr -d '\r\003' < "${log}" | grep -a "^not ok " | grep -avc " # TODO " || true)
+
+# the host's own checks follow the runner's tests
+check() {
+    count=$((count + 1))
+
+    if test "${2}" == "ok"
+    then
+        echo "ok ${count} - ${1}"
+    else
+        echo "not ok ${count} - ${1}"
+        echo "# ${1}: ${2}"
+        failed=$((failed + 1))
+    fi
+}
 
 # the audio test plays a ramp: every frame that is not silence must be the next one, left counting 1 to 30000 and right its negative
 if test -n "${audio}"
 then
     result=$(od -An -v -t d2 --endian=${endian} -j 44 "${wav}" | awk '
         { for (i = 1; i <= NF; i++) { if (!half) { left = $i; half = 1; continue } half = 0; if (!left && !$i) continue; if (left == next1 + 1 && $i == -(next1 + 1)) { got++; next1 = (next1 + 1) % 30000 } else if (!bad++) first = got } }
-        END { if (bad) printf "fail: frame %u differs, %u in order, %u differ", first, got, bad; else if (got != 48000) printf "fail: %u of 48000 frames", got; else printf "ok" }')
-    echo "test audio-out ${result}"
-    case "${result}" in ok) ;; *) audiofailed=1 ;; esac
+        END { if (bad) printf "frame %u differs, %u in order, %u differ", first, got, bad; else if (got != 48000) printf "%u of 48000 frames", got; else printf "ok" }')
+    check audio-out "${result}"
 fi
 
 # with a disk attached, the disks test must have read it rather than skipped
-if test -n "${drive}" && grep -q "^test disks: skipped" "${log}"
+if test -n "${drive}"
 then
-    echo "test disks did not find the attached disk"
-    diskfailed=1
+    if grep -aq "^# disks: skipped" "${log}"
+    then
+        check disks-attached "the disks test did not find the attached disk"
+    else
+        check disks-attached ok
+    fi
 fi
 
-if grep -q "^tests done .* 0 failed" "${log}" && test -z "${audiofailed}" && test -z "${diskfailed}"
+echo "1..${count}"
+
+if test "${failed}" -eq 0
 then
-    echo "PASS on ${arch}-${loader} smp ${smp}"
+    echo "# PASS on ${arch}-${loader} smp ${smp}"
     exit 0
 fi
 
-echo "FAIL on ${arch}-${loader} smp ${smp}"
+echo "# FAIL on ${arch}-${loader} smp ${smp}"
 exit 1

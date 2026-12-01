@@ -17,7 +17,7 @@ struct test
 
 };
 
-/* known: why the test is expected to fail; a known test that passes is reported so it can be taken off; tests that count the whole pool come before audio, which keeps pages while it plays, and tests that may leave tasks holding pages go last */
+/* known: why the test is expected to fail, given as its TODO; a known test that passes is reported not ok so it gets taken off; tests that count the whole pool come before audio, which keeps pages while it plays, and tests that may leave tasks holding pages go last */
 static struct test tests[TESTS] = {
     {"spawn", 0},
     {"control", 0},
@@ -69,9 +69,36 @@ static unsigned int expired(struct message *message, unsigned int id)
 static void dump(void)
 {
 
-    system_run(output, "mq -query .tasks -format \"dump task {id} {state}\" sysinfo:tasks.mq");
-    system_run(output, "mq -query . -format \"dump pages free {free} of {count}\" sysinfo:pages.mq");
-    system_run(output, "mq -query .mailboxes -format \"dump mailbox {inode} task {itask} channel {ichannel} messages {nmessages}\" sysinfo:mailboxes.mq");
+    system_run(output, "mq -query .tasks -format \"# dump task {id} {state}\" sysinfo:tasks.mq");
+    system_run(output, "mq -query . -format \"# dump pages free {free} of {count}\" sysinfo:pages.mq");
+    system_run(output, "mq -query .mailboxes -format \"# dump mailbox {inode} task {itask} channel {ichannel} messages {nmessages}\" sysinfo:mailboxes.mq");
+
+}
+
+static void report(char *name, char *text, unsigned int count)
+{
+
+    unsigned int offset = 0;
+    unsigned int length;
+    unsigned int i;
+
+    for (i = 0; (offset = buffer_eachbyte(text, count, '\n', offset)); i = offset)
+    {
+
+        length = offset - i - 1;
+
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: %w\n", name, text + i, &length);
+
+    }
+
+    if (i < count)
+    {
+
+        length = count - i;
+
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: %w\n", name, text + i, &length);
+
+    }
 
 }
 
@@ -84,14 +111,14 @@ static unsigned int run(unsigned int id, char *name)
     struct message *message;
 
     cstring_write_fmt(path, PATHSIZE, 0, "initrd:test/%s\\0", name);
-    channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s start\n", name);
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "# running %s\n", name);
 
     target = fs_spawn(path);
 
     if (!target)
     {
 
-        channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: spawn failed\n", name);
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: spawn failed\n", name);
 
         return RESULT_FAIL;
 
@@ -114,13 +141,13 @@ static unsigned int run(unsigned int id, char *name)
             {
 
                 call_kill(target);
-                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: did not abort, killed\n", name);
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: did not abort, killed\n", name);
 
                 return RESULT_HANG;
 
             }
 
-            channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: deadline passed, mailbox %u, aborting\n", name, &target);
+            channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: deadline passed, mailbox %u, aborting\n", name, &target);
             dump();
             call_kill(target);
             arm(id, GRACE);
@@ -136,11 +163,15 @@ static unsigned int run(unsigned int id, char *name)
         {
 
         case MESSAGE_TYPE_DATA:
+            report(name, message->data, message->length);
+
+            break;
+
         case MESSAGE_TYPE_ERROR:
             error = message_validate(MESSAGE_TYPE_ERROR, message->data, message->length);
 
             if (error)
-                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s: %s", name, error->text);
+                report(name, error->text, cstring_length(error->text));
 
             break;
 
@@ -165,68 +196,58 @@ static unsigned int run(unsigned int id, char *name)
 static void onmain(struct message *message)
 {
 
-    unsigned int passed = 0;
-    unsigned int failed = 0;
-    unsigned int known = 0;
     unsigned int i;
 
     output = channel_lookup("console:0");
     timer = channel_lookup("timer:0");
 
-    channel_send_fmt(output, MESSAGE_TYPE_DATA, "test boot ok\n");
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "TAP version 13\n");
 
     if (!timer)
-        channel_send_fmt(output, MESSAGE_TYPE_DATA, "test runner: no timer:0, tests have no deadline\n");
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "# no timer:0, tests have no deadline\n");
 
     for (i = 0; i < TESTS; i++)
     {
 
-        unsigned int result = run(i + 1, tests[i].name);
+        unsigned int number = i + 1;
+        unsigned int result = run(number, tests[i].name);
 
-        if (tests[i].known)
+        if (result == RESULT_OK)
         {
 
-            if (result == RESULT_OK)
+            if (tests[i].known)
             {
 
-                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s fixed, take it off the known list\n", tests[i].name);
-
-                failed++;
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "not ok %u - %s\n", &number, tests[i].name);
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s passed, take it off the known list\n", tests[i].name);
 
             }
 
             else
             {
 
-                channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s known: %s\n", tests[i].name, tests[i].known);
-
-                known++;
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "ok %u - %s\n", &number, tests[i].name);
 
             }
-
-        }
-
-        else if (result == RESULT_OK)
-        {
-
-            channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s ok\n", tests[i].name);
-
-            passed++;
 
         }
 
         else
         {
 
-            channel_send_fmt(output, MESSAGE_TYPE_DATA, "test %s %s\n", tests[i].name, (result == RESULT_HANG) ? "hang" : "fail");
+            if (tests[i].known)
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "not ok %u - %s # TODO %s\n", &number, tests[i].name, tests[i].known);
+            else
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "not ok %u - %s\n", &number, tests[i].name);
 
-            failed++;
+            if (result == RESULT_HANG)
+                channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s hung\n", tests[i].name);
 
         }
 
     }
 
-    channel_send_fmt(output, MESSAGE_TYPE_DATA, "tests done %u passed %u failed %u known\n", &passed, &failed, &known);
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "1..%u\n", &i);
 
 }
 
