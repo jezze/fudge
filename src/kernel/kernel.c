@@ -169,7 +169,7 @@ unsigned int kernel_getchannelinode(unsigned int itask, unsigned int ichannel)
         if (!mailbox)
         {
 
-            task->imailbox[ichannel] = pool_pickmailbox();
+            task->imailbox[ichannel] = pool_pickmailbox(ichannel);
 
             if (task->imailbox[ichannel])
             {

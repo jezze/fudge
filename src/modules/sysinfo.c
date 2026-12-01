@@ -114,7 +114,7 @@ static unsigned int writemailboxes(void)
     {
 
         struct mailbox *mailbox = pool_getmailbox(i);
-        unsigned int nmessages = MESSAGE_SLOTS - mailbox->free.count;
+        unsigned int nmessages = mailbox->slots - mailbox->free.count;
 
         if (!mailbox->itask)
             continue;

@@ -1,6 +1,7 @@
 #define MAILBOX_MAILSLOTS               1
 #define MAILBOX_NOTIFY                  0
 #define MAILBOX_MAIL                    1
+#define MAILBOX_REPLYSLOTS              4
 
 struct mailbox
 {
@@ -10,8 +11,8 @@ struct mailbox
     struct spinlock spinlock;
     unsigned int itask;
     unsigned int ichannel;
-    struct message_box boxes[MESSAGE_SLOTS];
-    struct list_item items[MESSAGE_SLOTS];
+    struct list_item *items;
+    unsigned int slots;
     struct list free;
     struct list queued;
     unsigned int pending;
@@ -25,4 +26,4 @@ void mailbox_fail(struct mailbox *mailbox, unsigned int target);
 unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned int source, unsigned int event, unsigned int count, void *data);
 void mailbox_reset(struct mailbox *mailbox);
 void mailbox_register(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel);
-void mailbox_init(struct mailbox *mailbox);
+void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct list_item *items, unsigned int slots);

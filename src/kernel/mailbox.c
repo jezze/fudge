@@ -61,7 +61,17 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int mode, unsigned 
     unsigned int status = MESSAGE_FAILED;
 
     if (mailbox->itask && message_isdata(event))
-        return page_deliver(mailbox, event, source, count, data);
+    {
+
+        status = page_deliver(mailbox, event, source, count, data);
+
+        /* data that can't be given as a page still answers the request waiting for it */
+        if (status != MESSAGE_OK)
+            mailbox_fail(mailbox, source);
+
+        return status;
+
+    }
 
     if (count > MESSAGE_CONTROLSIZE)
         debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
@@ -208,8 +218,8 @@ void mailbox_reset(struct mailbox *mailbox)
     list_init(&mailbox->free);
     list_init(&mailbox->queued);
 
-    for (i = 0; i < MESSAGE_SLOTS; i++)
-        list_add_unsafe(&mailbox->free, &mailbox->items[i]);
+    for (i = 0; i < mailbox->slots; i++)
+        list_add_unsafe(&mailbox->free, mailbox->items + i);
 
 }
 
@@ -221,7 +231,7 @@ void mailbox_register(struct mailbox *mailbox, unsigned int itask, unsigned int 
 
 }
 
-void mailbox_init(struct mailbox *mailbox)
+void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct list_item *items, unsigned int slots)
 {
 
     unsigned int i;
@@ -229,12 +239,17 @@ void mailbox_init(struct mailbox *mailbox)
     resource_init(&mailbox->resource, RESOURCE_MAILBOX, mailbox, operands_place);
     spinlock_init(&mailbox->spinlock);
 
-    for (i = 0; i < MESSAGE_SLOTS; i++)
+    mailbox->items = items;
+    mailbox->slots = slots;
+
+    for (i = 0; i < slots; i++)
     {
 
-        list_inititem(&mailbox->items[i], &mailbox->boxes[i]);
+        struct message_box *box = boxes + i;
 
-        mailbox->boxes[i].message.page = 0;
+        list_inititem(items + i, box);
+
+        box->message.page = 0;
 
     }
 

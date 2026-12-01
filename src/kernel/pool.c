@@ -10,10 +10,13 @@
 static struct corerow {struct list_item item; struct core core;} corerows[POOL_CORES];
 static struct taskrow {struct list_item item; struct task task;} taskrows[POOL_TASKS];
 static struct mailboxrow {struct list_item item; struct mailbox mailbox;} mailboxrows[POOL_MAILBOXES];
+static struct message_box mailboxboxes[POOL_MAILSLOTS];
+static struct list_item mailboxitems[POOL_MAILSLOTS];
 static struct noderow {struct list_item item; struct resource *resource; unsigned int generation;} noderows[POOL_NODES];
 static struct linkrow {struct list_item item; unsigned int target;} linkrows[POOL_LINKS];
 static struct list freetasks;
 static struct list freemailboxes;
+static struct list freereplyboxes;
 static struct list freenodes;
 static struct list freelinks;
 static struct spinlock attachlock;
@@ -164,10 +167,10 @@ unsigned int pool_pickcorefrom(struct list *list)
 
 }
 
-unsigned int pool_pickmailbox(void)
+unsigned int pool_pickmailbox(unsigned int ichannel)
 {
 
-    struct list_item *item = list_pickhead(&freemailboxes);
+    struct list_item *item = list_pickhead((ichannel) ? &freereplyboxes : &freemailboxes);
 
     return (item) ? encodemailboxrow(item->data) : 0;
 
@@ -305,7 +308,7 @@ void pool_unpickmailbox(unsigned int imailbox)
     struct mailboxrow *mailboxrow = getmailboxrow(imailbox);
 
     if (mailboxrow)
-        list_add(&freemailboxes, &mailboxrow->item);
+        list_add((imailbox < POOL_TASKS) ? &freemailboxes : &freereplyboxes, &mailboxrow->item);
 
 }
 
@@ -362,10 +365,12 @@ void pool_placetask(unsigned int itask, struct list *list)
 void pool_setup(void)
 {
 
+    unsigned int slot;
     unsigned int i;
 
     list_init(&freetasks);
     list_init(&freemailboxes);
+    list_init(&freereplyboxes);
     list_init(&freenodes);
     list_init(&freelinks);
     spinlock_init(&attachlock);
@@ -401,14 +406,20 @@ void pool_setup(void)
 
     }
 
+    slot = 0;
+
+    /* a channel 0 mailbox for every task, and smaller ones for replies, which need room for little more than one */
     for (i = 1; i < POOL_MAILBOXES; i++)
     {
 
         struct mailboxrow *mailboxrow = &mailboxrows[i];
+        unsigned int slots = (i < POOL_TASKS) ? MESSAGE_SLOTS : MAILBOX_REPLYSLOTS;
 
-        mailbox_init(&mailboxrow->mailbox);
+        mailbox_init(&mailboxrow->mailbox, &mailboxboxes[slot], &mailboxitems[slot], slots);
         list_inititem(&mailboxrow->item, mailboxrow);
-        list_add(&freemailboxes, &mailboxrow->item);
+        list_add((i < POOL_TASKS) ? &freemailboxes : &freereplyboxes, &mailboxrow->item);
+
+        slot += slots;
 
     }
 

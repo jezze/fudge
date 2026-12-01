@@ -4,6 +4,7 @@
 /* fixed: the memory layouts of most arches leave room for this many tasks, and no more */
 #define POOL_TASKS                      29
 #define POOL_MAILBOXES                  (POOL_TASKS * MESSAGE_CHANNELS)
+#define POOL_MAILSLOTS                  ((POOL_TASKS - 1) * MESSAGE_SLOTS + (POOL_MAILBOXES - POOL_TASKS) * MAILBOX_REPLYSLOTS)
 #define POOL_TASKNODES                  8
 #define POOL_NODES                      (256 + POOL_TASKS * POOL_TASKNODES)
 #define POOL_LINKS                      (POOL_TASKS * POOL_TASKNODES)
@@ -15,7 +16,7 @@ struct mailbox *pool_getnodemailbox(unsigned int inode);
 struct task *pool_gettask(unsigned int itask);
 unsigned int pool_getlinktarget(struct list_item *item);
 unsigned int pool_pickcorefrom(struct list *list);
-unsigned int pool_pickmailbox(void);
+unsigned int pool_pickmailbox(unsigned int ichannel);
 unsigned int pool_picknode(struct resource *resource);
 unsigned int pool_picktask(void);
 unsigned int pool_picktaskfrom(struct list *list);

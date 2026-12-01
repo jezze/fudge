@@ -32,7 +32,6 @@ struct client
 {
 
     unsigned int source;
-    unsigned int waiting;
     struct ring ring;
 
 };
@@ -78,6 +77,7 @@ struct devices
 };
 
 static struct client clients[CLIENTS];
+static unsigned int waiting[CLIENTS];
 static char buffers[CLIENTS][RINGSIZE];
 static int sums[FRAMEMAX * 2];
 static unsigned char samples[MESSAGE_SIZE];
@@ -120,7 +120,6 @@ static struct client *findclient(unsigned int source)
             {
 
                 clients[i].source = source;
-                clients[i].waiting = 0;
 
                 ring_reset(&clients[i].ring);
 
@@ -166,6 +165,40 @@ static void sendinfo(unsigned int target)
     audioinfo.bits = 16;
 
     channel_send(target, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
+
+}
+
+static unsigned int hasroom(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CLIENTS; i++)
+    {
+
+        if (clients[i].source && ring_avail(&clients[i].ring) < MESSAGE_SIZE)
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
+static void answerwaiting(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CLIENTS; i++)
+    {
+
+        if (waiting[i])
+            sendinfo(waiting[i]);
+
+        waiting[i] = 0;
+
+    }
 
 }
 
@@ -260,19 +293,13 @@ static void mix(unsigned int frames)
         for (j = 0; j < count / 2; j++)
             sums[j] += (int)(((samples[j * 2 + 1] << 8) | samples[j * 2]) ^ 0x8000) - 0x8000;
 
-        if (client->waiting && ring_avail(&client->ring) >= MESSAGE_SIZE)
-        {
-
-            sendinfo(client->source);
-
-            client->waiting = 0;
-
-        }
-
         if (ring_isempty(&client->ring))
             client->source = 0;
 
     }
+
+    if (hasroom())
+        answerwaiting();
 
     for (i = 0; i < devices.count; i++)
         devices.list[i].pending = render(&devices.list[i], frames);
@@ -322,12 +349,29 @@ static void ondata(struct message *message)
 static void oninfo(struct message *message)
 {
 
-    struct client *client = getclient(message->source);
+    unsigned int i;
 
-    if (client && ring_avail(&client->ring) < MESSAGE_SIZE)
-        client->waiting = 1;
-    else
-        sendinfo(message->source);
+    /* a request comes from the client's reply channel, not the one its data comes from, so it is answered once every ring has room for another message */
+    if (!hasroom())
+    {
+
+        for (i = 0; i < CLIENTS; i++)
+        {
+
+            if (!waiting[i])
+            {
+
+                waiting[i] = message->source;
+
+                return;
+
+            }
+
+        }
+
+    }
+
+    sendinfo(message->source);
 
 }
 
