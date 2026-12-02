@@ -206,7 +206,8 @@ void job_run(struct job *job, char *pwd)
         for (j = 0; j < command->noptions; j++)
             channel_sendoption(command->target, command->keys[j], command->values[j]);
 
-        channel_send(command->target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(command->target, MESSAGE_TYPE_PIPE, sizeof (struct message_pipe), &pipe);
+        channel_send(command->target, MESSAGE_TYPE_MAIN, 0, 0);
 
         for (j = 0; j < command->npaths; j++)
         {

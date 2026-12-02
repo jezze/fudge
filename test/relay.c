@@ -60,7 +60,7 @@ static void onmain(struct message *message)
     setoption(source, "report", report);
     channel_sendoption(tr, "f", "a");
     channel_sendoption(tr, "t", "b");
-    message_initpipe(&pipe);
+    buffer_clear(&pipe, sizeof (struct message_pipe));
 
     pipe.prev = source;
     pipe.nroutes = 1;
@@ -68,8 +68,9 @@ static void onmain(struct message *message)
     pipe.routes[0].to = MESSAGE_TYPE_DATA;
     pipe.routes[0].target = 0;
 
-    channel_send(tr, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-    message_initpipe(&pipe);
+    channel_send(tr, MESSAGE_TYPE_PIPE, sizeof (struct message_pipe), &pipe);
+    channel_send(tr, MESSAGE_TYPE_MAIN, 0, 0);
+    buffer_clear(&pipe, sizeof (struct message_pipe));
 
     /* tr ends when its input does, so the source tells it on exit, as the stage before it in a real pipe */
     pipe.nterms = 1;
@@ -77,7 +78,8 @@ static void onmain(struct message *message)
     pipe.terms[0].to = MESSAGE_TYPE_TERM;
     pipe.terms[0].target = tr;
 
-    channel_send(source, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(source, MESSAGE_TYPE_PIPE, sizeof (struct message_pipe), &pipe);
+    channel_send(source, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(source, MESSAGE_TYPE_TERM, 0, 0);
 
     while (done < STAGES && (current = channel_poll(0, 0)))

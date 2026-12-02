@@ -64,9 +64,7 @@ static unsigned int routetarget(unsigned int target, unsigned int event)
 static void setpipe(struct message *message)
 {
 
-    struct message_pipe *received = message_validate(MESSAGE_TYPE_MAIN, message->data, message->length);
-
-    owner = message->source;
+    struct message_pipe *received = message_validate(MESSAGE_TYPE_PIPE, message->data, message->length);
 
     if (received)
     {
@@ -80,9 +78,6 @@ static void setpipe(struct message *message)
             pipe.nterms = PIPE_ROUTES;
 
     }
-
-    else
-        message_initpipe(&pipe);
 
 }
 
@@ -123,6 +118,11 @@ static void apply(struct message *message)
     {
 
     case MESSAGE_TYPE_MAIN:
+        owner = message->source;
+
+        break;
+
+    case MESSAGE_TYPE_PIPE:
         setpipe(message);
 
         break;

@@ -37,11 +37,8 @@ static void onmain(struct message *message)
     for (i = 0; i < started; i++)
     {
 
-        struct message_pipe pipe;
-
-        message_initpipe(&pipe);
         setoption(helpers[i], "command", i);
-        channel_send(helpers[i], MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(helpers[i], MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(helpers[i], MESSAGE_TYPE_TERM, 0, 0);
 
     }

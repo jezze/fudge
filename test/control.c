@@ -9,7 +9,6 @@ static void onmain(struct message *message)
     unsigned int errors = 0;
     unsigned int sent = 0;
     struct message *current;
-    struct message_pipe pipe;
 
     if (!helper)
     {
@@ -20,8 +19,7 @@ static void onmain(struct message *message)
 
     }
 
-    message_initpipe(&pipe);
-    channel_send(helper, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(helper, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(helper, MESSAGE_TYPE_TERM, 0, 0);
 
     while ((current = channel_poll(0, 0)))

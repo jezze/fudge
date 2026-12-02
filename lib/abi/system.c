@@ -13,7 +13,6 @@ static unsigned int start(char *command, unsigned int length, unsigned int input
     if (sh)
     {
 
-        struct message_pipe pipe;
         unsigned int offset;
 
         char value[16];
@@ -21,8 +20,7 @@ static unsigned int start(char *command, unsigned int length, unsigned int input
         cstring_write_fmt(value, 16, 0, "%u\\0", &input);
         channel_sendoption(sh, "pwd", option_getstring("pwd"));
         channel_sendoption(sh, "input", value);
-        message_initpipe(&pipe);
-        channel_send(sh, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
 
         for (offset = 0; offset < length; offset += MESSAGE_SIZE)
             channel_send(sh, MESSAGE_TYPE_DATA, (length - offset < MESSAGE_SIZE) ? length - offset : MESSAGE_SIZE, command + offset);

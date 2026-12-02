@@ -42,6 +42,7 @@
 #define MESSAGE_TYPE_QUERYREQUEST       0x0C
 #define MESSAGE_TYPE_QUERYRESPONSE      0x0D
 #define MESSAGE_TYPE_READY              0x0E
+#define MESSAGE_TYPE_PIPE               0x0F
 #define MESSAGE_TYPE_KEYPRESS           0x20
 #define MESSAGE_TYPE_KEYRELEASE         0x21
 #define MESSAGE_TYPE_MOUSEMOVE          0x22
@@ -592,6 +593,5 @@ struct message_clockinfo
 };
 
 void message_init(struct message *message, unsigned int event, unsigned int source, unsigned int length, void *data);
-void message_initpipe(struct message_pipe *pipe);
 unsigned int message_isdata(unsigned int type);
 void *message_validate(unsigned int type, void *data, unsigned int count);

@@ -17,12 +17,10 @@ static void setoption(unsigned int target, char *key, unsigned int value)
 static void start(unsigned int target)
 {
 
-    struct message_pipe pipe;
     unsigned int count = COUNT;
 
-    message_initpipe(&pipe);
     setoption(target, "count", count);
-    channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
 }

@@ -78,15 +78,13 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
     if (target)
     {
 
-        struct message_pipe pipe;
         struct message *message;
 
         channel_sendoption(target, "mode", mode);
         channel_sendoption(target, "remote-address", address);
         channel_sendoption(target, "remote-port", port);
         channel_sendoption(target, "server-name", url->host);
-        message_initpipe(&pipe);
-        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
 
         if ((message = channel_poll(target, MESSAGE_TYPE_READY)))
         {

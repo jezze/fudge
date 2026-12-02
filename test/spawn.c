@@ -11,14 +11,7 @@ static unsigned int start(void)
     unsigned int target = fs_spawn("initrd:test/peer");
 
     if (target)
-    {
-
-        struct message_pipe pipe;
-
-        message_initpipe(&pipe);
-        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
-
-    }
+        channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
 
     return target;
 

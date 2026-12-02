@@ -966,13 +966,10 @@ static void onmain(struct message *message)
         if (shell)
         {
 
-            struct message_pipe pipe;
-
             channel_sendoption(shell, "pwd", option_getstring("pwd"));
             channel_sendoption(shell, "console-service", "");
             channel_sendoption(shell, "keyboard-service", "");
-            message_initpipe(&pipe);
-            channel_send(shell, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+            channel_send(shell, MESSAGE_TYPE_MAIN, 0, 0);
 
         }
 

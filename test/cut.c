@@ -41,7 +41,7 @@ static void start(unsigned int target, unsigned int prev, unsigned int next)
 
     struct message_pipe pipe;
 
-    message_initpipe(&pipe);
+    buffer_clear(&pipe, sizeof (struct message_pipe));
 
     pipe.prev = prev;
 
@@ -55,7 +55,8 @@ static void start(unsigned int target, unsigned int prev, unsigned int next)
 
     }
 
-    channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(target, MESSAGE_TYPE_PIPE, sizeof (struct message_pipe), &pipe);
+    channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
 
     if (!prev)
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);

@@ -27,13 +27,6 @@ void message_init(struct message *message, unsigned int event, unsigned int sour
 
 }
 
-void message_initpipe(struct message_pipe *pipe)
-{
-
-    buffer_clear(pipe, sizeof (struct message_pipe));
-
-}
-
 /* data goes in pages; every other message is control, carried in the mailbox */
 unsigned int message_isdata(unsigned int type)
 {
@@ -94,7 +87,7 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
 
         return 0;
 
-    case MESSAGE_TYPE_MAIN:
+    case MESSAGE_TYPE_PIPE:
         return checksize(data, count, sizeof (struct message_pipe));
 
     case MESSAGE_TYPE_STATUS:

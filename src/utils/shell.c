@@ -253,7 +253,6 @@ static void interrupt(void)
 static void run(void)
 {
 
-    struct message_pipe pipe;
     unsigned int i;
 
     for (i = 0; i < linecount; i++)
@@ -287,8 +286,7 @@ static void run(void)
 
     channel_sendoption(sh, "pwd", option_getstring("pwd"));
     channel_sendoption(sh, "export", "1");
-    message_initpipe(&pipe);
-    channel_send(sh, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+    channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
     channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
 

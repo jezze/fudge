@@ -13,7 +13,7 @@
 #define TOKEN_OUTPUT                    8
 #define TOKEN_APPEND                    9
 #define TOKEN_DUP                       10
-#define NUM_EVENTS                      73
+#define NUM_EVENTS                      74
 
 static struct job job;
 static char script[SCRIPTSIZE];
@@ -252,6 +252,7 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"queryrequest", MESSAGE_TYPE_QUERYREQUEST},
     {"queryresponse", MESSAGE_TYPE_QUERYRESPONSE},
     {"ready", MESSAGE_TYPE_READY},
+    {"pipe", MESSAGE_TYPE_PIPE},
     {"keypress", MESSAGE_TYPE_KEYPRESS},
     {"keyrelease", MESSAGE_TYPE_KEYRELEASE},
     {"mousemove", MESSAGE_TYPE_MOUSEMOVE},

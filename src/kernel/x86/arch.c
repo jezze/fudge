@@ -705,10 +705,7 @@ void arch_runinit(unsigned int address)
     if (target)
     {
 
-        struct message_pipe pipe;
-
-        message_initpipe(&pipe);
-        kernel_place(0, target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        kernel_place(0, target, MESSAGE_TYPE_MAIN, 0, 0);
         arch_leave();
 
     }

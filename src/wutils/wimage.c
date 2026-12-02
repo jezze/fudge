@@ -65,12 +65,9 @@ static void choose(void)
     if (target)
     {
 
-        struct message_pipe pipe;
-
         channel_sendoption(target, "mode", "select");
         channel_sendoption(target, "wm-service", option_getstring("wm-service"));
-        message_initpipe(&pipe);
-        channel_send(target, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
+        channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
     }
