@@ -134,6 +134,7 @@
 #define PROP_FILTER                     150
 #define ALIASES                         30
 #define PROP_CUSTOM                     255
+#define LAYERNAME                       128
 #define POOL_EXACT                      0
 #define POOL_LOWER                      1
 #define POOL_RAW                        2
@@ -208,6 +209,8 @@ struct parser
     unsigned int scheme;
     int minwidth;
     int maxwidth;
+    unsigned int layer;
+    unsigned int layername;
 
 };
 
@@ -334,6 +337,7 @@ struct match
 {
 
     unsigned int origin;
+    unsigned int layer;
     unsigned int specificity;
     unsigned int rule;
 
@@ -1669,6 +1673,8 @@ static unsigned int nestselector(char *out, char *parent, unsigned int parentend
 
 }
 
+static unsigned int layerof(struct parser *parser, char *text, unsigned int start, unsigned int end);
+
 static void parsebody(struct parser *parser, char *selector, unsigned int start, unsigned int end, unsigned int blockstart, unsigned int blockend, unsigned int depth);
 static unsigned int evaluatemedia(struct parser *parser, char *text, unsigned int start, unsigned int end);
 
@@ -1714,7 +1720,17 @@ static void parsenested(struct parser *parser, char *selector, unsigned int star
             else if (matchword(text + item + 1, nameend - item - 1, "supports") && !(stop - skipspace(text, nameend, stop) >= 3 && matchword(text + skipspace(text, nameend, stop), 3, "not")))
                 parsebody(parser, selector, start, end, stop + 1, close, depth + 1);
             else if (matchword(text + item + 1, nameend - item - 1, "layer"))
+            {
+
+                unsigned int layer = parser->layer;
+
+                parser->layer = layerof(parser, text, nameend, stop);
+
                 parsebody(parser, selector, start, end, stop + 1, close, depth + 1);
+
+                parser->layer = layer;
+
+            }
 
             parser->scheme = scheme;
             parser->minwidth = minwidth;
@@ -1776,6 +1792,7 @@ static void parsebody(struct parser *parser, char *selector, unsigned int start,
     rule->scheme = parser->scheme;
     rule->minwidth = parser->minwidth;
     rule->maxwidth = parser->maxwidth;
+    rule->layer = parser->layer;
 
     /* declarations belong to this rule, nested rules follow it so they win over it */
     for (offset = blockstart; offset < blockend;)
@@ -2870,7 +2887,8 @@ static unsigned int setfontsize(struct context *context, char *text, unsigned in
 
     }
 
-    context->style->fontsize = (size < 6) ? 6 : (size > 200) ? 200 : size;
+    /* a size of 0 hides text, other tiny sizes are kept readable */
+    context->style->fontsize = (!size) ? 0 : (size < 6) ? 6 : (size > 200) ? 200 : size;
 
     return 1;
 
@@ -4678,6 +4696,8 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
     case PROP_DISPLAY:
         style->display = from->display;
         style->flexbox = from->flexbox;
+        style->gridbox = from->gridbox;
+        style->contents = from->contents;
 
         break;
 
@@ -6275,6 +6295,8 @@ static void apply(struct context *context, unsigned int property, char *value)
 
             style->display = parsed;
             style->flexbox = matchword(value, length, "flex") || matchword(value, length, "inline-flex");
+            style->gridbox = matchword(value, length, "grid") || matchword(value, length, "inline-grid");
+            style->contents = matchword(value, length, "contents");
 
         }
 
@@ -7454,6 +7476,10 @@ static unsigned int before(struct match *a, struct match *b)
     if (a->origin != b->origin)
         return a->origin < b->origin;
 
+    /* a later cascade layer wins over an earlier one whatever the specificity, and rules in no layer win over all */
+    if (a->layer != b->layer)
+        return a->layer < b->layer;
+
     if (a->specificity != b->specificity)
         return a->specificity < b->specificity;
 
@@ -7489,6 +7515,7 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
             unsigned int j = count;
 
             matches[count].origin = rule->origin;
+            matches[count].layer = (rule->layer < CSS_LAYERS) ? sheet->layerorder[rule->layer] : CSS_LAYERS;
             matches[count].specificity = selector->specificity;
             matches[count].rule = selector->rule;
 
@@ -7520,6 +7547,24 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
 
 }
 
+static unsigned int matchcustom(char *name, unsigned int length, char *stored)
+{
+
+    unsigned int i;
+
+    /* declarations are read in lower case but values that hold var() are not, so names are matched without case */
+    for (i = 0; i < length && stored[i]; i++)
+    {
+
+        if (lower(name[i]) != lower(stored[i]))
+            return 0;
+
+    }
+
+    return i == length && !stored[i];
+
+}
+
 static void setcustom(struct context *context, unsigned int name, unsigned int value)
 {
 
@@ -7530,7 +7575,7 @@ static void setcustom(struct context *context, unsigned int name, unsigned int v
     for (i = start; i < start + sheet->customcount[context->node]; i++)
     {
 
-        if (cstring_match(poolstring(sheet, sheet->customs[i].name), poolstring(sheet, name)))
+        if (matchcustom(poolstring(sheet, name), cstring_length(poolstring(sheet, name)), poolstring(sheet, sheet->customs[i].name)))
         {
 
             sheet->customs[i].value = value;
@@ -7570,7 +7615,7 @@ char *css_findcustom(struct css_sheet *sheet, struct html_document *document, un
         {
 
             /* initial is the guaranteed-invalid value, so var() takes its fallback */
-            if (matchword(name, length, poolstring(sheet, sheet->customs[i].name)))
+            if (matchcustom(name, length, poolstring(sheet, sheet->customs[i].name)))
                 return (cstring_match(poolstring(sheet, sheet->customs[i].value), "initial")) ? 0 : poolstring(sheet, sheet->customs[i].value);
 
         }
@@ -7866,6 +7911,10 @@ static void applyhints(struct context *context, struct html_document *document, 
     if (element->tag == HTML_TAG_TABLE && (value = html_getattribute(document, node, "border")) && cstring_read_value(value, cstring_length(value), 10))
         apply(context, PROP_BORDER, "1px outset gray");
 
+    /* frameborder of 0 or no takes away the frame's inset border */
+    if (element->tag == HTML_TAG_IFRAME && (value = html_getattribute(document, node, "frameborder")) && (cstring_match(value, "0") || cstring_match(value, "no")))
+        apply(context, PROP_BORDER, "none");
+
 }
 
 static void quirktable(struct css_style *style, struct css_style *initial)
@@ -8102,18 +8151,181 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
 
 }
 
-static int medialength(char *text, unsigned int length)
+struct mediabounds
 {
 
-    struct number number = parsenumber(text, length);
+    int minwidth;
+    int maxwidth;
 
-    if (!number.length)
+};
+
+static int mediamilli(char *text, unsigned int start, unsigned int end)
+{
+
+    struct number number;
+
+    start = skipspace(text, start, end);
+
+    while (end > start && isspace(text[end - 1]))
+        end--;
+
+    /* a breakpoint like calc(1012px - .02px) is one length less another */
+    if (end - start > 6 && buffer_match(text + start, "calc(", 5) && text[end - 1] == ')')
+    {
+
+        unsigned int i;
+
+        for (i = start + 5; i + 2 < end - 1; i++)
+        {
+
+            if (isspace(text[i]) && (text[i + 1] == '-' || text[i + 1] == '+') && isspace(text[i + 2]))
+            {
+
+                int left = mediamilli(text, start + 5, i);
+                int right = mediamilli(text, i + 3, end - 1);
+
+                if (left < 0 || right < 0)
+                    return -1;
+
+                return (text[i + 1] == '-') ? left - right : left + right;
+
+            }
+
+        }
+
+        return mediamilli(text, start + 5, end - 1);
+
+    }
+
+    number = parsenumber(text + start, end - start);
+
+    if (!number.length || number.milli < 0)
         return -1;
 
-    if (matchword(text + number.length, length - number.length, "em") || matchword(text + number.length, length - number.length, "rem"))
-        return roundmilli(number.milli * 16);
+    if (matchword(text + start + number.length, end - start - number.length, "em") || matchword(text + start + number.length, end - start - number.length, "rem"))
+        return number.milli * 16;
 
-    return roundmilli(number.milli);
+    return number.milli;
+
+}
+
+static unsigned int boundwidth(struct mediabounds *bounds, char *op, unsigned int oplength, int milli)
+{
+
+    /* widths are whole pixels, so 1011.98px as a most is 1011 and as a least is 1012 */
+    int floor = milli / 1000;
+    int ceil = (milli + 999) / 1000;
+
+    if (milli < 0)
+        return 0;
+
+    if (op[0] == '>' || op[0] == '=')
+    {
+
+        int least = (op[0] == '>' && oplength == 1) ? floor + 1 : ceil;
+
+        if (least > bounds->minwidth)
+            bounds->minwidth = least;
+
+    }
+
+    if (op[0] == '<' || op[0] == '=')
+    {
+
+        int most = (op[0] == '<' && oplength == 1) ? ceil - 1 : floor;
+
+        if (most < bounds->maxwidth)
+            bounds->maxwidth = most;
+
+    }
+
+    return 1;
+
+}
+
+static unsigned int findoperator(char *text, unsigned int start, unsigned int end)
+{
+
+    while (start < end && text[start] != '<' && text[start] != '>' && text[start] != '=')
+        start++;
+
+    return start;
+
+}
+
+static unsigned int operatorlength(char *text, unsigned int offset, unsigned int end)
+{
+
+    return (offset + 1 < end && text[offset] != '=' && text[offset + 1] == '=') ? 2 : 1;
+
+}
+
+static unsigned int evaluaterange(struct mediabounds *bounds, char *text, unsigned int start, unsigned int end)
+{
+
+    unsigned int first = findoperator(text, start, end);
+    unsigned int firstlength = operatorlength(text, first, end);
+    unsigned int second = findoperator(text, first + firstlength, end);
+    unsigned int namestart = skipspace(text, start, first);
+    char mirrored[2];
+
+    /* width >= 1012px */
+    if (first - namestart >= 5 && buffer_match(text + namestart, "width", 5) && (first - namestart == 5 || isspace(text[namestart + 5])))
+        return boundwidth(bounds, text + first, firstlength, mediamilli(text, first + firstlength, end));
+
+    namestart = skipspace(text, first + firstlength, second);
+
+    /* 400px <= width, or 400px <= width <= 700px, where the first operator reads the other way round */
+    if (second - namestart >= 5 && buffer_match(text + namestart, "width", 5))
+    {
+
+        mirrored[0] = (text[first] == '<') ? '>' : (text[first] == '>') ? '<' : '=';
+        mirrored[1] = '=';
+
+        if (!boundwidth(bounds, mirrored, firstlength, mediamilli(text, start, first)))
+            return 0;
+
+        if (second < end)
+            return boundwidth(bounds, text + second, operatorlength(text, second, end), mediamilli(text, second + operatorlength(text, second, end), end));
+
+        return 1;
+
+    }
+
+    /* a range on anything else, like height, is not known here and stays out of the way as before */
+    return 1;
+
+}
+
+static unsigned int matchfeature(char *name, char *text, unsigned int start, unsigned int end)
+{
+
+    unsigned int length = end - start;
+    char *value = text + start;
+
+    /* the browser is a desktop window with a mouse, no forced colors and no wish for less motion or more contrast */
+    if (cstring_match(name, "hover") || cstring_match(name, "any-hover"))
+        return !length || matchword(value, length, "hover");
+
+    if (cstring_match(name, "pointer") || cstring_match(name, "any-pointer"))
+        return !length || matchword(value, length, "fine");
+
+    if (cstring_match(name, "forced-colors"))
+        return length && matchword(value, length, "none");
+
+    if (cstring_match(name, "prefers-reduced-motion") || cstring_match(name, "prefers-contrast") || cstring_match(name, "prefers-reduced-transparency"))
+        return length && matchword(value, length, "no-preference");
+
+    if (cstring_match(name, "orientation"))
+        return !length || matchword(value, length, "landscape");
+
+    if (cstring_match(name, "display-mode"))
+        return !length || matchword(value, length, "browser");
+
+    if (cstring_match(name, "-webkit-min-device-pixel-ratio") || cstring_match(name, "min-resolution"))
+        return 0;
+
+    return 1;
 
 }
 
@@ -8121,9 +8333,11 @@ static unsigned int evaluatequery(struct parser *parser, char *text, unsigned in
 {
 
     unsigned int offset = skipspace(text, start, end);
-    int minwidth = 0;
-    int maxwidth = NOLIMIT;
     unsigned int scheme = parser->scheme;
+    struct mediabounds bounds;
+
+    bounds.minwidth = 0;
+    bounds.maxwidth = NOLIMIT;
 
     while (offset < end)
     {
@@ -8142,11 +8356,26 @@ static unsigned int evaluatequery(struct parser *parser, char *text, unsigned in
             char name[32];
             unsigned int i;
 
+            if (colon == close && findoperator(text, offset + 1, close) < close)
+            {
+
+                if (!evaluaterange(&bounds, text, offset + 1, close))
+                    return 0;
+
+                offset = skipspace(text, close + 1, end);
+
+                continue;
+
+            }
+
             while (nameend < colon && !isspace(text[nameend]) && nameend - namestart < 31)
                 nameend++;
 
             while (valueend > valuestart && isspace(text[valueend - 1]))
                 valueend--;
+
+            if (colon == close)
+                valuestart = valueend = close;
 
             for (i = namestart; i < nameend; i++)
                 name[i - namestart] = lower(text[i]);
@@ -8154,9 +8383,21 @@ static unsigned int evaluatequery(struct parser *parser, char *text, unsigned in
             name[nameend - namestart] = '\0';
 
             if (cstring_match(name, "min-width"))
-                minwidth = medialength(text + valuestart, valueend - valuestart);
+            {
+
+                if (!boundwidth(&bounds, ">=", 2, mediamilli(text, valuestart, valueend)))
+                    return 0;
+
+            }
+
             else if (cstring_match(name, "max-width"))
-                maxwidth = medialength(text + valuestart, valueend - valuestart);
+            {
+
+                if (!boundwidth(&bounds, "<=", 2, mediamilli(text, valuestart, valueend)))
+                    return 0;
+
+            }
+
             else if (cstring_match(name, "prefers-color-scheme") && valueend > valuestart)
             {
 
@@ -8168,11 +8409,13 @@ static unsigned int evaluatequery(struct parser *parser, char *text, unsigned in
                 scheme = wanted;
 
             }
-            else if (cstring_match(name, "-webkit-min-device-pixel-ratio") || cstring_match(name, "min-resolution"))
+
+            else if (!matchfeature(name, text, valuestart, valueend))
+            {
+
                 return 0;
 
-            if (minwidth < 0 || maxwidth < 0)
-                return 0;
+            }
 
             offset = skipspace(text, close + 1, end);
 
@@ -8193,8 +8436,8 @@ static unsigned int evaluatequery(struct parser *parser, char *text, unsigned in
     }
 
     parser->scheme = scheme;
-    parser->minwidth = (minwidth > parser->minwidth) ? minwidth : parser->minwidth;
-    parser->maxwidth = (maxwidth < parser->maxwidth) ? maxwidth : parser->maxwidth;
+    parser->minwidth = (bounds.minwidth > parser->minwidth) ? bounds.minwidth : parser->minwidth;
+    parser->maxwidth = (bounds.maxwidth < parser->maxwidth) ? bounds.maxwidth : parser->maxwidth;
 
     return 1;
 
@@ -8276,6 +8519,126 @@ static void parsekeyframes(struct css_sheet *sheet, char *text, unsigned int nam
 
 }
 
+static unsigned int orderlayers(struct css_sheet *sheet, unsigned int parent, unsigned int next)
+{
+
+    unsigned int i;
+
+    /* layers come in the order they were first named, and a layer's own rules come after the layers inside it */
+    for (i = 0; i < sheet->layercount; i++)
+    {
+
+        if (sheet->layerparent[i] != parent)
+            continue;
+
+        next = orderlayers(sheet, i, next);
+        sheet->layerorder[i] = next++;
+
+    }
+
+    return next;
+
+}
+
+static unsigned int findlayer(struct css_sheet *sheet, char *name, unsigned int length)
+{
+
+    unsigned int parent = CSS_LAYERS;
+    unsigned int dot = length;
+    unsigned int i;
+
+    for (i = 0; i < sheet->layercount; i++)
+    {
+
+        if (matchword(name, length, poolstring(sheet, sheet->layers[i])))
+            return i;
+
+    }
+
+    /* past the last slot the layers share it, which keeps them under the rules in no layer */
+    if (sheet->layercount >= CSS_LAYERS)
+        return CSS_LAYERS - 1;
+
+    while (dot && name[dot - 1] != '.')
+        dot--;
+
+    /* a.b is the layer b inside a, so a is named first */
+    if (dot > 1)
+        parent = findlayer(sheet, name, dot - 1);
+
+    if (sheet->layercount >= CSS_LAYERS)
+        return CSS_LAYERS - 1;
+
+    sheet->layers[sheet->layercount] = pooladd(sheet, name, length, POOL_EXACT);
+    sheet->layerparent[sheet->layercount] = parent;
+    sheet->layercount++;
+
+    orderlayers(sheet, CSS_LAYERS, 0);
+
+    return sheet->layercount - 1;
+
+}
+
+static unsigned int layerof(struct parser *parser, char *text, unsigned int start, unsigned int end)
+{
+
+    char name[LAYERNAME];
+    unsigned int count = 0;
+
+    start = skipspace(text, start, end);
+
+    while (end > start && isspace(text[end - 1]))
+        end--;
+
+    /* a layer inside another is named after both, and one without a name is a layer of its own */
+    if (parser->layername)
+        count = cstring_write(name, LAYERNAME - 1, poolstring(parser->sheet, parser->layername), 0);
+
+    if (count)
+        count += cstring_write(name, LAYERNAME - 1, ".", count);
+
+    if (start == end)
+        count += cstring_write_fmt(name, LAYERNAME - 1, count, "@%u", &parser->sheet->layercount);
+    else
+        count += buffer_write(name, LAYERNAME - 1, text + start, end - start, count);
+
+    return findlayer(parser->sheet, name, count);
+
+}
+
+static void parselayers(struct parser *parser, char *text, unsigned int start, unsigned int end)
+{
+
+    /* @layer a, b; only puts the layers in order */
+    while (start < end)
+    {
+
+        unsigned int stop = findstop(text, start, end, ",");
+
+        layerof(parser, text, start, stop);
+
+        start = stop + 1;
+
+    }
+
+}
+
+static void parseinlayer(struct parser *parser, char *text, unsigned int nameend, unsigned int stop, unsigned int start, unsigned int close)
+{
+
+    unsigned int layer = parser->layer;
+    unsigned int layername = parser->layername;
+
+    parser->layer = layerof(parser, text, nameend, stop);
+    parser->layername = parser->sheet->layers[(parser->layer < parser->sheet->layercount) ? parser->layer : parser->sheet->layercount - 1];
+
+    parseblock(parser, start, close);
+
+    parser->layer = layer;
+    parser->layername = layername;
+
+}
+
 static void parseatrule(struct parser *parser, unsigned int end)
 {
 
@@ -8287,6 +8650,9 @@ static void parseatrule(struct parser *parser, unsigned int end)
 
     if (stop >= end || text[stop] == ';')
     {
+
+        if (stop < end && matchword(text + namestart, nameend - namestart, "layer"))
+            parselayers(parser, text, nameend, stop);
 
         parser->offset = stop + 1;
 
@@ -8326,7 +8692,7 @@ static void parseatrule(struct parser *parser, unsigned int end)
     else if (matchword(text + namestart, nameend - namestart, "layer"))
     {
 
-        parseblock(parser, stop + 1, close);
+        parseinlayer(parser, text, nameend, stop, stop + 1, close);
 
     }
 
@@ -8499,6 +8865,8 @@ void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int co
     parser.scheme = CSS_SCHEME_ANY;
     parser.minwidth = 0;
     parser.maxwidth = NOLIMIT;
+    parser.layer = CSS_LAYERS;
+    parser.layername = 0;
 
     /* a media attribute is a media query list, as after @media */
     if (!media || evaluatemedia(&parser, media, 0, cstring_length(media)))
@@ -8514,6 +8882,7 @@ void css_reset(struct css_sheet *sheet)
     sheet->declarationcount = 0;
     sheet->rulecount = 0;
     sheet->keyframecount = 0;
+    sheet->layercount = 0;
     sheet->basecount = 0;
     sheet->currentbase = 0;
     sheet->poolcount = 1;
@@ -8553,6 +8922,15 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
     {
 
         unsigned int parent = parentelement(document, node);
+
+        /* text in a flex container is an anonymous item that takes what its parent passes down */
+        if (document->nodes[node].type == HTML_NODE_TEXT)
+        {
+
+            inherit(&styles[node], (parent) ? &styles[parent] : &root);
+            finish(&styles[node]);
+
+        }
 
         if (document->nodes[node].type != HTML_NODE_ELEMENT)
             continue;

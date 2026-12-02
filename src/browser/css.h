@@ -4,6 +4,7 @@
 #define CSS_RULES                       32768
 #define CSS_POOLSIZE                    0x200000
 #define CSS_CUSTOMS                     16384
+#define CSS_LAYERS                      128
 #define CSS_GRADIENTS                   64
 #define CSS_GRIDS                       128
 #define CSS_KEYFRAMES                   512
@@ -156,6 +157,8 @@ struct css_style
     unsigned char column;
     unsigned char transform;
     unsigned char flexbox;
+    unsigned char gridbox;
+    unsigned char contents;
     unsigned char wrap;
     unsigned char justify;
     unsigned char alignitems;
@@ -353,6 +356,7 @@ struct css_rule
     unsigned int declaration;
     unsigned int declarations;
     unsigned int origin;
+    unsigned int layer;
     unsigned int scheme;
     int minwidth;
     int maxwidth;
@@ -380,6 +384,10 @@ struct css_sheet
     unsigned int gradientcount;
     struct css_keyframes keyframes[CSS_KEYFRAMES];
     unsigned int keyframecount;
+    unsigned int layers[CSS_LAYERS];
+    unsigned int layerparent[CSS_LAYERS];
+    unsigned int layerorder[CSS_LAYERS];
+    unsigned int layercount;
     char urltext[CSS_URLTEXT];
     unsigned int urltextcount;
     unsigned int bases[CSS_BASES];

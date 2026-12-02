@@ -614,8 +614,8 @@ static struct css_style *getitemstyle(struct layout *layout, struct flow *flow, 
     if (item->atomic)
         return getstyle(layout, item->node);
 
-    /* text takes the alignment of the inline element around it, not of the block it flows in */
-    return (parent == flow->node) ? 0 : getstyle(layout, parent);
+    /* text takes the alignment of the inline element around it, not of the block it flows in or of the flex container it is an item of */
+    return (parent == flow->node || item->node == flow->node) ? 0 : getstyle(layout, parent);
 
 }
 
@@ -1409,7 +1409,9 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     if (style->maxwidth.unit == CSS_UNIT_PX || style->maxwidth.unit == CSS_UNIT_PERCENT)
         width = min(width, resolve(&style->maxwidth, availw) - ((style->borderbox) ? bl + br : 0));
 
-    width = min(width, max(availw - bl - br - resolve(&style->margin[CSS_LEFT], availw) - resolve(&style->margin[CSS_RIGHT], availw), 0));
+    /* a picture is kept inside its line, but when the content is only being measured its own width is what it needs */
+    if (!layout->measuring)
+        width = min(width, max(availw - bl - br - resolve(&style->margin[CSS_LEFT], availw) - resolve(&style->margin[CSS_RIGHT], availw), 0));
 
     if (layout->forcenode == node)
     {
@@ -1537,10 +1539,11 @@ static int measure(struct layout *layout, unsigned int node, int availw)
 
     layoutblock(layout, node, 0, 0, availw);
 
-    needed = layout->extent - ml - resolve(&style->margin[CSS_RIGHT], availw);
+    /* an empty box had no right margin added to its extent, so none is taken off */
+    needed = (layout->extent > 0) ? layout->extent - ml - resolve(&style->margin[CSS_RIGHT], availw) : 0;
 
     /* a percentage of a width still being found is no width, so the content decides the narrowest box */
-    if (style->width.unit == CSS_UNIT_PX || (style->width.unit == CSS_UNIT_PERCENT && !layout->minimum) || isreplaced(layout, node))
+    if (style->width.unit == CSS_UNIT_PX || (style->width.unit == CSS_UNIT_PERCENT && layout->measuring == 1 && !layout->minimum) || isreplaced(layout, node))
         needed = layout->boxes[node].w;
 
     /* content that cannot wrap any narrower makes the box wider than the room it was given, as in css */
@@ -1804,7 +1807,7 @@ static unsigned int iswebkitcentered(struct layout *layout, unsigned int node)
     struct css_style *container = (parent) ? getstyle(layout, parent) : 0;
 
     /* center and align=center put narrower blocks in the middle, with their margins around them */
-    return container && container->align == CSS_ALIGN_WEBKITCENTER && !container->flexbox && container->display != CSS_DISPLAY_GRID && !style->floating && isvisible(style);
+    return container && container->align == CSS_ALIGN_WEBKITCENTER && !container->flexbox && !container->gridbox && !style->floating && isvisible(style);
 
 }
 
@@ -1933,7 +1936,8 @@ static void layoutnode(struct layout *layout, struct flow *flow, unsigned int no
     if (element->type == HTML_NODE_TEXT)
     {
 
-        if (flow->type == FLOW_NORMAL || !isblank(layout, node))
+        /* text of size 0 takes no room and shows nothing, which pages use to hide it */
+        if ((flow->type == FLOW_NORMAL || !isblank(layout, node)) && getstyle(layout, element->parent)->fontsize)
             addtext(layout, flow, node);
 
         return;
@@ -2669,6 +2673,9 @@ static unsigned int isflexitem(struct layout *layout, unsigned int node)
 
     struct html_node *element = getnode(layout, node);
 
+    if (element->type == HTML_NODE_TEXT)
+        return !isblank(layout, node);
+
     return element->type == HTML_NODE_ELEMENT && element->tag != HTML_TAG_BR && isvisible(getstyle(layout, node));
 
 }
@@ -2706,6 +2713,44 @@ static unsigned int follows(struct layout *layout, unsigned int a, unsigned int 
 
 }
 
+static unsigned int iscontents(struct layout *layout, unsigned int node)
+{
+
+    return getnode(layout, node)->type == HTML_NODE_ELEMENT && getstyle(layout, node)->contents;
+
+}
+
+static unsigned int flatafter(struct layout *layout, unsigned int node, unsigned int current)
+{
+
+    /* what follows a node, stepping back out of the boxes that are only their contents */
+    while (current && current != node)
+    {
+
+        if (getnode(layout, current)->next)
+            return getnode(layout, current)->next;
+
+        current = getnode(layout, current)->parent;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int flatnext(struct layout *layout, unsigned int node, unsigned int prev)
+{
+
+    unsigned int child = (prev) ? flatafter(layout, node, prev) : getnode(layout, node)->first;
+
+    /* a box that is only its contents has no box of its own, so its children stand in its place */
+    while (child && iscontents(layout, child))
+        child = (getnode(layout, child)->first) ? getnode(layout, child)->first : flatafter(layout, node, child);
+
+    return child;
+
+}
+
 static unsigned int nextitem(struct layout *layout, unsigned int node, unsigned int prev, unsigned int ordered)
 {
 
@@ -2716,17 +2761,17 @@ static unsigned int nextitem(struct layout *layout, unsigned int node, unsigned 
     if (!ordered)
     {
 
-        child = (prev) ? getnode(layout, prev)->next : getnode(layout, node)->first;
+        child = flatnext(layout, node, prev);
 
         while (child && !isflexitem(layout, child))
-            child = getnode(layout, child)->next;
+            child = flatnext(layout, node, child);
 
         return child;
 
     }
 
     /* items go by order and then by source, backwards for a reversed direction */
-    for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
+    for (child = flatnext(layout, node, 0); child; child = flatnext(layout, node, child))
     {
 
         if (!isflexitem(layout, child) || (prev && !follows(layout, child, prev, reverse)))
@@ -2903,12 +2948,22 @@ static int flexminimum(struct layout *layout, unsigned int node, int availw)
 
 }
 
+static unsigned int isfield(struct layout *layout, unsigned int node)
+{
+
+    unsigned int tag = getnode(layout, node)->tag;
+
+    return (tag == HTML_TAG_INPUT && !ischeckable(layout, node)) || tag == HTML_TAG_SELECT || tag == HTML_TAG_TEXTAREA;
+
+}
+
 static unsigned int isstretched(struct layout *layout, struct css_style *container, struct layout_flexitem *item)
 {
 
     struct css_style *style = getstyle(layout, item->node);
 
-    return getalign(container, style) == CSS_FLEX_STRETCH && style->height.unit == CSS_UNIT_AUTO && !isreplaced(layout, item->node);
+    /* a form field is not a picture, it stretches like any box and centers its text in the new height */
+    return getalign(container, style) == CSS_FLEX_STRETCH && style->height.unit == CSS_UNIT_AUTO && (!isreplaced(layout, item->node) || isfield(layout, item->node));
 
 }
 
@@ -2935,7 +2990,7 @@ static unsigned int usesheight(struct layout *layout, unsigned int node)
     struct css_style *style = getstyle(layout, node);
 
     /* a column flexbox shares out the height it is given, so it has to know it */
-    return haspercentchild(layout, node) || (style->flexbox && style->column);
+    return haspercentchild(layout, node) || (style->flexbox && style->column) || isfield(layout, node);
 
 }
 
@@ -3407,7 +3462,7 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
 
                 smallest = max(smallest, measuremin(layout, item->node) + item->ml + item->mr);
 
-                if (track.maxkind == CSS_TRACK_AUTO || track.maxkind == CSS_TRACK_MAXCONTENT)
+                if (track.maxkind == CSS_TRACK_AUTO || track.maxkind == CSS_TRACK_MAXCONTENT || (track.maxkind == CSS_TRACK_FR && layout->measuring))
                     largest = max(largest, measure(layout, item->node, max(avail, 0)) + item->ml + item->mr);
 
             }
@@ -3415,6 +3470,10 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
         }
 
         state->base[c] = (track.minkind == CSS_TRACK_PX || track.minkind == CSS_TRACK_PERCENT) ? fixedsize(track.minkind, track.minvalue, width) : (track.minkind == CSS_TRACK_MAXCONTENT) ? largest : smallest;
+        /* a grid being measured wants each fr track as wide as its content, the space to share comes later */
+        if (track.maxkind == CSS_TRACK_FR && layout->measuring)
+            state->base[c] = max(state->base[c], (layout->minimum) ? smallest : largest);
+
         state->fraction[c] = (track.maxkind == CSS_TRACK_FR) ? track.maxvalue : 0;
         state->limit[c] = (track.maxkind == CSS_TRACK_PX || track.maxkind == CSS_TRACK_PERCENT) ? fixedsize(track.maxkind, track.maxvalue, width) : (track.maxkind == CSS_TRACK_MINCONTENT) ? smallest : (track.maxkind == CSS_TRACK_FR) ? state->base[c] : max(largest, smallest);
         state->limit[c] = max(state->limit[c], state->base[c]);
@@ -3435,6 +3494,10 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
         used += grow;
 
     }
+
+    /* while measuring, the tracks are as wide as their content and nothing is spread over the rest */
+    if (layout->measuring)
+        return;
 
     if (fractions && avail > used)
     {
@@ -3584,8 +3647,8 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     for (i = 0; i < count; i++)
         state->offsets[i + 1] = state->offsets[i] + state->sizes[i] + columngap;
 
-    /* columns narrower than the grid are moved as a group by justify-content */
-    spread = spreadcontent(style->justify, width - (state->offsets[count] - columngap), count);
+    /* columns narrower than the grid are moved as a group by justify-content, but not while only measuring, as for flex */
+    spread = spreadcontent((layout->measuring) ? CSS_FLEX_START : style->justify, width - (state->offsets[count] - columngap), count);
 
     for (i = 0; i <= count; i++)
         state->offsets[i] += spread.lead + (int)i * spread.between;
@@ -4014,7 +4077,7 @@ static unsigned int needsregrow(struct layout *layout, unsigned int base)
 
         struct css_style *style = getstyle(layout, layout->flexitems[i].node);
 
-        if (style->grow && (style->display == CSS_DISPLAY_FLEX || style->display == CSS_DISPLAY_GRID || haspercentchild(layout, layout->flexitems[i].node)))
+        if (style->grow && (style->display == CSS_DISPLAY_FLEX || style->gridbox || haspercentchild(layout, layout->flexitems[i].node)))
             return 1;
 
     }
@@ -4320,10 +4383,10 @@ static unsigned int isroot(struct layout *layout, unsigned int node)
     unsigned int parent = getnode(layout, node)->parent;
     struct css_style *container = (parent) ? getstyle(layout, parent) : 0;
 
-    if (style->floating || style->overflow || isabsolute(style) || style->flexbox || style->display == CSS_DISPLAY_INLINEBLOCK || style->display == CSS_DISPLAY_TABLE || style->display == CSS_DISPLAY_ROW || style->display == CSS_DISPLAY_CELL || style->display == CSS_DISPLAY_GRID || style->display == CSS_DISPLAY_FLEX)
+    if (style->floating || style->overflow || isabsolute(style) || style->flexbox || style->display == CSS_DISPLAY_INLINEBLOCK || style->display == CSS_DISPLAY_TABLE || style->display == CSS_DISPLAY_ROW || style->display == CSS_DISPLAY_CELL || style->gridbox || style->display == CSS_DISPLAY_FLEX)
         return 1;
 
-    return !container || container->flexbox || container->display == CSS_DISPLAY_FLEX || container->display == CSS_DISPLAY_GRID;
+    return !container || container->flexbox || container->display == CSS_DISPLAY_FLEX || container->gridbox;
 
 }
 
@@ -5019,7 +5082,7 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     }
 
-    else if (style->display == CSS_DISPLAY_GRID)
+    else if (style->gridbox)
     {
 
         queuechildren(layout, node, flow.left, flow.y);
@@ -5027,7 +5090,7 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     }
 
-    else if (style->flexbox && !hastext(layout, node))
+    else if (style->flexbox)
     {
 
         queuechildren(layout, node, flow.left, flow.y);
@@ -5036,6 +5099,14 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
             layoutflexcolumn(layout, &flow, node);
         else
             layoutflexrow(layout, &flow, node);
+
+    }
+
+    else if (getnode(layout, node)->type == HTML_NODE_TEXT)
+    {
+
+        layoutnode(layout, &flow, node);
+        flushline(layout, &flow, 0);
 
     }
 
@@ -5059,7 +5130,8 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     /* a last child's bottom margin passes through a parent without border, padding or height */
     trailing = (isopen(layout, node, CSS_BOTTOM) && !box->definite && !(style->minheight.unit == CSS_UNIT_PX && style->minheight.value > 0)) ? flow.pending : 0;
-    contentheight = flow.y + max(flow.pending - trailing, 0) - (top + bt + pt);
+    /* one that stays inside ends the content at its edge, so a negative one pulls the bottom up, never above the top */
+    contentheight = max(flow.y + flow.pending - trailing - (top + bt + pt), 0);
 
     /* only a formatting context root holds its floats, elsewhere they reach into what follows until cleared */
     if (isroot(layout, node))
