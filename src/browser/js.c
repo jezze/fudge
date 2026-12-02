@@ -420,6 +420,7 @@
 #define NATIVE_IDLELEFT                 380
 #define NATIVE_WRITE                    381
 #define NATIVE_WRITELN                  382
+#define NATIVE_XHRHEADER                383
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -9405,21 +9406,49 @@ static struct js_value bodystring(struct js_engine *js, struct js_response *resp
 
 }
 
-static struct js_response loadurl(struct js_engine *js, struct js_value *method, struct js_value *url)
+static struct js_response loadurl(struct js_engine *js, struct js_value *method, struct js_value *url, struct js_value *body, struct js_value *type)
 {
 
-    struct js_response response;
     char *verb = (method->type == JS_STRING) ? getstring(js, method->number) : "GET";
+    unsigned int length = cstring_length(verb);
+    unsigned int text = (body->type > JS_NULL) ? tostring(js, body) : 0;
+    struct js_request request;
+    struct js_response response;
 
     response.data = 0;
     response.count = 0;
     response.status = 0;
 
-    /* only reading is supported, so a post or the like is a request that failed */
-    if (!js->load || !(cstring_match(verb, "GET") || cstring_match(verb, "get")))
+    /* reading and posting are supported, other methods are requests that failed */
+    if (!js->load || !((length == 3 && findword(verb, length, "get")) || (length == 4 && findword(verb, length, "post"))))
         return response;
 
-    return js->load(getstring(js, tostring(js, url)));
+    request.url = getstring(js, tostring(js, url));
+    request.method = (length == 3) ? "GET" : "POST";
+    request.body = (text) ? getstring(js, text) : "";
+    request.count = (text) ? cstring_length(request.body) : 0;
+
+    /* without a type of its own a body of form fields is a form, and any other is text */
+    if (type->type == JS_STRING)
+        request.type = getstring(js, type->number);
+    else
+        request.type = (body->type == JS_OBJECT) ? "application/x-www-form-urlencoded;charset=UTF-8" : "text/plain;charset=UTF-8";
+
+    return js->load(&request);
+
+}
+
+static struct js_value contenttype(struct js_engine *js, struct js_value *headers)
+{
+
+    struct js_value type;
+
+    if (headers->type != JS_OBJECT)
+        return undefined();
+
+    type = getproperty(js, headers, internstring(js, "Content-Type"));
+
+    return (type.type == JS_STRING) ? type : getproperty(js, headers, internstring(js, "content-type"));
 
 }
 
@@ -11708,7 +11737,10 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             /* the request is made here and now, and only the promise settles later */
             struct js_value url = (first->type == JS_OBJECT) ? getproperty(js, first, internstring(js, "url")) : value(JS_STRING, tostring(js, first));
             struct js_value method = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "method")) : undefined();
-            struct js_response loaded = loadurl(js, &method, &url);
+            struct js_value body = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "body")) : undefined();
+            struct js_value headers = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "headers")) : undefined();
+            struct js_value type = contenttype(js, &headers);
+            struct js_response loaded = loadurl(js, &method, &url, &body, &type);
             struct js_value response;
 
             if (!loaded.status)
@@ -13428,15 +13460,10 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value query;
             struct js_value href;
 
-            /* only reading is supported, so a form that posts is not sent */
-            if (!params.number || (method && !findword(method, cstring_length(method), "get")))
-            {
+            unsigned int posting = method && cstring_length(method) == 4 && findword(method, 4, "post");
 
-                js->errors++;
-
+            if (!params.number)
                 return undefined();
-
-            }
 
             entries = paramsof(js, &params);
 
@@ -13444,7 +13471,17 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             query = callargument(js, &serialize, &params, 0);
             action = (action) ? action : "";
-            href = value(JS_STRING, concat(js, internstring(js, action), concat(js, internstring(js, (buffer_findbyte(action, cstring_length(action), '?') < cstring_length(action)) ? "&" : "?"), tostring(js, &query))));
+
+            /* a post sends the fields as its body, a get puts them in the address */
+            if (posting && action[0])
+                href = value(JS_STRING, internstring(js, action));
+            else if (posting && location && location->value.type == JS_OBJECT)
+                href = getproperty(js, &location->value, internstring(js, "href"));
+            else
+                href = value(JS_STRING, concat(js, internstring(js, action), concat(js, internstring(js, (buffer_findbyte(action, cstring_length(action), '?') < cstring_length(action)) ? "&" : "?"), tostring(js, &query))));
+
+            js->posturl = (posting) ? (unsigned int)href.number : 0;
+            js->postbody = (posting) ? tostring(js, &query) : 0;
 
             /* the browser opens it once the scripts are done, like location.href */
             if (location && location->value.type == JS_OBJECT)
@@ -13639,7 +13676,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             addnative(js, self->number, "open", NATIVE_XHROPEN);
             addnative(js, self->number, "send", NATIVE_XHRSEND);
             addnative(js, self->number, "abort", NATIVE_NOOP);
-            addnative(js, self->number, "setRequestHeader", NATIVE_NOOP);
+            addnative(js, self->number, "setRequestHeader", NATIVE_XHRHEADER);
             addnative(js, self->number, "getResponseHeader", NATIVE_HEADERSGET);
             addnative(js, self->number, "getAllResponseHeaders", NATIVE_NOOP);
             addnative(js, self->number, "addEventListener", NATIVE_XHRLISTEN);
@@ -13673,7 +13710,8 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value method = getproperty(js, self, internstring(js, "@@method"));
             struct js_value url = getproperty(js, self, internstring(js, "@@url"));
             struct js_value async = getproperty(js, self, internstring(js, "@@async"));
-            struct js_response loaded = loadurl(js, &method, &url);
+            struct js_value type = getproperty(js, self, internstring(js, "@@type"));
+            struct js_response loaded = loadurl(js, &method, &url, first, &type);
             struct js_value status = value(JS_NUMBER, loaded.status);
             struct js_value body = bodystring(js, &loaded);
             struct js_value finish;
@@ -13717,6 +13755,25 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             if (xhr.type == JS_OBJECT)
                 finishxhr(js, &xhr);
+
+        }
+
+        return undefined();
+
+    case NATIVE_XHRHEADER:
+        {
+
+            char *name = getstring(js, tostring(js, first));
+
+            /* only the type matters, it goes with a body */
+            if (self->type == JS_OBJECT && cstring_length(name) == 12 && findword(name, 12, "content-type"))
+            {
+
+                struct js_value type = value(JS_STRING, tostring(js, second));
+
+                putproperty(js, self->number, internstring(js, "@@type"), &type);
+
+            }
 
         }
 
@@ -16079,6 +16136,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->changed = 0;
     js->script = 0;
     js->cookielines = 0;
+    js->posturl = 0;
+    js->postbody = 0;
     js->parsed = document->nodecount;
     js->writtencount = 0;
     js->writer = 0;
@@ -16440,7 +16499,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
 }
 
-void js_setloader(struct js_engine *js, struct js_response (*load)(char *url))
+void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_request *request))
 {
 
     js->load = load;
@@ -16808,25 +16867,54 @@ void js_setlocation(struct js_engine *js, char *url)
 
 }
 
-char *js_navigation(struct js_engine *js)
+struct js_request js_navigation(struct js_engine *js)
 {
 
     struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
+    struct js_request request;
     struct js_value href;
 
+    request.url = 0;
+    request.method = "GET";
+    request.body = "";
+    request.count = 0;
+    request.type = "";
+
     if (!location)
-        return 0;
+        return request;
 
     /* location = "..." puts a string where the object was */
     if (location->value.type == JS_STRING)
-        return getstring(js, location->value.number);
+    {
+
+        request.url = getstring(js, location->value.number);
+
+        return request;
+
+    }
 
     if (location->value.type != JS_OBJECT)
-        return 0;
+        return request;
 
     href = getproperty(js, &location->value, internstring(js, "href"));
 
-    return (href.type == JS_STRING && (href.number != js->locationhref || js->reload)) ? getstring(js, href.number) : 0;
+    if (!(href.type == JS_STRING && (href.number != js->locationhref || js->reload || (js->posturl && (unsigned int)href.number == js->posturl))))
+        return request;
+
+    request.url = getstring(js, href.number);
+
+    /* a form that posted opens with its fields as the body, unless a script went somewhere else after */
+    if (js->posturl && (unsigned int)href.number == js->posturl)
+    {
+
+        request.method = "POST";
+        request.body = getstring(js, js->postbody);
+        request.count = cstring_length(request.body);
+        request.type = "application/x-www-form-urlencoded";
+
+    }
+
+    return request;
 
 }
 

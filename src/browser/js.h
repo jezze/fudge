@@ -107,6 +107,17 @@ struct js_listener
 
 };
 
+struct js_request
+{
+
+    char *url;
+    char *method;
+    char *body;
+    unsigned int count;
+    char *type;
+
+};
+
 struct js_response
 {
 
@@ -261,13 +272,15 @@ struct js_engine
     unsigned int realcount;
     double ticks;
     struct js_rect (*measure)(unsigned int node);
-    struct js_response (*load)(char *url);
+    struct js_response (*load)(struct js_request *request);
     unsigned int constructing;
     unsigned int throwing;
     struct js_value thrown;
     unsigned int changed;
     unsigned int script;
     unsigned int cookielines;
+    unsigned int posturl;
+    unsigned int postbody;
     unsigned int parsed;
     unsigned int viewwidth;
     unsigned int viewheight;
@@ -281,12 +294,12 @@ struct js_engine
 
 void js_reset(struct js_engine *js, struct html_document *document, unsigned int dark, unsigned int unixtime);
 void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node));
-void js_setloader(struct js_engine *js, struct js_response (*load)(char *url));
+void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_request *request));
 void js_run(struct js_engine *js, char *source, unsigned int count);
 void js_dispatch(struct js_engine *js, unsigned int node, char *type);
 unsigned int js_click(struct js_engine *js, unsigned int node);
 void js_runtimers(struct js_engine *js);
 void js_setlocation(struct js_engine *js, char *url);
-char *js_navigation(struct js_engine *js);
+struct js_request js_navigation(struct js_engine *js);
 void js_setcookie(struct js_engine *js, char *cookie);
 char *js_getcookie(struct js_engine *js);

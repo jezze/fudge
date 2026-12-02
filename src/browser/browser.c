@@ -15,6 +15,7 @@
 #define URLSIZE                         512
 #define SOURCESIZE                      0x100000
 #define SETTLEROUNDS                    8
+#define TYPESIZE                        128
 #define HISTORY                         32
 #define IMAGES                          2
 #define NAMES                           16
@@ -93,6 +94,16 @@ struct loading
 
 };
 
+struct request
+{
+
+    char *method;
+    char *body;
+    unsigned int count;
+    char *type;
+
+};
+
 struct page
 {
 
@@ -118,6 +129,11 @@ static struct cookie cookies[COOKIES];
 static unsigned int nextcookie;
 static char cookieline[COOKIESIZE];
 static char scripted[URLSIZE];
+static struct request get = {"GET", 0, 0, ""};
+static struct request post = {"POST", 0, 0, ""};
+static char postbody[MESSAGE_SIZE];
+static char posttype[TYPESIZE];
+static unsigned int posting;
 static unsigned int heapbase;
 static unsigned int picturecount;
 static unsigned int heapused;
@@ -770,7 +786,7 @@ static struct page loadfile(char *url)
 
 }
 
-static struct page loadhttp(char *url)
+static struct page loadhttp(char *url, struct request *request)
 {
 
     char location[URLSIZE];
@@ -790,7 +806,11 @@ static struct page loadhttp(char *url)
 
         writecookies(cookieline, COOKIESIZE, url);
 
-        count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\"", url, cookieline);
+        /* a body is piped to webc, so it is never part of the command */
+        if (cstring_match(request->method, "GET"))
+            count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\"", url, cookieline);
+        else
+            count = system_feed(request->body, request->count, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -method %s -type \"%s\"", url, cookieline, request->method, request->type);
         end = findheaderend(source, count);
         status = (end > 12 && matchprefix(source, count, "http/")) ? cstring_read_value(source + 9, 3, 10) : 0;
 
@@ -855,6 +875,10 @@ static struct page loadhttp(char *url)
 
             copystring(location, URLSIZE, next, cstring_length(next));
 
+            /* after a post, only 307 and 308 ask for the same request again, the others are followed with a get */
+            if (status != 307 && status != 308)
+                request = &get;
+
             url = location;
 
             continue;
@@ -887,7 +911,7 @@ static struct page loadhttp(char *url)
 
 }
 
-static struct page load(char *url)
+static struct page fetchpage(char *url, struct request *request)
 {
 
     unsigned int scheme = findscheme(url);
@@ -911,7 +935,7 @@ static struct page load(char *url)
     {
 
         if ((scheme == 4 && matchprefix(url, scheme, "http")) || (scheme == 5 && matchprefix(url, scheme, "https")))
-            return loadhttp(url);
+            return loadhttp(url, request);
 
         seterror("Only http:// and https:// addresses and files are supported.");
 
@@ -920,6 +944,13 @@ static struct page load(char *url)
     }
 
     return loadfile(url);
+
+}
+
+static struct page load(char *url)
+{
+
+    return fetchpage(url, &get);
 
 }
 
@@ -1865,10 +1896,19 @@ static struct js_rect measurenode(unsigned int node)
 
 }
 
-static struct js_response fetchurl(char *href)
+static unsigned int issaferequest(struct js_request *request)
+{
+
+    /* the type goes to webc through sh like the address, and a body must fit in one request */
+    return buffer_findbyte(request->type, cstring_length(request->type), '"') == cstring_length(request->type) && cstring_length(request->type) < TYPESIZE && request->count < MESSAGE_SIZE;
+
+}
+
+static struct js_response fetchurl(struct js_request *request)
 {
 
     struct js_response response;
+    struct request how;
     char url[URLSIZE];
     char saved[ERRORSIZE];
 
@@ -1876,13 +1916,18 @@ static struct js_response fetchurl(char *href)
     response.count = 0;
     response.status = 0;
 
-    if (!resolve(url, URLSIZE, base, href) || !issafe(url))
+    if (!resolve(url, URLSIZE, base, request->url) || !issafe(url) || !issaferequest(request))
         return response;
+
+    how.method = request->method;
+    how.body = request->body;
+    how.count = request->count;
+    how.type = request->type;
 
     /* a request from a script must not change what the page shows as its own error */
     buffer_copy(saved, error, ERRORSIZE);
 
-    response.count = load(url).count;
+    response.count = fetchpage(url, &how).count;
     response.status = (error[0]) ? 0 : 200;
 
     buffer_copy(error, saved, ERRORSIZE);
@@ -2115,7 +2160,7 @@ static void takescripted(void)
 {
 
     char *cookie = js_getcookie(js);
-    char *target = js_navigation(js);
+    struct js_request navigation = js_navigation(js);
 
     /* every cookie a script wrote is one line */
     if (cookie)
@@ -2141,8 +2186,23 @@ static void takescripted(void)
     }
 
     /* the main loop opens it, so a page that keeps navigating does not nest */
-    if (target && !(resolve(scripted, URLSIZE, base, target) && issafe(scripted)))
+    if (navigation.url && !(resolve(scripted, URLSIZE, base, navigation.url) && issafe(scripted)))
         scripted[0] = '\0';
+
+    /* a form that posts keeps its fields until the main loop opens it */
+    posting = navigation.url && scripted[0] && !cstring_match(navigation.method, "GET") && issaferequest(&navigation);
+
+    if (posting)
+    {
+
+        buffer_copy(postbody, navigation.body, navigation.count);
+        copystring(posttype, TYPESIZE, navigation.type, cstring_length(navigation.type));
+
+        post.body = postbody;
+        post.count = navigation.count;
+        post.type = posttype;
+
+    }
 
 }
 
@@ -2202,7 +2262,7 @@ static void metarefresh(void)
 
 }
 
-static void navigate(char *url, unsigned int push)
+static void navigate(char *url, unsigned int push, struct request *request)
 {
 
     char target[URLSIZE];
@@ -2210,6 +2270,7 @@ static void navigate(char *url, unsigned int push)
     unsigned int start = 0;
 
     scripted[0] = '\0';
+    posting = 0;
 
     while (url[start] == ' ')
         start++;
@@ -2240,7 +2301,7 @@ static void navigate(char *url, unsigned int push)
     if (issafe(target))
     {
 
-        loaded = load(target);
+        loaded = fetchpage(target, request);
 
     }
 
@@ -2367,7 +2428,7 @@ static void onmain(struct message *message)
                 scheme = CSS_SCHEME_DARK;
 
             showscheme();
-            navigate((url[0]) ? url : "about:home", 1);
+            navigate((url[0]) ? url : "about:home", 1, &get);
 
             /* pictures load one at a time, after the messages that are waiting */
             while ((loading.node || scripted[0]) ? channel_drain() : channel_process())
@@ -2379,7 +2440,7 @@ static void onmain(struct message *message)
                     char next[URLSIZE];
 
                     copystring(next, URLSIZE, scripted, cstring_length(scripted));
-                    navigate(next, 0);
+                    navigate(next, 0, (posting) ? &post : &get);
 
                 }
 
@@ -2410,7 +2471,7 @@ static void onpath(struct message *message)
 {
 
     if (wm)
-        navigate(message->data, 1);
+        navigate(message->data, 1, &get);
     else
         option_setstring("url", message->data);
 
@@ -2448,7 +2509,7 @@ static void onwmevent(struct message *message)
         else if (line_iskind(data, length, "go"))
         {
 
-            navigate(typed, 1);
+            navigate(typed, 1, &get);
 
         }
 
@@ -2456,7 +2517,7 @@ static void onwmevent(struct message *message)
         {
 
             if (historyindex > 0)
-                navigate(history[--historyindex], 0);
+                navigate(history[--historyindex], 0, &get);
 
         }
 
@@ -2464,14 +2525,14 @@ static void onwmevent(struct message *message)
         {
 
             if (historyindex + 1 < historycount)
-                navigate(history[++historyindex], 0);
+                navigate(history[++historyindex], 0, &get);
 
         }
 
         else if (line_iskind(data, length, "reload"))
         {
 
-            navigate(current, 0);
+            navigate(current, 0, &get);
 
         }
 
@@ -2547,7 +2608,7 @@ static void onwmevent(struct message *message)
             }
 
             else if (anchor && resolve(url, URLSIZE, base, html_getattribute(document, anchor, "href")))
-                navigate(url, 1);
+                navigate(url, 1, &get);
 
         }
 
