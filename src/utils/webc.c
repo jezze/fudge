@@ -39,7 +39,7 @@ static unsigned int writerequest(char *request, struct url *url)
     char *cookie = option_getstring("cookie");
     char *cookiename = (cookie[0]) ? "Cookie: " : "";
     char *cookieend = (cookie[0]) ? "\r\n" : "";
-    unsigned int count = cstring_write_fmt(request, MESSAGE_SIZE, 0, "%s /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Mozilla/5.0 (fudge)\r\n%s%s%s", option_getstring("method"), path, mark, query, url->host, cookiename, cookie, cookieend);
+    unsigned int count = cstring_write_fmt(request, MESSAGE_SIZE, 0, "%s /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\n%s%s%s", option_getstring("method"), path, mark, query, url->host, option_getstring("agent"), cookiename, cookie, cookieend);
 
     /* a body comes after its type and length, and the whole request is one message to the socket */
     if (isposting())
@@ -161,6 +161,7 @@ void init(void)
 
     option_add("url", "");
     option_add("cookie", "");
+    option_add("agent", "Mozilla/5.0 (fudge)");
     option_add("method", "GET");
     option_add("type", "application/x-www-form-urlencoded");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

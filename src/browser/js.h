@@ -302,4 +302,5 @@ void js_runtimers(struct js_engine *js);
 void js_setlocation(struct js_engine *js, char *url);
 struct js_request js_navigation(struct js_engine *js);
 void js_setcookie(struct js_engine *js, char *cookie);
+void js_setnavigator(struct js_engine *js, char *agent, unsigned int cookies);
 char *js_getcookie(struct js_engine *js);

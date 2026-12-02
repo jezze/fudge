@@ -39,6 +39,8 @@
 #define COOKIEVALUE                     1024
 #define COOKIESIZE                      2048
 #define REFRESHDELAY                    5
+#define AGENTSIZE                       128
+#define CONFIGSIZE                      512
 
 struct image
 {
@@ -82,6 +84,15 @@ struct cookie
     char host[COOKIEHOST];
     char name[COOKIENAME];
     char value[COOKIEVALUE];
+
+};
+
+struct settings
+{
+
+    unsigned int javascript;
+    unsigned int cookies;
+    char useragent[AGENTSIZE];
 
 };
 
@@ -155,10 +166,12 @@ static unsigned int historycount;
 static unsigned int historyindex;
 static unsigned int nextimage;
 static unsigned int wm;
+static unsigned int config;
 static unsigned int viewwidth;
 static unsigned int viewheight;
 static unsigned int scrolly;
 static unsigned int scheme = CSS_SCHEME_LIGHT;
+static struct settings settings = {1, 1, "Mozilla/5.0 (fudge)"};
 static char *fontpaths[FONT_FACES] = {
     "root:data/ttf/LiberationSans-Regular.ttf",
     "root:data/ttf/LiberationSans-Bold.ttf",
@@ -606,6 +619,9 @@ static void storecookie(char *host, char *text, unsigned int length)
     char domain[COOKIEHOST];
     unsigned int i;
 
+    if (!settings.cookies)
+        return;
+
     /* the jar goes to webc through sh, so nothing with a quote is kept */
     if (!equals || equals >= end || equals >= COOKIENAME || end - equals - 1 >= COOKIEVALUE || buffer_findbyte(text, length, '"') < length)
         return;
@@ -709,7 +725,7 @@ static unsigned int writecookies(char *out, unsigned int size, char *url)
     for (i = 0; i < COOKIES; i++)
     {
 
-        if (cookies[i].name[0] && matchhost(cookies[i].host, host))
+        if (settings.cookies && cookies[i].name[0] && matchhost(cookies[i].host, host))
             count += cstring_write_fmt(out, size, count, (count) ? "; %s=%s" : "%s=%s", cookies[i].name, cookies[i].value);
 
     }
@@ -808,9 +824,9 @@ static struct page loadhttp(char *url, struct request *request)
 
         /* a body is piped to webc, so it is never part of the command */
         if (cstring_match(request->method, "GET"))
-            count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\"", url, cookieline);
+            count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -agent \"%s\"", url, cookieline, settings.useragent);
         else
-            count = system_feed(request->body, request->count, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -method %s -type \"%s\"", url, cookieline, request->method, request->type);
+            count = system_feed(request->body, request->count, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -agent \"%s\" -method %s -type \"%s\"", url, cookieline, settings.useragent, request->method, request->type);
         end = findheaderend(source, count);
         status = (end > 12 && matchprefix(source, count, "http/")) ? cstring_read_value(source + 9, 3, 10) : 0;
 
@@ -1845,6 +1861,19 @@ static void showscheme(void)
 
 }
 
+static void applyscheme(void)
+{
+
+    js->dark = scheme == CSS_SCHEME_DARK;
+
+    if (settings.javascript)
+        js_dispatch(js, JS_MEDIA, "change");
+
+    showscheme();
+    render();
+
+}
+
 static void pushhistory(char *url)
 {
 
@@ -2085,6 +2114,11 @@ static void runscripts(void)
     js_setlocation(js, current);
     writecookies(cookieline, COOKIESIZE, current);
     js_setcookie(js, cookieline);
+    js_setnavigator(js, settings.useragent, settings.cookies);
+
+    /* the engine is still reset, so nothing a script of the last page left behind is taken */
+    if (!settings.javascript)
+        return;
 
     for (node = 1; node < count; node++)
     {
@@ -2120,7 +2154,7 @@ static unsigned int istag(unsigned int node, char *name)
 static unsigned int clicknode(unsigned int node)
 {
 
-    unsigned int handled = js_click(js, node);
+    unsigned int handled = settings.javascript && js_click(js, node);
 
     /* timers, scripts and styles added by the listeners take effect now, as they do on load */
     if (handled)
@@ -2398,6 +2432,71 @@ static unsigned int mapstore(struct image *image)
 
 }
 
+static unsigned int readswitch(struct line_value value, unsigned int fallback)
+{
+
+    if (value.length == 2 && buffer_match(value.start, "on", 2))
+        return 1;
+
+    if (value.length == 3 && buffer_match(value.start, "off", 3))
+        return 0;
+
+    return fallback;
+
+}
+
+static void configline(char *line, unsigned int length)
+{
+
+    struct line_value theme;
+    struct line_value agent;
+
+    if (!line_iskind(line, length, "browser"))
+        return;
+
+    theme = line_getvalue(line, length, "theme");
+    agent = line_getvalue(line, length, "useragent");
+    settings.javascript = readswitch(line_getvalue(line, length, "javascript"), settings.javascript);
+    settings.cookies = readswitch(line_getvalue(line, length, "cookies"), settings.cookies);
+
+    /* the agent goes to webc through sh, so one with a quote is not taken */
+    if (agent.length && agent.length < AGENTSIZE && buffer_findbyte(agent.start, agent.length, '"') == agent.length)
+        copystring(settings.useragent, AGENTSIZE, agent.start, agent.length);
+
+    if (theme.length == 4 && buffer_match(theme.start, "dark", 4))
+        scheme = CSS_SCHEME_DARK;
+    else if (theme.length == 5 && buffer_match(theme.start, "light", 5))
+        scheme = CSS_SCHEME_LIGHT;
+
+}
+
+static void configlines(char *data, unsigned int count)
+{
+
+    unsigned int length;
+    char *line;
+
+    for (line = data; line < data + count; line += length + 1)
+    {
+
+        length = buffer_findbyte(line, data + count - line, '\n');
+
+        if (length)
+            configline(line, length);
+
+    }
+
+}
+
+static void loadconfig(void)
+{
+
+    char data[CONFIGSIZE];
+
+    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -kind browser %s", option_getstring("config")));
+
+}
+
 static void onmain(struct message *message)
 {
 
@@ -2424,11 +2523,14 @@ static void onmain(struct message *message)
             loadfonts();
             channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-            if (cstring_match(option_getstring("scheme"), "dark"))
-                scheme = CSS_SCHEME_DARK;
-
+            loadconfig();
             showscheme();
             navigate((url[0]) ? url : "about:home", 1, &get);
+
+            config = channel_lookup(option_getstring("config-service"));
+
+            if (config)
+                channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
 
             /* pictures load one at a time, after the messages that are waiting */
             while ((loading.node || scripted[0]) ? channel_drain() : channel_process())
@@ -2453,6 +2555,9 @@ static void onmain(struct message *message)
 
             }
 
+            if (config)
+                channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
             channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
             fs_munmap(tables.target, tables.id);
 
@@ -2464,6 +2569,19 @@ static void onmain(struct message *message)
         removeimage(&tables);
 
     }
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    unsigned int old = scheme;
+
+    /* the rest is used from the next page on */
+    configlines(message->data, message->length);
+
+    if (scheme != old)
+        applyscheme();
 
 }
 
@@ -2549,11 +2667,8 @@ static void onwmevent(struct message *message)
         {
 
             scheme = (scheme == CSS_SCHEME_DARK) ? CSS_SCHEME_LIGHT : CSS_SCHEME_DARK;
-            js->dark = scheme == CSS_SCHEME_DARK;
 
-            js_dispatch(js, JS_MEDIA, "change");
-            showscheme();
-            render();
+            applyscheme();
 
         }
 
@@ -2621,7 +2736,9 @@ void init(void)
 
     option_add("wm-service", "wm");
     option_add("url", "");
-    option_add("scheme", "light");
+    option_add("config", "initrd:data/config/browser.mq");
+    option_add("config-service", "config");
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

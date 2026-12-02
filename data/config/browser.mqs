@@ -1,0 +1,47 @@
+{
+  sections: [
+    {
+      label: Browser
+      fields: [
+        {
+          path: javascript
+          label: JavaScript
+          type: choice
+          default: on
+          options: [
+            { value: on label: On }
+            { value: off label: Off }
+          ]
+        }
+        {
+          path: cookies
+          label: Cookies
+          type: choice
+          default: on
+          options: [
+            { value: on label: On }
+            { value: off label: Off }
+          ]
+        }
+        {
+          path: theme
+          label: Theme
+          type: choice
+          default: light
+          options: [
+            { value: light label: Light }
+            { value: dark label: Dark }
+          ]
+        }
+        {
+          path: useragent
+          label: "User agent"
+          default: "Mozilla/5.0 (fudge)"
+        }
+      ]
+    }
+  ]
+  apply: [
+    { kind: browser }
+  ]
+}

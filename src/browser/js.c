@@ -519,7 +519,7 @@
 #define STRINGMETHODS                   31
 #define ARRAYMETHODS                    35
 #define LOCATIONFIELDS                  8
-#define NAVIGATORFIELDS                 5
+#define NAVIGATORFIELDS                 4
 #define TIMERCHAIN                      32
 #define JOBCHAIN                        16384
 #define AWAITROUNDS                     256
@@ -739,7 +739,7 @@ static char *canvasmethods[CANVASMETHODS] = {
 };
 static char *elementtypes[ELEMENTTYPES][2] = {{"HTMLAnchorElement", "a"}, {"HTMLAudioElement", "audio"}, {"HTMLButtonElement", "button"}, {"HTMLCanvasElement", "canvas"}, {"HTMLDivElement", "div"}, {"HTMLFormElement", "form"}, {"HTMLIFrameElement", "iframe"}, {"HTMLImageElement", "img"}, {"HTMLInputElement", "input"}, {"HTMLLinkElement", "link"}, {"HTMLScriptElement", "script"}, {"HTMLSelectElement", "select"}, {"HTMLSpanElement", "span"}, {"HTMLTemplateElement", "template"}, {"HTMLTextAreaElement", "textarea"}, {"HTMLVideoElement", "video"}};
 static struct method errornames[ERRORS] = {{"Error", NATIVE_ERROR}, {"TypeError", NATIVE_TYPEERROR}, {"RangeError", NATIVE_RANGEERROR}, {"ReferenceError", NATIVE_REFERENCEERROR}, {"SyntaxError", NATIVE_SYNTAXERROR}};
-static char *navigatorfields[NAVIGATORFIELDS][2] = {{"userAgent", "Mozilla/5.0 (fudge)"}, {"appVersion", "5.0 (fudge)"}, {"platform", "fudge"}, {"vendor", ""}, {"language", "en-US"}};
+static char *navigatorfields[NAVIGATORFIELDS][2] = {{"appVersion", "5.0 (fudge)"}, {"platform", "fudge"}, {"vendor", ""}, {"language", "en-US"}};
 static struct method collectionmethods[COLLECTIONMETHODS] = {
     {"set", NATIVE_COLLECTIONSET}, {"add", NATIVE_COLLECTIONSET}, {"get", NATIVE_COLLECTIONGET}, {"has", NATIVE_COLLECTIONHAS},
     {"delete", NATIVE_COLLECTIONDELETE}, {"clear", NATIVE_COLLECTIONCLEAR}, {"forEach", NATIVE_COLLECTIONFOREACH}, {"keys", NATIVE_COLLECTIONKEYS},
@@ -16451,15 +16451,11 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
         {
 
-            struct js_value yes = value(JS_BOOLEAN, 1);
             struct js_property *navigator = findproperty(js, js->global, internstring(js, "navigator"));
-
             struct js_value no = value(JS_BOOLEAN, 0);
             struct js_value languages = newarray(js);
             struct js_value english = stringvalue(js, "en-US");
 
-            /* cookies are kept, and consent banners give up without this */
-            putproperty(js, navigator->value.number, internstring(js, "cookieEnabled"), &yes);
             putproperty(js, navigator->value.number, internstring(js, "webdriver"), &no);
             pusharray(js, &languages, &english);
             putproperty(js, navigator->value.number, internstring(js, "languages"), &languages);
@@ -16924,6 +16920,19 @@ void js_setcookie(struct js_engine *js, char *cookie)
     struct js_value text = value(JS_STRING, addstring(js, cookie, cstring_length(cookie)));
 
     putproperty(js, js->documentobject, internstring(js, "cookie"), &text);
+
+}
+
+void js_setnavigator(struct js_engine *js, char *agent, unsigned int cookies)
+{
+
+    struct js_property *navigator = findproperty(js, js->global, internstring(js, "navigator"));
+    struct js_value text = value(JS_STRING, addstring(js, agent, cstring_length(agent)));
+    struct js_value enabled = value(JS_BOOLEAN, cookies);
+
+    /* consent banners give up when cookies are off, as they do in other browsers */
+    putproperty(js, navigator->value.number, internstring(js, "userAgent"), &text);
+    putproperty(js, navigator->value.number, internstring(js, "cookieEnabled"), &enabled);
 
 }
 
