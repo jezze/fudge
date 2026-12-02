@@ -25,7 +25,7 @@
 + panel id "clock-panel" in "menu" padding "3"
 + text id "clock" in "clock-panel" label "--:-- --"
 @ fudge about run "initrd:bin/wabout" label "About"
-@ fudge settings run "initrd:bin/wmq initrd:data/config/wm.mqs initrd:data/config/localization.mqs initrd:data/config/video.mqs initrd:data/config/audio.mqs initrd:data/config/keyboard.mqs initrd:data/config/mouse.mqs initrd:data/config/touch.mqs initrd:data/config/network.mqs initrd:data/config/wm-bindings.mqs initrd:data/config/wm-theme-default.mqs" label "Settings"
+@ fudge settings run "initrd:bin/wmq initrd:data/config/wm.mqs initrd:data/config/localization.mqs initrd:data/config/video.mqs initrd:data/config/audio.mqs initrd:data/config/keyboard.mqs initrd:data/config/mouse.mqs initrd:data/config/touch.mqs initrd:data/config/network.mqs initrd:data/config/wm-bindings.mqs" label "Settings"
 @ fudge reboot run "initrd:bin/reboot" label "Reboot"
 @ fudge shutdown run "initrd:bin/shutdown" label "Shutdown"
 @ apps shell run "initrd:bin/wshell" label "Shell"
