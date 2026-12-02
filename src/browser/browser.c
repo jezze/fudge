@@ -1960,6 +1960,26 @@ static unsigned int runscript(unsigned int node)
 
 }
 
+static void runwritten(void)
+{
+
+    unsigned int next = 0;
+
+    /* scripts written by document.write run in order, right after the script that wrote them */
+    while (next < js->writtencount)
+    {
+
+        unsigned int node = js->written[next++];
+
+        if (isscript(node) && isconnected(node))
+            runscript(node);
+
+    }
+
+    js->writtencount = 0;
+
+}
+
 static unsigned int runadded(void)
 {
 
@@ -2025,7 +2045,12 @@ static void runscripts(void)
     {
 
         if (isscript(node))
+        {
+
             runscript(node);
+            runwritten();
+
+        }
 
     }
 
@@ -2092,13 +2117,26 @@ static void takescripted(void)
     char *cookie = js_getcookie(js);
     char *target = js_navigation(js);
 
+    /* every cookie a script wrote is one line */
     if (cookie)
     {
 
         char host[COOKIEHOST];
+        unsigned int length = cstring_length(cookie);
+        unsigned int start = 0;
 
         hostof(host, COOKIEHOST, current);
-        storecookie(host, cookie, cstring_length(cookie));
+
+        while (start < length)
+        {
+
+            unsigned int stop = start + buffer_findbyte(cookie + start, length - start, '\n');
+
+            storecookie(host, cookie + start, stop - start);
+
+            start = stop + 1;
+
+        }
 
     }
 
@@ -2128,10 +2166,6 @@ static void metarefresh(void)
         for (i = 0; cstring_isdigit(content[i]); i++)
             delay = delay * 10 + content[i] - '0';
 
-        /* without timers a refresh is followed at once, so a slow one, often a periodic reload, is left alone */
-        if (delay > REFRESHDELAY)
-            return;
-
         for (; i < length && !matchprefix(content + i, length - i, "url="); i++);
 
         if (i < length)
@@ -2157,6 +2191,10 @@ static void metarefresh(void)
             copystring(scripted, URLSIZE, current, cstring_length(current));
 
         }
+
+        /* without timers a refresh is followed at once, so a slow one of the same page, often a periodic reload, is left alone, while one to another page, like after a browser check, is a redirect */
+        if (delay > REFRESHDELAY && cstring_match(scripted, current))
+            scripted[0] = '\0';
 
         return;
 
@@ -2247,6 +2285,8 @@ static void navigate(char *url, unsigned int push)
     else
         html_parse(document, source, loaded.count);
 
+    /* the new page has no layout yet, so scripts must not measure the boxes of the last one */
+    buffer_clear(layout->boxes, sizeof (struct layout_box) * HTML_NODES);
     loadstyles();
     runscripts();
     takescripted();

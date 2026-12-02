@@ -17,7 +17,7 @@
 #define JS_CANVAS_TEXT                  11
 #define JS_INTERNS                      65536
 #define JS_LISTENERS                    1024
-#define JS_NATIVES                      384
+#define JS_NATIVES                      448
 #define JS_TIMERS                       256
 #define JS_PROMISES                     4096
 #define JS_REACTIONS                    4096
@@ -247,7 +247,6 @@ struct js_engine
     unsigned int dark;
     unsigned int reload;
     unsigned int locationhref;
-    unsigned int cookie;
     unsigned int steps;
     unsigned int depth;
     unsigned int generator;
@@ -268,6 +267,14 @@ struct js_engine
     struct js_value thrown;
     unsigned int changed;
     unsigned int script;
+    unsigned int cookielines;
+    unsigned int parsed;
+    unsigned int viewwidth;
+    unsigned int viewheight;
+    unsigned int written[JS_SCRIPTS];
+    unsigned int writtencount;
+    unsigned int writer;
+    unsigned int writeafter;
     unsigned int errors;
 
 };

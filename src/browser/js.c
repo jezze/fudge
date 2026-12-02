@@ -411,6 +411,15 @@
 #define NATIVE_XHRFINISH                371
 #define NATIVE_XHRLISTEN                372
 #define NATIVE_ENUMERABLE               373
+#define NATIVE_SUBMIT                   374
+#define NATIVE_RESOLVEDOPTIONS          375
+#define NATIVE_IDLECALLBACK             376
+#define NATIVE_IDLERUN                  377
+#define NATIVE_POSTMESSAGE              378
+#define NATIVE_MESSAGERUN               379
+#define NATIVE_IDLELEFT                 380
+#define NATIVE_WRITE                    381
+#define NATIVE_WRITELN                  382
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -756,6 +765,7 @@ static struct js_value callfunction(struct js_engine *js, struct call *call);
 static struct call *takecall(struct js_engine *js, struct js_value *function, struct js_value *self);
 static struct js_value runcall(struct js_engine *js, struct call *call);
 static void bindpattern(struct js_engine *js, unsigned int scope, unsigned int declarator, struct js_value *source);
+static void runsource(struct js_engine *js, char *source, unsigned int count);
 static unsigned int bubble(struct js_engine *js, unsigned int target, unsigned int name, struct js_value *given);
 static unsigned int parsepostfix(struct parser *parser);
 static void parsepattern(struct parser *parser, unsigned int declarator);
@@ -766,6 +776,28 @@ static int hexdigit(char c)
 {
 
     return (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
+
+}
+
+static unsigned int findword(char *text, unsigned int length, char *word)
+{
+
+    unsigned int count = cstring_length(word);
+    unsigned int i;
+
+    for (i = 0; i + count <= length; i++)
+    {
+
+        unsigned int j;
+
+        for (j = 0; j < count && (text[i + j] | 0x20) == (word[j] | 0x20); j++);
+
+        if (j == count)
+            return 1;
+
+    }
+
+    return 0;
 
 }
 
@@ -5024,6 +5056,75 @@ static unsigned int isfragment(struct js_engine *js, unsigned int node)
 
 }
 
+static unsigned int isconnected(struct js_engine *js, unsigned int node)
+{
+
+    while (node && node != js->document->html)
+        node = js->document->nodes[node].parent;
+
+    return node && node == js->document->html;
+
+}
+
+static unsigned int isjavascript(struct js_engine *js, unsigned int node)
+{
+
+    char *type = html_getattribute(js->document, node, "type");
+    unsigned int length = (type) ? cstring_length(type) : 0;
+
+    return !length || findword(type, length, "javascript") || findword(type, length, "ecmascript");
+
+}
+
+static unsigned int iswriter(struct js_engine *js, unsigned int script)
+{
+
+    unsigned int i;
+
+    /* the parser ran the scripts that were in the page and those document.write put there */
+    if (script < js->parsed)
+        return 1;
+
+    for (i = 0; i < js->writtencount; i++)
+    {
+
+        if (js->written[i] == script)
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static void runinserted(struct js_engine *js)
+{
+
+    unsigned int i;
+
+    /* an inline script made by a script runs as soon as it is in the document, one with src is loaded by the browser later */
+    for (i = 0; i < js->scriptcount; i++)
+    {
+
+        unsigned int node = js->scripts[i];
+        unsigned int outer = js->script;
+        struct html_node *text;
+
+        if (!node || html_getattribute(js->document, node, "src") || !js->document->nodes[node].first || !isconnected(js, node) || !isjavascript(js, node))
+            continue;
+
+        js->scripts[i] = 0;
+        js->script = node;
+        text = &js->document->nodes[js->document->nodes[node].first];
+
+        runsource(js, html_getstring(js->document, text->text), text->length);
+
+        js->script = outer;
+
+    }
+
+}
+
 static void insertnode(struct js_engine *js, unsigned int parent, unsigned int child, unsigned int before)
 {
 
@@ -5034,11 +5135,16 @@ static void insertnode(struct js_engine *js, unsigned int parent, unsigned int c
         while (js->document->nodes[child].first)
             html_insert(js->document, parent, js->document->nodes[child].first, before);
 
-        return;
+    }
+
+    else
+    {
+
+        html_insert(js->document, parent, child, before);
 
     }
 
-    html_insert(js->document, parent, child, before);
+    runinserted(js);
 
 }
 
@@ -5324,6 +5430,13 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "getClientRects"))
             return value(JS_OBJECT, nativefor(js, NATIVE_CLIENTRECTS));
 
+        /* the root's client size is the view, which needs no layout */
+        if (object->data == js->document->html && cstring_match(text, "clientWidth"))
+            return value(JS_NUMBER, js->viewwidth);
+
+        if (object->data == js->document->html && cstring_match(text, "clientHeight"))
+            return value(JS_NUMBER, js->viewheight);
+
         /* sizes come from the last layout, where scrolling is not counted */
         if (cstring_match(text, "offsetWidth") || cstring_match(text, "clientWidth") || cstring_match(text, "scrollWidth"))
             return value(JS_NUMBER, measure(js, object->data).w);
@@ -5414,6 +5527,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "style"))
             return cachedobject(js, target, name, KIND_STYLE, object->data);
 
+        if ((cstring_match(text, "submit") || cstring_match(text, "requestSubmit")) && cstring_match(html_getstring(js->document, js->document->nodes[object->data].name), "form"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_SUBMIT));
+
         if (cstring_match(text, "dataset"))
             return cachedobject(js, target, name, KIND_DATASET, object->data);
 
@@ -5496,6 +5612,12 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         if (cstring_match(text, "currentScript"))
             return elementvalue(js, js->script);
+
+        if (cstring_match(text, "write"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_WRITE));
+
+        if (cstring_match(text, "writeln"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_WRITELN));
 
         if (cstring_match(text, "body"))
             return elementvalue(js, js->document->body);
@@ -5953,6 +6075,81 @@ static void selectoption(struct js_engine *js, unsigned int select, char *wanted
 
 }
 
+static void writecookie(struct js_engine *js, char *line)
+{
+
+    struct js_property *jar = findproperty(js, js->documentobject, internstring(js, "cookie"));
+    char *old = (jar && jar->value.type == JS_STRING) ? getstring(js, jar->value.number) : "";
+    unsigned int length = cstring_length(line);
+    unsigned int end = buffer_findbyte(line, length, ';');
+    unsigned int equals = buffer_findbyte(line, end, '=');
+    unsigned int remove = findword(line + end, length - end, "max-age=0") || findword(line + end, length - end, "max-age=-") || findword(line + end, length - end, "1970");
+    unsigned int count = 0;
+    unsigned int start = 0;
+    struct js_value text;
+
+    while (equals && line[0] == ' ')
+    {
+
+        line++;
+        length--;
+        end--;
+        equals--;
+
+    }
+
+    if (!equals || equals >= end)
+        return;
+
+    /* the pairs already there stay, except the one with this name, and the new one goes last */
+    while (old[start])
+    {
+
+        unsigned int stop;
+        unsigned int name;
+
+        for (; old[start] == ' ' || old[start] == ';'; start++);
+
+        stop = start + buffer_findbyte(old + start, cstring_length(old + start), ';');
+        name = buffer_findbyte(old + start, stop - start, '=');
+
+        if (stop > start && !(name == equals && buffer_match(old + start, line, equals)) && count + stop - start + 2 < JS_TEXTSIZE)
+        {
+
+            if (count)
+                count += cstring_write(js->text, JS_TEXTSIZE, "; ", count);
+
+            buffer_copy(js->text + count, old + start, stop - start);
+
+            count += stop - start;
+
+        }
+
+        start = stop;
+
+    }
+
+    if (!remove && count + end + 2 < JS_TEXTSIZE)
+    {
+
+        if (count)
+            count += cstring_write(js->text, JS_TEXTSIZE, "; ", count);
+
+        buffer_copy(js->text + count, line, end);
+
+        count += end;
+
+    }
+
+    text = value(JS_STRING, addstring(js, js->text, count));
+
+    putproperty(js, js->documentobject, internstring(js, "cookie"), &text);
+
+    /* each write is kept whole, attributes too, for the browser to put in its jar */
+    js->cookielines = (js->cookielines) ? concat(js, concat(js, js->cookielines, internstring(js, "\n")), addstring(js, line, length)) : addstring(js, line, length);
+
+}
+
 static void setproperty(struct js_engine *js, struct js_value *target, unsigned int name, struct js_value *newvalue)
 {
 
@@ -5972,6 +6169,15 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
     if (callsetter(js, target, name, newvalue))
         return;
+
+    if (object->kind == KIND_DOCUMENT && cstring_match(getstring(js, name), "cookie"))
+    {
+
+        writecookie(js, getstring(js, tostring(js, newvalue)));
+
+        return;
+
+    }
 
     /* a frozen object keeps what it had */
     if (object->kind == KIND_PLAIN && findproperty(js, target->number, internstring(js, "@@frozen")))
@@ -12479,6 +12685,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             addnative(js, self->number, "format", (native->data == NATIVE_NUMBERFORMAT) ? NATIVE_FORMATNUMBER : (native->data == NATIVE_DATETIMEFORMAT) ? NATIVE_FORMATDATE : NATIVE_FORMATRELATIVE);
             addnative(js, self->number, "select", NATIVE_PLURALSELECT);
             addnative(js, self->number, "compare", NATIVE_LOCALECOMPARE);
+            addnative(js, self->number, "resolvedOptions", NATIVE_RESOLVEDOPTIONS);
 
         }
 
@@ -13185,6 +13392,196 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
         return call->arguments[0];
+
+    case NATIVE_RESOLVEDOPTIONS:
+        {
+
+            struct js_value options = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value locale = stringvalue(js, "en-US");
+            struct js_value zone = stringvalue(js, "UTC");
+            struct js_value calendar = stringvalue(js, "gregory");
+            struct js_value digits = stringvalue(js, "latn");
+
+            if (!options.number)
+                return undefined();
+
+            /* every format is en-US, and the clock is read as UTC */
+            putproperty(js, options.number, internstring(js, "locale"), &locale);
+            putproperty(js, options.number, internstring(js, "timeZone"), &zone);
+            putproperty(js, options.number, internstring(js, "calendar"), &calendar);
+            putproperty(js, options.number, internstring(js, "numberingSystem"), &digits);
+
+            return options;
+
+        }
+
+    case NATIVE_SUBMIT:
+        if (element)
+        {
+
+            char *method = html_getattribute(js->document, element, "method");
+            char *action = html_getattribute(js->document, element, "action");
+            struct js_value params = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value serialize = value(JS_OBJECT, js->natives[NATIVE_PARAMSTOSTRING]);
+            struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
+            struct js_value entries;
+            struct js_value query;
+            struct js_value href;
+
+            /* only reading is supported, so a form that posts is not sent */
+            if (!params.number || (method && !findword(method, cstring_length(method), "get")))
+            {
+
+                js->errors++;
+
+                return undefined();
+
+            }
+
+            entries = paramsof(js, &params);
+
+            collectform(js, &entries, element);
+
+            query = callargument(js, &serialize, &params, 0);
+            action = (action) ? action : "";
+            href = value(JS_STRING, concat(js, internstring(js, action), concat(js, internstring(js, (buffer_findbyte(action, cstring_length(action), '?') < cstring_length(action)) ? "&" : "?"), tostring(js, &query))));
+
+            /* the browser opens it once the scripts are done, like location.href */
+            if (location && location->value.type == JS_OBJECT)
+                putproperty(js, location->value.number, internstring(js, "href"), &href);
+
+        }
+
+        return undefined();
+
+    case NATIVE_IDLECALLBACK:
+    case NATIVE_POSTMESSAGE:
+        {
+
+            /* both run later like a timer, one with a deadline and the other as a message event */
+            struct js_value later = value(JS_OBJECT, newobject(js, KIND_NATIVE, 0, (native->data == NATIVE_IDLECALLBACK) ? NATIVE_IDLERUN : NATIVE_MESSAGERUN));
+
+            if (!later.number || js->timercount >= JS_TIMERS || (native->data == NATIVE_IDLECALLBACK && !isfunction(js, first)))
+                return value(JS_NUMBER, 0);
+
+            putproperty(js, later.number, internstring(js, "@@argument"), first);
+
+            js->timers[js->timercount++] = later.number;
+
+            return (native->data == NATIVE_IDLECALLBACK) ? value(JS_NUMBER, js->timercount) : undefined();
+
+        }
+
+    case NATIVE_IDLERUN:
+        {
+
+            struct js_value callback = getproperty(js, &call->function, internstring(js, "@@argument"));
+            struct js_value deadline = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value no = value(JS_BOOLEAN, 0);
+
+            if (!deadline.number)
+                return undefined();
+
+            putproperty(js, deadline.number, internstring(js, "didTimeout"), &no);
+            addnative(js, deadline.number, "timeRemaining", NATIVE_IDLELEFT);
+
+            return callargument(js, &callback, 0, &deadline);
+
+        }
+
+    case NATIVE_WRITE:
+    case NATIVE_WRITELN:
+        {
+
+            unsigned int script = js->script;
+            unsigned int holder;
+            unsigned int parent;
+            unsigned int child;
+            unsigned int text = internstring(js, "");
+
+            /* like a browser, only a script the parser ran may write, and what it writes goes in right after it */
+            if (!script || !iswriter(js, script) || !isconnected(js, script))
+                return undefined();
+
+            for (i = 0; i < call->count; i++)
+                text = concat(js, text, tostring(js, &call->arguments[i]));
+
+            if (native->data == NATIVE_WRITELN)
+                text = concat(js, text, internstring(js, "\n"));
+
+            holder = html_createelement(js->document, "div");
+
+            if (!holder)
+                return undefined();
+
+            if (js->writer != script)
+            {
+
+                js->writer = script;
+                js->writeafter = script;
+
+            }
+
+            html_parsefragment(js->document, holder, getstring(js, text), cstring_length(getstring(js, text)));
+
+            parent = js->document->nodes[script].parent;
+
+            while ((child = js->document->nodes[holder].first))
+            {
+
+                unsigned int node;
+
+                html_insert(js->document, parent, child, js->document->nodes[js->writeafter].next);
+
+                js->writeafter = child;
+
+                /* its scripts run right after the one that wrote them, as the parser would run them */
+                for (node = child; node; node = html_next(js->document, node, child))
+                {
+
+                    if (js->document->nodes[node].tag != HTML_TAG_SCRIPT)
+                        continue;
+
+                    if (js->writtencount < JS_SCRIPTS)
+                        js->written[js->writtencount++] = node;
+                    else
+                        js->errors++;
+
+                }
+
+            }
+
+            js->changed = 1;
+
+        }
+
+        return undefined();
+
+    case NATIVE_IDLELEFT:
+        return value(JS_NUMBER, 50);
+
+    case NATIVE_MESSAGERUN:
+        {
+
+            struct js_value data = getproperty(js, &call->function, internstring(js, "@@argument"));
+            struct js_value event = newevent(js, internstring(js, "message"));
+            struct js_value window = value(JS_OBJECT, js->global);
+            struct js_value location = lookup(js, js->global, internstring(js, "location"));
+            struct js_value origin;
+
+            if (!event.number)
+                return undefined();
+
+            origin = (location.type == JS_OBJECT) ? getproperty(js, &location, internstring(js, "origin")) : value(JS_STRING, internstring(js, ""));
+
+            putproperty(js, event.number, internstring(js, "data"), &data);
+            putproperty(js, event.number, internstring(js, "origin"), &origin);
+            putproperty(js, event.number, internstring(js, "source"), &window);
+            bubble(js, 0, internstring(js, "message"), &event);
+
+            return undefined();
+
+        }
 
     case NATIVE_NAVIGATE:
         {
@@ -15667,6 +16064,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->canvasopcount = 0;
     js->realcount = 0;
     js->measure = 0;
+    js->viewwidth = 0;
+    js->viewheight = 0;
     callcount = 0;
 
     buffer_clear(js->interns, sizeof (js->interns));
@@ -15679,6 +16078,11 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->throwing = 0;
     js->changed = 0;
     js->script = 0;
+    js->cookielines = 0;
+    js->parsed = document->nodecount;
+    js->writtencount = 0;
+    js->writer = 0;
+    js->writeafter = 0;
     js->errors = 0;
     js->timercount = 0;
     js->timernext = 0;
@@ -15719,6 +16123,27 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     }
 
     addglobal(js, "sessionStorage", js->storage);
+
+    {
+
+        struct js_value none = value(JS_NULL, 0);
+        struct js_value visible = stringvalue(js, "visible");
+        struct js_value no = value(JS_BOOLEAN, 0);
+
+        /* a page is never in a frame here, so the window is its own top and parent, and it is always shown */
+        addglobal(js, "top", js->global);
+        addglobal(js, "parent", js->global);
+        addglobal(js, "frames", js->global);
+        putproperty(js, js->global, internstring(js, "opener"), &none);
+        putproperty(js, js->global, internstring(js, "frameElement"), &none);
+        putproperty(js, js->documentobject, internstring(js, "visibilityState"), &visible);
+        putproperty(js, js->documentobject, internstring(js, "hidden"), &no);
+        addglobal(js, "requestIdleCallback", js->natives[NATIVE_IDLECALLBACK]);
+        addglobal(js, "cancelIdleCallback", js->natives[NATIVE_CLEARTIMER]);
+        addglobal(js, "postMessage", js->natives[NATIVE_POSTMESSAGE]);
+
+    }
+
     addglobal(js, "console", newobject(js, KIND_CONSOLE, 0, 0));
     addglobal(js, "matchMedia", js->natives[NATIVE_MATCHMEDIA]);
     addglobal(js, "setTimeout", js->natives[NATIVE_SETTIMEOUT]);
@@ -15970,8 +16395,15 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
             struct js_value yes = value(JS_BOOLEAN, 1);
             struct js_property *navigator = findproperty(js, js->global, internstring(js, "navigator"));
 
+            struct js_value no = value(JS_BOOLEAN, 0);
+            struct js_value languages = newarray(js);
+            struct js_value english = stringvalue(js, "en-US");
+
             /* cookies are kept, and consent banners give up without this */
             putproperty(js, navigator->value.number, internstring(js, "cookieEnabled"), &yes);
+            putproperty(js, navigator->value.number, internstring(js, "webdriver"), &no);
+            pusharray(js, &languages, &english);
+            putproperty(js, navigator->value.number, internstring(js, "languages"), &languages);
 
         }
 
@@ -16021,6 +16453,8 @@ void js_setview(struct js_engine *js, unsigned int width, unsigned int height, s
     unsigned int i;
 
     js->measure = measure;
+    js->viewwidth = width;
+    js->viewheight = height;
 
     /* the window and screen are the size of the view, which never scrolls as far as scripts know */
     for (i = 0; i < VIEWFIELDS; i++)
@@ -16051,7 +16485,7 @@ void js_setview(struct js_engine *js, unsigned int width, unsigned int height, s
 
 }
 
-void js_run(struct js_engine *js, char *source, unsigned int count)
+static void runsource(struct js_engine *js, char *source, unsigned int count)
 {
 
     struct parser parser;
@@ -16089,7 +16523,6 @@ void js_run(struct js_engine *js, char *source, unsigned int count)
 
     }
 
-    js->steps = 0;
     js->throwing = 0;
     completion.type = COMPLETION_NORMAL;
 
@@ -16103,6 +16536,14 @@ void js_run(struct js_engine *js, char *source, unsigned int count)
     js->throwing = 0;
     js->suspended = 0;
 
+}
+
+void js_run(struct js_engine *js, char *source, unsigned int count)
+{
+
+    js->steps = 0;
+
+    runsource(js, source, count);
     runjobs(js);
 
 }
@@ -16396,15 +16837,11 @@ void js_setcookie(struct js_engine *js, char *cookie)
 
     putproperty(js, js->documentobject, internstring(js, "cookie"), &text);
 
-    js->cookie = text.number;
-
 }
 
 char *js_getcookie(struct js_engine *js)
 {
 
-    struct js_property *text = findproperty(js, js->documentobject, internstring(js, "cookie"));
-
-    return (text && text->value.type == JS_STRING && text->value.number != js->cookie) ? getstring(js, text->value.number) : 0;
+    return (js->cookielines) ? getstring(js, js->cookielines) : 0;
 
 }
