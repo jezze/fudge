@@ -788,20 +788,55 @@ static void setwm(char *line, unsigned int length)
 
 }
 
+static struct message_videoconf readmode(char *line, unsigned int length)
+{
+
+    struct line_value value = line_getvalue(line, length, "mode");
+    unsigned int x1 = buffer_findbyte(value.start, value.length, 'x');
+    unsigned int x2 = (x1 < value.length) ? x1 + 1 + buffer_findbyte(value.start + x1 + 1, value.length - x1 - 1, 'x') : value.length;
+    struct message_videoconf mode;
+
+    mode.width = 0;
+    mode.height = 0;
+    mode.bpp = 4;
+
+    if (x2 < value.length)
+    {
+
+        unsigned int width = cstring_read_value(value.start, x1, 10);
+        unsigned int height = cstring_read_value(value.start + x1 + 1, x2 - x1 - 1, 10);
+        unsigned int bpp = cstring_read_value(value.start + x2 + 1, value.length - x2 - 1, 10) / 8;
+
+        if (width && height && bpp)
+        {
+
+            mode.width = width;
+            mode.height = height;
+            mode.bpp = bpp;
+
+        }
+
+    }
+
+    return mode;
+
+}
+
 static void readvideo(char *line, unsigned int length)
 {
 
     struct line_value device = line_getvalue(line, length, "device");
     struct line_value enabled = line_getvalue(line, length, "enabled");
+    struct message_videoconf mode = readmode(line, length);
     struct videoconfig *config;
 
     if (state.nvideoconfigs >= VIDEOS)
         return;
 
     config = &state.videoconfig[state.nvideoconfigs];
-    config->videoconf.width = readnumber(line, length, "width", 10, 0);
-    config->videoconf.height = readnumber(line, length, "height", 10, 0);
-    config->videoconf.bpp = readnumber(line, length, "bpp", 10, 4);
+    config->videoconf.width = mode.width;
+    config->videoconf.height = mode.height;
+    config->videoconf.bpp = mode.bpp;
     config->enabled = !isword(enabled.start, enabled.length, "off");
 
     if (device.length && device.length < DEVICENAME)

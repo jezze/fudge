@@ -20,24 +20,13 @@
               ]
             }
             {
-              path: width
-              label: Width
-              default: 0
-            }
-            {
-              path: height
-              label: Height
-              default: 0
-            }
-            {
-              path: bpp
-              label: "Bytes per pixel"
+              path: mode
+              label: Resolution
               type: choice
-              default: 4
+              default: preferred
+              source: videomodes
               options: [
-                { value: 2 label: "16 bit" }
-                { value: 3 label: "24 bit" }
-                { value: 4 label: "32 bit" }
+                { value: preferred label: Preferred }
               ]
             }
           ]

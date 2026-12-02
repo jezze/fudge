@@ -1190,6 +1190,58 @@ static struct text getchoicelabel(unsigned int options, struct text value)
 
 }
 
+static struct text getrecorddevice(struct target *target)
+{
+
+    unsigned int element = (target->node != NODE_NONE) ? file->nodes[target->node].parent : target->parent;
+    unsigned int fields = schema.nodes[target->field].parent;
+    unsigned int node;
+
+    if (target->create != NODE_NONE)
+        return maketext(target->device);
+
+    if (element == NODE_NONE || fields == NODE_NONE)
+        return maketext("");
+
+    node = findchild(file, element, getattribute(schema.nodes[fields].parent, "key"));
+
+    return (istyped(file, node, NODE_SCALAR)) ? gettext(file, node) : maketext("");
+
+}
+
+static void addvideomodes(struct name *name, struct target *target)
+{
+
+    struct text device = getrecorddevice(target);
+    struct message_videomodes videomodes;
+    char channelname[DEVICE_SIZE];
+    unsigned int channel;
+    unsigned int i;
+
+    if (!device.length || device.length >= DEVICE_SIZE)
+        return;
+
+    cstring_write_fmt(channelname, DEVICE_SIZE, 0, "%w\\0", device.start, &device.length);
+
+    channel = channel_lookup(channelname);
+
+    if (!channel || !channel_request(channel, MESSAGE_TYPE_VIDEOMODEREQUEST, 0, 0, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes))
+        return;
+
+    for (i = 0; i < videomodes.count && i < MESSAGE_VIDEOMODES; i++)
+    {
+
+        struct message_videoconf *mode = &videomodes.modes[i];
+        unsigned int bits = mode->bpp * 8;
+
+        reserve();
+
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ c%s \"%ux%ux%u\" label \"%ux%ux%u\"\n", name->id, &mode->width, &mode->height, &bits, &mode->width, &mode->height, &bits);
+
+    }
+
+}
+
 static void addcycle(char *parent, struct target target)
 {
 
@@ -1204,10 +1256,7 @@ static void addcycle(char *parent, struct target target)
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- c%s\n+ cycle id \"c%s\" in \"%s\" mode \"%s\" span \"1\" data \"c%s\" onclick \"choose\" label \"%w\"\n", name.id, name.id, parent, (iseditable(target)) ? "normal" : "disabled", name.id, label.start, &label.length);
 
-    if (options == NODE_NONE)
-        return;
-
-    for (option = options + 1; option < schema.nodes[options].next; option = schema.nodes[option].next)
+    for (option = options + 1; options != NODE_NONE && option < schema.nodes[options].next; option = schema.nodes[option].next)
     {
 
         struct text value = getattribute(option, "value");
@@ -1218,6 +1267,9 @@ static void addcycle(char *parent, struct target target)
         outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ c%s \"%w\" label \"%w\"\n", name.id, value.start, &value.length, (text.length) ? text.start : value.start, (text.length) ? &text.length : &value.length);
 
     }
+
+    if (matchtext(getattribute(target.field, "source"), maketext("videomodes")))
+        addvideomodes(&name, &target);
 
 }
 
