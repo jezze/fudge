@@ -19,6 +19,7 @@
 #define CHUNKFRAMES                     1024
 #define AHEADMS                         200
 #define LATEMS                          300
+#define CONFIGSIZE                      256
 #define VOLUME_FULL                     100
 
 struct channel
@@ -235,13 +236,17 @@ static void onconfig(struct message *message)
 static void loadconfig(void)
 {
 
+    char data[CONFIGSIZE];
+    unsigned int count = 0;
     struct message *message;
 
     channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "doom");
 
-    /* the lines come first, then a response that says there are no more */
+    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
+        count += buffer_write(data, CONFIGSIZE, message->data, message->length, count);
+
+    configlines(data, count);
 
 }
 

@@ -13,6 +13,7 @@
 #define COUNTSPERTICK                   20
 #define SCREENS                         16
 #define SCREENSIZE                      (SCREENWIDTH * SCREENHEIGHT * 4)
+#define CONFIGSIZE                      256
 #define VOLUME_FULL                     100
 
 extern int g_argc;
@@ -577,13 +578,17 @@ static void onconfig(struct message *message)
 static void loadconfig(void)
 {
 
+    char data[CONFIGSIZE];
+    unsigned int count = 0;
     struct message *message;
 
     channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "pop");
 
-    /* the lines come first, then a response that says there are no more */
+    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
+        count += buffer_write(data, CONFIGSIZE, message->data, message->length, count);
+
+    configlines(data, count);
 
 }
 

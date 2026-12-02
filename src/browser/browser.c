@@ -40,6 +40,7 @@
 #define COOKIESIZE                      2048
 #define REFRESHDELAY                    5
 #define AGENTSIZE                       128
+#define CONFIGSIZE                      512
 
 struct image
 {
@@ -2490,13 +2491,17 @@ static void configlines(char *data, unsigned int count)
 static void loadconfig(void)
 {
 
+    char data[CONFIGSIZE];
+    unsigned int count = 0;
     struct message *message;
 
     channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "browser");
 
-    /* the lines come first, then a response that says there are no more */
+    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
+        count += buffer_write(data, CONFIGSIZE, message->data, message->length, count);
+
+    configlines(data, count);
 
 }
 

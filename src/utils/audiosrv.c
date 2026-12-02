@@ -707,13 +707,17 @@ static void onwalkrequest(struct message *message)
 static void loadconfig(unsigned int config)
 {
 
+    static char data[0x1000];
+    unsigned int count = 0;
     struct message *message;
 
     channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
 
-    /* the lines come first, then a response that says there are no more */
+    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
+        count += buffer_write(data, 0x1000, message->data, message->length, count);
+
+    configlines(data, count);
 
 }
 
