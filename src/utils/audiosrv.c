@@ -467,24 +467,12 @@ static unsigned int findconfigured(char *name)
 
 }
 
-/* device <name> [volume] [on|off]; a device listed again keeps its place */
-static void adddevice(char *rest, unsigned int length)
+/* a device listed again keeps its place */
+static void adddevice(char *name, unsigned int volume, unsigned int enabled)
 {
 
-    unsigned int nameend = buffer_findbyte(rest, length, ' ');
-    unsigned int volumestart = (nameend < length) ? nameend + 1 : length;
-    unsigned int volumeend = volumestart + buffer_findbyte(rest + volumestart, length - volumestart, ' ');
-    unsigned int enabledstart = (volumeend < length) ? volumeend + 1 : length;
-    char name[DEVICENAME];
+    unsigned int index = findconfigured(name);
     struct device *device;
-    unsigned int index;
-
-    if (!nameend || nameend >= DEVICENAME)
-        return;
-
-    cstring_write_fmt(name, DEVICENAME, 0, "%w\\0", rest, &nameend);
-
-    index = findconfigured(name);
 
     if (index == DEVICES)
         return;
@@ -497,11 +485,8 @@ static void adddevice(char *rest, unsigned int length)
     buffer_clear(device, sizeof (struct device));
     cstring_write_fmt(device->name, DEVICENAME, 0, "%s\\0", name);
 
-    device->volume = (volumeend > volumestart) ? cstring_read_value(rest + volumestart, volumeend - volumestart, 10) : VOLUME_FULL;
-    device->enabled = !(length - enabledstart == 3 && buffer_match(rest + enabledstart, "off", 3));
-
-    if (device->volume > VOLUME_FULL)
-        device->volume = VOLUME_FULL;
+    device->volume = (volume > VOLUME_FULL) ? VOLUME_FULL : volume;
+    device->enabled = enabled;
 
 }
 
@@ -522,21 +507,35 @@ static void adddefaults(void)
             break;
 
         if (findconfigured(name) == configured.count)
-            adddevice(name, cstring_length(name));
+            adddevice(name, VOLUME_FULL, 1);
 
     }
+
+}
+
+static void readdevice(char *line, unsigned int length)
+{
+
+    struct line_value device = line_getvalue(line, length, "device");
+    struct line_value volume = line_getvalue(line, length, "volume");
+    struct line_value enabled = line_getvalue(line, length, "enabled");
+    char name[DEVICENAME];
+
+    if (!device.length || device.length >= DEVICENAME)
+        return;
+
+    cstring_write_fmt(name, DEVICENAME, 0, "%w\\0", device.start, &device.length);
+    adddevice(name, (volume.length) ? cstring_read_value(volume.start, volume.length, 10) : VOLUME_FULL, !(enabled.length == 3 && buffer_match(enabled.start, "off", 3)));
 
 }
 
 static void configline(char *line, unsigned int length)
 {
 
-    unsigned int namelength = buffer_findbyte(line, length, ' ');
-
-    if (namelength == 7 && length == 7 && buffer_match(line, "devices", 7))
+    if (line_iskind(line, length, "audios"))
         configured.count = 0;
-    else if (namelength == 6 && length > 7 && buffer_match(line, "device", 6))
-        adddevice(line + 7, length - 7);
+    else if (line_iskind(line, length, "audio"))
+        readdevice(line, length);
 
 }
 
@@ -713,8 +712,8 @@ static void onmain(struct message *message)
     unsigned int config;
     struct message_timerinfo timerinfo;
 
-    configlines("devices", 7);
-    configlines(data, system_feed(0, 0, data, 0x1000, "mq -query .devices -format \"device {device} {volume} {enabled}\" %s", option_getstring("config")));
+    configlines("audios", 6);
+    configlines(data, system_feed(0, 0, data, 0x1000, "mq -query .devices -kind audio %s", option_getstring("config")));
     adddefaults();
     applyconfig();
 

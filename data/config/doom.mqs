@@ -36,6 +36,6 @@
     }
   ]
   apply: [
-    { format: "sound doom {volume} {enabled}" }
+    { kind: doom }
   ]
 }

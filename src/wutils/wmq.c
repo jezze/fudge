@@ -2127,6 +2127,51 @@ static void addformat(struct batch *batch, struct text format, unsigned int cont
 
 }
 
+static void addkind(struct batch *batch, struct text kind, unsigned int context)
+{
+
+    char line[LINE_SIZE];
+    struct text text;
+    unsigned int count = 0;
+    unsigned int child;
+
+    if (!istyped(file, context, NODE_OBJECT))
+        return;
+
+    count += buffer_write(line, LINE_SIZE, kind.start, kind.length, count);
+
+    for (child = context + 1; child < file->nodes[context].next; child = file->nodes[child].next)
+    {
+
+        if (istyped(file, child, NODE_SCALAR))
+        {
+
+            struct text key = getkey(file, child);
+            struct text value = gettext(file, child);
+
+            count += cstring_write_fmt(line, LINE_SIZE, count, " %w \"%w\"", key.start, &key.length, value.start, &value.length);
+
+        }
+
+    }
+
+    text.start = line;
+    text.length = count;
+
+    addline(batch, text);
+
+}
+
+static void addentry(struct batch *batch, struct text format, struct text kind, unsigned int context)
+{
+
+    if (kind.length)
+        addkind(batch, kind, context);
+    else
+        addformat(batch, format, context);
+
+}
+
 static void addfile(struct batch *batch)
 {
 
@@ -2142,11 +2187,12 @@ static void addfile(struct batch *batch)
         struct text line = getattribute(entry, "line");
         struct text query = getattribute(entry, "query");
         struct text format = getattribute(entry, "format");
+        struct text kind = getattribute(entry, "kind");
 
         if (line.length)
             addonce(batch, line);
 
-        if (!format.length)
+        if (!format.length && !kind.length)
             continue;
 
         if (query.length)
@@ -2159,14 +2205,14 @@ static void addfile(struct batch *batch)
                 continue;
 
             for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
-                addformat(batch, format, element);
+                addentry(batch, format, kind, element);
 
         }
 
         else
         {
 
-            addformat(batch, format, 0);
+            addentry(batch, format, kind, 0);
 
         }
 

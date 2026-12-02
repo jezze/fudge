@@ -190,22 +190,20 @@ void I_UpdateSound(void)
 static void configline(char *line, unsigned int length)
 {
 
-    unsigned int volumeend;
-    unsigned int enabledstart;
+    struct line_value level;
+    struct line_value enabled;
 
-    if (length < 11 || !buffer_match(line, "sound doom ", 11))
+    if (!line_iskind(line, length, "doom"))
         return;
 
-    line += 11;
-    length -= 11;
-    volumeend = buffer_findbyte(line, length, ' ');
-    enabledstart = (volumeend < length) ? volumeend + 1 : length;
-    volume = (volumeend) ? cstring_read_value(line, volumeend, 10) : VOLUME_FULL;
+    level = line_getvalue(line, length, "volume");
+    enabled = line_getvalue(line, length, "enabled");
+    volume = (level.length) ? cstring_read_value(level.start, level.length, 10) : VOLUME_FULL;
 
     if (volume > VOLUME_FULL)
         volume = VOLUME_FULL;
 
-    if (length - enabledstart == 3 && buffer_match(line + enabledstart, "off", 3))
+    if (enabled.length == 3 && buffer_match(enabled.start, "off", 3))
         volume = 0;
 
 }
@@ -240,7 +238,7 @@ static void loadconfig(void)
 
     char data[CONFIGSIZE];
 
-    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -format \"sound doom {volume} {enabled}\" %s", option_getstring("config")));
+    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -kind doom %s", option_getstring("config")));
 
 }
 

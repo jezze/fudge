@@ -458,13 +458,67 @@ static unsigned int matchfilter(struct parser *ps, struct piece *piece)
 
 }
 
+static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
+{
+
+    struct parser field;
+
+    field.pos = ps->pos;
+    field.source = ps->source;
+
+    next(&field);
+    skip_separators(&field);
+
+    while (!is_object_end(&field))
+    {
+
+        char *name = field.pos;
+        unsigned int len = 0;
+
+        while (!is_key_end(&field))
+        {
+
+            next(&field);
+
+            len++;
+
+        }
+
+        next(&field);
+        skip_separators(&field);
+
+        if (is_object_start(&field) || is_array_start(&field))
+        {
+
+            skip_value(&field);
+
+        }
+
+        else
+        {
+
+            struct value value = getvalue(&field);
+
+            c += cstring_write_fmt(line, MESSAGE_SIZE - 1, c, " %w \"%w\"", name, &len, value.start, &value.length);
+
+        }
+
+        skip_separators(&field);
+
+    }
+
+    return c;
+
+}
+
 static void output(struct parser *ps, char *format)
 {
 
+    char *kind = option_getstring("kind");
     char line[MESSAGE_SIZE];
     unsigned int c = 0;
 
-    if (!format[0])
+    if (!format[0] && !kind[0])
     {
 
         struct value value = getvalue(ps);
@@ -491,6 +545,22 @@ static void output(struct parser *ps, char *format)
             skip_separators(ps);
 
         }
+
+        return;
+
+    }
+
+    if (kind[0])
+    {
+
+        c += cstring_write_fmt(line, MESSAGE_SIZE - 1, c, "%s", kind);
+
+        if (is_object_start(ps))
+            c = writepairs(ps, line, c);
+
+        line[c] = '\n';
+
+        channel_send(ps->source, MESSAGE_TYPE_DATA, c + 1, line);
 
         return;
 
@@ -823,6 +893,7 @@ void init(void)
 
     option_add("query", ".");
     option_add("format", "");
+    option_add("kind", "");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

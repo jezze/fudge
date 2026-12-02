@@ -7,6 +7,7 @@ O:=\
     $(DIR_LIB)/fudge/record.o \
     $(DIR_LIB)/fudge/cstring.o \
     $(DIR_LIB)/fudge/keys.o \
+    $(DIR_LIB)/fudge/line.o \
     $(DIR_LIB)/fudge/list.o \
     $(DIR_LIB)/fudge/message.o \
     $(DIR_LIB)/fudge/mtwist.o \

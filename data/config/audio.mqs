@@ -44,7 +44,7 @@
     }
   ]
   apply: [
-    { line: devices }
-    { query: devices format: "device {device} {volume} {enabled}" }
+    { line: audios }
+    { query: devices kind: audio }
   ]
 }
