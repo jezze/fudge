@@ -2250,11 +2250,7 @@ static void publish(unsigned int source)
 
     setarea(area);
 
-    if (!batch.count)
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Nothing to apply\"\n");
-    else if (sendlines(target, &batch))
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Applied\"\n");
-    else
+    if (!sendlines(target, &batch))
         channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Could not apply\"\n");
 
 }

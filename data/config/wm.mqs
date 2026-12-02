@@ -1,7 +1,7 @@
 {
   sections: [
     {
-      label: General
+      label: "Window Manager"
       fields: [
         {
           path: layout
