@@ -8,7 +8,6 @@ unsigned int channel_sendid(unsigned int target, unsigned int event, char *id);
 unsigned int channel_sendpath(unsigned int target, char *path);
 unsigned int channel_send_fmtv(unsigned int target, unsigned int event, char *fmt, void **args);
 unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer);
-struct message *channel_pick(void);
 unsigned int channel_process(void);
 unsigned int channel_drain(void);
 void channel_hold(void);

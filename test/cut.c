@@ -105,7 +105,7 @@ static void onmain(struct message *message)
     start(targets[1], targets[0], targets[2]);
     start(targets[0], 0, targets[1]);
 
-    while (done < STAGES && (current = channel_pick()))
+    while (done < STAGES && (current = channel_poll(0, 0)))
     {
 
         struct message_status *status;

@@ -80,7 +80,7 @@ static void onmain(struct message *message)
     channel_send(source, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
     channel_send(source, MESSAGE_TYPE_TERM, 0, 0);
 
-    while (done < STAGES && (current = channel_pick()))
+    while (done < STAGES && (current = channel_poll(0, 0)))
     {
 
         if (current->source != source && current->source != tr)

@@ -49,7 +49,7 @@ static void onmain(struct message *message)
     if (started < HELPERS)
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "only %u helpers started\n", &started);
 
-    while (done < started && (current = channel_pick()))
+    while (done < started && (current = channel_poll(0, 0)))
     {
 
         for (i = 0; i < started && helpers[i] != current->source; i++);

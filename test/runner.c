@@ -128,7 +128,7 @@ static unsigned int run(unsigned int id, char *name)
     channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
     arm(id, DEADLINE);
 
-    while ((message = channel_pick()))
+    while ((message = channel_poll(0, 0)))
     {
 
         struct message_status *status;

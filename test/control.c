@@ -24,7 +24,7 @@ static void onmain(struct message *message)
     channel_send(helper, MESSAGE_TYPE_MAIN, sizeof (struct message_pipe), &pipe);
     channel_send(helper, MESSAGE_TYPE_TERM, 0, 0);
 
-    while ((current = channel_pick()))
+    while ((current = channel_poll(0, 0)))
     {
 
         if (current->source != helper)

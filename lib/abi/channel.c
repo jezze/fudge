@@ -109,19 +109,6 @@ static void finish(struct message *message)
 
 }
 
-static struct message *hand(struct message_box *box)
-{
-
-    finish(&held.message);
-    buffer_copy(&held, box, sizeof (struct message_box));
-
-    if (box->message.data == box->payload)
-        held.message.data = held.payload;
-
-    return &held.message;
-
-}
-
 static unsigned int canpick(void)
 {
 
@@ -162,6 +149,22 @@ static void dispatch(struct message *message)
 
     if (message->type < CHANNEL_EVENTS && listeners[message->type])
         listeners[message->type](message);
+
+    finish(message);
+
+}
+
+static struct message *hand(struct message_box *box)
+{
+
+    apply(&box->message);
+    finish(&held.message);
+    buffer_copy(&held, box, sizeof (struct message_box));
+
+    if (box->message.data == box->payload)
+        held.message.data = held.payload;
+
+    return &held.message;
 
 }
 
@@ -248,19 +251,6 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
         return channel_toolong();
 
     return (deliver(0, target, event, count, data, 0)) ? event : 0;
-
-}
-
-static unsigned int discard(unsigned int ichannel)
-{
-
-    struct message_box box;
-    unsigned int status = call_pick(ichannel, &box, 0);
-
-    if (status == MESSAGE_OK)
-        finish(&box.message);
-
-    return status;
 
 }
 
@@ -430,24 +420,6 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 
 }
 
-struct message *channel_pick(void)
-{
-
-    struct message_box box;
-
-    if (pick(&box))
-    {
-
-        apply(&box.message);
-
-        return hand(&box);
-
-    }
-
-    return 0;
-
-}
-
 unsigned int channel_process(void)
 {
 
@@ -457,7 +429,6 @@ unsigned int channel_process(void)
     {
 
         dispatch(&box.message);
-        finish(&box.message);
 
         return box.message.type;
 
@@ -477,7 +448,6 @@ unsigned int channel_drain(void)
     {
 
         dispatch(&box.message);
-        finish(&box.message);
 
     }
 
@@ -507,11 +477,10 @@ struct message *channel_poll(unsigned int source, unsigned int event)
     while (pick(&box))
     {
 
-        if (box.message.source == source && (!event || box.message.type == event))
+        if ((!source || box.message.source == source) && (!event || box.message.type == event))
             return hand(&box);
 
         dispatch(&box.message);
-        finish(&box.message);
 
         if (box.message.source == source && box.message.type == MESSAGE_TYPE_STATUS)
             return 0;
@@ -646,7 +615,14 @@ static void abortplace(unsigned int target, unsigned int event, unsigned int cou
 
     /* the task is going: what waits for it is dropped unread, only to make room for whoever is refused by it */
     while ((call_place(0, target, event, count, data, 0) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
-        discard(0);
+    {
+
+        struct message_box box;
+
+        if (call_pick(0, &box, 0) == MESSAGE_OK)
+            finish(&box.message);
+
+    }
 
 }
 
