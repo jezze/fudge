@@ -24,8 +24,8 @@
           ]
         }
         {
-          path: theme
-          label: Theme
+          path: scheme
+          label: "Color scheme"
           type: choice
           default: light
           options: [

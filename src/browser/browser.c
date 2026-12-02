@@ -1854,13 +1854,6 @@ static void showstate(void)
 
 }
 
-static void showscheme(void)
-{
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= scheme label \"%s\"\n", (scheme == CSS_SCHEME_DARK) ? "Light" : "Dark");
-
-}
-
 static void applyscheme(void)
 {
 
@@ -1869,7 +1862,6 @@ static void applyscheme(void)
     if (settings.javascript)
         js_dispatch(js, JS_MEDIA, "change");
 
-    showscheme();
     render();
 
 }
@@ -2448,13 +2440,13 @@ static unsigned int readswitch(struct line_value value, unsigned int fallback)
 static void configline(char *line, unsigned int length)
 {
 
-    struct line_value theme;
+    struct line_value value;
     struct line_value agent;
 
     if (!line_iskind(line, length, "browser"))
         return;
 
-    theme = line_getvalue(line, length, "theme");
+    value = line_getvalue(line, length, "scheme");
     agent = line_getvalue(line, length, "useragent");
     settings.javascript = readswitch(line_getvalue(line, length, "javascript"), settings.javascript);
     settings.cookies = readswitch(line_getvalue(line, length, "cookies"), settings.cookies);
@@ -2463,9 +2455,9 @@ static void configline(char *line, unsigned int length)
     if (agent.length && agent.length < AGENTSIZE && buffer_findbyte(agent.start, agent.length, '"') == agent.length)
         copystring(settings.useragent, AGENTSIZE, agent.start, agent.length);
 
-    if (theme.length == 4 && buffer_match(theme.start, "dark", 4))
+    if (value.length == 4 && buffer_match(value.start, "dark", 4))
         scheme = CSS_SCHEME_DARK;
-    else if (theme.length == 5 && buffer_match(theme.start, "light", 5))
+    else if (value.length == 5 && buffer_match(value.start, "light", 5))
         scheme = CSS_SCHEME_LIGHT;
 
 }
@@ -2536,7 +2528,6 @@ static void onmain(struct message *message)
             if (config)
                 loadconfig();
 
-            showscheme();
             navigate((url[0]) ? url : "about:home", 1, &get);
 
             if (config)
@@ -2670,15 +2661,6 @@ static void onwmevent(struct message *message)
             scripted[0] = '\0';
 
             stoploading();
-
-        }
-
-        else if (line_iskind(data, length, "scheme"))
-        {
-
-            scheme = (scheme == CSS_SCHEME_DARK) ? CSS_SCHEME_LIGHT : CSS_SCHEME_DARK;
-
-            applyscheme();
 
         }
 
