@@ -116,14 +116,7 @@ static void apply(struct message *message)
 
     case MESSAGE_TYPE_TERM:
         if (state == CHANNEL_STATE_OPENED)
-        {
-
-            unsigned int input = (pipe.prev) ? pipe.prev : owner;
-
-            if (!input || message->source == input)
-                state = CHANNEL_STATE_CLOSING;
-
-        }
+            state = CHANNEL_STATE_CLOSING;
 
         break;
 
