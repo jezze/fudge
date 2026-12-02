@@ -53,12 +53,14 @@
 #define NODE_REGEX                      41
 #define NODE_YIELD                      42
 #define NODE_LABEL                      43
+#define NODE_AWAIT                      44
 #define FUNCTION_DERIVED                1
 #define FUNCTION_ARROW                  2
 #define FUNCTION_ARGUMENTS              4
 #define FUNCTION_CLASS                  8
 #define FUNCTION_NEWTARGET              16
 #define FUNCTION_GENERATOR              32
+#define FUNCTION_ASYNC                  64
 #define GENERATORLIMIT                  1024
 #define MEMBER_STATIC                   1
 #define MEMBER_COMPUTED                 2
@@ -133,6 +135,20 @@
 #define KIND_SET                        18
 #define KIND_GETTER                     19
 #define KIND_ATTRIBUTES                 20
+#define KIND_PROMISE                    21
+#define PROMISE_PENDING                 0
+#define PROMISE_FULFILLED               1
+#define PROMISE_REJECTED                2
+#define REACTION_THEN                   0
+#define REACTION_FINALLY                1
+#define REACTION_ADOPT                  2
+#define REACTION_ALL                    3
+#define REACTION_ALLSETTLED             4
+#define REACTION_RACE                   5
+#define REACTION_ANY                    6
+#define JOB_REACTION                    0
+#define JOB_THENABLE                    1
+#define JOB_CALL                        2
 #define ACCESSOR_GET                    1
 #define ACCESSOR_SET                    2
 #define NATIVE_NOOP                     0
@@ -267,11 +283,11 @@
 #define NATIVE_NEWURL                   138
 #define NATIVE_HASOWN                   139
 #define NATIVE_FETCH                    140
-#define NATIVE_PENDING                  141
+#define NATIVE_THEN                     141
 #define NATIVE_PROMISE                  142
 #define NATIVE_PROMISERESOLVE           143
-#define NATIVE_PROMISENEVER             144
-#define NATIVE_SETTLED                  145
+#define NATIVE_PROMISEREJECT            144
+#define NATIVE_CATCH                    145
 #define NATIVE_OBSERVER                 146
 #define NATIVE_NORECORDS                147
 #define NATIVE_CONTAINS                 148
@@ -379,6 +395,22 @@
 /* ordinary natives stay below 240, canvas methods begin at 320, where the ranges of date methods and math functions begin, location methods follow the canvas */
 #define NATIVE_NAVIGATE                 356
 #define NATIVE_RELOAD                   357
+#define NATIVE_FINALLY                  358
+#define NATIVE_RESOLVEFUNCTION          359
+#define NATIVE_REJECTFUNCTION           360
+#define NATIVE_PROMISEALL               361
+#define NATIVE_PROMISEALLSETTLED        362
+#define NATIVE_PROMISERACE              363
+#define NATIVE_PROMISEANY               364
+#define NATIVE_QUEUEMICROTASK           365
+#define NATIVE_RESPONSETEXT             366
+#define NATIVE_RESPONSEJSON             367
+#define NATIVE_HEADERSGET               368
+#define NATIVE_XHROPEN                  369
+#define NATIVE_XHRSEND                  370
+#define NATIVE_XHRFINISH                371
+#define NATIVE_XHRLISTEN                372
+#define NATIVE_ENUMERABLE               373
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -468,6 +500,7 @@
 #define MATH_MIN                        23
 #define NUMBERCONSTANTS                 8
 #define ERRORS                          5
+#define ELEMENTTYPES                    16
 #define NATIVE_FILL                     99
 #define SELECTORSIZE                    128
 #define STYLESIZE                       512
@@ -478,6 +511,8 @@
 #define LOCATIONFIELDS                  8
 #define NAVIGATORFIELDS                 5
 #define TIMERCHAIN                      32
+#define JOBCHAIN                        16384
+#define AWAITROUNDS                     256
 #define COLLECTIONMETHODS               11
 #define SYMBOLS                         4
 #define REPEATMAX                       0x7FFF
@@ -524,6 +559,7 @@ struct parser
     unsigned int noin;
     unsigned int uses;
     unsigned int star;
+    unsigned int async;
     unsigned int functions;
 
 };
@@ -691,6 +727,7 @@ static char *rectfields[RECTFIELDS] = {"x", "y", "width", "height", "left", "top
 static char *canvasmethods[CANVASMETHODS] = {
     "fillRect", "strokeRect", "clearRect", "beginPath", "closePath", "moveTo", "lineTo", "arc", "rect", "fill", "stroke", "save", "restore", "translate", "scale", "rotate", "setTransform", "resetTransform", "transform", "quadraticCurveTo", "bezierCurveTo", "ellipse", "arcTo", "roundRect", "createLinearGradient", "createRadialGradient", "createPattern", "measureText", "fillText", "strokeText", "drawImage", "setLineDash", "clip", "getImageData", "putImageData", "isPointInPath"
 };
+static char *elementtypes[ELEMENTTYPES][2] = {{"HTMLAnchorElement", "a"}, {"HTMLAudioElement", "audio"}, {"HTMLButtonElement", "button"}, {"HTMLCanvasElement", "canvas"}, {"HTMLDivElement", "div"}, {"HTMLFormElement", "form"}, {"HTMLIFrameElement", "iframe"}, {"HTMLImageElement", "img"}, {"HTMLInputElement", "input"}, {"HTMLLinkElement", "link"}, {"HTMLScriptElement", "script"}, {"HTMLSelectElement", "select"}, {"HTMLSpanElement", "span"}, {"HTMLTemplateElement", "template"}, {"HTMLTextAreaElement", "textarea"}, {"HTMLVideoElement", "video"}};
 static struct method errornames[ERRORS] = {{"Error", NATIVE_ERROR}, {"TypeError", NATIVE_TYPEERROR}, {"RangeError", NATIVE_RANGEERROR}, {"ReferenceError", NATIVE_REFERENCEERROR}, {"SyntaxError", NATIVE_SYNTAXERROR}};
 static char *navigatorfields[NAVIGATORFIELDS][2] = {{"userAgent", "Mozilla/5.0 (fudge)"}, {"appVersion", "5.0 (fudge)"}, {"platform", "fudge"}, {"vendor", ""}, {"language", "en-US"}};
 static struct method collectionmethods[COLLECTIONMETHODS] = {
@@ -1760,8 +1797,36 @@ static void nexttoken(struct parser *parser)
 
         }
 
-        while (parser->offset < parser->count && (cstring_isdigit(source[parser->offset]) || source[parser->offset] == '.' || source[parser->offset] == 'e' || source[parser->offset] == 'E' || source[parser->offset] == '_'))
+        /* one fraction and one exponent with its sign, so 1..x and 1.5.x are members and 1e-5 is one number */
+        if (base == 10 && parser->offset < parser->count && source[parser->offset] == '.')
+        {
+
             parser->offset++;
+
+            while (parser->offset < parser->count && (cstring_isdigit(source[parser->offset]) || source[parser->offset] == '_'))
+                parser->offset++;
+
+        }
+
+        if (base == 10 && parser->offset + 1 < parser->count && (source[parser->offset] == 'e' || source[parser->offset] == 'E'))
+        {
+
+            unsigned int exponent = parser->offset + 1;
+
+            if (exponent + 1 < parser->count && (source[exponent] == '+' || source[exponent] == '-'))
+                exponent++;
+
+            if (cstring_isdigit(source[exponent]))
+            {
+
+                parser->offset = exponent;
+
+                while (parser->offset < parser->count && (cstring_isdigit(source[parser->offset]) || source[parser->offset] == '_'))
+                    parser->offset++;
+
+            }
+
+        }
 
         /* a bigint is kept as a number */
         if (parser->offset < parser->count && source[parser->offset] == 'n')
@@ -1990,9 +2055,15 @@ static void skipasync(struct parser *parser)
 
     next = peektoken(parser);
 
-    /* there are no promises, so an async function runs like any other and await just takes the value */
+    /* the function that follows is marked async when its body is parsed */
     if (next.type == TOKEN_NAME || (next.type == TOKEN_PUNCTUATOR && parser->source[next.start] == '('))
+    {
+
         nexttoken(parser);
+
+        parser->async = 1;
+
+    }
 
 }
 
@@ -2063,10 +2134,12 @@ static unsigned int parsebody(struct parser *parser, unsigned int node)
     unsigned int outer = parser->uses;
     unsigned int noin = parser->noin;
     unsigned int generator = (parser->star) ? FUNCTION_GENERATOR : 0;
+    unsigned int async = (parser->async) ? FUNCTION_ASYNC : 0;
 
     parser->uses = 0;
     parser->noin = 0;
     parser->star = 0;
+    parser->async = 0;
 
     if (node)
     {
@@ -2074,7 +2147,7 @@ static unsigned int parsebody(struct parser *parser, unsigned int node)
         parser->js->nodes[node].a = parseparameters(parser);
         parser->js->nodes[node].b = parseblock(parser);
 
-        parser->js->nodes[node].c |= parser->uses | generator;
+        parser->js->nodes[node].c |= parser->uses | generator | async;
 
     }
 
@@ -2103,7 +2176,8 @@ static unsigned int parsefunction(struct parser *parser)
 static unsigned int parsearrowbody(struct parser *parser, unsigned int node)
 {
 
-    parser->js->nodes[node].c |= FUNCTION_ARROW;
+    parser->js->nodes[node].c |= FUNCTION_ARROW | ((parser->async) ? FUNCTION_ASYNC : 0);
+    parser->async = 0;
 
     if (ispunctuator(parser, "{"))
     {
@@ -2129,11 +2203,13 @@ static unsigned int tryarrow(struct parser *parser)
 
     unsigned int offset = parser->offset;
     unsigned int nodecount = parser->js->nodecount;
+    unsigned int async = parser->async;
     struct token token;
     unsigned int parameters;
 
     buffer_copy(&token, &parser->token, sizeof (struct token));
 
+    parser->async = 0;
     parameters = parseparameters(parser);
 
     if (!parser->failed && ispunctuator(parser, "=>"))
@@ -2147,6 +2223,7 @@ static unsigned int tryarrow(struct parser *parser)
             return 0;
 
         parser->js->nodes[node].a = parameters;
+        parser->async = async;
 
         return parsearrowbody(parser, node);
 
@@ -2290,10 +2367,13 @@ static unsigned int parseclass(struct parser *parser)
         if (accept(parser, ";"))
             continue;
 
+        parser->async = 0;
+
         while (isword(parser, "static") || isword(parser, "async"))
         {
 
             isstatic = isstatic || isword(parser, "static");
+            parser->async = parser->async || isword(parser, "async");
 
             nexttoken(parser);
 
@@ -2531,6 +2611,7 @@ static unsigned int parseprimary(struct parser *parser)
 
         }
 
+        parser->async = 0;
         node = newnode(parser, NODE_NAME);
 
         if (node)
@@ -2648,8 +2729,10 @@ static unsigned int parseprimary(struct parser *parser)
                 buffer_copy(&token, &parser->token, sizeof (struct token));
                 nexttoken(parser);
 
-                /* async before a method name is dropped: the method runs like any other */
-                if (parser->token.type != TOKEN_NAME)
+                /* async before a method name marks the method, otherwise async is the name */
+                if (parser->token.type == TOKEN_NAME)
+                    parser->async = 1;
+                else
                 {
 
                     parser->offset = offset;
@@ -3059,7 +3142,6 @@ static unsigned int parseunary(struct parser *parser)
 
     }
 
-    /* without promises, await just takes the value of its operand */
     if (isword(parser, "await"))
     {
 
@@ -3068,9 +3150,16 @@ static unsigned int parseunary(struct parser *parser)
         if (beginsoperand(parser, &next))
         {
 
+            unsigned int await;
+
             nexttoken(parser);
 
-            return parseunary(parser);
+            await = newnode(parser, NODE_AWAIT);
+
+            if (await)
+                parser->js->nodes[await].a = parseunary(parser);
+
+            return await;
 
         }
 
@@ -3715,7 +3804,8 @@ static unsigned int parsestatement(struct parser *parser)
 
             nexttoken(parser);
 
-            js->nodes[node].b = parseassignment(parser);
+            /* for-in takes a whole expression, commas and all, for-of only one */
+            js->nodes[node].b = (js->nodes[node].c == LOOP_OF) ? parseassignment(parser) : parseexpression(parser);
 
             expect(parser, ")");
 
@@ -5063,6 +5153,26 @@ static struct js_value attributevalue(struct js_engine *js, unsigned int index)
 
 }
 
+static struct js_value createdelement(struct js_engine *js, char *name)
+{
+
+    unsigned int node = html_createelement(js->document, name);
+
+    /* a script made here runs once it is in the document, unlike one written with innerHTML */
+    if (node && js->document->nodes[node].tag == HTML_TAG_SCRIPT)
+    {
+
+        if (js->scriptcount < JS_SCRIPTS)
+            js->scripts[js->scriptcount++] = node;
+        else
+            js->errors++;
+
+    }
+
+    return elementvalue(js, node);
+
+}
+
 static struct js_value getproperty(struct js_engine *js, struct js_value *target, unsigned int name)
 {
 
@@ -5101,7 +5211,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return value(JS_OBJECT, nativefor(js, NATIVE_TOLOCALESTRING));
 
         if (cstring_match(text, "valueOf"))
-            return value(JS_OBJECT, nativefor(js, NATIVE_IDENTITY));
+            return value(JS_OBJECT, nativefor(js, NATIVE_SELF));
 
         if (cstring_match(text, "toString"))
             return value(JS_OBJECT, nativefor(js, NATIVE_TOSTRING));
@@ -5363,7 +5473,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         }
 
-        if (cstring_match(text, "textContent") || cstring_match(text, "innerText") || (cstring_match(text, "value") && js->document->nodes[object->data].tag == HTML_TAG_TEXTAREA))
+        if (cstring_match(text, "textContent") || cstring_match(text, "innerText") || (cstring_match(text, "value") && js->document->nodes[object->data].tag == HTML_TAG_TEXTAREA) || (cstring_match(text, "text") && js->document->nodes[object->data].tag == HTML_TAG_SCRIPT))
             return textvalue(js, object->data);
 
         if (cstring_match(text, "value") && (js->document->nodes[object->data].tag == HTML_TAG_SELECT || (js->document->nodes[object->data].tag == HTML_TAG_OPTION && !html_getattribute(js->document, object->data, "value"))))
@@ -5658,7 +5768,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
     }
 
-    for (object = &js->objects[target->number]; object; object = (object->kind == KIND_PLAIN && object->parent) ? &js->objects[object->parent] : 0)
+    for (object = &js->objects[target->number]; object; object = ((object->kind == KIND_PLAIN || object->kind == KIND_PROMISE) && object->parent) ? &js->objects[object->parent] : 0)
     {
 
         unsigned int index;
@@ -5692,6 +5802,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
     if (cstring_match(text, "hasOwnProperty"))
         return value(JS_OBJECT, nativefor(js, NATIVE_HASOWNPROPERTY));
+
+    if (cstring_match(text, "propertyIsEnumerable"))
+        return value(JS_OBJECT, nativefor(js, NATIVE_ENUMERABLE));
 
     return undefined();
 
@@ -5915,7 +6028,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
     }
 
-    if (object->kind == KIND_ELEMENT && (cstring_match(getstring(js, name), "textContent") || cstring_match(getstring(js, name), "innerText") || (js->document->nodes[object->data].type == HTML_NODE_TEXT && (cstring_match(getstring(js, name), "nodeValue") || cstring_match(getstring(js, name), "data")))))
+    if (object->kind == KIND_ELEMENT && (cstring_match(getstring(js, name), "textContent") || cstring_match(getstring(js, name), "innerText") || (cstring_match(getstring(js, name), "text") && js->document->nodes[object->data].tag == HTML_TAG_SCRIPT) || (js->document->nodes[object->data].type == HTML_NODE_TEXT && (cstring_match(getstring(js, name), "nodeValue") || cstring_match(getstring(js, name), "data")))))
     {
 
         html_settext(js->document, object->data, getstring(js, tostring(js, newvalue)));
@@ -6026,6 +6139,17 @@ static struct js_value lookup(struct js_engine *js, unsigned int scope, unsigned
     if (cstring_match(text, "this"))
         return value(JS_OBJECT, js->global);
 
+    /* the global scope is the window, so its own properties, like dispatchEvent or innerWidth, are names too */
+    {
+
+        struct js_value global = value(JS_OBJECT, js->global);
+        struct js_value property = getproperty(js, &global, name);
+
+        if (property.type != JS_UNDEFINED)
+            return property;
+
+    }
+
     throwerror(js, NATIVE_REFERENCEERROR, "Variable is not defined");
 
     return undefined();
@@ -6085,6 +6209,130 @@ static void hoist(struct js_engine *js, unsigned int first, unsigned int scope)
         }
 
     }
+
+}
+
+static void hoistname(struct js_engine *js, unsigned int scope, unsigned int name)
+{
+
+    struct js_value global = value(JS_OBJECT, js->global);
+    struct js_value none = undefined();
+
+    /* a name that is already there, like a parameter or a global from an earlier script, keeps its value */
+    if (!name || findproperty(js, scope, name))
+        return;
+
+    if (scope == js->global && getproperty(js, &global, name).type != JS_UNDEFINED)
+        return;
+
+    declare(js, scope, name, &none);
+
+}
+
+static void hoistdeclarator(struct js_engine *js, unsigned int scope, unsigned int declarator)
+{
+
+    struct js_node *node = &js->nodes[declarator];
+    unsigned int element;
+
+    if (!node->c)
+    {
+
+        hoistname(js, scope, node->value);
+
+        return;
+
+    }
+
+    for (element = node->b; element; element = js->nodes[element].next)
+    {
+
+        if (js->nodes[element].type == NODE_DECLARATOR)
+            hoistdeclarator(js, scope, element);
+        else
+            hoistname(js, scope, js->nodes[element].value);
+
+    }
+
+}
+
+static void hoistvars(struct js_engine *js, unsigned int scope, unsigned int statement)
+{
+
+    struct js_node *node;
+    unsigned int child;
+
+    if (!statement)
+        return;
+
+    node = &js->nodes[statement];
+
+    /* var belongs to the whole function, wherever it is written, but not to the functions inside it */
+    switch (node->type)
+    {
+
+    case NODE_VAR:
+        for (child = node->a; child && !node->op; child = js->nodes[child].next)
+            hoistdeclarator(js, scope, child);
+
+        break;
+
+    case NODE_BLOCK:
+        for (child = node->a; child; child = js->nodes[child].next)
+            hoistvars(js, scope, child);
+
+        break;
+
+    case NODE_IF:
+    case NODE_TRY:
+        hoistvars(js, scope, node->a);
+        hoistvars(js, scope, node->b);
+        hoistvars(js, scope, node->c);
+
+        break;
+
+    case NODE_WHILE:
+    case NODE_DO:
+        hoistvars(js, scope, node->b);
+
+        break;
+
+    case NODE_FOR:
+    case NODE_FOREACH:
+        hoistvars(js, scope, node->a);
+        hoistvars(js, scope, node->value);
+
+        break;
+
+    case NODE_SWITCH:
+        for (child = node->b; child; child = js->nodes[child].next)
+        {
+
+            unsigned int inner;
+
+            for (inner = js->nodes[child].b; inner; inner = js->nodes[inner].next)
+                hoistvars(js, scope, inner);
+
+        }
+
+        break;
+
+    case NODE_LABEL:
+        hoistvars(js, scope, node->a);
+
+        break;
+
+    }
+
+}
+
+static void hoistlist(struct js_engine *js, unsigned int scope, unsigned int first)
+{
+
+    unsigned int statement;
+
+    for (statement = first; statement; statement = js->nodes[statement].next)
+        hoistvars(js, scope, statement);
 
 }
 
@@ -8357,22 +8605,802 @@ static unsigned int isthenable(struct js_engine *js, struct js_value *target)
 
 }
 
-static struct js_value newthenable(struct js_engine *js, unsigned int then, struct js_value *result)
+static struct js_promise *promiseof(struct js_engine *js, unsigned int object)
 {
 
-    struct js_value promise = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
-    struct js_value method = value(JS_OBJECT, js->natives[then]);
-    struct js_value pending = value(JS_OBJECT, js->natives[NATIVE_PENDING]);
+    return &js->promises[js->objects[object].data];
 
-    if (!promise.number)
+}
+
+static unsigned int ispromise(struct js_engine *js, struct js_value *target)
+{
+
+    return target->type == JS_OBJECT && js->objects[target->number].kind == KIND_PROMISE;
+
+}
+
+static unsigned int newpromise(struct js_engine *js)
+{
+
+    struct js_promise *promise;
+    unsigned int object;
+
+    /* a full table is counted so it shows, and the caller gets no promise */
+    if (js->promisecount >= JS_PROMISES)
+    {
+
+        js->errors++;
+
+        return 0;
+
+    }
+
+    object = newobject(js, KIND_PROMISE, js->promiseprototype, js->promisecount);
+
+    if (!object)
+        return 0;
+
+    promise = &js->promises[js->promisecount++];
+    promise->state = PROMISE_PENDING;
+    promise->result = undefined();
+    promise->reactions = 0;
+    promise->values = 0;
+    promise->remaining = 0;
+
+    return object;
+
+}
+
+static void queuejob(struct js_engine *js, unsigned int kind, unsigned int reaction, unsigned int source, struct js_value *item)
+{
+
+    struct js_job *job;
+
+    if (js->jobcount >= JS_JOBS)
+    {
+
+        js->errors++;
+
+        return;
+
+    }
+
+    job = &js->jobs[(js->jobfirst + js->jobcount++) % JS_JOBS];
+    job->kind = kind;
+    job->reaction = reaction;
+    job->source = source;
+
+    copyvalue(&job->value, item);
+
+}
+
+static void settlepromise(struct js_engine *js, unsigned int object, unsigned int state, struct js_value *result)
+{
+
+    struct js_promise *promise = promiseof(js, object);
+    struct js_value none = undefined();
+    unsigned int reaction;
+
+    if (promise->state != PROMISE_PENDING)
+        return;
+
+    promise->state = state;
+
+    copyvalue(&promise->result, result);
+
+    for (reaction = promise->reactions; reaction; reaction = js->reactions[reaction].next)
+        queuejob(js, JOB_REACTION, reaction, object, &none);
+
+    promise->reactions = 0;
+
+}
+
+static void addreaction(struct js_engine *js, unsigned int source, struct js_reaction *given)
+{
+
+    struct js_promise *promise = promiseof(js, source);
+    struct js_value none = undefined();
+    struct js_reaction *reaction;
+    unsigned int last = promise->reactions;
+
+    if (js->reactioncount >= JS_REACTIONS)
+    {
+
+        js->errors++;
+
+        return;
+
+    }
+
+    reaction = &js->reactions[js->reactioncount];
+    reaction->kind = given->kind;
+    reaction->fulfilled = given->fulfilled;
+    reaction->rejected = given->rejected;
+    reaction->derived = given->derived;
+    reaction->index = given->index;
+    reaction->next = 0;
+
+    if (promise->state != PROMISE_PENDING)
+        queuejob(js, JOB_REACTION, js->reactioncount, source, &none);
+    else if (!last)
+        promise->reactions = js->reactioncount;
+    else
+    {
+
+        /* reactions run in the order they were added */
+        while (js->reactions[last].next)
+            last = js->reactions[last].next;
+
+        js->reactions[last].next = js->reactioncount;
+
+    }
+
+    js->reactioncount++;
+
+}
+
+static void resolvepromise(struct js_engine *js, unsigned int object, struct js_value *resolution)
+{
+
+    if (promiseof(js, object)->state != PROMISE_PENDING)
+        return;
+
+    if (resolution->type == JS_OBJECT && (unsigned int)resolution->number == object)
+    {
+
+        struct js_value error = newerror(js, NATIVE_TYPEERROR, "A promise cannot resolve to itself");
+
+        settlepromise(js, object, PROMISE_REJECTED, &error);
+
+    }
+
+    else if (ispromise(js, resolution))
+    {
+
+        struct js_reaction adopt;
+
+        adopt.kind = REACTION_ADOPT;
+        adopt.fulfilled = 0;
+        adopt.rejected = 0;
+        adopt.derived = object;
+        adopt.index = 0;
+
+        addreaction(js, resolution->number, &adopt);
+
+    }
+
+    else if (isthenable(js, resolution))
+    {
+
+        queuejob(js, JOB_THENABLE, 0, object, resolution);
+
+    }
+
+    else
+    {
+
+        settlepromise(js, object, PROMISE_FULFILLED, resolution);
+
+    }
+
+}
+
+static struct js_value promisevalue(struct js_engine *js, unsigned int state, struct js_value *result)
+{
+
+    unsigned int object = newpromise(js);
+
+    if (!object)
         return undefined();
 
-    putproperty(js, promise.number, internstring(js, "then"), &method);
-    putproperty(js, promise.number, internstring(js, "catch"), &pending);
-    putproperty(js, promise.number, internstring(js, "finally"), &pending);
-    putproperty(js, promise.number, internstring(js, "@@result"), result);
+    if (state == PROMISE_FULFILLED)
+        resolvepromise(js, object, result);
+    else if (state == PROMISE_REJECTED)
+        settlepromise(js, object, state, result);
 
-    return promise;
+    return value(JS_OBJECT, object);
+
+}
+
+static unsigned int topromise(struct js_engine *js, struct js_value *item)
+{
+
+    struct js_value created;
+
+    if (ispromise(js, item))
+        return item->number;
+
+    created = promisevalue(js, PROMISE_FULFILLED, item);
+
+    return (created.type == JS_OBJECT) ? (unsigned int)created.number : 0;
+
+}
+
+static struct js_value resolvingfunction(struct js_engine *js, unsigned int native, unsigned int object)
+{
+
+    struct js_value function = value(JS_OBJECT, newobject(js, KIND_NATIVE, 0, native));
+    struct js_value promise = value(JS_OBJECT, object);
+
+    if (!function.number)
+        return undefined();
+
+    putproperty(js, function.number, internstring(js, "@@promise"), &promise);
+
+    return function;
+
+}
+
+static struct js_value callargument(struct js_engine *js, struct js_value *function, struct js_value *self, struct js_value *argument)
+{
+
+    struct call *call = takecall(js, function, self);
+
+    if (!call)
+        return undefined();
+
+    if (argument)
+    {
+
+        copyvalue(&call->arguments[0], argument);
+
+        call->count = 1;
+
+    }
+
+    return runcall(js, call);
+
+}
+
+static void gather(struct js_engine *js, unsigned int aggregate, unsigned int index, struct js_value *item)
+{
+
+    struct js_promise *promise = promiseof(js, aggregate);
+    struct js_value values = value(JS_OBJECT, promise->values);
+
+    setitem(js, &values, index, item);
+
+    if (--promise->remaining == 0)
+        settlepromise(js, aggregate, PROMISE_FULFILLED, &values);
+
+}
+
+static void runreaction(struct js_engine *js, struct js_job *job)
+{
+
+    struct js_reaction *reaction = &js->reactions[job->reaction];
+    struct js_promise *source = promiseof(js, job->source);
+    struct js_promise *derived = promiseof(js, reaction->derived);
+    unsigned int fulfilled = source->state == PROMISE_FULFILLED;
+    struct js_value result;
+    struct js_value handler;
+
+    copyvalue(&result, &source->result);
+
+    switch (reaction->kind)
+    {
+
+    case REACTION_THEN:
+    case REACTION_FINALLY:
+        handler = value(JS_OBJECT, (reaction->kind == REACTION_FINALLY || fulfilled) ? reaction->fulfilled : reaction->rejected);
+
+        if (!handler.number)
+        {
+
+            settlepromise(js, reaction->derived, source->state, &result);
+
+            break;
+
+        }
+
+        handler = callargument(js, &handler, 0, (reaction->kind == REACTION_FINALLY) ? 0 : &result);
+
+        if (js->throwing)
+        {
+
+            js->throwing = 0;
+
+            settlepromise(js, reaction->derived, PROMISE_REJECTED, &js->thrown);
+
+        }
+
+        else if (reaction->kind == REACTION_FINALLY)
+            settlepromise(js, reaction->derived, source->state, &result);
+        else
+            resolvepromise(js, reaction->derived, &handler);
+
+        break;
+
+    case REACTION_ADOPT:
+    case REACTION_RACE:
+        settlepromise(js, reaction->derived, source->state, &result);
+
+        break;
+
+    case REACTION_ALL:
+        if (!fulfilled)
+            settlepromise(js, reaction->derived, PROMISE_REJECTED, &result);
+        else if (derived->state == PROMISE_PENDING)
+            gather(js, reaction->derived, reaction->index, &result);
+
+        break;
+
+    case REACTION_ALLSETTLED:
+        if (derived->state == PROMISE_PENDING)
+        {
+
+            struct js_value outcome = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value status = stringvalue(js, (fulfilled) ? "fulfilled" : "rejected");
+
+            if (!outcome.number)
+                break;
+
+            putproperty(js, outcome.number, internstring(js, "status"), &status);
+            putproperty(js, outcome.number, internstring(js, (fulfilled) ? "value" : "reason"), &result);
+            gather(js, reaction->derived, reaction->index, &outcome);
+
+        }
+
+        break;
+
+    case REACTION_ANY:
+        if (fulfilled)
+            settlepromise(js, reaction->derived, PROMISE_FULFILLED, &result);
+        else if (derived->state == PROMISE_PENDING)
+        {
+
+            struct js_value values = value(JS_OBJECT, derived->values);
+
+            setitem(js, &values, reaction->index, &result);
+
+            if (--derived->remaining == 0)
+            {
+
+                struct js_value error = newerror(js, NATIVE_ERROR, "All promises were rejected");
+
+                if (error.type == JS_OBJECT)
+                    putproperty(js, error.number, internstring(js, "errors"), &values);
+
+                settlepromise(js, reaction->derived, PROMISE_REJECTED, &error);
+
+            }
+
+        }
+
+        break;
+
+    }
+
+}
+
+static void runjob(struct js_engine *js, struct js_job *job)
+{
+
+    switch (job->kind)
+    {
+
+    case JOB_REACTION:
+        runreaction(js, job);
+
+        break;
+
+    case JOB_THENABLE:
+        {
+
+            struct js_value then = getproperty(js, &job->value, internstring(js, "then"));
+            struct js_value resolve = resolvingfunction(js, NATIVE_RESOLVEFUNCTION, job->source);
+            struct js_value reject = resolvingfunction(js, NATIVE_REJECTFUNCTION, job->source);
+            struct call *call = takecall(js, &then, &job->value);
+
+            if (!call)
+                break;
+
+            copyvalue(&call->arguments[0], &resolve);
+            copyvalue(&call->arguments[1], &reject);
+
+            call->count = 2;
+
+            runcall(js, call);
+
+            if (js->throwing)
+            {
+
+                js->throwing = 0;
+
+                settlepromise(js, job->source, PROMISE_REJECTED, &js->thrown);
+
+            }
+
+        }
+
+        break;
+
+    case JOB_CALL:
+        callargument(js, &job->value, 0, 0);
+
+        if (js->throwing)
+            js->errors++;
+
+        break;
+
+    }
+
+    js->throwing = 0;
+    js->suspended = 0;
+
+}
+
+static void runjobs(struct js_engine *js)
+{
+
+    unsigned int count;
+
+    /* jobs queued by jobs run too, but a microtask loop that never ends is stopped */
+    for (count = 0; js->jobcount && count < JOBCHAIN; count++)
+    {
+
+        struct js_job job;
+        struct js_job *next = &js->jobs[js->jobfirst];
+
+        job.kind = next->kind;
+        job.reaction = next->reaction;
+        job.source = next->source;
+
+        copyvalue(&job.value, &next->value);
+
+        js->jobfirst = (js->jobfirst + 1) % JS_JOBS;
+        js->jobcount--;
+
+        runjob(js, &job);
+
+    }
+
+}
+
+static unsigned int runtimer(struct js_engine *js)
+{
+
+    struct js_value function;
+    unsigned int steps = js->steps;
+
+    if (js->timernext >= js->timercount)
+        return 0;
+
+    function = value(JS_OBJECT, js->timers[js->timernext++]);
+
+    if (!function.number)
+        return 1;
+
+    js->steps = 0;
+    js->throwing = 0;
+
+    callargument(js, &function, 0, 0);
+
+    if (js->throwing)
+        js->errors++;
+
+    js->throwing = 0;
+    js->steps = steps;
+
+    runjobs(js);
+
+    return 1;
+
+}
+
+static struct js_value awaitvalue(struct js_engine *js, struct js_value *operand)
+{
+
+    struct js_value result;
+    struct js_promise *promise;
+    unsigned int object;
+    unsigned int rounds;
+
+    copyvalue(&result, operand);
+
+    if (!ispromise(js, operand) && !isthenable(js, operand))
+        return result;
+
+    object = topromise(js, operand);
+
+    if (!object)
+        return undefined();
+
+    promise = promiseof(js, object);
+
+    /* there is no suspending, so the queued work runs here until the promise settles */
+    for (rounds = 0; promise->state == PROMISE_PENDING && rounds < AWAITROUNDS; rounds++)
+    {
+
+        runjobs(js);
+
+        if (promise->state == PROMISE_PENDING && !js->jobcount && !runtimer(js))
+            break;
+
+    }
+
+    copyvalue(&result, &promise->result);
+
+    if (promise->state == PROMISE_FULFILLED)
+        return result;
+
+    js->throwing = 1;
+
+    /* a promise nothing can settle leaves the async function where it is, as a browser would */
+    if (promise->state == PROMISE_PENDING)
+    {
+
+        js->suspended = 1;
+        js->thrown = undefined();
+
+    }
+
+    else
+    {
+
+        copyvalue(&js->thrown, &promise->result);
+
+    }
+
+    return undefined();
+
+}
+
+static struct js_value asyncresult(struct js_engine *js, struct js_value *result)
+{
+
+    unsigned int object = newpromise(js);
+
+    if (!object)
+        return undefined();
+
+    if (js->suspended)
+    {
+
+        js->suspended = 0;
+        js->throwing = 0;
+
+    }
+
+    else if (js->throwing)
+    {
+
+        js->throwing = 0;
+
+        settlepromise(js, object, PROMISE_REJECTED, &js->thrown);
+
+    }
+
+    else
+    {
+
+        resolvepromise(js, object, result);
+
+    }
+
+    return value(JS_OBJECT, object);
+
+}
+
+static struct js_value bodystring(struct js_engine *js, struct js_response *response)
+{
+
+    /* a body that does not fit is counted and left empty, as if nothing came back */
+    if (js->stringcount + response->count + 1 > JS_STRINGSIZE)
+    {
+
+        js->errors++;
+
+        return value(JS_STRING, internstring(js, ""));
+
+    }
+
+    return value(JS_STRING, addstring(js, response->data, response->count));
+
+}
+
+static struct js_response loadurl(struct js_engine *js, struct js_value *method, struct js_value *url)
+{
+
+    struct js_response response;
+    char *verb = (method->type == JS_STRING) ? getstring(js, method->number) : "GET";
+
+    response.data = 0;
+    response.count = 0;
+    response.status = 0;
+
+    /* only reading is supported, so a post or the like is a request that failed */
+    if (!js->load || !(cstring_match(verb, "GET") || cstring_match(verb, "get")))
+        return response;
+
+    return js->load(getstring(js, tostring(js, url)));
+
+}
+
+static struct js_value newresponse(struct js_engine *js, struct js_value *url, struct js_response *loaded)
+{
+
+    struct js_value response = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+    struct js_value headers = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+    struct js_value ok = value(JS_BOOLEAN, loaded->status >= 200 && loaded->status < 300);
+    struct js_value no = value(JS_BOOLEAN, 0);
+    struct js_value status = value(JS_NUMBER, loaded->status);
+    struct js_value text = stringvalue(js, (ok.number) ? "OK" : "");
+    struct js_value body;
+
+    if (!response.number || !headers.number)
+        return undefined();
+
+    body = bodystring(js, loaded);
+
+    addnative(js, headers.number, "get", NATIVE_HEADERSGET);
+    addnative(js, headers.number, "has", NATIVE_ZERO);
+    addnative(js, response.number, "text", NATIVE_RESPONSETEXT);
+    addnative(js, response.number, "json", NATIVE_RESPONSEJSON);
+    putproperty(js, response.number, internstring(js, "ok"), &ok);
+    putproperty(js, response.number, internstring(js, "status"), &status);
+    putproperty(js, response.number, internstring(js, "statusText"), &text);
+    putproperty(js, response.number, internstring(js, "url"), url);
+    putproperty(js, response.number, internstring(js, "redirected"), &no);
+    putproperty(js, response.number, internstring(js, "bodyUsed"), &no);
+    putproperty(js, response.number, internstring(js, "headers"), &headers);
+    putproperty(js, response.number, internstring(js, "@@body"), &body);
+
+    return response;
+
+}
+
+static struct js_value parsejson(struct js_engine *js, struct js_value *text)
+{
+
+    struct js_value parse = value(JS_OBJECT, js->natives[NATIVE_PARSE]);
+
+    return callargument(js, &parse, 0, text);
+
+}
+
+static void firexhr(struct js_engine *js, struct js_value *xhr, char *type)
+{
+
+    char name[SELECTORSIZE];
+    struct js_value event = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+    struct js_value kind = stringvalue(js, type);
+    struct js_value handler;
+    struct js_value listeners;
+    unsigned int i;
+
+    if (!event.number)
+        return;
+
+    putproperty(js, event.number, internstring(js, "type"), &kind);
+    putproperty(js, event.number, internstring(js, "target"), xhr);
+    putproperty(js, event.number, internstring(js, "currentTarget"), xhr);
+
+    name[cstring_write_fmt(name, SELECTORSIZE - 1, 0, "on%s", type)] = '\0';
+    handler = getproperty(js, xhr, internstring(js, name));
+
+    if (isfunction(js, &handler))
+        callargument(js, &handler, xhr, &event);
+
+    /* a handler that throws is counted, and the other handlers still run */
+    if (js->throwing)
+        js->errors++;
+
+    js->throwing = 0;
+    listeners = getproperty(js, xhr, internstring(js, "@@listeners"));
+
+    for (i = 0; listeners.type == JS_OBJECT && i + 1 < lengthof(js, &listeners); i += 2)
+    {
+
+        struct js_value listened = itemat(js, &listeners, i);
+        struct js_value function = itemat(js, &listeners, i + 1);
+
+        if (!cstring_match(getstring(js, tostring(js, &listened)), type))
+            continue;
+
+        callargument(js, &function, xhr, &event);
+
+        if (js->throwing)
+            js->errors++;
+
+        js->throwing = 0;
+
+    }
+
+}
+
+static void finishxhr(struct js_engine *js, struct js_value *xhr)
+{
+
+    struct js_value status = getproperty(js, xhr, internstring(js, "@@status"));
+    struct js_value body = getproperty(js, xhr, internstring(js, "@@body"));
+    struct js_value kind = getproperty(js, xhr, internstring(js, "responseType"));
+    struct js_value url = getproperty(js, xhr, internstring(js, "@@url"));
+    struct js_value done = value(JS_NUMBER, 4);
+    struct js_value text = stringvalue(js, (status.number >= 200 && status.number < 300) ? "OK" : "");
+    struct js_value response;
+
+    copyvalue(&response, &body);
+
+    if (kind.type == JS_STRING && cstring_match(getstring(js, kind.number), "json"))
+    {
+
+        response = parsejson(js, &body);
+
+        /* a body that is not json gives null, as it does in a browser */
+        if (js->throwing)
+            response = value(JS_NULL, 0);
+
+        js->throwing = 0;
+
+    }
+
+    putproperty(js, xhr->number, internstring(js, "readyState"), &done);
+    putproperty(js, xhr->number, internstring(js, "status"), &status);
+    putproperty(js, xhr->number, internstring(js, "statusText"), &text);
+    putproperty(js, xhr->number, internstring(js, "responseText"), &body);
+    putproperty(js, xhr->number, internstring(js, "response"), &response);
+    putproperty(js, xhr->number, internstring(js, "responseURL"), &url);
+    firexhr(js, xhr, "readystatechange");
+    firexhr(js, xhr, (status.number) ? "load" : "error");
+    firexhr(js, xhr, "loadend");
+
+}
+
+static struct js_value combinepromises(struct js_engine *js, unsigned int kind, struct js_value *iterable)
+{
+
+    struct js_value list = listof(js, iterable);
+    unsigned int count = lengthof(js, &list);
+    unsigned int aggregate = newpromise(js);
+    struct js_value values = newarray(js);
+    struct js_promise *promise;
+    unsigned int i;
+
+    if (!aggregate || !values.number)
+        return undefined();
+
+    promise = promiseof(js, aggregate);
+    promise->values = values.number;
+    promise->remaining = count;
+
+    for (i = 0; i < count; i++)
+    {
+
+        struct js_value item = itemat(js, &list, i);
+        struct js_reaction reaction;
+        unsigned int source = topromise(js, &item);
+
+        if (!source)
+            break;
+
+        reaction.kind = kind;
+        reaction.fulfilled = 0;
+        reaction.rejected = 0;
+        reaction.derived = aggregate;
+        reaction.index = i;
+
+        addreaction(js, source, &reaction);
+
+    }
+
+    if (!count && kind == REACTION_ANY)
+    {
+
+        struct js_value error = newerror(js, NATIVE_ERROR, "All promises were rejected");
+
+        settlepromise(js, aggregate, PROMISE_REJECTED, &error);
+
+    }
+
+    else if (!count && kind != REACTION_RACE)
+    {
+
+        settlepromise(js, aggregate, PROMISE_FULFILLED, &values);
+
+    }
+
+    return value(JS_OBJECT, aggregate);
 
 }
 
@@ -10362,7 +11390,8 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return undefined();
 
     case NATIVE_DISPATCHEVENT:
-        if (element && first->type == JS_OBJECT)
+        /* window and document keep their listeners at node 0, where load goes too */
+        if ((element || kind == KIND_WINDOW || kind == KIND_DOCUMENT) && first->type == JS_OBJECT)
         {
 
             struct js_value type = getproperty(js, first, internstring(js, "type"));
@@ -10470,25 +11499,53 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_FETCH:
         {
 
-            /* nothing is fetched: the response never settles, so its callbacks never run */
-            struct js_value none = undefined();
-            struct js_value response = newthenable(js, NATIVE_PENDING, &none);
-            struct js_value no = value(JS_BOOLEAN, 0);
-            struct js_value pending = value(JS_OBJECT, js->natives[NATIVE_PENDING]);
+            /* the request is made here and now, and only the promise settles later */
+            struct js_value url = (first->type == JS_OBJECT) ? getproperty(js, first, internstring(js, "url")) : value(JS_STRING, tostring(js, first));
+            struct js_value method = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "method")) : undefined();
+            struct js_response loaded = loadurl(js, &method, &url);
+            struct js_value response;
 
-            if (!response.number)
-                return undefined();
+            if (!loaded.status)
+            {
 
-            putproperty(js, response.number, internstring(js, "ok"), &no);
-            putproperty(js, response.number, internstring(js, "json"), &pending);
-            putproperty(js, response.number, internstring(js, "text"), &pending);
+                struct js_value error = newerror(js, NATIVE_TYPEERROR, "Failed to fetch");
 
-            return response;
+                return promisevalue(js, PROMISE_REJECTED, &error);
+
+            }
+
+            response = newresponse(js, &url, &loaded);
+
+            return promisevalue(js, PROMISE_FULFILLED, &response);
 
         }
 
-    case NATIVE_PENDING:
-        return call->self;
+    case NATIVE_RESPONSETEXT:
+        {
+
+            struct js_value body = getproperty(js, self, internstring(js, "@@body"));
+
+            return promisevalue(js, PROMISE_FULFILLED, &body);
+
+        }
+
+    case NATIVE_RESPONSEJSON:
+        {
+
+            struct js_value body = getproperty(js, self, internstring(js, "@@body"));
+            struct js_value parsed = parsejson(js, &body);
+
+            if (!js->throwing)
+                return promisevalue(js, PROMISE_FULFILLED, &parsed);
+
+            js->throwing = 0;
+
+            return promisevalue(js, PROMISE_REJECTED, &js->thrown);
+
+        }
+
+    case NATIVE_HEADERSGET:
+        return value(JS_NULL, 0);
 
     case NATIVE_GENERATORNEXT:
     case NATIVE_GENERATORRETURN:
@@ -10536,76 +11593,115 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return newarray(js);
 
     case NATIVE_PROMISE:
-        if (isfunction(js, first))
         {
 
-            struct call *executor = takecall(js, first, 0);
+            unsigned int object = newpromise(js);
+            struct js_value resolve;
+            struct js_value reject;
+            struct call *executor;
 
-            /* resolving does nothing: a constructed promise stays pending */
+            if (!object)
+                return undefined();
+
+            resolve = resolvingfunction(js, NATIVE_RESOLVEFUNCTION, object);
+            reject = resolvingfunction(js, NATIVE_REJECTFUNCTION, object);
+            executor = (isfunction(js, first)) ? takecall(js, first, 0) : 0;
+
             if (executor)
             {
 
-                executor->arguments[0] = value(JS_OBJECT, js->natives[NATIVE_ZERO]);
-                executor->arguments[1] = value(JS_OBJECT, js->natives[NATIVE_ZERO]);
+                copyvalue(&executor->arguments[0], &resolve);
+                copyvalue(&executor->arguments[1], &reject);
+
                 executor->count = 2;
 
                 runcall(js, executor);
 
+                /* an executor that throws rejects its promise */
+                if (js->throwing && !js->suspended)
+                {
+
+                    js->throwing = 0;
+
+                    settlepromise(js, object, PROMISE_REJECTED, &js->thrown);
+
+                }
+
             }
+
+            return value(JS_OBJECT, object);
 
         }
 
+    case NATIVE_RESOLVEFUNCTION:
+    case NATIVE_REJECTFUNCTION:
         {
 
-            struct js_value none = undefined();
+            struct js_property *promise = findproperty(js, call->function.number, internstring(js, "@@promise"));
 
-            return newthenable(js, NATIVE_PENDING, &none);
+            if (!promise)
+                return undefined();
+
+            if (native->data == NATIVE_RESOLVEFUNCTION)
+                resolvepromise(js, promise->value.number, first);
+            else
+                settlepromise(js, promise->value.number, PROMISE_REJECTED, first);
+
+            return undefined();
+
+        }
+
+    case NATIVE_THEN:
+    case NATIVE_CATCH:
+    case NATIVE_FINALLY:
+        {
+
+            struct js_reaction reaction;
+
+            if (!ispromise(js, self))
+                return undefined();
+
+            reaction.kind = (native->data == NATIVE_FINALLY) ? REACTION_FINALLY : REACTION_THEN;
+            reaction.fulfilled = (native->data != NATIVE_CATCH && isfunction(js, first)) ? (unsigned int)first->number : 0;
+            reaction.rejected = (native->data == NATIVE_CATCH && isfunction(js, first)) ? (unsigned int)first->number : (native->data == NATIVE_THEN && isfunction(js, second)) ? (unsigned int)second->number : 0;
+            reaction.derived = newpromise(js);
+            reaction.index = 0;
+
+            if (!reaction.derived)
+                return undefined();
+
+            addreaction(js, self->number, &reaction);
+
+            return value(JS_OBJECT, reaction.derived);
 
         }
 
     case NATIVE_PROMISERESOLVE:
-        if (isthenable(js, first))
+        if (ispromise(js, first))
             return call->arguments[0];
 
-        return newthenable(js, NATIVE_SETTLED, first);
+        return promisevalue(js, PROMISE_FULFILLED, first);
 
-    case NATIVE_PROMISENEVER:
-        return newthenable(js, NATIVE_PENDING, first);
+    case NATIVE_PROMISEREJECT:
+        return promisevalue(js, PROMISE_REJECTED, first);
 
-    case NATIVE_SETTLED:
+    case NATIVE_PROMISEALL:
+        return combinepromises(js, REACTION_ALL, first);
+
+    case NATIVE_PROMISEALLSETTLED:
+        return combinepromises(js, REACTION_ALLSETTLED, first);
+
+    case NATIVE_PROMISERACE:
+        return combinepromises(js, REACTION_RACE, first);
+
+    case NATIVE_PROMISEANY:
+        return combinepromises(js, REACTION_ANY, first);
+
+    case NATIVE_QUEUEMICROTASK:
         if (isfunction(js, first))
-        {
+            queuejob(js, JOB_CALL, 0, 0, first);
 
-            struct js_value result = getproperty(js, self, internstring(js, "@@result"));
-            struct call *then = takecall(js, first, 0);
-
-            if (!then)
-                return undefined();
-
-            then->arguments[0] = result;
-            then->count = 1;
-            result = runcall(js, then);
-
-            /* a throw would reject the next promise, which then never settles */
-            if (js->throwing)
-            {
-
-                struct js_value none = undefined();
-
-                js->throwing = 0;
-
-                return newthenable(js, NATIVE_PENDING, &none);
-
-            }
-
-            if (isthenable(js, &result))
-                return result;
-
-            return newthenable(js, NATIVE_SETTLED, &result);
-
-        }
-
-        return call->self;
+        return undefined();
 
     case NATIVE_NEWURL:
         return newurl(js, first, second);
@@ -10824,15 +11920,21 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_PARSEFROMSTRING:
         {
 
-            struct js_value parsed = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            /* the parsed document is an html element of its own, so it can be searched like one */
+            struct js_value parsed = elementvalue(js, html_createelement(js->document, "html"));
+            struct js_value head = elementvalue(js, html_createelement(js->document, "head"));
             struct js_value body = elementvalue(js, html_createelement(js->document, "body"));
             char *source = getstring(js, tostring(js, first));
 
-            if (!parsed.number || body.type != JS_OBJECT)
+            if (parsed.type != JS_OBJECT || head.type != JS_OBJECT || body.type != JS_OBJECT)
                 return undefined();
 
+            html_insert(js->document, nodeof(js, &parsed), nodeof(js, &head), 0);
+            html_insert(js->document, nodeof(js, &parsed), nodeof(js, &body), 0);
             html_parsefragment(js->document, nodeof(js, &body), source, cstring_length(source));
+            putproperty(js, parsed.number, internstring(js, "head"), &head);
             putproperty(js, parsed.number, internstring(js, "body"), &body);
+            putproperty(js, parsed.number, internstring(js, "documentElement"), &parsed);
 
             return parsed;
 
@@ -11904,11 +13006,21 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_HASOWNPROPERTY:
         return value(JS_BOOLEAN, self->type == JS_OBJECT && findproperty(js, self->number, internstring(js, getstring(js, tostring(js, first)))) != 0);
 
+    case NATIVE_ENUMERABLE:
+        {
+
+            char *name = getstring(js, tostring(js, first));
+
+            /* an own property is enumerable unless it is one of the engine's own @@ names */
+            return value(JS_BOOLEAN, self->type == JS_OBJECT && !(name[0] == '@' && name[1] == '@') && findproperty(js, self->number, internstring(js, name)) != 0);
+
+        }
+
     case NATIVE_HASOWN:
         return value(JS_BOOLEAN, first->type == JS_OBJECT && findproperty(js, first->number, internstring(js, getstring(js, tostring(js, second)))) != 0);
 
     case NATIVE_CREATEELEMENT:
-        return elementvalue(js, html_createelement(js->document, getstring(js, tostring(js, first))));
+        return createdelement(js, getstring(js, tostring(js, first)));
 
     case NATIVE_CREATETEXTNODE:
         return nodevalue(js, html_createtext(js->document, getstring(js, tostring(js, first))));
@@ -12004,7 +13116,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return elementvalue(js, html_createelement(js->document, "#document-fragment"));
 
     case NATIVE_CREATEELEMENTNS:
-        return elementvalue(js, html_createelement(js->document, getstring(js, tostring(js, second))));
+        return createdelement(js, getstring(js, tostring(js, second)));
 
     case NATIVE_RECT:
     case NATIVE_CLIENTRECTS:
@@ -12120,22 +13232,111 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value zero = value(JS_NUMBER, 0);
             struct js_value empty = value(JS_STRING, internstring(js, ""));
+            struct js_value listeners = newarray(js);
 
-            /* like fetch nothing is sent, so a request never finishes */
             putproperty(js, self->number, internstring(js, "readyState"), &zero);
             putproperty(js, self->number, internstring(js, "status"), &zero);
             putproperty(js, self->number, internstring(js, "responseText"), &empty);
-            addnative(js, self->number, "open", NATIVE_NOOP);
-            addnative(js, self->number, "send", NATIVE_NOOP);
+            putproperty(js, self->number, internstring(js, "responseType"), &empty);
+            putproperty(js, self->number, internstring(js, "@@listeners"), &listeners);
+            addnative(js, self->number, "open", NATIVE_XHROPEN);
+            addnative(js, self->number, "send", NATIVE_XHRSEND);
             addnative(js, self->number, "abort", NATIVE_NOOP);
             addnative(js, self->number, "setRequestHeader", NATIVE_NOOP);
-            addnative(js, self->number, "getResponseHeader", NATIVE_NOOP);
+            addnative(js, self->number, "getResponseHeader", NATIVE_HEADERSGET);
             addnative(js, self->number, "getAllResponseHeaders", NATIVE_NOOP);
-            addnative(js, self->number, "addEventListener", NATIVE_NOOP);
+            addnative(js, self->number, "addEventListener", NATIVE_XHRLISTEN);
+            addnative(js, self->number, "removeEventListener", NATIVE_NOOP);
 
         }
 
         return call->self;
+
+    case NATIVE_XHROPEN:
+        if (self->type == JS_OBJECT)
+        {
+
+            struct js_value opened = value(JS_NUMBER, 1);
+            struct js_value async = value(JS_BOOLEAN, call->count < 3 || truthy(js, &call->arguments[2]));
+            struct js_value url = value(JS_STRING, tostring(js, second));
+
+            putproperty(js, self->number, internstring(js, "@@method"), first);
+            putproperty(js, self->number, internstring(js, "@@url"), &url);
+            putproperty(js, self->number, internstring(js, "@@async"), &async);
+            putproperty(js, self->number, internstring(js, "readyState"), &opened);
+
+        }
+
+        return undefined();
+
+    case NATIVE_XHRSEND:
+        if (self->type == JS_OBJECT)
+        {
+
+            struct js_value method = getproperty(js, self, internstring(js, "@@method"));
+            struct js_value url = getproperty(js, self, internstring(js, "@@url"));
+            struct js_value async = getproperty(js, self, internstring(js, "@@async"));
+            struct js_response loaded = loadurl(js, &method, &url);
+            struct js_value status = value(JS_NUMBER, loaded.status);
+            struct js_value body = bodystring(js, &loaded);
+            struct js_value finish;
+
+            putproperty(js, self->number, internstring(js, "@@status"), &status);
+            putproperty(js, self->number, internstring(js, "@@body"), &body);
+
+            /* a synchronous request is done when send returns, otherwise it finishes like a timer */
+            if (!truthy(js, &async))
+            {
+
+                finishxhr(js, self);
+
+                return undefined();
+
+            }
+
+            finish = value(JS_OBJECT, newobject(js, KIND_NATIVE, 0, NATIVE_XHRFINISH));
+
+            if (!finish.number || js->timercount >= JS_TIMERS)
+            {
+
+                js->errors++;
+
+                return undefined();
+
+            }
+
+            putproperty(js, finish.number, internstring(js, "@@xhr"), self);
+
+            js->timers[js->timercount++] = finish.number;
+
+        }
+
+        return undefined();
+
+    case NATIVE_XHRFINISH:
+        {
+
+            struct js_value xhr = getproperty(js, &call->function, internstring(js, "@@xhr"));
+
+            if (xhr.type == JS_OBJECT)
+                finishxhr(js, &xhr);
+
+        }
+
+        return undefined();
+
+    case NATIVE_XHRLISTEN:
+        if (self->type == JS_OBJECT && isfunction(js, second))
+        {
+
+            struct js_value listeners = getproperty(js, self, internstring(js, "@@listeners"));
+
+            pusharray(js, &listeners, first);
+            pusharray(js, &listeners, second);
+
+        }
+
+        return undefined();
 
     case NATIVE_ABORTCONTROLLER:
         if (self->type == JS_OBJECT)
@@ -12243,7 +13444,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value none = undefined();
 
-            return newthenable(js, NATIVE_SETTLED, &none);
+            return promisevalue(js, PROMISE_FULFILLED, &none);
 
         }
 
@@ -12874,6 +14075,9 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
 
     }
 
+    if (!node->op)
+        hoistlist(js, scope, js->nodes[node->b].a);
+
     js->depth++;
 
     if (node->c & FUNCTION_GENERATOR)
@@ -12902,6 +14106,10 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
     }
 
     js->depth--;
+
+    /* an async function hands back a promise of what it returned or threw */
+    if (node->c & FUNCTION_ASYNC && !(node->c & FUNCTION_GENERATOR))
+        result = asyncresult(js, &result);
 
     return result;
 
@@ -12998,6 +14206,20 @@ static unsigned int instanceof(struct js_engine *js, struct js_value *object, st
 
     if (constructor->number == (int)nativefor(js, NATIVE_ELEMENT))
         return js->objects[object->number].kind == KIND_ELEMENT;
+
+    /* HTMLVideoElement and the like are elements with one tag */
+    if (js->objects[constructor->number].kind == KIND_NATIVE && js->objects[constructor->number].data == NATIVE_ELEMENT)
+    {
+
+        struct js_value tag = getproperty(js, constructor, internstring(js, "@@tag"));
+        struct js_object *element = &js->objects[object->number];
+
+        return element->kind == KIND_ELEMENT && tag.type == JS_STRING && cstring_match(html_getstring(js->document, js->document->nodes[element->data].name), getstring(js, tag.number));
+
+    }
+
+    if (constructor->number == (int)nativefor(js, NATIVE_PROMISE))
+        return js->objects[object->number].kind == KIND_PROMISE;
 
     prototype = getproperty(js, constructor, internstring(js, "prototype"));
 
@@ -13634,6 +14856,14 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
 
         return combine(js, node->op, &a, &b);
 
+    case NODE_AWAIT:
+        a = evaluate(js, node->a, scope);
+
+        if (js->throwing)
+            return undefined();
+
+        return awaitvalue(js, &a);
+
     case NODE_YIELD:
         a = (node->a) ? evaluate(js, node->a, scope) : undefined();
 
@@ -14202,6 +15432,10 @@ static void execute(struct js_engine *js, unsigned int index, unsigned int scope
         for (child = node->a; child && !js->throwing; child = js->nodes[child].next)
         {
 
+            /* var x; has already been made by hoisting, and must not undo an earlier value */
+            if (!node->op && !js->nodes[child].a && !js->nodes[child].c)
+                continue;
+
             result = evaluate(js, js->nodes[child].a, scope);
 
             bindpattern(js, (node->op) ? scope : functionscope(js, scope), child, &result);
@@ -14238,6 +15472,10 @@ static void execute(struct js_engine *js, unsigned int index, unsigned int scope
 
     case NODE_TRY:
         execute(js, node->a, scope, completion);
+
+        /* a suspended await is not an error, so catch and finally wait like the rest of the function */
+        if (js->suspended)
+            break;
 
         if (js->throwing && node->b && !js->generatorstop)
         {
@@ -14443,6 +15681,15 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->script = 0;
     js->errors = 0;
     js->timercount = 0;
+    js->timernext = 0;
+    js->scriptcount = 0;
+    js->load = 0;
+    js->promisecount = 0;
+    js->reactioncount = 1;
+    js->jobfirst = 0;
+    js->jobcount = 0;
+    js->suspended = 0;
+    js->generatorstop = 0;
     js->scratchbusy = 0;
 
     buffer_clear(js->elements, sizeof (unsigned short) * HTML_NODES);
@@ -14543,7 +15790,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "AbortController", js->natives[NATIVE_ABORTCONTROLLER]);
     addglobal(js, "TextEncoder", js->natives[NATIVE_TEXTENCODER]);
     addglobal(js, "TextDecoder", js->natives[NATIVE_TEXTENCODER]);
-    addglobal(js, "queueMicrotask", js->natives[NATIVE_SETTIMEOUT]);
+    addglobal(js, "queueMicrotask", js->natives[NATIVE_QUEUEMICROTASK]);
     addglobal(js, "performance", newobject(js, KIND_PLAIN, 0, 0));
     addmethod(js, "performance", "now", NATIVE_PERFORMANCENOW);
     addmethod(js, "performance", "mark", NATIVE_NOOP);
@@ -14569,15 +15816,29 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "customElements", "get", NATIVE_GETELEMENT);
     addmethod(js, "customElements", "whenDefined", NATIVE_WHENDEFINED);
     addglobal(js, "Promise", js->natives[NATIVE_PROMISE]);
+
+    {
+
+        struct js_value prototype = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+
+        js->promiseprototype = prototype.number;
+
+        addnative(js, js->promiseprototype, "then", NATIVE_THEN);
+        addnative(js, js->promiseprototype, "catch", NATIVE_CATCH);
+        addnative(js, js->promiseprototype, "finally", NATIVE_FINALLY);
+        putproperty(js, js->natives[NATIVE_PROMISE], internstring(js, "prototype"), &prototype);
+
+    }
+
     addglobal(js, "MutationObserver", js->natives[NATIVE_OBSERVER]);
     addglobal(js, "ResizeObserver", js->natives[NATIVE_OBSERVER]);
     addglobal(js, "IntersectionObserver", js->natives[NATIVE_OBSERVER]);
     addmethod(js, "Promise", "resolve", NATIVE_PROMISERESOLVE);
-    addmethod(js, "Promise", "reject", NATIVE_PROMISENEVER);
-    addmethod(js, "Promise", "all", NATIVE_PROMISENEVER);
-    addmethod(js, "Promise", "allSettled", NATIVE_PROMISENEVER);
-    addmethod(js, "Promise", "race", NATIVE_PROMISENEVER);
-    addmethod(js, "Promise", "any", NATIVE_PROMISENEVER);
+    addmethod(js, "Promise", "reject", NATIVE_PROMISEREJECT);
+    addmethod(js, "Promise", "all", NATIVE_PROMISEALL);
+    addmethod(js, "Promise", "allSettled", NATIVE_PROMISEALLSETTLED);
+    addmethod(js, "Promise", "race", NATIVE_PROMISERACE);
+    addmethod(js, "Promise", "any", NATIVE_PROMISEANY);
 
     {
 
@@ -14597,6 +15858,21 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "CustomEvent", js->natives[NATIVE_EVENT]);
     addglobal(js, "getComputedStyle", js->natives[NATIVE_COMPUTEDSTYLE]);
     addglobal(js, "HTMLElement", js->natives[NATIVE_ELEMENT]);
+
+    for (i = 0; i < ELEMENTTYPES; i++)
+    {
+
+        struct js_value constructor = value(JS_OBJECT, newobject(js, KIND_NATIVE, 0, NATIVE_ELEMENT));
+        struct js_value tag = stringvalue(js, elementtypes[i][1]);
+
+        if (!constructor.number)
+            break;
+
+        putproperty(js, constructor.number, internstring(js, "@@tag"), &tag);
+        addglobal(js, elementtypes[i][0], constructor.number);
+
+    }
+
     addglobal(js, "Node", js->natives[NATIVE_ELEMENT]);
     addglobal(js, "Set", js->natives[NATIVE_NEWSET]);
     addglobal(js, "WeakMap", js->natives[NATIVE_NEWMAP]);
@@ -14713,6 +15989,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
         putproperty(js, js->natives[NATIVE_OBJECT], internstring(js, "prototype"), &prototype);
         addnative(js, prototype.number, "toString", NATIVE_OBJECTTOSTRING);
         addnative(js, prototype.number, "hasOwnProperty", NATIVE_HASOWNPROPERTY);
+        addnative(js, prototype.number, "propertyIsEnumerable", NATIVE_ENUMERABLE);
 
         js->date = newobject(js, KIND_PLAIN, 0, 0);
 
@@ -14728,6 +16005,13 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
         }
 
     }
+
+}
+
+void js_setloader(struct js_engine *js, struct js_response (*load)(char *url))
+{
+
+    js->load = load;
 
 }
 
@@ -14786,6 +16070,7 @@ void js_run(struct js_engine *js, char *source, unsigned int count)
     parser.noin = 0;
     parser.uses = 0;
     parser.star = 0;
+    parser.async = 0;
     parser.functions = 0;
 
     nexttoken(&parser);
@@ -14808,12 +16093,17 @@ void js_run(struct js_engine *js, char *source, unsigned int count)
     js->throwing = 0;
     completion.type = COMPLETION_NORMAL;
 
+    hoistlist(js, js->global, program);
     execlist(js, program, js->global, &completion);
 
-    if (js->throwing)
+    /* an await at the top of a script that nothing settles just stops the script */
+    if (js->throwing && !js->suspended)
         js->errors++;
 
     js->throwing = 0;
+    js->suspended = 0;
+
+    runjobs(js);
 
 }
 
@@ -14836,6 +16126,7 @@ static struct js_value compilehandler(struct js_engine *js, char *text)
     parser.noin = 0;
     parser.uses = 0;
     parser.star = 0;
+    parser.async = 0;
     parser.functions = 0;
 
     nexttoken(&parser);
@@ -15023,15 +16314,21 @@ void js_dispatch(struct js_engine *js, unsigned int node, char *type)
         putproperty(js, event.number, internstring(js, "bubbles"), &no);
 
     bubble(js, node, internstring(js, type), (event.number) ? &event : 0);
+    runjobs(js);
 
 }
 
 unsigned int js_click(struct js_engine *js, unsigned int node)
 {
 
-    js->steps = 0;
+    unsigned int handled;
 
-    return bubble(js, node, internstring(js, "click"), 0);
+    js->steps = 0;
+    handled = bubble(js, node, internstring(js, "click"), 0);
+
+    runjobs(js);
+
+    return handled;
 
 }
 
@@ -15039,33 +16336,15 @@ void js_runtimers(struct js_engine *js)
 {
 
     unsigned int limit = js->timercount + TIMERCHAIN;
-    unsigned int i;
+
+    runjobs(js);
 
     /* timers set by timers run too, but only so many, since an animation loop sets one every frame */
-    for (i = 0; i < js->timercount && i < limit; i++)
-    {
-
-        struct js_value function = value(JS_OBJECT, js->timers[i]);
-        struct call *call;
-
-        if (!js->timers[i])
-            continue;
-
-        js->steps = 0;
-        js->throwing = 0;
-        call = takecall(js, &function, 0);
-
-        if (call)
-            runcall(js, call);
-
-        if (js->throwing)
-            js->errors++;
-
-        js->throwing = 0;
-
-    }
+    while (js->timernext < js->timercount && js->timernext < limit)
+        runtimer(js);
 
     js->timercount = 0;
+    js->timernext = 0;
 
 }
 

@@ -14,6 +14,7 @@
 
 #define URLSIZE                         512
 #define SOURCESIZE                      0x100000
+#define SETTLEROUNDS                    8
 #define HISTORY                         32
 #define IMAGES                          2
 #define NAMES                           16
@@ -133,6 +134,7 @@ static char fetched[URLSIZE];
 static char base[URLSIZE];
 static char typed[URLSIZE];
 static char error[ERRORSIZE];
+static unsigned char styled[HTML_NODES / 8];
 static unsigned int historycount;
 static unsigned int historyindex;
 static unsigned int nextimage;
@@ -978,12 +980,72 @@ static void showerror(char *url)
 
 }
 
+static unsigned int isstyled(unsigned int node)
+{
+
+    return styled[node / 8] & (1 << (node % 8));
+
+}
+
+static unsigned int loadstyle(unsigned int node)
+{
+
+    struct html_node *element = &document->nodes[node];
+
+    styled[node / 8] |= 1 << (node % 8);
+
+    if (element->tag == HTML_TAG_STYLE && element->first)
+    {
+
+        struct html_node *text = &document->nodes[element->first];
+
+        css_setbase(sheet, 0);
+        css_parse(sheet, html_getattribute(document, node, "media"), html_getstring(document, text->text), text->length, CSS_ORIGIN_AUTHOR);
+
+        return 1;
+
+    }
+
+    if (element->tag == HTML_TAG_LINK)
+    {
+
+        char *rel = html_getattribute(document, node, "rel");
+        char *href = html_getattribute(document, node, "href");
+        char *media = html_getattribute(document, node, "media");
+        char url[URLSIZE];
+
+        if (rel && href && cstring_match_substring(rel, "stylesheet") && !cstring_match_substring(rel, "alternate") && css_matchmedia(media) && resolve(url, URLSIZE, base, href) && issafe(url))
+        {
+
+            struct page sheetpage = load(url);
+
+            /* addresses in a stylesheet are relative to the stylesheet */
+            if (sheetpage.count)
+            {
+
+                css_setbase(sheet, url);
+                css_parse(sheet, media, source, sheetpage.count, CSS_ORIGIN_AUTHOR);
+                css_setbase(sheet, 0);
+
+            }
+
+            return 1;
+
+        }
+
+    }
+
+    return 0;
+
+}
+
 static void loadstyles(void)
 {
 
     unsigned int node;
 
     css_reset(sheet);
+    buffer_clear(styled, HTML_NODES / 8);
     copystring(base, URLSIZE, current, cstring_length(current));
 
     for (node = 1; node < document->nodecount; node++)
@@ -991,42 +1053,7 @@ static void loadstyles(void)
 
         struct html_node *element = &document->nodes[node];
 
-        if (element->tag == HTML_TAG_STYLE && element->first)
-        {
-
-            struct html_node *text = &document->nodes[element->first];
-
-            css_setbase(sheet, 0);
-            css_parse(sheet, html_getattribute(document, node, "media"), html_getstring(document, text->text), text->length, CSS_ORIGIN_AUTHOR);
-
-        }
-
-        if (element->tag == HTML_TAG_LINK)
-        {
-
-            char *rel = html_getattribute(document, node, "rel");
-            char *href = html_getattribute(document, node, "href");
-            char *media = html_getattribute(document, node, "media");
-            char url[URLSIZE];
-
-            if (rel && href && cstring_match_substring(rel, "stylesheet") && !cstring_match_substring(rel, "alternate") && css_matchmedia(media) && resolve(url, URLSIZE, base, href) && issafe(url))
-            {
-
-                struct page sheetpage = load(url);
-
-                /* addresses in a stylesheet are relative to the stylesheet */
-                if (sheetpage.count)
-                {
-
-                    css_setbase(sheet, url);
-                    css_parse(sheet, media, source, sheetpage.count, CSS_ORIGIN_AUTHOR);
-                    css_setbase(sheet, 0);
-
-                }
-
-            }
-
-        }
+        loadstyle(node);
 
         if (element->type == HTML_NODE_ELEMENT && cstring_match(html_getstring(document, element->name), "base"))
         {
@@ -1838,6 +1865,149 @@ static struct js_rect measurenode(unsigned int node)
 
 }
 
+static struct js_response fetchurl(char *href)
+{
+
+    struct js_response response;
+    char url[URLSIZE];
+    char saved[ERRORSIZE];
+
+    response.data = source;
+    response.count = 0;
+    response.status = 0;
+
+    if (!resolve(url, URLSIZE, base, href) || !issafe(url))
+        return response;
+
+    /* a request from a script must not change what the page shows as its own error */
+    buffer_copy(saved, error, ERRORSIZE);
+
+    response.count = load(url).count;
+    response.status = (error[0]) ? 0 : 200;
+
+    buffer_copy(error, saved, ERRORSIZE);
+
+    return response;
+
+}
+
+static unsigned int isconnected(unsigned int node)
+{
+
+    while (node && node != document->html)
+        node = document->nodes[node].parent;
+
+    return node && node == document->html;
+
+}
+
+static unsigned int addstyles(void)
+{
+
+    unsigned int added = 0;
+    unsigned int node;
+
+    /* styles a script put in the document, like a consent banner's, count from then on */
+    for (node = 1; node < document->nodecount; node++)
+    {
+
+        unsigned int tag = document->nodes[node].tag;
+
+        if ((tag == HTML_TAG_STYLE || tag == HTML_TAG_LINK) && !isstyled(node) && isconnected(node))
+            added += loadstyle(node);
+
+    }
+
+    return added;
+
+}
+
+static unsigned int runscript(unsigned int node)
+{
+
+    char *src = html_getattribute(document, node, "src");
+
+    js->script = node;
+
+    if (src)
+    {
+
+        char url[URLSIZE];
+        struct page script;
+
+        if (!resolve(url, URLSIZE, base, src) || !issafe(url))
+            return 0;
+
+        script = load(url);
+
+        if (!script.count)
+            return 0;
+
+        js_run(js, source, script.count);
+
+    }
+
+    else if (document->nodes[node].first)
+    {
+
+        struct html_node *text = &document->nodes[document->nodes[node].first];
+
+        js_run(js, html_getstring(document, text->text), text->length);
+
+    }
+
+    return 1;
+
+}
+
+static unsigned int runadded(void)
+{
+
+    unsigned int ran = 0;
+    unsigned int i;
+
+    /* scripts the page made and put in the document, like a consent or ad loader, run once each */
+    for (i = 0; i < js->scriptcount; i++)
+    {
+
+        unsigned int node = js->scripts[i];
+
+        if (!node || !isconnected(node) || !isscript(node))
+            continue;
+
+        js->scripts[i] = 0;
+
+        js_dispatch(js, node, (runscript(node)) ? "load" : "error");
+
+        js->script = 0;
+        ran++;
+
+    }
+
+    return ran;
+
+}
+
+static void settle(void)
+{
+
+    unsigned int round;
+
+    /* timers and added scripts can bring more of each, so this goes on for a few rounds */
+    for (round = 0; round < SETTLEROUNDS; round++)
+    {
+
+        unsigned int pending = js->timercount;
+
+        js_runtimers(js);
+
+        if (!runadded() && !pending)
+            break;
+
+    }
+
+}
+
 static void runscripts(void)
 {
 
@@ -1846,6 +2016,7 @@ static void runscripts(void)
 
     js_reset(js, document, scheme == CSS_SCHEME_DARK, system_unixtime("clock:0"));
     js_setview(js, viewwidth, viewheight, measurenode);
+    js_setloader(js, fetchurl);
     js_setlocation(js, current);
     writecookies(cookieline, COOKIESIZE, current);
     js_setcookie(js, cookieline);
@@ -1853,46 +2024,19 @@ static void runscripts(void)
     for (node = 1; node < count; node++)
     {
 
-        char *src;
-        char url[URLSIZE];
-
-        if (!isscript(node))
-            continue;
-
-        src = html_getattribute(document, node, "src");
-        js->script = node;
-
-        if (src)
-        {
-
-            if (resolve(url, URLSIZE, base, src) && issafe(url))
-            {
-
-                struct page script = load(url);
-
-                if (script.count)
-                    js_run(js, source, script.count);
-
-            }
-
-        }
-
-        else if (document->nodes[node].first)
-        {
-
-            struct html_node *text = &document->nodes[document->nodes[node].first];
-
-            js_run(js, html_getstring(document, text->text), text->length);
-
-        }
+        if (isscript(node))
+            runscript(node);
 
     }
 
     js->script = 0;
 
+    runadded();
     js_dispatch(js, 0, "DOMContentLoaded");
+    runadded();
     js_dispatch(js, 0, "load");
-    js_runtimers(js);
+    settle();
+    addstyles();
 
 }
 
@@ -1908,9 +2052,14 @@ static unsigned int clicknode(unsigned int node)
 
     unsigned int handled = js_click(js, node);
 
-    /* timers set by the listeners run now, as they do after the scripts on load */
+    /* timers, scripts and styles added by the listeners take effect now, as they do on load */
     if (handled)
-        js_runtimers(js);
+    {
+
+        settle();
+        addstyles();
+
+    }
 
     while (node)
     {

@@ -19,6 +19,10 @@
 #define JS_LISTENERS                    1024
 #define JS_NATIVES                      384
 #define JS_TIMERS                       256
+#define JS_PROMISES                     4096
+#define JS_REACTIONS                    4096
+#define JS_JOBS                         1024
+#define JS_SCRIPTS                      256
 #define JS_SCRATCH                      8192
 #define JS_TEXTSIZE                     4096
 #define JS_REGEXNODES                   128
@@ -103,6 +107,48 @@ struct js_listener
 
 };
 
+struct js_response
+{
+
+    char *data;
+    unsigned int count;
+    unsigned int status;
+
+};
+
+struct js_promise
+{
+
+    unsigned int state;
+    struct js_value result;
+    unsigned int reactions;
+    unsigned int values;
+    unsigned int remaining;
+
+};
+
+struct js_reaction
+{
+
+    unsigned int kind;
+    unsigned int fulfilled;
+    unsigned int rejected;
+    unsigned int derived;
+    unsigned int index;
+    unsigned int next;
+
+};
+
+struct js_job
+{
+
+    unsigned int kind;
+    unsigned int reaction;
+    unsigned int source;
+    struct js_value value;
+
+};
+
 struct js_renode
 {
 
@@ -171,6 +217,17 @@ struct js_engine
     unsigned short elements[HTML_NODES];
     unsigned int natives[JS_NATIVES];
     unsigned int timers[JS_TIMERS];
+    struct js_promise promises[JS_PROMISES];
+    struct js_reaction reactions[JS_REACTIONS];
+    struct js_job jobs[JS_JOBS];
+    unsigned int promisecount;
+    unsigned int reactioncount;
+    unsigned int jobfirst;
+    unsigned int jobcount;
+    unsigned int promiseprototype;
+    unsigned int scripts[JS_SCRIPTS];
+    unsigned int scriptcount;
+    unsigned int timernext;
     struct js_value scratch[JS_SCRATCH];
     unsigned int scratchbusy;
     struct js_regex regexes[JS_REGEXNEST];
@@ -195,6 +252,7 @@ struct js_engine
     unsigned int depth;
     unsigned int generator;
     unsigned int generatorstop;
+    unsigned int suspended;
     unsigned int seed;
     unsigned int label;
     double now;
@@ -204,6 +262,7 @@ struct js_engine
     unsigned int realcount;
     double ticks;
     struct js_rect (*measure)(unsigned int node);
+    struct js_response (*load)(char *url);
     unsigned int constructing;
     unsigned int throwing;
     struct js_value thrown;
@@ -215,6 +274,7 @@ struct js_engine
 
 void js_reset(struct js_engine *js, struct html_document *document, unsigned int dark, unsigned int unixtime);
 void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node));
+void js_setloader(struct js_engine *js, struct js_response (*load)(char *url));
 void js_run(struct js_engine *js, char *source, unsigned int count);
 void js_dispatch(struct js_engine *js, unsigned int node, char *type);
 unsigned int js_click(struct js_engine *js, unsigned int node);
