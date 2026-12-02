@@ -1057,7 +1057,7 @@ static void renderbox(struct blit_display *display, struct widget *widget, int l
 static void renderpanel(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAMENORMAL), cmap_get(CMAP_BACKGROUNDLIGHT));
+    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAMENORMAL), cmap_get(CMAP_BACKGROUNDNORMAL));
 
 }
 
@@ -1150,7 +1150,7 @@ static void rendertab(struct blit_display *display, struct widget *widget, int l
     unsigned int frame = getframecolor(getshade(widget));
 
     if (widget->attributes.checked)
-        blit_frame(display, &open, line, x0, x2, frame, cmap_get(CMAP_BACKGROUNDLIGHT));
+        blit_frame(display, &open, line, x0, x2, frame, cmap_get(CMAP_BACKGROUNDNORMAL));
     else
         blit_frame(display, &widget->placement, line, x0, x2, frame, cmap_get(CMAP_BACKGROUNDDARK));
 
@@ -1164,7 +1164,7 @@ static void renderitem(struct blit_display *display, struct widget *widget, int 
     if (widget->selected)
         blit_alphaline(display, cmap_get(CMAP_BACKGROUNDACCENT), x0, x2);
     else if (shade == SHADE_HOVER || shade == SHADE_FOCUS)
-        blit_alphaline(display, cmap_get(CMAP_BACKGROUNDLIGHT), x0, x2);
+        blit_alphaline(display, cmap_get(CMAP_BACKGROUNDNORMAL), x0, x2);
 
 }
 

@@ -7,7 +7,8 @@
     { name: frame-focus               value: E8888888 }
     { name: inset                     value: E8181818 }
     { name: background-dark           value: E82A2A2A }
-    { name: background-light          value: E8383838 }
+    { name: background-normal         value: E8303030 }
+    { name: background-light          value: E8484848 }
     { name: background-accent         value: E8805050 }
     { name: text-normal               value: E8E0E0E0 }
     { name: text-selected             value: E8FFFFFF }
