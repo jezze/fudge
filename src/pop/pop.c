@@ -13,7 +13,6 @@
 #define COUNTSPERTICK                   20
 #define SCREENS                         16
 #define SCREENSIZE                      (SCREENWIDTH * SCREENHEIGHT * 4)
-#define CONFIGSIZE                      256
 #define VOLUME_FULL                     100
 
 extern int g_argc;
@@ -578,9 +577,13 @@ static void onconfig(struct message *message)
 static void loadconfig(void)
 {
 
-    char data[CONFIGSIZE];
+    struct message *message;
 
-    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -kind pop %s", option_getstring("config")));
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "pop");
+
+    /* the lines come first, then a response that says there are no more */
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
 
 }
 
@@ -917,14 +920,15 @@ static void onmain(struct message *message)
 
     }
 
-    loadconfig();
+    config = channel_lookup(option_getstring("config-service"));
+
+    if (config)
+        loadconfig();
 
     if (wm && createscreen())
         showwindow();
     else
         enterfullscreen();
-
-    config = channel_lookup(option_getstring("config-service"));
 
     if (config)
         channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
@@ -948,7 +952,6 @@ void init(void)
     option_add("bpp", "4");
     option_add("data", "root:data/pop/");
     option_add("audio-service", "mixer");
-    option_add("config", "initrd:data/config/pop.mq");
     option_add("config-service", "config");
     option_add("keyboard-service", "keyboard:0");
     option_add("timer-service", "timer:0");

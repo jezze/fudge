@@ -704,15 +704,29 @@ static void onwalkrequest(struct message *message)
 
 }
 
+static void loadconfig(unsigned int config)
+{
+
+    struct message *message;
+
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
+
+    /* the lines come first, then a response that says there are no more */
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
+
+}
+
 static void onmain(struct message *message)
 {
 
-    static char data[0x1000];
     unsigned int timer = channel_lookup(option_getstring("timer-service"));
-    unsigned int config;
+    unsigned int config = channel_lookup(option_getstring("config-service"));
     struct message_timerinfo timerinfo;
 
-    configlines(data, system_feed(0, 0, data, 0x1000, "mq -query .devices -kind audio %s", option_getstring("config")));
+    if (config)
+        loadconfig(config);
+
     adddefaults();
     applyconfig();
 
@@ -742,8 +756,6 @@ static void onmain(struct message *message)
 
     }
 
-    config = channel_lookup(option_getstring("config-service"));
-
     channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
     if (config)
@@ -768,7 +780,6 @@ void init(void)
 
     option_add("service", "mixer");
     option_add("config-service", "config");
-    option_add("config", "initrd:data/config/audio.mq");
     option_add("timer-service", "timer:0");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_DATA, ondata);

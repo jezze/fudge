@@ -40,7 +40,6 @@
 #define COOKIESIZE                      2048
 #define REFRESHDELAY                    5
 #define AGENTSIZE                       128
-#define CONFIGSIZE                      512
 
 struct image
 {
@@ -2491,9 +2490,13 @@ static void configlines(char *data, unsigned int count)
 static void loadconfig(void)
 {
 
-    char data[CONFIGSIZE];
+    struct message *message;
 
-    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -kind browser %s", option_getstring("config")));
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "browser");
+
+    /* the lines come first, then a response that says there are no more */
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
 
 }
 
@@ -2523,11 +2526,13 @@ static void onmain(struct message *message)
             loadfonts();
             channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-            loadconfig();
+            config = channel_lookup(option_getstring("config-service"));
+
+            if (config)
+                loadconfig();
+
             showscheme();
             navigate((url[0]) ? url : "about:home", 1, &get);
-
-            config = channel_lookup(option_getstring("config-service"));
 
             if (config)
                 channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
@@ -2736,7 +2741,6 @@ void init(void)
 
     option_add("wm-service", "wm");
     option_add("url", "");
-    option_add("config", "initrd:data/config/browser.mq");
     option_add("config-service", "config");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

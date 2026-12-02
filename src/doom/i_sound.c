@@ -19,7 +19,6 @@
 #define CHUNKFRAMES                     1024
 #define AHEADMS                         200
 #define LATEMS                          300
-#define CONFIGSIZE                      256
 #define VOLUME_FULL                     100
 
 struct channel
@@ -236,9 +235,13 @@ static void onconfig(struct message *message)
 static void loadconfig(void)
 {
 
-    char data[CONFIGSIZE];
+    struct message *message;
 
-    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -kind doom %s", option_getstring("config")));
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "doom");
+
+    /* the lines come first, then a response that says there are no more */
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
 
 }
 
@@ -288,13 +291,17 @@ void I_InitSound(void)
 
     musicready = music->init(music, rate);
 
-    loadconfig();
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
 
     config = channel_lookup(option_getstring("config-service"));
 
     if (config)
+    {
+
+        loadconfig();
         channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+
+    }
 
     atexit(shutdownsound);
     lprintf(LO_INFO, "I_InitSound: %u Hz%s\n", rate, (musicready) ? ", opl music" : "");

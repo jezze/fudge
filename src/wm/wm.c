@@ -45,6 +45,7 @@
 #define DOUBLETAP_DRAG      0
 #define DOUBLETAP_RIGHT     1
 #define DEVICENAME          32
+#define REFERENCESIZE       256
 #define KEYMAP_DEFAULT      "initrd:data/keys/en_US.mq"
 #define TOUCH_PADCOUNTS     1600
 #define TOUCH_WHEELCOUNTS   24
@@ -185,6 +186,8 @@ struct state
     unsigned int flushes[FLUSHES];
     unsigned int nflushes;
     unsigned int owner;
+    char theme[REFERENCESIZE];
+    char binding[REFERENCESIZE];
 
 };
 
@@ -768,6 +771,14 @@ static void adddefaults(void)
 
 }
 
+static void setreference(char *out, struct line_value value)
+{
+
+    if (value.length < REFERENCESIZE)
+        cstring_write_fmt(out, REFERENCESIZE, 0, "%w\\0", value.start, &value.length);
+
+}
+
 static void setwm(char *line, unsigned int length)
 {
 
@@ -785,6 +796,8 @@ static void setwm(char *line, unsigned int length)
         state.video[i].blit.opaque = state.opaque;
 
     loadbackground(background.start, background.length);
+    setreference(state.theme, line_getvalue(line, length, "theme"));
+    setreference(state.binding, line_getvalue(line, length, "binding"));
 
 }
 
@@ -932,34 +945,37 @@ static void configlines(char *data, unsigned int count)
 
 }
 
-static void loadreference(char *data, char *config, char *key, char *query, char *kind)
+static void loadreference(char *data, char *path, char *query, char *kind)
 {
 
-    char path[256];
-    unsigned int length = buffer_findbyte(path, system_feed(0, 0, path, 255, "mq -query %s %s", key, config), '\n');
-
-    if (!length)
-        return;
-
-    path[length] = '\0';
-
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query %s -kind %s %s", query, kind, path));
+    if (cstring_length(path))
+        configlines(data, system_feed(0, 0, data, 0x4000, "mq -query %s -kind %s %s", query, kind, path));
 
 }
 
-static void loadconfig(char *config)
+static void loadconfig(unsigned int config)
 {
 
     static char data[0x4000];
 
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -kind wm %s", config));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind video %s", option_getstring("video-config")));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind keyboard %s", option_getstring("keyboard-config")));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind mouse %s", option_getstring("mouse-config")));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind touch %s", option_getstring("touch-config")));
+    if (config)
+    {
+
+        struct message *message;
+
+        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wm video keyboard mouse touch");
+
+        /* the lines come first, then a response that says there are no more */
+        while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+            configlines(message->data, message->length);
+
+    }
+
     adddefaults();
-    loadreference(data, config, ".theme", ".colors", "color");
-    loadreference(data, config, ".binding", ".binding", "binding");
+
+    /* the theme and bindings are files the wm config names */
+    loadreference(data, state.theme, ".colors", "color");
+    loadreference(data, state.binding, ".binding", "binding");
 
 }
 
@@ -4056,7 +4072,7 @@ static void onmain(struct message *message)
 
     state.owner = message->source;
 
-    loadconfig(option_getstring("config"));
+    loadconfig(config);
     loadcursors();
     loadicons();
 
@@ -5399,11 +5415,6 @@ void init(void)
     option_add("service", "wm");
     option_add("config-service", "config");
     option_add("settings", "initrd:bin/wmq");
-    option_add("config", "initrd:data/config/wm.mq");
-    option_add("video-config", "initrd:data/config/video.mq");
-    option_add("keyboard-config", "initrd:data/config/keyboard.mq");
-    option_add("mouse-config", "initrd:data/config/mouse.mq");
-    option_add("touch-config", "initrd:data/config/touch.mq");
     option_add("clock-service", "clock:0");
     option_add("timer-service", "timer:0");
     option_add("clipboard", "mem:clipboard");
