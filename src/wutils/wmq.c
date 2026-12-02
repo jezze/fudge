@@ -169,6 +169,7 @@ static unsigned int section;
 static struct target selecting;
 static unsigned int selectingfile;
 static unsigned int isselecting;
+static unsigned int isopening;
 static char pending[LABEL_SIZE];
 static unsigned int newrecord = NODE_NONE;
 static char newdevice[DEVICE_SIZE];
@@ -2294,7 +2295,7 @@ static void onpath(struct message *message)
     if (opened.file < nfiles)
     {
 
-        setarea(findarea(opened.file));
+        setarea((isopening) ? findarea(opened.file) : area);
         sendareas();
         render((opened.error) ? pending : "");
 
@@ -2311,6 +2312,7 @@ static void onpath(struct message *message)
     }
 
     pending[0] = '\0';
+    isopening = 0;
 
 }
 
@@ -2326,6 +2328,7 @@ static void onwmevent(struct message *message)
     {
 
         isselecting = 0;
+        isopening = 1;
 
         spawnselect();
 
