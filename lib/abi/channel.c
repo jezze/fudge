@@ -116,18 +116,10 @@ static void finish(struct message *message)
 
 }
 
-static unsigned int take(struct message_box *box, unsigned int flags)
-{
-
-    finish(&held.message);
-
-    return call_pick(0, box, flags);
-
-}
-
 static struct message *hand(struct message_box *box)
 {
 
+    finish(&held.message);
     buffer_copy(&held, box, sizeof (struct message_box));
 
     if (box->message.data == box->payload)
@@ -186,7 +178,7 @@ static unsigned int pick(struct message_box *box)
     while (!depth && canpick())
     {
 
-        switch (take(box, MESSAGE_FLAG_BLOCK))
+        switch (call_pick(0, box, MESSAGE_FLAG_BLOCK))
         {
 
         case MESSAGE_OK:
@@ -279,7 +271,7 @@ static unsigned int discard(unsigned int ichannel)
 
 }
 
-static unsigned int await(unsigned int ichannel, unsigned int target, unsigned int kernel, struct message_box *box)
+static unsigned int await(unsigned int ichannel, unsigned int kernel, struct message_box *box)
 {
 
     for (;;)
@@ -297,14 +289,8 @@ static unsigned int await(unsigned int ichannel, unsigned int target, unsigned i
 
         }
 
-        if (status == MESSAGE_FAILED)
-            return 0;
-
-        if (status == MESSAGE_OK && box->message.source == target)
-            return 1;
-
-        if (status == MESSAGE_OK)
-            finish(&box->message);
+        if (status != MESSAGE_RETRY)
+            return status == MESSAGE_OK;
 
     }
 
@@ -436,11 +422,9 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 
     depth++;
 
-    while (discard(depth) == MESSAGE_OK);
-
     status = deliver(depth, target, event, count, data, 0);
 
-    if (status && await(depth, target, status & MESSAGE_KERNEL, &box))
+    if (status && await(depth, status & MESSAGE_KERNEL, &box))
     {
 
         if (box.message.type == reply)
@@ -499,7 +483,7 @@ unsigned int channel_drain(void)
     struct message_box box;
     unsigned int status = MESSAGE_FAILED;
 
-    while (canpick() && (status = take(&box, 0)) == MESSAGE_OK)
+    while (canpick() && (status = call_pick(0, &box, 0)) == MESSAGE_OK)
     {
 
         dispatch(&box.message);
