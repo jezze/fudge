@@ -65,6 +65,7 @@ src/utils/mq
 src/utils/mv
 src/utils/netcat
 src/utils/netdump
+src/utils/notify
 src/utils/play
 src/utils/pwd
 src/utils/random
