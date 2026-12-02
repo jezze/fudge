@@ -27,8 +27,8 @@
               when: type=static
             }
             {
-              path: route
-              label: Router
+              path: gateway
+              label: Gateway
               when: type=static
             }
             {

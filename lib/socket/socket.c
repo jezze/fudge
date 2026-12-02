@@ -36,11 +36,11 @@ static void send(unsigned int target, void *buffer, unsigned int count)
 
 }
 
-static unsigned int buildarp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *router, unsigned short operation, unsigned char sha[ETHERNET_ADDRSIZE], unsigned char sip[IPV4_ADDRSIZE], unsigned char tha[ETHERNET_ADDRSIZE], unsigned char tip[IPV4_ADDRSIZE])
+static unsigned int buildarp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *gateway, unsigned short operation, unsigned char sha[ETHERNET_ADDRSIZE], unsigned char sip[IPV4_ADDRSIZE], unsigned char tha[ETHERNET_ADDRSIZE], unsigned char tip[IPV4_ADDRSIZE])
 {
 
     unsigned char *data = odata;
-    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_ARP, local->haddress, router->haddress);
+    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_ARP, local->haddress, gateway->haddress);
     struct arp_header *aheader = arp_putheader(data + ethernet_hlen(eheader), 1, ETHERNET_ADDRSIZE, ETHERNET_TYPE_IPV4, IPV4_ADDRSIZE, operation);
     unsigned int length = ethernet_hlen(eheader) + arp_hlen(aheader);
 
@@ -53,11 +53,11 @@ static unsigned int buildarp(void *odata, unsigned int ocount, struct socket *lo
 
 }
 
-static unsigned int buildicmp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *router, unsigned char type, unsigned char code, unsigned int count, void *buffer)
+static unsigned int buildicmp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *gateway, unsigned char type, unsigned char code, unsigned int count, void *buffer)
 {
 
     unsigned char *data = odata;
-    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, router->haddress);
+    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, gateway->haddress);
     struct ipv4_header *iheader = ipv4_putheader(data + ethernet_hlen(eheader), local->paddress, remote->paddress, IPV4_PROTOCOL_ICMP, sizeof (struct icmp_header) + count);
     struct icmp_header *icmpheader = icmp_putheader(data + ethernet_hlen(eheader) + ipv4_hlen(iheader), type, code);
     unsigned int length = ethernet_hlen(eheader) + ipv4_hlen(iheader) + icmp_hlen(icmpheader);
@@ -72,11 +72,11 @@ static unsigned int buildicmp(void *odata, unsigned int ocount, struct socket *l
 
 }
 
-static unsigned int buildtcp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *router, unsigned short flags, unsigned int window, unsigned int count, void *buffer)
+static unsigned int buildtcp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *gateway, unsigned short flags, unsigned int window, unsigned int count, void *buffer)
 {
 
     unsigned char *data = odata;
-    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, router->haddress);
+    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, gateway->haddress);
     struct ipv4_header *iheader = ipv4_putheader(data + ethernet_hlen(eheader), local->paddress, remote->paddress, IPV4_PROTOCOL_TCP, sizeof (struct tcp_header) + count);
     struct tcp_header *theader = tcp_putheader(data + ethernet_hlen(eheader) + ipv4_hlen(iheader), local->info.tcp.port, remote->info.tcp.port, flags, remote->info.tcp.seq, remote->info.tcp.ack, window);
     unsigned int length = ethernet_hlen(eheader) + ipv4_hlen(iheader) + tcp_hlen(theader);
@@ -91,11 +91,11 @@ static unsigned int buildtcp(void *odata, unsigned int ocount, struct socket *lo
 
 }
 
-static unsigned int buildudp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *router, unsigned int count, void *buffer)
+static unsigned int buildudp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *gateway, unsigned int count, void *buffer)
 {
 
     unsigned char *data = odata;
-    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, router->haddress);
+    struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, gateway->haddress);
     struct ipv4_header *iheader = ipv4_putheader(data + ethernet_hlen(eheader), local->paddress, remote->paddress, IPV4_PROTOCOL_UDP, sizeof (struct udp_header) + count);
     struct udp_header *uheader = udp_putheader(data + ethernet_hlen(eheader) + ipv4_hlen(iheader), local->info.udp.port, remote->info.udp.port, count);
     unsigned int length = ethernet_hlen(eheader) + ipv4_hlen(iheader) + udp_hlen(uheader);
@@ -146,7 +146,7 @@ static unsigned int handlearp(unsigned int target, struct socket *local, struct 
 
 }
 
-static unsigned int handleicmp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, struct icmp_header *header, unsigned char *pdata, unsigned int psize)
+static unsigned int handleicmp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, struct icmp_header *header, unsigned char *pdata, unsigned int psize)
 {
 
     char data[SOCKET_MTUSIZE];
@@ -155,7 +155,7 @@ static unsigned int handleicmp(unsigned int target, struct socket *local, struct
     {
 
     case ICMP_ECHOREQUEST:
-        send(target, data, buildicmp(data, SOCKET_MTUSIZE, local, remote, router, ICMP_ECHOREPLY, 0, psize, pdata));
+        send(target, data, buildicmp(data, SOCKET_MTUSIZE, local, remote, gateway, ICMP_ECHOREPLY, 0, psize, pdata));
 
         break;
 
@@ -165,7 +165,7 @@ static unsigned int handleicmp(unsigned int target, struct socket *local, struct
 
 }
 
-static unsigned int handletcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, struct tcp_header *header, unsigned char *pdata, unsigned int psize)
+static unsigned int handletcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, struct tcp_header *header, unsigned char *pdata, unsigned int psize)
 {
 
     char data[SOCKET_MTUSIZE];
@@ -190,7 +190,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.state = TCP_STATE_SYNRECEIVED;
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_ACK | TCP_FLAGS1_SYN, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK | TCP_FLAGS1_SYN, 4096, 0, 0));
 
         }
 
@@ -204,7 +204,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.seq = net_load32(header->ack);
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
 
         }
 
@@ -214,7 +214,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.state = TCP_STATE_SYNRECEIVED;
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
 
         }
 
@@ -235,7 +235,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
         if ((psize || (header->flags[1] & TCP_FLAGS1_FIN)) && net_load32(header->seq) != remote->info.tcp.ack)
         {
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
 
             return 0;
 
@@ -248,7 +248,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.ack = net_load32(header->seq) + psize;
 
             if (psize)
-                send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_ACK, 4096, 0, 0));
+                send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
 
         }
 
@@ -259,7 +259,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.seq = net_load32(header->ack);
             remote->info.tcp.ack = net_load32(header->seq) + psize + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_FIN | TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_FIN | TCP_FLAGS1_ACK, 4096, 0, 0));
 
             remote->info.tcp.seq += 1;
 
@@ -282,7 +282,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.state = TCP_STATE_CLOSING;
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
 
         }
 
@@ -343,7 +343,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
 
 }
 
-static unsigned int handleudp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, struct udp_header *header, unsigned char *pdata, unsigned int psize)
+static unsigned int handleudp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, struct udp_header *header, unsigned char *pdata, unsigned int psize)
 {
 
     return psize;
@@ -373,7 +373,7 @@ unsigned int socket_handle_arp(unsigned int target, struct socket *local, struct
 
 }
 
-unsigned int socket_handle_icmp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, unsigned int count, void *buffer)
+unsigned int socket_handle_icmp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, unsigned int count, void *buffer)
 {
 
     unsigned char *data = buffer;
@@ -395,7 +395,7 @@ unsigned int socket_handle_icmp(unsigned int target, struct socket *local, struc
             void *pdata = data + elen + ilen + icmplen;
             unsigned int psize = itot - (ilen + icmplen);
 
-            handleicmp(target, local, remote, router, icmpheader, pdata, psize);
+            handleicmp(target, local, remote, gateway, icmpheader, pdata, psize);
 
         }
 
@@ -405,7 +405,7 @@ unsigned int socket_handle_icmp(unsigned int target, struct socket *local, struc
 
 }
 
-unsigned int socket_handle_tcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, unsigned int count, void *buffer, unsigned int outputcount, void *output)
+unsigned int socket_handle_tcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, unsigned int count, void *buffer, unsigned int outputcount, void *output)
 {
 
     unsigned char *data = buffer;
@@ -431,7 +431,7 @@ unsigned int socket_handle_tcp(unsigned int target, struct socket *local, struct
                 void *pdata = data + elen + ilen + tlen;
                 unsigned int psize = itot - (ilen + tlen);
 
-                if (handletcp(target, local, remote, router, theader, pdata, psize))
+                if (handletcp(target, local, remote, gateway, theader, pdata, psize))
                     return buffer_write(output, outputcount, pdata, psize, 0);
 
             }
@@ -444,7 +444,7 @@ unsigned int socket_handle_tcp(unsigned int target, struct socket *local, struct
 
 }
 
-unsigned int socket_handle_udp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, unsigned int count, void *buffer, unsigned int outputcount, void *output)
+unsigned int socket_handle_udp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, unsigned int count, void *buffer, unsigned int outputcount, void *output)
 {
 
     unsigned char *data = buffer;
@@ -470,7 +470,7 @@ unsigned int socket_handle_udp(unsigned int target, struct socket *local, struct
                 void *pdata = data + elen + ilen + ulen;
                 unsigned int psize = itot - (ilen + ulen);
 
-                if (handleudp(target, local, remote, router, uheader, pdata, psize))
+                if (handleudp(target, local, remote, gateway, uheader, pdata, psize))
                     return buffer_write(output, outputcount, pdata, psize, 0);
 
             }
@@ -483,7 +483,7 @@ unsigned int socket_handle_udp(unsigned int target, struct socket *local, struct
 
 }
 
-unsigned int socket_send_tcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, unsigned int psize, void *pdata)
+unsigned int socket_send_tcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, unsigned int psize, void *pdata)
 {
 
     if (remote->info.tcp.state == TCP_STATE_ESTABLISHED)
@@ -498,7 +498,7 @@ unsigned int socket_send_tcp(unsigned int target, struct socket *local, struct s
 
             unsigned int count = (psize - offset < SOCKET_TCPSEGMENTSIZE) ? psize - offset : SOCKET_TCPSEGMENTSIZE;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_PSH | TCP_FLAGS1_ACK, 4096, count, payload + offset));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_PSH | TCP_FLAGS1_ACK, 4096, count, payload + offset));
 
             remote->info.tcp.seq += count;
 
@@ -512,12 +512,12 @@ unsigned int socket_send_tcp(unsigned int target, struct socket *local, struct s
 
 }
 
-unsigned int socket_send_udp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router, unsigned int psize, void *pdata)
+unsigned int socket_send_udp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway, unsigned int psize, void *pdata)
 {
 
     char data[SOCKET_MTUSIZE];
 
-    send(target, data, buildudp(data, SOCKET_MTUSIZE, local, remote, router, psize, pdata));
+    send(target, data, buildudp(data, SOCKET_MTUSIZE, local, remote, gateway, psize, pdata));
 
     return psize;
 
@@ -679,7 +679,7 @@ struct socket *socket_accept_udp(struct socket *local, struct socket *remotes, u
 
 }
 
-unsigned int socket_receive(unsigned int target, struct socket *local, struct socket *remotes, unsigned int nremotes, struct socket *router, void *buffer, unsigned int count)
+unsigned int socket_receive(unsigned int target, struct socket *local, struct socket *remotes, unsigned int nremotes, struct socket *gateway, void *buffer, unsigned int count)
 {
 
     struct message *message;
@@ -703,7 +703,7 @@ unsigned int socket_receive(unsigned int target, struct socket *local, struct so
         if (remote)
         {
 
-            unsigned int payloadcount = socket_handle_tcp(target, local, remote, router, message->length, message->data, count, buffer);
+            unsigned int payloadcount = socket_handle_tcp(target, local, remote, gateway, message->length, message->data, count, buffer);
 
             if (payloadcount)
                 return payloadcount;
@@ -723,7 +723,7 @@ unsigned int socket_receive(unsigned int target, struct socket *local, struct so
         if (remote)
         {
 
-            unsigned int payloadcount = socket_handle_udp(target, local, remote, router, message->length, message->data, count, buffer);
+            unsigned int payloadcount = socket_handle_udp(target, local, remote, gateway, message->length, message->data, count, buffer);
 
             if (payloadcount)
                 return payloadcount;
@@ -736,7 +736,7 @@ unsigned int socket_receive(unsigned int target, struct socket *local, struct so
 
 }
 
-void socket_listen_tcp(unsigned int target, struct socket *local, struct socket *remotes, unsigned int nremotes, struct socket *router)
+void socket_listen_tcp(unsigned int target, struct socket *local, struct socket *remotes, unsigned int nremotes, struct socket *gateway)
 {
 
     unsigned int i;
@@ -754,7 +754,7 @@ void socket_listen_tcp(unsigned int target, struct socket *local, struct socket 
 
 }
 
-void socket_connect_tcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *router)
+void socket_connect_tcp(unsigned int target, struct socket *local, struct socket *remote, struct socket *gateway)
 {
 
     struct message *message;
@@ -763,7 +763,7 @@ void socket_connect_tcp(unsigned int target, struct socket *local, struct socket
     remote->info.tcp.state = TCP_STATE_SYNSENT;
     remote->info.tcp.ack = 0;
 
-    send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, router, TCP_FLAGS1_SYN, MESSAGE_SIZE, 0, 0));
+    send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_SYN, MESSAGE_SIZE, 0, 0));
 
     while ((message = channel_poll(target, MESSAGE_TYPE_DATA)))
     {
@@ -771,7 +771,7 @@ void socket_connect_tcp(unsigned int target, struct socket *local, struct socket
         char buffer[SOCKET_MTUSIZE];
 
         socket_handle_arp(target, local, remote, message->length, message->data);
-        socket_handle_tcp(target, local, remote, router, message->length, message->data, SOCKET_MTUSIZE, buffer);
+        socket_handle_tcp(target, local, remote, gateway, message->length, message->data, SOCKET_MTUSIZE, buffer);
 
         if (remote->info.tcp.state == TCP_STATE_ESTABLISHED || remote->info.tcp.state == TCP_STATE_CLOSED)
             break;

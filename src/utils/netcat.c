@@ -3,7 +3,7 @@
 #include <abi.h>
 #include <socket.h>
 
-static struct socket router;
+static struct socket gateway;
 static struct socket local;
 static struct socket remotes[64];
 static unsigned int armed;
@@ -38,7 +38,7 @@ static void onconsoledata(struct message *message)
             data[i] = '\n';
 
         default:
-            if (socket_send_tcp(ethernet, &local, &remotes[0], &router, 1, &data[i]))
+            if (socket_send_tcp(ethernet, &local, &remotes[0], &gateway, 1, &data[i]))
                 channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
 
             break;
@@ -87,7 +87,7 @@ static void onmain(struct message *message)
         struct mtwist_state state;
 
         mtwist_seed1(&state, system_unixtime(option_getstring("clock-service")));
-        socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
+        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
         socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), "local-address", "address", address, 32));
         socket_bind_tcps(&local, option_getstring("local-port"), mtwist_rand(&state), mtwist_rand(&state));
         socket_resolvelocal(ethernet, &local);
@@ -96,17 +96,17 @@ static void onmain(struct message *message)
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(ethernet, &local, &router);
+        socket_resolveremote(ethernet, &local, &gateway);
 
         if (timer)
             settimeout(timer, 0);
 
-        if (router.resolved)
+        if (gateway.resolved)
         {
 
-            socket_listen_tcp(ethernet, &local, remotes, 64, &router);
+            socket_listen_tcp(ethernet, &local, remotes, 64, &gateway);
 
-            while ((count = socket_receive(ethernet, &local, remotes, 64, &router, buffer, MESSAGE_SIZE)))
+            while ((count = socket_receive(ethernet, &local, remotes, 64, &gateway, buffer, MESSAGE_SIZE)))
                 channel_send(output, MESSAGE_TYPE_DATA, count, buffer);
 
         }
@@ -114,7 +114,7 @@ static void onmain(struct message *message)
         else
         {
 
-            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "No answer from the router\n");
+            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "No answer from the gateway\n");
 
         }
 
@@ -130,7 +130,7 @@ void init(void)
     unsigned int i;
 
     socket_init(&local);
-    socket_init(&router);
+    socket_init(&gateway);
 
     for (i = 0; i < 64; i++)
         socket_init(&remotes[i]);
@@ -139,7 +139,7 @@ void init(void)
     option_add("ethernet-service", "ethernet:0");
     option_add("local-address", "");
     option_add("local-port", "");
-    option_add("router-address", "");
+    option_add("gateway-address", "");
     option_add("timer-service", "timer:0");
     option_add("timeout", "5000");
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);

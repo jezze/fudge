@@ -199,7 +199,7 @@ unsigned int tls_request(struct tls_connection *connection, unsigned int count, 
 
             buffer = br_ssl_engine_sendrec_buf(engine, &length);
 
-            socket_send_tcp(connection->ethernet, connection->local, connection->remote, connection->router, length, buffer);
+            socket_send_tcp(connection->ethernet, connection->local, connection->remote, connection->gateway, length, buffer);
             br_ssl_engine_sendrec_ack(engine, length);
 
             continue;
@@ -248,7 +248,7 @@ unsigned int tls_request(struct tls_connection *connection, unsigned int count, 
                     break;
 
                 pendingoffset = 0;
-                pendingcount = socket_receive(connection->ethernet, connection->local, connection->remote, 1, connection->router, received, MESSAGE_SIZE);
+                pendingcount = socket_receive(connection->ethernet, connection->local, connection->remote, 1, connection->gateway, received, MESSAGE_SIZE);
 
                 if (!pendingcount)
                     break;

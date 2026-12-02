@@ -6,7 +6,7 @@
 
 static struct socket local;
 static struct socket remote;
-static struct socket router;
+static struct socket gateway;
 static struct mtwist_state state;
 static unsigned int requester;
 
@@ -67,7 +67,7 @@ static void requesttls(unsigned int ethernet, struct message *message)
     connection.ethernet = ethernet;
     connection.local = &local;
     connection.remote = &remote;
-    connection.router = &router;
+    connection.gateway = &gateway;
     connection.servername = option_getstring("server-name");
     connection.unixtime = system_unixtime(option_getstring("clock-service"));
     connection.ondata = ontlsdata;
@@ -128,15 +128,15 @@ static void onqueryrequest(struct message *message)
         if (timer)
             settimeout(timer, timeout);
 
-        socket_resolveremote(ethernet, &local, &router);
+        socket_resolveremote(ethernet, &local, &gateway);
 
         if (cstring_match(optmode, "tcp"))
         {
 
-            socket_connect_tcp(ethernet, &local, &remote, &router);
-            socket_send_tcp(ethernet, &local, &remote, &router, message->length, message->data);
+            socket_connect_tcp(ethernet, &local, &remote, &gateway);
+            socket_send_tcp(ethernet, &local, &remote, &gateway, message->length, message->data);
 
-            while (remote.info.tcp.state == TCP_STATE_ESTABLISHED && (count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, MESSAGE_SIZE)))
+            while (remote.info.tcp.state == TCP_STATE_ESTABLISHED && (count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer, MESSAGE_SIZE)))
             {
 
                 channel_send(message->source, MESSAGE_TYPE_DATA, count, buffer);
@@ -151,7 +151,7 @@ static void onqueryrequest(struct message *message)
         if (cstring_match(optmode, "tls"))
         {
 
-            socket_connect_tcp(ethernet, &local, &remote, &router);
+            socket_connect_tcp(ethernet, &local, &remote, &gateway);
             requesttls(ethernet, message);
 
         }
@@ -159,9 +159,9 @@ static void onqueryrequest(struct message *message)
         if (cstring_match(optmode, "udp"))
         {
 
-            socket_send_udp(ethernet, &local, &remote, &router, message->length, message->data);
+            socket_send_udp(ethernet, &local, &remote, &gateway, message->length, message->data);
 
-            count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, MESSAGE_SIZE);
+            count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer, MESSAGE_SIZE);
 
             channel_send(message->source, MESSAGE_TYPE_DATA, count, buffer);
 
@@ -192,7 +192,7 @@ static void onmain(struct message *message)
         socket_bind_tcpv(&local, mtwist_rand(&state), mtwist_rand(&state), mtwist_rand(&state));
         socket_bind_ipv4s(&remote, option_getstring("remote-address"));
         socket_bind_tcpv(&remote, option_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
-        socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
+        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
         channel_send(message->source, MESSAGE_TYPE_READY, 0, 0);
@@ -215,13 +215,13 @@ void init(void)
 
     socket_init(&local);
     socket_init(&remote);
-    socket_init(&router);
+    socket_init(&gateway);
     option_add("clock-service", "clock:0");
     option_add("ethernet-service", "ethernet:0");
     option_add("local-address", "");
     option_add("remote-address", "");
     option_add("remote-port", "80");
-    option_add("router-address", "");
+    option_add("gateway-address", "");
     option_add("mode", "");
     option_add("server-name", "");
     option_add("certificates", "initrd:data/ssl/certs.pem");

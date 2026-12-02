@@ -6,7 +6,7 @@ struct tls_connection
     unsigned int ethernet;
     struct socket *local;
     struct socket *remote;
-    struct socket *router;
+    struct socket *gateway;
     char *servername;
     unsigned int unixtime;
     unsigned char seed[TLS_SEEDSIZE];

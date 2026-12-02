@@ -11,7 +11,7 @@ struct lease
     unsigned int xid;
     unsigned char address[IPV4_ADDRSIZE];
     unsigned char netmask[IPV4_ADDRSIZE];
-    unsigned char route[IPV4_ADDRSIZE];
+    unsigned char gateway[IPV4_ADDRSIZE];
     unsigned char dns[IPV4_ADDRSIZE];
     unsigned char server[IPV4_ADDRSIZE];
 
@@ -157,7 +157,7 @@ static unsigned int parsemessage(struct lease *lease, unsigned char *data, unsig
 
         case DHCP_OPTION_ROUTER:
             if (length >= IPV4_ADDRSIZE)
-                buffer_copy(lease->route, value, IPV4_ADDRSIZE);
+                buffer_copy(lease->gateway, value, IPV4_ADDRSIZE);
 
             break;
 
@@ -231,7 +231,7 @@ static unsigned int writelease(char *data, unsigned int size, char *device, stru
 
     count += cstring_write_fmt(data, size, count, "{\n  networks: [\n    {\n      device: %s\n      type: dynamic\n", device);
     count += writeaddress(data, size, count, "address", lease->address);
-    count += writeaddress(data, size, count, "route", lease->route);
+    count += writeaddress(data, size, count, "gateway", lease->gateway);
     count += writeaddress(data, size, count, "netmask", lease->netmask);
     count += writeaddress(data, size, count, "dns", lease->dns);
     count += cstring_write_fmt(data, size, count, "    }\n  ]\n}\n");

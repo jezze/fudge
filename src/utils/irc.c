@@ -5,7 +5,7 @@
 
 static struct socket local;
 static struct socket remote;
-static struct socket router;
+static struct socket gateway;
 static char inputbuffer[4096];
 static struct ring input;
 static unsigned int ethernet;
@@ -49,7 +49,7 @@ static void interpret(void *buffer, unsigned int count)
     if (data[0] == '/')
     {
 
-        socket_send_tcp(ethernet, &local, &remote, &router, count - 1, data + 1);
+        socket_send_tcp(ethernet, &local, &remote, &gateway, count - 1, data + 1);
 
     }
 
@@ -58,7 +58,7 @@ static void interpret(void *buffer, unsigned int count)
 
         char outputdata[4096];
 
-        socket_send_tcp(ethernet, &local, &remote, &router, cstring_write_fmt(outputdata, 4096, 0, "PRIVMSG %s :%w", option_getstring("channel"), buffer, &count), outputdata);
+        socket_send_tcp(ethernet, &local, &remote, &gateway, cstring_write_fmt(outputdata, 4096, 0, "PRIVMSG %s :%w", option_getstring("channel"), buffer, &count), outputdata);
 
     }
 
@@ -139,7 +139,7 @@ static void onmain(struct message *message)
         socket_bind_tcpv(&local, mtwist_rand(&state), mtwist_rand(&state), mtwist_rand(&state));
         socket_bind_ipv4s(&remote, option_getstring("remote-address"));
         socket_bind_tcpv(&remote, option_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
-        socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
+        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
 
         if (cstring_length(option_getstring("domain")))
@@ -150,8 +150,8 @@ static void onmain(struct message *message)
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(ethernet, &local, &router);
-        socket_connect_tcp(ethernet, &local, &remote, &router);
+        socket_resolveremote(ethernet, &local, &gateway);
+        socket_connect_tcp(ethernet, &local, &remote, &gateway);
 
         if (timer)
             settimeout(timer, 0);
@@ -159,9 +159,9 @@ static void onmain(struct message *message)
         if (remote.info.tcp.state == TCP_STATE_ESTABLISHED)
         {
 
-            socket_send_tcp(ethernet, &local, &remote, &router, buildrequest(4096, buffer), buffer);
+            socket_send_tcp(ethernet, &local, &remote, &gateway, buildrequest(4096, buffer), buffer);
 
-            while ((count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, 4096)))
+            while ((count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer, 4096)))
                 channel_send(output, MESSAGE_TYPE_DATA, count, buffer);
 
         }
@@ -186,13 +186,13 @@ void init(void)
     ring_init(&input, 4096, inputbuffer);
     socket_init(&local);
     socket_init(&remote);
-    socket_init(&router);
+    socket_init(&gateway);
     option_add("clock-service", "clock:0");
     option_add("ethernet-service", "ethernet:0");
     option_add("local-address", "");
     option_add("remote-address", "");
     option_add("remote-port", "6667");
-    option_add("router-address", "");
+    option_add("gateway-address", "");
     option_add("domain", "irc.libera.chat");
     option_add("channel", "#fudge");
     option_add("nick", "");

@@ -5,7 +5,7 @@
 
 static struct socket local;
 static struct socket remote;
-static struct socket router;
+static struct socket gateway;
 
 static void settimeout(unsigned int timer, unsigned int ms)
 {
@@ -98,17 +98,17 @@ static void onmain(struct message *message)
         socket_bind_udpv(&local, mtwist_rand(&state));
         socket_bind_ipv4s(&remote, system_address(option_getstring("ethernet-service"), "remote-address", "dns", address, 32));
         socket_bind_udpv(&remote, option_getdecimal("remote-port"));
-        socket_bind_ipv4s(&router, system_address(option_getstring("ethernet-service"), "router-address", "route", address, 32));
+        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
             settimeout(timer, option_getdecimal("timeout"));
 
-        socket_resolveremote(ethernet, &local, &router);
-        socket_send_udp(ethernet, &local, &remote, &router, buildrequest(4096, buffer), buffer);
+        socket_resolveremote(ethernet, &local, &gateway);
+        socket_send_udp(ethernet, &local, &remote, &gateway, buildrequest(4096, buffer), buffer);
 
-        count = socket_receive(ethernet, &local, &remote, 1, &router, buffer, 4096);
+        count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer, 4096);
 
         if (timer)
             settimeout(timer, 0);
@@ -162,13 +162,13 @@ void init(void)
 
     socket_init(&local);
     socket_init(&remote);
-    socket_init(&router);
+    socket_init(&gateway);
     option_add("clock-service", "clock:0");
     option_add("ethernet-service", "ethernet:0");
     option_add("local-address", "");
     option_add("remote-address", "");
     option_add("remote-port", "53");
-    option_add("router-address", "");
+    option_add("gateway-address", "");
     option_add("domain", "");
     option_add("timer-service", "timer:0");
     option_add("timeout", "5000");

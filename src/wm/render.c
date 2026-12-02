@@ -152,6 +152,16 @@ static unsigned int gettextcolor(unsigned int shade)
 
 }
 
+static unsigned int isindisabled(struct widget *widget)
+{
+
+    while (widget && widget->attributes.mode != ATTR_MODE_DISABLED)
+        widget = widget->parent;
+
+    return widget != 0;
+
+}
+
 static unsigned int isinselecteditem(struct widget *widget)
 {
 
@@ -1117,7 +1127,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
 {
 
     struct text_font *font = pool_getfont(widget->attributes.weight);
-    unsigned int text = (widget_islink(widget)) ? cmap_get(CMAP_TEXTLINK) : (widget->attributes.mode == ATTR_MODE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
+    unsigned int text = (widget_islink(widget)) ? cmap_get(CMAP_TEXTLINK) : (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
     int top = 0;
 
     if (widget->attributes.valign != ATTR_VALIGN_TOP)
