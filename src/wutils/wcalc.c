@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define STATE_SUM                       0
 #define STATE_ADD                       1
@@ -182,19 +181,23 @@ static void onwmevent(struct message *message)
     if (event)
     {
 
-        if (kv_match(event, "q=num"))
-            updatevalue(message->source, kv_getvalue(event, "value=", 10));
-        else if (kv_match(event, "q=sum"))
+        char *data = (char *)(event + 1);
+        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+        struct line_value id = line_getvalue(data, length, "id");
+
+        if (line_iskind(data, length, "num"))
+            updatevalue(message->source, cstring_read_value(id.start, id.length, 10));
+        else if (line_iskind(data, length, "sum"))
             updatestate(message->source, STATE_SUM);
-        else if (kv_match(event, "q=add"))
+        else if (line_iskind(data, length, "add"))
             updatestate(message->source, STATE_ADD);
-        else if (kv_match(event, "q=sub"))
+        else if (line_iskind(data, length, "sub"))
             updatestate(message->source, STATE_SUB);
-        else if (kv_match(event, "q=mul"))
+        else if (line_iskind(data, length, "mul"))
             updatestate(message->source, STATE_MUL);
-        else if (kv_match(event, "q=div"))
+        else if (line_iskind(data, length, "div"))
             updatestate(message->source, STATE_DIV);
-        else if (kv_match(event, "q=clear"))
+        else if (line_iskind(data, length, "clear"))
             reset(message->source);
 
     }

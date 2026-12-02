@@ -29,7 +29,6 @@ B:=\
     $(DIR_SRC)/wutils/wcalc \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wcalc.o \
 
 L:=\

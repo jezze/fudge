@@ -1403,54 +1403,6 @@ static void opensettings(char *path)
 
 }
 
-static void sendtextevent(unsigned int source, char *action, char *text)
-{
-
-    if (source)
-    {
-
-        struct {struct message_wmevent wmevent; char data[MESSAGE_TEXTSIZE];} message;
-        unsigned int alength = cstring_length(action);
-        unsigned int tlength = cstring_length(text);
-
-        /* a control message of fixed size: an event that does not fit fails rather than losing its end */
-        if (alength + tlength >= MESSAGE_TEXTSIZE)
-        {
-
-            channel_toolong();
-
-            return;
-
-        }
-
-        buffer_clear(&message, sizeof (message));
-        buffer_copy(message.data, action, alength);
-        buffer_copy(message.data + alength, text, tlength);
-
-        message.wmevent.type = 1;
-        message.wmevent.length = alength + tlength + 1;
-
-        channel_send(source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
-
-    }
-
-    else
-    {
-
-        if (buffer_match(action, "run=", 4))
-            launch(action + 4);
-
-    }
-
-}
-
-static void sendevent(unsigned int source, unsigned int action, char *text)
-{
-
-    sendtextevent(source, strpool_getstring(action), text);
-
-}
-
 static struct widget *getlist(struct widget *item)
 {
 
@@ -1464,6 +1416,111 @@ static struct dataentry *getrecord(struct widget *item)
 {
 
     return record_find(item->source, widget_getdata(getlist(item)), strpool_getstring(item->instance));
+
+}
+
+/* pairs are written as ' key "value"'; the old style takes them as &key=value, and a value named value as is */
+static unsigned int writeold(char *out, unsigned int count, char *pairs)
+{
+
+    unsigned int length = cstring_length(pairs);
+    unsigned int offset = 0;
+
+    while (offset < length)
+    {
+
+        unsigned int open = offset + buffer_findbyte(pairs + offset, length - offset, '"');
+        unsigned int close = (open < length) ? open + 1 + buffer_findbyte(pairs + open + 1, length - open - 1, '"') : length;
+        unsigned int keylength = (open > offset + 1) ? open - offset - 2 : 0;
+        unsigned int valuelength;
+
+        if (close >= length)
+            break;
+
+        valuelength = close - open - 1;
+
+        if (!(keylength == 5 && buffer_match(pairs + offset + 1, "value", 5)))
+            count += cstring_write_fmt(out, MESSAGE_TEXTSIZE, count, "&%w=", pairs + offset + 1, &keylength);
+
+        count += cstring_write_fmt(out, MESSAGE_TEXTSIZE, count, "%w", pairs + open + 1, &valuelength);
+        offset = close + 1;
+
+    }
+
+    return count;
+
+}
+
+/* an action with = is the old style; otherwise it names the event, and text the user typed follows the line after a newline */
+static void sendwmevent(unsigned int source, char *action, char *id, struct dataentry *record, char *pairs, char *text)
+{
+
+    struct {struct message_wmevent wmevent; char data[MESSAGE_TEXTSIZE];} message;
+    unsigned int length = cstring_length(action);
+    unsigned int count = 0;
+
+    if (!source)
+    {
+
+        char *run = (record) ? record_getfield(record, "run", 3) : "";
+
+        if (cstring_match(action, "run") && cstring_length(run))
+            launch(run);
+
+        return;
+
+    }
+
+    buffer_clear(&message, sizeof (message));
+
+    count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", action);
+
+    if (buffer_findbyte(action, length, '=') < length)
+    {
+
+        count = writeold(message.data, count, pairs);
+
+    }
+
+    else
+    {
+
+        if (cstring_length(id))
+            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " id \"%s\"", id);
+
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", pairs);
+
+        if (record)
+            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " key \"%s\"", record_getkey(record));
+
+        if (cstring_length(text))
+            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "\n");
+
+    }
+
+    count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", text);
+
+    /* a control message of fixed size: an event that does not fit fails rather than losing its end */
+    if (count >= MESSAGE_TEXTSIZE)
+    {
+
+        channel_toolong();
+
+        return;
+
+    }
+
+    message.wmevent.type = 1;
+    message.wmevent.length = count + 1;
+
+    channel_send(source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
+
+}
+
+static void sendevent(struct widget *widget, unsigned int action, char *pairs, char *text)
+{
+
+    sendwmevent(widget->source, strpool_getstring(action), strpool_getstring(widget->attributes.id), (getlist(widget)) ? getrecord(widget) : 0, pairs, text);
 
 }
 
@@ -1516,7 +1573,7 @@ static void selectrecord(struct widget *each, struct dataentry *record, unsigned
 {
 
     struct widget *copy = getcopy(each, record);
-    char *text = (selected) ? "1" : "0";
+    char *pairs = (selected) ? " value \"1\"" : " value \"0\"";
 
     if (record_isselected(record) == selected)
         return;
@@ -1531,7 +1588,7 @@ static void selectrecord(struct widget *each, struct dataentry *record, unsigned
         damage(copy);
 
         if (copy->attributes.onselect)
-            sendevent(copy->source, copy->attributes.onselect, text);
+            sendevent(copy, copy->attributes.onselect, pairs, "");
 
     }
 
@@ -1546,7 +1603,7 @@ static void selectrecord(struct widget *each, struct dataentry *record, unsigned
             char action[EVENTDATA_SIZE];
 
             parser_substitute(action, EVENTDATA_SIZE, strpool_getstring(template->attributes.onselect), record);
-            sendtextevent(each->source, action, text);
+            sendwmevent(each->source, action, strpool_getstring(template->attributes.id), record, pairs, "");
 
         }
 
@@ -1634,7 +1691,7 @@ static void setselected(struct widget *item, unsigned int selected)
         damage(item);
 
         if (item->attributes.onselect)
-            sendevent(item->source, item->attributes.onselect, (selected) ? "1" : "0");
+            sendevent(item, item->attributes.onselect, (selected) ? " value \"1\"" : " value \"0\"", "");
 
     }
 
@@ -1649,7 +1706,7 @@ static void notifyselection(struct widget *parent)
         struct list_item *current = 0;
         struct dataentry *record = 0;
         unsigned int count = 0;
-        char text[16];
+        char pairs[32];
 
         while (parent->type != WIDGET_TYPE_EACH && (current = pool_nextin(current, parent)))
         {
@@ -1664,8 +1721,8 @@ static void notifyselection(struct widget *parent)
         while (parent->type == WIDGET_TYPE_EACH && (record = record_next(record, parent->source, widget_getdata(parent))))
             count += record_isselected(record);
 
-        cstring_write_fmt(text, 16, 0, "%u\\0", &count);
-        sendevent(parent->source, parent->attributes.onselect, text);
+        cstring_write_fmt(pairs, 32, 0, " value \"%u\"\\0", &count);
+        sendevent(parent, parent->attributes.onselect, pairs, "");
 
     }
 
@@ -2495,7 +2552,7 @@ static void notifychange(struct widget *widget)
     {
 
         copytexts(widget);
-        sendevent(widget->source, widget->attributes.onchange, textbuffer);
+        sendevent(widget, widget->attributes.onchange, "", textbuffer);
 
     }
 
@@ -2526,7 +2583,7 @@ static void edittextbox(struct widget *widget, unsigned int id)
         {
 
             copytexts(widget);
-            sendevent(widget->source, widget->attributes.onenter, textbuffer);
+            sendevent(widget, widget->attributes.onenter, "", textbuffer);
 
             return;
 
@@ -2792,7 +2849,14 @@ static void sendselect(struct widget *item)
     struct widget *text = gettextchild(item);
 
     if (select && select->attributes.onselect)
-        sendevent(select->source, select->attributes.onselect, (text) ? strpool_getstring(text->attributes.label) : "");
+    {
+
+        char pairs[EVENTDATA_SIZE];
+
+        cstring_write_fmt(pairs, EVENTDATA_SIZE, 0, " value \"%s\"\\0", (text) ? strpool_getstring(text->attributes.label) : "");
+        sendevent(select, select->attributes.onselect, pairs, "");
+
+    }
 
 }
 
@@ -2873,17 +2937,17 @@ static void clickwidget(struct widget *widget)
 
             unsigned int x = util_max(state.mouseposition.x - widget->cplacement.position.x, 0);
             unsigned int y = util_max(state.mouseposition.y - widget->cplacement.position.y + ((widget->attributes.extent) ? widget->scroll.y : 0), 0);
-            char text[64];
+            char pairs[64];
 
-            cstring_write_fmt(text, 64, 0, "&x=%u&y=%u\\0", &x, &y);
-            sendevent(widget->source, widget->attributes.onclick, text);
+            cstring_write_fmt(pairs, 64, 0, " x \"%u\" y \"%u\"\\0", &x, &y);
+            sendevent(widget, widget->attributes.onclick, pairs, "");
 
         }
 
         else
         {
 
-            sendevent(widget->source, widget->attributes.onclick, "");
+            sendevent(widget, widget->attributes.onclick, "", "");
 
         }
 
@@ -3014,12 +3078,12 @@ static void reportscrolls(void)
         if (widget->attributes.onscroll && widget->source && widget->scroll.y != widget->reportedscroll)
         {
 
-            char text[32];
+            char pairs[32];
 
             widget->reportedscroll = widget->scroll.y;
 
-            cstring_write_fmt(text, 32, 0, "&y=%u\\0", &widget->scroll.y);
-            sendevent(widget->source, widget->attributes.onscroll, text);
+            cstring_write_fmt(pairs, 32, 0, " y \"%u\"\\0", &widget->scroll.y);
+            sendevent(widget, widget->attributes.onscroll, pairs, "");
 
         }
 
@@ -3053,15 +3117,15 @@ static void reportsizes(void)
             if (columns != widget->columns || rows != widget->rows || view.size.w != widget->viewwidth || view.size.h != widget->viewheight)
             {
 
-                char text[96];
+                char pairs[96];
 
                 widget->columns = columns;
                 widget->rows = rows;
                 widget->viewwidth = view.size.w;
                 widget->viewheight = view.size.h;
 
-                cstring_write_fmt(text, 96, 0, "&columns=%u&rows=%u&width=%u&height=%u\\0", &columns, &rows, &view.size.w, &view.size.h);
-                sendevent(widget->source, widget->attributes.onresize, text);
+                cstring_write_fmt(pairs, 96, 0, " columns \"%u\" rows \"%u\" width \"%u\" height \"%u\"\\0", &columns, &rows, &view.size.w, &view.size.h);
+                sendevent(widget, widget->attributes.onresize, pairs, "");
 
             }
 
@@ -3501,7 +3565,7 @@ static void chooseitem(struct widget *select)
     sendselect(item);
 
     if (item->attributes.onclick)
-        sendevent(item->source, item->attributes.onclick, "");
+        sendevent(item, item->attributes.onclick, "", "");
 
 }
 
@@ -3536,7 +3600,7 @@ static void stepcycle(struct widget *cycle, unsigned int forward)
         char action[EVENTDATA_SIZE];
 
         parser_substitute(action, EVENTDATA_SIZE, strpool_getstring(cycle->attributes.onclick), record);
-        sendtextevent(cycle->source, action, "");
+        sendwmevent(cycle->source, action, strpool_getstring(cycle->attributes.id), record, "", "");
 
     }
 
@@ -3755,7 +3819,7 @@ static void onkeypress(struct message *message)
             else if (selecteditem && id == KEYS_KEY_ENTER && selecteditem->attributes.onenter)
             {
 
-                sendevent(selecteditem->source, selecteditem->attributes.onenter, "");
+                sendevent(selecteditem, selecteditem->attributes.onenter, "", "");
 
             }
 
