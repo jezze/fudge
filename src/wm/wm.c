@@ -373,24 +373,6 @@ static unsigned int measureword(char *data, unsigned int count, unsigned int sta
 
 }
 
-/* fields are separated by single spaces, so an empty one keeps the later ones in place */
-static unsigned int findfield(char *data, unsigned int count, unsigned int index)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < count && index; i++)
-    {
-
-        if (data[i] == ' ')
-            index--;
-
-    }
-
-    return (index) ? count : i;
-
-}
-
 static unsigned int getnumber(char *data, unsigned int count, unsigned int index, unsigned int base, unsigned int fallback)
 {
 
@@ -398,6 +380,15 @@ static unsigned int getnumber(char *data, unsigned int count, unsigned int index
     unsigned int length = measureword(data, count, start);
 
     return (length) ? cstring_read_value(data + start, length, base) : fallback;
+
+}
+
+static unsigned int readnumber(char *line, unsigned int length, char *key, unsigned int base, unsigned int fallback)
+{
+
+    struct line_value value = line_getvalue(line, length, key);
+
+    return (value.length) ? cstring_read_value(value.start, value.length, base) : fallback;
 
 }
 
@@ -634,59 +625,48 @@ static unsigned int isword(char *data, unsigned int count, char *word)
 
 }
 
-static unsigned int readarea(char *rest, unsigned int length, unsigned int field, unsigned int fallback)
+static unsigned int readarea(struct line_value value, unsigned int fallback)
 {
 
-    unsigned int offset = findfield(rest, length, field);
-    unsigned int count = measureword(rest, length, offset);
-
-    if (isword(rest + offset, count, "left"))
+    if (isword(value.start, value.length, "left"))
         return 1;
 
-    if (isword(rest + offset, count, "right"))
+    if (isword(value.start, value.length, "right"))
         return 2;
 
-    if (isword(rest + offset, count, "middle"))
+    if (isword(value.start, value.length, "middle"))
         return 3;
 
-    if (isword(rest + offset, count, "off"))
+    if (isword(value.start, value.length, "off"))
         return 0;
 
     return fallback;
 
 }
 
-static unsigned int readspeed(char *rest, unsigned int length, unsigned int field)
+static unsigned int readspeed(struct line_value value)
 {
 
-    unsigned int offset = findfield(rest, length, field);
-    unsigned int count = measureword(rest, length, offset);
-
-    return util_clamp((count) ? cstring_read_value(rest + offset, count, 10) : MOUSE_NORMAL, 1, MOUSE_FASTEST);
+    return util_clamp((value.length) ? cstring_read_value(value.start, value.length, 10) : MOUSE_NORMAL, 1, MOUSE_FASTEST);
 
 }
 
-static void addinput(unsigned int type, char *rest, unsigned int length)
+static void addinput(unsigned int type, char *line, unsigned int length)
 {
 
-    unsigned int nameoffset = findfield(rest, length, 0);
-    unsigned int namelength = measureword(rest, length, nameoffset);
-    unsigned int valueoffset = findfield(rest, length, 1);
-    unsigned int valuelength = measureword(rest, length, valueoffset);
-    unsigned int enabledoffset = findfield(rest, length, 2);
-    unsigned int enabledlength = measureword(rest, length, enabledoffset);
-    unsigned int scrolloffset = findfield(rest, length, 3);
-    unsigned int scrolllength = measureword(rest, length, scrolloffset);
-    unsigned int invertoffset = findfield(rest, length, 4);
-    unsigned int invertlength = measureword(rest, length, invertoffset);
+    struct line_value device = line_getvalue(line, length, "device");
+    struct line_value enabled = line_getvalue(line, length, "enabled");
+    struct line_value scroll = line_getvalue(line, length, "scroll");
+    struct line_value invert = line_getvalue(line, length, "invert");
+    struct line_value value;
     char name[DEVICENAME];
     struct input *input;
     unsigned int index;
 
-    if (!namelength || namelength >= DEVICENAME)
+    if (!device.length || device.length >= DEVICENAME)
         return;
 
-    cstring_write_fmt(name, DEVICENAME, 0, "%w\\0", rest + nameoffset, &namelength);
+    cstring_write_fmt(name, DEVICENAME, 0, "%w\\0", device.start, &device.length);
 
     index = findinputname(name);
 
@@ -702,22 +682,24 @@ static void addinput(unsigned int type, char *rest, unsigned int length)
     cstring_write_fmt(input->name, DEVICENAME, 0, "%s\\0", name);
 
     input->type = type;
-    input->enabled = !isword(rest + enabledoffset, enabledlength, "off");
+    input->enabled = !isword(enabled.start, enabled.length, "off");
     input->speed = MOUSE_NORMAL;
-    input->scroll = util_clamp((scrolllength) ? cstring_read_value(rest + scrolloffset, scrolllength, 10) : SCROLL_NORMAL, 1, SCROLL_FASTEST);
-    input->invert = isword(rest + invertoffset, invertlength, "on");
+    input->scroll = util_clamp((scroll.length) ? cstring_read_value(scroll.start, scroll.length, 10) : SCROLL_NORMAL, 1, SCROLL_FASTEST);
+    input->invert = isword(invert.start, invert.length, "on");
     input->keymap = KEYMAPS;
 
     switch (type)
     {
 
     case INPUT_KEYBOARD:
-        if (valuelength && valuelength < 256)
+        value = line_getvalue(line, length, "map");
+
+        if (value.length && value.length < 256)
         {
 
             char path[256];
 
-            cstring_write_fmt(path, 256, 0, "%w\\0", rest + valueoffset, &valuelength);
+            cstring_write_fmt(path, 256, 0, "%w\\0", value.start, &value.length);
             input->keymap = getkeymap(index, path);
 
         }
@@ -732,16 +714,17 @@ static void addinput(unsigned int type, char *rest, unsigned int length)
         break;
 
     case INPUT_MOUSE:
-        input->speed = readspeed(rest, length, 1);
+        input->speed = readspeed(line_getvalue(line, length, "speed"));
 
         break;
 
     case INPUT_TOUCH:
-        input->doubletap = isword(rest + valueoffset, valuelength, "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
-        input->areas[0] = readarea(rest, length, 5, 1);
-        input->areas[1] = readarea(rest, length, 6, 3);
-        input->areas[2] = readarea(rest, length, 7, 2);
-        input->speed = readspeed(rest, length, 8);
+        value = line_getvalue(line, length, "doubletap");
+        input->doubletap = isword(value.start, value.length, "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
+        input->areas[0] = readarea(line_getvalue(line, length, "bottomleft"), 1);
+        input->areas[1] = readarea(line_getvalue(line, length, "bottommiddle"), 3);
+        input->areas[2] = readarea(line_getvalue(line, length, "bottomright"), 2);
+        input->speed = readspeed(line_getvalue(line, length, "speed"));
 
         break;
 
@@ -759,6 +742,7 @@ static void adddefaultinputs(unsigned int type, char *kind)
     {
 
         char name[DEVICENAME];
+        char line[DEVICENAME * 2];
 
         cstring_write_fmt(name, DEVICENAME, 0, "%s:%u\\0", kind, &i);
 
@@ -766,7 +750,7 @@ static void adddefaultinputs(unsigned int type, char *kind)
             break;
 
         if (findinputname(name) == state.inputs.count)
-            addinput(type, name, cstring_length(name));
+            addinput(type, line, cstring_write_fmt(line, DEVICENAME * 2, 0, "%s device \"%s\"", kind, name));
 
     }
 
@@ -781,146 +765,92 @@ static void adddefaults(void)
 
 }
 
+static void setwm(char *line, unsigned int length)
+{
+
+    struct line_value layout = line_getvalue(line, length, "layout");
+    struct line_value background = line_getvalue(line, length, "background");
+    struct line_value transparency = line_getvalue(line, length, "transparency");
+    unsigned int scale = readnumber(line, length, "cursor", 10, 100);
+    unsigned int i;
+
+    state.layout = (isword(layout.start, layout.length, "tiling")) ? LAYOUT_TILING : LAYOUT_DEFAULT;
+    state.opaque = isword(transparency.start, transparency.length, "off");
+    state.cursorscale = (scale >= 50 && scale <= 400) ? scale : 100;
+
+    for (i = 0; i < VIDEOS; i++)
+        state.video[i].blit.opaque = state.opaque;
+
+    loadbackground(background.start, background.length);
+
+}
+
+static void readvideo(char *line, unsigned int length)
+{
+
+    struct line_value device = line_getvalue(line, length, "device");
+    struct line_value enabled = line_getvalue(line, length, "enabled");
+    struct videoconfig *config;
+
+    if (state.nvideoconfigs >= VIDEOS)
+        return;
+
+    config = &state.videoconfig[state.nvideoconfigs];
+    config->videoconf.width = readnumber(line, length, "width", 10, 0);
+    config->videoconf.height = readnumber(line, length, "height", 10, 0);
+    config->videoconf.bpp = readnumber(line, length, "bpp", 10, 4);
+    config->enabled = !isword(enabled.start, enabled.length, "off");
+
+    if (device.length && device.length < DEVICENAME)
+        cstring_write_fmt(config->device, DEVICENAME, 0, "%w\\0", device.start, &device.length);
+    else
+        cstring_write_fmt(config->device, DEVICENAME, 0, "video:%u\\0", &state.nvideoconfigs);
+
+    state.nvideoconfigs++;
+
+}
+
+static void setcolor(char *line, unsigned int length)
+{
+
+    struct line_value name = line_getvalue(line, length, "name");
+    struct line_value value = line_getvalue(line, length, "value");
+
+    if (name.length && name.length < 64 && value.length)
+    {
+
+        char text[64];
+
+        cstring_write_fmt(text, 64, 0, "%w\\0", name.start, &name.length);
+        cmap_set(text, cstring_read_value(value.start, value.length, 16));
+
+    }
+
+}
+
 static void configline(char *line, unsigned int length)
 {
 
-    unsigned int offset = findword(line, length, 0);
-    unsigned int count = measureword(line, length, offset);
-    unsigned int start = (offset + count < length) ? offset + count + 1 : length;
-    char *word = line + offset;
-    char *rest = line + start;
-
-    length -= start;
-
-    if (isword(word, count, "layout"))
-    {
-
-        state.layout = (length >= 6 && buffer_match(rest, "tiling", 6)) ? LAYOUT_TILING : LAYOUT_DEFAULT;
-
-    }
-
-    else if (isword(word, count, "background"))
-    {
-
-        loadbackground(rest, length);
-
-    }
-
-    else if (isword(word, count, "videos"))
-    {
-
+    if (line_iskind(line, length, "wm"))
+        setwm(line, length);
+    else if (line_iskind(line, length, "videos"))
         state.nvideoconfigs = 0;
-
-    }
-
-    else if (isword(word, count, "video"))
-    {
-
-        if (state.nvideoconfigs < VIDEOS)
-        {
-
-            struct videoconfig *config = &state.videoconfig[state.nvideoconfigs];
-            unsigned int deviceoffset = findword(rest, length, 3);
-            unsigned int devicelength = measureword(rest, length, deviceoffset);
-            unsigned int enabledoffset = findword(rest, length, 4);
-            unsigned int enabledlength = measureword(rest, length, enabledoffset);
-
-            config->videoconf.width = getnumber(rest, length, 0, 10, 0);
-            config->videoconf.height = getnumber(rest, length, 1, 10, 0);
-            config->videoconf.bpp = getnumber(rest, length, 2, 10, 4);
-            config->enabled = !isword(rest + enabledoffset, enabledlength, "off");
-
-            if (devicelength && devicelength < DEVICENAME)
-                cstring_write_fmt(config->device, DEVICENAME, 0, "%w\\0", rest + deviceoffset, &devicelength);
-            else
-                cstring_write_fmt(config->device, DEVICENAME, 0, "video:%u\\0", &state.nvideoconfigs);
-
-            state.nvideoconfigs++;
-
-        }
-
-    }
-
-    else if (isword(word, count, "inputs"))
-    {
-
+    else if (line_iskind(line, length, "video"))
+        readvideo(line, length);
+    else if (line_iskind(line, length, "inputs"))
         state.inputs.count = 0;
-
-    }
-
-    else if (isword(word, count, "keyboard"))
-    {
-
-        addinput(INPUT_KEYBOARD, rest, length);
-
-    }
-
-    else if (isword(word, count, "mouse"))
-    {
-
-        addinput(INPUT_MOUSE, rest, length);
-
-    }
-
-    else if (isword(word, count, "touch"))
-    {
-
-        addinput(INPUT_TOUCH, rest, length);
-
-    }
-
-    else if (isword(word, count, "transparency"))
-    {
-
-        unsigned int i;
-
-        state.opaque = (length >= 3 && buffer_match(rest, "off", 3));
-
-        for (i = 0; i < VIDEOS; i++)
-            state.video[i].blit.opaque = state.opaque;
-
-    }
-
-    else if (isword(word, count, "cursor"))
-    {
-
-        unsigned int scale = cstring_read_value(rest, length, 10);
-
-        state.cursorscale = (scale >= 50 && scale <= 400) ? scale : 100;
-
-    }
-
-    else if (isword(word, count, "color"))
-    {
-
-        unsigned int space = buffer_findbyte(rest, length, ' ');
-
-        if (space < length && space < 64)
-        {
-
-            char name[64];
-
-            buffer_write(name, 64, rest, space, 0);
-            name[space] = '\0';
-            cmap_set(name, cstring_read_value(rest + space + 1, length - space - 1, 16));
-
-        }
-
-    }
-
-    else if (isword(word, count, "bindings"))
-    {
-
+    else if (line_iskind(line, length, "keyboard"))
+        addinput(INPUT_KEYBOARD, line, length);
+    else if (line_iskind(line, length, "mouse"))
+        addinput(INPUT_MOUSE, line, length);
+    else if (line_iskind(line, length, "touch"))
+        addinput(INPUT_TOUCH, line, length);
+    else if (line_iskind(line, length, "color"))
+        setcolor(line, length);
+    else if (line_iskind(line, length, "bindings"))
         bind_reset();
-
-    }
-
-    else if (isword(word, count, "binding"))
-    {
-
-        bind_add(rest, length);
-
-    }
+    else if (line_iskind(line, length, "binding"))
+        bind_add(line, length);
 
 }
 
@@ -942,7 +872,7 @@ static void configlines(char *data, unsigned int count)
 
 }
 
-static void loadreference(char *data, char *config, char *key, char *query, char *format)
+static void loadreference(char *data, char *config, char *key, char *query, char *kind)
 {
 
     char path[256];
@@ -953,7 +883,7 @@ static void loadreference(char *data, char *config, char *key, char *query, char
 
     path[length] = '\0';
 
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query %s -format \"%s\" %s", query, format, path));
+    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query %s -kind %s %s", query, kind, path));
 
 }
 
@@ -962,20 +892,17 @@ static void loadconfig(char *config)
 
     static char data[0x4000];
 
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -format \"layout {layout}\" %s", config));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -format \"background {background}\" %s", config));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -format \"transparency {transparency}\" %s", config));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -format \"cursor {cursor}\" %s", config));
+    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -kind wm %s", config));
     configlines("videos", 6);
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -format \"video {width} {height} {bpp} {device} {enabled}\" %s", option_getstring("video-config")));
+    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind video %s", option_getstring("video-config")));
     configlines("inputs", 6);
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -format \"keyboard {device} {map} {enabled}\" %s", option_getstring("keyboard-config")));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -format \"mouse {device} {speed} {enabled} {scroll} {invert}\" %s", option_getstring("mouse-config")));
-    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -format \"touch {device} {doubletap} {enabled} {scroll} {invert} {bottomleft} {bottommiddle} {bottomright} {speed}\" %s", option_getstring("touch-config")));
+    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind keyboard %s", option_getstring("keyboard-config")));
+    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind mouse %s", option_getstring("mouse-config")));
+    configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind touch %s", option_getstring("touch-config")));
     adddefaults();
-    loadreference(data, config, ".theme", ".colors", "color {name} {value}");
+    loadreference(data, config, ".theme", ".colors", "color");
     configlines("bindings", 8);
-    loadreference(data, config, ".binding", ".binding", "binding {key} {mod} {action} {command}");
+    loadreference(data, config, ".binding", ".binding", "binding");
 
 }
 

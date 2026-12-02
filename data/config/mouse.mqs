@@ -84,6 +84,6 @@
   ]
   apply: [
     { line: inputs }
-    { query: devices format: "mouse {device} {speed} {enabled} {scroll} {invert}" }
+    { query: devices kind: mouse }
   ]
 }

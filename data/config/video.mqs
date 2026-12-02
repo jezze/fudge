@@ -47,6 +47,6 @@
   ]
   apply: [
     { line: videos }
-    { query: devices format: "video {width} {height} {bpp} {device} {enabled}" }
+    { query: devices kind: video }
   ]
 }

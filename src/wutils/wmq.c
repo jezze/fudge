@@ -2078,55 +2078,6 @@ static void addonce(struct batch *batch, struct text text)
 
 }
 
-static void addformat(struct batch *batch, struct text format, unsigned int context)
-{
-
-    char line[LINE_SIZE];
-    struct text text;
-    unsigned int count = 0;
-
-    while (format.length)
-    {
-
-        unsigned int open = buffer_findbyte(format.start, format.length, '{');
-        struct text key;
-        unsigned int node;
-
-        count += buffer_write(line, LINE_SIZE, format.start, open, count);
-
-        if (open == format.length)
-            break;
-
-        format.start += open + 1;
-        format.length -= open + 1;
-        key = format;
-        key.length = buffer_findbyte(format.start, format.length, '}');
-        node = findchild(file, context, key);
-
-        if (istyped(file, node, NODE_SCALAR))
-        {
-
-            struct text value = gettext(file, node);
-
-            count += buffer_write(line, LINE_SIZE, value.start, value.length, count);
-
-        }
-
-        if (key.length == format.length)
-            break;
-
-        format.start += key.length + 1;
-        format.length -= key.length + 1;
-
-    }
-
-    text.start = line;
-    text.length = count;
-
-    addline(batch, text);
-
-}
-
 static void addkind(struct batch *batch, struct text kind, unsigned int context)
 {
 
@@ -2162,16 +2113,6 @@ static void addkind(struct batch *batch, struct text kind, unsigned int context)
 
 }
 
-static void addentry(struct batch *batch, struct text format, struct text kind, unsigned int context)
-{
-
-    if (kind.length)
-        addkind(batch, kind, context);
-    else
-        addformat(batch, format, context);
-
-}
-
 static void addfile(struct batch *batch)
 {
 
@@ -2186,13 +2127,12 @@ static void addfile(struct batch *batch)
 
         struct text line = getattribute(entry, "line");
         struct text query = getattribute(entry, "query");
-        struct text format = getattribute(entry, "format");
         struct text kind = getattribute(entry, "kind");
 
         if (line.length)
             addonce(batch, line);
 
-        if (!format.length && !kind.length)
+        if (!kind.length)
             continue;
 
         if (query.length)
@@ -2205,14 +2145,14 @@ static void addfile(struct batch *batch)
                 continue;
 
             for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
-                addentry(batch, format, kind, element);
+                addkind(batch, kind, element);
 
         }
 
         else
         {
 
-            addentry(batch, format, kind, 0);
+            addkind(batch, kind, 0);
 
         }
 

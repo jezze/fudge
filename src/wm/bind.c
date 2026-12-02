@@ -220,25 +220,21 @@ void bind_add(char *line, unsigned int length)
 {
 
     struct bind_binding *binding = &bindings[nbindings];
-    unsigned int k = buffer_findbyte(line, length, ' ');
-    unsigned int m = (k < length) ? k + 1 + buffer_findbyte(line + k + 1, length - k - 1, ' ') : length;
-    unsigned int a = (m < length) ? m + 1 + buffer_findbyte(line + m + 1, length - m - 1, ' ') : length;
+    struct line_value key = line_getvalue(line, length, "key");
+    struct line_value mod = line_getvalue(line, length, "mod");
+    struct line_value action = line_getvalue(line, length, "action");
+    struct line_value command = line_getvalue(line, length, "command");
 
-    if (nbindings >= NUM_BINDINGS || a > length)
+    if (nbindings >= NUM_BINDINGS)
         return;
 
-    binding->key = findname(keys, NUM_KEYS, line, k);
-    binding->mod = findmod(line + k + 1, m - k - 1);
-    binding->action = findname(actions, NUM_ACTIONS, line + m + 1, a - m - 1);
+    binding->key = findname(keys, NUM_KEYS, key.start, key.length);
+    binding->mod = findmod(mod.start, mod.length);
+    binding->action = findname(actions, NUM_ACTIONS, action.start, action.length);
     binding->command[0] = '\0';
 
-    if (a < length && length - a - 1 < BIND_COMMANDSIZE)
-    {
-
-        buffer_write(binding->command, BIND_COMMANDSIZE, line + a + 1, length - a - 1, 0);
-        binding->command[length - a - 1] = '\0';
-
-    }
+    if (command.length < BIND_COMMANDSIZE)
+        cstring_write_fmt(binding->command, BIND_COMMANDSIZE, 0, "%w\\0", command.start, &command.length);
 
     if (binding->key && binding->action)
         nbindings++;

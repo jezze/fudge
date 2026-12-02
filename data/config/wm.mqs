@@ -54,9 +54,6 @@
     }
   ]
   apply: [
-    { format: "layout {layout}" }
-    { format: "background {background}" }
-    { format: "transparency {transparency}" }
-    { format: "cursor {cursor}" }
+    { kind: wm }
   ]
 }

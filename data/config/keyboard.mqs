@@ -55,6 +55,6 @@
   ]
   apply: [
     { line: inputs }
-    { query: devices format: "keyboard {device} {map} {enabled}" }
+    { query: devices kind: keyboard }
   ]
 }

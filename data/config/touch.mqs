@@ -130,6 +130,6 @@
   ]
   apply: [
     { line: inputs }
-    { query: devices format: "touch {device} {doubletap} {enabled} {scroll} {invert} {bottomleft} {bottommiddle} {bottomright} {speed}" }
+    { query: devices kind: touch }
   ]
 }
