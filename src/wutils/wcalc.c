@@ -182,7 +182,7 @@ static void onwmevent(struct message *message)
     {
 
         char *data = (char *)(event + 1);
-        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+        unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
         struct line_value id = line_getvalue(data, length, "id");
 
         if (line_iskind(data, length, "num"))

@@ -2623,7 +2623,7 @@ static void onwmevent(struct message *message)
     {
 
         char *data = (char *)(event + 1);
-        unsigned int count = buffer_findbyte(data, event->length, '\0');
+        unsigned int count = event->length - 1;
         unsigned int length = buffer_findbyte(data, count, '\n');
         char *text = data + length + (length < count);
 

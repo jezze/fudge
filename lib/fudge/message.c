@@ -259,14 +259,15 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
 
         return 0;
 
-    /* the text follows the header in a field of fixed size */
+    /* the text follows the header in a field of fixed size and ends with its only null */
     case MESSAGE_TYPE_WMEVENT:
         if (count == sizeof (struct message_wmevent) + MESSAGE_TEXTSIZE)
         {
 
             struct message_wmevent *wmevent = data;
+            char *text = (char *)(wmevent + 1);
 
-            return (wmevent->length <= MESSAGE_TEXTSIZE) ? data : 0;
+            return (wmevent->length && wmevent->length <= MESSAGE_TEXTSIZE && buffer_findbyte(text, wmevent->length, '\0') == wmevent->length - 1) ? data : 0;
 
         }
 

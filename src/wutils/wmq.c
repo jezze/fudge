@@ -2593,7 +2593,7 @@ static void onwmevent(struct message *message)
     struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
 
     if (event)
-        handleevent(message->source, (char *)(event + 1), buffer_findbyte((char *)(event + 1), event->length, '\0'));
+        handleevent(message->source, (char *)(event + 1), event->length - 1);
 
 }
 

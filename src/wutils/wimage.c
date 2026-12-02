@@ -120,7 +120,7 @@ static void onwmevent(struct message *message)
     {
 
         char *data = (char *)(event + 1);
-        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+        unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
 
         if (line_iskind(data, length, "mode"))
         {

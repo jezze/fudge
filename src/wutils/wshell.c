@@ -1016,7 +1016,7 @@ static void onwmevent(struct message *message)
     {
 
         char *data = (char *)(event + 1);
-        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+        unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
         struct line_value rows = line_getvalue(data, length, "rows");
         struct line_value columns = line_getvalue(data, length, "columns");
 
