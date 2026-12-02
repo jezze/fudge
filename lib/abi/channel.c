@@ -597,7 +597,6 @@ void channel_exit(void)
 static void abortplace(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
-    /* the task is going: what waits for it is dropped unread, only to make room for whoever is refused by it */
     while ((call_place(0, target, event, count, data, 0) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
     {
 
