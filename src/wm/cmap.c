@@ -2,7 +2,7 @@
 #include <abi.h>
 #include "cmap.h"
 
-static char *names[CMAP_COLORS] = {"shadow", "frame-normal", "frame-hover", "frame-focus", "inset", "background-dark", "background-normal", "background-light", "background-accent", "text-normal", "text-selected", "text-disabled", "text-link", "cursor-shadow", "cursor-body", "cursor-light"};
+static char *names[CMAP_COLORS] = {"shadow", "frame-normal", "frame-hover", "frame-focus", "inset", "inset-raised", "background-dark", "background-normal", "background-light", "background-light-hover", "background-light-focus", "background-accent", "text-normal", "text-selected", "text-disabled", "text-link", "cursor-shadow", "cursor-body", "cursor-light"};
 static unsigned int values[CMAP_COLORS];
 
 unsigned int cmap_get(unsigned int color)

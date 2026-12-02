@@ -349,7 +349,7 @@ void blit_mouse(struct blit_display *display, unsigned int type, int mx, int my,
 
 }
 
-void blit_frame(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int frame, unsigned int body)
+void blit_frame(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int frame, unsigned int inset, unsigned int body)
 {
 
     static struct linesegment line0[1] = {
@@ -389,7 +389,7 @@ void blit_frame(struct blit_display *display, struct util_region *region, int li
 
     colors[FRAME_SHADOW] = cmap_get(CMAP_SHADOW);
     colors[FRAME_BODY] = body;
-    colors[FRAME_INSET] = cmap_get(CMAP_INSET);
+    colors[FRAME_INSET] = inset;
     colors[FRAME_LINE] = frame;
 
     blitsegment(display, rows, 7, line, region, x0, x2, colors);
