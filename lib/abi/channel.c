@@ -81,19 +81,6 @@ static void setpipe(struct message *message)
 
 }
 
-static unsigned int frominput(unsigned int source)
-{
-
-    if (pipe.prev)
-        return source == pipe.prev;
-
-    if (owner)
-        return source == owner;
-
-    return 1;
-
-}
-
 static void finish(struct message *message)
 {
 
@@ -128,8 +115,15 @@ static void apply(struct message *message)
         break;
 
     case MESSAGE_TYPE_TERM:
-        if (state == CHANNEL_STATE_OPENED && frominput(message->source))
-            state = CHANNEL_STATE_CLOSING;
+        if (state == CHANNEL_STATE_OPENED)
+        {
+
+            unsigned int input = (pipe.prev) ? pipe.prev : owner;
+
+            if (!input || message->source == input)
+                state = CHANNEL_STATE_CLOSING;
+
+        }
 
         break;
 
