@@ -83,7 +83,7 @@
     }
   ]
   apply: [
-    { line: inputs }
+    { line: mice }
     { query: devices kind: mouse }
   ]
 }

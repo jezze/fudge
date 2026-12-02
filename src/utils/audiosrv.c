@@ -712,7 +712,6 @@ static void onmain(struct message *message)
     unsigned int config;
     struct message_timerinfo timerinfo;
 
-    configlines("audios", 6);
     configlines(data, system_feed(0, 0, data, 0x1000, "mq -query .devices -kind audio %s", option_getstring("config")));
     adddefaults();
     applyconfig();

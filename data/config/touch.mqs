@@ -129,7 +129,7 @@
     }
   ]
   apply: [
-    { line: inputs }
+    { line: touches }
     { query: devices kind: touch }
   ]
 }

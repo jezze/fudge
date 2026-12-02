@@ -828,6 +828,24 @@ static void setcolor(char *line, unsigned int length)
 
 }
 
+static void removeinputs(unsigned int type)
+{
+
+    unsigned int count = 0;
+    unsigned int i;
+
+    for (i = 0; i < state.inputs.count; i++)
+    {
+
+        if (state.inputs.list[i].type != type)
+            buffer_copy(&state.inputs.list[count++], &state.inputs.list[i], sizeof (struct input));
+
+    }
+
+    state.inputs.count = count;
+
+}
+
 static void configline(char *line, unsigned int length)
 {
 
@@ -837,8 +855,12 @@ static void configline(char *line, unsigned int length)
         state.nvideoconfigs = 0;
     else if (line_iskind(line, length, "video"))
         readvideo(line, length);
-    else if (line_iskind(line, length, "inputs"))
-        state.inputs.count = 0;
+    else if (line_iskind(line, length, "keyboards"))
+        removeinputs(INPUT_KEYBOARD);
+    else if (line_iskind(line, length, "mice"))
+        removeinputs(INPUT_MOUSE);
+    else if (line_iskind(line, length, "touches"))
+        removeinputs(INPUT_TOUCH);
     else if (line_iskind(line, length, "keyboard"))
         addinput(INPUT_KEYBOARD, line, length);
     else if (line_iskind(line, length, "mouse"))
@@ -893,15 +915,12 @@ static void loadconfig(char *config)
     static char data[0x4000];
 
     configlines(data, system_feed(0, 0, data, 0x4000, "mq -query . -kind wm %s", config));
-    configlines("videos", 6);
     configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind video %s", option_getstring("video-config")));
-    configlines("inputs", 6);
     configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind keyboard %s", option_getstring("keyboard-config")));
     configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind mouse %s", option_getstring("mouse-config")));
     configlines(data, system_feed(0, 0, data, 0x4000, "mq -query .devices -kind touch %s", option_getstring("touch-config")));
     adddefaults();
     loadreference(data, config, ".theme", ".colors", "color");
-    configlines("bindings", 8);
     loadreference(data, config, ".binding", ".binding", "binding");
 
 }

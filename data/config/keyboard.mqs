@@ -54,7 +54,7 @@
     }
   ]
   apply: [
-    { line: inputs }
+    { line: keyboards }
     { query: devices kind: keyboard }
   ]
 }

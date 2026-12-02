@@ -19,8 +19,6 @@
 #define DEVICE_SIZE                     32
 #define LINES_SIZE                      0x8000
 #define LINE_SIZE                       512
-#define NUM_ONCE                        16
-#define ONCE_SIZE                       32
 #define ROW_COST                        7
 #define NODE_OBJECT                     1
 #define NODE_ARRAY                      2
@@ -124,8 +122,6 @@ struct batch
 
     char data[LINES_SIZE];
     unsigned int count;
-    char once[NUM_ONCE][ONCE_SIZE];
-    unsigned int nonce;
 
 };
 
@@ -2052,32 +2048,6 @@ static void addline(struct batch *batch, struct text text)
 
 }
 
-static void addonce(struct batch *batch, struct text text)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < batch->nonce; i++)
-    {
-
-        if (matchtext(maketext(batch->once[i]), text))
-            return;
-
-    }
-
-    if (batch->nonce < NUM_ONCE && text.length < ONCE_SIZE)
-    {
-
-        cstring_write_fmt(batch->once[batch->nonce], ONCE_SIZE, 0, "%w\\0", text.start, &text.length);
-
-        batch->nonce++;
-
-    }
-
-    addline(batch, text);
-
-}
-
 static void addkind(struct batch *batch, struct text kind, unsigned int context)
 {
 
@@ -2130,7 +2100,7 @@ static void addfile(struct batch *batch)
         struct text kind = getattribute(entry, "kind");
 
         if (line.length)
-            addonce(batch, line);
+            addline(batch, line);
 
         if (!kind.length)
             continue;
@@ -2210,7 +2180,6 @@ static void publish(unsigned int source)
     }
 
     batch.count = 0;
-    batch.nonce = 0;
 
     for (i = 0; i < nfiles; i++)
     {
