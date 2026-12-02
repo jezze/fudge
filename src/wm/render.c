@@ -18,6 +18,10 @@
 #define STRETCH_VERTICAL                2
 #define STRETCH_BOTH                    3
 #define NUM_CALLS                       32
+#define SHADE_NORMAL                    0
+#define SHADE_HOVER                     1
+#define SHADE_FOCUS                     2
+#define SHADE_DISABLED                  3
 
 static unsigned int hasdamage;
 
@@ -35,15 +39,6 @@ struct calls
     struct util_size (*getsize)(struct widget *widget, struct util_size *limit, struct util_position *rowstart);
     void (*place)(struct widget *widget);
     void (*render)(struct blit_display *display, struct widget *widget, int line, int x0, int x2);
-
-};
-
-struct palette
-{
-
-    unsigned int *frame;
-    unsigned int *text;
-    unsigned int *icon;
 
 };
 
@@ -77,7 +72,6 @@ static struct util_position mouse;
 static unsigned int mousetype;
 static unsigned int unit;
 static struct calls calls[NUM_CALLS];
-static struct palette palettes[NUM_PALETTES][NUM_SHADES];
 static struct widget *hoverwidget;
 static struct widget *focusedwidget;
 static struct widget *focusedwindow;
@@ -122,10 +116,49 @@ static unsigned int getshade(struct widget *widget)
 
 }
 
-static struct palette *getpalette(unsigned int palette, unsigned int shade)
+static unsigned int getframecolor(unsigned int shade)
 {
 
-    return &palettes[palette][shade];
+    switch (shade)
+    {
+
+    case SHADE_HOVER:
+        return cmap_get(CMAP_FRAMEHOVER);
+
+    case SHADE_FOCUS:
+        return cmap_get(CMAP_FRAMEFOCUS);
+
+    }
+
+    return cmap_get(CMAP_FRAMENORMAL);
+
+}
+
+static unsigned int gettextcolor(unsigned int shade)
+{
+
+    switch (shade)
+    {
+
+    case SHADE_FOCUS:
+        return cmap_get(CMAP_TEXTSELECTED);
+
+    case SHADE_DISABLED:
+        return cmap_get(CMAP_TEXTDISABLED);
+
+    }
+
+    return cmap_get(CMAP_TEXTNORMAL);
+
+}
+
+static unsigned int isinselecteditem(struct widget *widget)
+{
+
+    while (widget && widget->type != WIDGET_TYPE_ITEM)
+        widget = widget->parent;
+
+    return widget && widget->selected;
 
 }
 
@@ -881,7 +914,7 @@ static void placewindow(struct widget *widget)
 
 }
 
-static void textrender(struct blit_display *display, struct widget *widget, struct util_region *placement, unsigned int *cmap, int x0, int x2, int offx, struct util_size *padding, int num, int line)
+static void textrender(struct blit_display *display, struct widget *widget, struct util_region *placement, unsigned int color, int x0, int x2, int offx, struct util_size *padding, int num, int line)
 {
 
     struct text_font *font = pool_getfont(widget->attributes.weight);
@@ -919,7 +952,7 @@ static void textrender(struct blit_display *display, struct widget *widget, stru
             unsigned int mstart = util_max(0, util_min(widget->markstart, widget->markend) - rowinfo.istart);
             unsigned int mend = util_max(0, util_max(widget->markstart, widget->markend) - rowinfo.istart);
 
-            blit_text(display, font, label + rowinfo.istart, rowinfo.length, placement->position.x + offset.x, placement->position.y + offset.y, line, x0, x2, mstart, mend, cmap);
+            blit_text(display, font, label + rowinfo.istart, rowinfo.length, placement->position.x + offset.x, placement->position.y + offset.y, line, x0, x2, mstart, mend, color);
 
         }
 
@@ -931,10 +964,10 @@ static void renderbutton(struct blit_display *display, struct widget *widget, in
 {
 
     struct util_size padding = util_size(CONFIG_FRAME_WIDTH + render_unit(5), CONFIG_FRAME_HEIGHT + render_unit(3));
-    struct palette *palette = getpalette(PALETTE_BUTTON, getshade(widget));
+    unsigned int shade = getshade(widget);
 
-    blit_frame(display, &widget->placement, line, x0, x2, palette->frame);
-    textrender(display, widget, &widget->placement, palette->text, x0, x2, 0, &padding, 0, line);
+    blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_BACKGROUNDLIGHT));
+    textrender(display, widget, &widget->placement, gettextcolor(shade), x0, x2, 0, &padding, 0, line);
 
 }
 
@@ -989,7 +1022,7 @@ static void renderswatch(struct blit_display *display, struct widget *widget, in
     int top = widget->placement.position.y + CONFIG_FRAME_HEIGHT;
     int bottom = widget->placement.position.y + widget->placement.size.h - CONFIG_FRAME_HEIGHT;
 
-    blit_frame(display, &widget->placement, line, x0, x2, getpalette(PALETTE_SWATCH, SHADE_NORMAL)->frame);
+    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAMENORMAL), cmap_get(CMAP_BACKGROUNDDARK));
 
     if (line >= top && line < bottom)
         blit_alphaline(display, widget->attributes.color, util_max(x0, left), util_min(x2, right));
@@ -999,7 +1032,7 @@ static void renderswatch(struct blit_display *display, struct widget *widget, in
 static void renderthumb(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    blit_frame(display, &widget->thumb, line, x0, x2, getpalette(PALETTE_BUTTON, SHADE_NORMAL)->frame);
+    blit_frame(display, &widget->thumb, line, x0, x2, cmap_get(CMAP_FRAMENORMAL), cmap_get(CMAP_BACKGROUNDLIGHT));
 
 }
 
@@ -1014,17 +1047,17 @@ static void renderbox(struct blit_display *display, struct widget *widget, int l
     if (widget->attributes.mode != ATTR_MODE_EDIT && shade != SHADE_DISABLED)
         shade = SHADE_NORMAL;
 
-    blit_frame(display, &widget->placement, line, x0, x2, getpalette(PALETTE_BOX, shade)->frame);
+    blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_BACKGROUNDDARK));
 
     if ((isfocused(widget) && widget->attributes.mode == ATTR_MODE_EDIT) || (widget->appcursor && isinfocusedwindow(widget)))
-        blit_iconcursor(display, &rcursor, line, x0, x2, getpalette(PALETTE_TEXT, SHADE_NORMAL)->text);
+        blit_iconcursor(display, &rcursor, line, x0, x2, cmap_get(CMAP_TEXTNORMAL));
 
 }
 
 static void renderpanel(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    blit_frame(display, &widget->placement, line, x0, x2, getpalette(PALETTE_PANEL, SHADE_NORMAL)->frame);
+    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAMENORMAL), cmap_get(CMAP_BACKGROUNDLIGHT));
 
 }
 
@@ -1044,16 +1077,17 @@ static void rendercycle(struct blit_display *display, struct widget *widget, int
     struct util_region rprev = render_getcyclearrow(widget, 0);
     struct util_region rnext = render_getcyclearrow(widget, 1);
     struct util_size padding = util_size(rprev.size.w, CONFIG_FRAME_HEIGHT + render_unit(3));
-    struct palette *palette = getpalette(PALETTE_CYCLE, getshade(widget));
+    unsigned int shade = getshade(widget);
+    unsigned int text = gettextcolor(shade);
     int textx0 = util_max(x0, rprev.position.x + (int)rprev.size.w);
     int textx2 = util_min(x2, rnext.position.x);
 
-    blit_frame(display, &widget->placement, line, x0, x2, palette->frame);
-    blit_iconarrowleft(display, &rprev, line, x0, x2, palette->icon);
-    blit_iconarrowright(display, &rnext, line, x0, x2, palette->icon);
+    blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_BACKGROUNDDARK));
+    blit_iconarrowleft(display, &rprev, line, x0, x2, text);
+    blit_iconarrowright(display, &rnext, line, x0, x2, text);
 
     if (textx2 > textx0)
-        textrender(display, widget, &widget->placement, palette->text, textx0, textx2, 0, &padding, 0, line);
+        textrender(display, widget, &widget->placement, text, textx0, textx2, 0, &padding, 0, line);
 
 }
 
@@ -1063,14 +1097,19 @@ static void renderselect(struct blit_display *display, struct widget *widget, in
     struct util_size padding = util_size(CONFIG_FRAME_WIDTH + render_unit(5), CONFIG_FRAME_HEIGHT + render_unit(3));
     int right = widget->placement.position.x + (int)widget->placement.size.w - (int)padding.w;
     struct util_region rarrow = util_region(right - CONFIG_SELECT_ARROW_WIDTH, widget->placement.position.y, CONFIG_SELECT_ARROW_WIDTH, widget->placement.size.h);
-    struct palette *palette = getpalette(PALETTE_SELECT, getshade(widget));
+    unsigned int shade = getshade(widget);
+    unsigned int text = gettextcolor(shade);
     int textx2 = util_min(x2, right - (int)padding.w - CONFIG_SELECT_ARROW_WIDTH);
 
-    blit_frame(display, &widget->placement, line, x0, x2, palette->frame);
-    blit_iconarrowdown(display, &rarrow, line, x0, x2, palette->icon);
+    if (shade == SHADE_FOCUS)
+        blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_TEXTLINK), cmap_get(CMAP_BACKGROUNDACCENT));
+    else
+        blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_BACKGROUNDDARK));
+
+    blit_iconarrowdown(display, &rarrow, line, x0, x2, text);
 
     if (textx2 > x0)
-        textrender(display, widget, &widget->placement, palette->text, x0, textx2, 0, &padding, 0, line);
+        textrender(display, widget, &widget->placement, text, x0, textx2, 0, &padding, 0, line);
 
 }
 
@@ -1078,7 +1117,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
 {
 
     struct text_font *font = pool_getfont(widget->attributes.weight);
-    unsigned int *cmaptext = getpalette((widget_islink(widget)) ? PALETTE_LINK : PALETTE_TEXT, SHADE_NORMAL)->text;
+    unsigned int text = (widget_islink(widget)) ? cmap_get(CMAP_TEXTLINK) : (widget->attributes.mode == ATTR_MODE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
     int top = 0;
 
     if (widget->attributes.valign != ATTR_VALIGN_TOP)
@@ -1098,7 +1137,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
 
         rownum = (line - widget->placement.position.y - top) / font->lineheight;
 
-        textrender(display, widget, &widget->placement, cmaptext, x0, x2, widget->rowstart.x, &zerosize, rownum, line);
+        textrender(display, widget, &widget->placement, text, x0, x2, widget->rowstart.x, &zerosize, rownum, line);
 
     }
 
@@ -1108,20 +1147,24 @@ static void rendertab(struct blit_display *display, struct widget *widget, int l
 {
 
     struct util_region open = util_region(widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h + CONFIG_FRAME_HEIGHT);
+    unsigned int frame = getframecolor(getshade(widget));
 
     if (widget->attributes.checked)
-        blit_frame(display, &open, line, x0, x2, getpalette(PALETTE_TABCHECKED, getshade(widget))->frame);
+        blit_frame(display, &open, line, x0, x2, frame, cmap_get(CMAP_BACKGROUNDLIGHT));
     else
-        blit_frame(display, &widget->placement, line, x0, x2, getpalette(PALETTE_TAB, getshade(widget))->frame);
+        blit_frame(display, &widget->placement, line, x0, x2, frame, cmap_get(CMAP_BACKGROUNDDARK));
 
 }
 
 static void renderitem(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    unsigned int *cmapbody = getpalette(PALETTE_ITEM, (widget->selected) ? SHADE_FOCUS : getshade(widget))->frame;
+    unsigned int shade = getshade(widget);
 
-    blit_frame(display, &widget->placement, line, x0, x2, cmapbody);
+    if (widget->selected)
+        blit_alphaline(display, cmap_get(CMAP_BACKGROUNDACCENT), x0, x2);
+    else if (shade == SHADE_HOVER || shade == SHADE_FOCUS)
+        blit_alphaline(display, cmap_get(CMAP_BACKGROUNDLIGHT), x0, x2);
 
 }
 
@@ -1190,22 +1233,24 @@ static void renderwindow(struct blit_display *display, struct widget *widget, in
     unsigned int onhamburger = util_region_intersects(&rhamburger, mouse.x, mouse.y);
     unsigned int onminimize = util_region_intersects(&rminimize, mouse.x, mouse.y);
     unsigned int onclose = util_region_intersects(&rclose, mouse.x, mouse.y);
-    struct palette *normal = getpalette(PALETTE_WINDOW, SHADE_NORMAL);
-    struct palette *hover = getpalette(PALETTE_WINDOW, SHADE_HOVER);
+    unsigned int frame = cmap_get(CMAP_TEXTLINK);
+    unsigned int body = cmap_get(CMAP_BACKGROUNDACCENT);
+    unsigned int normal = cmap_get(CMAP_TEXTNORMAL);
+    unsigned int hover = cmap_get(CMAP_TEXTSELECTED);
     int tx0 = util_max(x0, rtitle.position.x);
     int tx2 = util_min(x2, rtitle.position.x + (int)rtitle.size.w);
 
-    blit_frame(display, &rhamburger, line, x0, x2, normal->frame);
-    blit_frame(display, &rminimize, line, x0, x2, normal->frame);
-    blit_frame(display, &rtitle, line, x0, x2, normal->frame);
-    blit_frame(display, &rclose, line, x0, x2, normal->frame);
+    blit_frame(display, &rhamburger, line, x0, x2, frame, body);
+    blit_frame(display, &rminimize, line, x0, x2, frame, body);
+    blit_frame(display, &rtitle, line, x0, x2, frame, body);
+    blit_frame(display, &rclose, line, x0, x2, frame, body);
 
     if (tx0 < tx2)
-        textrender(display, widget, &rtitle, normal->text, tx0, tx2, 0, &zerosize, 0, line);
+        textrender(display, widget, &rtitle, hover, tx0, tx2, 0, &zerosize, 0, line);
 
-    blit_iconhamburger(display, &rhamburger, line, x0, x2, (onhamburger) ? hover->icon : normal->icon);
-    blit_iconminimize(display, &rminimize, line, x0, x2, (onminimize) ? hover->icon : normal->icon);
-    blit_iconx(display, &rclose, line, x0, x2, (onclose) ? hover->icon : normal->icon);
+    blit_iconhamburger(display, &rhamburger, line, x0, x2, (onhamburger) ? hover : normal);
+    blit_iconminimize(display, &rminimize, line, x0, x2, (onminimize) ? hover : normal);
+    blit_iconx(display, &rclose, line, x0, x2, (onclose) ? hover : normal);
 
 }
 
@@ -1402,26 +1447,7 @@ void render_setunit(unsigned int size)
 void render_init(void)
 {
 
-    unsigned int palette;
-    unsigned int shade;
-
     render_setunit(CONFIG_UNIT);
-
-    for (palette = 0; palette < NUM_PALETTES; palette++)
-    {
-
-        for (shade = 0; shade < NUM_SHADES; shade++)
-        {
-
-            unsigned int *colors = cmap_get(palette, shade);
-
-            palettes[palette][shade].frame = colors + PART_SHADOW;
-            palettes[palette][shade].text = colors + PART_TEXT;
-            palettes[palette][shade].icon = colors + PART_ICON;
-
-        }
-
-    }
 
     setupcall(WIDGET_TYPE_BOX, getsizebox, placebox, renderbox);
     setupcall(WIDGET_TYPE_BUTTON, getsizebutton, 0, renderbutton);

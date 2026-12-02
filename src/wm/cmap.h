@@ -1,29 +1,19 @@
-#define PALETTE_BUTTON                  0
-#define PALETTE_BOX                     1
-#define PALETTE_ITEM                    2
-#define PALETTE_LINK                    3
-#define PALETTE_MOUSE                   4
-#define PALETTE_PANEL                   5
-#define PALETTE_SELECT                  6
-#define PALETTE_SWATCH                  7
-#define PALETTE_TEXT                    8
-#define PALETTE_WINDOW                  9
-#define PALETTE_CYCLE                   10
-#define PALETTE_TAB                     11
-#define PALETTE_TABCHECKED              12
-#define NUM_PALETTES                    13
-#define SHADE_NORMAL                    0
-#define SHADE_HOVER                     1
-#define SHADE_FOCUS                     2
-#define SHADE_DISABLED                  3
-#define NUM_SHADES                      4
-#define PART_SHADOW                     0
-#define PART_BODY                       1
-#define PART_DARK                       2
-#define PART_LIGHT                      3
-#define PART_TEXT                       4
-#define PART_ICON                       5
-#define NUM_PARTS                       6
+#define CMAP_SHADOW                     0
+#define CMAP_FRAMENORMAL                1
+#define CMAP_FRAMEHOVER                 2
+#define CMAP_FRAMEFOCUS                 3
+#define CMAP_INSET                      4
+#define CMAP_BACKGROUNDDARK             5
+#define CMAP_BACKGROUNDLIGHT            6
+#define CMAP_BACKGROUNDACCENT           7
+#define CMAP_TEXTNORMAL                 8
+#define CMAP_TEXTSELECTED               9
+#define CMAP_TEXTDISABLED               10
+#define CMAP_TEXTLINK                   11
+#define CMAP_CURSORSHADOW               12
+#define CMAP_CURSORBODY                 13
+#define CMAP_CURSORLIGHT                14
+#define CMAP_COLORS                     15
 
-unsigned int *cmap_get(unsigned int palette, unsigned int shade);
+unsigned int cmap_get(unsigned int color);
 void cmap_set(char *name, unsigned int value);

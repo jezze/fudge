@@ -11,12 +11,11 @@
 #define REL0                            1
 #define REL1                            2
 #define REL2                            3
-#define CMAP_SHADOW                     0
-#define CMAP_NORMAL                     1
-#define CMAP_DARK                       2
-#define CMAP_LIGHT                      3
-#define CMAP_ICON_COLOR                 0
-#define CMAP_TEXT_COLOR                 0
+#define FRAME_SHADOW                    0
+#define FRAME_BODY                      1
+#define FRAME_INSET                     2
+#define FRAME_LINE                      3
+#define FRAME_COLORS                    4
 
 struct linesegment
 {
@@ -93,7 +92,7 @@ static struct rowsegment *findrowsegment(struct rowsegment *rows, unsigned int l
 
 }
 
-static void blitsegment(struct blit_display *display, struct rowsegment *rows, unsigned int count, unsigned int line, struct util_region *region, int x0, int x2, unsigned int *cmap)
+static void blitsegment(struct blit_display *display, struct rowsegment *rows, unsigned int count, unsigned int line, struct util_region *region, int x0, int x2, unsigned int *colors)
 {
 
     struct rowsegment *rs = findrowsegment(rows, count, line, region->position.y, region->size.h);
@@ -108,7 +107,7 @@ static void blitsegment(struct blit_display *display, struct rowsegment *rows, u
 
             struct linesegment *current = &rs->lines[i];
 
-            blit_alphaline(display, cmap[current->color], util_max(getpoint(current->t0, current->p0, region->position.x, region->size.w), x0), util_min(getpoint(current->t1, current->p1, region->position.x, region->size.w), x2));
+            blit_alphaline(display, colors[current->color], util_max(getpoint(current->t0, current->p0, region->position.x, region->size.w), x0), util_min(getpoint(current->t1, current->p1, region->position.x, region->size.w), x2));
 
         }
 
@@ -152,7 +151,7 @@ static void blendline(struct blit_display *display, unsigned int color, int x0, 
 
 }
 
-static void blitimage(struct blit_display *display, struct blit_image *image, int bx, int by, int line, int x0, int x2, unsigned int *cmap)
+static void blitimage(struct blit_display *display, struct blit_image *image, int bx, int by, int line, int x0, int x2, unsigned int color)
 {
 
     if (image->pixels && line >= by && line < by + (int)image->height)
@@ -170,8 +169,8 @@ static void blitimage(struct blit_display *display, struct blit_image *image, in
 
             for (x = start + 1; x < end && row[x - bx] == pixel; x++);
 
-            if (cmap)
-                blit_alphaline(display, (((pixel >> 24) * (cmap[CMAP_ICON_COLOR] >> 24) / 0xFF) << 24) | (cmap[CMAP_ICON_COLOR] & 0xFFFFFF), start, x);
+            if (color)
+                blit_alphaline(display, (((pixel >> 24) * (color >> 24) / 0xFF) << 24) | (color & 0xFFFFFF), start, x);
             else
                 blendline(display, pixel, start, x);
 
@@ -183,10 +182,10 @@ static void blitimage(struct blit_display *display, struct blit_image *image, in
 
 }
 
-static void bliticon(struct blit_display *display, struct blit_image *image, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+static void bliticon(struct blit_display *display, struct blit_image *image, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    blitimage(display, image, region->position.x + (int)(region->size.w / 2) - (int)(image->width / 2), region->position.y + (int)(region->size.h / 2) - (int)(image->height / 2), line, x0, x2, cmap);
+    blitimage(display, image, region->position.x + (int)(region->size.w / 2) - (int)(image->width / 2), region->position.y + (int)(region->size.h / 2) - (int)(image->height / 2), line, x0, x2, color);
 
 }
 
@@ -244,10 +243,9 @@ static void blitpcfbitmapinverted(struct blit_display *display, int rx, int x0, 
 
 }
 
-void blit_text(struct blit_display *display, struct text_font *font, char *text, unsigned int length, int rx, int ry, int line, int x0, int x2, unsigned int ms, unsigned int me, unsigned int *cmap)
+void blit_text(struct blit_display *display, struct text_font *font, char *text, unsigned int length, int rx, int ry, int line, int x0, int x2, unsigned int ms, unsigned int me, unsigned int color)
 {
 
-    unsigned int color = cmap[CMAP_TEXT_COLOR];
     unsigned int size;
     unsigned int i;
 
@@ -283,59 +281,53 @@ void blit_text(struct blit_display *display, struct text_font *font, char *text,
 
 }
 
-void blit_iconarrowdown(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconarrowdown(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_ARROWDOWN], region, line, x0, x2, cmap);
+    bliticon(display, &icons[BLIT_ICON_ARROWDOWN], region, line, x0, x2, color);
 
 }
 
-void blit_iconarrowleft(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconarrowleft(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_ARROWLEFT], region, line, x0, x2, cmap);
+    bliticon(display, &icons[BLIT_ICON_ARROWLEFT], region, line, x0, x2, color);
 
 }
 
-void blit_iconarrowright(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconarrowright(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_ARROWRIGHT], region, line, x0, x2, cmap);
+    bliticon(display, &icons[BLIT_ICON_ARROWRIGHT], region, line, x0, x2, color);
 
 }
 
-void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    static struct linesegment line0[1] = {
-        {REL0, REL2, 0, 0, CMAP_ICON_COLOR}
-    };
-    static struct rowsegment rows[1] = {
-        {REL0, REL2, 0, 0, line0, 1}
-    };
-
-    blitsegment(display, rows, 1, line, region, x0, x2, cmap);
+    if (util_intersects(line, region->position.y, region->position.y + (int)region->size.h))
+        blit_alphaline(display, color, util_max(x0, region->position.x), util_min(x2, region->position.x + (int)region->size.w));
 
 }
 
-void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_HAMBURGER], region, line, x0, x2, cmap);
+    bliticon(display, &icons[BLIT_ICON_HAMBURGER], region, line, x0, x2, color);
 
 }
 
-void blit_iconminimize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconminimize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_MINIMIZE], region, line, x0, x2, cmap);
+    bliticon(display, &icons[BLIT_ICON_MINIMIZE], region, line, x0, x2, color);
 
 }
 
-void blit_iconx(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_iconx(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_X], region, line, x0, x2, cmap);
+    bliticon(display, &icons[BLIT_ICON_X], region, line, x0, x2, color);
 
 }
 
@@ -357,32 +349,32 @@ void blit_mouse(struct blit_display *display, unsigned int type, int mx, int my,
 
 }
 
-void blit_frame(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int *cmap)
+void blit_frame(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int frame, unsigned int body)
 {
 
     static struct linesegment line0[1] = {
-        {REL0, REL2, 0, 0, CMAP_SHADOW}
+        {REL0, REL2, 0, 0, FRAME_SHADOW}
     };
     static struct linesegment line1[3] = {
-        {REL0, REL0, 0, 1, CMAP_SHADOW},
-        {REL0, REL2, 1, -1, CMAP_LIGHT},
-        {REL2, REL2, -1, 0, CMAP_SHADOW}
+        {REL0, REL0, 0, 1, FRAME_SHADOW},
+        {REL0, REL2, 1, -1, FRAME_LINE},
+        {REL2, REL2, -1, 0, FRAME_SHADOW}
     };
     static struct linesegment line2[5] = {
-        {REL0, REL0, 0, 1, CMAP_SHADOW},
-        {REL0, REL0, 1, 2, CMAP_LIGHT},
-        {REL0, REL2, 2, -2, CMAP_DARK},
-        {REL2, REL2, -2, -1, CMAP_LIGHT},
-        {REL2, REL2, -1, 0, CMAP_SHADOW}
+        {REL0, REL0, 0, 1, FRAME_SHADOW},
+        {REL0, REL0, 1, 2, FRAME_LINE},
+        {REL0, REL2, 2, -2, FRAME_INSET},
+        {REL2, REL2, -2, -1, FRAME_LINE},
+        {REL2, REL2, -1, 0, FRAME_SHADOW}
     };
     static struct linesegment line3[7] = {
-        {REL0, REL0, 0, 1, CMAP_SHADOW},
-        {REL0, REL0, 1, 2, CMAP_LIGHT},
-        {REL0, REL0, 2, 3, CMAP_DARK},
-        {REL0, REL2, 3, -3, CMAP_NORMAL},
-        {REL2, REL2, -3, -2, CMAP_DARK},
-        {REL2, REL2, -2, -1, CMAP_LIGHT},
-        {REL2, REL2, -1, 0, CMAP_SHADOW}
+        {REL0, REL0, 0, 1, FRAME_SHADOW},
+        {REL0, REL0, 1, 2, FRAME_LINE},
+        {REL0, REL0, 2, 3, FRAME_INSET},
+        {REL0, REL2, 3, -3, FRAME_BODY},
+        {REL2, REL2, -3, -2, FRAME_INSET},
+        {REL2, REL2, -2, -1, FRAME_LINE},
+        {REL2, REL2, -1, 0, FRAME_SHADOW}
     };
     static struct rowsegment rows[7] = {
         {REL0, REL0, 0, 1, line0, 1},
@@ -393,8 +385,14 @@ void blit_frame(struct blit_display *display, struct util_region *region, int li
         {REL2, REL2, -2, -1, line1, 3},
         {REL2, REL2, -1, 0, line0, 1}
     };
+    unsigned int colors[FRAME_COLORS];
 
-    blitsegment(display, rows, 7, line, region, x0, x2, cmap);
+    colors[FRAME_SHADOW] = cmap_get(CMAP_SHADOW);
+    colors[FRAME_BODY] = body;
+    colors[FRAME_INSET] = cmap_get(CMAP_INSET);
+    colors[FRAME_LINE] = frame;
+
+    blitsegment(display, rows, 7, line, region, x0, x2, colors);
 
 }
 

@@ -482,10 +482,13 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
 static void loadcursor(unsigned int type, char *name, int hotx, int hoty)
 {
 
-    unsigned int *cmap = cmap_get(PALETTE_MOUSE, SHADE_NORMAL);
+    unsigned int shadow = cmap_get(CMAP_CURSORSHADOW);
+    unsigned int body = cmap_get(CMAP_CURSORBODY);
+    unsigned int dark = 0;
+    unsigned int light = cmap_get(CMAP_CURSORLIGHT);
     char palette[64];
 
-    cstring_write_fmt(palette, 64, 0, "%H8u %H8u %H8u %H8u\\0", &cmap[PART_SHADOW], &cmap[PART_BODY], &cmap[PART_DARK], &cmap[PART_LIGHT]);
+    cstring_write_fmt(palette, 64, 0, "%H8u %H8u %H8u %H8u\\0", &shadow, &body, &dark, &light);
     loadimage(&state.cursors[type], "cursor", name, state.cursorscale, palette);
     blit_setmouse(type, &state.cursors[type], hotx * (int)state.cursorscale / 100, hoty * (int)state.cursorscale / 100);
 
