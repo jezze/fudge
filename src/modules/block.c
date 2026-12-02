@@ -32,9 +32,9 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
     {
 
         struct block_session *session = &interface->sessions[0];
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
 
-        if (lease.status != MESSAGE_OK)
+        if (!borrowed)
             return MESSAGE_FAILED;
 
         if (!session->source)
@@ -45,7 +45,7 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
             /* the driver fills the page the requester brought, which stays the requester's */
             session->type = BLOCK_TYPE_READ;
             session->source = source;
-            session->buffer = (unsigned long)lease.data;
+            session->buffer = (unsigned long)borrowed;
             session->sector = request->sector;
             session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
             session->offset = 0;
@@ -76,9 +76,9 @@ static unsigned int onblockwriterequest(struct block_interface *interface, unsig
     {
 
         struct block_session *session = &interface->sessions[0];
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
 
-        if (lease.status != MESSAGE_OK)
+        if (!borrowed)
             return MESSAGE_FAILED;
 
         if (!session->source)
@@ -88,7 +88,7 @@ static unsigned int onblockwriterequest(struct block_interface *interface, unsig
 
             session->type = BLOCK_TYPE_WRITE;
             session->source = source;
-            session->buffer = (unsigned long)lease.data;
+            session->buffer = (unsigned long)borrowed;
             session->sector = request->sector;
             session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
             session->offset = 0;

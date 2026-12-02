@@ -247,10 +247,10 @@ static unsigned int writepages(void)
     for (page = 1; page <= PAGE_COUNT; page++)
     {
 
-        struct page_info info = page_getinfo(page);
+        struct page_info *info = page_getinfo(page);
 
-        if (info.owner && page != asking)
-            c += cstring_write_fmt(output, OUTPUTSIZE, c, "    { page: %u owner: %u origin: %u queued: %u count: %u source: %u }\n", &page, &info.owner, &info.origin, &info.queued, &info.count, &info.source);
+        if (info->owner && page != asking)
+            c += cstring_write_fmt(output, OUTPUTSIZE, c, "    { page: %u owner: %u origin: %u queued: %u count: %u source: %u }\n", &page, &info->owner, &info->origin, &info->queued, &info->count, &info->source);
 
     }
 
@@ -434,7 +434,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
     if (request)
     {
 
-        struct page_lease lease;
+        void *borrowed;
         unsigned int total;
 
         /* what is read describes the system before the page for the answer is taken from the pool */
@@ -443,14 +443,14 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
         asking = request->page;
         total = read(source, request->id, request->offset, (request->count < MESSAGE_SIZE) ? request->count : MESSAGE_SIZE, response);
         asking = 0;
-        lease = page_borrow(source, request->page);
+        borrowed = page_borrow(source, request->page);
 
-        if (lease.status == MESSAGE_OK)
-            buffer_copy(lease.data, response, total);
+        if (borrowed)
+            buffer_copy(borrowed, response, total);
 
         spinlock_release(&spinlock);
 
-        return (lease.status == MESSAGE_OK) ? page_answer(source, &lease, total, server.inode) : lease.status;
+        return (borrowed) ? page_answer(source, request->page, total, server.inode) : MESSAGE_FAILED;
 
     }
 

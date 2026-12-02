@@ -330,11 +330,11 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         struct cpio_header *header = (isheader(request->id)) ? getheader(request->id) : 0;
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
         unsigned int total = 0;
 
-        if (lease.status != MESSAGE_OK)
-            return lease.status;
+        if (!borrowed)
+            return MESSAGE_FAILED;
 
         if (header)
         {
@@ -343,12 +343,12 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
             {
 
             case 0x4000:
-                total = readrecords(request->id, lease.data, length, request->offset);
+                total = readrecords(request->id, borrowed, length, request->offset);
 
                 break;
 
             case 0x8000:
-                total = read(request->id, lease.data, length, request->offset);
+                total = read(request->id, borrowed, length, request->offset);
 
                 break;
 
@@ -357,7 +357,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
         }
 
         /* the reader gets the page, copied into once from the ramdisk */
-        return page_answer(source, &lease, total, server.inode);
+        return page_answer(source, request->page, total, server.inode);
 
     }
 
@@ -419,18 +419,18 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
     {
 
         struct cpio_header *header = (isheader(request->id)) ? getheader(request->id) : 0;
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
 
         response.count = 0;
 
-        if (header && lease.data)
+        if (header && borrowed)
         {
 
             switch (cpio_mode(header) & 0xF000)
             {
 
             case 0x8000:
-                response.count = write(request->id, lease.data, request->count, request->offset);
+                response.count = write(request->id, borrowed, request->count, request->offset);
 
                 break;
 

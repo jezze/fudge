@@ -13,11 +13,7 @@ struct pagerow
 {
 
     unsigned int free;
-    unsigned int origin;
-    unsigned int owner;
-    unsigned int count;
-    unsigned int source;
-    unsigned int queued;
+    struct page_info info;
     unsigned int next;
     struct message message;
     struct list_item item;
@@ -52,14 +48,14 @@ static void release(unsigned int page)
     if (rows[page].free)
         debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Page released twice");
 
-    if (rows[page].origin)
-        charged[rows[page].origin]--;
+    if (rows[page].info.origin)
+        charged[rows[page].info.origin]--;
 
-    rows[page].origin = 0;
-    rows[page].owner = 0;
-    rows[page].count = 0;
-    rows[page].source = 0;
-    rows[page].queued = 0;
+    rows[page].info.origin = 0;
+    rows[page].info.owner = 0;
+    rows[page].info.count = 0;
+    rows[page].info.source = 0;
+    rows[page].info.queued = 0;
     rows[page].next = freehead;
     rows[page].free = 1;
     freehead = page;
@@ -102,18 +98,10 @@ unsigned int page_getfree(void)
 
 }
 
-struct page_info page_getinfo(unsigned int page)
+struct page_info *page_getinfo(unsigned int page)
 {
 
-    struct page_info info;
-
-    info.owner = (isvalid(page)) ? rows[page].owner : 0;
-    info.origin = (isvalid(page)) ? rows[page].origin : 0;
-    info.queued = (isvalid(page)) ? rows[page].queued : 0;
-    info.count = (isvalid(page)) ? rows[page].count : 0;
-    info.source = (isvalid(page)) ? rows[page].source : 0;
-
-    return info;
+    return (isvalid(page)) ? &rows[page].info : 0;
 
 }
 
@@ -129,15 +117,15 @@ unsigned int page_alloc(unsigned int itask)
     if (page)
     {
 
-        if (!rows[page].free || rows[page].owner)
+        if (!rows[page].free || rows[page].info.owner)
             debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Page taken from the pool is in use");
 
         rows[page].free = 0;
         freehead = rows[page].next;
         nfree--;
         charged[itask]++;
-        rows[page].origin = itask;
-        rows[page].owner = itask;
+        rows[page].info.origin = itask;
+        rows[page].info.owner = itask;
         rows[page].next = 0;
 
     }
@@ -166,13 +154,13 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].owner == itask && !rows[page].queued && task->state != TASK_STATE_DEAD)
+    if (rows[page].info.owner == itask && !rows[page].info.queued && task->state != TASK_STATE_DEAD)
     {
 
-        rows[page].owner = mailbox->itask;
-        rows[page].count = count;
-        rows[page].source = source;
-        rows[page].queued = 1;
+        rows[page].info.owner = mailbox->itask;
+        rows[page].info.count = count;
+        rows[page].info.source = source;
+        rows[page].info.queued = 1;
         status = MESSAGE_OK;
 
     }
@@ -221,7 +209,7 @@ void page_picked(unsigned int page)
 
     spinlock_acquire(&spinlock);
 
-    rows[page].queued = 0;
+    rows[page].info.queued = 0;
 
     spinlock_release(&spinlock);
 
@@ -237,7 +225,7 @@ unsigned int page_free(unsigned int itask, unsigned int page)
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].owner == itask && !rows[page].queued)
+    if (rows[page].info.owner == itask && !rows[page].info.queued)
     {
 
         release(page);
@@ -265,11 +253,11 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].owner == itask && !rows[page].queued && (!task || task->state != TASK_STATE_DEAD))
+    if (rows[page].info.owner == itask && !rows[page].info.queued && (!task || task->state != TASK_STATE_DEAD))
     {
 
         if (mailbox)
-            rows[page].owner = mailbox->itask;
+            rows[page].info.owner = mailbox->itask;
 
         status = MESSAGE_OK;
 
@@ -281,37 +269,27 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
 
 }
 
-struct page_lease page_borrow(unsigned int source, unsigned int page)
+void *page_borrow(unsigned int source, unsigned int page)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(source);
-    struct page_lease lease;
-
-    lease.page = 0;
-    lease.status = MESSAGE_FAILED;
-    lease.data = 0;
+    void *data = 0;
 
     if (!mailbox || !isvalid(page))
-        return lease;
+        return 0;
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].owner == mailbox->itask && !rows[page].queued)
-    {
-
-        lease.page = page;
-        lease.status = MESSAGE_OK;
-        lease.data = getdata(page);
-
-    }
+    if (rows[page].info.owner == mailbox->itask && !rows[page].info.queued)
+        data = getdata(page);
 
     spinlock_release(&spinlock);
 
-    return lease;
+    return data;
 
 }
 
-unsigned int page_answer(unsigned int target, struct page_lease *lease, unsigned int count, unsigned int source)
+unsigned int page_answer(unsigned int target, unsigned int page, unsigned int count, unsigned int source)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
@@ -319,7 +297,7 @@ unsigned int page_answer(unsigned int target, struct page_lease *lease, unsigned
     if (!mailbox)
         return MESSAGE_FAILED;
 
-    return page_send(mailbox->itask, lease->page, mailbox, MESSAGE_TYPE_DATA, count, source);
+    return page_send(mailbox->itask, page, mailbox, MESSAGE_TYPE_DATA, count, source);
 
 }
 
@@ -333,10 +311,10 @@ void page_untask(unsigned int itask)
     for (page = 1; page <= PAGE_COUNT; page++)
     {
 
-        if (rows[page].owner == itask)
+        if (rows[page].info.owner == itask)
             release(page);
-        else if (rows[page].origin == itask)
-            rows[page].origin = 0;
+        else if (rows[page].info.origin == itask)
+            rows[page].info.origin = 0;
 
     }
 

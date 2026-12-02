@@ -16,10 +16,13 @@ static unsigned int owner;
 static unsigned int exitcode;
 static struct message_pipe pipe;
 
-static struct message_route *findroute(unsigned int event)
+static struct message_route *findroute(unsigned int target, unsigned int event)
 {
 
     unsigned int i;
+
+    if (target != owner && !(pipe.prev && target == pipe.prev))
+        return 0;
 
     for (i = 0; i < pipe.nroutes; i++)
     {
@@ -40,31 +43,21 @@ static unsigned int resolve(unsigned int target)
 
 }
 
-static struct message_route route(unsigned int target, unsigned int event)
+static unsigned int routeevent(unsigned int target, unsigned int event)
 {
 
-    struct message_route result;
+    struct message_route *found = findroute(target, event);
 
-    result.event = event;
-    result.to = event;
-    result.target = target;
+    return (found) ? found->to : event;
 
-    if (target == owner || (pipe.prev && target == pipe.prev))
-    {
+}
 
-        struct message_route *found = findroute(event);
+static unsigned int routetarget(unsigned int target, unsigned int event)
+{
 
-        if (found)
-        {
+    struct message_route *found = findroute(target, event);
 
-            result.to = found->to;
-            result.target = resolve(found->target);
-
-        }
-
-    }
-
-    return result;
+    return (found) ? resolve(found->target) : target;
 
 }
 
@@ -299,7 +292,6 @@ static unsigned int await(unsigned int ichannel, unsigned int kernel, struct mes
 unsigned int channel_send(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
-    struct message_route to;
     struct message_error error;
 
     if (event == MESSAGE_TYPE_ERROR)
@@ -321,9 +313,7 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 
     }
 
-    to = route(target, event);
-
-    return place(to.target, to.to, count, data);
+    return place(routetarget(target, event), routeevent(target, event), count, data);
 
 }
 
@@ -337,17 +327,17 @@ unsigned int channel_give(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_forward(unsigned int target, unsigned int event, struct message *message)
 {
 
-    struct message_route to = route(target, event);
+    unsigned int to = routeevent(target, event);
 
-    if (message->page && message_isdata(to.to))
+    if (message->page && message_isdata(to))
     {
 
-        if (!deliver(0, to.target, to.to, message->length, 0, message->page))
+        if (!deliver(0, routetarget(target, event), to, message->length, 0, message->page))
             return 0;
 
         message->page = 0;
 
-        return to.to;
+        return to;
 
     }
 
@@ -669,11 +659,10 @@ void channel_abort(void)
     {
 
         struct message_error error;
-        struct message_route to = route(owner, MESSAGE_TYPE_ERROR);
 
         buffer_clear(&error, sizeof (struct message_error));
         buffer_copy(error.text, "Process aborted\n", 16);
-        abortplace(to.target, to.to, sizeof (struct message_error), &error);
+        abortplace(routetarget(owner, MESSAGE_TYPE_ERROR), routeevent(owner, MESSAGE_TYPE_ERROR), sizeof (struct message_error), &error);
 
     }
 

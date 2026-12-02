@@ -143,14 +143,14 @@ static void initfilerecord(struct record *record, struct resource *device, unsig
 
 }
 
-static unsigned int readfile(struct unitsrv *unitsrv, struct resource *device, unsigned int source, struct message_readrequest *request, struct page_lease *lease)
+static unsigned int readfile(struct unitsrv *unitsrv, struct resource *device, unsigned int source, struct message_readrequest *request, void *borrowed)
 {
 
     char text[TEXTSIZE];
     unsigned int length = cstring_write_value(text, TEXTSIZE, device->inode, 10, 0, 0);
-    unsigned int total = (request->offset < length) ? buffer_write(lease->data, (request->count < TEXTSIZE) ? request->count : TEXTSIZE, text + request->offset, length - request->offset, 0) : 0;
+    unsigned int total = (request->offset < length) ? buffer_write(borrowed, (request->count < TEXTSIZE) ? request->count : TEXTSIZE, text + request->offset, length - request->offset, 0) : 0;
 
-    return page_answer(source, lease, total, unitsrv->server.inode);
+    return page_answer(source, request->page, total, unitsrv->server.inode);
 
 }
 
@@ -162,20 +162,20 @@ static unsigned int onreadrequest(struct unitsrv *unitsrv, unsigned int source, 
     if (request)
     {
 
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        struct record *records = lease.data;
+        struct record *records = borrowed;
         struct resource *file = getfile(unitsrv, request->id);
         struct resource *dir;
         unsigned int root;
         unsigned int c = 0;
         unsigned int i;
 
-        if (lease.status != MESSAGE_OK)
-            return lease.status;
+        if (!borrowed)
+            return MESSAGE_FAILED;
 
         if (file)
-            return readfile(unitsrv, file, source, request, &lease);
+            return readfile(unitsrv, file, source, request, borrowed);
 
         dir = getdir(unitsrv, request->id);
         root = request->id == unitsrv->server.inode;
@@ -194,7 +194,7 @@ static unsigned int onreadrequest(struct unitsrv *unitsrv, unsigned int source, 
 
         }
 
-        return page_answer(source, &lease, c * sizeof (struct record), unitsrv->server.inode);
+        return page_answer(source, request->page, c * sizeof (struct record), unitsrv->server.inode);
 
     }
 

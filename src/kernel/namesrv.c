@@ -78,15 +78,15 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
     if (request)
     {
 
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        struct record *records = lease.data;
+        struct record *records = borrowed;
         struct resource *resource = 0;
         unsigned int c = 0;
         unsigned int i;
 
-        if (lease.status != MESSAGE_OK)
-            return lease.status;
+        if (!borrowed)
+            return MESSAGE_FAILED;
 
         for (i = request->offset; request->id == MESSAGE_ROOT && i < 2 && (c + 1) * sizeof (struct record) <= length; i++)
             record_init(&records[c++], MESSAGE_ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
@@ -105,7 +105,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         resource_unlock();
 
-        return page_answer(source, &lease, c * sizeof (struct record), MESSAGE_ROOT);
+        return page_answer(source, request->page, c * sizeof (struct record), MESSAGE_ROOT);
 
     }
 

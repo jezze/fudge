@@ -569,18 +569,18 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
         struct file *file = getfile(request->id);
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
         unsigned int total = 0;
 
-        if (lease.status != MESSAGE_OK)
-            return lease.status;
+        if (!borrowed)
+            return MESSAGE_FAILED;
 
         if (request->id == ROOT)
-            total = readrecords(lease.data, length, request->offset);
+            total = readrecords(borrowed, length, request->offset);
         else if (file)
-            total = readdata(file, lease.data, length, request->offset);
+            total = readdata(file, borrowed, length, request->offset);
 
-        return page_answer(source, &lease, total, server.inode);
+        return page_answer(source, request->page, total, server.inode);
 
     }
 
@@ -656,9 +656,9 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
     {
 
         struct file *file = getfile(request->id);
-        struct page_lease lease = page_borrow(source, request->page);
+        void *borrowed = page_borrow(source, request->page);
 
-        response.count = (file && lease.data) ? writedata(file, lease.data, request->count, request->offset) : 0;
+        response.count = (file && borrowed) ? writedata(file, borrowed, request->count, request->offset) : 0;
 
         return kernel_place(server.inode, source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 

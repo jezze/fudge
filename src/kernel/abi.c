@@ -152,8 +152,8 @@ static unsigned int pick(unsigned int itask, void *stack)
 static unsigned int lend(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
 {
 
-    struct page_lease lease = page_borrow(source, page);
-    unsigned int status = (lease.status == MESSAGE_OK) ? kernel_place(source, target, event, count, lease.data) : MESSAGE_FAILED;
+    void *borrowed = page_borrow(source, page);
+    unsigned int status = (borrowed) ? kernel_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
 
     /* a service in the kernel reads the page in place, and the page is freed once it took the message */
     if (status == MESSAGE_OK)
