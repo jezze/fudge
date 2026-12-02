@@ -145,6 +145,17 @@ static unsigned int readentry(char *path, char *device, char *key, char *out, un
 }
 
 /* the option's value, else the networks entry whose device is this one; a dynamic entry takes its lease when there is one */
+unsigned int system_leasepath(char *out, unsigned int size, char *device)
+{
+
+    unsigned int length = cstring_length(device);
+    unsigned int colon = buffer_findbyte(device, length, ':');
+    unsigned int rest = (colon < length) ? length - colon - 1 : 0;
+
+    return cstring_write_fmt(out, size, 0, "mem:lease-%w%w.mq\\0", device, &colon, device + colon + 1, &rest);
+
+}
+
 char *system_address(char *device, char *option, char *key, char *out, unsigned int size)
 {
 
@@ -156,7 +167,14 @@ char *system_address(char *device, char *option, char *key, char *out, unsigned 
         out[0] = '\0';
 
         if (readentry("initrd:data/config/network.mq", device, key, out, size) == ENTRY_DYNAMIC)
-            readentry(SYSTEM_LEASE, device, key, out, size);
+        {
+
+            char lease[64];
+
+            system_leasepath(lease, 64, device);
+            readentry(lease, device, key, out, size);
+
+        }
 
         return out;
 

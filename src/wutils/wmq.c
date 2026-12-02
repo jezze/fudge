@@ -174,6 +174,8 @@ static char pending[LABEL_SIZE];
 static unsigned int newrecord = NODE_NONE;
 static char newdevice[DEVICE_SIZE];
 static struct batch batch;
+static struct document side;
+static unsigned int sideelement = NODE_NONE;
 
 static char peek(struct parser *parser)
 {
@@ -535,6 +537,33 @@ static struct text getattribute(unsigned int field, char *key)
 
 }
 
+static unsigned int findpath(struct document *document, unsigned int context, struct text path)
+{
+
+    while (path.length && context != NODE_NONE)
+    {
+
+        struct text key = path;
+
+        key.length = buffer_findbyte(path.start, path.length, '.');
+        context = findchild(document, context, key);
+        path.start += key.length;
+        path.length -= key.length;
+
+        if (path.length)
+        {
+
+            path.start++;
+            path.length--;
+
+        }
+
+    }
+
+    return context;
+
+}
+
 static unsigned int getlist(unsigned int field, char *key)
 {
 
@@ -620,14 +649,12 @@ static struct target resolve(unsigned int context, unsigned int field)
 
 }
 
-static unsigned int isenabled(unsigned int context, unsigned int field)
+static unsigned int checkwhen(unsigned int context, struct text when, unsigned int fields)
 {
 
-    struct text when = getattribute(field, "when");
     struct text key = when;
     struct text value;
     unsigned int node;
-    unsigned int fields;
     unsigned int sibling;
 
     key.length = buffer_findbyte(when.start, when.length, '=');
@@ -642,7 +669,8 @@ static unsigned int isenabled(unsigned int context, unsigned int field)
     if (istyped(file, node, NODE_SCALAR))
         return matchtext(gettext(file, node), value);
 
-    fields = schema.nodes[field].parent;
+    if (fields == NODE_NONE)
+        return 0;
 
     for (sibling = fields + 1; sibling < schema.nodes[fields].next; sibling = schema.nodes[sibling].next)
     {
@@ -653,6 +681,13 @@ static unsigned int isenabled(unsigned int context, unsigned int field)
     }
 
     return 0;
+
+}
+
+static unsigned int isenabled(unsigned int context, unsigned int field)
+{
+
+    return checkwhen(context, getattribute(field, "when"), schema.nodes[field].parent);
 
 }
 
@@ -1048,6 +1083,16 @@ static struct text getvalue(struct target target)
         value = gettext(file, target.node);
     else
         value = getattribute(target.field, "default");
+
+    if (!target.enabled && sideelement != NODE_NONE)
+    {
+
+        unsigned int node = findchild(&side, sideelement, lastsegment(getattribute(target.field, "path")));
+
+        if (istyped(&side, node, NODE_SCALAR))
+            value = gettext(&side, node);
+
+    }
 
     if (value.length > VALUE_SIZE)
         value.length = VALUE_SIZE;
@@ -1558,6 +1603,98 @@ static void findrecords(struct records *records, unsigned int field, unsigned in
 
 }
 
+static unsigned int writeplain(char *buffer, unsigned int size, unsigned int offset, struct text text)
+{
+
+    unsigned int count = 0;
+
+    while (text.length)
+    {
+
+        unsigned int colon = buffer_findbyte(text.start, text.length, ':');
+        unsigned int slash = buffer_findbyte(text.start, text.length, '/');
+        unsigned int length = (colon < slash) ? colon : slash;
+
+        count += buffer_write(buffer, size, text.start, length, offset + count);
+
+        if (length == text.length)
+            break;
+
+        text.start += length + 1;
+        text.length -= length + 1;
+
+    }
+
+    return count;
+
+}
+
+static void loadside(unsigned int field, unsigned int element, struct text name)
+{
+
+    unsigned int from = findchild(&schema, field, maketext("from"));
+    struct text path = getattribute(from, "path");
+    struct text key = getattribute(field, "key");
+    char sidepath[PATH_SIZE];
+    unsigned int count = 0;
+    unsigned int array;
+    unsigned int child;
+
+    sideelement = NODE_NONE;
+
+    if (!istyped(&schema, from, NODE_OBJECT) || !path.length || !checkwhen(element, getattribute(from, "when"), getlist(field, "fields")))
+        return;
+
+    while (path.length)
+    {
+
+        unsigned int open = buffer_findbyte(path.start, path.length, '{');
+        unsigned int close;
+
+        count += buffer_write(sidepath, PATH_SIZE - 1, path.start, open, count);
+
+        if (open == path.length)
+            break;
+
+        close = open + buffer_findbyte(path.start + open, path.length - open, '}');
+        count += writeplain(sidepath, PATH_SIZE - 1, count, name);
+
+        if (close == path.length)
+            break;
+
+        path.start += close + 1;
+        path.length -= close + 1;
+
+    }
+
+    sidepath[count] = '\0';
+
+    if (load(&side, sidepath))
+        return;
+
+    array = findpath(&side, 0, getattribute(field, "path"));
+
+    if (!istyped(&side, array, NODE_ARRAY))
+        return;
+
+    for (child = array + 1; child < side.nodes[array].next; child = side.nodes[child].next)
+    {
+
+        unsigned int node = findchild(&side, child, key);
+
+        if (istyped(&side, node, NODE_SCALAR) && matchtext(gettext(&side, node), name))
+        {
+
+            sideelement = child;
+
+            return;
+
+        }
+
+    }
+
+}
+
 static void renderrecords(struct budget *budget, unsigned int field, unsigned int array)
 {
 
@@ -1598,9 +1735,11 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
 
     }
 
+    loadside(field, records.elements[index], maketext(records.names[index]));
     renderfields(budget, getlist(field, "fields"), records.elements[index]);
 
     newrecord = NODE_NONE;
+    sideelement = NODE_NONE;
 
 }
 
@@ -1902,33 +2041,6 @@ static struct opened openschema(char *path)
 
 }
 
-static unsigned int findpath(unsigned int context, struct text path)
-{
-
-    while (path.length && context != NODE_NONE)
-    {
-
-        struct text key = path;
-
-        key.length = buffer_findbyte(path.start, path.length, '.');
-        context = findchild(file, context, key);
-        path.start += key.length;
-        path.length -= key.length;
-
-        if (path.length)
-        {
-
-            path.start++;
-            path.length--;
-
-        }
-
-    }
-
-    return context;
-
-}
-
 static void addline(struct batch *batch, struct text text)
 {
 
@@ -2040,7 +2152,7 @@ static void addfile(struct batch *batch)
         if (query.length)
         {
 
-            unsigned int array = findpath(0, query);
+            unsigned int array = findpath(file, 0, query);
             unsigned int element;
 
             if (!istyped(file, array, NODE_ARRAY))

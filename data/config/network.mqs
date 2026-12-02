@@ -8,6 +8,7 @@
           type: records
           key: device
           discover: ethernet
+          from: { path: "mem:lease-{device}.mq" when: "type=dynamic" }
           label: Device
           fields: [
             {
