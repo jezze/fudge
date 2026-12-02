@@ -4,7 +4,6 @@
 #define ROUNDS                          1024
 
 static char sent[MESSAGE_SIZE];
-static char received[MESSAGE_SIZE];
 
 static unsigned int start(void)
 {
@@ -53,6 +52,7 @@ static void onmain(struct message *message)
     {
 
         unsigned int count = 1 + (i * 97) % MESSAGE_SIZE;
+        struct message *echo;
         unsigned int j;
 
         for (j = 0; j < count; j++)
@@ -67,7 +67,9 @@ static void onmain(struct message *message)
 
         }
 
-        if (channel_wait(peer, MESSAGE_TYPE_DATA, MESSAGE_SIZE, received) != count || !buffer_match(sent, received, count))
+        echo = channel_poll(peer, MESSAGE_TYPE_DATA);
+
+        if (!echo || echo->length != count || !buffer_match(sent, echo->data, count))
         {
 
             channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "round %u echo differs\n", &i);

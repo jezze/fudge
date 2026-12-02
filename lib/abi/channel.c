@@ -13,7 +13,7 @@ static struct message_box held;
 static unsigned int state;
 static unsigned int depth;
 static unsigned int owner;
-static unsigned int status;
+static unsigned int exitcode;
 static struct message_pipe pipe;
 
 static struct message_route *findroute(unsigned int event)
@@ -232,7 +232,7 @@ static unsigned int placepage(unsigned int target, unsigned int event, unsigned 
 
     buffer_copy(page, data, count);
 
-    if (channel_give(target, event, count, page))
+    if (deliver(0, target, event, count, 0, page_number(page)))
         return event;
 
     page_free(page);
@@ -330,8 +330,8 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
         count = sizeof (struct message_error);
         data = &error;
 
-        if (status == MESSAGE_STATUS_OK)
-            status = MESSAGE_STATUS_ERROR;
+        if (exitcode == MESSAGE_STATUS_OK)
+            exitcode = MESSAGE_STATUS_ERROR;
 
     }
 
@@ -548,15 +548,6 @@ struct message *channel_poll(unsigned int source, unsigned int event)
 
 }
 
-unsigned int channel_wait(unsigned int source, unsigned int event, unsigned int count, void *data)
-{
-
-    struct message *message = channel_poll(source, event);
-
-    return (message) ? buffer_read(data, count, message->data, message->length, 0) : 0;
-
-}
-
 static unsigned int walk(unsigned int target, unsigned int parent, char *path, unsigned int length)
 {
 
@@ -651,7 +642,7 @@ void channel_close(void)
 void channel_setstatus(unsigned int code)
 {
 
-    status = code;
+    exitcode = code;
 
 }
 
@@ -668,7 +659,7 @@ void channel_exit(void)
 
         struct message_status message;
 
-        message.code = status;
+        message.code = exitcode;
 
         place(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
 
