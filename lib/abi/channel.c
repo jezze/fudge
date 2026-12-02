@@ -238,31 +238,6 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
 
 }
 
-static unsigned int await(unsigned int ichannel, unsigned int kernel, struct message_box *box)
-{
-
-    for (;;)
-    {
-
-        unsigned int status = call_pick(ichannel, box, 0);
-
-        if (status == MESSAGE_RETRY)
-        {
-
-            if (!kernel)
-                channel_drain();
-
-            status = call_pick(ichannel, box, MESSAGE_FLAG_BLOCK);
-
-        }
-
-        if (status != MESSAGE_RETRY)
-            return status == MESSAGE_OK;
-
-    }
-
-}
-
 unsigned int channel_send(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
@@ -388,13 +363,30 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 
     status = deliver(depth, target, event, count, data, 0);
 
-    if (status && await(depth, status & MESSAGE_KERNEL, &box))
+    if (status)
     {
 
-        if (box.message.type == reply)
-            length = buffer_read(buffer, capacity, box.message.data, box.message.length, 0);
+        unsigned int picked = call_pick(depth, &box, 0);
 
-        finish(&box.message);
+        while (picked == MESSAGE_RETRY)
+        {
+
+            if (!(status & MESSAGE_KERNEL))
+                channel_drain();
+
+            picked = call_pick(depth, &box, MESSAGE_FLAG_BLOCK);
+
+        }
+
+        if (picked == MESSAGE_OK)
+        {
+
+            if (box.message.type == reply)
+                length = buffer_read(buffer, capacity, box.message.data, box.message.length, 0);
+
+            finish(&box.message);
+
+        }
 
     }
 
