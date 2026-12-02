@@ -208,27 +208,6 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 
 }
 
-static unsigned int placepage(unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    void *page;
-
-    if (count > PAGE_SIZE)
-        return 0;
-
-    page = page_alloc();
-
-    buffer_copy(page, data, count);
-
-    if (deliver(0, target, event, count, 0, page_number(page)))
-        return event;
-
-    page_free(page);
-
-    return 0;
-
-}
-
 unsigned int channel_toolong(void)
 {
 
@@ -245,7 +224,25 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
 {
 
     if (message_isdata(event))
-        return placepage(target, event, count, data);
+    {
+
+        void *page;
+
+        if (count > PAGE_SIZE)
+            return 0;
+
+        page = page_alloc();
+
+        buffer_copy(page, data, count);
+
+        if (deliver(0, target, event, count, 0, page_number(page)))
+            return event;
+
+        page_free(page);
+
+        return 0;
+
+    }
 
     if (count > MESSAGE_CONTROLSIZE)
         return channel_toolong();
