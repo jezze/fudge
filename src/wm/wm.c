@@ -1517,10 +1517,25 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
 
 }
 
+static struct dataentry *findrecord(struct widget *widget)
+{
+
+    for (; widget; widget = getparent(widget))
+    {
+
+        if (getlist(widget))
+            return getrecord(widget);
+
+    }
+
+    return 0;
+
+}
+
 static void sendevent(struct widget *widget, unsigned int action, char *pairs, char *text)
 {
 
-    sendwmevent(widget->source, strpool_getstring(action), strpool_getstring(widget->attributes.id), (getlist(widget)) ? getrecord(widget) : 0, pairs, text);
+    sendwmevent(widget->source, strpool_getstring(action), strpool_getstring(widget->attributes.id), findrecord(widget), pairs, text);
 
 }
 

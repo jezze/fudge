@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define CHUNKSIZE                       768
 #define MAXSIZE                         0x4000
@@ -359,16 +358,19 @@ static void onwmevent(struct message *message)
     if (event)
     {
 
-        if (kv_match(event, "q=wrap"))
+        char *data = (char *)(event + 1);
+        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+
+        if (line_iskind(data, length, "wrap"))
         {
 
-            char *label = kv_getstring(event, "wrap=");
+            struct line_value label = line_getvalue(data, length, "value");
             unsigned int i;
 
             for (i = 0; i < NUM_WRAPS; i++)
             {
 
-                if (label && cstring_match(label, labels[i]))
+                if (label.length == cstring_length(labels[i]) && buffer_match(label.start, labels[i], label.length))
                     wrap = i;
 
             }
@@ -377,13 +379,13 @@ static void onwmevent(struct message *message)
 
         }
 
-        if (kv_match(event, "q=open"))
+        if (line_iskind(data, length, "open"))
             choose("select");
 
-        if (kv_match(event, "q=saveas"))
+        if (line_iskind(data, length, "saveas"))
             choose("save");
 
-        if (kv_match(event, "q=save"))
+        if (line_iskind(data, length, "save"))
             save();
 
     }

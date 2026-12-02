@@ -15,7 +15,6 @@ B:=\
     $(DIR_SRC)/wutils/wedit \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wedit.o \
 
 L:=\
@@ -42,7 +41,6 @@ B:=\
     $(DIR_SRC)/wutils/wfile \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wfile.o \
 
 L:=\
@@ -56,7 +54,6 @@ B:=\
     $(DIR_SRC)/wutils/wconnect \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wconnect.o \
 
 L:=\
@@ -70,7 +67,6 @@ B:=\
     $(DIR_SRC)/wutils/wshell \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wshell.o \
 
 L:=\
@@ -84,7 +80,6 @@ B:=\
     $(DIR_SRC)/wutils/wmq \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wmq.o \
 
 L:=\
@@ -98,7 +93,6 @@ B:=\
     $(DIR_SRC)/wutils/wimage \
 
 O:=\
-    $(DIR_SRC)/wutils/kv.o \
     $(DIR_SRC)/wutils/wimage.o \
 
 L:=\

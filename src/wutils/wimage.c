@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define NUM_MODES                       2
 #define NUM_NAMES                       16
@@ -120,16 +119,19 @@ static void onwmevent(struct message *message)
     if (event)
     {
 
-        if (kv_match(event, "q=mode"))
+        char *data = (char *)(event + 1);
+        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+
+        if (line_iskind(data, length, "mode"))
         {
 
-            char *label = kv_getstring(event, "mode=");
+            struct line_value label = line_getvalue(data, length, "value");
             unsigned int i;
 
             for (i = 0; i < NUM_MODES; i++)
             {
 
-                if (label && cstring_match(label, labels[i]))
+                if (label.length == cstring_length(labels[i]) && buffer_match(label.start, labels[i], label.length))
                     mode = i;
 
             }
@@ -138,7 +140,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        if (kv_match(event, "q=open"))
+        if (line_iskind(data, length, "open"))
             choose();
 
     }

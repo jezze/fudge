@@ -12,7 +12,6 @@ O:=\
     $(DIR_SRC)/browser/number.o \
     $(DIR_SRC)/browser/paint.o \
     $(DIR_SRC)/browser/svg.o \
-    $(DIR_SRC)/wutils/kv.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

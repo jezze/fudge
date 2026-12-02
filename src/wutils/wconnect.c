@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define URLSIZE                         256
 #define RESPONSESIZE                    0x8000
@@ -178,11 +177,13 @@ static void onwmevent(struct message *message)
     {
 
         char *data = (char *)(event + 1);
+        unsigned int count = buffer_findbyte(data, event->length, '\0');
+        unsigned int length = buffer_findbyte(data, count, '\n');
+        char *text = data + length + (length < count);
 
-        /* the address is taken as is instead of through kv, since a URL can contain & */
-        if (event->length > 14 && buffer_match(data, "q=address&url=", 14))
-            seturl(data + 14);
-        else if (kv_match(event, "q=open"))
+        if (line_iskind(data, length, "address"))
+            seturl(text);
+        else if (line_iskind(data, length, "open"))
             open(message->source);
 
     }

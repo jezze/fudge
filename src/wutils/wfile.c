@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define ROWS                            512
 #define CLIPBOARD_SIZE                  0x4000
@@ -473,7 +472,15 @@ static void onwmevent(struct message *message)
     if (event)
     {
 
-        if (kv_match(event, "q=copy"))
+        char *data = (char *)(event + 1);
+        unsigned int count = buffer_findbyte(data, event->length, '\0');
+        unsigned int length = buffer_findbyte(data, count, '\n');
+        char *text = data + length + (length < count);
+        struct line_value key = line_getvalue(data, length, "key");
+        struct line_value value = line_getvalue(data, length, "value");
+        unsigned int row = (key.length) ? cstring_read_value(key.start, key.length, 10) : rows;
+
+        if (line_iskind(data, length, "copy"))
         {
 
             clip(0);
@@ -481,7 +488,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=cut"))
+        else if (line_iskind(data, length, "cut"))
         {
 
             clip(1);
@@ -489,7 +496,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=paste"))
+        else if (line_iskind(data, length, "paste"))
         {
 
             paste();
@@ -497,7 +504,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=delete"))
+        else if (line_iskind(data, length, "delete"))
         {
 
             delete();
@@ -505,7 +512,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=open"))
+        else if (line_iskind(data, length, "open"))
         {
 
             unsigned int i;
@@ -517,45 +524,36 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=name"))
+        else if (line_iskind(data, length, "name"))
         {
 
-            char *name = kv_getstring(event, "name=");
-
-            cstring_write_fmt(filename, 256, 0, "%s\\0", (name) ? name : "");
+            cstring_write_fmt(filename, 256, 0, "%s\\0", text);
 
         }
 
-        else if (kv_match(event, "q=save"))
+        else if (line_iskind(data, length, "save"))
         {
-
-            char *name = kv_getstring(event, "name=");
-
-            if (name)
-                cstring_write_fmt(filename, 256, 0, "%s\\0", name);
 
             savefile();
 
         }
 
-        else if (kv_match(event, "q=mark"))
+        else if (line_iskind(data, length, "mark"))
         {
 
-            unsigned int row = kv_getvalue(event, "row=", 10);
-
             if (row < rows)
-                selected[row] = kv_getvalue(event, "selected=", 10);
+                selected[row] = cstring_read_value(value.start, value.length, 10);
 
         }
 
-        else if (kv_match(event, "q=select"))
+        else if (line_iskind(data, length, "select"))
         {
 
             setbuttons(message->source);
 
         }
 
-        else if (kv_match(event, "q=up"))
+        else if (line_iskind(data, length, "up"))
         {
 
             char parent[256];
@@ -565,24 +563,41 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=action"))
+        else if (line_iskind(data, length, "action"))
         {
 
-            unsigned int index = kv_getvalue(event, "index=", 10);
             char *suffix = getsuffix();
             char commands[64];
             char name[64];
-            unsigned int ncommands = (suffix) ? system_feed(0, 0, commands, 64, "mq -query \".filetypes[suffix=%s][%u].command\" %s", suffix, &index, option_getstring("config")) : 0;
+            unsigned int ncommands = (suffix) ? system_feed(0, 0, commands, 64, "mq -query \".filetypes[suffix=%s][%u].command\" %s", suffix, &row, option_getstring("config")) : 0;
 
             if (getline(commands, ncommands, 0, name, 64))
                 system_run(0, "%s \"%s\" &", name, path);
 
         }
 
-        else if (kv_match(event, "q=abspath") || kv_match(event, "q=relpath"))
+        else if (line_iskind(data, length, "volume") && key.length < 64)
         {
 
-            changepath(message->source, kv_getstring(event, "path="));
+            char volume[64];
+
+            cstring_write_fmt(volume, 64, 0, "%w:\\0", key.start, &key.length);
+            changepath(message->source, volume);
+
+        }
+
+        else if (line_iskind(data, length, "relpath"))
+        {
+
+            if (row < rows)
+                changepath(message->source, names[row]);
+
+        }
+
+        else if (line_iskind(data, length, "abspath"))
+        {
+
+            changepath(message->source, text);
 
         }
 

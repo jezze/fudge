@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define ROWS                            100
 #define COLUMNS                         320
@@ -1013,10 +1012,15 @@ static void onwmevent(struct message *message)
 
     struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
 
-    if (event && kv_match(event, "q=resize"))
+    if (event)
     {
 
-        if (resize(&term, kv_getvalue(event, "rows=", 10), kv_getvalue(event, "columns=", 10)) && term.reports)
+        char *data = (char *)(event + 1);
+        unsigned int length = buffer_findbyte(data, buffer_findbyte(data, event->length, '\0'), '\n');
+        struct line_value rows = line_getvalue(data, length, "rows");
+        struct line_value columns = line_getvalue(data, length, "columns");
+
+        if (line_iskind(data, length, "resize") && resize(&term, cstring_read_value(rows.start, rows.length, 10), cstring_read_value(columns.start, columns.length, 10)) && term.reports)
             sendreport(&term);
 
     }

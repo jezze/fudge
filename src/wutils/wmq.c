@@ -1,6 +1,5 @@
 #include <fudge.h>
 #include <abi.h>
-#include "kv.h"
 
 #define INPUT_SIZE                      0x10000
 #define NUM_NODES                       2048
@@ -9,8 +8,7 @@
 #define LABEL_SIZE                      256
 #define VALUE_SIZE                      256
 #define INSERT_SIZE                     1024
-#define ID_SIZE                         32
-#define ACTION_SIZE                     64
+#define ID_SIZE                         64
 #define PATH_SIZE                       256
 #define NUM_FILES                       10
 #define NUM_AREAS                       32
@@ -93,7 +91,6 @@ struct name
 {
 
     char id[ID_SIZE];
-    char action[ACTION_SIZE];
 
 };
 
@@ -1048,7 +1045,6 @@ static void writename(struct name *name, struct target target)
     {
 
         cstring_write_fmt(name->id, ID_SIZE, 0, "n%u\\0", &target.node);
-        cstring_write_fmt(name->action, ACTION_SIZE, 0, "node=%u\\0", &target.node);
 
     }
 
@@ -1056,15 +1052,13 @@ static void writename(struct name *name, struct target target)
     {
 
         cstring_write_fmt(name->id, ID_SIZE, 0, "m%u-%u\\0", &target.parent, &target.field);
-        cstring_write_fmt(name->action, ACTION_SIZE, 0, "parent=%u&field=%u\\0", &target.parent, &target.field);
 
     }
 
     else
     {
 
-        cstring_write_fmt(name->id, ID_SIZE, 0, "d%u-%u\\0", &target.create, &target.field);
-        cstring_write_fmt(name->action, ACTION_SIZE, 0, "create=%u&field=%u&device=%s\\0", &target.create, &target.field, target.device);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "d%u-%u-%s\\0", &target.create, &target.field, target.device);
 
     }
 
@@ -1145,7 +1139,7 @@ static void addbox(char *parent, struct target target, char *event)
 
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ box id \"%s\" in \"%s\" mode \"%s\" padding \"3\" flow \"stretch\" span \"1\" onchange \"q=%s&%s&value=\"\n+ text in \"%s\" label \"%w\"\n", name.id, parent, (iseditable(target)) ? "edit" : "disabled", event, name.action, name.id, value.start, &value.length);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ box id \"%s\" in \"%s\" mode \"%s\" padding \"3\" flow \"stretch\" span \"1\" onchange \"%s\"\n+ text in \"%s\" label \"%w\"\n", name.id, parent, (iseditable(target)) ? "edit" : "disabled", event, name.id, value.start, &value.length);
 
 }
 
@@ -1170,7 +1164,7 @@ static void addselect(char *parent, struct target target)
 
     writename(&name, target);
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ button in \"%s\" mode \"%s\" label \"Select\" onclick \"q=select&%s\"\n", parent, (iseditable(target)) ? "normal" : "disabled", name.action);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ button id \"b%s\" in \"%s\" mode \"%s\" label \"Select\" onclick \"select\"\n", name.id, parent, (iseditable(target)) ? "normal" : "disabled");
 
 }
 
@@ -1208,7 +1202,7 @@ static void addcycle(char *parent, struct target target)
 
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- c%s\n+ cycle id \"c%s\" in \"%s\" mode \"%s\" span \"1\" data \"c%s\" onclick \"q=choose&%s&value={key}\" label \"%w\"\n", name.id, name.id, parent, (iseditable(target)) ? "normal" : "disabled", name.id, name.action, label.start, &label.length);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- c%s\n+ cycle id \"c%s\" in \"%s\" mode \"%s\" span \"1\" data \"c%s\" onclick \"choose\" label \"%w\"\n", name.id, name.id, parent, (iseditable(target)) ? "normal" : "disabled", name.id, label.start, &label.length);
 
     if (options == NODE_NONE)
         return;
@@ -1271,13 +1265,13 @@ static void addcell(char *parent, struct target target, unsigned int enabled)
 
 }
 
-static void addchooser(char *id, struct text label, char *event, unsigned int field, unsigned int count, struct text current)
+static void addchooser(char *id, struct text label, char *event, unsigned int count, struct text current)
 {
 
     beginrow(id);
     addlabel(id, label);
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- c%s\n+ cycle id \"c%s\" in \"%s-value\" mode \"%s\" span \"1\" data \"c%s\" onclick \"q=%s&field=%u&value={key}\" label \"%w\"\n", id, id, id, (count) ? "normal" : "disabled", id, event, &field, current.start, &current.length);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- c%s\n+ cycle id \"c%s\" in \"%s-value\" mode \"%s\" span \"1\" data \"c%s\" onclick \"%s\" label \"%w\"\n", id, id, id, (count) ? "normal" : "disabled", id, event, current.start, &current.length);
 
 }
 
@@ -1390,7 +1384,7 @@ static void addgroup(unsigned int field, unsigned int array, struct text key, st
     char id[ID_SIZE];
 
     cstring_write_fmt(id, ID_SIZE, 0, "g%u\\0", &field);
-    addchooser(id, (label.length) ? label : maketext("Group"), "group", field, 1, group);
+    addchooser(id, (label.length) ? label : maketext("Group"), "group", 1, group);
 
     for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
@@ -1712,7 +1706,7 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
         char id[ID_SIZE];
 
         cstring_write_fmt(id, ID_SIZE, 0, "k%u\\0", &field);
-        addchooser(id, (label.length) ? label : maketext("Device"), "record", field, records.count, (records.count) ? maketext(records.names[index]) : maketext("None found"));
+        addchooser(id, (label.length) ? label : maketext("Device"), "record", records.count, (records.count) ? maketext(records.names[index]) : maketext("None found"));
 
         for (i = 0; i < records.count; i++)
             addchoice(id, i, maketext(records.names[i]));
@@ -2230,20 +2224,75 @@ static void spawnselect(void)
 
 }
 
-static struct target gettarget(struct message_wmevent *event)
+static unsigned int readpart(struct text *text)
+{
+
+    unsigned int dash = buffer_findbyte(text->start, text->length, '-');
+    unsigned int skip = (dash < text->length) ? dash + 1 : dash;
+    unsigned int value = cstring_read_value(text->start, dash, 10);
+
+    text->start += skip;
+    text->length -= skip;
+
+    return value;
+
+}
+
+/* the target is named by the widget id written by writename, after a letter for the cycle or button around it */
+static struct target gettarget(struct line_value id)
 {
 
     struct target target;
+    struct text name;
 
-    target.node = (kv_match(event, "node=")) ? kv_getvalue(event, "node=", 10) : NODE_NONE;
-    target.parent = (kv_match(event, "parent=")) ? kv_getvalue(event, "parent=", 10) : NODE_NONE;
-    target.field = (kv_match(event, "field=")) ? kv_getvalue(event, "field=", 10) : NODE_NONE;
+    target.node = NODE_NONE;
+    target.parent = NODE_NONE;
+    target.field = NODE_NONE;
     target.enabled = 1;
-    target.create = (kv_match(event, "create=")) ? kv_getvalue(event, "create=", 10) : NODE_NONE;
+    target.create = NODE_NONE;
     target.device[0] = '\0';
+    name.start = id.start;
+    name.length = id.length;
 
-    if (kv_match(event, "device="))
-        cstring_write_fmt(target.device, DEVICE_SIZE, 0, "%s\\0", kv_getstring(event, "device="));
+    if (name.length > 1 && (buffer_match(name.start, "c", 1) || buffer_match(name.start, "b", 1)))
+    {
+
+        name.start++;
+        name.length--;
+
+    }
+
+    if (name.length < 2)
+        return target;
+
+    name.start++;
+    name.length--;
+
+    if (buffer_match(name.start - 1, "n", 1))
+    {
+
+        target.node = readpart(&name);
+
+    }
+
+    else if (buffer_match(name.start - 1, "m", 1))
+    {
+
+        target.parent = readpart(&name);
+        target.field = readpart(&name);
+
+    }
+
+    else if (buffer_match(name.start - 1, "d", 1))
+    {
+
+        target.create = readpart(&name);
+        target.field = readpart(&name);
+
+        if (name.length < DEVICE_SIZE)
+            cstring_write_fmt(target.device, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+    }
 
     return target;
 
@@ -2379,15 +2428,15 @@ static void onpath(struct message *message)
 
 }
 
-static void onwmevent(struct message *message)
+static void handleevent(unsigned int source, char *data, unsigned int count)
 {
 
-    struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
+    unsigned int length = buffer_findbyte(data, count, '\n');
+    char *text = data + length + (length < count);
+    struct line_value id = line_getvalue(data, length, "id");
+    struct line_value key = line_getvalue(data, length, "key");
 
-    if (!event)
-        return;
-
-    if (kv_match(event, "q=open"))
+    if (line_iskind(data, length, "open"))
     {
 
         isselecting = 0;
@@ -2402,60 +2451,67 @@ static void onwmevent(struct message *message)
     if (!nfiles)
         return;
 
-    if (kv_match(event, "q=change"))
+    if (line_iskind(data, length, "change"))
     {
 
-        edit(message->source, gettarget(event), kv_getstring(event, "value="), 0);
+        edit(source, gettarget(id), text, 0);
 
     }
 
-    else if (kv_match(event, "q=color"))
+    else if (line_iskind(data, length, "color"))
     {
 
-        struct target target = gettarget(event);
+        struct target target = gettarget(id);
         struct name name;
-        char *value = kv_getstring(event, "value=");
 
         writename(&name, target);
 
-        edit(message->source, target, value, 0);
+        edit(source, target, text, 0);
 
-        if (target.node != NODE_NONE && isvalid(value))
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= s%s color \"%s\"\n", name.id, value);
-
-    }
-
-    else if (kv_match(event, "q=choose"))
-    {
-
-        edit(message->source, gettarget(event), kv_getstring(event, "value="), 1);
+        if (target.node != NODE_NONE && isvalid(text))
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= s%s color \"%s\"\n", name.id, text);
 
     }
 
-    else if (kv_match(event, "q=record") || kv_match(event, "q=group"))
+    else if (line_iskind(data, length, "choose"))
     {
 
-        unsigned int field = kv_getvalue(event, "field=", 10);
+        char value[VALUE_SIZE + 1];
+
+        if (key.length <= VALUE_SIZE)
+        {
+
+            cstring_write_fmt(value, VALUE_SIZE + 1, 0, "%w\\0", key.start, &key.length);
+            edit(source, gettarget(id), value, 1);
+
+        }
+
+    }
+
+    else if (line_iskind(data, length, "record") || line_iskind(data, length, "group"))
+    {
+
+        unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
 
         if (field < NUM_NODES)
-            config->selected[field] = kv_getvalue(event, "value=", 10);
+            config->selected[field] = cstring_read_value(key.start, key.length, 10);
 
         render("");
 
     }
 
-    else if (kv_match(event, "q=area"))
+    else if (line_iskind(data, length, "area"))
     {
 
-        setarea(kv_getvalue(event, "value=", 10));
+        setarea(cstring_read_value(key.start, key.length, 10));
         render("");
 
     }
 
-    else if (kv_match(event, "q=select"))
+    else if (line_iskind(data, length, "select"))
     {
 
-        selecting = gettarget(event);
+        selecting = gettarget(id);
         selectingfile = areas[area].file;
         isselecting = 1;
 
@@ -2463,19 +2519,29 @@ static void onwmevent(struct message *message)
 
     }
 
-    else if (kv_match(event, "q=save"))
+    else if (line_iskind(data, length, "save"))
     {
 
-        save(message->source);
+        save(source);
 
     }
 
-    else if (kv_match(event, "q=apply"))
+    else if (line_iskind(data, length, "apply"))
     {
 
-        publish(message->source);
+        publish(source);
 
     }
+
+}
+
+static void onwmevent(struct message *message)
+{
+
+    struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
+
+    if (event)
+        handleevent(message->source, (char *)(event + 1), buffer_findbyte((char *)(event + 1), event->length, '\0'));
 
 }
 

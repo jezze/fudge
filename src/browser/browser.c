@@ -11,7 +11,6 @@
 #include "paint.h"
 #include "svg.h"
 #include "js.h"
-#include "../wutils/kv.h"
 
 #define URLSIZE                         512
 #define SOURCESIZE                      0x100000
@@ -2228,6 +2227,15 @@ static void onpath(struct message *message)
 
 }
 
+static unsigned int readnumber(char *line, unsigned int length, char *key)
+{
+
+    struct line_value value = line_getvalue(line, length, key);
+
+    return cstring_read_value(value.start, value.length, 10);
+
+}
+
 static void onwmevent(struct message *message)
 {
 
@@ -2237,31 +2245,25 @@ static void onwmevent(struct message *message)
     {
 
         char *data = (char *)(event + 1);
+        unsigned int count = buffer_findbyte(data, event->length, '\0');
+        unsigned int length = buffer_findbyte(data, count, '\n');
+        char *text = data + length + (length < count);
 
-        /* the address is taken as is instead of through kv, since a URL can contain & */
-        if (event->length > 14 && buffer_match(data, "q=address&url=", 14))
+        if (line_iskind(data, length, "address"))
         {
 
-            copystring(typed, URLSIZE, data + 14, cstring_length(data + 14));
+            copystring(typed, URLSIZE, text, cstring_length(text));
 
         }
 
-        else if (event->length > 9 && buffer_match(data, "q=go&url=", 9))
-        {
-
-            copystring(typed, URLSIZE, data + 9, cstring_length(data + 9));
-            navigate(typed, 1);
-
-        }
-
-        else if (kv_match(event, "q=go"))
+        else if (line_iskind(data, length, "go"))
         {
 
             navigate(typed, 1);
 
         }
 
-        else if (kv_match(event, "q=back"))
+        else if (line_iskind(data, length, "back"))
         {
 
             if (historyindex > 0)
@@ -2269,7 +2271,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=forward"))
+        else if (line_iskind(data, length, "forward"))
         {
 
             if (historyindex + 1 < historycount)
@@ -2277,14 +2279,14 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=reload"))
+        else if (line_iskind(data, length, "reload"))
         {
 
             navigate(current, 0);
 
         }
 
-        else if (kv_match(event, "q=stop"))
+        else if (line_iskind(data, length, "stop"))
         {
 
             scripted[0] = '\0';
@@ -2293,7 +2295,7 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=scheme"))
+        else if (line_iskind(data, length, "scheme"))
         {
 
             scheme = (scheme == CSS_SCHEME_DARK) ? CSS_SCHEME_LIGHT : CSS_SCHEME_DARK;
@@ -2305,11 +2307,11 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=resize"))
+        else if (line_iskind(data, length, "resize"))
         {
 
-            unsigned int width = kv_getvalue(event, "width=", 10);
-            unsigned int height = kv_getvalue(event, "height=", 10);
+            unsigned int width = readnumber(data, length, "width");
+            unsigned int height = readnumber(data, length, "height");
 
             if (width != viewwidth || height != viewheight)
             {
@@ -2323,10 +2325,10 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=scroll"))
+        else if (line_iskind(data, length, "scroll"))
         {
 
-            unsigned int y = kv_getvalue(event, "y=", 10);
+            unsigned int y = readnumber(data, length, "y");
 
             if (y != scrolly)
             {
@@ -2339,11 +2341,11 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (kv_match(event, "q=click"))
+        else if (line_iskind(data, length, "click"))
         {
 
-            unsigned int x = kv_getvalue(event, "x=", 10);
-            unsigned int y = kv_getvalue(event, "y=", 10);
+            unsigned int x = readnumber(data, length, "x");
+            unsigned int y = readnumber(data, length, "y");
             unsigned int anchor = layout_findlink(layout, x, y);
             char url[URLSIZE];
 
