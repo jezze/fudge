@@ -13,6 +13,8 @@
 #define COUNTSPERTICK                   20
 #define SCREENS                         16
 #define SCREENSIZE                      (SCREENWIDTH * SCREENHEIGHT * 4)
+#define CONFIGSIZE                      256
+#define VOLUME_FULL                     100
 
 extern int g_argc;
 extern char **g_argv;
@@ -39,6 +41,8 @@ static unsigned int video;
 static unsigned int keyboard;
 static unsigned int timer;
 static unsigned int audio;
+static unsigned int config;
+static unsigned int volume = VOLUME_FULL;
 static unsigned int wm;
 static unsigned int fullscreen;
 static unsigned int wanted;
@@ -474,8 +478,10 @@ static void sendaudio(void)
     for (i = 0; i < count / 2; i++)
     {
 
-        audiodata[i * 2] = audiobuffer[i];
-        audiodata[i * 2 + 1] = audiobuffer[i] >> 8;
+        int sample = audiobuffer[i] * (int)volume / VOLUME_FULL;
+
+        audiodata[i * 2] = sample;
+        audiodata[i * 2 + 1] = sample >> 8;
 
     }
 
@@ -520,6 +526,63 @@ static void ontimertick(struct message *message)
         }
 
     }
+
+}
+
+static void configline(char *line, unsigned int length)
+{
+
+    unsigned int volumeend;
+    unsigned int enabledstart;
+
+    if (length < 10 || !buffer_match(line, "sound pop ", 10))
+        return;
+
+    line += 10;
+    length -= 10;
+    volumeend = buffer_findbyte(line, length, ' ');
+    enabledstart = (volumeend < length) ? volumeend + 1 : length;
+    volume = (volumeend) ? cstring_read_value(line, volumeend, 10) : VOLUME_FULL;
+
+    if (volume > VOLUME_FULL)
+        volume = VOLUME_FULL;
+
+    if (length - enabledstart == 3 && buffer_match(line + enabledstart, "off", 3))
+        volume = 0;
+
+}
+
+static void configlines(char *data, unsigned int count)
+{
+
+    unsigned int length;
+    char *line;
+
+    for (line = data; line < data + count; line += length + 1)
+    {
+
+        length = buffer_findbyte(line, data + count - line, '\n');
+
+        if (length)
+            configline(line, length);
+
+    }
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    configlines(message->data, message->length);
+
+}
+
+static void loadconfig(void)
+{
+
+    char data[CONFIGSIZE];
+
+    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -format \"sound pop {volume} {enabled}\" %s", option_getstring("config")));
 
 }
 
@@ -803,6 +866,9 @@ void glue_exit(int status)
     if (timer)
         channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
+    if (config)
+        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
     if (fullscreen)
         leavefullscreen();
 
@@ -853,10 +919,17 @@ static void onmain(struct message *message)
 
     }
 
+    loadconfig();
+
     if (wm && createscreen())
         showwindow();
     else
         enterfullscreen();
+
+    config = channel_lookup(option_getstring("config-service"));
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
 
     channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
@@ -877,10 +950,13 @@ void init(void)
     option_add("bpp", "4");
     option_add("data", "root:data/pop/");
     option_add("audio-service", "mixer");
+    option_add("config", "initrd:data/config/pop.mq");
+    option_add("config-service", "config");
     option_add("keyboard-service", "keyboard:0");
     option_add("timer-service", "timer:0");
     option_add("video-service", "video:0");
     option_add("wm-service", "wm");
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);

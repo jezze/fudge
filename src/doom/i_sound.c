@@ -19,6 +19,8 @@
 #define CHUNKFRAMES                     1024
 #define AHEADMS                         200
 #define LATEMS                          300
+#define CONFIGSIZE                      256
+#define VOLUME_FULL                     100
 
 struct channel
 {
@@ -58,6 +60,8 @@ int record_remove_tempfiles;
 static struct channel channels[CHANNELS];
 static int steptable[STEPS];
 static unsigned int audio;
+static unsigned int config;
+static unsigned int volume = VOLUME_FULL;
 static unsigned int rate;
 static unsigned int started;
 static unsigned int sentframes;
@@ -137,8 +141,8 @@ static void mix(short *out, unsigned int frames)
 
         }
 
-        out[i * 2] = clamp(left);
-        out[i * 2 + 1] = clamp(right);
+        out[i * 2] = clamp(left * (int)volume / VOLUME_FULL);
+        out[i * 2 + 1] = clamp(right * (int)volume / VOLUME_FULL);
 
     }
 
@@ -183,6 +187,63 @@ void I_UpdateSound(void)
 
 }
 
+static void configline(char *line, unsigned int length)
+{
+
+    unsigned int volumeend;
+    unsigned int enabledstart;
+
+    if (length < 11 || !buffer_match(line, "sound doom ", 11))
+        return;
+
+    line += 11;
+    length -= 11;
+    volumeend = buffer_findbyte(line, length, ' ');
+    enabledstart = (volumeend < length) ? volumeend + 1 : length;
+    volume = (volumeend) ? cstring_read_value(line, volumeend, 10) : VOLUME_FULL;
+
+    if (volume > VOLUME_FULL)
+        volume = VOLUME_FULL;
+
+    if (length - enabledstart == 3 && buffer_match(line + enabledstart, "off", 3))
+        volume = 0;
+
+}
+
+static void configlines(char *data, unsigned int count)
+{
+
+    unsigned int length;
+    char *line;
+
+    for (line = data; line < data + count; line += length + 1)
+    {
+
+        length = buffer_findbyte(line, data + count - line, '\n');
+
+        if (length)
+            configline(line, length);
+
+    }
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    configlines(message->data, message->length);
+
+}
+
+static void loadconfig(void)
+{
+
+    char data[CONFIGSIZE];
+
+    configlines(data, system_feed(0, 0, data, CONFIGSIZE, "mq -query . -format \"sound doom {volume} {enabled}\" %s", option_getstring("config")));
+
+}
+
 static void shutdownsound(void)
 {
 
@@ -192,9 +253,13 @@ static void shutdownsound(void)
     if (musicready)
         music->shutdown(music);
 
+    if (config)
+        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
     song = NULL;
     musicready = 0;
     audio = 0;
+    config = 0;
 
 }
 
@@ -224,6 +289,14 @@ void I_InitSound(void)
         steptable[i] = (int)(pow(1.2, ((double)(i - 128) / (64.0 * rate / 11025))) * 65536.0);
 
     musicready = music->init(music, rate);
+
+    loadconfig();
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
+
+    config = channel_lookup(option_getstring("config-service"));
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
 
     atexit(shutdownsound);
     lprintf(LO_INFO, "I_InitSound: %u Hz%s\n", rate, (musicready) ? ", opl music" : "");

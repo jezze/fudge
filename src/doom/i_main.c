@@ -377,6 +377,8 @@ void init(void)
     option_add("renderwidth", "640");
     option_add("renderheight", "400");
     option_add("audio-service", "mixer");
+    option_add("config", "initrd:data/config/doom.mq");
+    option_add("config-service", "config");
     option_add("keyboard-service", "keyboard:0");
     option_add("mouse-service", "mouse:0");
     option_add("timer-service", "timer:0");
