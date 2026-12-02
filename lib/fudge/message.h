@@ -415,7 +415,6 @@ struct message_wmkeyrelease
 struct message_wmevent
 {
 
-    unsigned int type;
     unsigned int length;
 
 };

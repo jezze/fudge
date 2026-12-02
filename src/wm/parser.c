@@ -774,17 +774,6 @@ unsigned int parser_bindall(void)
 
 }
 
-unsigned int parser_substitute(char *out, unsigned int size, char *text, struct dataentry *record)
-{
-
-    unsigned int count = substitute(out, size - 1, text, record);
-
-    out[count] = '\0';
-
-    return count;
-
-}
-
 static unsigned int iseachof(struct widget *widget, unsigned int source, char *set)
 {
 

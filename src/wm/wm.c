@@ -1419,44 +1419,11 @@ static struct dataentry *getrecord(struct widget *item)
 
 }
 
-/* pairs are written as ' key "value"'; the old style takes them as &key=value, and a value named value as is */
-static unsigned int writeold(char *out, unsigned int count, char *pairs)
-{
-
-    unsigned int length = cstring_length(pairs);
-    unsigned int offset = 0;
-
-    while (offset < length)
-    {
-
-        unsigned int open = offset + buffer_findbyte(pairs + offset, length - offset, '"');
-        unsigned int close = (open < length) ? open + 1 + buffer_findbyte(pairs + open + 1, length - open - 1, '"') : length;
-        unsigned int keylength = (open > offset + 1) ? open - offset - 2 : 0;
-        unsigned int valuelength;
-
-        if (close >= length)
-            break;
-
-        valuelength = close - open - 1;
-
-        if (!(keylength == 5 && buffer_match(pairs + offset + 1, "value", 5)))
-            count += cstring_write_fmt(out, MESSAGE_TEXTSIZE, count, "&%w=", pairs + offset + 1, &keylength);
-
-        count += cstring_write_fmt(out, MESSAGE_TEXTSIZE, count, "%w", pairs + open + 1, &valuelength);
-        offset = close + 1;
-
-    }
-
-    return count;
-
-}
-
-/* an action with = is the old style; otherwise it names the event, and text the user typed follows the line after a newline */
+/* text the user typed follows the line after a newline */
 static void sendwmevent(unsigned int source, char *action, char *id, struct dataentry *record, char *pairs, char *text)
 {
 
     struct {struct message_wmevent wmevent; char data[MESSAGE_TEXTSIZE];} message;
-    unsigned int length = cstring_length(action);
     unsigned int count = 0;
 
     if (!source)
@@ -1475,28 +1442,16 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
 
     count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", action);
 
-    if (buffer_findbyte(action, length, '=') < length)
-    {
+    if (cstring_length(id))
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " id \"%s\"", id);
 
-        count = writeold(message.data, count, pairs);
+    count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", pairs);
 
-    }
+    if (record)
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " key \"%s\"", record_getkey(record));
 
-    else
-    {
-
-        if (cstring_length(id))
-            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " id \"%s\"", id);
-
-        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", pairs);
-
-        if (record)
-            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " key \"%s\"", record_getkey(record));
-
-        if (cstring_length(text))
-            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "\n");
-
-    }
+    if (cstring_length(text))
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "\n");
 
     count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", text);
 
@@ -1510,7 +1465,6 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
 
     }
 
-    message.wmevent.type = 1;
     message.wmevent.length = count + 1;
 
     channel_send(source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
@@ -1613,14 +1567,7 @@ static void selectrecord(struct widget *each, struct dataentry *record, unsigned
         struct widget *template = gettemplateitem(each);
 
         if (template && template->attributes.onselect)
-        {
-
-            char action[EVENTDATA_SIZE];
-
-            parser_substitute(action, EVENTDATA_SIZE, strpool_getstring(template->attributes.onselect), record);
-            sendwmevent(each->source, action, strpool_getstring(template->attributes.id), record, pairs, "");
-
-        }
+            sendwmevent(each->source, strpool_getstring(template->attributes.onselect), strpool_getstring(template->attributes.id), record, pairs, "");
 
     }
 
@@ -3610,14 +3557,7 @@ static void stepcycle(struct widget *cycle, unsigned int forward)
         return;
 
     if (cycle->attributes.onclick)
-    {
-
-        char action[EVENTDATA_SIZE];
-
-        parser_substitute(action, EVENTDATA_SIZE, strpool_getstring(cycle->attributes.onclick), record);
-        sendwmevent(cycle->source, action, strpool_getstring(cycle->attributes.id), record, "", "");
-
-    }
+        sendwmevent(cycle->source, strpool_getstring(cycle->attributes.onclick), strpool_getstring(cycle->attributes.id), record, "", "");
 
     cstring_write_fmt(textbuffer, TEXTBOX_SIZE, 0, "%s\\0", record_getfield(record, "label", 5));
 
