@@ -1149,25 +1149,43 @@ static unsigned int allocsector(struct ext2_node *node, unsigned int offset, uns
 
 }
 
+static unsigned int getfilesize(struct ext2_node *node)
+{
+
+    return (node->sizeHigh) ? 0xFFFFFFFF : node->sizeLow;
+
+}
+
 static unsigned int getrecord(struct ext2_entry *entry, struct record *record, unsigned int offset)
 {
+
+    unsigned int id = ext2_read32(&entry->node);
+    struct ext2_node node;
 
     switch (entry->type)
     {
 
     case 1:
-        record_init(record, ext2_read32(&entry->node), RECORD_TYPE_NORMAL, 0, offset + ext2_read16(&entry->size), entry->length, (char *)(entry + 1));
+        record_init(record, id, RECORD_TYPE_NORMAL, 0, offset + ext2_read16(&entry->size), entry->length, (char *)(entry + 1));
 
-        return 1;
+        break;
 
     case 2:
-        record_init(record, ext2_read32(&entry->node), RECORD_TYPE_DIRECTORY, 0, offset + ext2_read16(&entry->size), entry->length, (char *)(entry + 1));
+        record_init(record, id, RECORD_TYPE_DIRECTORY, 0, offset + ext2_read16(&entry->size), entry->length, (char *)(entry + 1));
 
-        return 1;
+        break;
+
+    default:
+        return 0;
 
     }
 
-    return 0;
+    /* the size is only in the node, and reading it may reuse the buffer the entry is in */
+    simpleread(&node, id);
+
+    record->size = ((node.type & 0xF000) == 0x8000) ? getfilesize(&node) : node.sizeLow;
+
+    return 1;
 
 }
 
@@ -1444,9 +1462,12 @@ static unsigned int readdirectory(struct ext2_node *node, unsigned int roffset, 
     {
 
         struct ext2_entry *entry = getentry(node, roffset);
+        unsigned int next;
 
         if (!entry)
             break;
+
+        next = roffset + ext2_read16(&entry->size);
 
         if (ext2_read32(&entry->node) && getrecord(entry, &records[i], roffset))
         {
@@ -1456,7 +1477,7 @@ static unsigned int readdirectory(struct ext2_node *node, unsigned int roffset, 
 
         }
 
-        roffset += ext2_read16(&entry->size);
+        roffset = next;
 
     }
 
@@ -1468,13 +1489,6 @@ static unsigned int writedirectory(struct ext2_node *node, unsigned int roffset,
 {
 
     return 0;
-
-}
-
-static unsigned int getfilesize(struct ext2_node *node)
-{
-
-    return (node->sizeHigh) ? 0xFFFFFFFF : node->sizeLow;
 
 }
 
