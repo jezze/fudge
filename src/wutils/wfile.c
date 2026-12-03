@@ -171,14 +171,14 @@ static char *getsuffix(char *name)
 
 }
 
-static unsigned int writeproperty(char *out, unsigned int size, unsigned int offset, char *id, char *label, char *box)
+static unsigned int writeproperty(char *out, unsigned int size, unsigned int offset, char *id, char *label, char *widget, char *attributes)
 {
 
     unsigned int count = 0;
 
     count += cstring_write_fmt(out, size, offset + count, "+ layout id \"file-%s-row\" in \"file-base\" flow \"horizontal-stretch\" spacing \"2\"\n", id);
     count += cstring_write_fmt(out, size, offset + count, "+ panel id \"file-%s-label\" in \"file-%s-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"file-%s-label\" valign \"middle\" label \"%s\"\n", id, id, id, label);
-    count += cstring_write_fmt(out, size, offset + count, "+ box id \"file-%s-box\" in \"file-%s-row\" %s padding \"3\" flow \"stretch\" span \"2\"\n+ text id \"file-%s\" in \"file-%s-box\"\n", id, id, box, id, id);
+    count += cstring_write_fmt(out, size, offset + count, "+ %s id \"file-%s-value\" in \"file-%s-row\" %spadding \"3\" flow \"stretch\" span \"2\"\n+ text id \"file-%s\" in \"file-%s-value\"\n", widget, id, id, attributes, id, id);
 
     return count;
 
@@ -255,10 +255,10 @@ static void openfile(unsigned int wm, struct record *record)
     /* in one message, as the wm sizes a window when the message that makes it is parsed */
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ window id \"file-window\" onclose \"closefile\"\n");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ panel id \"file-base\" in \"file-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "name", "Name", "mode \"edit\" onchange \"newname\" onenter \"rename\"");
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "path", "Path", "mode \"disabled\"");
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "size", "Size", "mode \"disabled\"");
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "id", "Id", "mode \"disabled\"");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "name", "Name", "box", "mode \"edit\" onchange \"newname\" onenter \"rename\" ");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "path", "Path", "panel", "");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "size", "Size", "panel", "");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "id", "Id", "panel", "");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ layout id \"file-space\" in \"file-base\" span \"1\"\n");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ layout id \"file-bottom\" in \"file-base\" flow \"horizontal\" spacing \"2\"\n");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ button id \"file-rename\" in \"file-bottom\" mode \"disabled\" label \"Rename\" onclick \"rename\"\n+ button in \"file-bottom\" label \"Delete\" onclick \"deletefile\"\n");
