@@ -236,8 +236,10 @@ unsigned int kernel_unlinknode(struct resource *resource, unsigned int source)
 
 }
 
-void kernel_schedule(struct core *core)
+void kernel_schedule(struct core *core, unsigned int counter)
 {
+
+    core_count(core, counter);
 
     if (core->itask)
     {

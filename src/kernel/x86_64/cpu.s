@@ -71,6 +71,13 @@ cpu_halt:
     hlt
     jmp cpu_halt
 
+.global cpu_getcounter
+cpu_getcounter:
+    rdtsc
+    shlq $32, %rdx
+    orq %rdx, %rax
+    ret
+
 .global cpu_leave
 cpu_leave:
     pushq 32(%rsi)

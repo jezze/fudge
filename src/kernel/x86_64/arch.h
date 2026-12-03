@@ -39,6 +39,7 @@
 #define ARCH_UCODE                      0x03
 #define ARCH_UDATA                      0x04
 #define ARCH_TSS                        0x05
+#define ARCH_COUNTERSHIFT               10
 
 
 struct arch_framebuffer
@@ -53,6 +54,7 @@ struct arch_framebuffer
 };
 
 void arch_addram(unsigned long address, unsigned long size);
+unsigned int arch_getcounter(void);
 void arch_kmap(unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
 unsigned short arch_resume(struct cpu_general *general, struct cpu_interrupt *interrupt);
 void arch_leave(void);

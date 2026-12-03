@@ -20,6 +20,13 @@ struct block_interface
     struct block_session sessions[8];
     unsigned int blocksize;
     unsigned int blockcount;
+    unsigned int busy;
+    unsigned int idle;
+    unsigned int since;
+    unsigned int reads;
+    unsigned int writes;
+    unsigned int readbytes;
+    unsigned int writebytes;
     unsigned int (*startsession)(struct block_session *session);
 
 };

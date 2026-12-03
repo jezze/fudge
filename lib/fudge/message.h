@@ -372,6 +372,12 @@ struct message_blockinfo
 
     unsigned int blocksize;
     unsigned int blockcount;
+    unsigned int busy;
+    unsigned int idle;
+    unsigned int reads;
+    unsigned int writes;
+    unsigned int readbytes;
+    unsigned int writebytes;
 
 };
 

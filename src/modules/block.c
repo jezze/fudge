@@ -1,8 +1,34 @@
 #include <fudge.h>
 #include <kernel.h>
+#include <cpu.h>
+#include <arch.h>
 #include "block.h"
 
 static struct unit unit;
+
+static unsigned int elapsed(unsigned int now, unsigned int since)
+{
+
+    unsigned int value = now - since;
+
+    /* a transfer can end on another core than the one it started on */
+    return (value < 0x80000000) ? value : 0;
+
+}
+
+static void account(struct block_interface *interface, unsigned int busy)
+{
+
+    unsigned int now = arch_getcounter();
+
+    if (busy)
+        interface->busy += elapsed(now, interface->since);
+    else
+        interface->idle += elapsed(now, interface->since);
+
+    interface->since = now;
+
+}
 
 static unsigned int oninfo(struct block_interface *interface, unsigned int source)
 {
@@ -11,9 +37,17 @@ static unsigned int oninfo(struct block_interface *interface, unsigned int sourc
     {
 
         struct message_blockinfo blockinfo;
+        unsigned int busy = interface->sessions[0].source != 0;
+        unsigned int current = elapsed(arch_getcounter(), interface->since);
 
         blockinfo.blocksize = interface->blocksize;
         blockinfo.blockcount = interface->blockcount;
+        blockinfo.busy = interface->busy + ((busy) ? current : 0);
+        blockinfo.idle = interface->idle + ((busy) ? 0 : current);
+        blockinfo.reads = interface->reads;
+        blockinfo.writes = interface->writes;
+        blockinfo.readbytes = interface->readbytes;
+        blockinfo.writebytes = interface->writebytes;
 
         return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
 
@@ -49,6 +83,8 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
             session->sector = request->sector;
             session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
             session->offset = 0;
+
+            account(interface, 0);
 
             status = interface->startsession(session);
 
@@ -92,6 +128,8 @@ static unsigned int onblockwriterequest(struct block_interface *interface, unsig
             session->sector = request->sector;
             session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
             session->offset = 0;
+
+            account(interface, 0);
 
             status = interface->startsession(session);
 
@@ -154,15 +192,23 @@ void block_session_done(struct block_interface *interface, struct block_session 
 
     response.count = session->count;
 
+    account(interface, 1);
+
     switch (session->type)
     {
 
     case BLOCK_TYPE_READ:
+        interface->reads++;
+        interface->readbytes += session->count;
+
         kernel_place(interface->resource.inode, session->source, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response);
 
         break;
 
     case BLOCK_TYPE_WRITE:
+        interface->writes++;
+        interface->writebytes += session->count;
+
         kernel_place(interface->resource.inode, session->source, MESSAGE_TYPE_BLOCKWRITERESPONSE, sizeof (struct message_blockresponse), &response);
 
         break;
@@ -194,6 +240,13 @@ void block_initinterface(struct block_interface *interface, unsigned int blocksi
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;
+    interface->busy = 0;
+    interface->idle = 0;
+    interface->since = arch_getcounter();
+    interface->reads = 0;
+    interface->writes = 0;
+    interface->readbytes = 0;
+    interface->writebytes = 0;
     interface->startsession = startsession;
 
 }

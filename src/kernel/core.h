@@ -7,8 +7,12 @@ struct core
     unsigned int state;
     struct list tasks;
     unsigned int itask;
+    unsigned int busy;
+    unsigned int idle;
+    unsigned int since;
 
 };
 
+void core_count(struct core *core, unsigned int counter);
 void core_register(struct core *core);
 void core_init(struct core *core);

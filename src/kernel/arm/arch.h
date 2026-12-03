@@ -24,6 +24,7 @@
 #define ARCH_MEM_SIZE                   (MEMSRV_PAGES * MEMSRV_PAGESIZE)
 #define ARCH_UART1_BASE                 0x17000000
 
+unsigned int arch_getcounter(void);
 void arch_kmap(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags);
 void arch_setirq(void (*routine)(void));
 void arch_resume(struct cpu_general *general, struct cpu_interrupt *interrupt);

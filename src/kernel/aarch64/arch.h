@@ -25,6 +25,7 @@
 #define ARCH_INTERRUPTS                 2
 #define ARCH_FPUSTATESIZE               528
 
+unsigned int arch_getcounter(void);
 void arch_kmap(unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
 void arch_setinterrupt(unsigned int index, void (*routine)(void));
 void arch_resume(struct cpu_general *general, struct cpu_interrupt *interrupt);

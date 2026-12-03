@@ -265,7 +265,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
     }
 
-    kernel_schedule(core);
+    kernel_schedule(core, arch_getcounter());
 
     if (core->itask)
     {
@@ -370,6 +370,13 @@ void arch_addram(unsigned long address, unsigned long size)
         nram++;
 
     }
+
+}
+
+unsigned int arch_getcounter(void)
+{
+
+    return cpu_getcounter() >> ARCH_COUNTERSHIFT;
 
 }
 

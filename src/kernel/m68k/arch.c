@@ -229,7 +229,7 @@ static unsigned int schedule(struct cpu_frame *frame)
 
     }
 
-    kernel_schedule(core);
+    kernel_schedule(core, arch_getcounter());
 
     if (previous && previous != core->itask)
         cpu_savefpu(getfpustate(previous));
@@ -324,6 +324,13 @@ static unsigned int pagefault(unsigned long vaddress)
         return found;
 
     }
+
+    return 0;
+
+}
+
+unsigned int arch_getcounter(void)
+{
 
     return 0;
 

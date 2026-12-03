@@ -4,7 +4,10 @@
 #define DATASIZE                        256
 #define CORESSIZE                       0x4000
 #define REFRESHMS                       1000
+#define CPUS                            256
 #define DISKS                           8
+#define SCALELIMIT                      0x01000000
+#define GLITCHLIMIT                     0x80000000
 #define MIB                             0x100000
 #define SERVICENAMESIZE                 64
 #define AREAS                           3
@@ -21,9 +24,19 @@ struct usage
 
 };
 
+struct sample
+{
+
+    unsigned int busy;
+    unsigned int idle;
+
+};
+
 static char *arealabels[AREAS] = {"CPU", "Memory", "Disk"};
 static char *areaids[AREAS] = {"cpu", "memory", "disk"};
 static char cores[CORESSIZE];
+static struct sample cpusamples[CPUS];
+static struct sample disksamples[DISKS];
 static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
@@ -49,6 +62,52 @@ static unsigned int getvalue(char *data, unsigned int count, char *key)
     }
 
     return 0;
+
+}
+
+static unsigned int readkey(char *line, unsigned int length, char *key)
+{
+
+    unsigned int keylength = cstring_length(key);
+
+    return cstring_read_value(line + keylength, length - keylength, 10);
+
+}
+
+static unsigned int iskey(char *line, unsigned int length, char *key)
+{
+
+    unsigned int keylength = cstring_length(key);
+
+    return length > keylength && buffer_match(line, key, keylength);
+
+}
+
+static unsigned int measure(struct sample *sample, unsigned int busy, unsigned int idle)
+{
+
+    unsigned int busydelta = busy - sample->busy;
+    unsigned int idledelta = idle - sample->idle;
+    unsigned int total;
+
+    sample->busy = busy;
+    sample->idle = idle;
+
+    /* a counter that went backwards was read halfway through an update */
+    if (busydelta >= GLITCHLIMIT || idledelta >= GLITCHLIMIT)
+        return 0;
+
+    total = busydelta + idledelta;
+
+    while (total >= SCALELIMIT)
+    {
+
+        busydelta >>= 1;
+        total >>= 1;
+
+    }
+
+    return (total) ? busydelta * 100 / total : 0;
 
 }
 
@@ -101,11 +160,11 @@ static void addsize(char *id, unsigned int kib)
 static void refreshcpu(void)
 {
 
-    char *key = "      id: ";
-    unsigned int length = cstring_length(key);
     unsigned int count = fs_read_path(option_getstring("cores"), cores, CORESSIZE);
     unsigned int offset = 0;
     unsigned int ncpus = 0;
+    unsigned int core = 0;
+    unsigned int busy = 0;
 
     reserve();
 
@@ -117,12 +176,17 @@ static void refreshcpu(void)
         char *line = cores + offset;
         unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
 
-        if (linelength > length && buffer_match(line, key, length))
+        if (iskey(line, linelength, "      id: "))
+            core = readkey(line, linelength, "      id: ");
+
+        if (iskey(line, linelength, "      busy: "))
+            busy = readkey(line, linelength, "      busy: ");
+
+        /* idle is the last value of a core */
+        if (iskey(line, linelength, "      idle: ") && core < CPUS)
         {
 
-            unsigned int core = cstring_read_value(line + length, linelength - length, 10);
-            /* no per-core load is measured yet */
-            unsigned int usage = 0;
+            unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: "));
 
             reserve();
 
@@ -193,9 +257,9 @@ static void refreshdisk(void)
         {
 
             unsigned int size = info.blockcount / (MIB / info.blocksize);
-            /* neither filesystem usage nor device load is known yet */
+            unsigned int usage = measure(&disksamples[i], info.busy, info.idle);
+            /* filesystem usage is not known yet */
             unsigned int used = 0;
-            unsigned int usage = 0;
 
             reserve();
 

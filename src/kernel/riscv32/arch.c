@@ -237,7 +237,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
     }
 
-    kernel_schedule(core);
+    kernel_schedule(core, arch_getcounter());
 
     if (core->itask)
     {
@@ -332,6 +332,13 @@ static void debugaddress(char *name, unsigned long cause, unsigned long value, u
     unsigned int pclow = pc;
 
     debug_fmt(DEBUG_CRITICAL, __FILE__, __LINE__, "%s %u 0x%H8u at 0x%H8u", name, &causelow, &low, &pclow);
+
+}
+
+unsigned int arch_getcounter(void)
+{
+
+    return 0;
 
 }
 

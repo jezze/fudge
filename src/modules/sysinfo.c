@@ -1,5 +1,7 @@
 #include <fudge.h>
 #include <kernel.h>
+#include <cpu.h>
+#include <arch.h>
 #include <modules/bus.h>
 #include <modules/driver.h>
 
@@ -19,9 +21,20 @@ static unsigned int outputcount;
 static unsigned int outputid;
 static unsigned int outputsource;
 
+static unsigned int elapsed(unsigned int now, unsigned int since)
+{
+
+    unsigned int value = now - since;
+
+    /* the counter read here can lag the one another core stored */
+    return (value < 0x80000000) ? value : 0;
+
+}
+
 static unsigned int writecores(void)
 {
 
+    unsigned int now = arch_getcounter();
     unsigned int c = 0;
     unsigned int i;
     char *states[3] = {
@@ -37,6 +50,10 @@ static unsigned int writecores(void)
     {
 
         struct core *core = pool_getcore(i);
+        unsigned int itask = core->itask;
+        unsigned int current = elapsed(now, core->since);
+        unsigned int busy = core->busy + ((itask) ? current : 0);
+        unsigned int idle = core->idle + ((itask) ? 0 : current);
 
         if (core->state != CORE_STATE_ACTIVE)
             continue;
@@ -45,7 +62,9 @@ static unsigned int writecores(void)
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      id: %u\n", &i);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      state: %s\n", states[core->state]);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      tasks: %u\n", &core->tasks.count);
-        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      running: %u\n", &core->itask);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      running: %u\n", &itask);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      busy: %u\n", &busy);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      idle: %u\n", &idle);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    }\n");
 
     }
