@@ -10,7 +10,7 @@
 
 static char path[256];
 static unsigned int wm;
-static char *labels[NUM_WRAPS] = {"None", "Word", "Character"};
+static unsigned int config;
 static char *wraps[NUM_WRAPS] = {"none", "word", "char"};
 static unsigned int wrap = 0;
 static unsigned int chunks;
@@ -63,13 +63,14 @@ static void setwrap(void)
 {
 
     char buffer[MESSAGE_SIZE];
-    unsigned int offset = cstring_write_fmt(buffer, MESSAGE_SIZE, 0, "= wrap label \"%s\"\n", labels[wrap]);
+    unsigned int offset = 0;
     unsigned int i;
 
     for (i = 0; i < chunks; i++)
         offset += cstring_write_fmt(buffer, MESSAGE_SIZE, offset, "= chunk%u wrap \"%s\"\n", &i, wraps[wrap]);
 
-    channel_send(wm, MESSAGE_TYPE_DATA, offset, buffer);
+    if (offset)
+        channel_send(wm, MESSAGE_TYPE_DATA, offset, buffer);
 
 }
 
@@ -303,8 +304,68 @@ static void choose(char *mode)
 
 }
 
+static void configlines(char *data, unsigned int count)
+{
+
+    unsigned int length;
+    char *line;
+
+    for (line = data; line < data + count; line += length + 1)
+    {
+
+        length = buffer_findbyte(line, data + count - line, '\n');
+
+        if (line_iskind(line, length, "wedit"))
+        {
+
+            struct line_value value = line_getvalue(line, length, "wrap");
+            unsigned int i;
+
+            for (i = 0; i < NUM_WRAPS; i++)
+            {
+
+                if (value.length == cstring_length(wraps[i]) && buffer_match(value.start, wraps[i], value.length))
+                    wrap = i;
+
+            }
+
+        }
+
+    }
+
+}
+
+static void loadconfig(void)
+{
+
+    struct message *message;
+
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wedit");
+
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    unsigned int old = wrap;
+
+    configlines(message->data, message->length);
+
+    if (wm && wrap != old)
+        setwrap();
+
+}
+
 static void onmain(struct message *message)
 {
+
+    config = channel_lookup(option_getstring("config-service"));
+
+    if (config)
+        loadconfig();
 
     wm = channel_lookup(option_getstring("wm-service"));
 
@@ -315,7 +376,15 @@ static void onmain(struct message *message)
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         showfile();
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+
         channel_hold();
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
     }
@@ -358,24 +427,6 @@ static void onwmevent(struct message *message)
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
 
-        if (line_iskind(data, length, "wrap"))
-        {
-
-            struct line_value label = line_getvalue(data, length, "value");
-            unsigned int i;
-
-            for (i = 0; i < NUM_WRAPS; i++)
-            {
-
-                if (label.length == cstring_length(labels[i]) && buffer_match(label.start, labels[i], label.length))
-                    wrap = i;
-
-            }
-
-            setwrap();
-
-        }
-
         if (line_iskind(data, length, "open"))
             choose("select");
 
@@ -393,6 +444,8 @@ void init(void)
 {
 
     option_add("wm-service", "wm");
+    option_add("config-service", "config");
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

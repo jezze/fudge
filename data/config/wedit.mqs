@@ -1,0 +1,23 @@
+{
+  sections: [
+    {
+      label: "Text Editor"
+      fields: [
+        {
+          path: wrap
+          label: "Word wrap"
+          type: choice
+          default: none
+          options: [
+            { value: none label: None }
+            { value: word label: Word }
+            { value: char label: Character }
+          ]
+        }
+      ]
+    }
+  ]
+  apply: [
+    { kind: wedit }
+  ]
+}

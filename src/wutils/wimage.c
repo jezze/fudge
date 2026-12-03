@@ -6,7 +6,8 @@
 
 static char path[256];
 static unsigned int wm;
-static char *labels[NUM_MODES] = {"Normal", "Stretched"};
+static unsigned int config;
+static char *modes[NUM_MODES] = {"normal", "stretch"};
 static char *flows[NUM_MODES] = {"vertical", "stretch"};
 static unsigned int mode;
 static unsigned int memtarget;
@@ -39,7 +40,7 @@ static void showimage(void)
     if (!wm || !path[0])
         return;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Image Viewer (%s)\"\n= frame flow \"%s\"\n", path + fs_dirlength(path), flows[mode]);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Image Viewer (%s)\"\n", path + fs_dirlength(path));
 
     if (memid)
     {
@@ -74,8 +75,68 @@ static void choose(void)
 
 }
 
+static void configlines(char *data, unsigned int count)
+{
+
+    unsigned int length;
+    char *line;
+
+    for (line = data; line < data + count; line += length + 1)
+    {
+
+        length = buffer_findbyte(line, data + count - line, '\n');
+
+        if (line_iskind(line, length, "wimage"))
+        {
+
+            struct line_value value = line_getvalue(line, length, "mode");
+            unsigned int i;
+
+            for (i = 0; i < NUM_MODES; i++)
+            {
+
+                if (value.length == cstring_length(modes[i]) && buffer_match(value.start, modes[i], value.length))
+                    mode = i;
+
+            }
+
+        }
+
+    }
+
+}
+
+static void loadconfig(void)
+{
+
+    struct message *message;
+
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wimage");
+
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    unsigned int old = mode;
+
+    configlines(message->data, message->length);
+
+    if (wm && mode != old)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame flow \"%s\"\n", flows[mode]);
+
+}
+
 static void onmain(struct message *message)
 {
+
+    config = channel_lookup(option_getstring("config-service"));
+
+    if (config)
+        loadconfig();
 
     wm = channel_lookup(option_getstring("wm-service"));
 
@@ -86,8 +147,17 @@ static void onmain(struct message *message)
 
         createmem();
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame flow \"%s\"\n", flows[mode]);
         showimage();
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+
         channel_hold();
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
         if (memid)
@@ -119,24 +189,6 @@ static void onwmevent(struct message *message)
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
 
-        if (line_iskind(data, length, "mode"))
-        {
-
-            struct line_value label = line_getvalue(data, length, "value");
-            unsigned int i;
-
-            for (i = 0; i < NUM_MODES; i++)
-            {
-
-                if (label.length == cstring_length(labels[i]) && buffer_match(label.start, labels[i], label.length))
-                    mode = i;
-
-            }
-
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= mode label \"%s\"\n= frame flow \"%s\"\n", labels[mode], flows[mode]);
-
-        }
-
         if (line_iskind(data, length, "open"))
             choose();
 
@@ -148,6 +200,8 @@ void init(void)
 {
 
     option_add("wm-service", "wm");
+    option_add("config-service", "config");
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
