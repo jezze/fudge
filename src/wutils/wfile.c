@@ -18,6 +18,7 @@ static unsigned int opener;
 static unsigned int saver;
 static char filename[256];
 static char filepath[256];
+static char newname[RECORD_NAMESIZE];
 static unsigned int fileopen;
 
 static void updatepath(unsigned int wm)
@@ -170,16 +171,66 @@ static char *getsuffix(char *name)
 
 }
 
-static unsigned int writeproperty(char *out, unsigned int size, unsigned int offset, char *id, char *label, char *value)
+static unsigned int writeproperty(char *out, unsigned int size, unsigned int offset, char *id, char *label, char *box)
 {
 
     unsigned int count = 0;
 
     count += cstring_write_fmt(out, size, offset + count, "+ layout id \"file-%s-row\" in \"file-base\" flow \"horizontal-stretch\" spacing \"2\"\n", id);
     count += cstring_write_fmt(out, size, offset + count, "+ panel id \"file-%s-label\" in \"file-%s-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"file-%s-label\" valign \"middle\" label \"%s\"\n", id, id, id, label);
-    count += cstring_write_fmt(out, size, offset + count, "+ box id \"file-%s-box\" in \"file-%s-row\" mode \"disabled\" padding \"3\" flow \"stretch\" span \"2\"\n+ text in \"file-%s-box\" label \"%s\"\n", id, id, id, value);
+    count += cstring_write_fmt(out, size, offset + count, "+ box id \"file-%s-box\" in \"file-%s-row\" %s padding \"3\" flow \"stretch\" span \"2\"\n+ text id \"file-%s\" in \"file-%s-box\"\n", id, id, box, id, id);
 
     return count;
+
+}
+
+static unsigned int canrename(void)
+{
+
+    unsigned int length = cstring_length(newname);
+    unsigned int dirlength = fs_dirlength(filepath);
+    char newpath[256];
+    unsigned int target;
+
+    if (!length || buffer_findbyte(newname, length, '/') < length || buffer_findbyte(newname, length, ':') < length || buffer_findbyte(newname, length, '"') < length)
+        return 0;
+
+    if (cstring_match(newname, filepath + fs_dirlength(filepath)))
+        return 0;
+
+    cstring_write_fmt(newpath, 256, 0, "%w%s\\0", filepath, &dirlength, newname);
+
+    target = fs_auth(newpath);
+
+    return target && !fs_walk(target, 0, newpath);
+
+}
+
+static void setrename(unsigned int wm)
+{
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= file-rename mode \"%s\"\n", (canrename()) ? "normal" : "disabled");
+
+}
+
+static void updatefile(unsigned int wm, struct record *record)
+{
+
+    char *name = filepath + fs_dirlength(filepath);
+    char *suffix = getsuffix(filepath);
+    char labels[1024];
+    unsigned int nlabels = (suffix) ? system_feed(0, 0, labels, 1024, "mq -query \".filetypes[suffix=%s].label\" %s", suffix, option_getstring("config")) : 0;
+    char label[64];
+    unsigned int i;
+
+    cstring_write_fmt(newname, RECORD_NAMESIZE, 0, "%s\\0", name);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= file-window label \"%s\"\n= file-name label \"%s\"\n= file-path label \"%s\"\n", name, name, filepath);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= file-size label \"%u bytes\"\n= file-id label \"%u\"\n@- actions\n", &record->size, &record->id);
+
+    for (i = 0; getline(labels, nlabels, i, label, 64); i++)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ actions %u label \"%s\"\n", &i, label);
+
+    setrename(wm);
 
 }
 
@@ -196,38 +247,63 @@ static void closefile(unsigned int wm)
 static void openfile(unsigned int wm, struct record *record)
 {
 
-    char *name = filepath + fs_dirlength(filepath);
-    char *suffix = getsuffix(filepath);
-    char labels[1024];
-    unsigned int nlabels = (suffix) ? system_feed(0, 0, labels, 1024, "mq -query \".filetypes[suffix=%s].label\" %s", suffix, option_getstring("config")) : 0;
     char dialog[MESSAGE_SIZE];
-    char size[32];
-    char id[16];
-    char label[64];
     unsigned int count = 0;
-    unsigned int i;
 
     closefile(wm);
-    cstring_write_fmt(size, 32, 0, "%u bytes\\0", &record->size);
-    cstring_write_fmt(id, 16, 0, "%u\\0", &record->id);
 
     /* in one message, as the wm sizes a window when the message that makes it is parsed */
-    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ window id \"file-window\" label \"%s\" onclose \"closefile\"\n", name);
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ window id \"file-window\" onclose \"closefile\"\n");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ panel id \"file-base\" in \"file-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "name", "Name", name);
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "path", "Path", filepath);
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "type", "Type", "File");
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "size", "Size", size);
-    count += writeproperty(dialog, MESSAGE_SIZE, count, "id", "Id", id);
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "name", "Name", "mode \"edit\" onchange \"newname\" onenter \"rename\"");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "path", "Path", "mode \"disabled\"");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "size", "Size", "mode \"disabled\"");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "id", "Id", "mode \"disabled\"");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ layout id \"file-space\" in \"file-base\" span \"1\"\n");
-    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ each id \"actions\" in \"file-base\" data \"actions\" flow \"horizontal\" spacing \"2\"\n+ button in \"actions\" label \"{label}\" onclick \"action\"\n");
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ layout id \"file-bottom\" in \"file-base\" flow \"horizontal\" spacing \"2\"\n");
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ button id \"file-rename\" in \"file-bottom\" mode \"disabled\" label \"Rename\" onclick \"rename\"\n+ button in \"file-bottom\" label \"Delete\" onclick \"deletefile\"\n");
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ each id \"actions\" in \"file-bottom\" data \"actions\" flow \"horizontal\" spacing \"2\"\n+ button in \"actions\" label \"{label}\" onclick \"action\"\n");
 
     channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
-
-    for (i = 0; getline(labels, nlabels, i, label, 64); i++)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ actions %u label \"%s\"\n", &i, label);
+    updatefile(wm, record);
 
     fileopen = 1;
+
+}
+
+static void renamefile(unsigned int wm)
+{
+
+    unsigned int length = fs_dirlength(filepath);
+    char newpath[256];
+    unsigned int target;
+    unsigned int id;
+    struct record record;
+
+    if (!canrename())
+        return;
+
+    cstring_write_fmt(newpath, 256, 0, "%w%s\\0", filepath, &length, newname);
+    system_run(0, "mv \"%s\" \"%s\"", filepath, newpath);
+
+    target = fs_auth(newpath);
+    id = (target) ? fs_walk(target, 0, newpath) : 0;
+
+    if (id && fs_stat(target, id, &record))
+    {
+
+        cstring_write_fmt(filepath, 256, 0, "%s\\0", newpath);
+        updatefile(wm, &record);
+
+    }
+
+}
+
+static void deletefile(unsigned int wm)
+{
+
+    system_run(0, "rm \"%s\"", filepath);
+    closefile(wm);
 
 }
 
@@ -628,6 +704,34 @@ static void onwmevent(struct message *message)
         {
 
             closefile(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "newname"))
+        {
+
+            if (cstring_length(text) < RECORD_NAMESIZE)
+                cstring_write_fmt(newname, RECORD_NAMESIZE, 0, "%s\\0", text);
+            else
+                newname[0] = '\0';
+
+            setrename(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "rename"))
+        {
+
+            renamefile(message->source);
+            updatecontent(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "deletefile"))
+        {
+
+            deletefile(message->source);
+            updatecontent(message->source);
 
         }
 
