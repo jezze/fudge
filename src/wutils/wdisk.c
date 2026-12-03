@@ -79,6 +79,7 @@ static struct type types[TYPES] = {
 };
 static unsigned int disks[DISKS];
 static unsigned int ndisks;
+static unsigned int disk;
 static unsigned int block;
 static struct message_blockinfo blockinfo;
 /* the page block data goes in and out through */
@@ -489,6 +490,8 @@ static unsigned int loadgpt(void)
 static void load(void)
 {
 
+    buffer_clear(&mbr, sizeof (struct mbr));
+
     table = TABLE_NONE;
     dirty = 0;
 
@@ -520,7 +523,7 @@ static void newmbr(void)
 
 }
 
-static unsigned int newgpt(void)
+static void newgpt(void)
 {
 
     unsigned int tableblocks = GPT_TABLESIZE / blockinfo.blocksize;
@@ -531,7 +534,7 @@ static unsigned int newgpt(void)
     struct guid guid = makeguid();
 
     if (blockinfo.blockcount < 2 * tableblocks + 2 * getblockspermib())
-        return 0;
+        return;
 
     newmbr();
 
@@ -561,8 +564,6 @@ static unsigned int newgpt(void)
 
     table = TABLE_GPT;
     dirty = 1;
-
-    return 1;
 
 }
 
@@ -746,13 +747,6 @@ static struct name getname(unsigned int index)
 
 }
 
-static void setstatus(unsigned int wm, char *status)
-{
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"%s\"\n", status);
-
-}
-
 static void setaddstatus(unsigned int wm, char *status)
 {
 
@@ -779,6 +773,7 @@ static void refresh(unsigned int wm)
 {
 
     char *tables[TABLES] = {"None", "MBR", "GPT"};
+    char *tablename = (!table && mbr_validate(&mbr) && mbr.partition[0].systemid == 0xEE) ? "Damaged GPT" : tables[table];
     unsigned int mib = blockinfo.blockcount / getblockspermib();
     struct span largest = findspace(0);
     unsigned int available = largest.count / getblockspermib();
@@ -814,7 +809,7 @@ static void refresh(unsigned int wm)
     }
 
     if (block)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"%u MiB (%u blocks of %u bytes)\"\n= table label \"%s\"\n", &mib, &blockinfo.blockcount, &blockinfo.blocksize, tables[table]);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"%u MiB (%u blocks of %u bytes)\"\n= table label \"%s\"\n", &mib, &blockinfo.blockcount, &blockinfo.blocksize, tablename);
     else
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"\"\n= table label \"\"\n");
 
@@ -835,6 +830,7 @@ static void opendisk(unsigned int wm, unsigned int index)
     cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s:%u\\0", option_getstring("block-service"), &disks[index]);
 
     block = channel_lookup(name);
+    disk = index;
     table = TABLE_NONE;
     dirty = 0;
 
@@ -843,21 +839,12 @@ static void opendisk(unsigned int wm, unsigned int index)
 
         load();
 
-        if (table)
-            setstatus(wm, "");
-        else if (mbr_validate(&mbr) && mbr.partition[0].systemid == 0xEE)
-            setstatus(wm, "GPT is damaged or unsupported");
-        else
-            setstatus(wm, "No partition table, create one with New MBR or New GPT");
-
     }
 
     else
     {
 
         block = 0;
-
-        setstatus(wm, "Disk not available");
 
     }
 
@@ -1030,7 +1017,6 @@ static void add(unsigned int wm)
     dirty = 1;
 
     closenew(wm);
-    setstatus(wm, "Added, press Write to save");
     refresh(wm);
 
 }
@@ -1050,7 +1036,6 @@ static void removeselected(unsigned int wm)
 
     dirty = 1;
 
-    setstatus(wm, "Removed, press Write to save");
     refresh(wm);
 
 }
@@ -1058,10 +1043,10 @@ static void removeselected(unsigned int wm)
 static void writetable(unsigned int wm)
 {
 
-    unsigned int written = (table == TABLE_GPT) ? writegpt() && writembr() : writembr();
+    if (table != TABLE_GPT || writegpt())
+        writembr();
 
     load();
-    setstatus(wm, (written) ? "Written" : "Write failed");
     refresh(wm);
 
 }
@@ -1083,19 +1068,9 @@ static void onmain(struct message *message)
         senddisks(wm);
 
         if (ndisks)
-        {
-
             opendisk(wm, 0);
-
-        }
-
         else
-        {
-
-            setstatus(wm, "No disks found");
             refresh(wm);
-
-        }
 
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
@@ -1123,7 +1098,8 @@ static void onwmevent(struct message *message)
         if (line_iskind(data, length, "disk"))
         {
 
-            if (index < ndisks)
+            /* a cycle of one disk steps onto the same one, which must not drop unsaved changes */
+            if (index < ndisks && index != disk)
                 opendisk(message->source, index);
 
         }
@@ -1208,7 +1184,6 @@ static void onwmevent(struct message *message)
             {
 
                 newmbr();
-                setstatus(message->source, "New MBR, press Write to save");
                 refresh(message->source);
 
             }
@@ -1221,11 +1196,7 @@ static void onwmevent(struct message *message)
             if (block)
             {
 
-                if (newgpt())
-                    setstatus(message->source, "New GPT, press Write to save");
-                else
-                    setstatus(message->source, "Disk too small for GPT");
-
+                newgpt();
                 refresh(message->source);
 
             }
@@ -1247,7 +1218,6 @@ static void onwmevent(struct message *message)
             {
 
                 load();
-                setstatus(message->source, "Reverted");
                 refresh(message->source);
 
             }

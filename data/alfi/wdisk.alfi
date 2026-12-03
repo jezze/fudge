@@ -34,4 +34,3 @@
 + button id "newgpt" in "bottom" mode "disabled" label "New GPT" onclick "newgpt"
 + button id "write" in "bottom" mode "disabled" label "Write" onclick "write"
 + button id "revert" in "bottom" mode "disabled" label "Revert" onclick "revert"
-+ text id "status" in "bottom" valign "middle"
