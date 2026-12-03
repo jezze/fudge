@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "timer.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int getticks(struct timer_interface *interface, unsigned int ms)
 {
@@ -293,21 +293,21 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_TIMERINTERFACE, "timer");
+    unit_init(&unit, RESOURCE_TIMERINTERFACE, "timer");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

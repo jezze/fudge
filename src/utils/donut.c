@@ -123,7 +123,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
 

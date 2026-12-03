@@ -262,7 +262,7 @@ static void selectvideos(void)
         struct videoconfig *config;
         unsigned int channel;
 
-        cstring_write_fmt(device, DEVICENAME, 0, "video:%u\\0", &i);
+        cstring_write_fmt(device, DEVICENAME, 0, "video/%u\\0", &i);
 
         config = findvideoconfig(device);
         channel = channel_lookup(device);
@@ -275,7 +275,7 @@ static void selectvideos(void)
     }
 
     if (!state.nvideos)
-        addvideo("video:0", &preferred);
+        addvideo("video/0", &preferred);
 
 }
 
@@ -752,7 +752,7 @@ static void adddefaultinputs(unsigned int type, char *kind)
         char name[DEVICENAME];
         char line[DEVICENAME * 2];
 
-        cstring_write_fmt(name, DEVICENAME, 0, "%s:%u\\0", kind, &i);
+        cstring_write_fmt(name, DEVICENAME, 0, "%s/%u\\0", kind, &i);
 
         if (!channel_lookup(name))
             break;
@@ -857,7 +857,7 @@ static void readvideo(char *line, unsigned int length)
     if (device.length && device.length < DEVICENAME)
         cstring_write_fmt(config->device, DEVICENAME, 0, "%w\\0", device.start, &device.length);
     else
-        cstring_write_fmt(config->device, DEVICENAME, 0, "video:%u\\0", &state.nvideoconfigs);
+        cstring_write_fmt(config->device, DEVICENAME, 0, "video/%u\\0", &state.nvideoconfigs);
 
     state.nvideoconfigs++;
 
@@ -5435,8 +5435,8 @@ void init(void)
     option_add("service", "wm");
     option_add("config-service", "config");
     option_add("settings", "initrd:bin/wmq");
-    option_add("clock-service", "clock:0");
-    option_add("timer-service", "timer:0");
+    option_add("clock-service", "clock/0");
+    option_add("timer-service", "timer/0");
     option_add("clipboard", "mem:clipboard");
     bindinput(1);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

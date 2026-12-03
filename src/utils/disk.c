@@ -187,7 +187,7 @@ void init(void)
 {
 
     blockbuffer = (unsigned long)page_alloc();
-    option_add("block-service", "block:0");
+    option_add("block-service", "block/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

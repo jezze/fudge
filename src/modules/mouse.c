@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "mouse.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
@@ -115,21 +115,21 @@ void mouse_initinterface(struct mouse_interface *interface)
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_MOUSEINTERFACE, "mouse");
+    unit_init(&unit, RESOURCE_MOUSEINTERFACE, "mouse");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

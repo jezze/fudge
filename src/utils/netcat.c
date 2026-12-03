@@ -135,12 +135,12 @@ void init(void)
     for (i = 0; i < 64; i++)
         socket_init(&remotes[i]);
 
-    option_add("clock-service", "clock:0");
-    option_add("ethernet-service", "ethernet:0");
+    option_add("clock-service", "clock/0");
+    option_add("ethernet-service", "ethernet/0");
     option_add("local-address", "");
     option_add("local-port", "");
     option_add("gateway-address", "");
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     option_add("timeout", "5000");
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

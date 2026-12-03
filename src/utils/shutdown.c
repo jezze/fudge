@@ -16,7 +16,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("power-service", "power:0");
+    option_add("power-service", "power/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

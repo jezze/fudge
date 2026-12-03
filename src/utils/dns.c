@@ -163,14 +163,14 @@ void init(void)
     socket_init(&local);
     socket_init(&remote);
     socket_init(&gateway);
-    option_add("clock-service", "clock:0");
-    option_add("ethernet-service", "ethernet:0");
+    option_add("clock-service", "clock/0");
+    option_add("ethernet-service", "ethernet/0");
     option_add("local-address", "");
     option_add("remote-address", "");
     option_add("remote-port", "53");
     option_add("gateway-address", "");
     option_add("domain", "");
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     option_add("timeout", "5000");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);

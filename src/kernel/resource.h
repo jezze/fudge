@@ -4,6 +4,7 @@
 #define RESOURCE_DRIVER                 0x06
 #define RESOURCE_SERVICE                0x07
 #define RESOURCE_DEBUGLOG               0x08
+#define RESOURCE_UNIT                   0x09
 #define RESOURCE_ETHERNETINTERFACE      0x10
 #define RESOURCE_AUDIOINTERFACE         0x11
 #define RESOURCE_VIDEOINTERFACE         0x12

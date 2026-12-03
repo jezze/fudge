@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "touch.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
@@ -73,21 +73,21 @@ void touch_initinterface(struct touch_interface *interface)
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_TOUCHINTERFACE, "touch");
+    unit_init(&unit, RESOURCE_TOUCHINTERFACE, "touch");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

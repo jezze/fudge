@@ -1636,7 +1636,7 @@ static void findrecords(struct records *records, unsigned int field, unsigned in
 
         char name[DEVICE_SIZE];
 
-        cstring_write_fmt(name, DEVICE_SIZE, 0, "%w:%u\\0", kind.start, &kind.length, &i);
+        cstring_write_fmt(name, DEVICE_SIZE, 0, "%w/%u\\0", kind.start, &kind.length, &i);
 
         if (channel_lookup(name))
             addrecord(records, NODE_NONE, maketext(name));

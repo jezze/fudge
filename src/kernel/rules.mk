@@ -19,7 +19,7 @@ O:=\
     $(DIR_SRC)/kernel/resource.o \
     $(DIR_SRC)/kernel/service.o \
     $(DIR_SRC)/kernel/task.o \
-    $(DIR_SRC)/kernel/unitsrv.o \
+    $(DIR_SRC)/kernel/unit.o \
 
 L:=\
     $(DIR_LIB)/$(LOADER)/$(LOADER).a \

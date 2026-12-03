@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "keyboard.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
@@ -75,21 +75,21 @@ void keyboard_initinterface(struct keyboard_interface *interface)
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_KEYBOARDINTERFACE, "keyboard");
+    unit_init(&unit, RESOURCE_KEYBOARDINTERFACE, "keyboard");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

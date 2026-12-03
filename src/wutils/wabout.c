@@ -739,7 +739,7 @@ void init(void)
 {
 
     option_add("audio-service", "mixer");
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);

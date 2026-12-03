@@ -958,9 +958,9 @@ void init(void)
     option_add("data", "root:data/pop/");
     option_add("audio-service", "mixer");
     option_add("config-service", "config");
-    option_add("keyboard-service", "keyboard:0");
-    option_add("timer-service", "timer:0");
-    option_add("video-service", "video:0");
+    option_add("keyboard-service", "keyboard/0");
+    option_add("timer-service", "timer/0");
+    option_add("video-service", "video/0");
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

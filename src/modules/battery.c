@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "battery.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int oninfo(struct battery_interface *interface, unsigned int source)
 {
@@ -79,21 +79,21 @@ void battery_initinterface(struct battery_interface *interface, unsigned int uni
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_BATTERYINTERFACE, "battery");
+    unit_init(&unit, RESOURCE_BATTERYINTERFACE, "battery");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

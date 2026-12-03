@@ -47,7 +47,7 @@ static void mountfat(unsigned int source, unsigned int target, unsigned int sect
     sendblockreadrequest(target, sector, 512);
 
     if (fat_validate((struct fat *)blockbuffer))
-        system_run(source, "initrd:bin/fatsrv -service %s -block-service %s:%u -partsector %u &", name, service, &index, &sector);
+        system_run(source, "initrd:bin/fatsrv -service %s -block-service %s/%u -partsector %u &", name, service, &index, &sector);
 
 }
 
@@ -57,7 +57,7 @@ static void mountext2(unsigned int source, unsigned int target, unsigned int sec
     sendblockreadrequest(target, sector + 1024 / MESSAGE_SECTORSIZE, 1024);
 
     if (ext2_validate((struct ext2_superblock *)blockbuffer))
-        system_run(source, "initrd:bin/ext2srv -service %s -block-service %s:%u -partsector %u &", name, service, &index, &sector);
+        system_run(source, "initrd:bin/ext2srv -service %s -block-service %s/%u -partsector %u &", name, service, &index, &sector);
 
 }
 
@@ -65,7 +65,7 @@ static unsigned int mountcdfs(unsigned int source, unsigned int target, char *na
 {
 
     if (sendblockreadrequest(target, CDFS_DESCRIPTORSECTOR * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE), CDFS_SECTORSIZE) == CDFS_SECTORSIZE && cdfs_validate((struct cdfs_descriptor *)blockbuffer))
-        return system_run(source, "initrd:bin/cdfssrv -service %s -block-service %s:%u &", name, service, &index);
+        return system_run(source, "initrd:bin/cdfssrv -service %s -block-service %s/%u &", name, service, &index);
 
     return 0;
 
@@ -153,7 +153,7 @@ static void mount(unsigned int source, char *service, unsigned int index, unsign
     char path[SERVICE_PATHSIZE];
     unsigned int target;
 
-    cstring_write_fmt(path, SERVICE_PATHSIZE, 0, "%s:%u\\0", service, &index);
+    cstring_write_fmt(path, SERVICE_PATHSIZE, 0, "%s/%u\\0", service, &index);
 
     target = channel_lookup(path);
 

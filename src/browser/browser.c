@@ -2100,7 +2100,7 @@ static void runscripts(void)
     unsigned int count = document->nodecount;
     unsigned int node;
 
-    js_reset(js, document, scheme == CSS_SCHEME_DARK, system_unixtime("clock:0"));
+    js_reset(js, document, scheme == CSS_SCHEME_DARK, system_unixtime("clock/0"));
     js_setview(js, viewwidth, viewheight, measurenode);
     js_setloader(js, fetchurl);
     js_setlocation(js, current);

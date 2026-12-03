@@ -198,13 +198,13 @@ static void onmain(struct message *message)
 
     unsigned int i;
 
-    output = channel_lookup("console:0");
-    timer = channel_lookup("timer:0");
+    output = channel_lookup("console/0");
+    timer = channel_lookup("timer/0");
 
     channel_send_fmt(output, MESSAGE_TYPE_DATA, "TAP version 13\n");
 
     if (!timer)
-        channel_send_fmt(output, MESSAGE_TYPE_DATA, "# no timer:0, tests have no deadline\n");
+        channel_send_fmt(output, MESSAGE_TYPE_DATA, "# no timer/0, tests have no deadline\n");
 
     for (i = 0; i < TESTS; i++)
     {

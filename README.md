@@ -132,7 +132,7 @@ architecture has is in its README.
 
 The node will not have any networking abilities by default. The simplest way to
 enable networking is the -N flag, which adds a network card on QEMU's user mode
-networking and does not need root. ethernet:0 is dynamic in
+networking and does not need root. ethernet/0 is dynamic in
 data/config/network.mq, so the node asks QEMU for its address with DHCP, gets
 10.0.5.1 and uses QEMU as the gateway on 10.0.5.80, so it can reach the outside
 world right away. The host can not

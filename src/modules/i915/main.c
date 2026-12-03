@@ -1055,7 +1055,7 @@ static void allocatesecond(unsigned int id)
     if (!base || physical < base + fbsize)
     {
 
-        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i915: firmware framebuffer not in stolen memory, no video:1");
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i915: firmware framebuffer not in stolen memory, no video/1");
 
         return;
 
@@ -1066,7 +1066,7 @@ static void allocatesecond(unsigned int id)
     if (!secondsize)
     {
 
-        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i915: no stolen memory left, no video:1");
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i915: no stolen memory left, no video/1");
 
         return;
 

@@ -78,7 +78,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("battery-service", "battery:0");
+    option_add("battery-service", "battery/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

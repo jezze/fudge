@@ -3,7 +3,7 @@
 #include <kernel.h>
 #include "ethernet.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int ondata(struct ethernet_interface *interface, unsigned int source, void *data, unsigned int count)
 {
@@ -106,21 +106,21 @@ void ethernet_initinterface(struct ethernet_interface *interface, void (*getmac)
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_ETHERNETINTERFACE, "ethernet");
+    unit_init(&unit, RESOURCE_ETHERNETINTERFACE, "ethernet");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

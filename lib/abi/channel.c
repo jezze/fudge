@@ -486,54 +486,10 @@ static unsigned int walk(unsigned int target, unsigned int parent, char *path, u
 
 }
 
-static unsigned int readvalue(unsigned int target, unsigned int id)
-{
-
-    struct message_readrequest request;
-    char value[16];
-    void *page = page_alloc();
-    unsigned int count = 0;
-
-    request.id = id;
-    request.offset = 0;
-    request.count = 16;
-    request.flags = 0;
-    request.page = page_hand(page, target);
-
-    if (request.page)
-        count = channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, 16, value);
-
-    page_free(page);
-
-    return cstring_read_value(value, count, 10);
-
-}
-
 unsigned int channel_lookup(char *name)
 {
 
-    unsigned int length = cstring_length(name);
-    unsigned int offset = buffer_eachbyte(name, length, ':', 0);
-    unsigned int target = walk(MESSAGE_ROOT, 0, name, (offset) ? offset - 1 : length);
-
-    if (target && offset && offset != length)
-    {
-
-        unsigned int directory;
-        unsigned int file;
-
-        directory = walk(target, 0, name + offset, length - offset);
-
-        if (!directory)
-            return 0;
-
-        file = walk(target, directory, "inode", 5);
-
-        return (file) ? readvalue(target, file) : 0;
-
-    }
-
-    return target;
+    return walk(MESSAGE_ROOT, 0, name, cstring_length(name));
 
 }
 

@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "power.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
@@ -58,21 +58,21 @@ void power_initinterface(struct power_interface *interface, unsigned int (*power
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_POWERINTERFACE, "power");
+    unit_init(&unit, RESOURCE_POWERINTERFACE, "power");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

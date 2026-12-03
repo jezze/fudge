@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "block.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int oninfo(struct block_interface *interface, unsigned int source)
 {
@@ -201,21 +201,21 @@ void block_initinterface(struct block_interface *interface, unsigned int blocksi
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_BLOCKINTERFACE, "block");
+    unit_init(&unit, RESOURCE_BLOCKINTERFACE, "block");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

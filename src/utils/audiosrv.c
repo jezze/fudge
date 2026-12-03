@@ -501,7 +501,7 @@ static void adddefaults(void)
 
         char name[DEVICENAME];
 
-        cstring_write_fmt(name, DEVICENAME, 0, "audio:%u\\0", &i);
+        cstring_write_fmt(name, DEVICENAME, 0, "audio/%u\\0", &i);
 
         if (!channel_lookup(name))
             break;
@@ -784,7 +784,7 @@ void init(void)
 
     option_add("service", "mixer");
     option_add("config-service", "config");
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);

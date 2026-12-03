@@ -9,7 +9,7 @@
 #include <kernel/pool.h>
 #include <kernel/page.h>
 #include <kernel/namesrv.h>
-#include <kernel/unitsrv.h>
+#include <kernel/unit.h>
 #include <kernel/memsrv.h>
 #include <kernel/kernel.h>
 #include <kernel/abi.h>

@@ -6,7 +6,7 @@
 #define PREFERREDHEIGHT                 1080
 #define MODES                           14
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 static struct message_videoconf modes[MODES] = {
     {320, 200, 4},
     {320, 240, 4},
@@ -250,21 +250,21 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_VIDEOINTERFACE, "video");
+    unit_init(&unit, RESOURCE_VIDEOINTERFACE, "video");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 

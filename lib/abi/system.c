@@ -147,10 +147,10 @@ unsigned int system_leasepath(char *out, unsigned int size, char *device)
 {
 
     unsigned int length = cstring_length(device);
-    unsigned int colon = buffer_findbyte(device, length, ':');
-    unsigned int rest = (colon < length) ? length - colon - 1 : 0;
+    unsigned int slash = buffer_findbyte(device, length, '/');
+    unsigned int rest = (slash < length) ? length - slash - 1 : 0;
 
-    return cstring_write_fmt(out, size, 0, "mem:lease-%w%w.mq\\0", device, &colon, device + colon + 1, &rest);
+    return cstring_write_fmt(out, size, 0, "mem:lease-%w%w.mq\\0", device, &slash, device + slash + 1, &rest);
 
 }
 

@@ -824,7 +824,7 @@ static void opendisk(unsigned int wm, unsigned int index)
 
     char name[SERVICENAMESIZE];
 
-    cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s:%u\\0", option_getstring("block-service"), &disks[index]);
+    cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", option_getstring("block-service"), &disks[index]);
 
     block = channel_lookup(name);
     disk = index;
@@ -864,7 +864,7 @@ static void senddisks(unsigned int wm)
         char name[SERVICENAMESIZE];
         unsigned int target;
 
-        cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s:%u\\0", service, &i);
+        cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", service, &i);
 
         target = channel_lookup(name);
 
@@ -1230,7 +1230,7 @@ void init(void)
 
     blockbuffer = (unsigned long)page_alloc();
     option_add("block-service", "block");
-    option_add("clock-service", "clock:0");
+    option_add("clock-service", "clock/0");
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

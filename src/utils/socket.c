@@ -216,8 +216,8 @@ void init(void)
     socket_init(&local);
     socket_init(&remote);
     socket_init(&gateway);
-    option_add("clock-service", "clock:0");
-    option_add("ethernet-service", "ethernet:0");
+    option_add("clock-service", "clock/0");
+    option_add("ethernet-service", "ethernet/0");
     option_add("local-address", "");
     option_add("remote-address", "");
     option_add("remote-port", "80");
@@ -225,7 +225,7 @@ void init(void)
     option_add("mode", "");
     option_add("server-name", "");
     option_add("certificates", "initrd:data/ssl/certs.pem");
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     option_add("timeout", "10000");
     channel_bind(MESSAGE_TYPE_QUERYREQUEST, onqueryrequest);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

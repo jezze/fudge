@@ -187,8 +187,8 @@ void init(void)
     socket_init(&local);
     socket_init(&remote);
     socket_init(&gateway);
-    option_add("clock-service", "clock:0");
-    option_add("ethernet-service", "ethernet:0");
+    option_add("clock-service", "clock/0");
+    option_add("ethernet-service", "ethernet/0");
     option_add("local-address", "");
     option_add("remote-address", "");
     option_add("remote-port", "6667");
@@ -197,7 +197,7 @@ void init(void)
     option_add("channel", "#fudge");
     option_add("nick", "");
     option_add("realname", "Anonymous User");
-    option_add("timer-service", "timer:0");
+    option_add("timer-service", "timer/0");
     option_add("timeout", "10000");
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

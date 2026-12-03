@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include "clock.h"
 
-static struct unitsrv unitsrv;
+static struct unit unit;
 
 static unsigned int oninfo(struct clock_interface *interface, unsigned int source)
 {
@@ -84,21 +84,21 @@ void clock_initinterface(struct clock_interface *interface, unsigned int (*getse
 void module_init(void)
 {
 
-    unitsrv_init(&unitsrv, RESOURCE_CLOCKINTERFACE, "clock");
+    unit_init(&unit, RESOURCE_CLOCKINTERFACE, "clock");
 
 }
 
 void module_register(void)
 {
 
-    unitsrv_register(&unitsrv);
+    unit_register(&unit);
 
 }
 
 void module_unregister(void)
 {
 
-    unitsrv_unregister(&unitsrv);
+    unit_unregister(&unit);
 
 }
 
