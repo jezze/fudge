@@ -16,6 +16,7 @@ fudge.test.cpio
 fudge.test.iso
 fudge.tar
 report.xml
+src/asm/asm
 src/browser/browser
 src/demo/demo
 src/doom/doom
