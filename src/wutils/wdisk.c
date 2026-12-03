@@ -769,7 +769,7 @@ static void setbuttons(unsigned int wm)
 static void refresh(unsigned int wm)
 {
 
-    char *tables[TABLES] = {"No partition table", "MBR", "GPT"};
+    char *tables[TABLES] = {"None", "MBR", "GPT"};
     unsigned int mib = blockinfo.blockcount / getblockspermib();
     struct span largest = findspace(0);
     unsigned int available = largest.count / getblockspermib();
@@ -804,12 +804,15 @@ static void refresh(unsigned int wm)
 
     }
 
-    if (block && table)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info label \"%u MiB, %s, largest gap %u MiB\"\n", &mib, tables[table], &available);
-    else if (block)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info label \"%u MiB, %s\"\n", &mib, tables[table]);
+    if (block)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"%u MiB (%u blocks of %u bytes)\"\n= table label \"%s\"\n", &mib, &blockinfo.blockcount, &blockinfo.blocksize, tables[table]);
     else
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info label \"No disk\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"\"\n= table label \"\"\n");
+
+    if (block && table)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= gap label \"%u MiB\"\n", &available);
+    else
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= gap label \"\"\n");
 
     setbuttons(wm);
 

@@ -74,7 +74,7 @@ static unsigned int savedata(unsigned int count, void *data)
 
 }
 
-static unsigned int freedata(unsigned int index)
+static void freedata(unsigned int index)
 {
 
     struct strindex *s = &strindex[index];
@@ -100,20 +100,18 @@ static unsigned int freedata(unsigned int index)
 
     }
 
-    return 0;
-
 }
 
 unsigned int strpool_updatestring(unsigned int index, char *cstring)
 {
 
+    /* saved before the old one is freed, as freeing moves the data a cstring from the pool points into */
+    unsigned int update = (cstring) ? savedata(cstring_length_zero(cstring), cstring) : 0;
+
     if (index)
-        index = freedata(index);
+        freedata(index);
 
-    if (cstring)
-        index = savedata(cstring_length_zero(cstring), cstring);
-
-    return index;
+    return update;
 
 }
 

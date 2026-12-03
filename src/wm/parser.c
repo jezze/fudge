@@ -500,7 +500,6 @@ static void refresh(struct widget *widget, struct widget *template, struct datae
 static void fill(struct widget *each, struct dataentry *record)
 {
 
-    char *key = record_getkey(record);
     struct list_item *template = 0;
     struct list_item *instance = 0;
 
@@ -514,7 +513,7 @@ static void fill(struct widget *each, struct dataentry *record)
         if (!widget_istemplate(root))
             continue;
 
-        while ((instance = pool_nextin(instance, each)) && !(widget_iscopyof(instance->data, key) && widget_isshown(instance->data)));
+        while ((instance = pool_nextin(instance, each)) && !(widget_iscopyof(instance->data, record_getkey(record)) && widget_isshown(instance->data)));
 
         if (!instance)
             return;
@@ -545,7 +544,6 @@ static struct list_item *nextcopy(struct widget *each, struct list_item *current
 static void bindgroup(struct widget *each, struct list_item **instance, struct dataentry *record, unsigned int *changed)
 {
 
-    char *key = record_getkey(record);
     struct list_item *template = 0;
 
     while ((template = pool_nextin(template, each)))
@@ -588,12 +586,13 @@ static void bindgroup(struct widget *each, struct list_item **instance, struct d
         *instance = next;
         widget = next->data;
 
-        if (!widget_iscopyof(widget, key) || !widget_isshown(widget))
+        if (!widget_iscopyof(widget, record_getkey(record)) || !widget_isshown(widget))
         {
 
             refresh(widget, root, record);
 
-            widget->instance = strpool_updatestring(widget->instance, key);
+            /* the key is looked up again, as cloning and refreshing move the pool strings it points into */
+            widget->instance = strpool_updatestring(widget->instance, record_getkey(record));
             *changed = 1;
 
         }
