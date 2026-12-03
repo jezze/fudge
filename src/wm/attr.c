@@ -147,6 +147,9 @@ unsigned int attr_update(unsigned int attribute, char *value, unsigned int curre
     case ATTR_ONSELECT:
         return getstring(current, value);
 
+    case ATTR_ONCLOSE:
+        return getstring(current, value);
+
     case ATTR_OVERFLOW:
         return util_getkey(overflows, 2, value);
 

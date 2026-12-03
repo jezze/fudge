@@ -90,6 +90,11 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
 
         break;
 
+    case ATTR_ONCLOSE:
+        widget->attributes.onclose = attr_update(ATTR_ONCLOSE, value, widget->attributes.onclose);
+
+        break;
+
     case ATTR_ONENTER:
         widget->attributes.onenter = attr_update(ATTR_ONENTER, value, widget->attributes.onenter);
 
@@ -184,6 +189,7 @@ void widget_unsetattributes(struct widget *widget)
     widget_setattribute(widget, ATTR_MODE, 0);
     widget_setattribute(widget, ATTR_ONCHANGE, 0);
     widget_setattribute(widget, ATTR_ONCLICK, 0);
+    widget_setattribute(widget, ATTR_ONCLOSE, 0);
     widget_setattribute(widget, ATTR_ONENTER, 0);
     widget_setattribute(widget, ATTR_ONRESIZE, 0);
     widget_setattribute(widget, ATTR_ONSCROLL, 0);
@@ -358,6 +364,7 @@ void widget_copyattributes(struct widget *widget, struct widget *from)
     copyattribute(widget, ATTR_LABEL, from->attributes.label);
     copyattribute(widget, ATTR_ONCHANGE, from->attributes.onchange);
     copyattribute(widget, ATTR_ONCLICK, from->attributes.onclick);
+    copyattribute(widget, ATTR_ONCLOSE, from->attributes.onclose);
     copyattribute(widget, ATTR_ONENTER, from->attributes.onenter);
     copyattribute(widget, ATTR_ONRESIZE, from->attributes.onresize);
     copyattribute(widget, ATTR_ONSCROLL, from->attributes.onscroll);
@@ -442,6 +449,7 @@ void widget_init_attributes(struct widget_attributes *attributes, unsigned type)
     attributes->mode = ATTR_MODE_NORMAL;
     attributes->onchange = 0;
     attributes->onclick = 0;
+    attributes->onclose = 0;
     attributes->onenter = 0;
     attributes->onresize = 0;
     attributes->onscroll = 0;

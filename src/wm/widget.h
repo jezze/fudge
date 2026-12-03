@@ -31,6 +31,7 @@ struct widget_attributes
     unsigned int mode;
     unsigned int onchange;
     unsigned int onclick;
+    unsigned int onclose;
     unsigned int onenter;
     unsigned int onresize;
     unsigned int onscroll;

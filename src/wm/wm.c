@@ -2906,6 +2906,17 @@ static void checktab(struct widget *tab)
 
 }
 
+static void closewindow(struct widget *window)
+{
+
+    /* a window with onclose is closed by its task, so a task can have windows besides its main one */
+    if (window->attributes.onclose)
+        sendevent(window, window->attributes.onclose, "", "");
+    else
+        channel_send(window->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
+
+}
+
 static void clickwidget(struct widget *widget)
 {
 
@@ -2941,7 +2952,7 @@ static void clickwidget(struct widget *widget)
             struct util_region rmenu = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MENU);
 
             if (util_region_intersects(&rclose, state.mouseposition.x, state.mouseposition.y))
-                channel_send(widget->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
+                closewindow(widget);
             else if (widget->settings && util_region_intersects(&rmenu, state.mouseposition.x, state.mouseposition.y))
                 opensettings(strpool_getstring(widget->settings));
 
@@ -3690,7 +3701,7 @@ static unsigned int dobinding(struct bind_binding *binding)
 
     case BIND_ACTION_CLOSE:
         if (state.focusedwindow)
-            channel_send(state.focusedwindow->source, MESSAGE_TYPE_INTERRUPT, 0, 0);
+            closewindow(state.focusedwindow);
 
         break;
 

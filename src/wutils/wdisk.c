@@ -19,6 +19,7 @@
 #define SERVICENAMESIZE                 64
 #define TYPELABELSIZE                   16
 #define TABLES                          3
+#define DIALOGSIZE                      2048
 #define TABLE_NONE                      0
 #define TABLE_MBR                       1
 #define TABLE_GPT                       2
@@ -90,6 +91,7 @@ static unsigned char entries[GPT_TABLESIZE];
 static unsigned char selected[GPT_ENTRIES];
 static unsigned int dirty;
 static unsigned int type;
+static unsigned int adding;
 static char sizetext[SIZEDIGITS + 1];
 static struct mtwist_state mtwist;
 
@@ -751,6 +753,13 @@ static void setstatus(unsigned int wm, char *status)
 
 }
 
+static void setaddstatus(unsigned int wm, char *status)
+{
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= new-status label \"%s\"\n", status);
+
+}
+
 static void setbuttons(unsigned int wm)
 {
 
@@ -761,7 +770,7 @@ static void setbuttons(unsigned int wm)
         count += selected[i];
 
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= newmbr mode \"%s\"\n= newgpt mode \"%s\"\n", (block) ? "normal" : "disabled", (block) ? "normal" : "disabled");
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= add mode \"%s\"\n= remove mode \"%s\"\n", (table) ? "normal" : "disabled", (count) ? "normal" : "disabled");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= newpartition mode \"%s\"\n= remove mode \"%s\"\n", (table && !adding) ? "normal" : "disabled", (count) ? "normal" : "disabled");
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= write mode \"%s\"\n= revert mode \"%s\"\n", (dirty) ? "normal" : "disabled", (dirty) ? "normal" : "disabled");
 
 }
@@ -905,7 +914,39 @@ static void sendtypes(unsigned int wm)
     for (i = 0; i < TYPES; i++)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ types %u label \"%s\"\n", &i, types[i].label);
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= type label \"%s\"\n", types[type].label);
+}
+
+static void opennew(unsigned int wm)
+{
+
+    char dialog[DIALOGSIZE];
+    unsigned int count = 0;
+
+    if (adding)
+        return;
+
+    /* in one message, as the wm sizes a window when the message that makes it is parsed */
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"new-window\" label \"New Partition\" onclose \"cancel\"\n+ panel id \"new-base\" in \"new-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"type-row\" in \"new-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"type-label\" in \"type-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"type-label\" valign \"middle\" label \"Type\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"type-value\" in \"type-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"type\" in \"type-value\" span \"1\" data \"types\" onclick \"type\" label \"%s\"\n", types[type].label);
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"size-row\" in \"new-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"size-label\" in \"size-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"size-label\" valign \"middle\" label \"Size (MiB)\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"size-value\" in \"size-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ box id \"sizebox\" in \"size-value\" mode \"edit\" padding \"3\" flow \"stretch\" span \"1\" onchange \"size\" onenter \"add\"\n+ text id \"size\" in \"sizebox\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"new-space\" in \"new-base\" span \"1\"\n+ layout id \"new-bottom\" in \"new-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"new-add\" in \"new-bottom\" label \"Add\" onclick \"add\"\n+ text id \"new-status\" in \"new-bottom\" valign \"middle\"\n");
+
+    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
+
+    sizetext[0] = '\0';
+    adding = 1;
+
+}
+
+static void closenew(unsigned int wm)
+{
+
+    if (adding)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- new-window\n");
+
+    adding = 0;
 
 }
 
@@ -937,7 +978,7 @@ static void add(unsigned int wm)
     if (!table)
     {
 
-        setstatus(wm, "No partition table");
+        setaddstatus(wm, "No partition table");
 
         return;
 
@@ -946,7 +987,7 @@ static void add(unsigned int wm)
     if (!isvalidsize())
     {
 
-        setstatus(wm, "Size must be a number of MiB");
+        setaddstatus(wm, "Size must be a number of MiB");
 
         return;
 
@@ -955,7 +996,7 @@ static void add(unsigned int wm)
     if (slot == getslots())
     {
 
-        setstatus(wm, "No free partition slot");
+        setaddstatus(wm, "No free partition slot");
 
         return;
 
@@ -964,7 +1005,7 @@ static void add(unsigned int wm)
     if (mib > blockinfo.blockcount / getblockspermib())
     {
 
-        setstatus(wm, "Not enough free space");
+        setaddstatus(wm, "Not enough free space");
 
         return;
 
@@ -975,7 +1016,7 @@ static void add(unsigned int wm)
     if (!span.used)
     {
 
-        setstatus(wm, "Not enough free space");
+        setaddstatus(wm, "Not enough free space");
 
         return;
 
@@ -988,6 +1029,7 @@ static void add(unsigned int wm)
 
     dirty = 1;
 
+    closenew(wm);
     setstatus(wm, "Added, press Write to save");
     refresh(wm);
 
@@ -1107,10 +1149,31 @@ static void onwmevent(struct message *message)
 
         }
 
+        else if (line_iskind(data, length, "newpartition"))
+        {
+
+            if (block && table)
+            {
+
+                opennew(message->source);
+                setbuttons(message->source);
+
+            }
+
+        }
+
+        else if (line_iskind(data, length, "cancel"))
+        {
+
+            closenew(message->source);
+            setbuttons(message->source);
+
+        }
+
         else if (line_iskind(data, length, "add"))
         {
 
-            if (block)
+            if (block && adding)
                 add(message->source);
 
         }

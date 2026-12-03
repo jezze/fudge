@@ -27,6 +27,7 @@
 #define ATTR_EXTENT                     29
 #define ATTR_ONSCROLL                   30
 #define ATTR_SCROLL                     31
+#define ATTR_ONCLOSE                    32
 #define ATTR_DISPLAY_BLOCK              0
 #define ATTR_DISPLAY_INLINE             1
 #define ATTR_DISPLAY_FIXED              2
