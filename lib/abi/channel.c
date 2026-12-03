@@ -402,14 +402,7 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
         unsigned int picked = call_pick(depth, &box, 0);
 
         while (picked == MESSAGE_RETRY)
-        {
-
-            if (!(status & MESSAGE_KERNEL))
-                channel_drain();
-
             picked = call_pick(depth, &box, MESSAGE_FLAG_BLOCK);
-
-        }
 
         if (picked == MESSAGE_OK)
         {
