@@ -13,8 +13,7 @@
 #define GUIDSIZE                        16
 #define MIB                             0x100000
 #define SIZEDIGITS                      7
-#define LABELSIZE                       128
-#define TYPENAMESIZE                    48
+#define TYPENAMESIZE                    16
 #define NAMESIZE                        37
 #define SERVICENAMESIZE                 64
 #define TYPELABELSIZE                   16
@@ -711,7 +710,7 @@ static struct typename gettypename(unsigned int index)
 
         }
 
-        cstring_write_fmt(name.text, TYPENAMESIZE, 0, "%H2c%H2c%H2c%H2c-%H2c%H2c-%H2c%H2c-%H2c%H2c-%H2c%H2c%H2c%H2c%H2c%H2c\\0", &entry->type[3], &entry->type[2], &entry->type[1], &entry->type[0], &entry->type[5], &entry->type[4], &entry->type[7], &entry->type[6], &entry->type[8], &entry->type[9], &entry->type[10], &entry->type[11], &entry->type[12], &entry->type[13], &entry->type[14], &entry->type[15]);
+        cstring_write_fmt(name.text, TYPENAMESIZE, 0, "Type %H2c%H2c%H2c%H2c\\0", &entry->type[3], &entry->type[2], &entry->type[1], &entry->type[0]);
 
     }
 
@@ -792,7 +791,6 @@ static void refresh(unsigned int wm)
 
             struct typename typename = gettypename(i);
             struct name name = getname(i);
-            char label[LABELSIZE];
             unsigned int number = i + 1;
             unsigned int last = (span.count) ? span.start + span.count - 1 : span.start;
             unsigned int size = span.count / getblockspermib();
@@ -801,8 +799,7 @@ static void refresh(unsigned int wm)
             if (cstring_match(name.text, typename.text))
                 name.text[0] = '\0';
 
-            cstring_write_fmt(label, LABELSIZE, 0, "%u: %s %s  %u-%u  %u MiB\\0", &number, typename.text, name.text, &span.start, &last, &size);
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u label \"%s\"\n", &i, label);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" blocks \"%u-%u\" size \"%u\"\n", &i, &number, typename.text, name.text, &span.start, &last, &size);
 
         }
 
