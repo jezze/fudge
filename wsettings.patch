@@ -1,0 +1,129 @@
+From 354bd9b5ccc649827966d46c148727aef7861a32 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 21:47:35 +0100
+Subject: [PATCH] wsettings: rename wmq, title Settings
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WAfLCon6Sgv1JBJEY9xV2C
+---
+ .gitignore                             | 2 +-
+ data/alfi/wm.alfi                      | 2 +-
+ data/alfi/{wmq.alfi => wsettings.alfi} | 2 +-
+ data/config/wm-filetypes.mq            | 2 +-
+ src/wm/wm.c                            | 2 +-
+ src/wutils/rules.mk                    | 4 ++--
+ src/wutils/{wmq.c => wsettings.c}      | 4 ++--
+ 7 files changed, 9 insertions(+), 9 deletions(-)
+ rename data/alfi/{wmq.alfi => wsettings.alfi} (93%)
+ rename src/wutils/{wmq.c => wsettings.c} (99%)
+
+diff --git a/.gitignore b/.gitignore
+index 66287a0bc..acbecac93 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -101,7 +101,7 @@ src/wutils/wmonitor
+ src/wutils/winstall
+ src/wutils/wfile
+ src/wutils/wconnect
+-src/wutils/wmq
++src/wutils/wsettings
+ src/wutils/wshell
+ src/wutils/wimage
+ /mk/config.mk
+diff --git a/data/alfi/wm.alfi b/data/alfi/wm.alfi
+index edeaad8ec..9f0dab052 100644
+--- a/data/alfi/wm.alfi
++++ b/data/alfi/wm.alfi
+@@ -25,7 +25,7 @@
+ + panel id "clock-panel" in "menu" padding "3"
+ + text id "clock" in "clock-panel" label "--:-- --"
+ @ fudge about run "initrd:bin/wabout" label "About"
+-@ fudge settings run "initrd:bin/wmq initrd:data/config/wm.mqs initrd:data/config/localization.mqs initrd:data/config/video.mqs initrd:data/config/audio.mqs initrd:data/config/keyboard.mqs initrd:data/config/mouse.mqs initrd:data/config/touch.mqs initrd:data/config/network.mqs initrd:data/config/wm-bindings.mqs" label "Settings"
++@ fudge settings run "initrd:bin/wsettings initrd:data/config/wm.mqs initrd:data/config/localization.mqs initrd:data/config/video.mqs initrd:data/config/audio.mqs initrd:data/config/keyboard.mqs initrd:data/config/mouse.mqs initrd:data/config/touch.mqs initrd:data/config/network.mqs initrd:data/config/wm-bindings.mqs" label "Settings"
+ @ fudge reboot run "initrd:bin/reboot" label "Reboot"
+ @ fudge shutdown run "initrd:bin/shutdown" label "Shutdown"
+ @ apps shell run "initrd:bin/wshell" label "Shell"
+diff --git a/data/alfi/wmq.alfi b/data/alfi/wsettings.alfi
+similarity index 93%
+rename from data/alfi/wmq.alfi
+rename to data/alfi/wsettings.alfi
+index 51a2a5dfa..10a403dd8 100644
+--- a/data/alfi/wmq.alfi
++++ b/data/alfi/wsettings.alfi
+@@ -1,4 +1,4 @@
+-+ window id "window" label "Config Editor"
+++ window id "window" label "Settings"
+ + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
+ + layout id "top" in "base" flow "horizontal" spacing "2"
+ + cycle id "area" in "top" span "1" data "areas" onclick "area" label "Values"
+diff --git a/data/config/wm-filetypes.mq b/data/config/wm-filetypes.mq
+index ef0ab0b14..9e6412cfc 100644
+--- a/data/config/wm-filetypes.mq
++++ b/data/config/wm-filetypes.mq
+@@ -68,7 +68,7 @@
+     {
+       suffix: ".mqs"
+       label: "Edit"
+-      command: "wmq"
++      command: "wsettings"
+     }
+     {
+       suffix: ".nes"
+diff --git a/src/wm/wm.c b/src/wm/wm.c
+index 4db39856f..8789d4a3e 100644
+--- a/src/wm/wm.c
++++ b/src/wm/wm.c
+@@ -5453,7 +5453,7 @@ void init(void)
+     render_init();
+     option_add("service", "wm");
+     option_add("config-service", "config");
+-    option_add("settings", "initrd:bin/wmq");
++    option_add("settings", "initrd:bin/wsettings");
+     option_add("clock-service", "clock/0");
+     option_add("timer-service", "timer/0");
+     option_add("clipboard", "mem:clipboard");
+diff --git a/src/wutils/rules.mk b/src/wutils/rules.mk
+index fb5025aa7..aaf5426ce 100644
+--- a/src/wutils/rules.mk
++++ b/src/wutils/rules.mk
+@@ -118,10 +118,10 @@ L:=\
+ include $(DIR_MK)/bin.mk
+ 
+ B:=\
+-    $(DIR_SRC)/wutils/wmq \
++    $(DIR_SRC)/wutils/wsettings \
+ 
+ O:=\
+-    $(DIR_SRC)/wutils/wmq.o \
++    $(DIR_SRC)/wutils/wsettings.o \
+ 
+ L:=\
+     $(DIR_LIB)/abi/abi.a \
+diff --git a/src/wutils/wmq.c b/src/wutils/wsettings.c
+similarity index 99%
+rename from src/wutils/wmq.c
+rename to src/wutils/wsettings.c
+index edb7c4b86..2ffd4d232 100644
+--- a/src/wutils/wmq.c
++++ b/src/wutils/wsettings.c
+@@ -1906,7 +1906,7 @@ static void render(char *status)
+     reserve();
+ 
+     if (nfiles)
+-        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Config Editor (%s)\"\n", config->path + fs_dirlength(config->path));
++        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Settings (%s)\"\n", config->path + fs_dirlength(config->path));
+ 
+     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (budget.full && !status[0]) ? "List cut short, too many entries" : status);
+ 
+@@ -2411,7 +2411,7 @@ static void onmain(struct message *message)
+     if (wm)
+     {
+ 
+-        char *alfi = "initrd:data/alfi/wmq.alfi";
++        char *alfi = "initrd:data/alfi/wsettings.alfi";
+ 
+         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+ 
+-- 
+2.43.0
+

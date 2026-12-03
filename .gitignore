@@ -101,7 +101,7 @@ src/wutils/wmonitor
 src/wutils/winstall
 src/wutils/wfile
 src/wutils/wconnect
-src/wutils/wmq
+src/wutils/wsettings
 src/wutils/wshell
 src/wutils/wimage
 /mk/config.mk

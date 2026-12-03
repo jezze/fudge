@@ -5453,7 +5453,7 @@ void init(void)
     render_init();
     option_add("service", "wm");
     option_add("config-service", "config");
-    option_add("settings", "initrd:bin/wmq");
+    option_add("settings", "initrd:bin/wsettings");
     option_add("clock-service", "clock/0");
     option_add("timer-service", "timer/0");
     option_add("clipboard", "mem:clipboard");

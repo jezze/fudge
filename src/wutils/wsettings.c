@@ -1906,7 +1906,7 @@ static void render(char *status)
     reserve();
 
     if (nfiles)
-        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Config Editor (%s)\"\n", config->path + fs_dirlength(config->path));
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Settings (%s)\"\n", config->path + fs_dirlength(config->path));
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (budget.full && !status[0]) ? "List cut short, too many entries" : status);
 
@@ -2411,7 +2411,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        char *alfi = "initrd:data/alfi/wmq.alfi";
+        char *alfi = "initrd:data/alfi/wsettings.alfi";
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 

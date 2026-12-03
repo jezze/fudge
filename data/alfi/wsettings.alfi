@@ -1,4 +1,4 @@
-+ window id "window" label "Config Editor"
++ window id "window" label "Settings"
 + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
 + layout id "top" in "base" flow "horizontal" spacing "2"
 + cycle id "area" in "top" span "1" data "areas" onclick "area" label "Values"

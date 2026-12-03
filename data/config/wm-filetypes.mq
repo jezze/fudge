@@ -68,7 +68,7 @@
     {
       suffix: ".mqs"
       label: "Edit"
-      command: "wmq"
+      command: "wsettings"
     }
     {
       suffix: ".nes"

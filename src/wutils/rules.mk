@@ -118,10 +118,10 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
-    $(DIR_SRC)/wutils/wmq \
+    $(DIR_SRC)/wutils/wsettings \
 
 O:=\
-    $(DIR_SRC)/wutils/wmq.o \
+    $(DIR_SRC)/wutils/wsettings.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
