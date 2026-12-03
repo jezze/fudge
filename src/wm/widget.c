@@ -269,6 +269,9 @@ unsigned int widget_isinteractive(struct widget *widget)
     case WIDGET_TYPE_TEXT:
         return widget_islink(widget);
 
+    case WIDGET_TYPE_ICON:
+        return widget->attributes.onclick != 0;
+
     case WIDGET_TYPE_BUTTON:
     case WIDGET_TYPE_CYCLE:
     case WIDGET_TYPE_BOX:

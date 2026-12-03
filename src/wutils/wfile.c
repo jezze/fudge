@@ -17,6 +17,8 @@ static unsigned int clipcut;
 static unsigned int opener;
 static unsigned int saver;
 static char filename[256];
+static char filepath[256];
+static unsigned int fileopen;
 
 static void updatepath(unsigned int wm)
 {
@@ -61,7 +63,7 @@ static void sendcontent(unsigned int wm)
     rows = 0;
     listing = 0;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- files\n@- actions\n= info display \"none\"\n= notfound display \"none\"\n");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- files\n= notfound display \"none\"\n");
     setbuttons(wm);
 
 }
@@ -157,37 +159,75 @@ static unsigned int getline(char *data, unsigned int count, unsigned int index, 
 
 }
 
-static char *getsuffix(void)
+static char *getsuffix(char *name)
 {
 
-    unsigned int length = cstring_length(path);
-    unsigned int start = buffer_lastbyte(path, length, '/');
-    unsigned int dot = buffer_lastbyte(path + start, length - start, '.');
+    unsigned int length = cstring_length(name);
+    unsigned int start = buffer_lastbyte(name, length, '/');
+    unsigned int dot = buffer_lastbyte(name + start, length - start, '.');
 
-    return (dot) ? path + start + dot - 1 : 0;
+    return (dot) ? name + start + dot - 1 : 0;
 
 }
 
-static void showfile(unsigned int wm, struct record *record)
+static unsigned int writeproperty(char *out, unsigned int size, unsigned int offset, char *id, char *label, char *value)
 {
 
-    unsigned int length = cstring_length(path);
-    unsigned int start = buffer_lastbyte(path, length, '/');
-    char *suffix = getsuffix();
+    unsigned int count = 0;
+
+    count += cstring_write_fmt(out, size, offset + count, "+ layout id \"file-%s-row\" in \"file-base\" flow \"horizontal-stretch\" spacing \"2\"\n", id);
+    count += cstring_write_fmt(out, size, offset + count, "+ panel id \"file-%s-label\" in \"file-%s-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"file-%s-label\" valign \"middle\" label \"%s\"\n", id, id, id, label);
+    count += cstring_write_fmt(out, size, offset + count, "+ box id \"file-%s-box\" in \"file-%s-row\" mode \"disabled\" padding \"3\" flow \"stretch\" span \"2\"\n+ text in \"file-%s-box\" label \"%s\"\n", id, id, id, value);
+
+    return count;
+
+}
+
+static void closefile(unsigned int wm)
+{
+
+    if (fileopen)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- file-window\n@- actions\n");
+
+    fileopen = 0;
+
+}
+
+static void openfile(unsigned int wm, struct record *record)
+{
+
+    char *name = filepath + fs_dirlength(filepath);
+    char *suffix = getsuffix(filepath);
     char labels[1024];
     unsigned int nlabels = (suffix) ? system_feed(0, 0, labels, 1024, "mq -query \".filetypes[suffix=%s].label\" %s", suffix, option_getstring("config")) : 0;
+    char dialog[MESSAGE_SIZE];
+    char size[32];
+    char id[16];
     char label[64];
+    unsigned int count = 0;
     unsigned int i;
 
-    if (!start)
-        start = buffer_eachbyte(path, length, ':', 0);
+    closefile(wm);
+    cstring_write_fmt(size, 32, 0, "%u bytes\\0", &record->size);
+    cstring_write_fmt(id, 16, 0, "%u\\0", &record->id);
 
-    sendcontent(wm);
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info display \"block\"\n= info-name label \"%s\"\n= info-path label \"Path: %s\"\n", path + start, path);
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= info-size label \"Size: %u bytes\"\n= info-id label \"Id: %u\"\n", &record->size, &record->id);
+    /* in one message, as the wm sizes a window when the message that makes it is parsed */
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ window id \"file-window\" label \"%s\" onclose \"closefile\"\n", name);
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ panel id \"file-base\" in \"file-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "name", "Name", name);
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "path", "Path", filepath);
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "type", "Type", "File");
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "size", "Size", size);
+    count += writeproperty(dialog, MESSAGE_SIZE, count, "id", "Id", id);
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ layout id \"file-space\" in \"file-base\" span \"1\"\n");
+    count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ each id \"actions\" in \"file-base\" data \"actions\" flow \"horizontal\" spacing \"2\"\n+ button in \"actions\" label \"{label}\" onclick \"action\"\n");
+
+    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
 
     for (i = 0; getline(labels, nlabels, i, label, 64); i++)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ actions %u label \"%s\"\n", &i, label);
+
+    fileopen = 1;
 
 }
 
@@ -238,7 +278,12 @@ static void updatecontent(unsigned int wm)
         else
         {
 
-            showfile(wm, &record);
+            cstring_write_fmt(filepath, 256, 0, "%s\\0", path);
+
+            path[fs_dirlength(path)] = '\0';
+
+            updatecontent(wm);
+            openfile(wm, &record);
 
         }
 
@@ -569,13 +614,20 @@ static void onwmevent(struct message *message)
         else if (line_iskind(data, length, "action"))
         {
 
-            char *suffix = getsuffix();
+            char *suffix = getsuffix(filepath);
             char commands[64];
             char name[64];
             unsigned int ncommands = (suffix) ? system_feed(0, 0, commands, 64, "mq -query \".filetypes[suffix=%s][%u].command\" %s", suffix, &row, option_getstring("config")) : 0;
 
             if (getline(commands, ncommands, 0, name, 64))
-                system_run(0, "%s \"%s\" &", name, path);
+                system_run(0, "%s \"%s\" &", name, filepath);
+
+        }
+
+        else if (line_iskind(data, length, "closefile"))
+        {
+
+            closefile(message->source);
 
         }
 

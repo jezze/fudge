@@ -1177,6 +1177,7 @@ static unsigned int getmousetype(int x, int y)
 
         case WIDGET_TYPE_BUTTON:
         case WIDGET_TYPE_CYCLE:
+        case WIDGET_TYPE_ICON:
         case WIDGET_TYPE_ITEM:
         case WIDGET_TYPE_SELECT:
         case WIDGET_TYPE_TAB:
