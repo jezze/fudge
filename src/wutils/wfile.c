@@ -538,6 +538,16 @@ static void sendvolumes(unsigned int wm)
     for (i = 0; getline(services, count, i, name, 64); i++)
     {
 
+        char volume[64];
+        unsigned int target;
+
+        cstring_write_fmt(volume, 64, 0, "%s:\\0", name);
+
+        target = fs_auth(volume);
+
+        if (!target || !fs_walk(target, 0, volume))
+            continue;
+
         if (c + 512 > MESSAGE_SIZE)
         {
 

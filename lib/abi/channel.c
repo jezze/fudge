@@ -129,18 +129,6 @@ static void apply(struct message *message)
 
 }
 
-static void dispatch(struct message *message)
-{
-
-    apply(message);
-
-    if (message->type < CHANNEL_EVENTS && listeners[message->type])
-        listeners[message->type](message);
-
-    finish(message);
-
-}
-
 static struct message *hand(struct message_box *box)
 {
 
@@ -192,6 +180,51 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
     }
 
     return ((status & ~MESSAGE_KERNEL) == MESSAGE_OK) ? status : 0;
+
+}
+
+static unsigned int isfsrequest(unsigned int event)
+{
+
+    switch (event)
+    {
+
+    case MESSAGE_TYPE_WALKREQUEST:
+    case MESSAGE_TYPE_READREQUEST:
+    case MESSAGE_TYPE_WRITEREQUEST:
+    case MESSAGE_TYPE_STATREQUEST:
+    case MESSAGE_TYPE_CREATEREQUEST:
+    case MESSAGE_TYPE_REMOVEREQUEST:
+        return 1;
+
+    }
+
+    return 0;
+
+}
+
+static void refuse(struct message *message)
+{
+
+    struct message_error error;
+
+    buffer_clear(&error, sizeof (struct message_error));
+    cstring_write(error.text, MESSAGE_TEXTSIZE, "Not a file service", 0);
+    deliver(0, message->source, MESSAGE_TYPE_ERROR, sizeof (struct message_error), &error, 0);
+
+}
+
+static void dispatch(struct message *message)
+{
+
+    apply(message);
+
+    if (message->type < CHANNEL_EVENTS && listeners[message->type])
+        listeners[message->type](message);
+    else if (isfsrequest(message->type))
+        refuse(message);
+
+    finish(message);
 
 }
 
