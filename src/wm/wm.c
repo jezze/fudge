@@ -1453,13 +1453,32 @@ static void launch(char *command)
 
 }
 
-static void opensettings(char *path)
+/* apply from these settings goes only to the task that owns the window */
+static void opensettings(struct widget *window)
 {
 
+    char *path = strpool_getstring(window->settings);
     unsigned int target = fs_auth(path);
 
     if (target && fs_walk(target, 0, path))
-        system_run(0, "%s \"%s\" &", option_getstring("settings"), path);
+    {
+
+        unsigned int settings = fs_spawn(option_getstring("settings"));
+
+        if (settings)
+        {
+
+            char instance[16];
+
+            cstring_write_fmt(instance, 16, 0, "%u\\0", &window->source);
+            channel_sendoption(settings, "instance", instance);
+            channel_sendpath(settings, path);
+            channel_send(settings, MESSAGE_TYPE_MAIN, 0, 0);
+            channel_send(settings, MESSAGE_TYPE_TERM, 0, 0);
+
+        }
+
+    }
 
 }
 
@@ -2957,7 +2976,7 @@ static void clickwidget(struct widget *widget)
             if (util_region_intersects(&rclose, state.mouseposition.x, state.mouseposition.y))
                 closewindow(widget);
             else if (widget->settings && util_region_intersects(&rmenu, state.mouseposition.x, state.mouseposition.y))
-                opensettings(strpool_getstring(widget->settings));
+                opensettings(widget);
 
         }
 

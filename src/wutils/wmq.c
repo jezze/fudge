@@ -2210,10 +2210,12 @@ static unsigned int sendlines(unsigned int target, struct batch *batch)
 
 }
 
+/* opened for one window, the lines go to its task only; otherwise the config service passes them to every linked task */
 static void publish(unsigned int source)
 {
 
-    unsigned int target = channel_lookup(option_getstring("config-service"));
+    unsigned int instance = option_getdecimal("instance");
+    unsigned int target = (instance) ? instance : channel_lookup(option_getstring("config-service"));
     unsigned int i;
 
     if (!target)
@@ -2599,6 +2601,7 @@ void init(void)
 
     option_add("wm-service", "wm");
     option_add("config-service", "config");
+    option_add("instance", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
