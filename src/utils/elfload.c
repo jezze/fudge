@@ -5,6 +5,8 @@
 #define RELOCATE_UNSUPPORTED            0
 #define RELOCATE_OK                     1
 #define RELOCATE_RANGE                  2
+#define NAMESIZE                        64
+#define CHUNKSIZE                       0x1000
 
 static char kerneldata[8192];
 static unsigned int kernelcount;
@@ -13,6 +15,7 @@ static unsigned int mapcount;
 static char lines[4096];
 static unsigned int linescount;
 static unsigned int width;
+static unsigned char chunk[CHUNKSIZE];
 
 static void writeaddress(char *out, unsigned int address)
 {
@@ -108,7 +111,7 @@ static unsigned int updateundefined(unsigned int source)
                 char data[4096];
                 unsigned int count;
 
-                cstring_write_fmt(module, 32, 0, "initrd:kernel/%w.ko.map\\0", symbol, &underscore);
+                cstring_write_fmt(module, 32, 0, "mem:%w.ko.map\\0", symbol, &underscore);
 
                 count = fs_read_path(module, data, 4096);
 
@@ -868,79 +871,134 @@ static void onmain(struct message *message)
 
 }
 
-static void load(unsigned int source, char *path)
+static unsigned int copyfile(unsigned int target, unsigned int id, char *name)
 {
 
-    unsigned int target = fs_auth(path);
+    unsigned int memtarget = fs_auth(name);
+    unsigned int memid = (memtarget) ? fs_walk(memtarget, 0, name) : 0;
+    unsigned int offset = 0;
+    unsigned int count;
 
-    if (target)
+    if (!memtarget || memid)
+        return memid;
+
+    memid = fs_create(memtarget, fs_walkparent(memtarget, name), name + fs_dirlength(name), cstring_length(name + fs_dirlength(name)));
+
+    if (!memid)
+        return 0;
+
+    while ((count = fs_read(target, id, chunk, CHUNKSIZE, offset)))
     {
 
-        unsigned int id = fs_walk(target, 0, path);
+        if (fs_write_all(memtarget, memid, chunk, count, offset) != count)
+            break;
 
-        if (id)
+        offset += count;
+
+    }
+
+    if (!count && offset)
+        return memid;
+
+    fs_remove(memtarget, fs_walkparent(memtarget, name), memid);
+
+    return 0;
+
+}
+
+static void link(unsigned int source, char *path, unsigned int target, unsigned int id, struct elf64_header *header, char *mapname)
+{
+
+    unsigned int class = header->identify[ELF_IDENTITY_CLASS];
+    unsigned int address = fs_map(target, id);
+
+    if (!address)
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not map module: %s\n", path);
+
+        return;
+
+    }
+
+    mapcount = fs_read_path(mapname, mapdata, 4096);
+
+    if (mapcount && countsymbols('L'))
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Already loaded: %s\n", path);
+
+    }
+
+    else if (mapcount && !updateundefined(source))
+    {
+
+        unsigned int textoffset = (class == ELF_IDENTITY_CLASS_64) ? link64(source, target, id, header, address) : link32(source, target, id, (struct elf_header *)header, address);
+
+        if (textoffset)
         {
 
-            struct elf64_header header;
-
-            if (fs_read_full(target, id, &header, ELF64_HEADER_SIZE, 0) >= ELF_HEADER_SIZE && elf_validate((struct elf_header *)&header))
-            {
-
-                unsigned int class = (sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32;
-
-                if (header.identify[ELF_IDENTITY_CLASS] != class)
-                {
-
-                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported module format: %s\n", path);
-
-                }
-
-                else
-                {
-
-                    unsigned int address = fs_map(target, id);
-
-                    if (address)
-                    {
-
-                        char mapname[256];
-
-                        cstring_write_fmt(mapname, 256, 0, "%s.map\\0", path);
-
-                        mapcount = fs_read_path(mapname, mapdata, 4096);
-
-                        if (mapcount && countsymbols('L'))
-                        {
-
-                            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Already loaded: %s\n", path);
-
-                        }
-
-                        else if (mapcount && !updateundefined(source))
-                        {
-
-                            unsigned int textoffset = (class == ELF_IDENTITY_CLASS_64) ? link64(source, target, id, &header, address) : link32(source, target, id, (struct elf_header *)&header, address);
-
-                            if (textoffset)
-                            {
-
-                                relocate(address + textoffset);
-                                fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
-                                call_load(target, id);
-
-                            }
-
-                        }
-
-                    }
-
-                }
-
-            }
+            relocate(address + textoffset);
+            fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
+            call_load(target, id);
 
         }
 
     }
+
+}
+
+static void load(unsigned int source, char *path)
+{
+
+    unsigned int target = fs_auth(path);
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    struct elf64_header header;
+    char mapname[256];
+    char copyname[NAMESIZE];
+    char copymapname[NAMESIZE];
+    unsigned int copyid;
+    unsigned int copymapid;
+
+    if (!id)
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+
+        return;
+
+    }
+
+    if (fs_read_full(target, id, &header, ELF64_HEADER_SIZE, 0) < ELF_HEADER_SIZE || !elf_validate((struct elf_header *)&header))
+        return;
+
+    if (header.identify[ELF_IDENTITY_CLASS] != ((sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32))
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported module format: %s\n", path);
+
+        return;
+
+    }
+
+    /* the module is linked and run from a copy in mem:, so the file it came from is never changed */
+    cstring_write_fmt(mapname, 256, 0, "%s.map\\0", path);
+    cstring_write_fmt(copyname, NAMESIZE, 0, "mem:%s\\0", path + fs_dirlength(path));
+    cstring_write_fmt(copymapname, NAMESIZE, 0, "mem:%s.map\\0", path + fs_dirlength(path));
+
+    copyid = copyfile(target, id, copyname);
+    copymapid = copyfile(target, fs_walk(target, 0, mapname), copymapname);
+
+    if (!copyid || !copymapid)
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not copy module: %s\n", path);
+
+        return;
+
+    }
+
+    link(source, path, fs_auth(copyname), copyid, &header, copymapname);
 
 }
 

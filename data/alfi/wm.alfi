@@ -35,6 +35,7 @@
 @ apps browser run "root:bin/browser" label "Browser"
 @ apps calculator run "initrd:bin/wcalc" label "Calculator"
 @ apps disks run "initrd:bin/wdisk" label "Disks"
+@ apps install run "initrd:bin/winstall" label "Install"
 @ games doom run "root:bin/doom" label "Doom"
 @ games pop run "root:bin/pop" label "Prince of Persia"
 @ games nes run "initrd:bin/wfile -mode select -command root:bin/nes" label "NES"

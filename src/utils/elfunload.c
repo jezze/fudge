@@ -2,6 +2,8 @@
 #include <abi.h>
 #include <binary.h>
 
+#define NAMESIZE                        64
+
 static char mapdata[4096];
 static unsigned int mapcount;
 static unsigned int width;
@@ -34,37 +36,24 @@ static unsigned int marksymbols(char from, char to)
 static void onpath(struct message *message)
 {
 
-    unsigned int target = fs_auth(message->data);
+    char *path = message->data;
+    char *name = path + fs_dirlength(path);
+    char copyname[NAMESIZE];
+    char mapname[NAMESIZE];
+    unsigned int target;
+    unsigned int id;
 
-    if (target)
-    {
+    cstring_write_fmt(copyname, NAMESIZE, 0, "mem:%s\\0", name);
+    cstring_write_fmt(mapname, NAMESIZE, 0, "mem:%s.map\\0", name);
 
-        unsigned int id = fs_walk(target, 0, message->data);
+    target = fs_auth(copyname);
+    id = (target) ? fs_walk(target, 0, copyname) : 0;
+    mapcount = (id) ? fs_read_path(mapname, mapdata, 4096) : 0;
 
-        if (id)
-        {
-
-            char mapname[256];
-
-            cstring_write_fmt(mapname, 256, 0, "%s.map\\0", message->data);
-
-            mapcount = fs_read_path(mapname, mapdata, 4096);
-
-            if (!marksymbols('L', 'X'))
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not loaded: %s\n", message->data);
-            else if (call_unload(target, id) == MESSAGE_OK)
-                fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
-
-        }
-
-        else
-        {
-
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
-
-        }
-
-    }
+    if (!mapcount || !marksymbols('L', 'X'))
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not loaded: %s\n", path);
+    else if (call_unload(target, id) == MESSAGE_OK)
+        fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
 
 }
 

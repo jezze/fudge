@@ -155,11 +155,12 @@ $(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) | $(DIR_BUILD)
 	@mkdir -p $@/grub
 	$(if $(wildcard grub/$(LOADER).cfg),@cp -f grub/$(LOADER).cfg $@/grub/grub.cfg)
 
-$(DIR_BUILDINITRD): $(LIB) $(BIN) $(KMAP) $(KMOD) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
+$(DIR_BUILDINITRD): $(KERNEL) $(LIB) $(BIN) $(KMAP) $(KMOD) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
 	@echo BUILD INITRD $@
 	@rm -rf $@
 	@mkdir -p $@
 	@mkdir -p $@/boot
+	@cp $(KERNEL) $@/boot
 	@mkdir -p $@/bin
 	@cp $(filter-out $(ROOTBIN),$(BIN)) $@/bin
 	@mkdir -p $@/data

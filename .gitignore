@@ -97,6 +97,7 @@ src/wutils/wabout
 src/wutils/wcalc
 src/wutils/wdisk
 src/wutils/wedit
+src/wutils/winstall
 src/wutils/wfile
 src/wutils/wconnect
 src/wutils/wmq

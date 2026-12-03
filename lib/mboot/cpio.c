@@ -164,22 +164,6 @@ static unsigned int getrecord(unsigned int id, struct record *record)
 
 }
 
-static unsigned int map(unsigned int id)
-{
-
-    struct cpio_header *header = getheader(id);
-
-    return (header) ? id + cpio_filedata(header) : 0;
-
-}
-
-static unsigned long locate(unsigned int target, unsigned int id)
-{
-
-    return (target == server.inode && isheader(id)) ? map(id) : 0;
-
-}
-
 static unsigned int read(unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
@@ -298,25 +282,6 @@ static unsigned int write(unsigned int id, void *buffer, unsigned int count, uns
     struct cpio_header *header = getheader(id);
 
     return (header) ? buffer_write((void *)((unsigned long)id + cpio_filedata(header)), cpio_filesize(header), buffer, count, offset) : 0;
-
-}
-
-static unsigned int onmaprequest(unsigned int source, unsigned int count, void *data)
-{
-
-    struct message_maprequest *request = message_validate(MESSAGE_TYPE_MAPREQUEST, data, count);
-    struct message_mapresponse response;
-
-    if (request)
-    {
-
-        response.address = (isheader(request->id)) ? map(request->id) : 0;
-
-        return kernel_place(server.inode, source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
-
-    }
-
-    return MESSAGE_FAILED;
 
 }
 
@@ -457,9 +422,6 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
     switch (event)
     {
 
-    case MESSAGE_TYPE_MAPREQUEST:
-        return onmaprequest(source, count, data);
-
     case MESSAGE_TYPE_READREQUEST:
         return onreadrequest(source, count, data);
 
@@ -486,7 +448,6 @@ void cpio_setup(unsigned int addr)
 
     address = addr;
     service_register(&service, pool_attachnode(&server));
-    abi_setlocate(locate);
 
 }
 

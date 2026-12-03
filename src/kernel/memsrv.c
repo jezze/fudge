@@ -18,6 +18,7 @@ struct file
 
     unsigned int used;
     unsigned int linked;
+    unsigned int pinned;
     unsigned int ntasks;
     unsigned int size;
     unsigned int first;
@@ -34,6 +35,7 @@ static struct resource server;
 static struct service service;
 static struct file files[MEMSRV_FILES];
 static unsigned short next[MEMSRV_PAGES];
+static unsigned char freemap[MEMSRV_PAGES];
 static unsigned int freepages;
 static unsigned int nfree;
 static unsigned long base;
@@ -107,7 +109,7 @@ static unsigned int grow(struct file *file, unsigned int size)
     unsigned int have = countpages(file->size);
     unsigned int need = countpages(size);
 
-    if (need > FILEPAGES || need - have > nfree)
+    if (need > FILEPAGES || need - have > nfree || (file->pinned && need > have))
         return 0;
 
     for (; have < need; have++)
@@ -252,7 +254,7 @@ static unsigned long findgap(struct mmap_header *header, unsigned int size)
 static void release(struct file *file)
 {
 
-    if (file->used && !file->linked && !file->ntasks)
+    if (file->used && !file->linked && !file->ntasks && !file->pinned)
     {
 
         if (file->size)
@@ -398,6 +400,7 @@ static unsigned int create(unsigned int parent, char *name, unsigned int length)
 
                 file->used = 1;
                 file->linked = 1;
+                file->pinned = 0;
                 file->ntasks = 0;
                 file->size = 0;
                 file->cachepage = NONE;
@@ -502,6 +505,135 @@ static unsigned int unmap(unsigned int source, unsigned int id)
 
 }
 
+static unsigned int iscontiguous(struct file *file)
+{
+
+    unsigned int count = countpages(file->size);
+    unsigned int page = file->first;
+    unsigned int i;
+
+    for (i = 1; i < count; i++, page = next[page])
+    {
+
+        if (next[page] != page + 1)
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
+static unsigned int findrun(unsigned int count)
+{
+
+    unsigned int run = 0;
+    unsigned int i;
+
+    for (i = 0; i < MEMSRV_PAGES; i++)
+    {
+
+        run = (freemap[i]) ? run + 1 : 0;
+
+        if (run == count)
+            return i + 1 - count;
+
+    }
+
+    return NONE;
+
+}
+
+static void markfree(void)
+{
+
+    unsigned int page;
+
+    buffer_clear(freemap, MEMSRV_PAGES);
+
+    for (page = freepages; page != NONE; page = next[page])
+        freemap[page] = 1;
+
+}
+
+static void rebuildfree(void)
+{
+
+    unsigned int i;
+
+    freepages = NONE;
+    nfree = 0;
+
+    for (i = MEMSRV_PAGES; i > 0; i--)
+    {
+
+        if (freemap[i - 1])
+        {
+
+            next[i - 1] = freepages;
+            freepages = i - 1;
+            nfree++;
+
+        }
+
+    }
+
+}
+
+static unsigned int pin(struct file *file)
+{
+
+    unsigned int count = countpages(file->size);
+
+    if (file->pinned)
+        return 1;
+
+    /* pages mapped into tasks can not move */
+    if (!count || file->ntasks)
+        return 0;
+
+    if (!iscontiguous(file))
+    {
+
+        unsigned int start;
+        unsigned int page;
+        unsigned int i;
+
+        markfree();
+
+        start = findrun(count);
+
+        if (start == NONE)
+            return 0;
+
+        for (i = 0, page = file->first; i < count; i++, page = next[page])
+        {
+
+            buffer_copy((void *)(base + (start + i) * MEMSRV_PAGESIZE), (void *)(base + page * MEMSRV_PAGESIZE), MEMSRV_PAGESIZE);
+
+            freemap[page] = 1;
+            freemap[start + i] = 0;
+
+        }
+
+        for (i = 0; i < count; i++)
+            next[start + i] = (i + 1 < count) ? start + i + 1 : NONE;
+
+        file->first = start;
+        file->last = start + count - 1;
+        file->cachepage = NONE;
+
+        rebuildfree();
+
+    }
+
+    /* code may run from a pinned file, so its pages never move, grow or go back */
+    file->pinned = 1;
+
+    return 1;
+
+}
+
 static unsigned int oncreaterequest(unsigned int source, unsigned int count, void *data)
 {
 
@@ -514,6 +646,27 @@ static unsigned int oncreaterequest(unsigned int source, unsigned int count, voi
         response.id = create(request->parent, (char *)(request + 1), request->count);
 
         return kernel_place(server.inode, source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
+
+    }
+
+    return MESSAGE_FAILED;
+
+}
+
+static unsigned int onmaprequest(unsigned int source, unsigned int count, void *data)
+{
+
+    struct message_maprequest *request = message_validate(MESSAGE_TYPE_MAPREQUEST, data, count);
+    struct message_mapresponse response;
+
+    if (request)
+    {
+
+        struct file *file = getfile(request->id);
+
+        response.address = (file && pin(file)) ? base + file->first * MEMSRV_PAGESIZE : 0;
+
+        return kernel_place(server.inode, source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
 
     }
 
@@ -677,6 +830,9 @@ static unsigned int handle(unsigned int source, unsigned int event, unsigned int
     case MESSAGE_TYPE_CREATEREQUEST:
         return oncreaterequest(source, count, data);
 
+    case MESSAGE_TYPE_MAPREQUEST:
+        return onmaprequest(source, count, data);
+
     case MESSAGE_TYPE_MMAPREQUEST:
         return onmmaprequest(source, count, data);
 
@@ -746,6 +902,25 @@ unsigned long memsrv_getbase(unsigned int target, unsigned int id)
     spinlock_release(&spinlock);
 
     return paddress;
+
+}
+
+unsigned long memsrv_locate(unsigned int target, unsigned int id)
+{
+
+    struct file *file;
+    unsigned long address = 0;
+
+    spinlock_acquire(&spinlock);
+
+    file = getused(id);
+
+    if (target == server.inode && file && file->pinned)
+        address = base + file->first * MEMSRV_PAGESIZE;
+
+    spinlock_release(&spinlock);
+
+    return address;
 
 }
 
