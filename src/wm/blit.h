@@ -8,7 +8,9 @@
 #define BLIT_ICON_X                     3
 #define BLIT_ICON_ARROWLEFT             4
 #define BLIT_ICON_ARROWRIGHT            5
-#define BLIT_ICONS                      6
+#define BLIT_ICON_DIRECTORY             6
+#define BLIT_ICON_FILE                  7
+#define BLIT_ICONS                      8
 
 struct blit_image
 {
@@ -36,6 +38,8 @@ void blit_text(struct blit_display *display, struct text_font *font, char *text,
 void blit_iconarrowdown(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconarrowleft(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconarrowright(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_icondirectory(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconfile(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconminimize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);

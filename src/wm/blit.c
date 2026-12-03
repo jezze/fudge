@@ -310,6 +310,20 @@ void blit_iconcursor(struct blit_display *display, struct util_region *region, i
 
 }
 
+void blit_icondirectory(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_DIRECTORY], region, line, x0, x2, color);
+
+}
+
+void blit_iconfile(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_FILE], region, line, x0, x2, color);
+
+}
+
 void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 

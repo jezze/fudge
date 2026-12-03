@@ -12,6 +12,7 @@
 #define WIDGET_TYPE_CYCLE               18
 #define WIDGET_TYPE_TAB                 20
 #define WIDGET_TYPE_EACH                21
+#define WIDGET_TYPE_ICON                22
 
 struct widget_attributes
 {

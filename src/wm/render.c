@@ -814,6 +814,15 @@ static struct util_size getsizemedia(struct widget *widget, struct util_size *li
 
 }
 
+static struct util_size getsizeicon(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
+{
+
+    unsigned int side = pool_getfont(widget->attributes.weight)->lineheight;
+
+    return util_size(side, side);
+
+}
+
 static struct util_size getsizeswatch(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
@@ -1025,6 +1034,19 @@ static void rendermedia(struct blit_display *display, struct widget *widget, int
     }
 
     blit_line(display, CONFIG_MEDIA_MISSING, x0, x2);
+
+}
+
+static void rendericon(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
+{
+
+    char *source = strpool_getstring(widget->attributes.source);
+    unsigned int color = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
+
+    if (cstring_match(source, "directory"))
+        blit_icondirectory(display, &widget->placement, line, x0, x2, color);
+    else if (cstring_match(source, "file"))
+        blit_iconfile(display, &widget->placement, line, x0, x2, color);
 
 }
 
@@ -1472,6 +1494,7 @@ void render_init(void)
     setupcall(WIDGET_TYPE_BUTTON, getsizebutton, 0, renderbutton);
     setupcall(WIDGET_TYPE_CYCLE, getsizecycle, 0, rendercycle);
     setupcall(WIDGET_TYPE_FILL, getsizefixed, 0, renderfill);
+    setupcall(WIDGET_TYPE_ICON, getsizeicon, 0, rendericon);
     setupcall(WIDGET_TYPE_ITEM, getsizechildren, 0, renderitem);
     setupcall(WIDGET_TYPE_SWATCH, getsizeswatch, 0, renderswatch);
     setupcall(WIDGET_TYPE_TAB, getsizechildren, 0, rendertab);

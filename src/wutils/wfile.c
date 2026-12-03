@@ -109,7 +109,10 @@ static void listdirectory(unsigned int wm, unsigned int target, unsigned int id)
 
             }
 
-            c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ files %u path \"%s\"\n", &row, name);
+            if (record->type == RECORD_TYPE_DIRECTORY)
+                c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ files %u icon \"directory\" path \"%s\"\n", &row, name);
+            else
+                c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ files %u icon \"file\" path \"%s\" size \"%u bytes\"\n", &row, name, &record->size);
             offset = record->offset;
             row++;
 

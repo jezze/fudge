@@ -22,7 +22,7 @@
 #define NUM_COMMANDS                    7
 #define NAME_SIZE                       256
 #define TEMPLATE_SIZE                   4096
-#define NUM_WIDGETS                     14
+#define NUM_WIDGETS                     15
 #define NUM_ATTRIBUTES                  30
 
 static struct util_token commands[NUM_COMMANDS] =
@@ -43,6 +43,7 @@ static struct util_token widgets[NUM_WIDGETS] =
     {WIDGET_TYPE_CYCLE, "cycle"},
     {WIDGET_TYPE_EACH, "each"},
     {WIDGET_TYPE_FILL, "fill"},
+    {WIDGET_TYPE_ICON, "icon"},
     {WIDGET_TYPE_ITEM, "item"},
     {WIDGET_TYPE_LAYOUT, "layout"},
     {WIDGET_TYPE_MEDIA, "media"},
