@@ -10,6 +10,7 @@
 #define GLITCHLIMIT                     0x80000000
 #define MIB                             0x100000
 #define SERVICENAMESIZE                 64
+#define SPEEDSIZE                       32
 #define AREAS                           3
 #define AREA_CPU                        0
 #define AREA_MEMORY                     1
@@ -32,11 +33,21 @@ struct sample
 
 };
 
+struct disksample
+{
+
+    struct sample usage;
+    unsigned int readbytes;
+    unsigned int writebytes;
+    unsigned int seen;
+
+};
+
 static char *arealabels[AREAS] = {"CPU", "Memory", "Disk"};
 static char *areaids[AREAS] = {"cpu", "memory", "disk"};
 static char cores[CORESSIZE];
 static struct sample cpusamples[CPUS];
-static struct sample disksamples[DISKS];
+static struct disksample disksamples[DISKS];
 static unsigned int showncpus;
 static unsigned int showndisks;
 static char out[MESSAGE_SIZE];
@@ -250,6 +261,20 @@ static void refreshmemory(void)
 
 }
 
+static void writespeed(char *buffer, unsigned int bytes)
+{
+
+    unsigned int kib = bytes / 1024 * 1000 / REFRESHMS;
+    unsigned int whole = kib / 1024;
+    unsigned int tenth = (kib % 1024) * 10 / 1024;
+
+    if (whole)
+        cstring_write_fmt(buffer, SPEEDSIZE, 0, "%u.%u MiB/s\\0", &whole, &tenth);
+    else
+        cstring_write_fmt(buffer, SPEEDSIZE, 0, "%u KiB/s\\0", &kib);
+
+}
+
 static void refreshdisk(void)
 {
 
@@ -271,14 +296,26 @@ static void refreshdisk(void)
         if (target && channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && MIB % info.blocksize == 0)
         {
 
+            struct disksample *sample = &disksamples[i];
             unsigned int size = info.blockcount / (MIB / info.blocksize);
-            unsigned int usage = measure(&disksamples[i], info.busy, info.idle);
+            unsigned int usage = measure(&sample->usage, info.busy, info.idle);
+            /* the first read has nothing to compare with */
+            unsigned int readbytes = (sample->seen) ? info.readbytes - sample->readbytes : 0;
+            unsigned int writebytes = (sample->seen) ? info.writebytes - sample->writebytes : 0;
             /* filesystem usage is not known yet */
             unsigned int used = 0;
+            char read[SPEEDSIZE];
+            char write[SPEEDSIZE];
 
+            sample->readbytes = info.readbytes;
+            sample->writebytes = info.writebytes;
+            sample->seen = 1;
+
+            writespeed(read, readbytes);
+            writespeed(write, writebytes);
             reserve();
 
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\"\n", &ndisks, name, &size, &used, &usage);
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\"\n", &ndisks, name, &size, &used, &usage, read, write);
 
             ndisks++;
 
