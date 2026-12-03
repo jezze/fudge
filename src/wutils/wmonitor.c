@@ -37,6 +37,8 @@ static char *areaids[AREAS] = {"cpu", "memory", "disk"};
 static char cores[CORESSIZE];
 static struct sample cpusamples[CPUS];
 static struct sample disksamples[DISKS];
+static unsigned int showncpus;
+static unsigned int showndisks;
 static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
@@ -157,6 +159,25 @@ static void addsize(char *id, unsigned int kib)
 
 }
 
+/* records are updated in place by key and only the extra ones removed, as unsetting a whole set scrolls its box back to the top */
+static unsigned int removestale(char *set, unsigned int count, unsigned int shown)
+{
+
+    unsigned int key;
+
+    for (key = count; key < shown; key++)
+    {
+
+        reserve();
+
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- %s %u\n", set, &key);
+
+    }
+
+    return count;
+
+}
+
 static void refreshcpu(void)
 {
 
@@ -165,10 +186,6 @@ static void refreshcpu(void)
     unsigned int ncpus = 0;
     unsigned int core = 0;
     unsigned int busy = 0;
-
-    reserve();
-
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- cpus\n");
 
     while (offset < count)
     {
@@ -199,6 +216,8 @@ static void refreshcpu(void)
         offset += linelength + 1;
 
     }
+
+    showncpus = removestale("cpus", ncpus, showncpus);
 
 }
 
@@ -238,10 +257,6 @@ static void refreshdisk(void)
     unsigned int ndisks = 0;
     unsigned int i;
 
-    reserve();
-
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- disks\n");
-
     for (i = 0; i < DISKS; i++)
     {
 
@@ -270,6 +285,8 @@ static void refreshdisk(void)
         }
 
     }
+
+    showndisks = removestale("disks", ndisks, showndisks);
 
 }
 
