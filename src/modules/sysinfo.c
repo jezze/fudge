@@ -4,7 +4,7 @@
 #include <modules/driver.h>
 
 #define ROOT                            0x0001
-#define ROOTRECORDS                     9
+#define ROOTRECORDS                     10
 #define OUTPUTSIZE                      0x4000
 
 static struct resource server;
@@ -261,6 +261,23 @@ static unsigned int writepages(void)
 
 }
 
+static unsigned int writememory(void)
+{
+
+    struct memsrv_usage usage = memsrv_getusage();
+    unsigned int pagesize = MEMSRV_PAGESIZE;
+    unsigned int c = 0;
+
+    c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
+    c += cstring_write_fmt(output, OUTPUTSIZE, c, "  pagesize: %u\n", &pagesize);
+    c += cstring_write_fmt(output, OUTPUTSIZE, c, "  total: %u\n", &usage.total);
+    c += cstring_write_fmt(output, OUTPUTSIZE, c, "  free: %u\n", &usage.free);
+    c += cstring_write_fmt(output, OUTPUTSIZE, c, "}\n");
+
+    return c;
+
+}
+
 static unsigned int readroot(unsigned int id, unsigned int offset, unsigned int count, void *data)
 {
 
@@ -308,6 +325,9 @@ static unsigned int write(unsigned int id)
 
     case 0x1007:
         return writepages();
+
+    case 0x1008:
+        return writememory();
 
     }
 
@@ -536,6 +556,7 @@ void module_init(void)
     record_init(&rootrecords[6], 0x1005, RECORD_TYPE_NORMAL, 0, 7, 8, "buses.mq");
     record_init(&rootrecords[7], 0x1006, RECORD_TYPE_NORMAL, 0, 8, 10, "drivers.mq");
     record_init(&rootrecords[8], 0x1007, RECORD_TYPE_NORMAL, 0, 9, 8, "pages.mq");
+    record_init(&rootrecords[9], 0x1008, RECORD_TYPE_NORMAL, 0, 10, 9, "memory.mq");
     spinlock_init(&spinlock);
     resource_init(&server, 0, 0, operands_place);
     service_init(&service, "sysinfo");

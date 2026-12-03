@@ -951,6 +951,31 @@ unsigned int memsrv_read(unsigned int id, void *buffer, unsigned int count, unsi
 
 }
 
+struct memsrv_usage memsrv_getusage(void)
+{
+
+    struct memsrv_usage usage;
+    unsigned int i;
+
+    spinlock_acquire(&spinlock);
+
+    usage.free = nfree;
+    usage.total = nfree;
+
+    for (i = 0; i < MEMSRV_FILES; i++)
+    {
+
+        if (files[i].used)
+            usage.total += countpages(files[i].size);
+
+    }
+
+    spinlock_release(&spinlock);
+
+    return usage;
+
+}
+
 void memsrv_untask(unsigned int itask)
 {
 

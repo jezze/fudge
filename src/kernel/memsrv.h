@@ -4,10 +4,19 @@
 #define MEMSRV_PAGESIZE                 0x1000
 #define MEMSRV_NAMESIZE                 32
 
+struct memsrv_usage
+{
+
+    unsigned int total;
+    unsigned int free;
+
+};
+
 unsigned long memsrv_getpage(unsigned int id, unsigned int offset);
 unsigned long memsrv_getbase(unsigned int target, unsigned int id);
 unsigned long memsrv_locate(unsigned int target, unsigned int id);
 unsigned int memsrv_read(unsigned int id, void *buffer, unsigned int count, unsigned int offset);
+struct memsrv_usage memsrv_getusage(void);
 void memsrv_untask(unsigned int itask);
 void memsrv_addmemory(unsigned long address, unsigned long size);
 void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned long vaddress, unsigned int size));
