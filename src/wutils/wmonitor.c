@@ -1,0 +1,318 @@
+#include <fudge.h>
+#include <abi.h>
+
+#define DATASIZE                        256
+#define CORESSIZE                       0x4000
+#define REFRESHMS                       1000
+#define DISKS                           8
+#define MIB                             0x100000
+#define SERVICENAMESIZE                 64
+#define AREAS                           3
+#define AREA_CPU                        0
+#define AREA_MEMORY                     1
+#define AREA_DISK                       2
+
+struct usage
+{
+
+    unsigned int total;
+    unsigned int used;
+    unsigned int free;
+
+};
+
+static char *arealabels[AREAS] = {"CPU", "Memory", "Disk"};
+static char *areaids[AREAS] = {"cpu", "memory", "disk"};
+static char cores[CORESSIZE];
+static unsigned int wm;
+static unsigned int area;
+
+static unsigned int getvalue(char *data, unsigned int count, char *key)
+{
+
+    unsigned int length = cstring_length(key);
+    unsigned int offset = 0;
+
+    while (offset < count)
+    {
+
+        char *line = data + offset;
+        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
+
+        if (linelength > length && buffer_match(line, key, length))
+            return cstring_read_value(line + length, linelength - length, 10);
+
+        offset += linelength + 1;
+
+    }
+
+    return 0;
+
+}
+
+static struct usage readusage(void)
+{
+
+    char data[DATASIZE];
+    struct usage usage;
+    unsigned int count = fs_read_path(option_getstring("memory"), data, DATASIZE);
+    unsigned int kib = getvalue(data, count, "  pagesize: ") / 1024;
+
+    usage.total = getvalue(data, count, "  total: ") * kib;
+    usage.free = getvalue(data, count, "  free: ") * kib;
+    usage.used = (usage.total > usage.free) ? usage.total - usage.free : 0;
+
+    return usage;
+
+}
+
+static void sendsize(char *id, unsigned int kib)
+{
+
+    unsigned int whole = kib / 1024;
+    unsigned int tenth = (kib % 1024) * 10 / 1024;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s label \"%u.%u MiB\"\n", id, &whole, &tenth);
+
+}
+
+static void refreshcpu(void)
+{
+
+    char *key = "      id: ";
+    unsigned int length = cstring_length(key);
+    unsigned int count = fs_read_path(option_getstring("cores"), cores, CORESSIZE);
+    unsigned int offset = 0;
+    unsigned int ncpus = 0;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- cpus\n");
+
+    while (offset < count)
+    {
+
+        char *line = cores + offset;
+        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
+
+        if (linelength > length && buffer_match(line, key, length))
+        {
+
+            unsigned int core = cstring_read_value(line + length, linelength - length, 10);
+            /* no per-core load is measured yet */
+            unsigned int usage = 0;
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ cpus %u core \"%u\" usage \"%u\"\n", &ncpus, &core, &usage);
+
+            ncpus++;
+
+        }
+
+        offset += linelength + 1;
+
+    }
+
+}
+
+static void refreshmemory(void)
+{
+
+    struct usage usage = readusage();
+    unsigned int percent;
+
+    if (!usage.total)
+    {
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= total label \"Unknown\"\n= used label \"Unknown\"\n= free label \"Unknown\"\n= percent label \"Unknown\"\n");
+
+        return;
+
+    }
+
+    sendsize("total", usage.total);
+    sendsize("used", usage.used);
+    sendsize("free", usage.free);
+
+    percent = usage.used * 100 / usage.total;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= percent label \"%u%s\"\n", &percent, "%");
+
+}
+
+static void refreshdisk(void)
+{
+
+    char *service = option_getstring("block-service");
+    unsigned int ndisks = 0;
+    unsigned int i;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- disks\n");
+
+    for (i = 0; i < DISKS; i++)
+    {
+
+        struct message_blockinfo info;
+        char name[SERVICENAMESIZE];
+        unsigned int target;
+
+        cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", service, &i);
+
+        target = channel_lookup(name);
+
+        if (target && channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && MIB % info.blocksize == 0)
+        {
+
+            unsigned int size = info.blockcount / (MIB / info.blocksize);
+            /* neither filesystem usage nor device load is known yet */
+            unsigned int used = 0;
+            unsigned int usage = 0;
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\"\n", &ndisks, name, &size, &used, &usage);
+
+            ndisks++;
+
+        }
+
+    }
+
+}
+
+static void refresh(void)
+{
+
+    switch (area)
+    {
+
+    case AREA_CPU:
+        refreshcpu();
+
+        break;
+
+    case AREA_MEMORY:
+        refreshmemory();
+
+        break;
+
+    case AREA_DISK:
+        refreshdisk();
+
+        break;
+
+    }
+
+}
+
+static void sendareas(void)
+{
+
+    unsigned int i;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- areas\n");
+
+    for (i = 0; i < AREAS; i++)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ areas %u label \"%s\"\n", &i, arealabels[i]);
+
+}
+
+static void setarea(unsigned int index)
+{
+
+    unsigned int i;
+
+    area = index;
+
+    for (i = 0; i < AREAS; i++)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s display \"%s\"\n", areaids[i], (i == area) ? "block" : "none");
+
+    refresh();
+
+}
+
+static void settimer(unsigned int timer, unsigned int ms)
+{
+
+    struct message_timerrequest timerrequest;
+
+    timerrequest.id = 0;
+    timerrequest.ms = ms;
+    timerrequest.repeat = 1;
+
+    channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
+
+}
+
+static void onmain(struct message *message)
+{
+
+    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+
+    wm = channel_lookup(option_getstring("wm-service"));
+
+    if (wm)
+    {
+
+        char *alfi = "initrd:data/alfi/wmonitor.alfi";
+
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        sendareas();
+        setarea(AREA_CPU);
+
+        if (timer)
+            settimer(timer, REFRESHMS);
+
+        channel_hold();
+
+        if (timer)
+            settimer(timer, 0);
+
+        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+
+    }
+
+}
+
+static void ontimerexpire(struct message *message)
+{
+
+    refresh();
+
+}
+
+static void onwmevent(struct message *message)
+{
+
+    struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
+
+    if (event)
+    {
+
+        char *data = (char *)(event + 1);
+        unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
+        struct line_value key = line_getvalue(data, length, "key");
+
+        if (line_iskind(data, length, "area") && key.length)
+        {
+
+            unsigned int index = cstring_read_value(key.start, key.length, 10);
+
+            if (index < AREAS && index != area)
+                setarea(index);
+
+        }
+
+    }
+
+}
+
+void init(void)
+{
+
+    option_add("cores", "sysinfo:cores.mq");
+    option_add("memory", "sysinfo:memory.mq");
+    option_add("block-service", "block");
+    option_add("timer-service", "timer/0");
+    option_add("wm-service", "wm");
+    channel_bind(MESSAGE_TYPE_MAIN, onmain);
+    channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
+    channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
+
+}
+

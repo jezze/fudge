@@ -26,10 +26,10 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
-    $(DIR_SRC)/wutils/wmem \
+    $(DIR_SRC)/wutils/wmonitor \
 
 O:=\
-    $(DIR_SRC)/wutils/wmem.o \
+    $(DIR_SRC)/wutils/wmonitor.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

@@ -35,7 +35,7 @@
 @ apps browser run "root:bin/browser" label "Browser"
 @ apps calculator run "initrd:bin/wcalc" label "Calculator"
 @ apps disks run "initrd:bin/wdisk" label "Disk Manager"
-@ apps memory run "initrd:bin/wmem" label "Memory Manager"
+@ apps monitor run "initrd:bin/wmonitor" label "System Monitor"
 @ apps install run "initrd:bin/winstall" label "Install"
 @ games doom run "root:bin/doom" label "Doom"
 @ games pop run "root:bin/pop" label "Prince of Persia"
