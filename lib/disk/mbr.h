@@ -23,4 +23,6 @@ struct mbr
 
 };
 
+unsigned int mbr_read32(unsigned char *value);
+void mbr_write32(unsigned char *value, unsigned int data);
 unsigned int mbr_validate(struct mbr *mbr);

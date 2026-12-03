@@ -31,5 +31,7 @@ struct gpt_entry
 };
 
 unsigned int gpt_read32(unsigned char *value);
+void gpt_write32(unsigned char *value, unsigned int data);
+unsigned int gpt_crc32(unsigned int crc, void *data, unsigned int count);
 unsigned int gpt_isused(struct gpt_entry *entry);
 unsigned int gpt_validate(struct gpt_header *header);
