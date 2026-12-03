@@ -11,7 +11,7 @@
 
 #define ROOT                            1
 #define FILEPAGES                       (MEMSRV_FILESIZE / MEMSRV_PAGESIZE)
-#define NONE                            0xFFFF
+#define NONE                            0xFFFFFFFF
 
 struct file
 {
@@ -34,8 +34,9 @@ static struct spinlock spinlock;
 static struct resource server;
 static struct service service;
 static struct file files[MEMSRV_FILES];
-static unsigned short next[MEMSRV_PAGES];
-static unsigned char freemap[MEMSRV_PAGES];
+static unsigned int *next;
+static unsigned char *freemap;
+static unsigned int npages;
 static unsigned int freepages;
 static unsigned int nfree;
 static unsigned long base;
@@ -61,6 +62,13 @@ static unsigned int getid(struct file *file)
 {
 
     return file - files + ROOT + 1;
+
+}
+
+static unsigned long getaddress(unsigned int page)
+{
+
+    return base + (unsigned long)page * MEMSRV_PAGESIZE;
 
 }
 
@@ -92,7 +100,7 @@ static unsigned char *getpage(struct file *file, unsigned int offset)
     file->cachen = n;
     file->cachepage = page;
 
-    return (unsigned char *)(base + page * MEMSRV_PAGESIZE) + offset % MEMSRV_PAGESIZE;
+    return (unsigned char *)getaddress(page) + offset % MEMSRV_PAGESIZE;
 
 }
 
@@ -128,7 +136,7 @@ static unsigned int grow(struct file *file, unsigned int size)
 
         file->last = page;
 
-        buffer_clear((void *)(base + page * MEMSRV_PAGESIZE), MEMSRV_PAGESIZE);
+        buffer_clear((void *)getaddress(page), MEMSRV_PAGESIZE);
 
     }
 
@@ -530,7 +538,7 @@ static unsigned int findrun(unsigned int count)
     unsigned int run = 0;
     unsigned int i;
 
-    for (i = 0; i < MEMSRV_PAGES; i++)
+    for (i = 0; i < npages; i++)
     {
 
         run = (freemap[i]) ? run + 1 : 0;
@@ -549,7 +557,7 @@ static void markfree(void)
 
     unsigned int page;
 
-    buffer_clear(freemap, MEMSRV_PAGES);
+    buffer_clear(freemap, npages);
 
     for (page = freepages; page != NONE; page = next[page])
         freemap[page] = 1;
@@ -564,7 +572,7 @@ static void rebuildfree(void)
     freepages = NONE;
     nfree = 0;
 
-    for (i = MEMSRV_PAGES; i > 0; i--)
+    for (i = npages; i > 0; i--)
     {
 
         if (freemap[i - 1])
@@ -609,7 +617,7 @@ static unsigned int pin(struct file *file)
         for (i = 0, page = file->first; i < count; i++, page = next[page])
         {
 
-            buffer_copy((void *)(base + (start + i) * MEMSRV_PAGESIZE), (void *)(base + page * MEMSRV_PAGESIZE), MEMSRV_PAGESIZE);
+            buffer_copy((void *)getaddress(start + i), (void *)getaddress(page), MEMSRV_PAGESIZE);
 
             freemap[page] = 1;
             freemap[start + i] = 0;
@@ -664,7 +672,7 @@ static unsigned int onmaprequest(unsigned int source, unsigned int count, void *
 
         struct file *file = getfile(request->id);
 
-        response.address = (file && pin(file)) ? base + file->first * MEMSRV_PAGESIZE : 0;
+        response.address = (file && pin(file)) ? getaddress(file->first) : 0;
 
         return kernel_place(server.inode, source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
 
@@ -916,7 +924,7 @@ unsigned long memsrv_locate(unsigned int target, unsigned int id)
     file = getused(id);
 
     if (target == server.inode && file && file->pinned)
-        address = base + file->first * MEMSRV_PAGESIZE;
+        address = getaddress(file->first);
 
     spinlock_release(&spinlock);
 
@@ -976,7 +984,59 @@ void memsrv_untask(unsigned int itask)
 
 }
 
-void memsrv_setup(unsigned long paddress, void (*unmap)(unsigned long vaddress, unsigned int size))
+void memsrv_addmemory(unsigned long address, unsigned long size)
+{
+
+    unsigned long end = address + size;
+
+    spinlock_acquire(&spinlock);
+
+    if (address < base)
+        address = base;
+
+    if (end > getaddress(npages))
+        end = getaddress(npages);
+
+    /* the first memory given holds the page lists, which every page of the span has an entry in */
+    if (!next && end > address)
+    {
+
+        unsigned long need = (unsigned long)npages * (sizeof (unsigned int) + 1);
+
+        need = (need + MEMSRV_PAGESIZE - 1) & ~(unsigned long)(MEMSRV_PAGESIZE - 1);
+
+        if (end - address > need)
+        {
+
+            next = (unsigned int *)address;
+            freemap = (unsigned char *)(address + (unsigned long)npages * sizeof (unsigned int));
+            address += need;
+
+            buffer_clear(freemap, npages);
+
+        }
+
+    }
+
+    if (next && end > address)
+    {
+
+        unsigned int page;
+
+        markfree();
+
+        for (page = (address - base) / MEMSRV_PAGESIZE; page < (end - base) / MEMSRV_PAGESIZE; page++)
+            freemap[page] = 1;
+
+        rebuildfree();
+
+    }
+
+    spinlock_release(&spinlock);
+
+}
+
+void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned long vaddress, unsigned int size))
 {
 
     spinlock_init(&spinlock);
@@ -984,13 +1044,12 @@ void memsrv_setup(unsigned long paddress, void (*unmap)(unsigned long vaddress, 
     service_init(&service, "mem");
     service_register(&service, pool_attachnode(&server));
 
-    base = paddress;
-
-    for (nfree = 0; nfree < MEMSRV_PAGES; nfree++)
-        next[nfree] = (nfree + 1 < MEMSRV_PAGES) ? nfree + 1 : NONE;
-
-    freepages = 0;
+    base = start;
+    npages = (end - start) / MEMSRV_PAGESIZE;
+    next = 0;
+    freemap = 0;
+    freepages = NONE;
+    nfree = 0;
     unmapcallback = unmap;
 
 }
-

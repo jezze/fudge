@@ -19,9 +19,7 @@
 #define ARCH_MMU_LIMIT                  0x100000000UL
 #define ARCH_FRAMEBUFFER_BASE           ARCH_ALIGN(ARCH_MMU_KERNELBASE + ARCH_MMU_KERNELSIZE, 0x1000)
 #define ARCH_FRAMEBUFFER_SIZE           0x01E00000
-#define ARCH_MEM_BASE                   ARCH_ALIGN(ARCH_FRAMEBUFFER_BASE + ARCH_FRAMEBUFFER_SIZE, 0x1000)
-#define ARCH_MEM_SIZE                   (MEMSRV_PAGES * MEMSRV_PAGESIZE)
-#define ARCH_FIXED                      (ARCH_MEM_BASE + ARCH_MEM_SIZE)
+#define ARCH_FIXED                      ARCH_ALIGN(ARCH_FRAMEBUFFER_BASE + ARCH_FRAMEBUFFER_SIZE, 0x1000)
 #define ARCH_USER_BASE                  0x08000000
 #define ARCH_USER_SIZE                  0x00400000
 #define ARCH_CHUNK_BASE                 (ARCH_USER_BASE + ARCH_USER_SIZE)
@@ -54,6 +52,7 @@ struct arch_framebuffer
 
 };
 
+void arch_addram(unsigned long address, unsigned long size);
 void arch_kmap(unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
 unsigned short arch_resume(struct cpu_general *general, struct cpu_interrupt *interrupt);
 void arch_leave(void);

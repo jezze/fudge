@@ -1,6 +1,7 @@
 #define MMU_TABLESIZE                   0x1000
 #define MMU_PAGESIZE                    0x1000
 #define MMU_PAGEMASK                    (MMU_PAGESIZE - 1)
+#define MMU_LARGEPAGESIZE               (MMU_PAGESIZE * MMU_ENTRIES)
 #define MMU_ADDRESSMASK                 0x000FFFFFFFFFF000UL
 #define MMU_ENTRIES                     512
 #define MMU_LEVELS                      4

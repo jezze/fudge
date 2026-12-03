@@ -10,6 +10,18 @@
 #include <kernel/x86/pic.h>
 #include "arch.h"
 
+#define RAMRANGES                       64
+
+struct ramrange
+{
+
+    unsigned long start;
+    unsigned long end;
+
+};
+
+static struct ramrange ram[RAMRANGES];
+static unsigned int nram;
 static struct gdt_pointer *gdt = (struct gdt_pointer *)ARCH_GDT_BASE;
 static struct idt_pointer *idt = (struct idt_pointer *)ARCH_IDT_BASE;
 static struct tss_pointer *tss = (struct tss_pointer *)ARCH_TSS_BASE;
@@ -98,6 +110,18 @@ static unsigned int mapentry(unsigned long directory, unsigned long mmap, struct
 {
 
     return maprange(directory, mmap, entry->vaddress, entry->paddress, entry->size, entry->flags);
+
+}
+
+static unsigned int maplarge(unsigned long directory, unsigned long mmap, unsigned long address, unsigned int flags)
+{
+
+    if (!maptables(directory, mmap, address, 2, flags))
+        return 0;
+
+    mmu_settable(directory, address, 1, address, mmu_tflags(flags) | MMU_TFLAG_LARGEPAGE);
+
+    return 1;
 
 }
 
@@ -332,6 +356,20 @@ static void debugselector(unsigned long error)
         debug_fmt(DEBUG_NONE, __FILE__, __LINE__, "IDT: %u", &index);
     else
         debug_fmt(DEBUG_NONE, __FILE__, __LINE__, "GDT: %u", &index);
+
+}
+
+void arch_addram(unsigned long address, unsigned long size)
+{
+
+    if (nram < RAMRANGES && size)
+    {
+
+        ram[nram].start = address;
+        ram[nram].end = address + size;
+        nram++;
+
+    }
 
 }
 
@@ -646,7 +684,62 @@ static void setupmmap(void)
     arch_kmap(ARCH_MMU_TASKBASE, ARCH_MMU_TASKBASE, ARCH_MMU_TASKSIZE * POOL_TASKS, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
     arch_kmap(ARCH_PAGEPOOL_BASE, ARCH_PAGEPOOL_BASE, ARCH_PAGEPOOL_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
     arch_kmap(ARCH_TASK_CODEBASE, ARCH_TASK_CODEBASE, ARCH_TASK_CODESIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-    arch_kmap(ARCH_MEM_BASE, ARCH_MEM_BASE, ARCH_MEM_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+
+}
+
+static unsigned long alignup(unsigned long address)
+{
+
+    return (address + MMU_LARGEPAGESIZE - 1) & ~(unsigned long)(MMU_LARGEPAGESIZE - 1);
+
+}
+
+static unsigned long aligndown(unsigned long address)
+{
+
+    return address & ~(unsigned long)(MMU_LARGEPAGESIZE - 1);
+
+}
+
+static void addmemory(unsigned long start, unsigned long end)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nram; i++)
+    {
+
+        unsigned long low = alignup((ram[i].start > start) ? ram[i].start : start);
+        unsigned long high = aligndown((ram[i].end < end) ? ram[i].end : end);
+        unsigned long address;
+
+        if (low >= high)
+            continue;
+
+        for (address = low; address < high; address += MMU_LARGEPAGESIZE)
+        {
+
+            if (!maplarge(ARCH_MMU_KERNELBASE, ARCH_MMAP_BASE, address, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE))
+                return;
+
+        }
+
+        memsrv_addmemory(low, high - low);
+
+    }
+
+}
+
+static void setupmem(void)
+{
+
+    unsigned long start = alignup(ARCH_FIXED);
+    unsigned long end = aligndown(PAGE_VBASE);
+
+    /* mem: gets the ram between the fixed part and the user window, and between the chunk and the task windows, mapped where it is */
+    memsrv_setup(start, end, unmap);
+    addmemory(start, ARCH_USER_BASE);
+    addmemory(alignup(ARCH_END), end);
 
 }
 
@@ -706,7 +799,7 @@ void arch_setup2(void)
     pool_setup();
     page_setup(ARCH_PAGEPOOL_BASE);
     namesrv_setup();
-    memsrv_setup(ARCH_MEM_BASE, unmap);
+    setupmem();
 
 }
 

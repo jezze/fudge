@@ -563,7 +563,8 @@ void arch_setup2(void)
 
     page_setup(ARCH_PAGEPOOL_BASE);
     namesrv_setup();
-    memsrv_setup(ARCH_MEM_BASE, unmap);
+    memsrv_setup(ARCH_MEM_BASE, ARCH_MEM_BASE + ARCH_MEM_SIZE, unmap);
+    memsrv_addmemory(ARCH_MEM_BASE, ARCH_MEM_SIZE);
 
 }
 

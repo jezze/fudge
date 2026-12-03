@@ -319,6 +319,11 @@ static void debugselector(unsigned int error)
 
 }
 
+void arch_addram(unsigned long address, unsigned long size)
+{
+
+}
+
 void arch_kmap(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags)
 {
 
@@ -689,7 +694,8 @@ void arch_setup2(void)
     pool_setup();
     page_setup(ARCH_PAGEPOOL_BASE);
     namesrv_setup();
-    memsrv_setup(ARCH_MEM_BASE, unmap);
+    memsrv_setup(ARCH_MEM_BASE, ARCH_MEM_BASE + ARCH_MEM_SIZE, unmap);
+    memsrv_addmemory(ARCH_MEM_BASE, ARCH_MEM_SIZE);
 
 }
 

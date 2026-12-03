@@ -20,6 +20,7 @@
 #define MBOOT_TAG_EFI32_IH              19
 #define MBOOT_TAG_EFI64_IH              20
 #define MBOOT_FRAMEBUFFER_TYPE_RGB      1
+#define MBOOT_MMAP_AVAILABLE            1
 
 struct mboot_tag
 {
@@ -59,6 +60,24 @@ struct mboot_tag_basicmeminfo
 
     unsigned int lower;
     unsigned int upper;
+
+};
+
+struct mboot_tag_mmap
+{
+
+    unsigned int entrysize;
+    unsigned int entryversion;
+
+};
+
+struct mboot_mmap_entry
+{
+
+    unsigned int address[2];
+    unsigned int length[2];
+    unsigned int type;
+    unsigned int reserved;
 
 };
 

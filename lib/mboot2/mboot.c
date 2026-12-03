@@ -18,6 +18,7 @@ void mboot_setup(unsigned long address, unsigned long magic)
     struct mboot_tag_framebuffer *framebuffer = 0;
     unsigned int efi = 0;
     unsigned int ramkb = 0;
+    unsigned int mapped = 0;
     struct mboot_tag *tag;
 
     buffer_clear(&ramdisk, sizeof (struct mboot_tag_module));
@@ -35,7 +36,31 @@ void mboot_setup(unsigned long address, unsigned long magic)
 
         }
 
+        if (tag->type == MBOOT_TAG_MMAP)
+        {
+
+            struct mboot_tag_mmap *mmap = (struct mboot_tag_mmap *)(tag + 1);
+            unsigned char *current;
+
+            for (current = (unsigned char *)(mmap + 1); current + sizeof (struct mboot_mmap_entry) <= (unsigned char *)tag + tag->size; current += mmap->entrysize)
+            {
+
+                struct mboot_mmap_entry *entry = (struct mboot_mmap_entry *)current;
+
+                /* only memory below 4GB is used, as everything is mapped where it is */
+                if (entry->type == MBOOT_MMAP_AVAILABLE && !entry->address[1])
+                    arch_addram(entry->address[0], (entry->length[1] || entry->length[0] > 0xFFFFFFFF - entry->address[0]) ? 0xFFFFFFFF - entry->address[0] : entry->length[0]);
+
+            }
+
+            mapped = 1;
+
+        }
+
     }
+
+    if (!mapped && ramkb)
+        arch_addram(0x00100000, (ramkb - 1024) * 1024UL);
 
     arch_setup1(ramkb);
 

@@ -9,4 +9,5 @@ unsigned long memsrv_getbase(unsigned int target, unsigned int id);
 unsigned long memsrv_locate(unsigned int target, unsigned int id);
 unsigned int memsrv_read(unsigned int id, void *buffer, unsigned int count, unsigned int offset);
 void memsrv_untask(unsigned int itask);
-void memsrv_setup(unsigned long paddress, void (*unmap)(unsigned long vaddress, unsigned int size));
+void memsrv_addmemory(unsigned long address, unsigned long size);
+void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned long vaddress, unsigned int size));
