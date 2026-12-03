@@ -24,6 +24,8 @@ struct usage
 static char *arealabels[AREAS] = {"CPU", "Memory", "Disk"};
 static char *areaids[AREAS] = {"cpu", "memory", "disk"};
 static char cores[CORESSIZE];
+static char out[MESSAGE_SIZE];
+static unsigned int outcount;
 static unsigned int wm;
 static unsigned int area;
 
@@ -66,13 +68,33 @@ static struct usage readusage(void)
 
 }
 
-static void sendsize(char *id, unsigned int kib)
+static void flush(void)
+{
+
+    if (outcount)
+        channel_send(wm, MESSAGE_TYPE_DATA, outcount, out);
+
+    outcount = 0;
+
+}
+
+static void reserve(void)
+{
+
+    if (outcount + 256 > MESSAGE_SIZE)
+        flush();
+
+}
+
+static void addsize(char *id, unsigned int kib)
 {
 
     unsigned int whole = kib / 1024;
     unsigned int tenth = (kib % 1024) * 10 / 1024;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s label \"%u.%u MiB\"\n", id, &whole, &tenth);
+    reserve();
+
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= %s label \"%u.%u MiB\"\n", id, &whole, &tenth);
 
 }
 
@@ -85,7 +107,9 @@ static void refreshcpu(void)
     unsigned int offset = 0;
     unsigned int ncpus = 0;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- cpus\n");
+    reserve();
+
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- cpus\n");
 
     while (offset < count)
     {
@@ -100,7 +124,9 @@ static void refreshcpu(void)
             /* no per-core load is measured yet */
             unsigned int usage = 0;
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ cpus %u core \"%u\" usage \"%u\"\n", &ncpus, &core, &usage);
+            reserve();
+
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ cpus %u core \"%u\" usage \"%u\"\n", &ncpus, &core, &usage);
 
             ncpus++;
 
@@ -121,19 +147,23 @@ static void refreshmemory(void)
     if (!usage.total)
     {
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= total label \"Unknown\"\n= used label \"Unknown\"\n= free label \"Unknown\"\n= percent label \"Unknown\"\n");
+        reserve();
+
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= total label \"Unknown\"\n= used label \"Unknown\"\n= free label \"Unknown\"\n= percent label \"Unknown\"\n");
 
         return;
 
     }
 
-    sendsize("total", usage.total);
-    sendsize("used", usage.used);
-    sendsize("free", usage.free);
+    addsize("total", usage.total);
+    addsize("used", usage.used);
+    addsize("free", usage.free);
 
     percent = usage.used * 100 / usage.total;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= percent label \"%u%s\"\n", &percent, "%");
+    reserve();
+
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= percent label \"%u%s\"\n", &percent, "%");
 
 }
 
@@ -144,7 +174,9 @@ static void refreshdisk(void)
     unsigned int ndisks = 0;
     unsigned int i;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- disks\n");
+    reserve();
+
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- disks\n");
 
     for (i = 0; i < DISKS; i++)
     {
@@ -165,7 +197,9 @@ static void refreshdisk(void)
             unsigned int used = 0;
             unsigned int usage = 0;
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\"\n", &ndisks, name, &size, &used, &usage);
+            reserve();
+
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\"\n", &ndisks, name, &size, &used, &usage);
 
             ndisks++;
 
@@ -178,25 +212,11 @@ static void refreshdisk(void)
 static void refresh(void)
 {
 
-    switch (area)
-    {
-
-    case AREA_CPU:
-        refreshcpu();
-
-        break;
-
-    case AREA_MEMORY:
-        refreshmemory();
-
-        break;
-
-    case AREA_DISK:
-        refreshdisk();
-
-        break;
-
-    }
+    /* one message per refresh, so the wm never draws a list between its unset and its records */
+    refreshcpu();
+    refreshmemory();
+    refreshdisk();
+    flush();
 
 }
 
@@ -221,8 +241,6 @@ static void setarea(unsigned int index)
 
     for (i = 0; i < AREAS; i++)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s display \"%s\"\n", areaids[i], (i == area) ? "block" : "none");
-
-    refresh();
 
 }
 
@@ -253,7 +271,7 @@ static void onmain(struct message *message)
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         sendareas();
-        setarea(AREA_CPU);
+        refresh();
 
         if (timer)
             settimer(timer, REFRESHMS);
