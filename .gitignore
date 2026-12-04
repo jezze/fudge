@@ -94,6 +94,7 @@ src/utils/webs
 src/utils/write
 src/wm/wm
 src/wpanel/wclock
+src/wpanel/wquit
 src/wutils/wabout
 src/wutils/wcalc
 src/wutils/wdisk

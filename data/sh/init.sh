@@ -6,3 +6,4 @@ mq -query .mounts -format "automount -service {service} -index {index} -partitio
 audiosrv &
 wm &
 wclock &
+wquit &

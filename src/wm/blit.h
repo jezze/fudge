@@ -10,7 +10,8 @@
 #define BLIT_ICON_ARROWRIGHT            5
 #define BLIT_ICON_DIRECTORY             6
 #define BLIT_ICON_FILE                  7
-#define BLIT_ICONS                      8
+#define BLIT_ICON_POWER                 8
+#define BLIT_ICONS                      9
 
 struct blit_image
 {
@@ -43,6 +44,7 @@ void blit_iconfile(struct blit_display *display, struct util_region *region, int
 void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconminimize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconpower(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconx(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 struct util_region blit_getmouseregion(unsigned int type, int mx, int my);
 void blit_mouse(struct blit_display *display, unsigned int type, int mx, int my, int line, int x0, int x2);

@@ -1047,6 +1047,8 @@ static void rendericon(struct blit_display *display, struct widget *widget, int 
         blit_icondirectory(display, &widget->placement, line, x0, x2, color);
     else if (cstring_match(source, "file"))
         blit_iconfile(display, &widget->placement, line, x0, x2, color);
+    else if (cstring_match(source, "power"))
+        blit_iconpower(display, &widget->placement, line, x0, x2, color);
 
 }
 

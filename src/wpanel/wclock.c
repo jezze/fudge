@@ -76,7 +76,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"clock-panel\" in \"panel\" padding \"3\"\n+ text id \"clock\" in \"clock-panel\" label \"--:-- --\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"clock-panel\" in \"panel-clock\" padding \"3\"\n+ text id \"clock\" in \"clock-panel\" label \"--:-- --\"\n");
         showclock();
         channel_hold();
         settimer(TIMER_CLOCK, 0);

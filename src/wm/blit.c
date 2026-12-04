@@ -338,6 +338,13 @@ void blit_iconminimize(struct blit_display *display, struct util_region *region,
 
 }
 
+void blit_iconpower(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_POWER], region, line, x0, x2, color);
+
+}
+
 void blit_iconx(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
