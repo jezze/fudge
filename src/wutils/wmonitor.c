@@ -19,7 +19,8 @@
 #define GRAPHNAMESIZE                   32
 #define GRAPHCOLOR                      0xFF40C040
 #define GRIDCOLOR                       0xFF404040
-#define FRAMEMS                         (1000 / 60)
+#define DEFAULTFRAMERATE                30
+#define MAXFRAMERATE                    60
 #define TIMER_REFRESH                   0
 #define TIMER_FRAME                     1
 #define INSTANCES                       16
@@ -89,6 +90,7 @@ static unsigned int wm;
 static unsigned int config;
 static unsigned int timer;
 static unsigned int interval = DEFAULTINTERVAL;
+static unsigned int framerate = DEFAULTFRAMERATE;
 static unsigned int area;
 
 static unsigned int getvalue(char *data, unsigned int count, char *key)
@@ -577,7 +579,7 @@ static void flushgraphs(void)
 
 }
 
-/* the graphs move one column per frame and hold the last measure for the whole interval */
+/* the graphs move one column per frame and hold the last measure for the whole interval, or with framerate 0 (sync) one column per measure */
 static void advancegraphs(void)
 {
 
@@ -641,6 +643,7 @@ static void configlines(char *data, unsigned int count)
         {
 
             struct line_value value = line_getvalue(line, length, "interval");
+            struct line_value rate = line_getvalue(line, length, "framerate");
 
             if (value.length)
             {
@@ -649,6 +652,23 @@ static void configlines(char *data, unsigned int count)
 
                 if (ms >= MININTERVAL)
                     interval = ms;
+
+            }
+
+            if (rate.length == 4 && buffer_match(rate.start, "sync", 4))
+            {
+
+                framerate = 0;
+
+            }
+
+            else if (rate.length)
+            {
+
+                unsigned int hz = cstring_read_value(rate.start, rate.length, 10);
+
+                if (hz && hz <= MAXFRAMERATE)
+                    framerate = hz;
 
             }
 
@@ -670,15 +690,26 @@ static void loadconfig(void)
 
 }
 
+static void setframetimer(void)
+{
+
+    settimer(TIMER_FRAME, (framerate) ? 1000 / framerate : 0);
+
+}
+
 static void onconfig(struct message *message)
 {
 
-    unsigned int old = interval;
+    unsigned int oldinterval = interval;
+    unsigned int oldframerate = framerate;
 
     configlines(message->data, message->length);
 
-    if (timer && interval != old)
+    if (timer && interval != oldinterval)
         settimer(TIMER_REFRESH, interval);
+
+    if (timer && framerate != oldframerate)
+        setframetimer();
 
 }
 
@@ -708,7 +739,7 @@ static void onmain(struct message *message)
         {
 
             settimer(TIMER_REFRESH, interval);
-            settimer(TIMER_FRAME, FRAMEMS);
+            setframetimer();
 
         }
 
@@ -741,9 +772,21 @@ static void ontimerexpire(struct message *message)
     struct message_timerexpire *timerexpire = message_validate(MESSAGE_TYPE_TIMEREXPIRE, message->data, message->length);
 
     if (timerexpire && timerexpire->id == TIMER_FRAME)
+    {
+
         advancegraphs();
+
+    }
+
     else if (timerexpire)
+    {
+
         refresh();
+
+        if (!framerate)
+            advancegraphs();
+
+    }
 
 }
 

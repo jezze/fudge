@@ -17,6 +17,17 @@
             { value: 10000 label: "10 seconds" }
           ]
         }
+        {
+          path: framerate
+          label: "Graph frame rate"
+          type: choice
+          default: 30
+          options: [
+            { value: 60 label: "60 Hz" }
+            { value: 30 label: "30 Hz" }
+            { value: sync label: Sync }
+          ]
+        }
       ]
     }
   ]
