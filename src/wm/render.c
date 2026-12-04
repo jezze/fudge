@@ -859,7 +859,7 @@ static struct util_size getsizebox(struct widget *widget, struct util_size *limi
 static struct util_size getsizepanel(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
-    struct util_size border = util_size(CONFIG_PANEL_BORDER_WIDTH * 2, CONFIG_PANEL_BORDER_HEIGHT * 2);
+    struct util_size border = util_size(CONFIG_FRAME_WIDTH * 2, CONFIG_FRAME_HEIGHT * 2);
     struct util_size inner = util_size_sub(limit, border.w, border.h);
     struct util_size csize = childrengetsize(widget, &inner);
 
@@ -913,8 +913,8 @@ static void placebox(struct widget *widget)
 static void placepanel(struct widget *widget)
 {
 
-    widget->cplacement.position = util_position_add(&widget->placement.position, CONFIG_PANEL_BORDER_WIDTH, CONFIG_PANEL_BORDER_HEIGHT);
-    widget->cplacement.size = util_size_sub(&widget->placement.size, CONFIG_PANEL_BORDER_WIDTH * 2, CONFIG_PANEL_BORDER_HEIGHT * 2);
+    widget->cplacement.position = util_position_add(&widget->placement.position, CONFIG_FRAME_WIDTH, CONFIG_FRAME_HEIGHT);
+    widget->cplacement.size = util_size_sub(&widget->placement.size, CONFIG_FRAME_WIDTH * 2, CONFIG_FRAME_HEIGHT * 2);
 
 }
 
