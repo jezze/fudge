@@ -3,7 +3,8 @@
 
 #define DATASIZE                        256
 #define CORESSIZE                       0x4000
-#define REFRESHMS                       1000
+#define DEFAULTINTERVAL                 1000
+#define MININTERVAL                     100
 #define CPUS                            256
 #define DISKS                           8
 #define SCALELIMIT                      0x01000000
@@ -53,6 +54,9 @@ static unsigned int showndisks;
 static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
+static unsigned int config;
+static unsigned int timer;
+static unsigned int interval = DEFAULTINTERVAL;
 static unsigned int area;
 
 static unsigned int getvalue(char *data, unsigned int count, char *key)
@@ -264,7 +268,7 @@ static void refreshmemory(void)
 static void writespeed(char *buffer, unsigned int bytes)
 {
 
-    unsigned int kib = bytes / 1024 * 1000 / REFRESHMS;
+    unsigned int kib = bytes / 1024 * 1000 / interval;
     unsigned int whole = kib / 1024;
     unsigned int tenth = (kib % 1024) * 10 / 1024;
 
@@ -362,7 +366,7 @@ static void setarea(unsigned int index)
 
 }
 
-static void settimer(unsigned int timer, unsigned int ms)
+static void settimer(unsigned int ms)
 {
 
     struct message_timerrequest timerrequest;
@@ -375,11 +379,71 @@ static void settimer(unsigned int timer, unsigned int ms)
 
 }
 
+static void configlines(char *data, unsigned int count)
+{
+
+    unsigned int length;
+    char *line;
+
+    for (line = data; line < data + count; line += length + 1)
+    {
+
+        length = buffer_findbyte(line, data + count - line, '\n');
+
+        if (line_iskind(line, length, "wmonitor"))
+        {
+
+            struct line_value value = line_getvalue(line, length, "interval");
+
+            if (value.length)
+            {
+
+                unsigned int ms = cstring_read_value(value.start, value.length, 10);
+
+                if (ms >= MININTERVAL)
+                    interval = ms;
+
+            }
+
+        }
+
+    }
+
+}
+
+static void loadconfig(void)
+{
+
+    struct message *message;
+
+    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wmonitor");
+
+    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
+        configlines(message->data, message->length);
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    unsigned int old = interval;
+
+    configlines(message->data, message->length);
+
+    if (timer && interval != old)
+        settimer(interval);
+
+}
+
 static void onmain(struct message *message)
 {
 
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    config = channel_lookup(option_getstring("config-service"));
 
+    if (config)
+        loadconfig();
+
+    timer = channel_lookup(option_getstring("timer-service"));
     wm = channel_lookup(option_getstring("wm-service"));
 
     if (wm)
@@ -392,12 +456,18 @@ static void onmain(struct message *message)
         refresh();
 
         if (timer)
-            settimer(timer, REFRESHMS);
+            settimer(interval);
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
 
         channel_hold();
 
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
         if (timer)
-            settimer(timer, 0);
+            settimer(0);
 
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
@@ -444,10 +514,12 @@ void init(void)
     option_add("cores", "sysinfo:cores.mq");
     option_add("memory", "sysinfo:memory.mq");
     option_add("block-service", "block");
+    option_add("config-service", "config");
     option_add("timer-service", "timer/0");
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 
 }
