@@ -41,7 +41,7 @@ static void openwindow(unsigned int wm)
 {
 
     if (!shown)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ window id \"window\" label \"Quit\" flow \"vertical-stretch\" onclose \"close\"\n+ layout id \"buttons\" in \"window\" flow \"horizontal-stretch\" padding \"2\" spacing \"2\"\n+ button in \"buttons\" label \"Reboot\" span \"1\" onclick \"reboot\"\n+ button in \"buttons\" label \"Shutdown\" span \"1\" onclick \"shutdown\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ window id \"window\" label \"Quit\" flow \"vertical-stretch\" onclose \"close\"\n+ panel id \"base\" in \"window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n+ layout id \"buttons\" in \"base\" flow \"horizontal-stretch\" spacing \"2\"\n+ button in \"buttons\" label \"Reboot\" span \"1\" onclick \"reboot\"\n+ button in \"buttons\" label \"Shutdown\" span \"1\" onclick \"shutdown\"\n");
 
     shown = 1;
 
