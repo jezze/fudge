@@ -28,16 +28,56 @@ static struct core *coreget(void)
 
 }
 
+static unsigned int isidle(struct core *core)
+{
+
+    return core && core->state == CORE_STATE_ACTIVE && !core->itask && !core->tasks.count;
+
+}
+
+static unsigned int findidle(void)
+{
+
+    unsigned int self = apic_getid();
+    unsigned int icore;
+
+    if (isidle(pool_getcore(self)))
+        return self;
+
+    for (icore = 0; icore < POOL_CORES; icore++)
+    {
+
+        if (isidle(pool_getcore(icore)))
+            return icore;
+
+    }
+
+    return POOL_CORES;
+
+}
+
 static void coreassign(unsigned int itask)
 {
 
-    unsigned int icore = pool_pickcorefrom(&usedcores);
-    struct core *core = pool_getcore(icore);
+    unsigned int icore = findidle();
+    struct core *core;
+
+    /* a woken task goes to an idle core if there is one, otherwise the cores take turns */
+    if (icore == POOL_CORES)
+    {
+
+        icore = pool_pickcorefrom(&usedcores);
+
+        if (icore < POOL_CORES)
+            pool_placecore(icore, &usedcores);
+
+    }
+
+    core = pool_getcore(icore);
 
     if (core)
     {
 
-        pool_placecore(icore, &usedcores);
         pool_placetask(itask, &core->tasks);
 
         if (icore != apic_getid())
