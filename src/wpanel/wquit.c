@@ -78,7 +78,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"quit-panel\" in \"panel-quit\" padding \"3\"\n+ icon in \"quit-panel\" source \"power\" onclick \"open\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ button in \"panel-quit\" source \"power\" onclick \"open\"\n");
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 

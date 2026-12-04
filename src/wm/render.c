@@ -764,8 +764,9 @@ static struct util_size textsize(struct widget *widget, struct util_size *limit,
 static struct util_size getsizebutton(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
+    unsigned int side = pool_getfont(widget->attributes.weight)->lineheight;
     struct util_size padding = util_size((CONFIG_FRAME_WIDTH + render_unit(5)) * 2, (CONFIG_FRAME_HEIGHT + render_unit(3)) * 2);
-    struct util_size label = textsize(widget, limit, rowstart);
+    struct util_size label = (widget->attributes.source) ? util_size(side, side) : textsize(widget, limit, rowstart);
 
     return util_size_union(&label, &padding);
 
@@ -988,14 +989,31 @@ static void textrender(struct blit_display *display, struct widget *widget, stru
 
 }
 
+static void blitsourceicon(struct blit_display *display, char *source, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    if (cstring_match(source, "directory"))
+        blit_icondirectory(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "file"))
+        blit_iconfile(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "power"))
+        blit_iconpower(display, region, line, x0, x2, color);
+
+}
+
 static void renderbutton(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
     struct util_size padding = util_size(CONFIG_FRAME_WIDTH + render_unit(5), CONFIG_FRAME_HEIGHT + render_unit(3));
     unsigned int shade = getshade(widget);
+    unsigned int color = (shade == SHADE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : cmap_get(CMAP_TEXTSELECTED);
 
     blitraised(display, &widget->placement, line, x0, x2, shade);
-    textrender(display, widget, &widget->placement, (shade == SHADE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : cmap_get(CMAP_TEXTSELECTED), x0, x2, 0, &padding, 0, line);
+
+    if (widget->attributes.source)
+        blitsourceicon(display, strpool_getstring(widget->attributes.source), &widget->placement, line, x0, x2, color);
+    else
+        textrender(display, widget, &widget->placement, color, x0, x2, 0, &padding, 0, line);
 
 }
 
@@ -1040,15 +1058,9 @@ static void rendermedia(struct blit_display *display, struct widget *widget, int
 static void rendericon(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    char *source = strpool_getstring(widget->attributes.source);
     unsigned int color = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
 
-    if (cstring_match(source, "directory"))
-        blit_icondirectory(display, &widget->placement, line, x0, x2, color);
-    else if (cstring_match(source, "file"))
-        blit_iconfile(display, &widget->placement, line, x0, x2, color);
-    else if (cstring_match(source, "power"))
-        blit_iconpower(display, &widget->placement, line, x0, x2, color);
+    blitsourceicon(display, strpool_getstring(widget->attributes.source), &widget->placement, line, x0, x2, color);
 
 }
 
