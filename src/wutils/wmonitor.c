@@ -15,7 +15,6 @@
 #define GRAPHWIDTH                      240
 #define GRAPHHEIGHT                     64
 #define GRAPHSIZE                       (GRAPHWIDTH * GRAPHHEIGHT * 4)
-#define GRAPHGRID                       60
 #define GRAPHNAMESIZE                   32
 #define GRAPHCOLOR                      0xFF40C040
 #define GRIDCOLOR                       0xFF404040
@@ -310,13 +309,10 @@ static unsigned int getgraphy(unsigned int percent)
 
 }
 
-static unsigned int isgrid(unsigned int x, unsigned int y)
+static unsigned int isgrid(unsigned int y)
 {
 
     unsigned int percent;
-
-    if ((GRAPHWIDTH - 1 - x) % GRAPHGRID == 0)
-        return 1;
 
     for (percent = 0; percent <= 100; percent += 25)
     {
@@ -340,7 +336,7 @@ static void setupgrid(void)
     {
 
         for (x = 0; x < GRAPHWIDTH; x++)
-            grid[y * GRAPHWIDTH + x] = (isgrid(x, y)) ? GRIDCOLOR : 0;
+            grid[y * GRAPHWIDTH + x] = (isgrid(y)) ? GRIDCOLOR : 0;
 
     }
 
