@@ -1,4 +1,4 @@
-#define POOL_RAWRESOURCES               8
+#define POOL_RAWRESOURCES               64
 #define POOL_WIDGETS                    1536
 
 struct pool_rawresource

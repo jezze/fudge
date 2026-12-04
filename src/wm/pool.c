@@ -575,6 +575,21 @@ void pool_loadfont(unsigned int index, char *path)
 
 }
 
+static unsigned int intemplate(struct widget *widget)
+{
+
+    for (; widget; widget = widget->parent)
+    {
+
+        if (widget_istemplate(widget))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
 static unsigned int isstale(struct widget *widget)
 {
 
@@ -611,7 +626,8 @@ void pool_loadresources(void)
 
         struct widget *widget = current->data;
 
-        if (widget->type == WIDGET_TYPE_MEDIA)
+        /* a template's source still holds its {fields}, so only its copies get an image */
+        if (widget->type == WIDGET_TYPE_MEDIA && !intemplate(widget))
         {
 
             if (!widget->resource && widget->attributes.source && widget->attributes.mimetype)

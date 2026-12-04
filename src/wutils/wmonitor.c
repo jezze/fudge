@@ -12,6 +12,14 @@
 #define MIB                             0x100000
 #define SERVICENAMESIZE                 64
 #define SPEEDSIZE                       32
+#define GRAPHWIDTH                      240
+#define GRAPHHEIGHT                     64
+#define GRAPHSIZE                       (GRAPHWIDTH * GRAPHHEIGHT * 4)
+#define GRAPHGRID                       30
+#define GRAPHNAMESIZE                   32
+#define GRAPHCOLOR                      0xFFE0E0E0
+#define GRIDCOLOR                       0x30FFFFFF
+#define INSTANCES                       16
 #define AREAS                           3
 #define AREA_CPU                        0
 #define AREA_MEMORY                     1
@@ -44,11 +52,27 @@ struct disksample
 
 };
 
+struct graph
+{
+
+    unsigned int id;
+    unsigned int *pixels;
+    unsigned int count;
+    unsigned char history[GRAPHWIDTH];
+    char name[GRAPHNAMESIZE];
+
+};
+
 static char *arealabels[AREAS] = {"CPU", "Memory", "Disk"};
 static char *areaids[AREAS] = {"cpu", "memory", "disk"};
 static char cores[CORESSIZE];
 static struct sample cpusamples[CPUS];
 static struct disksample disksamples[DISKS];
+static struct graph graphs[CPUS];
+static unsigned int memtarget;
+static unsigned int memparent;
+static unsigned int markerid;
+static unsigned int instance;
 static unsigned int showncpus;
 static unsigned int showndisks;
 static char out[MESSAGE_SIZE];
@@ -193,6 +217,140 @@ static unsigned int removestale(char *set, unsigned int count, unsigned int show
 
 }
 
+/* the marker claims a number, so two monitors don't draw into the same files */
+static unsigned int createmarker(void)
+{
+
+    char name[GRAPHNAMESIZE];
+    unsigned int i;
+
+    memtarget = fs_auth("mem:");
+    memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
+
+    for (i = 0; i < INSTANCES && memparent && !markerid; i++)
+    {
+
+        cstring_write_fmt(name, GRAPHNAMESIZE, 0, "monitor%u\\0", &i);
+
+        markerid = fs_create(memtarget, memparent, name, cstring_length(name));
+        instance = i;
+
+    }
+
+    return markerid != 0;
+
+}
+
+static void creategraph(struct graph *graph, unsigned int core)
+{
+
+    unsigned int zero = 0;
+
+    cstring_write_fmt(graph->name, GRAPHNAMESIZE, 0, "monitor%u-cpu%u\\0", &instance, &core);
+
+    graph->id = fs_create(memtarget, memparent, graph->name, cstring_length(graph->name));
+
+    if (graph->id && fs_write(memtarget, graph->id, &zero, 4, GRAPHSIZE - 4) == 4)
+        graph->pixels = fs_mmap(memtarget, graph->id, 0);
+
+}
+
+static void destroygraphs(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CPUS; i++)
+    {
+
+        struct graph *graph = &graphs[i];
+
+        if (graph->pixels)
+            fs_munmap(memtarget, graph->id);
+
+        if (graph->id)
+            fs_remove(memtarget, memparent, graph->id);
+
+    }
+
+    if (markerid)
+        fs_remove(memtarget, memparent, markerid);
+
+}
+
+static void addsample(struct graph *graph, unsigned int usage)
+{
+
+    unsigned int i;
+
+    for (i = 1; i < GRAPHWIDTH; i++)
+        graph->history[i - 1] = graph->history[i];
+
+    graph->history[GRAPHWIDTH - 1] = (usage < 100) ? usage : 100;
+
+    if (graph->count < GRAPHWIDTH)
+        graph->count++;
+
+}
+
+static unsigned int getgraphy(unsigned int percent)
+{
+
+    return (GRAPHHEIGHT - 1) - percent * (GRAPHHEIGHT - 1) / 100;
+
+}
+
+static unsigned int isgrid(unsigned int x, unsigned int y)
+{
+
+    unsigned int percent;
+
+    if ((GRAPHWIDTH - 1 - x) % GRAPHGRID == 0)
+        return 1;
+
+    for (percent = 0; percent <= 100; percent += 25)
+    {
+
+        if (y == getgraphy(percent))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+/* the newest sample is the rightmost column, so the graph fills from the right */
+static void drawgraph(struct graph *graph)
+{
+
+    unsigned int start = GRAPHWIDTH - graph->count;
+    unsigned int x;
+    unsigned int y;
+
+    for (y = 0; y < GRAPHHEIGHT; y++)
+    {
+
+        for (x = 0; x < GRAPHWIDTH; x++)
+            graph->pixels[y * GRAPHWIDTH + x] = (isgrid(x, y)) ? GRIDCOLOR : 0;
+
+    }
+
+    for (x = start; x < GRAPHWIDTH; x++)
+    {
+
+        unsigned int current = getgraphy(graph->history[x]);
+        unsigned int previous = (x > start) ? getgraphy(graph->history[x - 1]) : current;
+        unsigned int top = (current < previous) ? current : previous;
+        unsigned int bottom = (current < previous) ? previous : current;
+
+        for (y = top; y <= bottom; y++)
+            graph->pixels[y * GRAPHWIDTH + x] = GRAPHCOLOR;
+
+    }
+
+}
+
 static void refreshcpu(void)
 {
 
@@ -218,11 +376,23 @@ static void refreshcpu(void)
         if (iskey(line, linelength, "      idle: ") && core < CPUS)
         {
 
+            struct graph *graph = &graphs[core];
             unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: "));
+
+            if (!graph->id && markerid)
+                creategraph(graph, core);
+
+            if (graph->pixels)
+            {
+
+                addsample(graph, usage);
+                drawgraph(graph);
+
+            }
 
             reserve();
 
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ cpus %u core \"%u\" usage \"%u\"\n", &ncpus, &core, &usage);
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ cpus %u core \"%u\" usage \"%u\" graph \"mem:%s\"\n", &ncpus, &core, &usage, graph->name);
 
             ncpus++;
 
@@ -451,6 +621,7 @@ static void onmain(struct message *message)
 
         char *alfi = "initrd:data/alfi/wmonitor.alfi";
 
+        createmarker();
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         sendareas();
         refresh();
@@ -470,6 +641,7 @@ static void onmain(struct message *message)
             settimer(0);
 
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        destroygraphs();
 
     }
 
