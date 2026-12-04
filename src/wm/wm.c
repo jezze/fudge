@@ -5361,7 +5361,8 @@ static void onwmflush(struct message *message)
 
     widget = pool_getwidgetbyid(message->source, id);
 
-    if (widget && widget->type == WIDGET_TYPE_MEDIA)
+    /* any widget, so images copied from a template can be redrawn through a parent with an id */
+    if (widget)
     {
 
         struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);

@@ -3,7 +3,7 @@
 
 #define DATASIZE                        256
 #define CORESSIZE                       0x4000
-#define DEFAULTINTERVAL                 1000
+#define DEFAULTINTERVAL                 250
 #define MININTERVAL                     100
 #define CPUS                            256
 #define DISKS                           8
@@ -15,10 +15,13 @@
 #define GRAPHWIDTH                      240
 #define GRAPHHEIGHT                     64
 #define GRAPHSIZE                       (GRAPHWIDTH * GRAPHHEIGHT * 4)
-#define GRAPHGRID                       30
+#define GRAPHGRID                       60
 #define GRAPHNAMESIZE                   32
-#define GRAPHCOLOR                      0xFFE0E0E0
-#define GRIDCOLOR                       0x30FFFFFF
+#define GRAPHCOLOR                      0xFF40C040
+#define GRIDCOLOR                       0xFF404040
+#define FRAMEMS                         (1000 / 60)
+#define TIMER_REFRESH                   0
+#define TIMER_FRAME                     1
 #define INSTANCES                       16
 #define AREAS                           3
 #define AREA_CPU                        0
@@ -58,6 +61,8 @@ struct graph
     unsigned int id;
     unsigned int *pixels;
     unsigned int count;
+    unsigned int measured;
+    unsigned int value;
     unsigned char history[GRAPHWIDTH];
     char name[GRAPHNAMESIZE];
 
@@ -69,6 +74,9 @@ static char cores[CORESSIZE];
 static struct sample cpusamples[CPUS];
 static struct disksample disksamples[DISKS];
 static struct graph graphs[CPUS];
+static unsigned int grid[GRAPHWIDTH * GRAPHHEIGHT];
+static unsigned int flushing;
+static unsigned int dirty;
 static unsigned int memtarget;
 static unsigned int memparent;
 static unsigned int markerid;
@@ -286,7 +294,7 @@ static void addsample(struct graph *graph, unsigned int usage)
     for (i = 1; i < GRAPHWIDTH; i++)
         graph->history[i - 1] = graph->history[i];
 
-    graph->history[GRAPHWIDTH - 1] = (usage < 100) ? usage : 100;
+    graph->history[GRAPHWIDTH - 1] = usage;
 
     if (graph->count < GRAPHWIDTH)
         graph->count++;
@@ -320,6 +328,22 @@ static unsigned int isgrid(unsigned int x, unsigned int y)
 
 }
 
+static void setupgrid(void)
+{
+
+    unsigned int x;
+    unsigned int y;
+
+    for (y = 0; y < GRAPHHEIGHT; y++)
+    {
+
+        for (x = 0; x < GRAPHWIDTH; x++)
+            grid[y * GRAPHWIDTH + x] = (isgrid(x, y)) ? GRIDCOLOR : 0;
+
+    }
+
+}
+
 /* the newest sample is the rightmost column, so the graph fills from the right */
 static void drawgraph(struct graph *graph)
 {
@@ -328,13 +352,7 @@ static void drawgraph(struct graph *graph)
     unsigned int x;
     unsigned int y;
 
-    for (y = 0; y < GRAPHHEIGHT; y++)
-    {
-
-        for (x = 0; x < GRAPHWIDTH; x++)
-            graph->pixels[y * GRAPHWIDTH + x] = (isgrid(x, y)) ? GRIDCOLOR : 0;
-
-    }
+    buffer_copy(graph->pixels, grid, GRAPHSIZE);
 
     for (x = start; x < GRAPHWIDTH; x++)
     {
@@ -380,15 +398,18 @@ static void refreshcpu(void)
             unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: "));
 
             if (!graph->id && markerid)
-                creategraph(graph, core);
-
-            if (graph->pixels)
             {
 
-                addsample(graph, usage);
-                drawgraph(graph);
+                creategraph(graph, core);
+
+                if (graph->pixels)
+                    drawgraph(graph);
 
             }
+
+            /* the first measure covers the time since boot, so only later ones are drawn */
+            graph->measured++;
+            graph->value = (usage < 100) ? usage : 100;
 
             reserve();
 
@@ -524,6 +545,59 @@ static void sendareas(void)
 
 }
 
+/* the next frame is drawn once the wm has shown the last one */
+static void flushgraphs(void)
+{
+
+    unsigned int i;
+
+    if (flushing)
+    {
+
+        dirty = 1;
+
+        return;
+
+    }
+
+    for (i = 0; i < CPUS; i++)
+    {
+
+        struct graph *graph = &graphs[i];
+
+        if (graph->pixels)
+            drawgraph(graph);
+
+    }
+
+    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, "cpu");
+
+    flushing = 1;
+    dirty = 0;
+
+}
+
+/* the graphs move one column per frame and hold the last measure for the whole interval */
+static void advancegraphs(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CPUS; i++)
+    {
+
+        struct graph *graph = &graphs[i];
+
+        if (graph->pixels && graph->measured > 1)
+            addsample(graph, graph->value);
+
+    }
+
+    if (area == AREA_CPU)
+        flushgraphs();
+
+}
+
 static void setarea(unsigned int index)
 {
 
@@ -534,14 +608,17 @@ static void setarea(unsigned int index)
     for (i = 0; i < AREAS; i++)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s display \"%s\"\n", areaids[i], (i == area) ? "block" : "none");
 
+    if (area == AREA_CPU)
+        flushgraphs();
+
 }
 
-static void settimer(unsigned int ms)
+static void settimer(unsigned int id, unsigned int ms)
 {
 
     struct message_timerrequest timerrequest;
 
-    timerrequest.id = 0;
+    timerrequest.id = id;
     timerrequest.ms = ms;
     timerrequest.repeat = 1;
 
@@ -601,7 +678,7 @@ static void onconfig(struct message *message)
     configlines(message->data, message->length);
 
     if (timer && interval != old)
-        settimer(interval);
+        settimer(TIMER_REFRESH, interval);
 
 }
 
@@ -622,12 +699,18 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/wmonitor.alfi";
 
         createmarker();
+        setupgrid();
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         sendareas();
         refresh();
 
         if (timer)
-            settimer(interval);
+        {
+
+            settimer(TIMER_REFRESH, interval);
+            settimer(TIMER_FRAME, FRAMEMS);
+
+        }
 
         if (config)
             channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
@@ -638,7 +721,12 @@ static void onmain(struct message *message)
             channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
         if (timer)
-            settimer(0);
+        {
+
+            settimer(TIMER_REFRESH, 0);
+            settimer(TIMER_FRAME, 0);
+
+        }
 
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
         destroygraphs();
@@ -650,7 +738,22 @@ static void onmain(struct message *message)
 static void ontimerexpire(struct message *message)
 {
 
-    refresh();
+    struct message_timerexpire *timerexpire = message_validate(MESSAGE_TYPE_TIMEREXPIRE, message->data, message->length);
+
+    if (timerexpire && timerexpire->id == TIMER_FRAME)
+        advancegraphs();
+    else if (timerexpire)
+        refresh();
+
+}
+
+static void onwmack(struct message *message)
+{
+
+    flushing = 0;
+
+    if (dirty)
+        flushgraphs();
 
 }
 
@@ -691,6 +794,7 @@ void init(void)
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
+    channel_bind(MESSAGE_TYPE_WMACK, onwmack);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 

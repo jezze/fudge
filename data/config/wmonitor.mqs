@@ -7,7 +7,7 @@
           path: interval
           label: "Update interval"
           type: choice
-          default: 1000
+          default: 250
           options: [
             { value: 250 label: "250 ms" }
             { value: 500 label: "500 ms" }
