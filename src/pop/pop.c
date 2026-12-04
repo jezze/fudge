@@ -46,8 +46,6 @@ static unsigned int volume = VOLUME_FULL;
 static unsigned int wm;
 static unsigned int fullscreen;
 static unsigned int wanted;
-static unsigned int flushing;
-static unsigned int dirty;
 static SDL_Surface *shown;
 static unsigned int screentarget;
 static unsigned int screenid;
@@ -335,21 +333,12 @@ static void onwmkeyrelease(struct message *message)
 
 }
 
-/* one flush at a time is on its way to the wm, and the window's screen is only written then, so the wm never reads a frame being written; a frame shown meanwhile goes out when it answers; the 320x200 RGB24 screen is converted as it is, and the wm scales it */
+/* the 320x200 RGB24 screen is converted as it is, and the wm scales it */
 static void flush(void)
 {
 
     char *id = "screen";
     unsigned int y;
-
-    if (flushing)
-    {
-
-        dirty = 1;
-
-        return;
-
-    }
 
     for (y = 0; y < SCREENHEIGHT; y++)
     {
@@ -370,19 +359,6 @@ static void flush(void)
     }
 
     channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
-
-    flushing = 1;
-    dirty = 0;
-
-}
-
-static void onwmack(struct message *message)
-{
-
-    flushing = 0;
-
-    if (dirty && !fullscreen)
-        flush();
 
 }
 
@@ -969,7 +945,6 @@ void init(void)
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
     channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
-    channel_bind(MESSAGE_TYPE_WMACK, onwmack);
 
 }
 

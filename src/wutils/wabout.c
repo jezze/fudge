@@ -135,8 +135,6 @@ static unsigned int songbar;
 static unsigned int ticks;
 static unsigned int audio;
 static unsigned int wm;
-static unsigned int flushing;
-static unsigned int dirty;
 static unsigned int screentarget;
 static unsigned int screenid;
 static unsigned int *screen;
@@ -351,9 +349,6 @@ static void render(void)
     drawmirror(ticks);
     buffer_copy(screen, frame, SCREENSIZE);
     channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
-
-    flushing = 1;
-    dirty = 0;
 
 }
 
@@ -624,20 +619,7 @@ static void ontimertick(struct message *message)
     if (audio)
         playsound();
 
-    if (flushing)
-        dirty = 1;
-    else
-        render();
-
-}
-
-static void onwmack(struct message *message)
-{
-
-    flushing = 0;
-
-    if (dirty)
-        render();
+    render();
 
 }
 
@@ -743,7 +725,6 @@ void init(void)
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-    channel_bind(MESSAGE_TYPE_WMACK, onwmack);
 
 }
 

@@ -75,8 +75,6 @@ static struct sample cpusamples[CPUS];
 static struct disksample disksamples[DISKS];
 static struct graph graphs[CPUS];
 static unsigned int grid[GRAPHWIDTH * GRAPHHEIGHT];
-static unsigned int flushing;
-static unsigned int dirty;
 static unsigned int memtarget;
 static unsigned int memparent;
 static unsigned int markerid;
@@ -543,20 +541,10 @@ static void sendareas(void)
 
 }
 
-/* the next frame is drawn once the wm has shown the last one */
 static void flushgraphs(void)
 {
 
     unsigned int i;
-
-    if (flushing)
-    {
-
-        dirty = 1;
-
-        return;
-
-    }
 
     for (i = 0; i < CPUS; i++)
     {
@@ -569,9 +557,6 @@ static void flushgraphs(void)
     }
 
     channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, "cpu");
-
-    flushing = 1;
-    dirty = 0;
 
 }
 
@@ -786,16 +771,6 @@ static void ontimerexpire(struct message *message)
 
 }
 
-static void onwmack(struct message *message)
-{
-
-    flushing = 0;
-
-    if (dirty)
-        flushgraphs();
-
-}
-
 static void onwmevent(struct message *message)
 {
 
@@ -833,7 +808,6 @@ void init(void)
     option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
-    channel_bind(MESSAGE_TYPE_WMACK, onwmack);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 

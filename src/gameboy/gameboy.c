@@ -21,8 +21,6 @@ static unsigned int timer;
 static unsigned int wm;
 static unsigned int fullscreen;
 static unsigned int wanted;
-static unsigned int flushing;
-static unsigned int dirty;
 static unsigned int screentarget;
 static unsigned int screenid;
 static unsigned int *screen;
@@ -104,20 +102,8 @@ static void flush(void)
 
     char *id = "screen";
 
-    if (flushing)
-    {
-
-        dirty = 1;
-
-        return;
-
-    }
-
     video_render(screen, LCD_WIDTH, 1, 1, LCD_WIDTH, LCD_HEIGHT, 0, 0);
     channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
-
-    flushing = 1;
-    dirty = 0;
 
 }
 
@@ -386,16 +372,6 @@ static void onwmkeyrelease(struct message *message)
 
 }
 
-static void onwmack(struct message *message)
-{
-
-    flushing = 0;
-
-    if (dirty && !fullscreen)
-        flush();
-
-}
-
 static void load(unsigned int source, unsigned int target, unsigned int id)
 {
 
@@ -511,7 +487,6 @@ static void onpath(struct message *message)
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
     channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
-    channel_bind(MESSAGE_TYPE_WMACK, onwmack);
 
     if (wm && createscreen())
         showwindow();

@@ -69,8 +69,6 @@ static unsigned int outy;
 static unsigned int wm;
 static unsigned int fullscreen;
 static unsigned int wanted;
-static unsigned int flushing;
-static unsigned int dirty;
 static unsigned int *shownpalette;
 static unsigned int screentarget;
 static unsigned int screenid;
@@ -417,21 +415,12 @@ static void setscale(void)
 
 }
 
-/* one flush at a time is on its way to the wm, and the window's screen is only written then, so the wm never reads a frame being written; a frame shown meanwhile goes out when it answers; the screen is converted as it is (the wm scales it), unless its size changed since the window was made */
+/* the screen is converted as it is (the wm scales it), unless its size changed since the window was made */
 static void flush(void)
 {
 
     char *id = "screen";
     unsigned int y;
-
-    if (flushing)
-    {
-
-        dirty = 1;
-
-        return;
-
-    }
 
     if (!screen || (unsigned int)SCREENWIDTH != screenwidth || (unsigned int)SCREENHEIGHT != screenheight)
         return;
@@ -449,19 +438,6 @@ static void flush(void)
     }
 
     channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
-
-    flushing = 1;
-    dirty = 0;
-
-}
-
-static void onwmack(struct message *message)
-{
-
-    flushing = 0;
-
-    if (dirty && !fullscreen)
-        flush();
 
 }
 
@@ -817,7 +793,6 @@ void I_InitGraphics(void)
     channel_bind(MESSAGE_TYPE_MOUSESCROLL, onmousescroll);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
     channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
-    channel_bind(MESSAGE_TYPE_WMACK, onwmack);
 
     if (wm && createscreen())
         showwindow();

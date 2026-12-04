@@ -53,7 +53,6 @@
 #define TOUCH_AREAS         3
 #define TOUCH_CONTACTS      5
 #define LINEBUFFER          3840
-#define FLUSHES             16
 
 struct listing
 {
@@ -180,8 +179,6 @@ struct state
     int scrollgrab;
     unsigned int pressedsources[KEYS_MAPSIZE];
     unsigned int drawpending;
-    unsigned int flushes[FLUSHES];
-    unsigned int nflushes;
     unsigned int owner;
     char theme[REFERENCESIZE];
     char binding[REFERENCESIZE];
@@ -3357,17 +3354,10 @@ static void redraw(unsigned int relayout)
 static void draw(void)
 {
 
-    unsigned int i;
-
     if (state.drawpending && state.state == STATE_NORMAL && state.video[0].blit.framebuffer)
         update();
 
     state.drawpending = 0;
-
-    for (i = 0; i < state.nflushes; i++)
-        channel_send(state.flushes[i], MESSAGE_TYPE_WMACK, 0, 0);
-
-    state.nflushes = 0;
 
 }
 
@@ -5302,12 +5292,6 @@ static void onwmflush(struct message *message)
         redraw(0);
 
     }
-
-    /* the ack waits for the draw, so the program does not write the next frame while this one is read */
-    if (state.nflushes < FLUSHES)
-        state.flushes[state.nflushes++] = message->source;
-    else
-        channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
 
 }
 
