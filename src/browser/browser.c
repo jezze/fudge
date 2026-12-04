@@ -164,7 +164,9 @@ static char error[ERRORSIZE];
 static unsigned char styled[HTML_NODES / 8];
 static unsigned int historycount;
 static unsigned int historyindex;
-static unsigned int nextimage;
+static unsigned int shown;
+static unsigned int shownwidth;
+static unsigned int shownheight;
 static unsigned int wm;
 static unsigned int config;
 static unsigned int viewwidth;
@@ -1700,7 +1702,7 @@ static void rasterize(void)
 static void paintpage(void)
 {
 
-    struct image *image = &images[nextimage];
+    struct image *image = &images[(shown + 1) % IMAGES];
     struct paint_canvas canvas;
     unsigned int limit;
     unsigned int height;
@@ -1740,10 +1742,37 @@ static void paintpage(void)
     if (!canvas.pixels)
         return;
 
-    fs_munmap(image->target, image->id);
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= page source \"mem:%s\" width \"%u\" height \"%u\"\n", image->name, &viewwidth, &height);
+    /* at the shown size the page is copied into the shown image, otherwise the wm is pointed at the new one and the two change roles */
+    if (viewwidth == shownwidth && height == shownheight)
+    {
 
-    nextimage = (nextimage + 1) % IMAGES;
+        struct image *front = &images[shown];
+        void *pixels = fs_mmap(front->target, front->id, 0);
+
+        if (pixels)
+        {
+
+            buffer_copy(pixels, canvas.pixels, viewwidth * height * 4);
+            fs_munmap(front->target, front->id);
+            channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, "page");
+
+        }
+
+        fs_munmap(image->target, image->id);
+
+    }
+
+    else
+    {
+
+        fs_munmap(image->target, image->id);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= page source \"mem:%s\" width \"%u\" height \"%u\"\n", image->name, &viewwidth, &height);
+
+        shown = (shown + 1) % IMAGES;
+        shownwidth = viewwidth;
+        shownheight = height;
+
+    }
 
 }
 
