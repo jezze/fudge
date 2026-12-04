@@ -32,7 +32,6 @@
 #define SCROLL_STEP         4
 #define MOUSE_RAMP          8
 #define FONTS               4
-#define CLOCK_TIMER         1
 #define ROOT                1
 #define ROOTRECORDS         2
 #define VIDEOS              4
@@ -178,8 +177,6 @@ struct state
     struct blit_image cursors[BLIT_MOUSES];
     struct blit_image icons[BLIT_ICONS];
     struct widget *draggedthumb;
-    unsigned int clock;
-    unsigned int timer;
     int scrollgrab;
     unsigned int pressedsources[KEYS_MAPSIZE];
     unsigned int drawpending;
@@ -3964,62 +3961,6 @@ static void onkeyrelease(struct message *message)
 
 }
 
-static void requestclock(unsigned int ms)
-{
-
-    struct message_timerrequest timerrequest;
-
-    timerrequest.id = CLOCK_TIMER;
-    timerrequest.ms = ms;
-    timerrequest.repeat = 0;
-
-    channel_send(state.timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
-
-}
-
-static void showclock(void)
-{
-
-    struct message_clockinfo clockinfo;
-
-    if (channel_request(state.clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
-    {
-
-        unsigned char hours;
-        char data[64];
-
-        hours = (clockinfo.hours % 12) ? clockinfo.hours % 12 : 12;
-
-        parser_parse(0, "root", cstring_write_fmt(data, 64, 0, "= clock label \"%2c:%2c %s\"\n", &hours, &clockinfo.minutes, (clockinfo.hours < 12) ? "AM" : "PM"), data);
-        redraw(1);
-        requestclock((60 - util_min(clockinfo.seconds, 59)) * 1000);
-
-    }
-
-}
-
-static void hideclock(void)
-{
-
-    char *data = "- clock-panel\n";
-
-    parser_parse(0, "root", cstring_length(data), data);
-    purge(0);
-
-}
-
-static void ontimerexpire(struct message *message)
-{
-
-    struct message_timerexpire timerexpire;
-
-    buffer_copy(&timerexpire, message->data, sizeof (struct message_timerexpire));
-
-    if (message->source == state.timer && timerexpire.id == CLOCK_TIMER)
-        showclock();
-
-}
-
 static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 {
 
@@ -4135,21 +4076,10 @@ static void onmain(struct message *message)
     configurevideo(state.video[0].channel);
     setupvideos();
 
-    state.clock = channel_lookup(option_getstring("clock-service"));
-    state.timer = channel_lookup(option_getstring("timer-service"));
-
-    if (state.clock && state.timer)
-        showclock();
-    else
-        hideclock();
-
     draw();
 
     while (channel_process() && channel_drain())
         draw();
-
-    if (state.clock && state.timer)
-        requestclock(0);
 
     state.inputs.count = 0;
 
@@ -5455,14 +5385,11 @@ void init(void)
     option_add("service", "wm");
     option_add("config-service", "config");
     option_add("settings", "initrd:bin/wsettings");
-    option_add("clock-service", "clock/0");
-    option_add("timer-service", "timer/0");
     option_add("clipboard", "mem:clipboard");
     bindinput(1);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);
     channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);
-    channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
     channel_bind(MESSAGE_TYPE_WALKREQUEST, onwalkrequest);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_WMFLUSH, onwmflush);
