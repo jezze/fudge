@@ -2837,18 +2837,27 @@ static void pastetext(struct widget *widget)
 
 }
 
-static void movecursor(struct widget *widget)
+static unsigned int getpointerindex(struct widget *widget)
 {
 
     struct widget *first = pool_gettextat(widget, 0);
     struct widget *last = pool_gettextat(widget, pool_gettextlength(widget));
+    int y = state.mouseposition.y;
 
     if (first && last)
+        y = util_clamp(y, first->placement.position.y, last->placement.position.y + util_max((int)last->placement.size.h - 1, 0));
+
+    return getmarkindex(widget, state.mouseposition.x, y);
+
+}
+
+static void movecursor(struct widget *widget)
+{
+
+    if (pool_gettextat(widget, 0))
     {
 
-        int y = util_clamp(state.mouseposition.y, first->placement.position.y, last->placement.position.y + util_max((int)last->placement.size.h - 1, 0));
-
-        widget->cursor = getmarkindex(widget, state.mouseposition.x, y);
+        widget->cursor = getpointerindex(widget);
         widget->followcursor = 1;
 
         damageall(widget);
@@ -4158,7 +4167,7 @@ static void movemouse(int x, int y, unsigned int buttons)
         {
 
             if (state.focusedwidget->type == WIDGET_TYPE_BOX)
-                setmark(state.focusedwidget, state.focusedwidget->markstart, getmarkindex(state.focusedwidget, state.mouseposition.x, state.mouseposition.y));
+                setmark(state.focusedwidget, state.focusedwidget->markstart, getpointerindex(state.focusedwidget));
 
             if (widget_iseditable(state.focusedwidget))
                 movecursor(state.focusedwidget);
@@ -4319,7 +4328,7 @@ static void pressbutton(unsigned int button)
                 if (interactivewidget->type == WIDGET_TYPE_BOX)
                 {
 
-                    unsigned int index = getmarkindex(interactivewidget, state.mouseposition.x, state.mouseposition.y);
+                    unsigned int index = getpointerindex(interactivewidget);
 
                     setmark(interactivewidget, index, index);
 
