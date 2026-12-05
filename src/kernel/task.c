@@ -22,6 +22,11 @@ void task_signal(struct task *task, unsigned int signal)
 
         break;
 
+    case TASK_SIGNAL_YIELD:
+        task->signals.yield++;
+
+        break;
+
     }
 
 }
@@ -49,6 +54,7 @@ void task_reset(struct task *task)
     task->signals.kill = 0;
     task->signals.block = 0;
     task->signals.unblock = 0;
+    task->signals.yield = 0;
     task->thread.ip = 0;
     task->thread.sp = 0;
     task->start.ip = 0;

@@ -92,6 +92,8 @@ static unsigned int transition(unsigned int itask, unsigned int from, unsigned i
             if (from == TASK_STATE_BLOCKED)
                 task->signals.unblock = 0;
 
+            task->signals.yield = 0;
+
             break;
 
         case TASK_STATE_RUNNING:
@@ -236,6 +238,55 @@ unsigned int kernel_unlinknode(struct resource *resource, unsigned int source)
 
 }
 
+static unsigned int steal(struct core *core)
+{
+
+    unsigned int icore;
+
+    for (icore = 0; icore < POOL_CORES; icore++)
+    {
+
+        struct core *other = pool_getcore(icore);
+
+        if (other && other != core && other->state == CORE_STATE_ACTIVE)
+        {
+
+            unsigned int itask = pool_picktaskfrom(&other->tasks);
+
+            if (itask)
+                return itask;
+
+        }
+
+    }
+
+    return 0;
+
+}
+
+unsigned int kernel_continue(struct core *core)
+{
+
+    if (core->itask)
+    {
+
+        struct task *task = pool_gettask(core->itask);
+
+        if (!task->signals.kill && !task->signals.block && !task->signals.yield && task->aborted != TASK_ABORT_PENDING)
+        {
+
+            unblocktasks();
+
+            return 1;
+
+        }
+
+    }
+
+    return 0;
+
+}
+
 void kernel_schedule(struct core *core, unsigned int counter)
 {
 
@@ -259,7 +310,8 @@ void kernel_schedule(struct core *core, unsigned int counter)
 
     unblocktasks();
 
-    while ((core->itask = pool_picktaskfrom(&core->tasks)))
+    /* a core with nothing of its own takes a task waiting on another core */
+    while ((core->itask = pool_picktaskfrom(&core->tasks)) || (core->itask = steal(core)))
     {
 
         struct task *task = pool_gettask(core->itask);

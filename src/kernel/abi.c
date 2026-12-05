@@ -196,6 +196,10 @@ static unsigned int place(unsigned int itask, void *stack)
         if (status != MESSAGE_OK)
             mailbox_release(mailbox, args->target);
 
+        /* the caller tries again, so the others on its core run first */
+        if (status == MESSAGE_RETRY)
+            kernel_signal(itask, TASK_SIGNAL_YIELD);
+
         /* a target with no mailbox is a kernel server, which never waits on a task */
         return (target || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 

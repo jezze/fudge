@@ -615,7 +615,7 @@ unsigned short arch_syscall(struct cpu_general *general, struct cpu_interrupt *i
 
     general->rax.value = abi_call(general->rax.value, core->itask, interrupt->rsp.reference);
 
-    return arch_resume(general, interrupt);
+    return (kernel_continue(core)) ? interrupt->ss.value : arch_resume(general, interrupt);
 
 }
 
