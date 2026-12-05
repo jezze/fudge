@@ -190,7 +190,7 @@ static void mount(unsigned int source, char *service, unsigned int index, unsign
 static void onmain(struct message *message)
 {
 
-    mount(message->source, option_getstring("service"), option_getdecimal("index"), option_getdecimal("partition"), option_getstring("name"));
+    mount(message->source, config_getstring("service"), config_getdecimal("index"), config_getdecimal("partition"), config_getstring("name"));
 
 }
 
@@ -198,10 +198,6 @@ void init(void)
 {
 
     blockbuffer = (unsigned long)page_alloc();
-    option_add("service", "block");
-    option_add("index", "0");
-    option_add("partition", "0");
-    option_add("name", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

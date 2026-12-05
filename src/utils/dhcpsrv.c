@@ -190,7 +190,7 @@ static unsigned int exchange(unsigned int ethernet, unsigned int timer, unsigned
     unsigned int count;
 
     if (timer)
-        settimeout(timer, option_getdecimal("timeout"));
+        settimeout(timer, config_getdecimal("timeout"));
 
     socket_send_udp(ethernet, &local, &broadcast, &broadcast, buildmessage(buffer, 4096, type, lease), buffer);
 
@@ -265,12 +265,12 @@ static unsigned int savefile(char *path, char *data, unsigned int count)
 static void onmain(struct message *message)
 {
 
-    char *device = option_getstring("ethernet-service");
+    char *device = config_getstring("ethernet-service");
     unsigned int ethernet = channel_lookup(device);
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
     char type[16];
 
-    if (!cstring_match(system_address(device, "type", "type", type, 16), "dynamic"))
+    if (!cstring_match(system_address(device, config_getstring("type"), "type", type, 16), "dynamic"))
         return;
 
     if (ethernet)
@@ -282,7 +282,7 @@ static void onmain(struct message *message)
         unsigned int reply;
 
         buffer_clear(&lease, sizeof (struct lease));
-        mtwist_seed1(&state, system_unixtime(option_getstring("clock-service")));
+        mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
 
         lease.xid = mtwist_rand(&state);
 
@@ -343,11 +343,6 @@ void init(void)
     socket_init(&local);
     socket_init(&server);
     socket_init(&broadcast);
-    option_add("clock-service", "clock/0");
-    option_add("ethernet-service", "ethernet/0");
-    option_add("type", "");
-    option_add("timer-service", "timer/0");
-    option_add("timeout", "10000");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 

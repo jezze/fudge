@@ -36,6 +36,7 @@ static void onmain(struct message *message)
 
     unsigned int source = fs_spawn("initrd:test/source");
     unsigned int tr = fs_spawn("initrd:bin/tr");
+    char *trconfig = "{ f: a t: b }";
     unsigned int bytes = BYTES;
     unsigned int report = 1;
     unsigned int reported = 0;
@@ -58,8 +59,7 @@ static void onmain(struct message *message)
     setoption(source, "target", tr);
     setoption(source, "bytes", bytes);
     setoption(source, "report", report);
-    channel_sendoption(tr, "f", "a");
-    channel_sendoption(tr, "t", "b");
+    channel_send(tr, MESSAGE_TYPE_CONFIG, cstring_length(trconfig), trconfig);
     buffer_clear(&pipe, sizeof (struct message_pipe));
 
     pipe.prev = source;

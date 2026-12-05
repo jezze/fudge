@@ -1,0 +1,8 @@
+{
+  defaults: {
+    service: "block"
+    index: "0"
+    partition: "0"
+    name: ""
+  }
+}

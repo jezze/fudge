@@ -1,4 +1,10 @@
 {
+  defaults: {
+    service: "wm"
+    config-service: "config"
+    settings: "initrd:bin/wsettings"
+    clipboard: "mem:clipboard"
+  }
   sections: [
     {
       label: "Window Manager"

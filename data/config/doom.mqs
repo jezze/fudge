@@ -1,4 +1,22 @@
 {
+  defaults: {
+    data: "root:data/doom/"
+    iwad: ""
+    file: ""
+    warp: ""
+    skill: ""
+    width: "1024"
+    height: "768"
+    renderwidth: "640"
+    renderheight: "400"
+    audio-service: "mixer"
+    config-service: "config"
+    keyboard-service: "keyboard/0"
+    mouse-service: "mouse/0"
+    timer-service: "timer/0"
+    video-service: "video/0"
+    wm-service: "wm"
+  }
   sections: [
     {
       label: Sound

@@ -158,7 +158,7 @@ static void updatevalue(unsigned int wm, int value)
 static void onmain(struct message *message)
 {
 
-    unsigned int wm = channel_lookup(option_getstring("wm-service"));
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -263,7 +263,6 @@ static void onwmkeypress(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);

@@ -1,0 +1,7 @@
+{
+  defaults: {
+    create: "0"
+    append: "0"
+    event: "0"
+  }
+}

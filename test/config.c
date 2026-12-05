@@ -56,6 +56,7 @@ static void checkservice(unsigned int source)
 
     char *lines = "configpeer b \"q\"\n";
     char *document = "{\n  other: { b: w }\n  configpeer: { b: z }\n}\n";
+    char *serviceconfig = "{ service: testconfig }";
     unsigned int service = fs_spawn("initrd:bin/configsrv");
     unsigned int peer = fs_spawn("initrd:test/configpeer");
     struct message *message;
@@ -70,7 +71,7 @@ static void checkservice(unsigned int source)
 
     }
 
-    channel_sendoption(service, "service", "testconfig");
+    channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(serviceconfig), serviceconfig);
     channel_send(service, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(peer, MESSAGE_TYPE_CONFIG, cstring_write_fmt(text, 64, 0, "{ service: %u }", &service), text);
     channel_send(peer, MESSAGE_TYPE_MAIN, 0, 0);

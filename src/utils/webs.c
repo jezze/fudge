@@ -110,25 +110,25 @@ static void ontimerexpire(struct message *message)
 static void onmain(struct message *message)
 {
 
-    unsigned int ethernet = channel_lookup(option_getstring("ethernet-service"));
+    unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
 
     if (ethernet)
     {
 
-        unsigned int timer = channel_lookup(option_getstring("timer-service"));
+        unsigned int timer = channel_lookup(config_getstring("timer-service"));
         char address[32];
         struct mtwist_state state;
         struct message *m;
 
-        mtwist_seed1(&state, system_unixtime(option_getstring("clock-service")));
-        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
-        socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), "local-address", "address", address, 32));
-        socket_bind_tcpv(&local, option_getdecimal("local-port"), mtwist_rand(&state), mtwist_rand(&state));
+        mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
+        socket_bind_ipv4s(&gateway, system_address(config_getstring("ethernet-service"), config_getstring("gateway-address"), "gateway", address, 32));
+        socket_bind_ipv4s(&local, system_address(config_getstring("ethernet-service"), config_getstring("local-address"), "address", address, 32));
+        socket_bind_tcpv(&local, config_getdecimal("local-port"), mtwist_rand(&state), mtwist_rand(&state));
         socket_resolvelocal(ethernet, &local);
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
-            settimeout(timer, option_getdecimal("timeout"));
+            settimeout(timer, config_getdecimal("timeout"));
 
         socket_resolveremote(ethernet, &local, &gateway);
 
@@ -201,13 +201,6 @@ void init(void)
     for (i = 0; i < 64; i++)
         socket_init(&remotes[i]);
 
-    option_add("clock-service", "clock/0");
-    option_add("ethernet-service", "ethernet/0");
-    option_add("local-address", "");
-    option_add("local-port", "80");
-    option_add("gateway-address", "");
-    option_add("timer-service", "timer/0");
-    option_add("timeout", "5000");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 

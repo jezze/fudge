@@ -368,9 +368,9 @@ static void setupvideo(void)
     struct message_videoconf videoconf;
     struct message_videoinfo videoinfo;
 
-    videoconf.width = option_getdecimal("width");
-    videoconf.height = option_getdecimal("height");
-    videoconf.bpp = option_getdecimal("bpp");
+    videoconf.width = config_getdecimal("width");
+    videoconf.height = config_getdecimal("height");
+    videoconf.bpp = config_getdecimal("bpp");
 
     channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
     if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
@@ -577,7 +577,7 @@ int SDL_OpenAudio(SDL_AudioSpec *desired, SDL_AudioSpec *obtained)
 
     unsigned int i;
 
-    audio = channel_lookup(option_getstring("audio-service"));
+    audio = channel_lookup(config_getstring("audio-service"));
 
     if (!audio || desired->channels != 2 || desired->format != AUDIO_S16SYS)
     {
@@ -879,10 +879,10 @@ void glue_exit(int status)
 static void onmain(struct message *message)
 {
 
-    wm = channel_lookup(option_getstring("wm-service"));
-    keyboard = channel_lookup(option_getstring("keyboard-service"));
-    timer = channel_lookup(option_getstring("timer-service"));
-    video = channel_lookup(option_getstring("video-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
+    keyboard = channel_lookup(config_getstring("keyboard-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
+    video = channel_lookup(config_getstring("video-service"));
 
     if (!keyboard || !timer || !video)
     {
@@ -894,7 +894,7 @@ static void onmain(struct message *message)
 
     }
 
-    if (!port_init(option_getstring("data")))
+    if (!port_init(config_getstring("data")))
     {
 
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
@@ -904,7 +904,7 @@ static void onmain(struct message *message)
 
     }
 
-    config = channel_lookup(option_getstring("config-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
     if (config)
         loadconfig();
@@ -931,16 +931,6 @@ void init(void)
 {
 
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
-    option_add("width", "1024");
-    option_add("height", "768");
-    option_add("bpp", "4");
-    option_add("data", "root:data/pop/");
-    option_add("audio-service", "mixer");
-    option_add("config-service", "config");
-    option_add("keyboard-service", "keyboard/0");
-    option_add("timer-service", "timer/0");
-    option_add("video-service", "video/0");
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);

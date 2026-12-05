@@ -43,7 +43,7 @@ static unsigned int buildrequest(unsigned int count, void *buffer)
     net_save16(question.class, 0x0001);
 
     offset += buffer_write(buffer, count, &header, sizeof (struct dns_header), offset);
-    offset += dns_copyname((char *)buffer + offset, count - offset, option_getstring("domain"));
+    offset += dns_copyname((char *)buffer + offset, count - offset, config_getstring("domain"));
     offset += buffer_write(buffer, count, &question, sizeof (struct dns_question), offset);
 
     return offset;
@@ -82,8 +82,8 @@ static void reply(unsigned int source, unsigned short type, char *name, void *rd
 static void onmain(struct message *message)
 {
 
-    unsigned int ethernet = channel_lookup(option_getstring("ethernet-service"));
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
 
     if (ethernet)
     {
@@ -93,17 +93,17 @@ static void onmain(struct message *message)
         unsigned int count;
         struct mtwist_state state;
 
-        mtwist_seed1(&state, system_unixtime(option_getstring("clock-service")));
-        socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), "local-address", "address", address, 32));
+        mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
+        socket_bind_ipv4s(&local, system_address(config_getstring("ethernet-service"), config_getstring("local-address"), "address", address, 32));
         socket_bind_udpv(&local, mtwist_rand(&state));
-        socket_bind_ipv4s(&remote, system_address(option_getstring("ethernet-service"), "remote-address", "dns", address, 32));
-        socket_bind_udpv(&remote, option_getdecimal("remote-port"));
-        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
+        socket_bind_ipv4s(&remote, system_address(config_getstring("ethernet-service"), config_getstring("remote-address"), "dns", address, 32));
+        socket_bind_udpv(&remote, config_getdecimal("remote-port"));
+        socket_bind_ipv4s(&gateway, system_address(config_getstring("ethernet-service"), config_getstring("gateway-address"), "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
         if (timer)
-            settimeout(timer, option_getdecimal("timeout"));
+            settimeout(timer, config_getdecimal("timeout"));
 
         socket_resolveremote(ethernet, &local, &gateway);
         socket_send_udp(ethernet, &local, &remote, &gateway, buildrequest(4096, buffer), buffer);
@@ -163,15 +163,6 @@ void init(void)
     socket_init(&local);
     socket_init(&remote);
     socket_init(&gateway);
-    option_add("clock-service", "clock/0");
-    option_add("ethernet-service", "ethernet/0");
-    option_add("local-address", "");
-    option_add("remote-address", "");
-    option_add("remote-port", "53");
-    option_add("gateway-address", "");
-    option_add("domain", "");
-    option_add("timer-service", "timer/0");
-    option_add("timeout", "5000");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 

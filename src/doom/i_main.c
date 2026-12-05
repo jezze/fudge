@@ -319,7 +319,7 @@ static void onmain(struct message *message)
 {
 
     source = message->source;
-    timer = channel_lookup(option_getstring("timer-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
 
     if (!timer)
     {
@@ -331,7 +331,7 @@ static void onmain(struct message *message)
 
     }
 
-    if (!port_init(option_getstring("data")))
+    if (!port_init(config_getstring("data")))
     {
 
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
@@ -342,7 +342,7 @@ static void onmain(struct message *message)
     }
 
     calibrate();
-    I_SetDataDir(option_getstring("data"));
+    I_SetDataDir(config_getstring("data"));
 
     arguments[0] = "doom";
     myargc = 1;
@@ -367,22 +367,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("data", "root:data/doom/");
-    option_add("iwad", "");
-    option_add("file", "");
-    option_add("warp", "");
-    option_add("skill", "");
-    option_add("width", "1024");
-    option_add("height", "768");
-    option_add("renderwidth", "640");
-    option_add("renderheight", "400");
-    option_add("audio-service", "mixer");
-    option_add("config-service", "config");
-    option_add("keyboard-service", "keyboard/0");
-    option_add("mouse-service", "mouse/0");
-    option_add("timer-service", "timer/0");
-    option_add("video-service", "video/0");
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

@@ -16,7 +16,7 @@ static unsigned int findwm(void)
     for (i = 0; i < LOOKUPTRIES; i++)
     {
 
-        unsigned int target = channel_lookup(option_getstring("wm-service"));
+        unsigned int target = channel_lookup(config_getstring("wm-service"));
         struct message_timerrequest timerrequest;
 
         if (target)
@@ -60,7 +60,7 @@ static void closewindow(unsigned int wm)
 static void power(unsigned int event)
 {
 
-    unsigned int target = channel_lookup(option_getstring("power-service"));
+    unsigned int target = channel_lookup(config_getstring("power-service"));
 
     if (target)
         channel_send(target, event, 0, 0);
@@ -72,7 +72,7 @@ static void onmain(struct message *message)
 
     unsigned int wm;
 
-    timer = channel_lookup(option_getstring("timer-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
     wm = (timer) ? findwm() : 0;
 
     if (wm)
@@ -113,9 +113,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("timer-service", "timer/0");
-    option_add("power-service", "power/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 

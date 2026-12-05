@@ -1457,7 +1457,7 @@ static void opensettings(struct widget *window)
     if (target && fs_walk(target, 0, path))
     {
 
-        unsigned int settings = fs_spawn(option_getstring("settings"));
+        unsigned int settings = fs_spawn(config_getstring("settings"));
 
         if (settings)
         {
@@ -2762,8 +2762,8 @@ static unsigned int copymarked(struct widget *widget)
         unsigned int target;
         unsigned int id;
 
-        target = fs_auth(option_getstring("clipboard"));
-        id = createclipboard(target, option_getstring("clipboard"));
+        target = fs_auth(config_getstring("clipboard"));
+        id = createclipboard(target, config_getstring("clipboard"));
 
         if (!id)
             return 0;
@@ -2801,7 +2801,7 @@ static unsigned int copymarked(struct widget *widget)
 static void pastetext(struct widget *widget)
 {
 
-    char *path = option_getstring("clipboard");
+    char *path = config_getstring("clipboard");
     unsigned int cursor = util_min(widget->cursor, pool_gettextlength(widget));
     unsigned int multiline = widget_isscrollable(widget);
     unsigned int target = fs_auth(path);
@@ -4007,7 +4007,7 @@ static void onwalkrequest(struct message *message)
 static void onmain(struct message *message)
 {
 
-    unsigned int config = channel_lookup(option_getstring("config-service"));
+    unsigned int config = channel_lookup(config_getstring("config-service"));
 
     state.owner = message->source;
 
@@ -4019,10 +4019,10 @@ static void onmain(struct message *message)
 
     state.video[0].channel = channel_lookup(state.video[0].device);
 
-    if (!channel_announce(option_getstring("service")))
+    if (!channel_announce(config_getstring("service")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
         return;
 
@@ -5339,10 +5339,6 @@ void init(void)
     pool_setup();
     setupwidgets();
     render_init();
-    option_add("service", "wm");
-    option_add("config-service", "config");
-    option_add("settings", "initrd:bin/wsettings");
-    option_add("clipboard", "mem:clipboard");
     bindinput(1);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);

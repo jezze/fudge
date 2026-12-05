@@ -1,4 +1,9 @@
 {
+  defaults: {
+    wm-service: "wm"
+    url: ""
+    config-service: "config"
+  }
   sections: [
     {
       label: Browser

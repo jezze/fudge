@@ -445,7 +445,7 @@ static void yankrange(unsigned int from, unsigned int to, unsigned int linewise)
 static void writeclipboard(void)
 {
 
-    char *path = option_getstring("clipboard");
+    char *path = config_getstring("clipboard");
     char *name = path + fs_dirlength(path);
     unsigned int target = fs_auth(path);
     unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
@@ -2365,7 +2365,7 @@ static void onmain(struct message *message)
 
     output = message->source;
 
-    setsize(option_getdecimal("rows"), option_getdecimal("columns"));
+    setsize(config_getdecimal("rows"), config_getdecimal("columns"));
     emitstring("\033[?1049h\033[?2048h\033[H\033[2J");
     render();
     channel_hold();
@@ -2401,9 +2401,6 @@ static void onpath(struct message *message)
 void init(void)
 {
 
-    option_add("clipboard", "mem:clipboard");
-    option_add("rows", "24");
-    option_add("columns", "80");
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

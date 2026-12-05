@@ -65,16 +65,14 @@ static void onpath(struct message *message)
 static void onmain(struct message *message)
 {
 
-    from = parsechar(option_getstring("f"));
-    to = parsechar(option_getstring("t"));
+    from = parsechar(config_getstring("f"));
+    to = parsechar(config_getstring("t"));
 
 }
 
 void init(void)
 {
 
-    option_add("f", "");
-    option_add("t", "");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

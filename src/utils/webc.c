@@ -26,7 +26,7 @@ static unsigned int bodycount;
 static unsigned int isposting(void)
 {
 
-    return !cstring_match(option_getstring("method"), "GET");
+    return !cstring_match(config_getstring("method"), "GET");
 
 }
 
@@ -36,14 +36,14 @@ static unsigned int writerequest(char *request, struct url *url)
     char *path = (url->path) ? url->path : "";
     char *mark = (url->query) ? "?" : "";
     char *query = (url->query) ? url->query : "";
-    char *cookie = option_getstring("cookie");
+    char *cookie = config_getstring("cookie");
     char *cookiename = (cookie[0]) ? "Cookie: " : "";
     char *cookieend = (cookie[0]) ? "\r\n" : "";
-    unsigned int count = cstring_write_fmt(request, MESSAGE_SIZE, 0, "%s /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\n%s%s%s", option_getstring("method"), path, mark, query, url->host, option_getstring("agent"), cookiename, cookie, cookieend);
+    unsigned int count = cstring_write_fmt(request, MESSAGE_SIZE, 0, "%s /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\n%s%s%s", config_getstring("method"), path, mark, query, url->host, config_getstring("agent"), cookiename, cookie, cookieend);
 
     /* a body comes after its type and length, and the whole request is one message to the socket */
     if (isposting())
-        count += cstring_write_fmt(request, MESSAGE_SIZE, count, "Content-Type: %s\r\nContent-Length: %u\r\n", option_getstring("type"), &bodycount);
+        count += cstring_write_fmt(request, MESSAGE_SIZE, count, "Content-Type: %s\r\nContent-Length: %u\r\n", config_getstring("type"), &bodycount);
 
     count += cstring_write(request, MESSAGE_SIZE, "Connection: close\r\n\r\n", count);
 
@@ -103,7 +103,7 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
 static void sendrequest(unsigned int source)
 {
 
-    char *opturl = option_getstring("url");
+    char *opturl = config_getstring("url");
     unsigned int count = cstring_length(opturl);
 
     if (count)
@@ -157,11 +157,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("url", "");
-    option_add("cookie", "");
-    option_add("agent", "Mozilla/5.0 (fudge)");
-    option_add("method", "GET");
-    option_add("type", "application/x-www-form-urlencoded");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

@@ -514,7 +514,7 @@ static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
 static void output(struct parser *ps, char *format)
 {
 
-    char *kind = option_getstring("kind");
+    char *kind = config_getstring("kind");
     char line[MESSAGE_SIZE];
     unsigned int c = 0;
 
@@ -764,7 +764,7 @@ static unsigned int walk(struct parser *ps, struct parser *path)
     if (is_path_end(path))
     {
 
-        output(ps, option_getstring("format"));
+        output(ps, config_getstring("format"));
 
         return 1;
 
@@ -843,7 +843,7 @@ static void onpath(struct message *message)
 
                 buffer[count] = '\0';
 
-                parse(message->source, buffer, option_getstring("query"));
+                parse(message->source, buffer, config_getstring("query"));
 
             }
 
@@ -882,7 +882,7 @@ static void onterm(struct message *message)
 
         data[datacount] = '\0';
 
-        parse(message->source, data, option_getstring("query"));
+        parse(message->source, data, config_getstring("query"));
 
     }
 
@@ -891,9 +891,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("query", ".");
-    option_add("format", "");
-    option_add("kind", "");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

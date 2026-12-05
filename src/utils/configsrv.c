@@ -158,7 +158,7 @@ static void sendlines(unsigned int target, unsigned int count)
 static void sendconfig(unsigned int target, char *name, unsigned int namelength)
 {
 
-    char *path = option_getstring("path");
+    char *path = config_getstring("path");
     unsigned int count = system_feed(0, 0, entries, ENTRIESSIZE, "mq -query .apply -format \"{line}|{query}|{kind}\" %s%w.mqs", path, name, &namelength);
     unsigned int length;
     char *entry;
@@ -228,7 +228,7 @@ static void onqueryrequest(struct message *message)
     if (nrequests == REQUESTS || message->length >= NAMESSIZE)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not take request on service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not take request on service: %s\n", config_getstring("service"));
 
         return;
 
@@ -277,7 +277,7 @@ static void onlink(struct message *message)
     if (nlinks == NUM_LINKS || message->length >= LINKNAMESIZE)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not link to service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not link to service: %s\n", config_getstring("service"));
 
         return;
 
@@ -303,10 +303,10 @@ static void onunlink(struct message *message)
 static void onmain(struct message *message)
 {
 
-    if (!channel_announce(option_getstring("service")))
+    if (!channel_announce(config_getstring("service")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
         return;
 
@@ -319,8 +319,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("service", "config");
-    option_add("path", "initrd:data/config/");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_LINK, onlink);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

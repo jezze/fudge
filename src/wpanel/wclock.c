@@ -31,7 +31,7 @@ static unsigned int findwm(void)
     for (i = 0; i < LOOKUPTRIES; i++)
     {
 
-        unsigned int target = channel_lookup(option_getstring("wm-service"));
+        unsigned int target = channel_lookup(config_getstring("wm-service"));
 
         if (target)
             return target;
@@ -67,8 +67,8 @@ static void showclock(void)
 static void onmain(struct message *message)
 {
 
-    clock = channel_lookup(option_getstring("clock-service"));
-    timer = channel_lookup(option_getstring("timer-service"));
+    clock = channel_lookup(config_getstring("clock-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
 
     if (clock && timer)
         wm = findwm();
@@ -99,9 +99,6 @@ static void ontimerexpire(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("clock-service", "clock/0");
-    option_add("timer-service", "timer/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 

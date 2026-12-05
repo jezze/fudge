@@ -1,0 +1,5 @@
+{
+  defaults: {
+    battery-service: "battery/0"
+  }
+}

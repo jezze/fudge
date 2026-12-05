@@ -2244,8 +2244,8 @@ static void publish(unsigned int source)
 
         }
 
-        /* a schema with defaults is for a task that keeps its config as a document */
-        if (istyped(&schema, findchild(&schema, 0, maketext("defaults")), NODE_OBJECT))
+        /* a schema with defaults and nothing to apply as lines is for a task that keeps its config as a document */
+        if (istyped(&schema, findchild(&schema, 0, maketext("defaults")), NODE_OBJECT) && findchild(&schema, 0, maketext("apply")) == NODE_NONE)
             failed += !senddocument(target, !instance);
         else
             addfile(&batch);

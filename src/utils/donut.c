@@ -105,7 +105,7 @@ static void ontimertick(struct message *message)
 static void onmain(struct message *message)
 {
 
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
 
     if (timer)
     {
@@ -123,7 +123,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("timer-service", "timer/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
 

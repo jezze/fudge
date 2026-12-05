@@ -4,7 +4,7 @@
 static void onmain(struct message *message)
 {
 
-    unsigned int clock = channel_lookup(option_getstring("clock-service"));
+    unsigned int clock = channel_lookup(config_getstring("clock-service"));
 
     if (clock)
     {
@@ -21,7 +21,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("clock-service", "clock/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

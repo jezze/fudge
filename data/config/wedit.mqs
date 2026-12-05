@@ -1,4 +1,8 @@
 {
+  defaults: {
+    wm-service: "wm"
+    config-service: "config"
+  }
   sections: [
     {
       label: "Text Editor"

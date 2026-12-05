@@ -952,7 +952,7 @@ static void onstatus(struct message *message)
 static void onmain(struct message *message)
 {
 
-    wm = channel_lookup(option_getstring("wm-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -1136,7 +1136,6 @@ void init(void)
 {
 
     setup(&term);
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_ERROR, onerror);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

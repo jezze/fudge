@@ -1,0 +1,7 @@
+{
+  defaults: {
+    clipboard: "mem:clipboard"
+    rows: "24"
+    columns: "80"
+  }
+}

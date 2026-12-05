@@ -207,8 +207,8 @@ static unsigned int opentoffee(void)
     if (!toffee_parse(&toffee, text, fs_read_full(filetarget, fileid, text, TEXTSIZE, 0)))
         return 0;
 
-    width = option_getdecimal("width");
-    height = option_getdecimal("height");
+    width = config_getdecimal("width");
+    height = config_getdecimal("height");
 
     if (width > TOFFEE_SIZE || height > TOFFEE_SIZE)
         return 0;
@@ -216,8 +216,8 @@ static unsigned int opentoffee(void)
     if (!width && !height)
     {
 
-        width = toffee.width * option_getdecimal("scale") / 100;
-        height = toffee.height * option_getdecimal("scale") / 100;
+        width = toffee.width * config_getdecimal("scale") / 100;
+        height = toffee.height * config_getdecimal("scale") / 100;
 
     }
 
@@ -261,7 +261,7 @@ static unsigned int blend(unsigned int bg, unsigned int color)
 static void readpalette(void)
 {
 
-    char *value = option_getstring("palette");
+    char *value = config_getstring("palette");
     unsigned int length = cstring_length(value);
     unsigned int offset = 0;
     unsigned int i;
@@ -510,10 +510,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("width", "0");
-    option_add("height", "0");
-    option_add("scale", "100");
-    option_add("palette", "FF101010 FF202020 FF000000 FFF0F0F0 FFE0E0E0 FFFFFFFF");
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_TERM, onterm);
 

@@ -154,7 +154,7 @@ static void ondata(struct message *message)
 static void onmain(struct message *message)
 {
 
-    unsigned int ethernet = channel_lookup(option_getstring("ethernet-service"));
+    unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
 
     if (ethernet)
     {
@@ -172,7 +172,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("ethernet-service", "ethernet/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
 

@@ -1,0 +1,6 @@
+{
+  defaults: {
+    service: "config"
+    path: "initrd:data/config/"
+  }
+}

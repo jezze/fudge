@@ -528,8 +528,8 @@ static void setmode(void)
     struct message_videoconf videoconf;
     struct message_videoinfo videoinfo;
 
-    videoconf.width = option_getdecimal("width");
-    videoconf.height = option_getdecimal("height");
+    videoconf.width = config_getdecimal("width");
+    videoconf.height = config_getdecimal("height");
     videoconf.bpp = 4;
 
     channel_send(videotarget, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
@@ -550,8 +550,8 @@ void I_InitScreenResolution(void)
 
     int i;
 
-    desired_screenwidth = BETWEEN(320, LINESIZE, option_getdecimal("renderwidth"));
-    desired_screenheight = BETWEEN(200, LINESIZE, option_getdecimal("renderheight"));
+    desired_screenwidth = BETWEEN(320, LINESIZE, config_getdecimal("renderwidth"));
+    desired_screenheight = BETWEEN(200, LINESIZE, config_getdecimal("renderheight"));
 
     V_InitMode(VID_MODE8);
 
@@ -774,14 +774,14 @@ void I_InitGraphics(void)
         return;
 
     firsttime = 0;
-    videotarget = channel_lookup(option_getstring("video-service"));
-    keyboard = channel_lookup(option_getstring("keyboard-service"));
+    videotarget = channel_lookup(config_getstring("video-service"));
+    keyboard = channel_lookup(config_getstring("keyboard-service"));
 
     if (!videotarget || !keyboard)
         I_Error("I_InitGraphics: could not find the video or keyboard service");
 
-    mouse = channel_lookup(option_getstring("mouse-service"));
-    wm = channel_lookup(option_getstring("wm-service"));
+    mouse = channel_lookup(config_getstring("mouse-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     atexit(shutdowngraphics);
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);

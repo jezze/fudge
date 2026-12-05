@@ -98,7 +98,7 @@ static void onkeypress(struct message *message)
 static void ungrab(void)
 {
 
-    unsigned int wm = channel_lookup(option_getstring("wm-service"));
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -112,10 +112,10 @@ static void ungrab(void)
 static void onmain(struct message *message)
 {
 
-    unsigned int keyboard = channel_lookup(option_getstring("keyboard-service"));
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
-    unsigned int video = channel_lookup(option_getstring("video-service"));
-    unsigned int wm = channel_lookup(option_getstring("wm-service"));
+    unsigned int keyboard = channel_lookup(config_getstring("keyboard-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    unsigned int video = channel_lookup(config_getstring("video-service"));
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -131,9 +131,9 @@ static void onmain(struct message *message)
         struct message_videoinfo videoinfo;
         struct message reply;
 
-        videoconf.width = option_getdecimal("width");
-        videoconf.height = option_getdecimal("height");
-        videoconf.bpp = option_getdecimal("bpp");
+        videoconf.width = config_getdecimal("width");
+        videoconf.height = config_getdecimal("height");
+        videoconf.bpp = config_getdecimal("bpp");
 
         channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
         if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
@@ -182,13 +182,6 @@ void init(void)
 
     setup();
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
-    option_add("width", "640");
-    option_add("height", "480");
-    option_add("bpp", "4");
-    option_add("keyboard-service", "keyboard/0");
-    option_add("timer-service", "timer/0");
-    option_add("video-service", "video/0");
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);

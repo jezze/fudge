@@ -665,7 +665,7 @@ static void setupaudio(void)
 
     unsigned int i;
 
-    audio = channel_lookup(option_getstring("audio-service"));
+    audio = channel_lookup(config_getstring("audio-service"));
 
     if (!audio)
         return;
@@ -681,9 +681,9 @@ static void setupaudio(void)
 static void onmain(struct message *message)
 {
 
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
 
-    wm = channel_lookup(option_getstring("wm-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -720,9 +720,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("audio-service", "mixer");
-    option_add("timer-service", "timer/0");
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
 

@@ -384,7 +384,7 @@ static void play(unsigned int source, struct wav *wav, unsigned int target, unsi
     if (!passthrough)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "No 16-bit format from audio service: %s\n", option_getstring("audio-service"));
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "No 16-bit format from audio service: %s\n", config_getstring("audio-service"));
 
         return;
 
@@ -464,10 +464,10 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
 static unsigned int lookup(unsigned int source)
 {
 
-    audio = channel_lookup(option_getstring("audio-service"));
+    audio = channel_lookup(config_getstring("audio-service"));
 
     if (!audio)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Audio service not found: %s\n", option_getstring("audio-service"));
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Audio service not found: %s\n", config_getstring("audio-service"));
 
     return audio;
 
@@ -536,7 +536,6 @@ static void onpath(struct message *message)
 void init(void)
 {
 
-    option_add("audio-service", "mixer");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
 

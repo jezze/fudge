@@ -154,12 +154,10 @@ unsigned int system_leasepath(char *out, unsigned int size, char *device)
 
 }
 
-char *system_address(char *device, char *option, char *key, char *out, unsigned int size)
+char *system_address(char *device, char *value, char *key, char *out, unsigned int size)
 {
 
-    char *value = option_getstring(option);
-
-    if (!value || !cstring_length(value))
+    if (!cstring_length(value))
     {
 
         out[0] = '\0';

@@ -89,7 +89,8 @@ static unsigned int load(struct file *file, char *program, char *suffix)
     unsigned int target;
     unsigned int id;
 
-    cstring_write_fmt(path, JOB_FILEPATHSIZE, 0, "initrd:data/config/%s%s\\0", program, suffix);
+    /* a program given as a path has its config by its name */
+    cstring_write_fmt(path, JOB_FILEPATHSIZE, 0, "initrd:data/config/%s%s\\0", program + fs_dirlength(program), suffix);
 
     target = fs_auth(path);
     id = (target) ? fs_walk(target, 0, path) : 0;

@@ -607,8 +607,8 @@ static void onwalkrequest(struct message *message)
 static void onmain(struct message *message)
 {
 
-    block = channel_lookup(option_getstring("block-service"));
-    partsector = option_getdecimal("partsector");
+    block = channel_lookup(config_getstring("block-service"));
+    partsector = config_getdecimal("partsector");
 
     if (block)
     {
@@ -619,10 +619,10 @@ static void onmain(struct message *message)
         if (findroot())
         {
 
-            if (!channel_announce(option_getstring("service")))
+            if (!channel_announce(config_getstring("service")))
             {
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
                 return;
 
@@ -640,9 +640,6 @@ void init(void)
 {
 
     blockbuffer = (unsigned long)page_alloc();
-    option_add("service", "cdfs");
-    option_add("block-service", "block/0");
-    option_add("partsector", "0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);
     channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);

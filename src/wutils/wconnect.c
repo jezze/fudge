@@ -143,7 +143,7 @@ static void open(unsigned int wm)
 static void onmain(struct message *message)
 {
 
-    unsigned int wm = channel_lookup(option_getstring("wm-service"));
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -152,10 +152,10 @@ static void onmain(struct message *message)
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-        if (cstring_length(option_getstring("url")))
+        if (cstring_length(config_getstring("url")))
         {
 
-            seturl(option_getstring("url"));
+            seturl(config_getstring("url"));
             channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= address label \"%s\"\n", url);
             open(wm);
 
@@ -193,8 +193,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("url", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 

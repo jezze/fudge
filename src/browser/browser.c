@@ -128,6 +128,7 @@ static struct css_sheet *sheet;
 static struct css_style *styles;
 static struct layout *layout;
 static struct js_engine *js;
+static char starturl[MESSAGE_PATHSIZE];
 static struct font_set *fonts;
 static struct image images[IMAGES];
 static struct image heap;
@@ -2529,13 +2530,13 @@ static void loadconfig(void)
 static void onmain(struct message *message)
 {
 
-    wm = channel_lookup(option_getstring("wm-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
 
         char *alfi = "initrd:data/alfi/browser.alfi";
-        char *url = option_getstring("url");
+        char *url = (starturl[0]) ? starturl : config_getstring("url");
 
         createimage(&tables, createimage(&heap, createimage(&images[1], createimage(&images[0], 0))));
 
@@ -2552,7 +2553,7 @@ static void onmain(struct message *message)
             loadfonts();
             channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-            config = channel_lookup(option_getstring("config-service"));
+            config = channel_lookup(config_getstring("config-service"));
 
             if (config)
                 loadconfig();
@@ -2624,7 +2625,7 @@ static void onpath(struct message *message)
     if (wm)
         navigate(message->data, 1, &get);
     else
-        option_setstring("url", message->data);
+        cstring_write_fmt(starturl, MESSAGE_PATHSIZE, 0, "%s\\0", message->data);
 
 }
 
@@ -2758,9 +2759,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("url", "");
-    option_add("config-service", "config");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

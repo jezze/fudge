@@ -128,7 +128,7 @@ static void onpath(struct message *message)
 static void onterm(struct message *message)
 {
 
-    struct arch *arch = findarch(option_getstring("arch"));
+    struct arch *arch = findarch(config_getstring("arch"));
 
     source = message->source;
 
@@ -144,7 +144,7 @@ static void onterm(struct message *message)
     if (!arch)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported architecture: %s\n", option_getstring("arch"));
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported architecture: %s\n", config_getstring("arch"));
 
         return;
 
@@ -180,7 +180,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("arch", "x86_64");
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_TERM, onterm);
 

@@ -1,0 +1,11 @@
+{
+  defaults: {
+    clock-service: "clock/0"
+    ethernet-service: "ethernet/0"
+    local-address: ""
+    local-port: "80"
+    gateway-address: ""
+    timer-service: "timer/0"
+    timeout: "5000"
+  }
+}

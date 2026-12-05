@@ -275,7 +275,7 @@ void I_InitSound(void)
 
     int i;
 
-    audio = channel_lookup(option_getstring("audio-service"));
+    audio = channel_lookup(config_getstring("audio-service"));
     rate = (audio) ? 48000 : 0;
 
     if (!rate)
@@ -298,7 +298,7 @@ void I_InitSound(void)
 
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
 
-    config = channel_lookup(option_getstring("config-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
     if (config)
     {

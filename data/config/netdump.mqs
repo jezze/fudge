@@ -1,0 +1,5 @@
+{
+  defaults: {
+    ethernet-service: "ethernet/0"
+  }
+}

@@ -7,7 +7,7 @@ static void output(unsigned int source, struct message *message)
 {
 
     char *data = message->data;
-    unsigned int max = option_getdecimal("n");
+    unsigned int max = config_getdecimal("n");
     unsigned int i;
 
     for (i = 0; i < message->length && lines < max; i++)
@@ -42,7 +42,6 @@ static void onpath(struct message *message)
 void init(void)
 {
 
-    option_add("n", "10");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
 

@@ -12,7 +12,7 @@ static void printvalue(unsigned int source, char *name, unsigned int value, char
 static void onmain(struct message *message)
 {
 
-    unsigned int battery = channel_lookup(option_getstring("battery-service"));
+    unsigned int battery = channel_lookup(config_getstring("battery-service"));
 
     if (battery)
     {
@@ -69,7 +69,7 @@ static void onmain(struct message *message)
     else
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", option_getstring("battery-service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", config_getstring("battery-service"));
 
     }
 
@@ -78,7 +78,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("battery-service", "battery/0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

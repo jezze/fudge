@@ -193,7 +193,7 @@ static struct usage readusage(void)
 
     char data[DATASIZE];
     struct usage usage;
-    unsigned int count = fs_read_path(option_getstring("memory"), data, DATASIZE);
+    unsigned int count = fs_read_path(config_getstring("memory"), data, DATASIZE);
     unsigned int kib = getvalue(data, count, "  pagesize: ") / 1024;
 
     usage.total = getvalue(data, count, "  total: ") * kib;
@@ -451,7 +451,7 @@ static void setgraph(struct graph *graph, char *kind, unsigned int index, char *
 static void refreshcpu(void)
 {
 
-    unsigned int count = fs_read_path(option_getstring("cores"), cores, CORESSIZE);
+    unsigned int count = fs_read_path(config_getstring("cores"), cores, CORESSIZE);
     unsigned int offset = 0;
     unsigned int ncpus = 0;
     unsigned int core = 0;
@@ -546,7 +546,7 @@ static void writespeed(char *buffer, unsigned int kib)
 static void refreshdisk(void)
 {
 
-    char *service = option_getstring("block-service");
+    char *service = config_getstring("block-service");
     unsigned int ndisks = 0;
     unsigned int i;
 
@@ -661,7 +661,7 @@ static void forgettasks(void)
 static void refreshtasks(void)
 {
 
-    unsigned int count = fs_read_path(option_getstring("tasks"), tasks, TASKSSIZE);
+    unsigned int count = fs_read_path(config_getstring("tasks"), tasks, TASKSSIZE);
     unsigned int offset = 0;
     unsigned int ntasks = 0;
     unsigned int counter = 0;
@@ -919,13 +919,13 @@ static void onconfig(struct message *message)
 static void onmain(struct message *message)
 {
 
-    config = channel_lookup(option_getstring("config-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
     if (config)
         loadconfig();
 
-    timer = channel_lookup(option_getstring("timer-service"));
-    wm = channel_lookup(option_getstring("wm-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -1022,13 +1022,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("cores", "sysinfo:cores.mq");
-    option_add("memory", "sysinfo:memory.mq");
-    option_add("tasks", "sysinfo:tasks.mq");
-    option_add("block-service", "block");
-    option_add("config-service", "config");
-    option_add("timer-service", "timer/0");
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);

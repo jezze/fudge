@@ -65,7 +65,7 @@ static void onrecord(struct message *message)
 static void onmain(struct message *message)
 {
 
-    event = option_getdecimal("event");
+    event = config_getdecimal("event");
 
     if (!event || event == MESSAGE_TYPE_DATA)
         return;
@@ -93,8 +93,8 @@ static void onpath(struct message *message)
 
     char *path = message->data;
     char *name = path + fs_dirlength(path);
-    unsigned int create = option_getdecimal("create");
-    unsigned int append = option_getdecimal("append");
+    unsigned int create = config_getdecimal("create");
+    unsigned int append = config_getdecimal("append");
     unsigned int parent;
 
     target = fs_auth(path);
@@ -157,9 +157,6 @@ static void onpath(struct message *message)
 void init(void)
 {
 
-    option_add("create", "0");
-    option_add("append", "0");
-    option_add("event", "0");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

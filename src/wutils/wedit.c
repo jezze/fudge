@@ -296,7 +296,7 @@ static void choose(char *mode)
         choosing = (cstring_match(mode, "save")) ? CHOOSE_SAVE : CHOOSE_OPEN;
 
         channel_sendoption(target, "mode", mode);
-        channel_sendoption(target, "wm-service", option_getstring("wm-service"));
+        channel_sendoption(target, "wm-service", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
@@ -365,12 +365,12 @@ static void onconfig(struct message *message)
 static void onmain(struct message *message)
 {
 
-    config = channel_lookup(option_getstring("config-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
     if (config)
         loadconfig();
 
-    wm = channel_lookup(option_getstring("wm-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -446,8 +446,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("config-service", "config");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

@@ -1,0 +1,11 @@
+{
+  defaults: {
+    width: "640"
+    height: "480"
+    bpp: "4"
+    keyboard-service: "keyboard/0"
+    timer-service: "timer/0"
+    video-service: "video/0"
+    wm-service: "wm"
+  }
+}

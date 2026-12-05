@@ -37,7 +37,7 @@ static void store(unsigned int source, struct message *message)
 static void flush(unsigned int source)
 {
 
-    unsigned int max = option_getdecimal("n");
+    unsigned int max = config_getdecimal("n");
     unsigned int lines = 0;
     unsigned int offset = length;
 
@@ -102,7 +102,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("n", "10");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

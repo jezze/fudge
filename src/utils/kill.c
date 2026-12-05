@@ -4,7 +4,7 @@
 static void onmain(struct message *message)
 {
 
-    unsigned int target = option_getdecimal("target");
+    unsigned int target = config_getdecimal("target");
 
     if (target)
         call_kill(target);
@@ -14,7 +14,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("target", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

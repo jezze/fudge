@@ -1,0 +1,7 @@
+{
+  defaults: {
+    service: "mixer"
+    config-service: "config"
+    timer-service: "timer/0"
+  }
+}

@@ -1538,9 +1538,9 @@ static void onwriterequest(struct message *message)
 static void onmain(struct message *message)
 {
 
-    block = channel_lookup(option_getstring("block-service"));
-    clock = channel_lookup(option_getstring("clock-service"));
-    partsector = option_getdecimal("partsector");
+    block = channel_lookup(config_getstring("block-service"));
+    clock = channel_lookup(config_getstring("clock-service"));
+    partsector = config_getdecimal("partsector");
 
     if (block)
     {
@@ -1578,16 +1578,16 @@ static void onmain(struct message *message)
             if (total > (0xFFFFFFFF - partsector) / (sectorsize / MESSAGE_SECTORSIZE) || total > 0xFFFFFFFF / (sectorsize / sizeof (struct fat_entry)))
             {
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Volume too large: %s\n", option_getstring("service"));
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Volume too large: %s\n", config_getstring("service"));
 
                 return;
 
             }
 
-            if (!channel_announce(option_getstring("service")))
+            if (!channel_announce(config_getstring("service")))
             {
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
                 return;
 
@@ -1605,10 +1605,6 @@ void init(void)
 {
 
     blockbuffer = (unsigned long)page_alloc();
-    option_add("service", "fat");
-    option_add("block-service", "block/0");
-    option_add("clock-service", "clock/0");
-    option_add("partsector", "0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_CREATEREQUEST, oncreaterequest);
     channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);

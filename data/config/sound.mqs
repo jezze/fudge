@@ -1,0 +1,5 @@
+{
+  defaults: {
+    audio-service: "mixer"
+  }
+}

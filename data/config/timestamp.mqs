@@ -1,0 +1,5 @@
+{
+  defaults: {
+    clock-service: "clock/0"
+  }
+}

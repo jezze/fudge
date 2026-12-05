@@ -1,0 +1,7 @@
+{
+  defaults: {
+    query: "."
+    format: ""
+    kind: ""
+  }
+}

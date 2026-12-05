@@ -19,7 +19,7 @@ static void onpath(struct message *message)
     unsigned int header[2];
     unsigned int offset = 0;
 
-    event = option_getdecimal("event");
+    event = config_getdecimal("event");
 
     if (!event || event == MESSAGE_TYPE_DATA || event == MESSAGE_TYPE_ERROR)
     {
@@ -61,7 +61,6 @@ static void onpath(struct message *message)
 void init(void)
 {
 
-    option_add("event", "0");
     channel_bind(MESSAGE_TYPE_PATH, onpath);
 
 }

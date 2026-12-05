@@ -1,0 +1,9 @@
+{
+  defaults: {
+    url: ""
+    cookie: ""
+    agent: "Mozilla/5.0 (fudge)"
+    method: "GET"
+    type: "application/x-www-form-urlencoded"
+  }
+}

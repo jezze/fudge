@@ -1,4 +1,13 @@
 {
+  defaults: {
+    cores: "sysinfo:cores.mq"
+    memory: "sysinfo:memory.mq"
+    tasks: "sysinfo:tasks.mq"
+    block-service: "block"
+    config-service: "config"
+    timer-service: "timer/0"
+    wm-service: "wm"
+  }
   sections: [
     {
       label: "System Monitor"

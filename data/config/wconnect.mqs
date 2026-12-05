@@ -1,0 +1,6 @@
+{
+  defaults: {
+    wm-service: "wm"
+    url: ""
+  }
+}

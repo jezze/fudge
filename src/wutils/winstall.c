@@ -254,7 +254,7 @@ static void install(unsigned int wm)
     cstring_write_fmt(initrd, PATHSIZE, 0, "%s:fudge.cpio\\0", volumes[volume]);
     setstate(wm, "Copying kernel");
 
-    if (!copyfile(option_getstring("kernel"), kernel))
+    if (!copyfile(config_getstring("kernel"), kernel))
     {
 
         setstate(wm, "Could not copy the kernel");
@@ -307,7 +307,7 @@ static void sendvolumes(unsigned int wm)
 {
 
     char list[VOLUMELISTSIZE];
-    unsigned int count = system_feed(0, 0, list, VOLUMELISTSIZE, "mq -query .mounts -format \"{name}\" %s", option_getstring("mounts"));
+    unsigned int count = system_feed(0, 0, list, VOLUMELISTSIZE, "mq -query .mounts -format \"{name}\" %s", config_getstring("mounts"));
     char name[VOLUMENAMESIZE];
     unsigned int i;
 
@@ -341,7 +341,7 @@ static void sendvolumes(unsigned int wm)
 static void onmain(struct message *message)
 {
 
-    unsigned int wm = channel_lookup(option_getstring("wm-service"));
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -393,9 +393,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("kernel", "initrd:boot/fudge");
-    option_add("mounts", "initrd:data/config/mount.mq");
-    option_add("wm-service", "wm");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 

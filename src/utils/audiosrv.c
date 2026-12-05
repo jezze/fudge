@@ -727,8 +727,8 @@ static void loadconfig(unsigned int config)
 static void onmain(struct message *message)
 {
 
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
-    unsigned int config = channel_lookup(option_getstring("config-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    unsigned int config = channel_lookup(config_getstring("config-service"));
     struct message_timerinfo timerinfo;
 
     if (config)
@@ -743,7 +743,7 @@ static void onmain(struct message *message)
     if (!timer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Timer service not found: %s\n", option_getstring("timer-service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Timer service not found: %s\n", config_getstring("timer-service"));
 
         return;
 
@@ -754,10 +754,10 @@ static void onmain(struct message *message)
 
     hz = timerinfo.hz;
 
-    if (!channel_announce(option_getstring("service")))
+    if (!channel_announce(config_getstring("service")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", option_getstring("service"));
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
         return;
 
@@ -785,9 +785,6 @@ void init(void)
     for (i = 0; i < CLIENTS; i++)
         ring_init(&clients[i].ring, RINGSIZE, buffers[i]);
 
-    option_add("service", "mixer");
-    option_add("config-service", "config");
-    option_add("timer-service", "timer/0");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);

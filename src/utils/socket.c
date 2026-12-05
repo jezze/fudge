@@ -188,11 +188,11 @@ static void onmain(struct message *message)
 
         /* the ticks keep two connections opened in the same second from getting the same port and sequence numbers */
         mtwist_seed1(&state, system_unixtime(option_getstring("clock-service")) ^ getticks(option_getstring("timer-service")));
-        socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), "local-address", "address", address, 32));
+        socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), option_getstring("local-address"), "address", address, 32));
         socket_bind_tcpv(&local, mtwist_rand(&state), mtwist_rand(&state), mtwist_rand(&state));
         socket_bind_ipv4s(&remote, option_getstring("remote-address"));
         socket_bind_tcpv(&remote, option_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
-        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), "gateway-address", "gateway", address, 32));
+        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), option_getstring("gateway-address"), "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
         channel_send(message->source, MESSAGE_TYPE_READY, 0, 0);
