@@ -272,7 +272,8 @@ unsigned int kernel_continue(struct core *core)
 
         struct task *task = pool_gettask(core->itask);
 
-        if (!task->signals.kill && !task->signals.block && !task->signals.yield && task->aborted != TASK_ABORT_PENDING)
+        /* a task on an isolated core goes back through the scheduler to be moved */
+        if (core->state == CORE_STATE_ACTIVE && !task->signals.kill && !task->signals.block && !task->signals.yield && task->aborted != TASK_ABORT_PENDING)
         {
 
             unblocktasks();
@@ -313,6 +314,19 @@ void kernel_schedule(struct core *core, unsigned int counter)
     }
 
     unblocktasks();
+
+    /* an isolated core hands what waits on it to the other cores and runs nothing */
+    if (core->state != CORE_STATE_ACTIVE)
+    {
+
+        unsigned int itask;
+
+        while ((itask = pool_picktaskfrom(&core->tasks)))
+            assigncorecallback(itask);
+
+        return;
+
+    }
 
     /* a core with nothing of its own takes a task waiting on another core */
     while ((core->itask = pool_picktaskfrom(&core->tasks)) || (core->itask = steal(core)))

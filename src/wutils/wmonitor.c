@@ -79,6 +79,14 @@ struct tasksize
 
 };
 
+struct cpurow
+{
+
+    unsigned int core;
+    unsigned int isolated;
+
+};
+
 struct graph
 {
 
@@ -98,6 +106,7 @@ static char *areaids[AREAS] = {"cpu", "memory", "disk", "task"};
 static char cores[CORESSIZE];
 static char tasks[TASKSSIZE];
 static struct sample cpusamples[CPUS];
+static struct cpurow cpurows[CPUS];
 static struct disksample disksamples[DISKS];
 static struct tasksample tasksamples[TASKS];
 static struct graph cpugraphs[CPUS];
@@ -113,6 +122,7 @@ static unsigned int showntasks;
 static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
+static unsigned int smp;
 static unsigned int config;
 static unsigned int timer;
 static unsigned int interval = DEFAULTINTERVAL;
@@ -157,6 +167,13 @@ static unsigned int iskey(char *line, unsigned int length, char *key)
     unsigned int keylength = cstring_length(key);
 
     return length > keylength && buffer_match(line, key, keylength);
+
+}
+
+static unsigned int isline(char *line, unsigned int length, char *text)
+{
+
+    return length == cstring_length(text) && buffer_match(line, text, length);
 
 }
 
@@ -448,13 +465,46 @@ static void setgraph(struct graph *graph, char *kind, unsigned int index, char *
 
 }
 
+static unsigned int countactive(unsigned int count)
+{
+
+    unsigned int offset = 0;
+    unsigned int nactive = 0;
+
+    while (offset < count)
+    {
+
+        char *line = cores + offset;
+        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
+
+        if (isline(line, linelength, "      state: ACTIVE"))
+            nactive++;
+
+        offset += linelength + 1;
+
+    }
+
+    return nactive;
+
+}
+
+/* the last active core can not be isolated, so its button is disabled */
+static char *getactionmode(struct cpurow *row, unsigned int nactive)
+{
+
+    return (smp && (row->isolated || nactive > 1)) ? "normal" : "disabled";
+
+}
+
 static void refreshcpu(void)
 {
 
     unsigned int count = fs_read_path(config_getstring("cores"), cores, CORESSIZE);
+    unsigned int nactive = countactive(count);
     unsigned int offset = 0;
     unsigned int ncpus = 0;
     unsigned int core = 0;
+    unsigned int isolated = 0;
     unsigned int busy = 0;
 
     while (offset < count)
@@ -466,6 +516,9 @@ static void refreshcpu(void)
         if (iskey(line, linelength, "      id: "))
             core = readkey(line, linelength, "      id: ");
 
+        if (iskey(line, linelength, "      state: "))
+            isolated = isline(line, linelength, "      state: ISOLATED");
+
         if (iskey(line, linelength, "      busy: "))
             busy = readkey(line, linelength, "      busy: ");
 
@@ -474,13 +527,17 @@ static void refreshcpu(void)
         {
 
             struct graph *graph = &cpugraphs[core];
+            struct cpurow *row = &cpurows[ncpus];
             unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: "));
+
+            row->core = core;
+            row->isolated = isolated;
 
             setgraph(graph, "cpu", core, "", 100, (usage < 100) ? usage : 100);
 
             reserve();
 
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ cpus %u core \"%u\" usage \"%u\" graph \"mem:%s\"\n", &ncpus, &core, &usage, graph->name);
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ cpus %u core \"%u\" usage \"%u\" graph \"mem:%s\" state \"%s\" action \"%s\" actionmode \"%s\"\n", &ncpus, &core, &usage, graph->name, (isolated) ? " (isolated)" : "", (isolated) ? "Restore" : "Isolate", getactionmode(row, nactive));
 
             ncpus++;
 
@@ -922,6 +979,7 @@ static void onmain(struct message *message)
         loadconfig();
 
     timer = channel_lookup(config_getstring("timer-service"));
+    smp = channel_lookup(config_getstring("smp-service"));
     wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
@@ -990,6 +1048,20 @@ static void ontimerexpire(struct message *message)
 
 }
 
+/* the new state shows at once, without waiting for the next refresh */
+static void toggleisolated(struct cpurow *row)
+{
+
+    struct message_core request;
+
+    request.core = row->core;
+
+    channel_send(smp, (row->isolated) ? MESSAGE_TYPE_CORERESTORE : MESSAGE_TYPE_COREISOLATE, sizeof (struct message_core), &request);
+    refreshcpu();
+    flush();
+
+}
+
 static void onwmevent(struct message *message)
 {
 
@@ -1009,6 +1081,16 @@ static void onwmevent(struct message *message)
 
             if (index < AREAS && index != area)
                 setarea(index);
+
+        }
+
+        if (line_iskind(data, length, "isolate") && key.length && smp)
+        {
+
+            unsigned int index = cstring_read_value(key.start, key.length, 10);
+
+            if (index < showncpus)
+                toggleisolated(&cpurows[index]);
 
         }
 

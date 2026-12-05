@@ -106,6 +106,8 @@
 #define MESSAGE_TYPE_WMCOPY             0x65
 #define MESSAGE_TYPE_WMCUT              0x66
 #define MESSAGE_TYPE_WMPASTE            0x67
+#define MESSAGE_TYPE_COREISOLATE        0x68
+#define MESSAGE_TYPE_CORERESTORE        0x69
 #define PIPE_ROUTES                     10
 
 struct message
@@ -266,6 +268,13 @@ struct message_timertick
 {
 
     unsigned int counter;
+
+};
+
+struct message_core
+{
+
+    unsigned int core;
 
 };
 

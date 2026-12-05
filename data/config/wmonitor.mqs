@@ -5,6 +5,7 @@
     tasks: "sysinfo:tasks.mq"
     block-service: "block"
     config-service: "config"
+    smp-service: "smp"
     timer-service: "timer/0"
     wm-service: "wm"
   }

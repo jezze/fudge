@@ -109,6 +109,8 @@ src/wutils/wimage
 /mk/config.mk
 test/abort
 test/audio
+test/config
+test/configpeer
 test/control
 test/cut
 test/deadlock
@@ -118,6 +120,7 @@ test/expand
 test/files
 test/flood
 test/init
+test/isolate
 test/longmsg
 test/pages
 test/peer
@@ -131,6 +134,8 @@ test/sender
 test/sink
 test/source
 test/spawn
+test/spin
+test/stack
 test/stage
 test/stale
 test/stress

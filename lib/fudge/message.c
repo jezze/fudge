@@ -159,6 +159,10 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
     case MESSAGE_TYPE_VIDEOFLUSH:
         return checksize(data, count, sizeof (struct message_videoflush));
 
+    case MESSAGE_TYPE_COREISOLATE:
+    case MESSAGE_TYPE_CORERESTORE:
+        return checksize(data, count, sizeof (struct message_core));
+
     case MESSAGE_TYPE_TIMERREQUEST:
         return checksize(data, count, sizeof (struct message_timerrequest));
 

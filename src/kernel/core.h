@@ -1,5 +1,6 @@
 #define CORE_STATE_DEAD                 1
 #define CORE_STATE_ACTIVE               2
+#define CORE_STATE_ISOLATED             3
 
 struct core
 {

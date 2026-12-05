@@ -18,6 +18,9 @@ extern void smp_directory(void);
 extern void smp_stackbase(void);
 
 static struct list usedcores;
+static struct resource server;
+static struct service service;
+static struct spinlock spinlock;
 
 static struct core *coreget(void)
 {
@@ -56,6 +59,31 @@ static unsigned int findidle(void)
 
 }
 
+/* isolated cores keep their turn but are passed over */
+static unsigned int findnext(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < POOL_CORES; i++)
+    {
+
+        unsigned int icore = pool_pickcorefrom(&usedcores);
+
+        if (icore == POOL_CORES)
+            break;
+
+        pool_placecore(icore, &usedcores);
+
+        if (pool_getcore(icore)->state == CORE_STATE_ACTIVE)
+            return icore;
+
+    }
+
+    return POOL_CORES;
+
+}
+
 static void coreassign(unsigned int itask)
 {
 
@@ -64,14 +92,7 @@ static void coreassign(unsigned int itask)
 
     /* a woken task goes to an idle core if there is one, otherwise the cores take turns */
     if (icore == POOL_CORES)
-    {
-
-        icore = pool_pickcorefrom(&usedcores);
-
-        if (icore < POOL_CORES)
-            pool_placecore(icore, &usedcores);
-
-    }
+        icore = findnext();
 
     core = pool_getcore(icore);
 
@@ -96,6 +117,98 @@ static void coreassign(unsigned int itask)
 
 }
 
+static unsigned int countactive(void)
+{
+
+    unsigned int count = 0;
+    unsigned int icore;
+
+    for (icore = 0; icore < POOL_CORES; icore++)
+    {
+
+        if (pool_getcore(icore)->state == CORE_STATE_ACTIVE)
+            count++;
+
+    }
+
+    return count;
+
+}
+
+/* the last active core is never isolated, as the tasks need somewhere to run */
+static unsigned int isolate(unsigned int icore)
+{
+
+    struct core *core = pool_getcore(icore);
+    unsigned int status = MESSAGE_FAILED;
+
+    spinlock_acquire(&spinlock);
+
+    if (core && core->state == CORE_STATE_ACTIVE && countactive() > 1)
+    {
+
+        core->state = CORE_STATE_ISOLATED;
+        status = MESSAGE_OK;
+
+    }
+
+    spinlock_release(&spinlock);
+
+    /* the core hands its tasks over the next time it schedules, which a core asking for itself does on the way back */
+    if (status == MESSAGE_OK && icore != apic_getid())
+        apic_sendint(icore, APIC_REG_ICR_LEVEL_ASSERT | 0xFE);
+
+    return status;
+
+}
+
+static unsigned int restore(unsigned int icore)
+{
+
+    struct core *core = pool_getcore(icore);
+    unsigned int status = MESSAGE_FAILED;
+
+    spinlock_acquire(&spinlock);
+
+    if (core && core->state == CORE_STATE_ISOLATED)
+    {
+
+        core->state = CORE_STATE_ACTIVE;
+        status = MESSAGE_OK;
+
+    }
+
+    spinlock_release(&spinlock);
+
+    return status;
+
+}
+
+static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+{
+
+    struct message_core *request = message_validate(event, data, count);
+
+    if (request)
+    {
+
+        switch (event)
+        {
+
+        case MESSAGE_TYPE_COREISOLATE:
+            return isolate(request->core);
+
+        case MESSAGE_TYPE_CORERESTORE:
+            return restore(request->core);
+
+        }
+
+    }
+
+    return MESSAGE_FAILED;
+
+}
+
 void module_init(void)
 {
 
@@ -109,6 +222,9 @@ void module_init(void)
 
         icore = apic_getid();
 
+        spinlock_init(&spinlock);
+        resource_init(&server, 0, 0, operands_place);
+        service_init(&service, "smp");
         list_init(&usedcores);
         apic_setup_bp();
         kernel_setcallback(coreget, coreassign);
@@ -142,6 +258,27 @@ void module_init(void)
             }
 
         }
+
+    }
+
+}
+
+void module_register(void)
+{
+
+    if (acpi_findheader("APIC", 0))
+        service_register(&service, pool_attachnode(&server));
+
+}
+
+void module_unregister(void)
+{
+
+    if (acpi_findheader("APIC", 0))
+    {
+
+        service_unregister(&service);
+        pool_detachnode(&server);
 
     }
 

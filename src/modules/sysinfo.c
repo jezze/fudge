@@ -37,10 +37,11 @@ static unsigned int writecores(void)
     unsigned int now = arch_getcounter();
     unsigned int c = 0;
     unsigned int i;
-    char *states[3] = {
+    char *states[4] = {
         "UNKNOWN",
         "DEAD",
-        "ACTIVE"
+        "ACTIVE",
+        "ISOLATED"
     };
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
@@ -55,7 +56,7 @@ static unsigned int writecores(void)
         unsigned int busy = core->busy + ((itask) ? current : 0);
         unsigned int idle = core->idle + ((itask) ? 0 : current);
 
-        if (core->state != CORE_STATE_ACTIVE)
+        if (core->state == CORE_STATE_DEAD)
             continue;
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
@@ -94,7 +95,7 @@ static unsigned int getrunning(unsigned int itask, unsigned int now)
 
         struct core *core = pool_getcore(i);
 
-        if (core->state == CORE_STATE_ACTIVE && core->itask == itask)
+        if (core->state != CORE_STATE_DEAD && core->itask == itask)
             return elapsed(now, core->since);
 
     }
