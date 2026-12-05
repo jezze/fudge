@@ -1027,31 +1027,12 @@ static void renderfill(struct blit_display *display, struct widget *widget, int 
 static void rendermedia(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    switch (widget->attributes.mimetype)
-    {
+    struct pool_rawresource *resource = widget->resource;
 
-    case ATTR_MIMETYPE_RAW:
-        if (widget->resource)
-        {
-
-            struct pool_rawresource *resource = widget->resource;
-
-            if (resource->data)
-            {
-
-                blit_raw(display, resource->data, widget->attributes.width, widget->attributes.height, line, widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h, x0, x2);
-
-                return;
-
-            }
-
-        }
-
-        break;
-
-    }
-
-    blit_line(display, CONFIG_MEDIA_MISSING, x0, x2);
+    if (resource && resource->data)
+        blit_raw(display, resource->data, widget->attributes.width, widget->attributes.height, line, widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h, x0, x2);
+    else
+        blit_line(display, CONFIG_MEDIA_MISSING, x0, x2);
 
 }
 

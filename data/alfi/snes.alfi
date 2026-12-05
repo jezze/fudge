@@ -1,2 +1,2 @@
 + window id "window" label "SNES" flow "stretch"
-+ media id "screen" in "window" mimetype "image/raw"
++ media id "screen" in "window"

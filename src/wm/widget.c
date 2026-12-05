@@ -70,11 +70,6 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
 
         break;
 
-    case ATTR_MIMETYPE:
-        widget->attributes.mimetype = attr_update(ATTR_MIMETYPE, value, widget->attributes.mimetype);
-
-        break;
-
     case ATTR_MODE:
         widget->attributes.mode = attr_update(ATTR_MODE, value, widget->attributes.mode);
 
@@ -185,7 +180,6 @@ void widget_unsetattributes(struct widget *widget)
     widget_setattribute(widget, ATTR_ID, 0);
     widget_setattribute(widget, ATTR_IN, 0);
     widget_setattribute(widget, ATTR_LABEL, 0);
-    widget_setattribute(widget, ATTR_MIMETYPE, 0);
     widget_setattribute(widget, ATTR_MODE, 0);
     widget_setattribute(widget, ATTR_ONCHANGE, 0);
     widget_setattribute(widget, ATTR_ONCLICK, 0);
@@ -352,7 +346,6 @@ void widget_copyattributes(struct widget *widget, struct widget *from)
     widget->attributes.flow = from->attributes.flow;
     widget->attributes.halign = from->attributes.halign;
     widget->attributes.height = from->attributes.height;
-    widget->attributes.mimetype = from->attributes.mimetype;
     widget->attributes.mode = from->attributes.mode;
     widget->attributes.overflow = from->attributes.overflow;
     widget->attributes.padding = from->attributes.padding;
@@ -448,7 +441,6 @@ void widget_init_attributes(struct widget_attributes *attributes, unsigned type)
     attributes->id = 0;
     attributes->in = 0;
     attributes->label = 0;
-    attributes->mimetype = ATTR_MIMETYPE_NONE;
     attributes->mode = ATTR_MODE_NORMAL;
     attributes->onchange = 0;
     attributes->onclick = 0;

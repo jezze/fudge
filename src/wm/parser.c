@@ -23,7 +23,7 @@
 #define NAME_SIZE                       256
 #define TEMPLATE_SIZE                   4096
 #define NUM_WIDGETS                     15
-#define NUM_ATTRIBUTES                  30
+#define NUM_ATTRIBUTES                  29
 
 static struct util_token commands[NUM_COMMANDS] =
 {
@@ -68,7 +68,6 @@ static struct util_token attributes[NUM_ATTRIBUTES] =
     {ATTR_ID, "id"},
     {ATTR_IN, "in"},
     {ATTR_LABEL, "label"},
-    {ATTR_MIMETYPE, "mimetype"},
     {ATTR_MODE, "mode"},
     {ATTR_ONCHANGE, "onchange"},
     {ATTR_ONCLICK, "onclick"},

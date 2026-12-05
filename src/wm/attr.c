@@ -31,11 +31,6 @@ static struct util_token haligns[3] =
     {ATTR_HALIGN_RIGHT, "right"}
 };
 
-static struct util_token mimetypes[1] =
-{
-    {ATTR_MIMETYPE_RAW, "image/raw"}
-};
-
 static struct util_token modes[NUM_MODES] =
 {
     {ATTR_MODE_NORMAL, "normal"},
@@ -122,9 +117,6 @@ unsigned int attr_update(unsigned int attribute, char *value, unsigned int curre
 
     case ATTR_LABEL:
         return getstring(current, value);
-
-    case ATTR_MIMETYPE:
-        return util_getkey(mimetypes, 1, value);
 
     case ATTR_MODE:
         return util_getkey(modes, NUM_MODES, value);

@@ -5,7 +5,6 @@
 #define ATTR_ID                         6
 #define ATTR_IN                         7
 #define ATTR_LABEL                      8
-#define ATTR_MIMETYPE                   9
 #define ATTR_MODE                       10
 #define ATTR_OVERFLOW                   11
 #define ATTR_PADDING                    12
@@ -41,8 +40,6 @@
 #define ATTR_HALIGN_LEFT                0
 #define ATTR_HALIGN_CENTER              1
 #define ATTR_HALIGN_RIGHT               2
-#define ATTR_MIMETYPE_NONE              0
-#define ATTR_MIMETYPE_RAW               2
 #define ATTR_MODE_NORMAL                0
 #define ATTR_MODE_EDIT                  1
 #define ATTR_MODE_LINK                  2

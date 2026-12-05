@@ -349,19 +349,7 @@ void pool_destroy(struct widget *widget)
     struct list *list = &children[widget - entries];
 
     if (widget->type == WIDGET_TYPE_MEDIA && widget->resource)
-    {
-
-        switch (widget->attributes.mimetype)
-        {
-
-        case ATTR_MIMETYPE_RAW:
-            destroyraw(widget->resource);
-
-            break;
-
-        }
-
-    }
+        destroyraw(widget->resource);
 
     if (widget->parent)
         list_remove(&children[widget->parent - entries], &siblings[widget - entries]);
@@ -595,7 +583,7 @@ static unsigned int isstale(struct widget *widget)
 
     struct pool_rawresource *resource = widget->resource;
 
-    return widget->attributes.mimetype == ATTR_MIMETYPE_RAW && (resource->width != widget->attributes.width || resource->height != widget->attributes.height || !cstring_match(strpool_getstring(resource->source), strpool_getstring(widget->attributes.source)));
+    return resource->width != widget->attributes.width || resource->height != widget->attributes.height || !cstring_match(strpool_getstring(resource->source), strpool_getstring(widget->attributes.source));
 
 }
 
@@ -627,25 +615,8 @@ void pool_loadresources(void)
         struct widget *widget = current->data;
 
         /* a template's source still holds its {fields}, so only its copies get an image */
-        if (widget->type == WIDGET_TYPE_MEDIA && !intemplate(widget))
-        {
-
-            if (!widget->resource && widget->attributes.source && widget->attributes.mimetype)
-            {
-
-                switch (widget->attributes.mimetype)
-                {
-
-                case ATTR_MIMETYPE_RAW:
-                    widget->resource = pool_createraw(widget, strpool_getstring(widget->attributes.source));
-
-                    break;
-
-                }
-
-            }
-
-        }
+        if (widget->type == WIDGET_TYPE_MEDIA && !intemplate(widget) && !widget->resource && widget->attributes.source)
+            widget->resource = pool_createraw(widget, strpool_getstring(widget->attributes.source));
 
     }
 

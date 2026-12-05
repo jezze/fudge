@@ -9,4 +9,4 @@
 + text id "address" in "addressbox"
 + button in "top" label "Go" onclick "go"
 + box id "frame" in "base" flow "vertical" overflow "scroll" span "1" onresize "resize" onscroll "scroll" onclick "click"
-+ media id "page" in "frame" mimetype "image/raw"
++ media id "page" in "frame"

@@ -1,6 +1,6 @@
 + window id "window" label "Image Viewer"
 + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
 + box id "frame" in "base" flow "vertical" span "1"
-+ media id "image" in "frame" mimetype "image/raw"
++ media id "image" in "frame"
 + layout id "bottom" in "base" flow "horizontal" spacing "2"
 + button in "bottom" label "Open" onclick "open"

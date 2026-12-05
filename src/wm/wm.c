@@ -412,10 +412,10 @@ static void loadbackground(char *path, unsigned int length)
 
             unsigned int i;
 
-            parser_parse(0, "root", cstring_write_fmt(data, 128, 0, "= background mimetype \"image/raw\" %s", size), data);
+            parser_parse(0, "root", cstring_write_fmt(data, 128, 0, "= background %s", size), data);
 
             for (i = 1; i < VIDEOS; i++)
-                parser_parse(0, "root", cstring_write_fmt(data, 128, 0, "= background%u mimetype \"image/raw\" %s", &i, size), data);
+                parser_parse(0, "root", cstring_write_fmt(data, 128, 0, "= background%u %s", &i, size), data);
 
             pool_loadresources();
 
