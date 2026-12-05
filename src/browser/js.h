@@ -28,6 +28,7 @@
 #define JS_REGEXNODES                   128
 #define JS_CAPTURES                     10
 #define JS_REGEXNEST                    4
+#define JS_CLONES                       4096
 #define JS_MEDIA                        HTML_NODES
 #define JS_UNDEFINED                    0
 #define JS_NULL                         1
@@ -243,6 +244,9 @@ struct js_engine
     unsigned int scratchbusy;
     struct js_regex regexes[JS_REGEXNEST];
     unsigned int regexcount;
+    unsigned int cloneoriginals[JS_CLONES];
+    unsigned int clonecopies[JS_CLONES];
+    unsigned int clonecount;
     char text[JS_TEXTSIZE];
     unsigned int timercount;
     unsigned int nodecount;

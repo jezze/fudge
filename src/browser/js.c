@@ -325,7 +325,6 @@
 #define NATIVE_BTOA                     182
 #define NATIVE_ATOB                     183
 #define NATIVE_STRUCTUREDCLONE          184
-#define CLONEDEPTH                      32
 #define ENCODE_URI                      0
 #define ENCODE_COMPONENT                1
 #define ENCODE_FORM                     2
@@ -437,7 +436,7 @@
 #define FIELD_SECONDS                   6
 #define FIELD_MILLISECONDS              7
 #define FIELD_SHORTYEAR                 8
-#define FLATDEPTH                       16
+#define FLATDEPTH                       1000
 #define NATIVE_MATH                     290
 #define NATIVE_CANVAS                   320
 #define CANVASMETHODS                   36
@@ -542,7 +541,7 @@
 #define RE_AT                           14
 #define RE_BACKREF                      15
 #define LOOK_BEHIND                     1
-#define JSONDEPTH                       16
+#define JSONDEPTH                       1000
 
 struct token
 {
@@ -645,6 +644,8 @@ struct output
     unsigned int full;
     char *gap;
     unsigned int gaplength;
+    unsigned int cyclic;
+    unsigned int path[JSONDEPTH];
 
 };
 
@@ -4607,7 +4608,10 @@ static struct js_value newarray(struct js_engine *js)
 static void pusharray(struct js_engine *js, struct js_value *array, struct js_value *item)
 {
 
-    if (array->type == JS_OBJECT)
+    /* a full pool would drop the item, after searching the whole array for it */
+    if (js->propertycount >= JS_PROPERTIES)
+        throwerror(js, NATIVE_TYPEERROR, "Out of properties");
+    else if (array->type == JS_OBJECT)
         putproperty(js, array->number, numberstring(js, js->objects[array->number].data++), item);
 
 }
@@ -6940,6 +6944,11 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
     struct js_engine *js = output->js;
     struct js_value json;
+    unsigned int i;
+
+    /* a full output or a cycle ends the whole walk, so shared objects can not multiply the work */
+    if (output->full || output->cyclic)
+        return;
 
     if (item->type == JS_OBJECT && js->objects[item->number].kind == KIND_PLAIN)
     {
@@ -6957,7 +6966,7 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
     }
 
-    if (depth > JSONDEPTH || isfunction(js, item) || item->type == JS_UNDEFINED || (item->type == JS_NUMBER && !number_isfinite(item->real)))
+    if (isfunction(js, item) || item->type == JS_UNDEFINED || (item->type == JS_NUMBER && !number_isfinite(item->real)))
     {
 
         put(output, "null", 4);
@@ -6970,7 +6979,6 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
     {
 
         char *text = getstring(js, item->number);
-        unsigned int i;
 
         put(output, "\"", 1);
 
@@ -7021,10 +7029,34 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
     }
 
-    if (js->objects[item->number].kind == KIND_ARRAY)
+    if (depth >= JSONDEPTH)
     {
 
-        unsigned int i;
+        output->full = 1;
+
+        return;
+
+    }
+
+    /* an object that holds itself somewhere below can not be written */
+    for (i = 0; i < depth; i++)
+    {
+
+        if (output->path[i] == item->number)
+        {
+
+            output->cyclic = 1;
+
+            return;
+
+        }
+
+    }
+
+    output->path[depth] = item->number;
+
+    if (js->objects[item->number].kind == KIND_ARRAY)
+    {
 
         put(output, "[", 1);
 
@@ -7054,7 +7086,6 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
         struct js_value keys = keysof(js, item->number, 0);
         unsigned int written = 0;
-        unsigned int i;
 
         put(output, "{", 1);
 
@@ -7083,6 +7114,60 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
         put(output, "}", 1);
 
     }
+
+}
+
+static struct js_value jsonstringify(struct js_engine *js, struct js_value *item, struct js_value *gap)
+{
+
+    struct output output;
+
+    output.js = js;
+    output.data = js->text;
+    output.count = 0;
+    output.size = JS_TEXTSIZE;
+    output.full = 0;
+    output.gap = "          ";
+    output.gaplength = 0;
+    output.cyclic = 0;
+
+    if (item->type == JS_UNDEFINED)
+        return undefined();
+
+    /* the third argument indents, by that many spaces or by that string, ten at most */
+    if (gap->type == JS_NUMBER)
+        output.gaplength = (gap->number < 0) ? 0 : (gap->number > 10) ? 10 : gap->number;
+
+    if (gap->type == JS_STRING)
+    {
+
+        output.gap = getstring(js, gap->number);
+        output.gaplength = cstring_length(output.gap);
+        output.gaplength = (output.gaplength > 10) ? 10 : output.gaplength;
+
+    }
+
+    stringify(&output, item, 0);
+
+    if (output.cyclic)
+    {
+
+        throwerror(js, NATIVE_TYPEERROR, "Cyclic object value");
+
+        return undefined();
+
+    }
+
+    if (output.full)
+    {
+
+        throwerror(js, NATIVE_RANGEERROR, "Value too large to stringify");
+
+        return undefined();
+
+    }
+
+    return value(JS_STRING, addstring(js, js->text, output.count));
 
 }
 
@@ -9927,21 +10012,49 @@ static struct js_value newevent(struct js_engine *js, unsigned int name)
 
 }
 
-static void flatten(struct js_engine *js, struct js_value *result, struct js_value *array, int depth)
+static void flatten(struct js_engine *js, struct js_value *result, struct js_value *array, unsigned int depth, unsigned int level)
 {
 
     unsigned int length = lengthof(js, array);
     unsigned int i;
 
-    for (i = 0; i < length; i++)
+    for (i = 0; i < length && !js->throwing; i++)
     {
 
         struct js_value item = itemat(js, array, i);
 
-        if (depth > 0 && item.type == JS_OBJECT && js->objects[item.number].kind == KIND_ARRAY)
-            flatten(js, result, &item, depth - 1);
+        /* every item is a step, as arrays that share an array can multiply the work */
+        if (++js->steps > STEPLIMIT)
+        {
+
+            throwerror(js, NATIVE_RANGEERROR, "Script took too long");
+
+            return;
+
+        }
+
+        if (depth > level && item.type == JS_OBJECT && js->objects[item.number].kind == KIND_ARRAY)
+        {
+
+            if (level >= FLATDEPTH)
+            {
+
+                throwerror(js, NATIVE_RANGEERROR, "Too much recursion");
+
+                return;
+
+            }
+
+            flatten(js, result, &item, depth, level + 1);
+
+        }
+
         else
+        {
+
             pusharray(js, result, &item);
+
+        }
 
     }
 
@@ -10123,7 +10236,7 @@ static unsigned int base64(struct js_engine *js, char *text, unsigned int encode
 
 }
 
-static struct js_value deepclone(struct js_engine *js, struct js_value *item, unsigned int depth)
+static struct js_value deepclone(struct js_engine *js, unsigned int base, struct js_value *item)
 {
 
     struct js_value result;
@@ -10133,19 +10246,44 @@ static struct js_value deepclone(struct js_engine *js, struct js_value *item, un
     copyvalue(&result, item);
 
     /* plain objects and arrays are copied all the way down, anything else is shared */
-    if (item->type != JS_OBJECT || depth > CLONEDEPTH || (js->objects[item->number].kind != KIND_PLAIN && js->objects[item->number].kind != KIND_ARRAY))
+    if (item->type != JS_OBJECT || js->throwing || (js->objects[item->number].kind != KIND_PLAIN && js->objects[item->number].kind != KIND_ARRAY))
         return result;
+
+    /* an object met again, through a cycle or a second reference, gets the copy already made */
+    for (i = base; i < js->clonecount; i++)
+    {
+
+        if (js->cloneoriginals[i] == item->number)
+            return value(JS_OBJECT, js->clonecopies[i]);
+
+    }
+
+    if (js->clonecount >= JS_CLONES)
+    {
+
+        throwerror(js, NATIVE_RANGEERROR, "Value too large to clone");
+
+        return result;
+
+    }
+
+    result = (js->objects[item->number].kind == KIND_ARRAY) ? newarray(js) : value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+
+    if (result.type != JS_OBJECT || !result.number)
+        return result;
+
+    js->cloneoriginals[js->clonecount] = item->number;
+    js->clonecopies[js->clonecount] = result.number;
+    js->clonecount++;
 
     if (js->objects[item->number].kind == KIND_ARRAY)
     {
 
-        result = newarray(js);
-
-        for (i = 0; i < lengthof(js, item); i++)
+        for (i = 0; i < lengthof(js, item) && !js->throwing; i++)
         {
 
             struct js_value element = itemat(js, item, i);
-            struct js_value copy = deepclone(js, &element, depth + 1);
+            struct js_value copy = deepclone(js, base, &element);
 
             pusharray(js, &result, &copy);
 
@@ -10155,19 +10293,31 @@ static struct js_value deepclone(struct js_engine *js, struct js_value *item, un
 
     }
 
-    result = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
     keys = keysof(js, item->number, 0);
 
-    for (i = 0; result.number && i < lengthof(js, &keys); i++)
+    for (i = 0; i < lengthof(js, &keys) && !js->throwing; i++)
     {
 
         struct js_value name = itemat(js, &keys, i);
         struct js_value element = getproperty(js, item, name.number);
-        struct js_value copy = deepclone(js, &element, depth + 1);
+        struct js_value copy = deepclone(js, base, &element);
 
         putproperty(js, result.number, name.number, &copy);
 
     }
+
+    return result;
+
+}
+
+static struct js_value structuredclone(struct js_engine *js, struct js_value *item)
+{
+
+    /* a getter may clone while a clone runs, so each clone only looks at the entries it made */
+    unsigned int base = js->clonecount;
+    struct js_value result = deepclone(js, base, item);
+
+    js->clonecount = base;
 
     return result;
 
@@ -11966,50 +12116,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return call->arguments[0];
 
     case NATIVE_STRINGIFY:
-        {
-
-            struct output output;
-
-            struct js_value gap = call->arguments[2];
-
-            output.js = js;
-            output.data = js->text;
-            output.count = 0;
-            output.size = JS_TEXTSIZE;
-            output.full = 0;
-            output.gap = "          ";
-            output.gaplength = 0;
-
-            if (first->type == JS_UNDEFINED)
-                return undefined();
-
-            /* the third argument indents, by that many spaces or by that string, ten at most */
-            if (gap.type == JS_NUMBER)
-                output.gaplength = (gap.number < 0) ? 0 : (gap.number > 10) ? 10 : gap.number;
-
-            if (gap.type == JS_STRING)
-            {
-
-                output.gap = getstring(js, gap.number);
-                output.gaplength = cstring_length(output.gap);
-                output.gaplength = (output.gaplength > 10) ? 10 : output.gaplength;
-
-            }
-
-            stringify(&output, first, 0);
-
-            if (output.full)
-            {
-
-                throwerror(js, NATIVE_RANGEERROR, "Value too large to stringify");
-
-                return undefined();
-
-            }
-
-            return value(JS_STRING, addstring(js, js->text, output.count));
-
-        }
+        return jsonstringify(js, first, &call->arguments[2]);
 
     case NATIVE_PARSE:
         {
@@ -12458,7 +12565,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value result = newarray(js);
             struct js_value source;
-            int depth = (native->data == NATIVE_FLATMAP || first->type == JS_UNDEFINED) ? 1 : (int)toreal(js, first);
+            double depth = (native->data == NATIVE_FLATMAP || first->type == JS_UNDEFINED) ? 1 : toreal(js, first);
 
             if (native->data == NATIVE_FLATMAP)
             {
@@ -12483,7 +12590,8 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             }
 
-            flatten(js, &result, &source, (depth > FLATDEPTH) ? FLATDEPTH : depth);
+            /* infinity, or any depth past the limit, goes one level past it, so only a cycle or a deeper array is refused */
+            flatten(js, &result, &source, (depth > FLATDEPTH) ? FLATDEPTH + 1 : (depth >= 1) ? (unsigned int)depth : 0, 0);
 
             return result;
 
@@ -12731,7 +12839,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return value(JS_STRING, base64(js, getstring(js, tostring(js, first)), native->data == NATIVE_BTOA));
 
     case NATIVE_STRUCTUREDCLONE:
-        return deepclone(js, first, 0);
+        return structuredclone(js, first);
 
     case NATIVE_SORT:
     case NATIVE_REVERSE:
@@ -16082,6 +16190,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->depth = 0;
     js->constructing = 0;
     js->regexcount = 0;
+    js->clonecount = 0;
     js->throwing = 0;
     js->changed = 0;
     js->script = 0;
