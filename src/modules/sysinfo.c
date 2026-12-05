@@ -76,9 +76,64 @@ static unsigned int writecores(void)
 
 }
 
+struct taskmemory
+{
+
+    unsigned int own;
+    unsigned int mapped;
+
+};
+
+static unsigned int getrunning(unsigned int itask, unsigned int now)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < POOL_CORES; i++)
+    {
+
+        struct core *core = pool_getcore(i);
+
+        if (core->state == CORE_STATE_ACTIVE && core->itask == itask)
+            return elapsed(now, core->since);
+
+    }
+
+    return 0;
+
+}
+
+static struct taskmemory getmemory(struct task *task)
+{
+
+    struct mmap_header *header = (struct mmap_header *)task->mmap;
+    struct taskmemory memory;
+    unsigned int i;
+
+    memory.own = 0;
+    memory.mapped = 0;
+
+    for (i = 0; header && i < header->nentries && i < MMAP_SLOTS; i++)
+    {
+
+        struct mmap_entry *entry = &header->entries[i];
+
+        /* the message pages are mapped into every task and the header only for the kernel, so neither is counted */
+        if (entry->type == MMAP_TYPE_MEM)
+            memory.mapped += entry->size / 1024;
+        else if ((entry->flags & MMAP_FLAG_USERMODE) && entry->vaddress != PAGE_VBASE)
+            memory.own += entry->size / 1024;
+
+    }
+
+    return memory;
+
+}
+
 static unsigned int writetasks(void)
 {
 
+    unsigned int now = arch_getcounter();
     unsigned int c = 0;
     unsigned int i;
     char *states[5] = {
@@ -90,19 +145,28 @@ static unsigned int writetasks(void)
     };
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
+    c += cstring_write_fmt(output, OUTPUTSIZE, c, "  counter: %u\n", &now);
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  tasks: [\n");
 
     for (i = 1; i < POOL_TASKS; i++)
     {
 
         struct task *task = pool_gettask(i);
+        struct taskmemory memory;
+        unsigned int busy;
 
         if (task->state == TASK_STATE_DEAD)
             continue;
 
+        memory = getmemory(task);
+        busy = task->busy + getrunning(i, now);
+
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      id: %u\n", &i);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      state: %s\n", states[task->state]);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      busy: %u\n", &busy);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      memory: %u\n", &memory.own);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      mapped: %u\n", &memory.mapped);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      signals:\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "        {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "          kill: %u\n", &task->signals.kill);

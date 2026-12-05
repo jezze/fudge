@@ -290,6 +290,10 @@ unsigned int kernel_continue(struct core *core)
 void kernel_schedule(struct core *core, unsigned int counter)
 {
 
+    /* the running task is charged before the core moves its count on */
+    if (core->itask)
+        pool_gettask(core->itask)->busy += counter - core->since;
+
     core_count(core, counter);
 
     if (core->itask)

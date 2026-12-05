@@ -40,6 +40,7 @@ struct task
     unsigned long mmap;
     unsigned int aborted;
     unsigned int started;
+    unsigned int busy;
     unsigned int imailbox[MESSAGE_CHANNELS];
 
 };

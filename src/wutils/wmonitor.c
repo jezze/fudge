@@ -3,10 +3,13 @@
 
 #define DATASIZE                        256
 #define CORESSIZE                       0x4000
+#define TASKSSIZE                       0x4000
 #define DEFAULTINTERVAL                 250
 #define MININTERVAL                     100
 #define CPUS                            256
 #define DISKS                           8
+#define TASKS                           32
+#define STATESIZE                       16
 #define DISKGRAPHS                      3
 #define DISKGRAPH_USAGE                 0
 #define DISKGRAPH_READ                  1
@@ -16,6 +19,7 @@
 #define MIB                             0x100000
 #define SERVICENAMESIZE                 64
 #define SPEEDSIZE                       32
+#define SIZESIZE                        32
 #define GRAPHWIDTH                      240
 #define GRAPHHEIGHT                     64
 #define GRAPHSIZE                       (GRAPHWIDTH * GRAPHHEIGHT * 4)
@@ -27,10 +31,11 @@
 #define TIMER_REFRESH                   0
 #define TIMER_FRAME                     1
 #define INSTANCES                       16
-#define AREAS                           3
+#define AREAS                           4
 #define AREA_CPU                        0
 #define AREA_MEMORY                     1
 #define AREA_DISK                       2
+#define AREA_TASK                       3
 
 struct usage
 {
@@ -59,6 +64,29 @@ struct disksample
 
 };
 
+struct tasksample
+{
+
+    struct sample usage;
+    unsigned int seen;
+    unsigned int present;
+
+};
+
+struct tasksize
+{
+
+    char text[SIZESIZE];
+
+};
+
+struct taskstate
+{
+
+    char name[STATESIZE];
+
+};
+
 struct graph
 {
 
@@ -73,11 +101,13 @@ struct graph
 
 };
 
-static char *arealabels[AREAS] = {"CPU", "Memory", "Disk"};
-static char *areaids[AREAS] = {"cpu", "memory", "disk"};
+static char *arealabels[AREAS] = {"CPU", "Memory", "Disk", "Task"};
+static char *areaids[AREAS] = {"cpu", "memory", "disk", "task"};
 static char cores[CORESSIZE];
+static char tasks[TASKSSIZE];
 static struct sample cpusamples[CPUS];
 static struct disksample disksamples[DISKS];
+static struct tasksample tasksamples[TASKS];
 static struct graph cpugraphs[CPUS];
 static struct graph diskgraphs[DISKS][DISKGRAPHS];
 static unsigned int grid[GRAPHWIDTH * GRAPHHEIGHT];
@@ -87,6 +117,7 @@ static unsigned int markerid;
 static unsigned int instance;
 static unsigned int showncpus;
 static unsigned int showndisks;
+static unsigned int showntasks;
 static char out[MESSAGE_SIZE];
 static unsigned int outcount;
 static unsigned int wm;
@@ -579,6 +610,135 @@ static void refreshdisk(void)
 
 }
 
+static struct tasksize writesize(unsigned int kib)
+{
+
+    struct tasksize size;
+    unsigned int whole = kib / 1024;
+    unsigned int tenth = (kib % 1024) * 10 / 1024;
+
+    if (whole)
+        cstring_write_fmt(size.text, SIZESIZE, 0, "%u.%u MiB\\0", &whole, &tenth);
+    else
+        cstring_write_fmt(size.text, SIZESIZE, 0, "%u KiB\\0", &kib);
+
+    return size;
+
+}
+
+static struct taskstate readstate(char *line, unsigned int length, char *key)
+{
+
+    struct taskstate state;
+    unsigned int keylength = cstring_length(key);
+    unsigned int count = length - keylength;
+
+    if (count > STATESIZE - 1)
+        count = STATESIZE - 1;
+
+    buffer_copy(state.name, line + keylength, count);
+
+    state.name[count] = '\0';
+
+    return state;
+
+}
+
+static void refreshtask(unsigned int key, unsigned int id, struct taskstate *state, unsigned int busy, unsigned int counter, unsigned int memory, unsigned int mapped)
+{
+
+    struct tasksample *sample = &tasksamples[id];
+    /* a task runs on one core at a time, so its usage is its busy time over the time that passed */
+    unsigned int usage = measure(&sample->usage, busy, counter - busy);
+    struct tasksize own = writesize(memory);
+    struct tasksize shared = writesize(mapped);
+
+    /* the first measure covers the time since the task started */
+    if (!sample->seen)
+        usage = 0;
+
+    sample->seen = 1;
+    sample->present = 1;
+
+    reserve();
+
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" state \"%s\" usage \"%u\" memory \"%s\" mapped \"%s\"\n", &key, &id, state->name, &usage, own.text, shared.text);
+
+}
+
+static void forgettasks(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < TASKS; i++)
+    {
+
+        /* a slot left empty is measured from scratch by the next task to take it */
+        if (!tasksamples[i].present)
+            tasksamples[i].seen = 0;
+
+        tasksamples[i].present = 0;
+
+    }
+
+}
+
+static void refreshtasks(void)
+{
+
+    unsigned int count = fs_read_path(option_getstring("tasks"), tasks, TASKSSIZE);
+    unsigned int offset = 0;
+    unsigned int ntasks = 0;
+    unsigned int counter = 0;
+    unsigned int id = 0;
+    unsigned int busy = 0;
+    unsigned int memory = 0;
+    struct taskstate state;
+
+    state.name[0] = '\0';
+
+    while (offset < count)
+    {
+
+        char *line = tasks + offset;
+        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
+
+        if (iskey(line, linelength, "  counter: "))
+            counter = readkey(line, linelength, "  counter: ");
+
+        if (iskey(line, linelength, "      id: "))
+            id = readkey(line, linelength, "      id: ");
+
+        if (iskey(line, linelength, "      state: "))
+            state = readstate(line, linelength, "      state: ");
+
+        if (iskey(line, linelength, "      busy: "))
+            busy = readkey(line, linelength, "      busy: ");
+
+        if (iskey(line, linelength, "      memory: "))
+            memory = readkey(line, linelength, "      memory: ");
+
+        /* mapped is the last value of a task */
+        if (iskey(line, linelength, "      mapped: ") && id < TASKS)
+        {
+
+            refreshtask(ntasks, id, &state, busy, counter, memory, readkey(line, linelength, "      mapped: "));
+
+            ntasks++;
+
+        }
+
+        offset += linelength + 1;
+
+    }
+
+    forgettasks();
+
+    showntasks = removestale("tasks", ntasks, showntasks);
+
+}
+
 static void refresh(void)
 {
 
@@ -586,6 +746,7 @@ static void refresh(void)
     refreshcpu();
     refreshmemory();
     refreshdisk();
+    refreshtasks();
     flush();
 
 }
@@ -893,6 +1054,7 @@ void init(void)
 
     option_add("cores", "sysinfo:cores.mq");
     option_add("memory", "sysinfo:memory.mq");
+    option_add("tasks", "sysinfo:tasks.mq");
     option_add("block-service", "block");
     option_add("config-service", "config");
     option_add("timer-service", "timer/0");
