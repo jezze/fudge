@@ -58,7 +58,7 @@ static void retiretask(unsigned int itask)
 
     }
 
-    memsrv_untask(itask);
+    memsrv_untask((struct mmap_header *)task->mmap);
     page_untask(itask);
     task_reset(task);
     pool_unpicktask(itask);
@@ -462,6 +462,27 @@ void kernel_notify(struct resource *resource, unsigned int event, unsigned int c
 
 }
 
+static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, unsigned int id)
+{
+
+    unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
+    unsigned int span = (head + entry->msize + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
+
+    entry->type = MMAP_TYPE_MEM;
+    entry->paddress = memsrv_create(span, 0);
+    entry->vaddress -= head;
+    entry->size = span;
+
+    if (!entry->paddress)
+        return 0;
+
+    if (id)
+        return memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset) == entry->fsize;
+    else
+        return memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head) == entry->fsize;
+
+}
+
 static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
 {
 
@@ -472,34 +493,8 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
 
         struct mmap_entry *entry = &header->entries[i];
 
-        if (entry->type == MMAP_TYPE_BINARY)
-        {
-
-            unsigned int head = entry->vaddress & 0xFFF;
-            unsigned int span = (head + entry->msize + 0xFFF) & ~0xFFF;
-            unsigned char *target = (unsigned char *)(entry->paddress + head);
-
-            buffer_clear((void *)entry->paddress, span);
-
-            if (id)
-            {
-
-                if (memsrv_read(id, target, entry->fsize, entry->foffset) != entry->fsize)
-                    return 0;
-
-            }
-
-            else
-            {
-
-                buffer_copy(target, (void *)(base + entry->foffset), entry->fsize);
-
-            }
-
-
-            entry->type = MMAP_TYPE_NORMAL;
-
-        }
+        if (entry->type == MMAP_TYPE_BINARY && !loadsegment(entry, base, id))
+            return 0;
 
     }
 
@@ -507,7 +502,19 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
 
 }
 
-unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap, unsigned long code, unsigned long stack)
+static unsigned int loadstack(struct mmap_header *header)
+{
+
+    struct mmap_entry *entry = mmap_allocate(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - TASK_STACKSIZE, TASK_STACKSIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+
+    if (entry)
+        entry->paddress = memsrv_create(MEMSRV_PAGESIZE, 1);
+
+    return entry && entry->paddress;
+
+}
+
+unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap)
 {
 
     struct task *task = pool_gettask(itask);
@@ -521,16 +528,20 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
 
         task_reset(task);
         mmap_initheader(header);
-        mmap_allocate(header, MMAP_TYPE_NORMAL, stack, KERNEL_VSTACK - TASK_STACKSIZE, TASK_STACKSIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
         mmap_allocate(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
-        if (format->map(base, MEMSRV_PAGESIZE, code, TASK_CODESIZE, header) && loadbinary(header, base, id))
+        if (loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadbinary(header, base, id))
             task_register(task, mmap, format->findentry(base), KERNEL_VSTACK);
 
         inode = (task->thread.ip) ? kernel_getchannelinode(itask, 0) : 0;
 
         if (!inode)
+        {
+
+            memsrv_untask(header);
             task_reset(task);
+
+        }
 
     }
 

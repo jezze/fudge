@@ -19,6 +19,7 @@ struct file
     unsigned int used;
     unsigned int linked;
     unsigned int pinned;
+    unsigned int growsdown;
     unsigned int ntasks;
     unsigned int size;
     unsigned int first;
@@ -168,6 +169,34 @@ static void copydata(struct file *file, unsigned char *buffer, unsigned int coun
         done += chunk;
 
     }
+
+}
+
+static unsigned int copyfile(struct file *target, struct file *source, unsigned int count, unsigned int toffset, unsigned int soffset)
+{
+
+    unsigned int done = 0;
+
+    if (soffset > source->size || count > source->size - soffset || toffset > target->size || count > target->size - toffset)
+        return 0;
+
+    while (done < count)
+    {
+
+        unsigned int tchunk = MEMSRV_PAGESIZE - (toffset + done) % MEMSRV_PAGESIZE;
+        unsigned int schunk = MEMSRV_PAGESIZE - (soffset + done) % MEMSRV_PAGESIZE;
+        unsigned int chunk = (tchunk < schunk) ? tchunk : schunk;
+
+        if (chunk > count - done)
+            chunk = count - done;
+
+        buffer_copy(getpage(target, toffset + done), getpage(source, soffset + done), chunk);
+
+        done += chunk;
+
+    }
+
+    return count;
 
 }
 
@@ -409,6 +438,7 @@ static unsigned int create(unsigned int parent, char *name, unsigned int length)
                 file->used = 1;
                 file->linked = 1;
                 file->pinned = 0;
+                file->growsdown = 0;
                 file->ntasks = 0;
                 file->size = 0;
                 file->cachepage = NONE;
@@ -419,6 +449,45 @@ static unsigned int create(unsigned int parent, char *name, unsigned int length)
                 return getid(file);
 
             }
+
+        }
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int createanon(unsigned int size, unsigned int growsdown)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < MEMSRV_FILES; i++)
+    {
+
+        struct file *file = &files[i];
+
+        if (!file->used)
+        {
+
+            file->used = 1;
+            file->linked = 0;
+            file->pinned = 0;
+            file->growsdown = growsdown;
+            file->ntasks = 1;
+            file->size = 0;
+            file->cachepage = NONE;
+            file->length = 0;
+
+            if (grow(file, size))
+                return getid(file);
+
+            file->ntasks = 0;
+
+            release(file);
+
+            return 0;
 
         }
 
@@ -883,14 +952,29 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
 }
 
-unsigned long memsrv_getpage(unsigned int id, unsigned int offset)
+unsigned long memsrv_getpage(struct mmap_entry *entry, unsigned long vaddress)
 {
 
+    unsigned int offset = vaddress - entry->vaddress;
     unsigned long paddress;
+    struct file *file;
 
     spinlock_acquire(&spinlock);
 
-    paddress = findpage(getused(id), offset);
+    file = getused(entry->paddress);
+
+    /* a stack grows down from the top of its entry, so its file grows a page at a time from the top */
+    if (file && file->growsdown)
+    {
+
+        offset = entry->size - MEMSRV_PAGESIZE - (offset - offset % MEMSRV_PAGESIZE);
+
+        if (offset >= file->size)
+            grow(file, offset + MEMSRV_PAGESIZE);
+
+    }
+
+    paddress = findpage(file, offset);
 
     spinlock_release(&spinlock);
 
@@ -932,7 +1016,22 @@ unsigned long memsrv_locate(unsigned int target, unsigned int id)
 
 }
 
-unsigned int memsrv_read(unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+unsigned int memsrv_create(unsigned int size, unsigned int growsdown)
+{
+
+    unsigned int id;
+
+    spinlock_acquire(&spinlock);
+
+    id = createanon(size, growsdown);
+
+    spinlock_release(&spinlock);
+
+    return id;
+
+}
+
+unsigned int memsrv_write(unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
     struct file *file;
@@ -940,10 +1039,31 @@ unsigned int memsrv_read(unsigned int id, void *buffer, unsigned int count, unsi
 
     spinlock_acquire(&spinlock);
 
-    file = getfile(id);
+    file = getused(id);
 
     if (file)
-        done = readdata(file, buffer, count, offset);
+        done = writedata(file, buffer, count, offset);
+
+    spinlock_release(&spinlock);
+
+    return done;
+
+}
+
+unsigned int memsrv_copy(unsigned int target, unsigned int source, unsigned int count, unsigned int toffset, unsigned int soffset)
+{
+
+    struct file *tfile;
+    struct file *sfile;
+    unsigned int done = 0;
+
+    spinlock_acquire(&spinlock);
+
+    tfile = getused(target);
+    sfile = getfile(source);
+
+    if (tfile && sfile && tfile != sfile)
+        done = copyfile(tfile, sfile, count, toffset, soffset);
 
     spinlock_release(&spinlock);
 
@@ -976,11 +1096,9 @@ struct memsrv_usage memsrv_getusage(void)
 
 }
 
-void memsrv_untask(unsigned int itask)
+void memsrv_untask(struct mmap_header *header)
 {
 
-    struct task *task = pool_gettask(itask);
-    struct mmap_header *header = (task) ? (struct mmap_header *)task->mmap : 0;
     unsigned int i;
 
     if (!header)

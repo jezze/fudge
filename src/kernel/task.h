@@ -1,5 +1,4 @@
-#define TASK_CODESIZE                   0x00200000
-#define TASK_STACKSIZE                  0x00008000
+#define TASK_STACKSIZE                  0x02000000
 #define TASK_STATE_DEAD                 1
 #define TASK_STATE_BLOCKED              2
 #define TASK_STATE_ASSIGNED             3

@@ -12,13 +12,10 @@
 #define ARCH_RAMDISK_SIZE               0x00E00000
 #define ARCH_FRAMEBUFFER_BASE           0x82200000
 #define ARCH_FRAMEBUFFER_SIZE           0x01E00000
-#define ARCH_TASK_CODEBASE              0x84000000
-#define ARCH_TASK_CODESIZE              (TASK_CODESIZE * POOL_TASKS)
-#define ARCH_TASK_STACKBASE             (ARCH_TASK_CODEBASE + ARCH_TASK_CODESIZE)
-#define ARCH_PAGEPOOL_BASE              (ARCH_TASK_STACKBASE + TASK_STACKSIZE * POOL_TASKS)
+#define ARCH_PAGEPOOL_BASE              0x84000000
 #define ARCH_PAGEPOOL_SIZE              (PAGE_COUNT * PAGE_SIZE)
-#define ARCH_MEM_BASE                   0x8A000000
-#define ARCH_MEM_SIZE                   (MEMSRV_PAGES * MEMSRV_PAGESIZE)
+#define ARCH_MEM_BASE                   0x84100000
+#define ARCH_MEM_SIZE                   0x09F00000
 #define ARCH_UART_BASE                  0x10000000
 #define ARCH_INTERRUPTS                 16
 #define ARCH_FPUSTATESIZE               264

@@ -80,7 +80,7 @@ static unsigned long format_findentry(unsigned long base)
 
 }
 
-static unsigned int format_map(unsigned long base, unsigned int count, unsigned long paddress, unsigned int size, struct mmap_header *mheader)
+static unsigned int format_map(unsigned long base, unsigned int count, struct mmap_header *mheader)
 {
 
     struct elf_header *header = (struct elf_header *)base;
@@ -89,14 +89,12 @@ static unsigned int format_map(unsigned long base, unsigned int count, unsigned 
     if (header->phoffset <= count && header->phcount <= (count - header->phoffset) / sizeof (struct elf_programheader))
     {
 
-        unsigned int used = 0;
         unsigned int i;
 
         for (i = 0; i < header->phcount; i++)
         {
 
             struct elf_programheader *programheader = &programheaders[i];
-            unsigned int span = ((programheader->vaddress & 0xFFF) + programheader->msize + 0xFFF) & ~0xFFF;
             struct mmap_entry *entry;
 
             if (programheader->type != ELF_PROGRAM_TYPE_LOAD)
@@ -105,17 +103,12 @@ static unsigned int format_map(unsigned long base, unsigned int count, unsigned 
             if (programheader->fsize > programheader->msize)
                 return 0;
 
-            if (span > size - used)
-                return 0;
-
-            entry = mmap_allocate(mheader, MMAP_TYPE_BINARY, paddress + used, programheader->vaddress, programheader->msize, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+            entry = mmap_allocate(mheader, MMAP_TYPE_BINARY, 0, programheader->vaddress, programheader->msize, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
             if (!entry)
                 return 0;
 
             mmap_setbinary(entry, programheader->offset, programheader->fsize, programheader->msize);
-
-            used += span;
 
         }
 
