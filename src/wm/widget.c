@@ -14,11 +14,6 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
     switch (attribute)
     {
 
-    case ATTR_COLOR:
-        widget->attributes.color = attr_update(ATTR_COLOR, value, widget->attributes.color);
-
-        break;
-
     case ATTR_DATA:
         widget->attributes.data = attr_update(ATTR_DATA, value, widget->attributes.data);
 
@@ -164,7 +159,6 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
 void widget_unsetattributes(struct widget *widget)
 {
 
-    widget_setattribute(widget, ATTR_COLOR, 0);
     widget_setattribute(widget, ATTR_DATA, 0);
     widget_setattribute(widget, ATTR_DISPLAY, 0);
     widget_setattribute(widget, ATTR_EXTENT, 0);
@@ -332,7 +326,6 @@ static void copyattribute(struct widget *widget, unsigned int attribute, unsigne
 void widget_copyattributes(struct widget *widget, struct widget *from)
 {
 
-    widget->attributes.color = from->attributes.color;
     widget->attributes.display = from->attributes.display;
     widget->attributes.extent = from->attributes.extent;
     widget->attributes.flow = from->attributes.flow;
@@ -422,7 +415,6 @@ void widget_scrollto(struct widget *widget, struct util_region *region)
 void widget_init_attributes(struct widget_attributes *attributes, unsigned type)
 {
 
-    attributes->color = 0;
     attributes->data = 0;
     attributes->display = ATTR_DISPLAY_BLOCK;
     attributes->extent = 0;

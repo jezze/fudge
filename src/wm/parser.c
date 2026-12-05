@@ -22,8 +22,8 @@
 #define NUM_COMMANDS                    7
 #define NAME_SIZE                       256
 #define TEMPLATE_SIZE                   4096
-#define NUM_WIDGETS                     13
-#define NUM_ATTRIBUTES                  28
+#define NUM_WIDGETS                     12
+#define NUM_ATTRIBUTES                  27
 
 static struct util_token commands[NUM_COMMANDS] =
 {
@@ -48,14 +48,12 @@ static struct util_token widgets[NUM_WIDGETS] =
     {WIDGET_TYPE_MEDIA, "media"},
     {WIDGET_TYPE_PANEL, "panel"},
     {WIDGET_TYPE_SELECT, "select"},
-    {WIDGET_TYPE_SWATCH, "swatch"},
     {WIDGET_TYPE_TEXT, "text"},
     {WIDGET_TYPE_WINDOW, "window"}
 };
 
 static struct util_token attributes[NUM_ATTRIBUTES] =
 {
-    {ATTR_COLOR, "color"},
     {ATTR_DATA, "data"},
     {ATTR_DISPLAY, "display"},
     {ATTR_EXTENT, "extent"},

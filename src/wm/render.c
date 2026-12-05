@@ -824,15 +824,6 @@ static struct util_size getsizeicon(struct widget *widget, struct util_size *lim
 
 }
 
-static struct util_size getsizeswatch(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
-{
-
-    unsigned int side = pool_getfont(widget->attributes.weight)->lineheight + (CONFIG_FRAME_HEIGHT + render_unit(3)) * 2;
-
-    return util_size(side, side);
-
-}
-
 static struct util_size getsizebox(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
@@ -1040,21 +1031,6 @@ static void rendericon(struct blit_display *display, struct widget *widget, int 
 
 static void renderlayout(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
-
-}
-
-static void renderswatch(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
-{
-
-    int left = widget->placement.position.x + CONFIG_FRAME_WIDTH;
-    int right = widget->placement.position.x + widget->placement.size.w - CONFIG_FRAME_WIDTH;
-    int top = widget->placement.position.y + CONFIG_FRAME_HEIGHT;
-    int bottom = widget->placement.position.y + widget->placement.size.h - CONFIG_FRAME_HEIGHT;
-
-    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAMENORMAL), cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDDARK));
-
-    if (line >= top && line < bottom)
-        blit_alphaline(display, widget->attributes.color, util_max(x0, left), util_min(x2, right));
 
 }
 
@@ -1470,7 +1446,6 @@ void render_init(void)
     setupcall(WIDGET_TYPE_CYCLE, getsizecycle, 0, rendercycle);
     setupcall(WIDGET_TYPE_ICON, getsizeicon, 0, rendericon);
     setupcall(WIDGET_TYPE_ITEM, getsizechildren, 0, renderitem);
-    setupcall(WIDGET_TYPE_SWATCH, getsizeswatch, 0, renderswatch);
     setupcall(WIDGET_TYPE_EACH, getsizeeach, 0, renderlayout);
     setupcall(WIDGET_TYPE_LAYOUT, getsizechildren, 0, renderlayout);
     setupcall(WIDGET_TYPE_MEDIA, getsizemedia, 0, rendermedia);

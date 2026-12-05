@@ -85,9 +85,6 @@ unsigned int attr_update(unsigned int attribute, char *value, unsigned int curre
     switch (attribute)
     {
 
-    case ATTR_COLOR:
-        return getnum(value, 16);
-
     case ATTR_DATA:
         return getstring(current, value);
 

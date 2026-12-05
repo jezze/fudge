@@ -7,7 +7,6 @@
 #define WIDGET_TYPE_TEXT                9
 #define WIDGET_TYPE_ITEM                11
 #define WIDGET_TYPE_WINDOW              12
-#define WIDGET_TYPE_SWATCH              16
 #define WIDGET_TYPE_CYCLE               18
 #define WIDGET_TYPE_EACH                21
 #define WIDGET_TYPE_ICON                22
@@ -15,7 +14,6 @@
 struct widget_attributes
 {
 
-    unsigned int color;
     unsigned int data;
     unsigned int display;
     unsigned int extent;

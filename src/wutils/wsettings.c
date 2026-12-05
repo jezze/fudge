@@ -1143,20 +1143,6 @@ static void addbox(char *parent, struct target target, char *event)
 
 }
 
-static void addswatch(char *parent, struct target target)
-{
-
-    struct name name;
-    struct text value = getvalue(target);
-
-    writename(&name, target);
-
-    reserve();
-
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ swatch id \"s%s\" in \"%s\" color \"%w\"\n", name.id, parent, value.start, &value.length);
-
-}
-
 static void addselect(char *parent, struct target target)
 {
 
@@ -1282,14 +1268,6 @@ static void addcell(char *parent, struct target target, unsigned int enabled)
     {
 
         addcycle(parent, target);
-
-    }
-
-    else if (istype(target.field, "color"))
-    {
-
-        addswatch(parent, target);
-        addbox(parent, target, "color");
 
     }
 
@@ -1473,7 +1451,7 @@ static unsigned int getcost(unsigned int columns)
     for (column = columns + 1; column < schema.nodes[columns].next; column = schema.nodes[column].next)
     {
 
-        if (istype(column, "color") || istype(column, "path"))
+        if (istype(column, "path"))
             cost += 3;
         else if (istype(column, "choice") || istype(column, "label"))
             cost += 1;
@@ -2506,21 +2484,6 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
     {
 
         edit(source, gettarget(id), text, 0);
-
-    }
-
-    else if (line_iskind(data, length, "color"))
-    {
-
-        struct target target = gettarget(id);
-        struct name name;
-
-        writename(&name, target);
-
-        edit(source, target, text, 0);
-
-        if (target.node != NODE_NONE && isvalid(text))
-            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= s%s color \"%s\"\n", name.id, text);
 
     }
 
