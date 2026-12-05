@@ -18,9 +18,7 @@
 #define ARCH_MMU_KERNELSIZE             0x200000
 #define ARCH_FRAMEBUFFER_BASE           ARCH_ALIGN(ARCH_MMU_KERNELBASE + ARCH_MMU_KERNELSIZE, 0x1000)
 #define ARCH_FRAMEBUFFER_SIZE           0x01E00000
-#define ARCH_MEM_BASE                   ARCH_ALIGN(ARCH_FRAMEBUFFER_BASE + ARCH_FRAMEBUFFER_SIZE, 0x1000)
-#define ARCH_MEM_SIZE                   0x04000000
-#define ARCH_FIXED                      (ARCH_MEM_BASE + ARCH_MEM_SIZE)
+#define ARCH_FIXED                      ARCH_ALIGN(ARCH_FRAMEBUFFER_BASE + ARCH_FRAMEBUFFER_SIZE, 0x1000)
 #define ARCH_USER_BASE                  0x08000000
 #define ARCH_USER_SIZE                  0x00400000
 #define ARCH_CHUNK_BASE                 (ARCH_USER_BASE + ARCH_USER_SIZE)
@@ -30,9 +28,7 @@
 #define ARCH_MMU_TASKSIZE               POOL_TASKMMUSIZE
 #define ARCH_PAGEPOOL_BASE              (ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * POOL_TASKS)
 #define ARCH_PAGEPOOL_SIZE              (PAGE_COUNT * PAGE_SIZE)
-#define ARCH_HIGHMEM_BASE               ARCH_ALIGN(ARCH_PAGEPOOL_BASE + ARCH_PAGEPOOL_SIZE, 0x1000)
-#define ARCH_HIGHMEM_SIZE               0x03A00000
-#define ARCH_END                        (ARCH_HIGHMEM_BASE + ARCH_HIGHMEM_SIZE)
+#define ARCH_END                        (ARCH_PAGEPOOL_BASE + ARCH_PAGEPOOL_SIZE)
 #define ARCH_KCODE                      0x01
 #define ARCH_KDATA                      0x02
 #define ARCH_UCODE                      0x03
