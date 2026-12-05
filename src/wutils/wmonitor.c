@@ -194,7 +194,7 @@ static void flush(void)
 static void reserve(void)
 {
 
-    if (outcount + 512 > MESSAGE_SIZE)
+    if (outcount + 256 > MESSAGE_SIZE)
         flush();
 
 }
@@ -255,12 +255,12 @@ static unsigned int createmarker(void)
 }
 
 /* scale is the value drawn at the top, or 0 to scale to the highest visible value */
-static void creategraph(struct graph *graph, char *kind, unsigned int index, unsigned int scale)
+static void creategraph(struct graph *graph, char *kind, unsigned int index, char *suffix, unsigned int scale)
 {
 
     unsigned int zero = 0;
 
-    cstring_write_fmt(graph->name, GRAPHNAMESIZE, 0, "monitor%u-%s%u\\0", &instance, kind, &index);
+    cstring_write_fmt(graph->name, GRAPHNAMESIZE, 0, "monitor%u-%s%u%s\\0", &instance, kind, &index, suffix);
 
     graph->scale = scale;
 
@@ -407,13 +407,13 @@ static void drawgraph(struct graph *graph)
 }
 
 /* the first measure covers the time since boot, so only later ones are drawn */
-static void setgraph(struct graph *graph, char *kind, unsigned int index, unsigned int scale, unsigned int value)
+static void setgraph(struct graph *graph, char *kind, unsigned int index, char *suffix, unsigned int scale, unsigned int value)
 {
 
     if (!graph->id && markerid)
     {
 
-        creategraph(graph, kind, index, scale);
+        creategraph(graph, kind, index, suffix, scale);
 
         if (graph->pixels)
             drawgraph(graph);
@@ -453,7 +453,7 @@ static void refreshcpu(void)
             struct graph *graph = &cpugraphs[core];
             unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: "));
 
-            setgraph(graph, "cpu", core, 100, (usage < 100) ? usage : 100);
+            setgraph(graph, "cpu", core, "", 100, (usage < 100) ? usage : 100);
 
             reserve();
 
@@ -559,14 +559,15 @@ static void refreshdisk(void)
             sample->writebytes = info.writebytes;
             sample->seen = 1;
 
-            setgraph(usagegraph, "diskusage", i, 100, (usage < 100) ? usage : 100);
-            setgraph(readgraph, "diskread", i, 0, readkib);
-            setgraph(writegraph, "diskwrite", i, 0, writekib);
+            setgraph(usagegraph, "disk", i, "-usage", 100, (usage < 100) ? usage : 100);
+            setgraph(readgraph, "disk", i, "-read", 0, readkib);
+            setgraph(writegraph, "disk", i, "-write", 0, writekib);
             writespeed(read, readkib);
             writespeed(write, writekib);
             reserve();
 
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" usagegraph \"mem:%s\" readgraph \"mem:%s\" writegraph \"mem:%s\"\n", &ndisks, name, &size, &used, &usage, read, write, usagegraph->name, readgraph->name, writegraph->name);
+            /* a record holds at most 8 fields in the wm, so the graphs share one field and the layout adds usage, read or write */
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" graph \"mem:monitor%u-disk%u-\"\n", &ndisks, name, &size, &used, &usage, read, write, &instance, &i);
 
             ndisks++;
 
