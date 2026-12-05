@@ -1015,8 +1015,6 @@ static void rendermedia(struct blit_display *display, struct widget *widget, int
 
     if (resource && resource->data)
         blit_raw(display, resource->data, widget->attributes.width, widget->attributes.height, line, widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h, x0, x2);
-    else
-        blit_line(display, CONFIG_MEDIA_MISSING, x0, x2);
 
 }
 

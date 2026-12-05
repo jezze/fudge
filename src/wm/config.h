@@ -2,7 +2,6 @@
 #define CONFIG_CONTROL_SIZE                 ((render_unit(1) + 8) * 8 / 3)
 #define CONFIG_FRAME_WIDTH                  3
 #define CONFIG_FRAME_HEIGHT                 3
-#define CONFIG_MEDIA_MISSING                0xFF202020
 #define CONFIG_CURSOR_WIDTH                 2
 #define CONFIG_SCROLL_WIDTH                 12
 #define CONFIG_SCROLL_MINIMUM               24

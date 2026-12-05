@@ -5256,6 +5256,7 @@ static void onwmflush(struct message *message)
 
         struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);
 
+        pool_loadresources();
         damageregion(&visible);
         redraw(0);
 

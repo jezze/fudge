@@ -583,7 +583,7 @@ static unsigned int isstale(struct widget *widget)
 
     struct pool_rawresource *resource = widget->resource;
 
-    return resource->width != widget->attributes.width || resource->height != widget->attributes.height || !cstring_match(strpool_getstring(resource->source), strpool_getstring(widget->attributes.source));
+    return !resource->data || resource->width != widget->attributes.width || resource->height != widget->attributes.height || !cstring_match(strpool_getstring(resource->source), strpool_getstring(widget->attributes.source));
 
 }
 
@@ -592,7 +592,7 @@ void pool_loadresources(void)
 
     struct list_item *current = 0;
 
-    /* a resized or moved image is mapped again, after every stale user of the file has let go of the old mapping */
+    /* a resized, moved or not yet mapped image is mapped again, after every stale user of the file has let go of the old mapping */
     while ((current = pool_next(current)))
     {
 
