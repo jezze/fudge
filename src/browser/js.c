@@ -8,8 +8,7 @@
 
 #define ARGUMENTS                       16
 #define STEPLIMIT                       2000000
-#define DEPTHLIMIT                      24
-#define CALLPOOL                        (DEPTHLIMIT * 4)
+#define DEPTHLIMIT                      1000
 #define NUMBERSIZE                      16
 #define PUNCTUATORS                     49
 #define BINARIES                        25
@@ -763,8 +762,7 @@ static unsigned int parseassignment(struct parser *parser);
 static unsigned int parsestatement(struct parser *parser);
 static unsigned int parseblock(struct parser *parser);
 static struct js_value callfunction(struct js_engine *js, struct call *call);
-static struct call *takecall(struct js_engine *js, struct js_value *function, struct js_value *self);
-static struct js_value runcall(struct js_engine *js, struct call *call);
+static void initcall(struct call *call, struct js_value *function, struct js_value *self);
 static void bindpattern(struct js_engine *js, unsigned int scope, unsigned int declarator, struct js_value *source);
 static void runsource(struct js_engine *js, char *source, unsigned int count);
 static unsigned int bubble(struct js_engine *js, unsigned int target, unsigned int name, struct js_value *given);
@@ -6009,7 +6007,7 @@ static unsigned int callsetter(struct js_engine *js, struct js_value *target, un
 
         struct js_property *property = findproperty(js, current, name);
         struct js_value setter;
-        struct call *call;
+        struct call call;
 
         if (!property)
             continue;
@@ -6021,18 +6019,12 @@ static unsigned int callsetter(struct js_engine *js, struct js_value *target, un
             return 1;
 
         setter = value(JS_OBJECT, js->objects[property->value.number].parent);
-        call = takecall(js, &setter, target);
+        initcall(&call, &setter, target);
+        copyvalue(&call.arguments[0], newvalue);
 
-        if (call)
-        {
+        call.count = 1;
 
-            copyvalue(&call->arguments[0], newvalue);
-
-            call->count = 1;
-
-            runcall(js, call);
-
-        }
+        callfunction(js, &call);
 
         return 1;
 
@@ -6543,26 +6535,11 @@ static void hoistlist(struct js_engine *js, unsigned int scope, unsigned int fir
 
 }
 
-static struct call callpool[CALLPOOL];
-static unsigned int callcount;
-
-static struct call *takecall(struct js_engine *js, struct js_value *function, struct js_value *self)
+static void initcall(struct call *call, struct js_value *function, struct js_value *self)
 {
 
-    struct call *call;
     unsigned int argument;
 
-    /* call records live here rather than on the stack, which a value per argument would quickly use up */
-    if (callcount >= CALLPOOL)
-    {
-
-        throwerror(js, NATIVE_RANGEERROR, "Too much recursion");
-
-        return 0;
-
-    }
-
-    call = &callpool[callcount++];
     call->function = undefined();
     call->self = undefined();
     call->count = 0;
@@ -6576,27 +6553,16 @@ static struct call *takecall(struct js_engine *js, struct js_value *function, st
     for (argument = 0; argument < ARGUMENTS; argument++)
         call->arguments[argument] = undefined();
 
-    return call;
-
-}
-
-static struct js_value runcall(struct js_engine *js, struct call *call)
-{
-
-    struct js_value result = callfunction(js, call);
-
-    callcount--;
-
-    return result;
-
 }
 
 static struct js_value callwith(struct js_engine *js, struct js_value *function, struct js_value *self)
 {
 
-    struct call *call = takecall(js, function, self);
+    struct call call;
 
-    return (call) ? runcall(js, call) : undefined();
+    initcall(&call, function, self);
+
+    return callfunction(js, &call);
 
 }
 
@@ -6791,20 +6757,19 @@ static struct js_value callback(struct js_engine *js, struct js_value *function,
 {
 
     struct js_value item = itemat(js, array, index);
-    struct call *each = takecall(js, function, 0);
+    struct call each;
 
-    if (!each)
-        return undefined();
+    initcall(&each, function, 0);
 
     if (extra)
-        copyvalue(&each->arguments[each->count++], extra);
+        copyvalue(&each.arguments[each.count++], extra);
 
-    each->arguments[each->count++] = item;
-    each->arguments[each->count++] = value(JS_NUMBER, index);
+    each.arguments[each.count++] = item;
+    each.arguments[each.count++] = value(JS_NUMBER, index);
 
-    copyvalue(&each->arguments[each->count++], array);
+    copyvalue(&each.arguments[each.count++], array);
 
-    return runcall(js, each);
+    return callfunction(js, &each);
 
 }
 
@@ -6919,18 +6884,16 @@ static int compare(struct js_engine *js, struct js_value *function, struct js_va
     if (isfunction(js, function))
     {
 
-        struct call *order = takecall(js, function, 0);
+        struct call order;
         struct js_value result;
         double difference;
 
-        if (!order)
-            return 0;
+        initcall(&order, function, 0);
+        copyvalue(&order.arguments[0], a);
+        copyvalue(&order.arguments[1], b);
 
-        copyvalue(&order->arguments[0], a);
-        copyvalue(&order->arguments[1], b);
-
-        order->count = 2;
-        result = runcall(js, order);
+        order.count = 2;
+        result = callfunction(js, &order);
         difference = toreal(js, &result);
 
         /* only the sign counts, so a fraction still orders */
@@ -8307,19 +8270,18 @@ static unsigned int expandreplacement(struct js_engine *js, struct js_regex *re,
     if (isfunction(js, replacement))
     {
 
-        struct call *call = takecall(js, replacement, 0);
+        struct call call;
         struct js_value returned;
 
-        if (!call)
-            return result;
+        initcall(&call, replacement, 0);
 
         /* a function gets the match, each group, where it was found and the whole text */
-        for (i = 0; i < re->groups && call->count < ARGUMENTS - 2; i++)
-            call->arguments[call->count++] = (re->captures[i].start >= 0) ? value(JS_STRING, addstring(js, re->text + re->captures[i].start, re->captures[i].end - re->captures[i].start)) : undefined();
+        for (i = 0; i < re->groups && call.count < ARGUMENTS - 2; i++)
+            call.arguments[call.count++] = (re->captures[i].start >= 0) ? value(JS_STRING, addstring(js, re->text + re->captures[i].start, re->captures[i].end - re->captures[i].start)) : undefined();
 
-        call->arguments[call->count++] = value(JS_NUMBER, re->captures[0].start);
-        call->arguments[call->count++] = value(JS_STRING, addstring(js, re->text, re->length));
-        returned = runcall(js, call);
+        call.arguments[call.count++] = value(JS_NUMBER, re->captures[0].start);
+        call.arguments[call.count++] = value(JS_STRING, addstring(js, re->text, re->length));
+        returned = callfunction(js, &call);
 
         return concat(js, result, tostring(js, &returned));
 
@@ -9041,21 +9003,20 @@ static struct js_value resolvingfunction(struct js_engine *js, unsigned int nati
 static struct js_value callargument(struct js_engine *js, struct js_value *function, struct js_value *self, struct js_value *argument)
 {
 
-    struct call *call = takecall(js, function, self);
+    struct call call;
 
-    if (!call)
-        return undefined();
+    initcall(&call, function, self);
 
     if (argument)
     {
 
-        copyvalue(&call->arguments[0], argument);
+        copyvalue(&call.arguments[0], argument);
 
-        call->count = 1;
+        call.count = 1;
 
     }
 
-    return runcall(js, call);
+    return callfunction(js, &call);
 
 }
 
@@ -9197,17 +9158,15 @@ static void runjob(struct js_engine *js, struct js_job *job)
             struct js_value then = getproperty(js, &job->value, internstring(js, "then"));
             struct js_value resolve = resolvingfunction(js, NATIVE_RESOLVEFUNCTION, job->source);
             struct js_value reject = resolvingfunction(js, NATIVE_REJECTFUNCTION, job->source);
-            struct call *call = takecall(js, &then, &job->value);
+            struct call call;
 
-            if (!call)
-                break;
+            initcall(&call, &then, &job->value);
+            copyvalue(&call.arguments[0], &resolve);
+            copyvalue(&call.arguments[1], &reject);
 
-            copyvalue(&call->arguments[0], &resolve);
-            copyvalue(&call->arguments[1], &reject);
+            call.count = 2;
 
-            call->count = 2;
-
-            runcall(js, call);
+            callfunction(js, &call);
 
             if (js->throwing)
             {
@@ -10636,18 +10595,16 @@ static struct js_value callparams(struct js_engine *js, unsigned int native, str
         case NATIVE_PARAMSFOREACH:
             {
 
-                struct call *each = takecall(js, &call->arguments[0], 0);
+                struct call each;
 
-                if (!each)
-                    break;
+                initcall(&each, &call->arguments[0], 0);
+                copyvalue(&each.arguments[0], &item);
+                copyvalue(&each.arguments[1], &name);
+                copyvalue(&each.arguments[2], &call->self);
 
-                copyvalue(&each->arguments[0], &item);
-                copyvalue(&each->arguments[1], &name);
-                copyvalue(&each->arguments[2], &call->self);
+                each.count = 3;
 
-                each->count = 3;
-
-                runcall(js, each);
+                callfunction(js, &each);
 
             }
 
@@ -11422,18 +11379,16 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             {
 
                 struct js_value item = getproperty(js, self, numberstring(js, i));
-                struct call *each = takecall(js, first, &item);
+                struct call each;
 
-                if (!each)
-                    break;
+                initcall(&each, first, &item);
+                copyvalue(&each.arguments[0], &item);
+                copyvalue(&each.arguments[2], self);
 
-                copyvalue(&each->arguments[0], &item);
-                copyvalue(&each->arguments[2], self);
+                each.arguments[1] = value(JS_NUMBER, i);
+                each.count = 3;
 
-                each->arguments[1] = value(JS_NUMBER, i);
-                each->count = 3;
-
-                runcall(js, each);
+                callfunction(js, &each);
 
             }
 
@@ -11836,24 +11791,25 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             unsigned int object = newpromise(js);
             struct js_value resolve;
             struct js_value reject;
-            struct call *executor;
 
             if (!object)
                 return undefined();
 
             resolve = resolvingfunction(js, NATIVE_RESOLVEFUNCTION, object);
             reject = resolvingfunction(js, NATIVE_REJECTFUNCTION, object);
-            executor = (isfunction(js, first)) ? takecall(js, first, 0) : 0;
 
-            if (executor)
+            if (isfunction(js, first))
             {
 
-                copyvalue(&executor->arguments[0], &resolve);
-                copyvalue(&executor->arguments[1], &reject);
+                struct call executor;
 
-                executor->count = 2;
+                initcall(&executor, first, 0);
+                copyvalue(&executor.arguments[0], &resolve);
+                copyvalue(&executor.arguments[1], &reject);
 
-                runcall(js, executor);
+                executor.count = 2;
+
+                callfunction(js, &executor);
 
                 /* an executor that throws rejects its promise */
                 if (js->throwing && !js->suspended)
@@ -12561,16 +12517,14 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value copy = copyarray(js, self);
             struct js_value method = value(JS_OBJECT, js->natives[(native->data == NATIVE_TOSORTED) ? NATIVE_SORT : NATIVE_REVERSE]);
-            struct call *inner = takecall(js, &method, &copy);
+            struct call inner;
 
-            if (!inner)
-                return undefined();
+            initcall(&inner, &method, &copy);
+            copyvalue(&inner.arguments[0], first);
 
-            copyvalue(&inner->arguments[0], first);
+            inner.count = call->count;
 
-            inner->count = call->count;
-
-            runcall(js, inner);
+            callfunction(js, &inner);
 
             return copy;
 
@@ -13134,17 +13088,16 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                     struct js_value item = itemat(js, &entries, i + 1);
                     struct js_value key = itemat(js, &entries, i);
-                    struct call *each = takecall(js, first, 0);
+                    struct call each;
 
-                    if (!each)
-                        break;
+                    initcall(&each, first, 0);
 
-                    each->arguments[0] = item;
-                    each->arguments[1] = key;
-                    each->arguments[2] = call->self;
-                    each->count = 3;
+                    each.arguments[0] = item;
+                    each.arguments[1] = key;
+                    each.arguments[2] = call->self;
+                    each.count = 3;
 
-                    runcall(js, each);
+                    callfunction(js, &each);
 
                 }
 
@@ -13193,16 +13146,15 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_APPLY:
         {
 
-            struct call *inner = takecall(js, &call->self, &call->arguments[0]);
+            struct call inner;
 
-            if (!inner)
-                return undefined();
+            initcall(&inner, &call->self, &call->arguments[0]);
 
             if (native->data == NATIVE_CALL)
             {
 
                 for (i = 1; i < call->count; i++)
-                    inner->arguments[inner->count++] = call->arguments[i];
+                    inner.arguments[inner.count++] = call->arguments[i];
 
             }
 
@@ -13211,12 +13163,12 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 unsigned int count = (js->objects[second->number].kind == KIND_ARRAY) ? js->objects[second->number].data : 0;
 
-                for (i = 0; i < count && inner->count < ARGUMENTS; i++)
-                    inner->arguments[inner->count++] = getproperty(js, second, numberstring(js, i));
+                for (i = 0; i < count && inner.count < ARGUMENTS; i++)
+                    inner.arguments[inner.count++] = getproperty(js, second, numberstring(js, i));
 
             }
 
-            return runcall(js, inner);
+            return callfunction(js, &inner);
 
         }
 
@@ -14398,18 +14350,17 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
         struct js_value boundthis = getproperty(js, &call->function, internstring(js, "this"));
         struct js_value boundarguments = getproperty(js, &call->function, internstring(js, "arguments"));
         unsigned int count = (boundarguments.type == JS_OBJECT) ? js->objects[boundarguments.number].data : 0;
-        struct call *bound = takecall(js, &target, &boundthis);
+        struct call bound;
 
-        if (!bound)
-            return undefined();
+        initcall(&bound, &target, &boundthis);
 
-        for (i = 0; i < count && bound->count < ARGUMENTS; i++)
-            bound->arguments[bound->count++] = getproperty(js, &boundarguments, numberstring(js, i));
+        for (i = 0; i < count && bound.count < ARGUMENTS; i++)
+            bound.arguments[bound.count++] = getproperty(js, &boundarguments, numberstring(js, i));
 
-        for (i = 0; i < call->count && bound->count < ARGUMENTS; i++)
-            bound->arguments[bound->count++] = call->arguments[i];
+        for (i = 0; i < call->count && bound.count < ARGUMENTS; i++)
+            bound.arguments[bound.count++] = call->arguments[i];
 
-        return runcall(js, bound);
+        return callfunction(js, &bound);
 
     }
 
@@ -14481,17 +14432,20 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
     {
 
         struct js_value constructor = lookup(js, function->parent, internstring(js, "super"));
-        struct call *parent = (js->throwing) ? 0 : takecall(js, &constructor, &call->self);
 
-        if (parent)
+        if (!js->throwing)
         {
 
+            struct call parent;
+
+            initcall(&parent, &constructor, &call->self);
+
             for (i = 0; i < call->count; i++)
-                parent->arguments[i] = call->arguments[i];
+                parent.arguments[i] = call->arguments[i];
 
-            parent->count = call->count;
+            parent.count = call->count;
 
-            runcall(js, parent);
+            callfunction(js, &parent);
 
         }
 
@@ -14966,18 +14920,15 @@ static unsigned int preparecall(struct js_engine *js, struct js_node *node, unsi
 static struct js_value evaluatecall(struct js_engine *js, struct js_node *node, unsigned int scope)
 {
 
-    struct call *call = takecall(js, 0, 0);
+    struct call call;
     struct js_value result = undefined();
 
-    if (!call)
-        return result;
+    initcall(&call, 0, 0);
 
-    call->self = value(JS_OBJECT, js->global);
+    call.self = value(JS_OBJECT, js->global);
 
-    if (preparecall(js, node, scope, call))
-        result = (node->op) ? construct(js, call) : callfunction(js, call);
-
-    callcount--;
+    if (preparecall(js, node, scope, &call))
+        result = (node->op) ? construct(js, &call) : callfunction(js, &call);
 
     return result;
 
@@ -16123,7 +16074,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->measure = 0;
     js->viewwidth = 0;
     js->viewheight = 0;
-    callcount = 0;
 
     buffer_clear(js->interns, sizeof (js->interns));
 
@@ -16681,17 +16631,15 @@ static struct js_value findhandler(struct js_engine *js, unsigned int node, unsi
 static unsigned int callhandler(struct js_engine *js, struct js_value *function, struct js_value *current, struct js_value *event)
 {
 
-    struct call *call = takecall(js, function, current);
+    struct call call;
     struct js_value result;
 
-    if (!call)
-        return 0;
+    initcall(&call, function, current);
+    copyvalue(&call.arguments[0], event);
 
-    copyvalue(&call->arguments[0], event);
-
-    call->count = 1;
+    call.count = 1;
     js->throwing = 0;
-    result = runcall(js, call);
+    result = callfunction(js, &call);
 
     /* a listener that throws is counted, as a browser would report it, and the rest still run */
     if (js->throwing)

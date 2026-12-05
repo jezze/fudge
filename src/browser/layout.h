@@ -179,7 +179,6 @@ struct layout
     unsigned int floatcount;
     unsigned int floatbase;
     struct layout_absolute absolutes[LAYOUT_ABSOLUTES];
-    struct layout_grid gridstates[LAYOUT_GRIDDEPTH];
     unsigned int griddepth;
     unsigned int absolutecount;
     unsigned short layer[HTML_NODES];

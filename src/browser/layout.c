@@ -3569,7 +3569,7 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     int fixed = layout->boxes[node].definite - 1;
     unsigned int base = layout->flexcount;
     unsigned int ordered = isordered(layout, node);
-    struct layout_grid *state;
+    struct layout_grid state;
     unsigned int count;
     unsigned int rows = 0;
     unsigned int child;
@@ -3584,7 +3584,7 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     unsigned int absolutecount = layout->absolutecount;
     struct spread spread;
 
-    /* the track arrays live in the layout, one set per grid nested in a grid, so the stack stays small for every block */
+    /* nested grids are bounded, as a tree built by script can nest without end */
     if (layout->griddepth >= LAYOUT_GRIDDEPTH)
     {
 
@@ -3594,7 +3594,7 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
     }
 
-    state = &layout->gridstates[layout->griddepth++];
+    layout->griddepth++;
 
     for (child = nextitem(layout, node, 0, ordered); child; child = nextitem(layout, node, child, ordered))
     {
@@ -3640,18 +3640,18 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
     }
 
-    sizegridcolumns(layout, grid, base, count, width, columngap, style->justify, state);
+    sizegridcolumns(layout, grid, base, count, width, columngap, style->justify, &state);
 
-    state->offsets[0] = 0;
+    state.offsets[0] = 0;
 
     for (i = 0; i < count; i++)
-        state->offsets[i + 1] = state->offsets[i] + state->sizes[i] + columngap;
+        state.offsets[i + 1] = state.offsets[i] + state.sizes[i] + columngap;
 
     /* columns narrower than the grid are moved as a group by justify-content, but not while only measuring, as for flex */
-    spread = spreadcontent((layout->measuring) ? CSS_FLEX_START : style->justify, width - (state->offsets[count] - columngap), count);
+    spread = spreadcontent((layout->measuring) ? CSS_FLEX_START : style->justify, width - (state.offsets[count] - columngap), count);
 
     for (i = 0; i <= count; i++)
-        state->offsets[i] += spread.lead + (int)i * spread.between;
+        state.offsets[i] += spread.lead + (int)i * spread.between;
 
     columngap += spread.between;
 
@@ -3668,14 +3668,14 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
         struct css_track track = rowtrack(grid, r);
         int height = fixedsize(track.minkind, track.minvalue, (fixed >= 0) ? fixed : 0);
 
-        state->tops[r] = y;
+        state.tops[r] = y;
 
         for (i = base; i < layout->flexcount; i++)
         {
 
             struct layout_flexitem *item = &layout->flexitems[i];
             struct css_style *itemstyle = getstyle(layout, item->node);
-            int span = state->offsets[item->column + item->columns] - state->offsets[item->column] - columngap;
+            int span = state.offsets[item->column + item->columns] - state.offsets[item->column] - columngap;
             unsigned int justify = (itemstyle->justifyself == CSS_FLEX_AUTO) ? style->justifyitems : itemstyle->justifyself;
             int inside = max(span - item->ml - item->mr, 0);
             int shift = 0;
@@ -3694,7 +3694,7 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             else if (justify == CSS_FLEX_END)
                 shift = inside - item->size;
 
-            placeflexitem(layout, item, flow->left + state->offsets[item->column] + shift, y);
+            placeflexitem(layout, item, flow->left + state.offsets[item->column] + shift, y);
 
         }
 
@@ -3704,7 +3704,7 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             struct layout_flexitem *item = &layout->flexitems[i];
 
             if (item->row + item->rows - 1 == r)
-                height = max(height, item->mt + item->height + item->mb - (y - state->tops[item->row]));
+                height = max(height, item->mt + item->height + item->mb - (y - state.tops[item->row]));
 
         }
 
@@ -3713,12 +3713,12 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
         fractions += (track.maxkind == CSS_TRACK_FR) ? track.maxvalue : 0;
         autos += (track.maxkind == CSS_TRACK_AUTO);
-        state->heights[r] = height;
+        state.heights[r] = height;
         y += height + rowgap;
 
     }
 
-    state->tops[rows] = y;
+    state.tops[rows] = y;
 
     /* flexible rows share the height a container with one has left, else auto rows stretch or align-content moves the rows */
     if (rows && room > y - flow->y - rowgap && !layout->measuring)
@@ -3741,19 +3741,19 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             else if (stretching)
                 grow = (track.maxkind == CSS_TRACK_AUTO) ? extra / autos : 0;
 
-            state->tops[r] += shift + spread.lead + (int)r * spread.between;
-            state->heights[r] += grow;
+            state.tops[r] += shift + spread.lead + (int)r * spread.between;
+            state.heights[r] += grow;
             shift += grow;
 
         }
 
-        state->tops[rows] = state->tops[rows - 1] + state->heights[rows - 1] + rowgap;
+        state.tops[rows] = state.tops[rows - 1] + state.heights[rows - 1] + rowgap;
 
         for (i = base; i < layout->flexcount; i++)
         {
 
             struct layout_flexitem *item = &layout->flexitems[i];
-            int moved = state->tops[item->row] - layout->boxes[item->node].y + item->mt;
+            int moved = state.tops[item->row] - layout->boxes[item->node].y + item->mt;
 
             if (moved)
                 translate(layout, item->node, item->fragmentstart, item->fragmentend, 0, moved, 1);
@@ -3763,7 +3763,7 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     }
 
     /* a stretched item has a definite height, so every item is placed again in its final row for what depends on it */
-    if (!layout->measuring && needsgridrestretch(layout, style, base, state, rows, rowgap))
+    if (!layout->measuring && needsgridrestretch(layout, style, base, &state, rows, rowgap))
     {
 
         layout->fragmentcount = fragmentcount;
@@ -3779,11 +3779,11 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             {
 
                 layout->heightnode = item->node;
-                layout->forceheight = gridspan(state, item, rows, rowgap) - item->mt - item->mb;
+                layout->forceheight = gridspan(&state, item, rows, rowgap) - item->mt - item->mb;
 
             }
 
-            placeflexitem(layout, item, layout->boxes[item->node].x - item->ml, state->tops[item->row]);
+            placeflexitem(layout, item, layout->boxes[item->node].x - item->ml, state.tops[item->row]);
 
             layout->heightnode = 0;
 
@@ -3797,13 +3797,13 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
         struct layout_flexitem *item = &layout->flexitems[i];
 
-        alignflexitem(layout, item, getalign(style, getstyle(layout, item->node)), gridspan(state, item, rows, rowgap) - item->mt - item->height - item->mb, 0);
+        alignflexitem(layout, item, getalign(style, getstyle(layout, item->node)), gridspan(&state, item, rows, rowgap) - item->mt - item->height - item->mb, 0);
 
     }
 
     layout->flexcount = base;
     layout->griddepth--;
-    flow->y = (rows) ? state->tops[rows] - rowgap : y;
+    flow->y = (rows) ? state.tops[rows] - rowgap : y;
 
 }
 
