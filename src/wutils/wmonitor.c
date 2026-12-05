@@ -7,6 +7,10 @@
 #define MININTERVAL                     100
 #define CPUS                            256
 #define DISKS                           8
+#define DISKGRAPHS                      3
+#define DISKGRAPH_USAGE                 0
+#define DISKGRAPH_READ                  1
+#define DISKGRAPH_WRITE                 2
 #define SCALELIMIT                      0x01000000
 #define GLITCHLIMIT                     0x80000000
 #define MIB                             0x100000
@@ -63,7 +67,8 @@ struct graph
     unsigned int count;
     unsigned int measured;
     unsigned int value;
-    unsigned char history[GRAPHWIDTH];
+    unsigned int scale;
+    unsigned int history[GRAPHWIDTH];
     char name[GRAPHNAMESIZE];
 
 };
@@ -73,7 +78,8 @@ static char *areaids[AREAS] = {"cpu", "memory", "disk"};
 static char cores[CORESSIZE];
 static struct sample cpusamples[CPUS];
 static struct disksample disksamples[DISKS];
-static struct graph graphs[CPUS];
+static struct graph cpugraphs[CPUS];
+static struct graph diskgraphs[DISKS][DISKGRAPHS];
 static unsigned int grid[GRAPHWIDTH * GRAPHHEIGHT];
 static unsigned int memtarget;
 static unsigned int memparent;
@@ -188,7 +194,7 @@ static void flush(void)
 static void reserve(void)
 {
 
-    if (outcount + 256 > MESSAGE_SIZE)
+    if (outcount + 512 > MESSAGE_SIZE)
         flush();
 
 }
@@ -248,12 +254,15 @@ static unsigned int createmarker(void)
 
 }
 
-static void creategraph(struct graph *graph, unsigned int core)
+/* scale is the value drawn at the top, or 0 to scale to the highest visible value */
+static void creategraph(struct graph *graph, char *kind, unsigned int index, unsigned int scale)
 {
 
     unsigned int zero = 0;
 
-    cstring_write_fmt(graph->name, GRAPHNAMESIZE, 0, "monitor%u-cpu%u\\0", &instance, &core);
+    cstring_write_fmt(graph->name, GRAPHNAMESIZE, 0, "monitor%u-%s%u\\0", &instance, kind, &index);
+
+    graph->scale = scale;
 
     graph->id = fs_create(memtarget, memparent, graph->name, cstring_length(graph->name));
 
@@ -262,21 +271,31 @@ static void creategraph(struct graph *graph, unsigned int core)
 
 }
 
+static void destroygraph(struct graph *graph)
+{
+
+    if (graph->pixels)
+        fs_munmap(memtarget, graph->id);
+
+    if (graph->id)
+        fs_remove(memtarget, memparent, graph->id);
+
+}
+
 static void destroygraphs(void)
 {
 
     unsigned int i;
+    unsigned int k;
 
     for (i = 0; i < CPUS; i++)
+        destroygraph(&cpugraphs[i]);
+
+    for (i = 0; i < DISKS; i++)
     {
 
-        struct graph *graph = &graphs[i];
-
-        if (graph->pixels)
-            fs_munmap(memtarget, graph->id);
-
-        if (graph->id)
-            fs_remove(memtarget, memparent, graph->id);
+        for (k = 0; k < DISKGRAPHS; k++)
+            destroygraph(&diskgraphs[i][k]);
 
     }
 
@@ -285,7 +304,7 @@ static void destroygraphs(void)
 
 }
 
-static void addsample(struct graph *graph, unsigned int usage)
+static void addsample(struct graph *graph, unsigned int value)
 {
 
     unsigned int i;
@@ -293,17 +312,38 @@ static void addsample(struct graph *graph, unsigned int usage)
     for (i = 1; i < GRAPHWIDTH; i++)
         graph->history[i - 1] = graph->history[i];
 
-    graph->history[GRAPHWIDTH - 1] = usage;
+    graph->history[GRAPHWIDTH - 1] = value;
 
     if (graph->count < GRAPHWIDTH)
         graph->count++;
 
 }
 
-static unsigned int getgraphy(unsigned int percent)
+static unsigned int getgraphy(unsigned int value, unsigned int limit)
 {
 
-    return (GRAPHHEIGHT - 1) - percent * (GRAPHHEIGHT - 1) / 100;
+    return (GRAPHHEIGHT - 1) - value * (GRAPHHEIGHT - 1) / limit;
+
+}
+
+static unsigned int getlimit(struct graph *graph)
+{
+
+    unsigned int limit = graph->scale;
+    unsigned int x;
+
+    if (limit)
+        return limit;
+
+    for (x = GRAPHWIDTH - graph->count; x < GRAPHWIDTH; x++)
+    {
+
+        if (graph->history[x] > limit)
+            limit = graph->history[x];
+
+    }
+
+    return (limit) ? limit : 1;
 
 }
 
@@ -315,7 +355,7 @@ static unsigned int isgrid(unsigned int y)
     for (percent = 0; percent <= 100; percent += 25)
     {
 
-        if (y == getgraphy(percent))
+        if (y == getgraphy(percent, 100))
             return 1;
 
     }
@@ -345,6 +385,7 @@ static void drawgraph(struct graph *graph)
 {
 
     unsigned int start = GRAPHWIDTH - graph->count;
+    unsigned int limit = getlimit(graph);
     unsigned int x;
     unsigned int y;
 
@@ -353,8 +394,8 @@ static void drawgraph(struct graph *graph)
     for (x = start; x < GRAPHWIDTH; x++)
     {
 
-        unsigned int current = getgraphy(graph->history[x]);
-        unsigned int previous = (x > start) ? getgraphy(graph->history[x - 1]) : current;
+        unsigned int current = getgraphy(graph->history[x], limit);
+        unsigned int previous = (x > start) ? getgraphy(graph->history[x - 1], limit) : current;
         unsigned int top = (current < previous) ? current : previous;
         unsigned int bottom = (current < previous) ? previous : current;
 
@@ -362,6 +403,25 @@ static void drawgraph(struct graph *graph)
             graph->pixels[y * GRAPHWIDTH + x] = GRAPHCOLOR;
 
     }
+
+}
+
+/* the first measure covers the time since boot, so only later ones are drawn */
+static void setgraph(struct graph *graph, char *kind, unsigned int index, unsigned int scale, unsigned int value)
+{
+
+    if (!graph->id && markerid)
+    {
+
+        creategraph(graph, kind, index, scale);
+
+        if (graph->pixels)
+            drawgraph(graph);
+
+    }
+
+    graph->measured++;
+    graph->value = value;
 
 }
 
@@ -390,22 +450,10 @@ static void refreshcpu(void)
         if (iskey(line, linelength, "      idle: ") && core < CPUS)
         {
 
-            struct graph *graph = &graphs[core];
+            struct graph *graph = &cpugraphs[core];
             unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: "));
 
-            if (!graph->id && markerid)
-            {
-
-                creategraph(graph, core);
-
-                if (graph->pixels)
-                    drawgraph(graph);
-
-            }
-
-            /* the first measure covers the time since boot, so only later ones are drawn */
-            graph->measured++;
-            graph->value = (usage < 100) ? usage : 100;
+            setgraph(graph, "cpu", core, 100, (usage < 100) ? usage : 100);
 
             reserve();
 
@@ -452,10 +500,16 @@ static void refreshmemory(void)
 
 }
 
-static void writespeed(char *buffer, unsigned int bytes)
+static unsigned int getspeed(unsigned int bytes)
 {
 
-    unsigned int kib = bytes / 1024 * 1000 / interval;
+    return bytes / 1024 * 1000 / interval;
+
+}
+
+static void writespeed(char *buffer, unsigned int kib)
+{
+
     unsigned int whole = kib / 1024;
     unsigned int tenth = (kib % 1024) * 10 / 1024;
 
@@ -488,11 +542,14 @@ static void refreshdisk(void)
         {
 
             struct disksample *sample = &disksamples[i];
+            struct graph *usagegraph = &diskgraphs[i][DISKGRAPH_USAGE];
+            struct graph *readgraph = &diskgraphs[i][DISKGRAPH_READ];
+            struct graph *writegraph = &diskgraphs[i][DISKGRAPH_WRITE];
             unsigned int size = info.blockcount / (MIB / info.blocksize);
             unsigned int usage = measure(&sample->usage, info.busy, info.idle);
             /* the first read has nothing to compare with */
-            unsigned int readbytes = (sample->seen) ? info.readbytes - sample->readbytes : 0;
-            unsigned int writebytes = (sample->seen) ? info.writebytes - sample->writebytes : 0;
+            unsigned int readkib = (sample->seen) ? getspeed(info.readbytes - sample->readbytes) : 0;
+            unsigned int writekib = (sample->seen) ? getspeed(info.writebytes - sample->writebytes) : 0;
             /* filesystem usage is not known yet */
             unsigned int used = 0;
             char read[SPEEDSIZE];
@@ -502,11 +559,14 @@ static void refreshdisk(void)
             sample->writebytes = info.writebytes;
             sample->seen = 1;
 
-            writespeed(read, readbytes);
-            writespeed(write, writebytes);
+            setgraph(usagegraph, "diskusage", i, 100, (usage < 100) ? usage : 100);
+            setgraph(readgraph, "diskread", i, 0, readkib);
+            setgraph(writegraph, "diskwrite", i, 0, writekib);
+            writespeed(read, readkib);
+            writespeed(write, writekib);
             reserve();
 
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\"\n", &ndisks, name, &size, &used, &usage, read, write);
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" usagegraph \"mem:%s\" readgraph \"mem:%s\" writegraph \"mem:%s\"\n", &ndisks, name, &size, &used, &usage, read, write, usagegraph->name, readgraph->name, writegraph->name);
 
             ndisks++;
 
@@ -541,22 +601,52 @@ static void sendareas(void)
 
 }
 
+static void flushgraph(struct graph *graph)
+{
+
+    if (graph->pixels)
+        drawgraph(graph);
+
+}
+
+/* only the graphs of the shown area are drawn */
 static void flushgraphs(void)
 {
 
     unsigned int i;
+    unsigned int k;
 
-    for (i = 0; i < CPUS; i++)
+    if (area == AREA_CPU)
     {
 
-        struct graph *graph = &graphs[i];
-
-        if (graph->pixels)
-            drawgraph(graph);
+        for (i = 0; i < CPUS; i++)
+            flushgraph(&cpugraphs[i]);
 
     }
 
-    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, "cpu");
+    if (area == AREA_DISK)
+    {
+
+        for (i = 0; i < DISKS; i++)
+        {
+
+            for (k = 0; k < DISKGRAPHS; k++)
+                flushgraph(&diskgraphs[i][k]);
+
+        }
+
+    }
+
+    if (area == AREA_CPU || area == AREA_DISK)
+        channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, areaids[area]);
+
+}
+
+static void advancegraph(struct graph *graph)
+{
+
+    if (graph->pixels && graph->measured > 1)
+        addsample(graph, graph->value);
 
 }
 
@@ -565,19 +655,20 @@ static void advancegraphs(void)
 {
 
     unsigned int i;
+    unsigned int k;
 
     for (i = 0; i < CPUS; i++)
+        advancegraph(&cpugraphs[i]);
+
+    for (i = 0; i < DISKS; i++)
     {
 
-        struct graph *graph = &graphs[i];
-
-        if (graph->pixels && graph->measured > 1)
-            addsample(graph, graph->value);
+        for (k = 0; k < DISKGRAPHS; k++)
+            advancegraph(&diskgraphs[i][k]);
 
     }
 
-    if (area == AREA_CPU)
-        flushgraphs();
+    flushgraphs();
 
 }
 
@@ -591,8 +682,7 @@ static void setarea(unsigned int index)
     for (i = 0; i < AREAS; i++)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s display \"%s\"\n", areaids[i], (i == area) ? "block" : "none");
 
-    if (area == AREA_CPU)
-        flushgraphs();
+    flushgraphs();
 
 }
 
