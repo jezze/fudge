@@ -1,0 +1,111 @@
+#include <fudge.h>
+#include <abi.h>
+
+static void check(unsigned int source, char *path, char *expected)
+{
+
+    char *value = config_getstring(path);
+
+    if (!cstring_match(value, expected))
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%s is \"%s\", not \"%s\"\n", path, value, expected);
+
+}
+
+static void store(unsigned int source, char *text, unsigned int expected)
+{
+
+    if (config_store(text, cstring_length(text)) != expected)
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "storing %s was not %s\n", text, (expected) ? "taken" : "refused");
+
+}
+
+static void checkstore(unsigned int source)
+{
+
+    char *held;
+
+    store(source, "{ a: 1 b: x list: [ { k: p v: 1 } { k: q v: 2 } ] }", 1);
+
+    held = config_getstring("b");
+
+    /* an update keeps the keys it does not name, and a string handed out lasts one more update */
+    store(source, "{\n  b: \"y\"\n}\n", 1);
+    check(source, "b", "y");
+    check(source, "a", "1");
+    check(source, "list[1].v", "2");
+    check(source, ".list[k=q].v", "2");
+    check(source, "list[k=r].v", "");
+    check(source, "missing", "");
+    check(source, "list", "");
+
+    if (!cstring_match(held, "x"))
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "a held string changed to \"%s\"\n", held);
+
+    if (config_getdecimal("a") != 1)
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "a is not the number 1\n");
+
+    /* lines and other values are not a config */
+    store(source, "test b \"q\"\n", 0);
+    store(source, "[ 1 2 ]", 0);
+    check(source, "b", "y");
+
+}
+
+static void checkservice(unsigned int source)
+{
+
+    char *lines = "configpeer b \"q\"\n";
+    char *document = "{\n  other: { b: w }\n  configpeer: { b: z }\n}\n";
+    unsigned int service = fs_spawn("initrd:bin/configsrv");
+    unsigned int peer = fs_spawn("initrd:test/configpeer");
+    struct message *message;
+    char text[64];
+
+    if (!service || !peer)
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "spawn failed\n");
+
+        return;
+
+    }
+
+    channel_sendoption(service, "service", "testconfig");
+    channel_send(service, MESSAGE_TYPE_MAIN, 0, 0);
+    channel_send(peer, MESSAGE_TYPE_CONFIG, cstring_write_fmt(text, 64, 0, "{ service: %u }", &service), text);
+    channel_send(peer, MESSAGE_TYPE_MAIN, 0, 0);
+
+    if (channel_poll(peer, MESSAGE_TYPE_READY))
+    {
+
+        /* lines are not passed to a task linked by name, so the first thing the peer sees is its part of the document */
+        channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(lines), lines);
+        channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(document), document);
+
+        message = channel_poll(peer, MESSAGE_TYPE_DATA);
+
+        if (!message || message->length != 1 || !buffer_match(message->data, "z", 1))
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the peer did not get its part of the document\n");
+
+    }
+
+    channel_send(peer, MESSAGE_TYPE_TERM, 0, 0);
+    channel_send(service, MESSAGE_TYPE_TERM, 0, 0);
+
+}
+
+static void onmain(struct message *message)
+{
+
+    checkstore(message->source);
+    checkservice(message->source);
+
+}
+
+void init(void)
+{
+
+    channel_bind(MESSAGE_TYPE_MAIN, onmain);
+
+}
+

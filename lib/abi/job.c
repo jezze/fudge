@@ -107,23 +107,6 @@ static unsigned int load(struct file *file, char *program, char *suffix)
 
 }
 
-static unsigned int findflag(struct job_command *command, struct mq_text key)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < command->noptions; i++)
-    {
-
-        if (mq_matchtext(mq_maketext(command->keys[i]), key))
-            return i;
-
-    }
-
-    return command->noptions;
-
-}
-
 static unsigned int writeflag(char *data, unsigned int count, struct job_command *command, unsigned int i)
 {
 
@@ -136,21 +119,17 @@ static unsigned int writeflag(char *data, unsigned int count, struct job_command
 
 }
 
-static unsigned int writepair(char *data, unsigned int count, struct mq_text key, struct mq_text value)
+static void sendtext(unsigned int target, struct mq_text text)
 {
 
-    return cstring_write_fmt(data, MESSAGE_SIZE, count, "    %w: %w\n", key.start, &key.length, value.start, &value.length);
+    channel_send(target, MESSAGE_TYPE_CONFIG, text.length, text.start);
 
 }
 
 static unsigned int sendconfig(struct job_command *command)
 {
 
-    char data[MESSAGE_SIZE];
     unsigned int defaults;
-    unsigned int count;
-    unsigned int child;
-    unsigned int i;
 
     if (!load(&schema, command->program, ".mqs"))
         return 0;
@@ -160,48 +139,29 @@ static unsigned int sendconfig(struct job_command *command)
     if (!mq_istyped(&schema.document, defaults, MQ_NODE_OBJECT))
         return 0;
 
-    load(&saved, command->program, ".mq");
+    /* the program merges each into what it has, so a saved config goes over the defaults and the flags over both */
+    sendtext(command->target, mq_getraw(&schema.document, defaults));
 
-    /* each key once: a flag over a saved value over the schema's default */
-    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n");
+    if (load(&saved, command->program, ".mq"))
+        sendtext(command->target, mq_getraw(&saved.document, 0));
 
-    for (i = 0; (child = mq_getchild(&schema.document, defaults, i)) != MQ_NONE; i++)
+    if (command->noptions)
     {
 
-        struct mq_text key = mq_getkey(&schema.document, child);
-        unsigned int flag = findflag(command, key);
-        unsigned int value = mq_findchild(&saved.document, 0, key);
+        char data[MESSAGE_SIZE];
+        unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n");
+        unsigned int i;
 
-        if (flag < command->noptions)
-            count += writeflag(data, count, command, flag);
-        else if (value != MQ_NONE)
-            count += writepair(data, count, key, mq_getraw(&saved.document, value));
-        else
-            count += writepair(data, count, key, mq_getraw(&schema.document, child));
-
-    }
-
-    for (i = 0; (child = mq_getchild(&saved.document, 0, i)) != MQ_NONE; i++)
-    {
-
-        struct mq_text key = mq_getkey(&saved.document, child);
-
-        if (mq_findchild(&schema.document, defaults, key) == MQ_NONE && findflag(command, key) == command->noptions)
-            count += writepair(data, count, key, mq_getraw(&saved.document, child));
-
-    }
-
-    for (i = 0; i < command->noptions; i++)
-    {
-
-        if (mq_findchild(&schema.document, defaults, mq_maketext(command->keys[i])) == MQ_NONE)
+        for (i = 0; i < command->noptions; i++)
             count += writeflag(data, count, command, i);
 
+        count += cstring_write_fmt(data, MESSAGE_SIZE, count, "}\n");
+
+        channel_send(command->target, MESSAGE_TYPE_CONFIG, count, data);
+
     }
 
-    count += cstring_write_fmt(data, MESSAGE_SIZE, count, "}\n");
-
-    return channel_send(command->target, MESSAGE_TYPE_CONFIG, count, data);
+    return 1;
 
 }
 

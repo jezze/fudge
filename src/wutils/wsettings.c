@@ -2188,12 +2188,31 @@ static unsigned int sendlines(unsigned int target, struct batch *batch)
 
 }
 
+static unsigned int senddocument(unsigned int target, unsigned int wrap)
+{
+
+    char *name = config->schemapath + fs_dirlength(config->schemapath);
+    unsigned int namelength = cstring_length(name) - 4;
+    char data[MESSAGE_SIZE];
+    unsigned int count;
+
+    if (!wrap)
+        return channel_send(target, MESSAGE_TYPE_CONFIG, file->count, file->data);
+
+    /* the config service passes it on to the tasks linked by this name */
+    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w: %w\n}\n", name, &namelength, file->data, &file->count);
+
+    return count < MESSAGE_SIZE && channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
+
+}
+
 /* opened for one window, the lines go to its task only; otherwise the config service passes them to every linked task */
 static void publish(unsigned int source)
 {
 
     unsigned int instance = option_getdecimal("instance");
     unsigned int target = (instance) ? instance : channel_lookup(option_getstring("config-service"));
+    unsigned int failed = 0;
     unsigned int i;
 
     if (!target)
@@ -2225,13 +2244,17 @@ static void publish(unsigned int source)
 
         }
 
-        addfile(&batch);
+        /* a schema with defaults is for a task that keeps its config as a document */
+        if (istyped(&schema, findchild(&schema, 0, maketext("defaults")), NODE_OBJECT))
+            failed += !senddocument(target, !instance);
+        else
+            addfile(&batch);
 
     }
 
     setarea(area);
 
-    if (!sendlines(target, &batch))
+    if (!sendlines(target, &batch) || failed)
         channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Could not apply\"\n");
 
 }

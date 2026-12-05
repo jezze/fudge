@@ -123,7 +123,7 @@ static void onmain(struct message *message)
         showimage();
 
         if (config)
-            channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wimage"), "wimage");
 
         channel_hold();
 

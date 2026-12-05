@@ -1,4 +1,4 @@
-#define KERNEL_CODESIZE                 0x500000
+#define KERNEL_CODESIZE                 0x600000
 #define KERNEL_STACKSIZE                0x2000
 #define KERNEL_VSTACK                   0x80000000
 #define KERNEL_VMEM                     0x50000000

@@ -6,6 +6,16 @@
 #define NAMESSIZE                       128
 #define ENTRIESSIZE                     0x400
 #define LINESSIZE                       0x4000
+#define LINKNAMESIZE                    32
+#define DOCUMENTNODES                   256
+
+struct link
+{
+
+    unsigned int target;
+    char name[LINKNAMESIZE];
+
+};
 
 struct request
 {
@@ -15,7 +25,7 @@ struct request
 
 };
 
-static unsigned int links[NUM_LINKS];
+static struct link links[NUM_LINKS];
 static unsigned int nlinks;
 static struct request requests[REQUESTS];
 static unsigned int firstrequest;
@@ -23,6 +33,7 @@ static unsigned int nrequests;
 static unsigned int serving;
 static char entries[ENTRIESSIZE];
 static char lines[LINESSIZE];
+static struct mq_node documentnodes[DOCUMENTNODES];
 
 static unsigned int findlink(unsigned int target)
 {
@@ -32,7 +43,7 @@ static unsigned int findlink(unsigned int target)
     for (i = 0; i < nlinks; i++)
     {
 
-        if (links[i] == target)
+        if (links[i].target == target)
             return i;
 
     }
@@ -45,25 +56,70 @@ static void removelink(unsigned int index)
 {
 
     nlinks--;
-    links[index] = links[nlinks];
+
+    buffer_copy(&links[index], &links[nlinks], sizeof (struct link));
+
+}
+
+static void senddocument(struct mq_document *document, unsigned int source)
+{
+
+    unsigned int i = nlinks;
+
+    while (i--)
+    {
+
+        unsigned int id = mq_findchild(document, 0, mq_maketext(links[i].name));
+        struct mq_text text;
+
+        if (links[i].target == source || !mq_istyped(document, id, MQ_NODE_OBJECT))
+            continue;
+
+        text = mq_getraw(document, id);
+
+        if (!channel_send(links[i].target, MESSAGE_TYPE_CONFIG, text.length, text.start))
+            removelink(i);
+
+    }
+
+}
+
+static void sendothers(struct message *message)
+{
+
+    unsigned int i = nlinks;
+
+    while (i--)
+    {
+
+        if (cstring_length(links[i].name) || links[i].target == message->source)
+            continue;
+
+        if (!channel_send(links[i].target, MESSAGE_TYPE_CONFIG, message->length, message->data))
+            removelink(i);
+
+    }
 
 }
 
 static void onconfig(struct message *message)
 {
 
-    unsigned int i = nlinks;
+    struct mq_document document;
 
     if (option_config(message))
         return;
 
-    while (i--)
-    {
+    document.data = message->data;
+    document.count = message->length;
+    document.nodes = documentnodes;
+    document.maxnodes = DOCUMENTNODES;
 
-        if (links[i] != message->source && !channel_send(links[i], MESSAGE_TYPE_CONFIG, message->length, message->data))
-            removelink(i);
-
-    }
+    /* a document holds a config for each task linked by that name; lines go as they are to the tasks linked without one */
+    if (mq_parse(&document) && mq_istyped(&document, 0, MQ_NODE_OBJECT))
+        senddocument(&document, message->source);
+    else
+        sendothers(message);
 
 }
 
@@ -213,13 +269,24 @@ static void onqueryrequest(struct message *message)
 static void onlink(struct message *message)
 {
 
+    struct link *link;
+
     if (findlink(message->source) < nlinks)
         return;
 
-    if (nlinks < NUM_LINKS)
-        links[nlinks++] = message->source;
-    else
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Too many links to service: %s\n", option_getstring("service"));
+    if (nlinks == NUM_LINKS || message->length >= LINKNAMESIZE)
+    {
+
+        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not link to service: %s\n", option_getstring("service"));
+
+        return;
+
+    }
+
+    link = &links[nlinks++];
+    link->target = message->source;
+
+    cstring_write_fmt(link->name, LINKNAMESIZE, 0, "%w\\0", message->data, &message->length);
 
 }
 
