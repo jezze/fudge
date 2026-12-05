@@ -123,6 +123,9 @@ static void onconfig(struct message *message)
 
     unsigned int old = mode;
 
+    if (option_config(message))
+        return;
+
     configlines(message->data, message->length);
 
     if (wm && mode != old)

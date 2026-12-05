@@ -13,7 +13,7 @@
 #define TOKEN_OUTPUT                    8
 #define TOKEN_APPEND                    9
 #define TOKEN_DUP                       10
-#define NUM_EVENTS                      74
+#define NUM_EVENTS                      73
 
 static struct job job;
 static char script[SCRIPTSIZE];
@@ -241,7 +241,6 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"main", MESSAGE_TYPE_MAIN},
     {"term", MESSAGE_TYPE_TERM},
     {"interrupt", MESSAGE_TYPE_INTERRUPT},
-    {"option", MESSAGE_TYPE_OPTION},
     {"path", MESSAGE_TYPE_PATH},
     {"data", MESSAGE_TYPE_DATA},
     {"error", MESSAGE_TYPE_ERROR},

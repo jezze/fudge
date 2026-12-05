@@ -2607,6 +2607,9 @@ static void onconfig(struct message *message)
 
     unsigned int old = scheme;
 
+    if (option_config(message))
+        return;
+
     /* the rest is used from the next page on */
     configlines(message->data, message->length);
 

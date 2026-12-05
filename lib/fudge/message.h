@@ -3,8 +3,6 @@
 #define MESSAGE_SLOTS                   16
 /* every control message fits this; data goes in pages */
 #define MESSAGE_CONTROLSIZE             256
-#define MESSAGE_KEYSIZE                 32
-#define MESSAGE_VALUESIZE               192
 #define MESSAGE_PATHSIZE                240
 #define MESSAGE_TEXTSIZE                240
 #define MESSAGE_IDSIZE                  32
@@ -31,7 +29,6 @@
 #define MESSAGE_TYPE_MAIN               0x01
 #define MESSAGE_TYPE_TERM               0x02
 #define MESSAGE_TYPE_INTERRUPT          0x03
-#define MESSAGE_TYPE_OPTION             0x04
 #define MESSAGE_TYPE_PATH               0x05
 #define MESSAGE_TYPE_DATA               0x06
 #define MESSAGE_TYPE_ERROR              0x07
@@ -141,15 +138,7 @@ struct message_route
 };
 
 /* a complete routing table for one stage; target 0 means the owner */
-/* control messages have a fixed size: one option, one path */
-struct message_option
-{
-
-    char key[MESSAGE_KEYSIZE];
-    char value[MESSAGE_VALUESIZE];
-
-};
-
+/* control messages have a fixed size, such as a path */
 struct message_id
 {
 

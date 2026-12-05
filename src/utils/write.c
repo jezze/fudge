@@ -74,7 +74,6 @@ static void onmain(struct message *message)
     {
 
     case MESSAGE_TYPE_MAIN:
-    case MESSAGE_TYPE_OPTION:
     case MESSAGE_TYPE_PATH:
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Event can not be recorded\n");
 

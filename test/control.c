@@ -31,7 +31,7 @@ static void onmain(struct message *message)
         if (current->type == MESSAGE_TYPE_ERROR && current->length >= 24 && buffer_match(current->data, "Control message too long", 24))
             errors++;
 
-        if (current->type == MESSAGE_TYPE_OPTION || current->type == MESSAGE_TYPE_PATH)
+        if (current->type == MESSAGE_TYPE_PATH)
             sent++;
 
         if (current->type == MESSAGE_TYPE_STATUS)
@@ -39,7 +39,7 @@ static void onmain(struct message *message)
 
     }
 
-    if (errors != 2 || sent)
+    if (errors != 1 || sent)
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u errors, %u too long messages sent\n", &errors, &sent);
 
 }

@@ -5055,6 +5055,9 @@ static void onconfig(struct message *message)
     struct message_videoconf videoconf = state.video[0].videoconf;
     unsigned int channel = state.video[0].channel;
 
+    if (option_config(message))
+        return;
+
     configlines(message->data, message->length);
     adddefaults();
     loadcursors();

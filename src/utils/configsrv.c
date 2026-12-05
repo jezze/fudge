@@ -54,6 +54,9 @@ static void onconfig(struct message *message)
 
     unsigned int i = nlinks;
 
+    if (option_config(message))
+        return;
+
     while (i--)
     {
 

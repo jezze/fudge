@@ -352,6 +352,9 @@ static void onconfig(struct message *message)
 
     unsigned int old = wrap;
 
+    if (option_config(message))
+        return;
+
     configlines(message->data, message->length);
 
     if (wm && wrap != old)
