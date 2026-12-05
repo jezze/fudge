@@ -32,7 +32,7 @@ static void wait(unsigned int delay)
 static void ondata(struct message *message)
 {
 
-    unsigned int doubling = cstring_match(option_getstring("mode"), "double");
+    unsigned int doubling = cstring_match(config_getstring("mode"), "double");
     struct block *block = message->data;
     unsigned int i;
 
@@ -52,10 +52,10 @@ static void ondata(struct message *message)
 
     position += message->length;
 
-    if (++pages == option_getdecimal("report"))
+    if (++pages == config_getdecimal("report"))
         channel_send_fmt(owner, MESSAGE_TYPE_DATA, "sink running\n");
 
-    wait(option_getdecimal("delay"));
+    wait(config_getdecimal("delay"));
 
 }
 
@@ -70,7 +70,7 @@ static void onmain(struct message *message)
 static void onterm(struct message *message)
 {
 
-    unsigned int total = option_getdecimal("bytes") * ((cstring_match(option_getstring("mode"), "double")) ? 2 : 1);
+    unsigned int total = config_getdecimal("bytes") * ((cstring_match(config_getstring("mode"), "double")) ? 2 : 1);
 
     if (position != total)
         channel_send_fmt(owner, MESSAGE_TYPE_ERROR, "sink got %u bytes, expected %u\n", &position, &total);
@@ -80,10 +80,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("mode", "invert");
-    option_add("bytes", "0");
-    option_add("report", "0");
-    option_add("delay", "0");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

@@ -3,9 +3,6 @@
 #define JOB_OPTIONS                     16
 #define JOB_STRINGSSIZE                 4096
 #define JOB_ERRORSIZE                   128
-#define JOB_FILESIZE                    0x2000
-#define JOB_FILENODES                   256
-#define JOB_FILEPATHSIZE                128
 #define JOB_ROUTES                      (PIPE_ROUTES - 2)
 
 struct job_route

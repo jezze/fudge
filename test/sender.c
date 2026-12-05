@@ -4,7 +4,7 @@
 static void onmain(struct message *message)
 {
 
-    unsigned int count = option_getdecimal("count");
+    unsigned int count = config_getdecimal("count");
     unsigned int i;
 
     for (i = 0; i < count; i++)
@@ -15,7 +15,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("count", "0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

@@ -288,15 +288,14 @@ static void saveas(char *newpath)
 static void choose(char *mode)
 {
 
-    unsigned int target = fs_spawn("initrd:bin/wfile");
+    unsigned int target = config_spawn("initrd:bin/wfile");
 
     if (target)
     {
 
         choosing = (cstring_match(mode, "save")) ? CHOOSE_SAVE : CHOOSE_OPEN;
 
-        channel_sendoption(target, "mode", mode);
-        channel_sendoption(target, "wm-service", config_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: %s wm-service: \"%s\" }", mode, config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
@@ -351,9 +350,6 @@ static void onconfig(struct message *message)
 {
 
     unsigned int old = wrap;
-
-    if (option_config(message))
-        return;
 
     configlines(message->data, message->length);
 

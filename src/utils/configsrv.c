@@ -107,9 +107,6 @@ static void onconfig(struct message *message)
 
     struct mq_document document;
 
-    if (option_config(message))
-        return;
-
     document.data = message->data;
     document.count = message->length;
     document.nodes = documentnodes;

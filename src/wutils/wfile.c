@@ -219,7 +219,7 @@ static void updatefile(unsigned int wm, struct record *record)
     char *name = filepath + fs_dirlength(filepath);
     char *suffix = getsuffix(filepath);
     char labels[1024];
-    unsigned int nlabels = (suffix) ? system_feed(0, 0, labels, 1024, "mq -query \".filetypes[suffix=%s].label\" %s", suffix, option_getstring("config")) : 0;
+    unsigned int nlabels = (suffix) ? system_feed(0, 0, labels, 1024, "mq -query \".filetypes[suffix=%s].label\" %s", suffix, config_getstring("config")) : 0;
     char label[64];
     unsigned int i;
 
@@ -340,7 +340,7 @@ static void updatecontent(unsigned int wm)
         else if (opener)
         {
 
-            char *command = option_getstring("command");
+            char *command = config_getstring("command");
 
             if (cstring_length(command))
                 system_run(0, "%s \"%s\" &", command, path);
@@ -394,7 +394,7 @@ static void changepath(unsigned int wm, char *relative)
 static void writeclipboard(char *data, unsigned int count)
 {
 
-    char *clippath = option_getstring("clipboard");
+    char *clippath = config_getstring("clipboard");
     char *name = clippath + fs_dirlength(clippath);
     unsigned int target = fs_auth(clippath);
     unsigned int parent = (target) ? fs_walkparent(target, clippath) : 0;
@@ -446,7 +446,7 @@ static void clip(unsigned int cut)
 static void paste(void)
 {
 
-    char *clippath = option_getstring("clipboard");
+    char *clippath = config_getstring("clipboard");
     unsigned int target = fs_auth(clippath);
     unsigned int id = (target) ? fs_walk(target, 0, clippath) : 0;
 
@@ -569,12 +569,12 @@ static void sendvolumes(unsigned int wm)
 static void onmain(struct message *message)
 {
 
-    unsigned int wm = channel_lookup(option_getstring("wm-service"));
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
-    if (cstring_match(option_getstring("mode"), "select"))
+    if (cstring_match(config_getstring("mode"), "select"))
         opener = message->source;
 
-    if (cstring_match(option_getstring("mode"), "save"))
+    if (cstring_match(config_getstring("mode"), "save"))
         saver = message->source;
 
     if (wm)
@@ -703,7 +703,7 @@ static void onwmevent(struct message *message)
             char *suffix = getsuffix(filepath);
             char commands[64];
             char name[64];
-            unsigned int ncommands = (suffix) ? system_feed(0, 0, commands, 64, "mq -query \".filetypes[suffix=%s][%u].command\" %s", suffix, &row, option_getstring("config")) : 0;
+            unsigned int ncommands = (suffix) ? system_feed(0, 0, commands, 64, "mq -query \".filetypes[suffix=%s][%u].command\" %s", suffix, &row, config_getstring("config")) : 0;
 
             if (getline(commands, ncommands, 0, name, 64))
                 system_run(0, "%s \"%s\" &", name, filepath);
@@ -816,11 +816,6 @@ static void onwmpaste(struct message *message)
 void init(void)
 {
 
-    option_add("config", "initrd:data/config/wm-filetypes.mq");
-    option_add("wm-service", "wm");
-    option_add("clipboard", "mem:clipboard");
-    option_add("mode", "browse");
-    option_add("command", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
     channel_bind(MESSAGE_TYPE_WMCOPY, onwmcopy);

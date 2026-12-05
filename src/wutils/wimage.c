@@ -61,13 +61,12 @@ static void showimage(void)
 static void choose(void)
 {
 
-    unsigned int target = fs_spawn("initrd:bin/wfile");
+    unsigned int target = config_spawn("initrd:bin/wfile");
 
     if (target)
     {
 
-        channel_sendoption(target, "mode", "select");
-        channel_sendoption(target, "wm-service", config_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: select wm-service: \"%s\" }", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 

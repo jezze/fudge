@@ -25,11 +25,8 @@ static void onpath(struct message *message)
             char *path = message->data;
             unsigned int length = cstring_length(path);
             char *slash = (length && path[length - 1] != '/' && path[length - 1] != ':') ? "/" : "";
-            char pwd[MESSAGE_SIZE];
 
-            /* formatted in full, so a directory too long for an option fails rather than being cut short */
-            cstring_write_fmt(pwd, MESSAGE_SIZE, 0, "%s%s\\0", path, slash);
-            channel_sendoption(message->source, "pwd", pwd);
+            channel_send_fmt(message->source, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s%s\" }", path, slash);
 
         }
 

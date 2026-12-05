@@ -7,7 +7,6 @@ O:=\
     $(DIR_LIB)/abi/crt0.o \
     $(DIR_LIB)/abi/fs.o \
     $(DIR_LIB)/abi/job.o \
-    $(DIR_LIB)/abi/option.o \
     $(DIR_LIB)/abi/page.o \
     $(DIR_LIB)/abi/system.o \
 

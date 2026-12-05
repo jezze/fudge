@@ -1182,7 +1182,7 @@ static unsigned int save(char *argument)
 
         char absolute[PATHSIZE];
 
-        fs_absolute(absolute, PATHSIZE, option_getstring("pwd"), argument);
+        fs_absolute(absolute, PATHSIZE, config_getstring("pwd"), argument);
 
         if (path[0] && !cstring_match(absolute, path))
             return writefile(absolute);

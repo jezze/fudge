@@ -2210,15 +2210,15 @@ static unsigned int senddocument(unsigned int target, unsigned int wrap)
 static void publish(unsigned int source)
 {
 
-    unsigned int instance = option_getdecimal("instance");
-    unsigned int target = (instance) ? instance : channel_lookup(option_getstring("config-service"));
+    unsigned int instance = config_getdecimal("instance");
+    unsigned int target = (instance) ? instance : channel_lookup(config_getstring("config-service"));
     unsigned int failed = 0;
     unsigned int i;
 
     if (!target)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Config service not found: %s\"\n", option_getstring("config-service"));
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Config service not found: %s\"\n", config_getstring("config-service"));
 
         return;
 
@@ -2262,13 +2262,12 @@ static void publish(unsigned int source)
 static void spawnselect(void)
 {
 
-    unsigned int target = fs_spawn("initrd:bin/wfile");
+    unsigned int target = config_spawn("initrd:bin/wfile");
 
     if (target)
     {
 
-        channel_sendoption(target, "mode", "select");
-        channel_sendoption(target, "wm-service", option_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: select wm-service: \"%s\" }", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
@@ -2407,7 +2406,7 @@ static void save(unsigned int source)
 static void onmain(struct message *message)
 {
 
-    wm = channel_lookup(option_getstring("wm-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -2585,9 +2584,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("config-service", "config");
-    option_add("instance", "");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

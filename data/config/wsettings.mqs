@@ -1,0 +1,7 @@
+{
+  defaults: {
+    wm-service: "wm"
+    config-service: "config"
+    instance: ""
+  }
+}

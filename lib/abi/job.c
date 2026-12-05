@@ -1,20 +1,9 @@
 #include <fudge.h>
 #include "call.h"
 #include "channel.h"
+#include "config.h"
 #include "fs.h"
 #include "job.h"
-
-struct file
-{
-
-    char data[JOB_FILESIZE];
-    struct mq_node nodes[JOB_FILENODES];
-    struct mq_document document;
-
-};
-
-static struct file schema;
-static struct file saved;
 
 static unsigned int find(struct job *job, unsigned int target)
 {
@@ -82,87 +71,50 @@ static struct message_route *findroute(struct message_pipe *pipe, unsigned int e
 
 }
 
-static unsigned int load(struct file *file, char *program, char *suffix)
+static unsigned int hasflag(struct job_command *command, char *key)
 {
 
-    char path[JOB_FILEPATHSIZE];
-    unsigned int target;
-    unsigned int id;
+    unsigned int i;
 
-    /* a program given as a path has its config by its name */
-    cstring_write_fmt(path, JOB_FILEPATHSIZE, 0, "initrd:data/config/%s%s\\0", program + fs_dirlength(program), suffix);
+    for (i = 0; i < command->noptions; i++)
+    {
 
-    target = fs_auth(path);
-    id = (target) ? fs_walk(target, 0, path) : 0;
-    file->document.data = file->data;
-    file->document.count = (id) ? fs_read_full(target, id, file->data, JOB_FILESIZE, 0) : 0;
-    file->document.nodes = file->nodes;
-    file->document.maxnodes = JOB_FILENODES;
+        if (cstring_match(command->keys[i], key))
+            return 1;
 
-    if (file->document.count && file->document.count < JOB_FILESIZE && mq_parse(&file->document) && mq_istyped(&file->document, 0, MQ_NODE_OBJECT))
-        return 1;
-
-    file->document.nnodes = 0;
+    }
 
     return 0;
 
 }
 
-static unsigned int writeflag(char *data, unsigned int count, struct job_command *command, unsigned int i)
+static unsigned int writeflag(char *data, unsigned int count, char *key, char *value)
 {
-
-    char *value = command->values[i];
 
     if (buffer_findbyte(value, cstring_length(value), '"') < cstring_length(value))
         return 0;
 
-    return cstring_write_fmt(data, MESSAGE_SIZE, count, "    %s: \"%s\"\n", command->keys[i], value);
+    return cstring_write_fmt(data, MESSAGE_SIZE, count, "    %s: \"%s\"\n", key, value);
 
 }
 
-static void sendtext(unsigned int target, struct mq_text text)
+static void sendflags(struct job_command *command, char *pwd)
 {
 
-    channel_send(target, MESSAGE_TYPE_CONFIG, text.length, text.start);
+    char data[MESSAGE_SIZE];
+    unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n");
+    unsigned int i;
 
-}
+    for (i = 0; i < command->noptions; i++)
+        count += writeflag(data, count, command->keys[i], command->values[i]);
 
-static unsigned int sendconfig(struct job_command *command)
-{
+    /* the directory comes along unless a flag names it */
+    if (!hasflag(command, "pwd"))
+        count += writeflag(data, count, "pwd", pwd);
 
-    unsigned int defaults;
+    count += cstring_write_fmt(data, MESSAGE_SIZE, count, "}\n");
 
-    if (!load(&schema, command->program, ".mqs"))
-        return 0;
-
-    defaults = mq_find(&schema.document, "defaults");
-
-    if (!mq_istyped(&schema.document, defaults, MQ_NODE_OBJECT))
-        return 0;
-
-    /* the program merges each into what it has, so a saved config goes over the defaults and the flags over both */
-    sendtext(command->target, mq_getraw(&schema.document, defaults));
-
-    if (load(&saved, command->program, ".mq"))
-        sendtext(command->target, mq_getraw(&saved.document, 0));
-
-    if (command->noptions)
-    {
-
-        char data[MESSAGE_SIZE];
-        unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n");
-        unsigned int i;
-
-        for (i = 0; i < command->noptions; i++)
-            count += writeflag(data, count, command, i);
-
-        count += cstring_write_fmt(data, MESSAGE_SIZE, count, "}\n");
-
-        channel_send(command->target, MESSAGE_TYPE_CONFIG, count, data);
-
-    }
-
-    return 1;
+    channel_send(command->target, MESSAGE_TYPE_CONFIG, count, data);
 
 }
 
@@ -297,15 +249,8 @@ void job_run(struct job *job, char *pwd)
         unsigned int j;
 
         setpipe(job, i - 1, &pipe);
-        channel_sendoption(command->target, "pwd", pwd);
-
-        if (!sendconfig(command))
-        {
-
-            for (j = 0; j < command->noptions; j++)
-                channel_sendoption(command->target, command->keys[j], command->values[j]);
-
-        }
+        config_load(command->target, command->program);
+        sendflags(command, pwd);
 
         channel_send(command->target, MESSAGE_TYPE_PIPE, sizeof (struct message_pipe), &pipe);
         channel_send(command->target, MESSAGE_TYPE_MAIN, 0, 0);

@@ -7,10 +7,7 @@
 static void setoption(unsigned int target, char *key, unsigned int value)
 {
 
-    char text[16];
-
-    cstring_write_fmt(text, 16, 0, "%u\\0", &value);
-    channel_sendoption(target, key, text);
+    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s: %u }", key, &value);
 
 }
 

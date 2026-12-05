@@ -16,10 +16,7 @@ static char *names[STAGES] = {
 static void setoption(unsigned int target, char *key, unsigned int value)
 {
 
-    char text[16];
-
-    cstring_write_fmt(text, 16, 0, "%u\\0", &value);
-    channel_sendoption(target, key, text);
+    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s: %u }", key, &value);
 
 }
 
@@ -82,8 +79,8 @@ static void onmain(struct message *message)
     setoption(targets[0], "target", targets[1]);
     setoption(targets[0], "bytes", bytes);
     setoption(targets[1], "target", targets[2]);
-    channel_sendoption(targets[1], "mode", "double");
-    channel_sendoption(targets[2], "mode", "double");
+    channel_send_fmt(targets[1], MESSAGE_TYPE_CONFIG, "{ mode: double }");
+    channel_send_fmt(targets[2], MESSAGE_TYPE_CONFIG, "{ mode: double }");
     setoption(targets[2], "bytes", bytes);
     setoption(targets[2], "delay", delay);
     start(targets[0], 0, targets[1]);

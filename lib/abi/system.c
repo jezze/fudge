@@ -2,24 +2,20 @@
 #include "call.h"
 #include "channel.h"
 #include "fs.h"
-#include "option.h"
+#include "config.h"
 #include "system.h"
 
 static unsigned int start(char *command, unsigned int length, unsigned int input)
 {
 
-    unsigned int sh = fs_spawn("initrd:bin/sh");
+    unsigned int sh = config_spawn("initrd:bin/sh");
 
     if (sh)
     {
 
         unsigned int offset;
 
-        char value[16];
-
-        cstring_write_fmt(value, 16, 0, "%u\\0", &input);
-        channel_sendoption(sh, "pwd", option_getstring("pwd"));
-        channel_sendoption(sh, "input", value);
+        channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" input: %u }", config_getstring("pwd"), &input);
         channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
 
         for (offset = 0; offset < length; offset += MESSAGE_SIZE)
@@ -142,7 +138,6 @@ static unsigned int readentry(char *path, char *device, char *key, char *out, un
 
 }
 
-/* the option's value, else the networks entry whose device is this one; a dynamic entry takes its lease when there is one */
 unsigned int system_leasepath(char *out, unsigned int size, char *device)
 {
 
@@ -157,6 +152,7 @@ unsigned int system_leasepath(char *out, unsigned int size, char *device)
 char *system_address(char *device, char *value, char *key, char *out, unsigned int size)
 {
 
+    /* the value when one is given, else the networks entry whose device is this one; a dynamic entry takes its lease when there is one */
     if (!cstring_length(value))
     {
 

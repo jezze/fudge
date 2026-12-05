@@ -614,9 +614,6 @@ static void applyconfig(void)
 static void onconfig(struct message *message)
 {
 
-    if (option_config(message))
-        return;
-
     configlines(message->data, message->length);
     adddefaults();
     applyconfig();

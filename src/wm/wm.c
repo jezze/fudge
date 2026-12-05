@@ -1457,15 +1457,12 @@ static void opensettings(struct widget *window)
     if (target && fs_walk(target, 0, path))
     {
 
-        unsigned int settings = fs_spawn(config_getstring("settings"));
+        unsigned int settings = config_spawn(config_getstring("settings"));
 
         if (settings)
         {
 
-            char instance[16];
-
-            cstring_write_fmt(instance, 16, 0, "%u\\0", &window->source);
-            channel_sendoption(settings, "instance", instance);
+            channel_send_fmt(settings, MESSAGE_TYPE_CONFIG, "{ instance: %u }", &window->source);
             channel_sendpath(settings, path);
             channel_send(settings, MESSAGE_TYPE_MAIN, 0, 0);
             channel_send(settings, MESSAGE_TYPE_TERM, 0, 0);
@@ -5054,9 +5051,6 @@ static void onconfig(struct message *message)
 
     struct message_videoconf videoconf = state.video[0].videoconf;
     unsigned int channel = state.video[0].channel;
-
-    if (option_config(message))
-        return;
 
     configlines(message->data, message->length);
     adddefaults();

@@ -961,14 +961,12 @@ static void onmain(struct message *message)
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
-        shell = fs_spawn("initrd:bin/shell");
+        shell = config_spawn("initrd:bin/shell");
 
         if (shell)
         {
 
-            channel_sendoption(shell, "pwd", option_getstring("pwd"));
-            channel_sendoption(shell, "console-service", "");
-            channel_sendoption(shell, "keyboard-service", "");
+            channel_send_fmt(shell, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" console-service: \"\" keyboard-service: \"\" }", config_getstring("pwd"));
             channel_send(shell, MESSAGE_TYPE_MAIN, 0, 0);
 
         }

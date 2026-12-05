@@ -1,0 +1,9 @@
+{
+  defaults: {
+    config: "initrd:data/config/wm-filetypes.mq"
+    wm-service: "wm"
+    clipboard: "mem:clipboard"
+    mode: "browse"
+    command: ""
+  }
+}

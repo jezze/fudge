@@ -801,20 +801,18 @@ static void onterm(struct message *message)
     }
 
     running = 1;
-    inputopen = option_getdecimal("input");
+    inputopen = config_getdecimal("input");
 
-    run(option_getstring("pwd"));
+    run(config_getstring("pwd"));
 
-    if (option_getdecimal("export"))
-        channel_sendoption(output, "pwd", option_getstring("pwd"));
+    if (config_getdecimal("export"))
+        channel_send_fmt(output, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" }", config_getstring("pwd"));
 
 }
 
 void init(void)
 {
 
-    option_add("export", "0");
-    option_add("input", "0");
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_ERROR, onerror);

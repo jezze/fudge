@@ -48,7 +48,7 @@ static void ondata(struct message *message)
 
     position += message->length;
 
-    wait(option_getdecimal("delay"));
+    wait(config_getdecimal("delay"));
 
 }
 
@@ -63,7 +63,7 @@ static void onmain(struct message *message)
 static void onterm(struct message *message)
 {
 
-    unsigned int total = option_getdecimal("bytes");
+    unsigned int total = config_getdecimal("bytes");
 
     if (wrong)
         channel_send_fmt(owner, MESSAGE_TYPE_DATA, "verify fail: %u bytes differ, first at %u\n", &wrong, &first);
@@ -77,8 +77,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("bytes", "0");
-    option_add("delay", "0");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

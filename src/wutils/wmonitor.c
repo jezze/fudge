@@ -903,9 +903,6 @@ static void onconfig(struct message *message)
     unsigned int oldinterval = interval;
     unsigned int oldframerate = framerate;
 
-    if (option_config(message))
-        return;
-
     configlines(message->data, message->length);
 
     if (timer && interval != oldinterval)

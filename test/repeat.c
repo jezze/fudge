@@ -34,7 +34,7 @@ static char output[OUTPUTSIZE];
 static void onmain(struct message *message)
 {
 
-    unsigned int index = option_getdecimal("command") % COMMANDS;
+    unsigned int index = config_getdecimal("command") % COMMANDS;
     unsigned int expected = system_feed(0, 0, first, OUTPUTSIZE, commands[index]);
     unsigned int round;
 
@@ -71,7 +71,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("command", "0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

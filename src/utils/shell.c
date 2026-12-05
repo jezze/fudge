@@ -272,7 +272,7 @@ static void run(void)
 
     }
 
-    sh = fs_spawn("initrd:bin/sh");
+    sh = config_spawn("initrd:bin/sh");
 
     if (!sh)
     {
@@ -284,8 +284,7 @@ static void run(void)
 
     }
 
-    channel_sendoption(sh, "pwd", option_getstring("pwd"));
-    channel_sendoption(sh, "export", "1");
+    channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" export: 1 }", config_getstring("pwd"));
     channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
     channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
@@ -654,8 +653,8 @@ static void onerror(struct message *message)
 static void onmain(struct message *message)
 {
 
-    char *consoleservice = option_getstring("console-service");
-    char *keyboardservice = option_getstring("keyboard-service");
+    char *consoleservice = config_getstring("console-service");
+    char *keyboardservice = config_getstring("keyboard-service");
     unsigned int keyboard = (cstring_length(keyboardservice)) ? channel_lookup(keyboardservice) : 0;
 
     console = (cstring_length(consoleservice)) ? channel_lookup(consoleservice) : message->source;
@@ -683,8 +682,6 @@ void init(void)
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     ring_init(&input1, INPUTSIZE, inputdata1);
     ring_init(&input2, INPUTSIZE, inputdata2);
-    option_add("console-service", "console/0");
-    option_add("keyboard-service", "keyboard/0");
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);

@@ -11,8 +11,8 @@ struct block
 static void onmain(struct message *message)
 {
 
-    unsigned int target = option_getdecimal("target");
-    unsigned int total = option_getdecimal("bytes");
+    unsigned int target = config_getdecimal("target");
+    unsigned int total = config_getdecimal("bytes");
     unsigned int sent = 0;
     unsigned int announced = 0;
 
@@ -39,7 +39,7 @@ static void onmain(struct message *message)
             block->bytes[i] = sent + i;
 
         /* so a test can see the page arrive at the end of a pipe without having been copied */
-        if (!sent && option_getdecimal("report"))
+        if (!sent && config_getdecimal("report"))
         {
 
             unsigned int address = (unsigned long)block;
@@ -68,9 +68,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("target", "0");
-    option_add("bytes", "0");
-    option_add("report", "0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

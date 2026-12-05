@@ -4,7 +4,7 @@
 static void onmain(struct message *message)
 {
 
-    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s\n", option_getstring("pwd"));
+    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s\n", config_getstring("pwd"));
 
 }
 

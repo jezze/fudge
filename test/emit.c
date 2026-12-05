@@ -7,7 +7,7 @@
 static void onmain(struct message *message)
 {
 
-    unsigned int total = option_getdecimal("bytes");
+    unsigned int total = config_getdecimal("bytes");
     unsigned int sent = 0;
 
     while (sent < total)
@@ -32,7 +32,6 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    option_add("bytes", "0");
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

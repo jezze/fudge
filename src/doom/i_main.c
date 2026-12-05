@@ -300,7 +300,7 @@ static void quit(void)
 static void addargument(char *name, char *option)
 {
 
-    char *value = option_getstring(option);
+    char *value = config_getstring(option);
     char *token;
 
     if (!cstring_length(value) || myargc + 1 >= ARGUMENTS || valuesoffset + cstring_length(value) + 1 > ARGUMENTSIZE)

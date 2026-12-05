@@ -547,9 +547,6 @@ static void configlines(char *data, unsigned int count)
 static void onconfig(struct message *message)
 {
 
-    if (option_config(message))
-        return;
-
     configlines(message->data, message->length);
 
 }

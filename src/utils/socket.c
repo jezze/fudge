@@ -46,14 +46,14 @@ static void ontlsdata(unsigned int count, void *data)
 {
 
     unsigned char *buffer = data;
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
     unsigned int offset;
 
     for (offset = 0; offset < count; offset += MESSAGE_SIZE)
         channel_send(requester, MESSAGE_TYPE_DATA, (count - offset < MESSAGE_SIZE) ? count - offset : MESSAGE_SIZE, buffer + offset);
 
     if (timer)
-        settimeout(timer, option_getdecimal("timeout"));
+        settimeout(timer, config_getdecimal("timeout"));
 
 }
 
@@ -68,15 +68,15 @@ static void requesttls(unsigned int ethernet, struct message *message)
     connection.local = &local;
     connection.remote = &remote;
     connection.gateway = &gateway;
-    connection.servername = option_getstring("server-name");
-    connection.unixtime = system_unixtime(option_getstring("clock-service"));
+    connection.servername = config_getstring("server-name");
+    connection.unixtime = system_unixtime(config_getstring("clock-service"));
     connection.ondata = ontlsdata;
 
     /* weak: the only sources are the clock and the timer, read between network round trips */
     for (i = 0; i < TLS_SEEDSIZE; i += 4)
     {
 
-        unsigned int value = mtwist_rand(&state) ^ getticks(option_getstring("timer-service"));
+        unsigned int value = mtwist_rand(&state) ^ getticks(config_getstring("timer-service"));
 
         connection.seed[i] = value;
         connection.seed[i + 1] = value >> 8;
@@ -102,23 +102,23 @@ static void ontimerexpire(struct message *message)
 static void onqueryrequest(struct message *message)
 {
 
-    unsigned int ethernet = channel_lookup(option_getstring("ethernet-service"));
-    unsigned int timer = channel_lookup(option_getstring("timer-service"));
-    unsigned int timeout = option_getdecimal("timeout");
+    unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    unsigned int timeout = config_getdecimal("timeout");
 
     if (ethernet)
     {
 
-        char *optmode = option_getstring("mode");
+        char *optmode = config_getstring("mode");
         unsigned char buffer[MESSAGE_SIZE];
         unsigned int count;
 
         requester = message->source;
 
-        if (cstring_match(optmode, "tls") && !tls_loadanchors(message->source, option_getstring("certificates")))
+        if (cstring_match(optmode, "tls") && !tls_loadanchors(message->source, config_getstring("certificates")))
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No certificates in %s\n", option_getstring("certificates"));
+            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No certificates in %s\n", config_getstring("certificates"));
             channel_close();
 
             return;
@@ -179,7 +179,7 @@ static void onqueryrequest(struct message *message)
 static void onmain(struct message *message)
 {
 
-    unsigned int ethernet = channel_lookup(option_getstring("ethernet-service"));
+    unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
 
     if (ethernet)
     {
@@ -187,12 +187,12 @@ static void onmain(struct message *message)
         char address[32];
 
         /* the ticks keep two connections opened in the same second from getting the same port and sequence numbers */
-        mtwist_seed1(&state, system_unixtime(option_getstring("clock-service")) ^ getticks(option_getstring("timer-service")));
-        socket_bind_ipv4s(&local, system_address(option_getstring("ethernet-service"), option_getstring("local-address"), "address", address, 32));
+        mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")) ^ getticks(config_getstring("timer-service")));
+        socket_bind_ipv4s(&local, system_address(config_getstring("ethernet-service"), config_getstring("local-address"), "address", address, 32));
         socket_bind_tcpv(&local, mtwist_rand(&state), mtwist_rand(&state), mtwist_rand(&state));
-        socket_bind_ipv4s(&remote, option_getstring("remote-address"));
-        socket_bind_tcpv(&remote, option_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
-        socket_bind_ipv4s(&gateway, system_address(option_getstring("ethernet-service"), option_getstring("gateway-address"), "gateway", address, 32));
+        socket_bind_ipv4s(&remote, config_getstring("remote-address"));
+        socket_bind_tcpv(&remote, config_getdecimal("remote-port"), mtwist_rand(&state), mtwist_rand(&state));
+        socket_bind_ipv4s(&gateway, system_address(config_getstring("ethernet-service"), config_getstring("gateway-address"), "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
         channel_send(message->source, MESSAGE_TYPE_READY, 0, 0);
@@ -216,17 +216,6 @@ void init(void)
     socket_init(&local);
     socket_init(&remote);
     socket_init(&gateway);
-    option_add("clock-service", "clock/0");
-    option_add("ethernet-service", "ethernet/0");
-    option_add("local-address", "");
-    option_add("remote-address", "");
-    option_add("remote-port", "80");
-    option_add("gateway-address", "");
-    option_add("mode", "");
-    option_add("server-name", "");
-    option_add("certificates", "initrd:data/ssl/certs.pem");
-    option_add("timer-service", "timer/0");
-    option_add("timeout", "10000");
     channel_bind(MESSAGE_TYPE_QUERYREQUEST, onqueryrequest);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);

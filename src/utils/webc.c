@@ -73,17 +73,14 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
 
     }
 
-    target = fs_spawn("initrd:bin/socket");
+    target = config_spawn("initrd:bin/socket");
 
     if (target)
     {
 
         struct message *message;
 
-        channel_sendoption(target, "mode", mode);
-        channel_sendoption(target, "remote-address", address);
-        channel_sendoption(target, "remote-port", port);
-        channel_sendoption(target, "server-name", url->host);
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: %s remote-address: \"%s\" remote-port: \"%s\" server-name: \"%s\" }", mode, address, port, url->host);
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
 
         if ((message = channel_poll(target, MESSAGE_TYPE_READY)))

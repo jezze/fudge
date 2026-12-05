@@ -57,7 +57,7 @@ static void onterm(struct message *message)
 {
 
     if (!paths)
-        list(message->source, option_getstring("pwd"));
+        list(message->source, config_getstring("pwd"));
 
 }
 

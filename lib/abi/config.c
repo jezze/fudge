@@ -1,4 +1,6 @@
 #include <fudge.h>
+#include "channel.h"
+#include "fs.h"
 #include "config.h"
 
 static char datas[CONFIG_DOCUMENTS][CONFIG_DATASIZE];
@@ -9,6 +11,9 @@ static char text[CONFIG_DATASIZE];
 static unsigned int textcount;
 static struct mq_node textnodes[CONFIG_NODES];
 static struct mq_node updatenodes[CONFIG_NODES];
+static char schemadata[CONFIG_DATASIZE];
+static struct mq_node schemanodes[CONFIG_NODES];
+static char saveddata[CONFIG_DATASIZE];
 
 static unsigned int parse(struct mq_document *document, char *data, unsigned int count, struct mq_node *nodes)
 {
@@ -24,6 +29,23 @@ static unsigned int parse(struct mq_document *document, char *data, unsigned int
     document->nnodes = 0;
 
     return 0;
+
+}
+
+static unsigned int readfile(char *program, char *suffix, char *buffer)
+{
+
+    char path[CONFIG_PATHSIZE];
+    unsigned int target;
+    unsigned int id;
+
+    /* a program given as a path has its config by its name */
+    cstring_write_fmt(path, CONFIG_PATHSIZE, 0, "initrd:data/config/%s%s\\0", program + fs_dirlength(program), suffix);
+
+    target = fs_auth(path);
+    id = (target) ? fs_walk(target, 0, path) : 0;
+
+    return (id) ? fs_read_full(target, id, buffer, CONFIG_DATASIZE, 0) : 0;
 
 }
 
@@ -106,6 +128,48 @@ unsigned int config_getdecimal(char *path)
     char *value = config_getstring(path);
 
     return cstring_read_value(value, cstring_length(value), 10);
+
+}
+
+unsigned int config_load(unsigned int target, char *program)
+{
+
+    struct mq_document schema;
+    unsigned int count = readfile(program, ".mqs", schemadata);
+    unsigned int defaults;
+    struct mq_text text;
+
+    if (count >= CONFIG_DATASIZE || !parse(&schema, schemadata, count, schemanodes))
+        return 0;
+
+    defaults = mq_find(&schema, "defaults");
+
+    if (!mq_istyped(&schema, defaults, MQ_NODE_OBJECT))
+        return 0;
+
+    text = mq_getraw(&schema, defaults);
+
+    channel_send(target, MESSAGE_TYPE_CONFIG, text.length, text.start);
+
+    /* the program takes nothing but an object, so a saved config goes as it is, over the defaults */
+    count = readfile(program, ".mq", saveddata);
+
+    if (count && count < CONFIG_DATASIZE)
+        channel_send(target, MESSAGE_TYPE_CONFIG, count, saveddata);
+
+    return 1;
+
+}
+
+unsigned int config_spawn(char *path)
+{
+
+    unsigned int target = fs_spawn(path);
+
+    if (target)
+        config_load(target, path);
+
+    return target;
 
 }
 

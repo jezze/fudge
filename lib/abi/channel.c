@@ -332,26 +332,6 @@ unsigned int channel_forward(unsigned int target, unsigned int event, struct mes
 
 }
 
-unsigned int channel_sendoption(unsigned int target, char *key, char *value)
-{
-
-    unsigned int keylength = cstring_length(key);
-    unsigned int valuelength = cstring_length(value);
-
-    if (!keylength || buffer_findbyte(key, keylength, ' ') < keylength || buffer_findbyte(key, keylength, '"') < keylength || buffer_findbyte(value, valuelength, '"') < valuelength)
-    {
-
-        if (owner)
-            channel_send_fmt(owner, MESSAGE_TYPE_ERROR, "Malformed option: %s\n", key);
-
-        return 0;
-
-    }
-
-    return channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "option %s \"%s\"\n", key, value);
-
-}
-
 unsigned int channel_sendid(unsigned int target, unsigned int event, char *id)
 {
 

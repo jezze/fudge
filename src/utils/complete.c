@@ -153,14 +153,14 @@ static void onterm(struct message *message)
         char path[INPUTSIZE];
 
         cstring_write_fmt(path, INPUTSIZE, 0, "%w\\0", input + start, &dircount);
-        fs_absolute(directory, INPUTSIZE * 2, option_getstring("pwd"), path);
+        fs_absolute(directory, INPUTSIZE * 2, config_getstring("pwd"), path);
 
     }
 
     else
     {
 
-        cstring_write_fmt(directory, INPUTSIZE * 2, 0, "%s\\0", (command) ? BINPATH : option_getstring("pwd"));
+        cstring_write_fmt(directory, INPUTSIZE * 2, 0, "%s\\0", (command) ? BINPATH : config_getstring("pwd"));
 
     }
 

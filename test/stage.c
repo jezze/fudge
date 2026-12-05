@@ -64,9 +64,9 @@ static void expand(unsigned int target, struct message *message)
 static void ondata(struct message *message)
 {
 
-    unsigned int target = option_getdecimal("target");
+    unsigned int target = config_getdecimal("target");
 
-    if (cstring_match(option_getstring("mode"), "double"))
+    if (cstring_match(config_getstring("mode"), "double"))
         expand(target, message);
     else
         invert(target, message);
@@ -76,8 +76,6 @@ static void ondata(struct message *message)
 void init(void)
 {
 
-    option_add("target", "0");
-    option_add("mode", "invert");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
 
 }
