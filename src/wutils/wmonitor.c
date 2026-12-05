@@ -9,7 +9,6 @@
 #define CPUS                            256
 #define DISKS                           8
 #define TASKS                           32
-#define STATESIZE                       16
 #define DISKGRAPHS                      3
 #define DISKGRAPH_USAGE                 0
 #define DISKGRAPH_READ                  1
@@ -77,13 +76,6 @@ struct tasksize
 {
 
     char text[SIZESIZE];
-
-};
-
-struct taskstate
-{
-
-    char name[STATESIZE];
 
 };
 
@@ -626,25 +618,7 @@ static struct tasksize writesize(unsigned int kib)
 
 }
 
-static struct taskstate readstate(char *line, unsigned int length, char *key)
-{
-
-    struct taskstate state;
-    unsigned int keylength = cstring_length(key);
-    unsigned int count = length - keylength;
-
-    if (count > STATESIZE - 1)
-        count = STATESIZE - 1;
-
-    buffer_copy(state.name, line + keylength, count);
-
-    state.name[count] = '\0';
-
-    return state;
-
-}
-
-static void refreshtask(unsigned int key, unsigned int id, struct taskstate *state, unsigned int busy, unsigned int counter, unsigned int memory, unsigned int mapped)
+static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, unsigned int counter, unsigned int memory, unsigned int mapped)
 {
 
     struct tasksample *sample = &tasksamples[id];
@@ -662,7 +636,7 @@ static void refreshtask(unsigned int key, unsigned int id, struct taskstate *sta
 
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" state \"%s\" usage \"%u\" memory \"%s\" mapped \"%s\"\n", &key, &id, state->name, &usage, own.text, shared.text);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" memory \"%s (%s mapped)\"\n", &key, &id, &usage, own.text, shared.text);
 
 }
 
@@ -694,10 +668,6 @@ static void refreshtasks(void)
     unsigned int id = 0;
     unsigned int busy = 0;
     unsigned int memory = 0;
-    struct taskstate state;
-
-    state.name[0] = '\0';
-
     while (offset < count)
     {
 
@@ -710,9 +680,6 @@ static void refreshtasks(void)
         if (iskey(line, linelength, "      id: "))
             id = readkey(line, linelength, "      id: ");
 
-        if (iskey(line, linelength, "      state: "))
-            state = readstate(line, linelength, "      state: ");
-
         if (iskey(line, linelength, "      busy: "))
             busy = readkey(line, linelength, "      busy: ");
 
@@ -723,7 +690,7 @@ static void refreshtasks(void)
         if (iskey(line, linelength, "      mapped: ") && id < TASKS)
         {
 
-            refreshtask(ntasks, id, &state, busy, counter, memory, readkey(line, linelength, "      mapped: "));
+            refreshtask(ntasks, id, busy, counter, memory, readkey(line, linelength, "      mapped: "));
 
             ntasks++;
 
