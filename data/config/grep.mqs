@@ -1,0 +1,6 @@
+{
+  defaults: {
+    prefix: ""
+    substr: ""
+  }
+}

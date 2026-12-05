@@ -67,7 +67,7 @@ static void choose(void)
     {
 
         channel_sendoption(target, "mode", "select");
-        channel_sendoption(target, "wm-service", option_getstring("wm-service"));
+        channel_sendoption(target, "wm-service", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 
@@ -75,46 +75,21 @@ static void choose(void)
 
 }
 
-static void configlines(char *data, unsigned int count)
+static unsigned int readmode(void)
 {
 
-    unsigned int length;
-    char *line;
+    char *value = config_getstring("mode");
+    unsigned int i;
 
-    for (line = data; line < data + count; line += length + 1)
+    for (i = 0; i < NUM_MODES; i++)
     {
 
-        length = buffer_findbyte(line, data + count - line, '\n');
-
-        if (line_iskind(line, length, "wimage"))
-        {
-
-            struct line_value value = line_getvalue(line, length, "mode");
-            unsigned int i;
-
-            for (i = 0; i < NUM_MODES; i++)
-            {
-
-                if (value.length == cstring_length(modes[i]) && buffer_match(value.start, modes[i], value.length))
-                    mode = i;
-
-            }
-
-        }
+        if (cstring_match(value, modes[i]))
+            return i;
 
     }
 
-}
-
-static void loadconfig(void)
-{
-
-    struct message *message;
-
-    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wimage");
-
-    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
+    return 0;
 
 }
 
@@ -123,10 +98,7 @@ static void onconfig(struct message *message)
 
     unsigned int old = mode;
 
-    if (option_config(message))
-        return;
-
-    configlines(message->data, message->length);
+    mode = readmode();
 
     if (wm && mode != old)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame flow \"%s\"\n", flows[mode]);
@@ -136,12 +108,9 @@ static void onconfig(struct message *message)
 static void onmain(struct message *message)
 {
 
-    config = channel_lookup(option_getstring("config-service"));
-
-    if (config)
-        loadconfig();
-
-    wm = channel_lookup(option_getstring("wm-service"));
+    mode = readmode();
+    config = channel_lookup(config_getstring("config-service"));
+    wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
@@ -202,8 +171,6 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    option_add("wm-service", "wm");
-    option_add("config-service", "config");
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

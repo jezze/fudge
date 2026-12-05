@@ -1,0 +1,7 @@
+{
+  defaults: {
+    log-service: log
+    level: 4
+    output-service: ""
+  }
+}

@@ -1,4 +1,9 @@
 {
+  defaults: {
+    wm-service: wm
+    config-service: config
+    mode: normal
+  }
   sections: [
     {
       label: "Image Viewer"

@@ -2,6 +2,7 @@
 #include "call.h"
 #include "page.h"
 #include "channel.h"
+#include "config.h"
 
 #define CHANNEL_EVENTS                  256
 #define CHANNEL_STATE_OPENED            0
@@ -218,6 +219,10 @@ static void dispatch(struct message *message)
 {
 
     apply(message);
+
+    /* a config is stored before any listener runs, so for a program listening to it this is the notice that it changed */
+    if (message->type == MESSAGE_TYPE_CONFIG)
+        config_store(message->data, message->length);
 
     if (message->type < CHANNEL_EVENTS && listeners[message->type])
         listeners[message->type](message);

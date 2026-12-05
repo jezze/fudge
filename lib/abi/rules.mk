@@ -3,6 +3,7 @@ L:=\
 
 O:=\
     $(DIR_LIB)/abi/channel.o \
+    $(DIR_LIB)/abi/config.o \
     $(DIR_LIB)/abi/crt0.o \
     $(DIR_LIB)/abi/fs.o \
     $(DIR_LIB)/abi/job.o \

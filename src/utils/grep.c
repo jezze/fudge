@@ -7,8 +7,8 @@ static unsigned int linecount;
 static void checkline(unsigned int source)
 {
 
-    char *prefix = option_getstring("prefix");
-    char *substr = option_getstring("substr");
+    char *prefix = config_getstring("prefix");
+    char *substr = config_getstring("substr");
     unsigned int prefixcount = cstring_length(prefix);
     unsigned int substrcount = cstring_length(substr);
     unsigned int match = prefixcount && prefixcount <= linecount && buffer_match(line, prefix, prefixcount);
@@ -81,8 +81,6 @@ static void onterm(struct message *message)
 void init(void)
 {
 
-    option_add("prefix", "");
-    option_add("substr", "");
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

@@ -11,6 +11,7 @@
 #include <fudge/time.h>
 #include <fudge/keys.h>
 #include <fudge/line.h>
+#include <fudge/mq.h>
 #include <fudge/mtwist.h>
 #include <fudge/url.h>
 #include <fudge/utf8.h>
