@@ -14,7 +14,6 @@
 #define ATTR_VALIGN                     16
 #define ATTR_WEIGHT                     17
 #define ATTR_WRAP                       18
-#define ATTR_CHECKED                    19
 #define ATTR_ONCLICK                    20
 #define ATTR_ONENTER                    21
 #define ATTR_ONSELECT                   22

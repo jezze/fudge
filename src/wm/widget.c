@@ -14,11 +14,6 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
     switch (attribute)
     {
 
-    case ATTR_CHECKED:
-        widget->attributes.checked = attr_update(ATTR_CHECKED, value, widget->attributes.checked);
-
-        break;
-
     case ATTR_COLOR:
         widget->attributes.color = attr_update(ATTR_COLOR, value, widget->attributes.color);
 
@@ -169,7 +164,6 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
 void widget_unsetattributes(struct widget *widget)
 {
 
-    widget_setattribute(widget, ATTR_CHECKED, 0);
     widget_setattribute(widget, ATTR_COLOR, 0);
     widget_setattribute(widget, ATTR_DATA, 0);
     widget_setattribute(widget, ATTR_DISPLAY, 0);
@@ -270,7 +264,6 @@ unsigned int widget_isinteractive(struct widget *widget)
     case WIDGET_TYPE_CYCLE:
     case WIDGET_TYPE_BOX:
     case WIDGET_TYPE_SELECT:
-    case WIDGET_TYPE_TAB:
     case WIDGET_TYPE_ITEM:
     case WIDGET_TYPE_WINDOW:
         return 1;
@@ -339,7 +332,6 @@ static void copyattribute(struct widget *widget, unsigned int attribute, unsigne
 void widget_copyattributes(struct widget *widget, struct widget *from)
 {
 
-    widget->attributes.checked = from->attributes.checked;
     widget->attributes.color = from->attributes.color;
     widget->attributes.display = from->attributes.display;
     widget->attributes.extent = from->attributes.extent;
@@ -430,7 +422,6 @@ void widget_scrollto(struct widget *widget, struct util_region *region)
 void widget_init_attributes(struct widget_attributes *attributes, unsigned type)
 {
 
-    attributes->checked = 0;
     attributes->color = 0;
     attributes->data = 0;
     attributes->display = ATTR_DISPLAY_BLOCK;
@@ -481,7 +472,6 @@ void widget_init_attributes(struct widget_attributes *attributes, unsigned type)
         break;
 
     case WIDGET_TYPE_ITEM:
-    case WIDGET_TYPE_TAB:
         attributes->flow = ATTR_FLOW_HORIZONTALSTRETCH;
 
         break;

@@ -1017,13 +1017,6 @@ static void renderbutton(struct blit_display *display, struct widget *widget, in
 
 }
 
-static void renderfill(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
-{
-
-    blit_line(display, widget->attributes.color, x0, x2);
-
-}
-
 static void rendermedia(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
@@ -1176,19 +1169,6 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
         textrender(display, widget, &widget->placement, text, x0, x2, widget->rowstart.x, &zerosize, rownum, line);
 
     }
-
-}
-
-static void rendertab(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
-{
-
-    struct util_region open = util_region(widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h + CONFIG_FRAME_HEIGHT);
-    unsigned int frame = getframecolor(getshade(widget));
-
-    if (widget->attributes.checked)
-        blit_frame(display, &open, line, x0, x2, frame, cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDNORMAL));
-    else
-        blit_frame(display, &widget->placement, line, x0, x2, frame, cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDDARK));
 
 }
 
@@ -1488,11 +1468,9 @@ void render_init(void)
     setupcall(WIDGET_TYPE_BOX, getsizebox, placebox, renderbox);
     setupcall(WIDGET_TYPE_BUTTON, getsizebutton, 0, renderbutton);
     setupcall(WIDGET_TYPE_CYCLE, getsizecycle, 0, rendercycle);
-    setupcall(WIDGET_TYPE_FILL, getsizefixed, 0, renderfill);
     setupcall(WIDGET_TYPE_ICON, getsizeicon, 0, rendericon);
     setupcall(WIDGET_TYPE_ITEM, getsizechildren, 0, renderitem);
     setupcall(WIDGET_TYPE_SWATCH, getsizeswatch, 0, renderswatch);
-    setupcall(WIDGET_TYPE_TAB, getsizechildren, 0, rendertab);
     setupcall(WIDGET_TYPE_EACH, getsizeeach, 0, renderlayout);
     setupcall(WIDGET_TYPE_LAYOUT, getsizechildren, 0, renderlayout);
     setupcall(WIDGET_TYPE_MEDIA, getsizemedia, 0, rendermedia);

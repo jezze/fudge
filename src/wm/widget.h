@@ -1,5 +1,4 @@
 #define WIDGET_TYPE_BUTTON              1
-#define WIDGET_TYPE_FILL                3
 #define WIDGET_TYPE_MEDIA               4
 #define WIDGET_TYPE_LAYOUT              5
 #define WIDGET_TYPE_BOX                 6
@@ -10,14 +9,12 @@
 #define WIDGET_TYPE_WINDOW              12
 #define WIDGET_TYPE_SWATCH              16
 #define WIDGET_TYPE_CYCLE               18
-#define WIDGET_TYPE_TAB                 20
 #define WIDGET_TYPE_EACH                21
 #define WIDGET_TYPE_ICON                22
 
 struct widget_attributes
 {
 
-    unsigned int checked;
     unsigned int color;
     unsigned int data;
     unsigned int display;
