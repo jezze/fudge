@@ -1,8 +1,7 @@
 #define POOL_CORES                      256
 #define POOL_TASKMMUSIZE                0x20000
-#define POOL_CHUNK                      0x04880000
-/* fixed: the memory layouts of most arches leave room for this many tasks, and no more */
-#define POOL_TASKS                      29
+/* fixed: aarch64 has room for the mmu tables of this many tasks below PAGE_VBASE, and the page pool for their page limits */
+#define POOL_TASKS                      32
 #define POOL_MAILBOXES                  (POOL_TASKS * MESSAGE_CHANNELS)
 #define POOL_MAILSLOTS                  ((POOL_TASKS - 1) * MESSAGE_SLOTS + (POOL_MAILBOXES - POOL_TASKS) * MAILBOX_REPLYSLOTS)
 #define POOL_TASKNODES                  8

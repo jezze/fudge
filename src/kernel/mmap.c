@@ -20,12 +20,11 @@ struct mmap_entry *mmap_find(struct mmap_header *header, unsigned long vaddress)
 
 }
 
-void mmap_setbinary(struct mmap_entry *entry, unsigned int foffset, unsigned int fsize, unsigned int msize)
+void mmap_setbinary(struct mmap_entry *entry, unsigned int foffset, unsigned int fsize)
 {
 
     entry->foffset = foffset;
     entry->fsize = fsize;
-    entry->msize = msize;
 
 }
 
@@ -43,7 +42,7 @@ struct mmap_entry *mmap_allocate(struct mmap_header *header, unsigned int type, 
         entry->size = size;
         entry->flags = flags;
 
-        mmap_setbinary(entry, 0, 0, 0);
+        mmap_setbinary(entry, 0, 0);
 
         header->nentries++;
 

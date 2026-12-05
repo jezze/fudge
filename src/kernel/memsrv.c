@@ -1062,7 +1062,7 @@ unsigned int memsrv_copy(unsigned int target, unsigned int source, unsigned int 
     tfile = getused(target);
     sfile = getfile(source);
 
-    if (tfile && sfile && tfile != sfile)
+    if (tfile && sfile)
         done = copyfile(tfile, sfile, count, toffset, soffset);
 
     spinlock_release(&spinlock);

@@ -108,7 +108,7 @@ static unsigned int format_map(unsigned long base, unsigned int count, struct mm
             if (!entry)
                 return 0;
 
-            mmap_setbinary(entry, programheader->offset, programheader->fsize, programheader->msize);
+            mmap_setbinary(entry, programheader->offset, programheader->fsize);
 
         }
 

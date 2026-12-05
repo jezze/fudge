@@ -466,7 +466,7 @@ static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, un
 {
 
     unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
-    unsigned int span = (head + entry->msize + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
+    unsigned int span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
 
     entry->type = MMAP_TYPE_MEM;
     entry->paddress = memsrv_create(span, 0);
@@ -505,7 +505,7 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
 static unsigned int loadstack(struct mmap_header *header)
 {
 
-    struct mmap_entry *entry = mmap_allocate(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - TASK_STACKSIZE, TASK_STACKSIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+    struct mmap_entry *entry = mmap_allocate(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - MEMSRV_FILESIZE, MEMSRV_FILESIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
     if (entry)
         entry->paddress = memsrv_create(MEMSRV_PAGESIZE, 1);

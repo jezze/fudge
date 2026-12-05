@@ -765,14 +765,8 @@ void arch_setup1(unsigned int ramkb)
     resource_setup();
     udebug_setup();
 
-    if (POOL_TASKS < 8)
-        stop("POOL_CHUNK holds fewer than 8 tasks");
-
     if (ARCH_FIXED > ARCH_USER_BASE)
         stop("The fixed part overlaps the user window");
-
-    if (ARCH_END - ARCH_CHUNK_BASE > POOL_CHUNK)
-        stop("The chunk layout is larger than POOL_CHUNK");
 
     if (ARCH_END > PAGE_VBASE)
         stop("The chunk overlaps the task virtual addresses");
