@@ -188,11 +188,9 @@ unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigne
     request.flags = 0;
     request.page = page_hand(page, target);
 
-    /* the reader brings the page, so it counts against the reader and the reader sleeps for one at its limit; the service fills it and gives it back as the reply */
     if (request.page)
         total = channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, count, buffer);
 
-    /* a page that came back as the reply is freed already; one that did not is still this task's unless a task took it */
     page_free(page);
 
     return total;
@@ -254,7 +252,6 @@ unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned
 
     data = page_alloc();
 
-    /* each piece is handed over as data from the file, in a page of this task's that it may read but not keep */
     while ((count = fs_read(target, id, data, PAGE_SIZE, offset)))
     {
 
@@ -321,7 +318,6 @@ unsigned int fs_walk(unsigned int target, unsigned int parent, char *path)
     struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
     struct message_walkresponse response;
 
-    /* TODO: Handle this stuff better */
     path += buffer_eachbyte(path, cstring_length(path), ':', 0);
 
     if (cstring_length(path) > MESSAGE_PATHSIZE)
@@ -362,7 +358,6 @@ unsigned int fs_walkparent(unsigned int target, char *path)
 unsigned int fs_write(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
-    /* the data goes in a page the request names; the writer keeps the page and frees it once answered */
     struct message_writerequest request;
     struct message_writeresponse response;
     void *page = page_alloc();

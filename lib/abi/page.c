@@ -21,7 +21,6 @@ unsigned int page_number(void *data)
 
 }
 
-/* the page goes to the target along with a request naming it; this returns the name */
 unsigned int page_hand(void *data, unsigned int target)
 {
 

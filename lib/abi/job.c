@@ -108,7 +108,6 @@ static void sendflags(struct job_command *command, char *pwd)
     for (i = 0; i < command->noptions; i++)
         count += writeflag(data, count, command->keys[i], command->values[i]);
 
-    /* the directory comes along unless a flag names it */
     if (!hasflag(command, "pwd"))
         count += writeflag(data, count, "pwd", pwd);
 

@@ -39,7 +39,6 @@ static unsigned int readfile(char *program, char *suffix, char *buffer)
     unsigned int target;
     unsigned int id;
 
-    /* a program given as a path has its config by its name */
     cstring_write_fmt(path, CONFIG_PATHSIZE, 0, "initrd:data/config/%s%s\\0", program + fs_dirlength(program), suffix);
 
     target = fs_auth(path);
@@ -75,7 +74,6 @@ unsigned int config_store(void *data, unsigned int count)
 
     parse(&base, text, textcount, textnodes);
 
-    /* the keys of an update replace those it names and the rest are kept */
     total = cstring_write_fmt(out, CONFIG_DATASIZE, 0, "{\n");
 
     for (i = 0; (child = mq_getchild(&base, 0, i)) != MQ_NONE; i++)
@@ -97,7 +95,6 @@ unsigned int config_store(void *data, unsigned int count)
 
     total += cstring_write_fmt(out, CONFIG_DATASIZE, total, "}\n");
 
-    /* the previous config stays until a new one is complete, so strings handed out from it last one more update */
     if (total >= CONFIG_DATASIZE - 1 || !parse(&documents[next], out, total, nodes[next]))
         return 0;
 
@@ -151,7 +148,6 @@ unsigned int config_load(unsigned int target, char *program)
 
     channel_send(target, MESSAGE_TYPE_CONFIG, text.length, text.start);
 
-    /* the program takes nothing but an object, so a saved config goes as it is, over the defaults */
     count = readfile(program, ".mq", saveddata);
 
     if (count && count < CONFIG_DATASIZE)
