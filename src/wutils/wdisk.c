@@ -115,7 +115,26 @@ struct device
 
     unsigned int target;
     unsigned int blocksize;
+    unsigned int blockcount;
     unsigned int sectors;
+
+};
+
+struct partitionentry
+{
+
+    unsigned int index;
+    unsigned int start;
+    unsigned int count;
+
+};
+
+struct partitions
+{
+
+    struct device device;
+    unsigned int count;
+    struct partitionentry entries[GPT_ENTRIES];
 
 };
 
@@ -152,7 +171,8 @@ static struct volume volumes[VOLUMES];
 static unsigned int nvolumes;
 static unsigned int creating;
 static unsigned int volumedisk;
-static struct digits partitiontext;
+static struct partitions volumeparts;
+static unsigned int volumepart;
 static char volumename[VOLUMENAMESIZE];
 static unsigned int timer;
 static unsigned int busy;
@@ -1220,7 +1240,50 @@ static unsigned int readdevice(struct device *device, unsigned int lba, unsigned
 
 }
 
-static unsigned int findmbrpartition(struct mbr *disktable, unsigned int lba)
+static struct device opendevice(char *name)
+{
+
+    struct message_blockinfo info;
+    struct device device;
+
+    device.target = channel_lookup(name);
+    device.blocksize = 0;
+    device.blockcount = 0;
+    device.sectors = 0;
+
+    if (device.target && channel_request(device.target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0)
+    {
+
+        device.blocksize = info.blocksize;
+        device.blockcount = info.blockcount;
+        device.sectors = info.blocksize / MESSAGE_SECTORSIZE;
+
+    }
+
+    else
+    {
+
+        device.target = 0;
+
+    }
+
+    return device;
+
+}
+
+static void addpartition(struct partitions *partitions, unsigned int index, unsigned int start, unsigned int count)
+{
+
+    struct partitionentry *entry = &partitions->entries[partitions->count];
+
+    entry->index = index;
+    entry->start = start;
+    entry->count = count;
+    partitions->count++;
+
+}
+
+static void readmbrpartitions(struct partitions *partitions, struct mbr *disktable)
 {
 
     unsigned int i;
@@ -1230,18 +1293,17 @@ static unsigned int findmbrpartition(struct mbr *disktable, unsigned int lba)
 
         struct mbr_partition *partition = &disktable->partition[i];
 
-        if (partition->systemid && mbr_read32(partition->sectorlba) == lba)
-            return i + 1;
+        if (partition->systemid)
+            addpartition(partitions, i, mbr_read32(partition->sectorlba), mbr_read32(partition->sectortotal));
 
     }
 
-    return 0;
-
 }
 
-static unsigned int findgptpartition(struct device *device, unsigned int lba)
+static void readgptpartitions(struct partitions *partitions)
 {
 
+    struct device *device = &partitions->device;
     struct gpt_header gpt;
     unsigned int entrysize;
     unsigned int entrycount;
@@ -1249,18 +1311,18 @@ static unsigned int findgptpartition(struct device *device, unsigned int lba)
     unsigned int i;
 
     if (!readdevice(device, 1, device->blocksize))
-        return 0;
+        return;
 
     buffer_copy(&gpt, (void *)blockbuffer, sizeof (struct gpt_header));
 
     if (!gpt_validate(&gpt) || gpt_read32(gpt.entrylba + 4))
-        return 0;
+        return;
 
     entrysize = gpt_read32(gpt.entrysize);
     entrycount = gpt_read32(gpt.entrycount);
 
     if (!entrysize || entrysize % GPT_ENTRYSIZE || device->blocksize % entrysize || entrycount > GPT_TABLESIZE / entrysize)
-        return 0;
+        return;
 
     perblock = device->blocksize / entrysize;
 
@@ -1268,16 +1330,41 @@ static unsigned int findgptpartition(struct device *device, unsigned int lba)
     {
 
         struct gpt_entry *entry = (struct gpt_entry *)(blockbuffer + (i % perblock) * entrysize);
+        unsigned int first;
+        unsigned int last;
 
         if (i % perblock == 0 && !readdevice(device, gpt_read32(gpt.entrylba) + i / perblock, device->blocksize))
-            return 0;
+            return;
 
-        if (gpt_isused(entry) && !gpt_read32(entry->firstlba + 4) && gpt_read32(entry->firstlba) == lba)
-            return i + 1;
+        first = gpt_read32(entry->firstlba);
+        last = gpt_read32(entry->lastlba);
+
+        if (gpt_isused(entry) && !gpt_read32(entry->firstlba + 4) && !gpt_read32(entry->lastlba + 4) && last >= first)
+            addpartition(partitions, i, first, last - first + 1);
 
     }
 
-    return 0;
+}
+
+static void loadpartitions(struct partitions *partitions)
+{
+
+    struct mbr disktable;
+
+    partitions->count = 0;
+
+    if (!partitions->device.target || !readdevice(&partitions->device, 0, partitions->device.blocksize))
+        return;
+
+    buffer_copy(&disktable, (void *)blockbuffer, sizeof (struct mbr));
+
+    if (!mbr_validate(&disktable))
+        return;
+
+    if (disktable.partition[0].systemid == 0xEE)
+        readgptpartitions(partitions);
+    else
+        readmbrpartitions(partitions, &disktable);
 
 }
 
@@ -1285,29 +1372,19 @@ static struct partitiontext getpartitiontext(char *blockservice, unsigned int pa
 {
 
     struct partitiontext partition;
-    struct message_blockinfo info;
-    struct device device;
+    struct partitions partitions;
     unsigned int number = 0;
+    unsigned int i;
 
-    device.target = channel_lookup(blockservice);
+    partitions.device = opendevice(blockservice);
 
-    if (device.target && channel_request(device.target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0)
+    loadpartitions(&partitions);
+
+    for (i = 0; i < partitions.count; i++)
     {
 
-        device.blocksize = info.blocksize;
-        device.sectors = info.blocksize / MESSAGE_SECTORSIZE;
-
-        if (partsector % device.sectors == 0 && readdevice(&device, 0, device.blocksize))
-        {
-
-            struct mbr disktable;
-
-            buffer_copy(&disktable, (void *)blockbuffer, sizeof (struct mbr));
-
-            if (mbr_validate(&disktable))
-                number = (disktable.partition[0].systemid == 0xEE) ? findgptpartition(&device, partsector / device.sectors) : findmbrpartition(&disktable, partsector / device.sectors);
-
-        }
+        if (partsector % partitions.device.sectors == 0 && partitions.entries[i].start == partsector / partitions.device.sectors)
+            number = partitions.entries[i].index + 1;
 
     }
 
@@ -1455,29 +1532,97 @@ static void removevolumes(unsigned int wm)
 
 }
 
+static struct partitiontext getvolumepartlabel(unsigned int index)
+{
+
+    struct partitiontext label;
+
+    if (index < volumeparts.count)
+    {
+
+        struct partitionentry *entry = &volumeparts.entries[index];
+        unsigned int number = entry->index + 1;
+        unsigned int mib = entry->count / (MIB / volumeparts.device.blocksize);
+
+        if (entry->start)
+            cstring_write_fmt(label.text, PARTITIONTEXTSIZE, 0, "%u (%u MiB)\\0", &number, &mib);
+        else
+            cstring_write_fmt(label.text, PARTITIONTEXTSIZE, 0, "Whole disk (%u MiB)\\0", &mib);
+
+    }
+
+    else
+    {
+
+        cstring_write_fmt(label.text, PARTITIONTEXTSIZE, 0, "No partitions\\0");
+
+    }
+
+    return label;
+
+}
+
+static void loadvolumeparts(unsigned int wm)
+{
+
+    char name[SERVICENAMESIZE];
+    unsigned int i;
+
+    cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", config_getstring("block-service"), &disks[volumedisk]);
+
+    volumeparts.device = opendevice(name);
+
+    loadpartitions(&volumeparts);
+
+    /* a disc or a disk without a table is one filesystem, which automount takes as the first partition */
+    if (volumeparts.device.target && !volumeparts.count)
+        addpartition(&volumeparts, 0, 0, volumeparts.device.blockcount);
+
+    volumepart = 0;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- volumeparts\n");
+
+    for (i = 0; i < volumeparts.count; i++)
+    {
+
+        struct partitiontext label = getvolumepartlabel(i);
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumeparts %u label \"%s\"\n", &i, label.text);
+
+    }
+
+}
+
 static void opencreate(unsigned int wm)
 {
 
     char dialog[DIALOGSIZE];
     unsigned int count = 0;
+    struct partitiontext label;
 
     if (creating)
         return;
 
+
     volumedisk = (disk < ndisks) ? disk : 0;
+    volumeparts.count = 0;
+
+    if (ndisks)
+        loadvolumeparts(wm);
+
+    label = getvolumepartlabel(0);
 
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"volume-window\" label \"New Volume\" onclose \"volumecancel\"\n+ panel id \"volume-base\" in \"volume-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumedisk-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumedisk-label\" in \"volumedisk-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumedisk-label\" valign \"middle\" label \"Disk\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumedisk-value\" in \"volumedisk-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"volumedisk\" in \"volumedisk-value\" span \"1\" data \"disks\" onclick \"volumedisk\" label \"%s\"\n", (ndisks) ? disklabels[volumedisk].text : "No disks");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumepart-label\" in \"volumepart-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumepart-label\" valign \"middle\" label \"Partition\"\n");
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-value\" in \"volumepart-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ box id \"volumepartbox\" in \"volumepart-value\" mode \"edit\" padding \"3\" flow \"stretch\" span \"1\" onchange \"volumepartition\" onenter \"createvolume\"\n+ text id \"volumepartition\" in \"volumepartbox\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-value\" in \"volumepart-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"volumepartition\" in \"volumepart-value\" span \"1\" data \"volumeparts\" onclick \"volumepartition\" label \"%s\"\n", label.text);
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumename-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumename-label\" in \"volumename-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumename-label\" valign \"middle\" label \"Name\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumename-value\" in \"volumename-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ box id \"volumenamebox\" in \"volumename-value\" mode \"edit\" padding \"3\" flow \"stretch\" span \"1\" onchange \"volumename\" onenter \"createvolume\"\n+ text id \"volumename\" in \"volumenamebox\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volume-space\" in \"volume-base\" span \"1\"\n+ layout id \"volume-bottom2\" in \"volume-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"volume-create\" in \"volume-bottom2\" label \"Create\" onclick \"createvolume\"\n+ text id \"volume-status\" in \"volume-bottom2\" valign \"middle\"\n");
 
     channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
 
-    partitiontext.text[0] = '\0';
     volumename[0] = '\0';
     creating = 1;
 
@@ -1515,8 +1660,7 @@ static unsigned int isvalidname(void)
 static void createvolume(unsigned int wm)
 {
 
-    unsigned int number = cstring_read_value(partitiontext.text, cstring_length(partitiontext.text), 10);
-    unsigned int partition = number - 1;
+    unsigned int partition = volumeparts.entries[volumepart].index;
     unsigned int i;
 
     if (!ndisks)
@@ -1528,10 +1672,10 @@ static void createvolume(unsigned int wm)
 
     }
 
-    if (!isdigits(&partitiontext) || !number || number > GPT_ENTRIES)
+    if (!volumeparts.count)
     {
 
-        setstatus(wm, "volume-status", "Partition must be a partition number");
+        setstatus(wm, "volume-status", "No partitions");
 
         return;
 
@@ -1818,15 +1962,29 @@ static void onwmevent(struct message *message)
         else if (line_iskind(data, length, "volumedisk"))
         {
 
-            if (index < ndisks)
+            /* a cycle of one disk steps onto the same one, which must not drop the chosen partition */
+            if (creating && index < ndisks && index != volumedisk)
+            {
+
+                struct partitiontext label;
+
                 volumedisk = index;
+
+                loadvolumeparts(message->source);
+
+                label = getvolumepartlabel(0);
+
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= volumepartition label \"%s\"\n", label.text);
+
+            }
 
         }
 
         else if (line_iskind(data, length, "volumepartition"))
         {
 
-            setdigits(&partitiontext, text, data + count - text);
+            if (index < volumeparts.count)
+                volumepart = index;
 
         }
 
