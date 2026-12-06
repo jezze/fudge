@@ -62,6 +62,23 @@ static unsigned int isspecialchar(char c)
 
 }
 
+static unsigned int isoptionname(struct job *job, unsigned int start)
+{
+
+    unsigned int i;
+
+    for (i = start; job->strings[i]; i++)
+    {
+
+        if (!((job->strings[i] >= 'a' && job->strings[i] <= 'z') || (job->strings[i] >= '0' && job->strings[i] <= '9') || job->strings[i] == '-'))
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
 static unsigned int seterror(struct job *job, char *fmt, char *arg)
 {
 
@@ -91,6 +108,7 @@ static unsigned int readtoken(struct job *job, struct parser *parser, char **wor
     {
 
         unsigned int type = TOKEN_WORD;
+        unsigned int start;
 
         switch (parser->data[parser->offset])
         {
@@ -156,6 +174,7 @@ static unsigned int readtoken(struct job *job, struct parser *parser, char **wor
 
         }
 
+        start = job->nstrings;
         *word = job->strings + job->nstrings;
 
         while (parser->offset < parser->count && !isspecialchar(parser->data[parser->offset]))
@@ -206,6 +225,15 @@ static unsigned int readtoken(struct job *job, struct parser *parser, char **wor
         {
 
             seterror(job, "Syntax error: Expected option name after -", 0);
+
+            return TOKEN_ERROR;
+
+        }
+
+        if (type == TOKEN_OPTION && !isoptionname(job, start))
+        {
+
+            seterror(job, "Syntax error: Option names are lowercase letters, digits and dashes: -%s", job->strings + start);
 
             return TOKEN_ERROR;
 
@@ -506,6 +534,9 @@ static unsigned int parse(struct job *job, struct parser *parser)
             {
 
             case TOKEN_WORD:
+                if (buffer_findbyte(value, cstring_length(value), '"') < cstring_length(value))
+                    return seterror(job, "Syntax error: Option values can not contain \": -%s", word);
+
                 command->keys[command->noptions] = word;
                 command->values[command->noptions] = value;
                 command->noptions++;

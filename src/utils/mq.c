@@ -420,10 +420,7 @@ static struct value getvalue(struct parser *ps)
 
         skip_string(ps);
 
-        value.length = ps->pos - value.start;
-
-        if (value.length && ps->pos[-1] == '"')
-            value.length--;
+        value.length = ps->pos - value.start - 1;
 
     }
 
@@ -487,19 +484,23 @@ static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
 
         skip_separators(&field);
 
-        if (is_object_start(&field) || is_array_start(&field))
+        if (is_quote(&field))
         {
 
-            skip_value(&field);
+            char *start = field.pos;
+            unsigned int length;
+
+            skip_string(&field);
+
+            length = field.pos - start;
+            c += cstring_write_fmt(line, MESSAGE_SIZE - 1, c, " %w %w", name, &len, start, &length);
 
         }
 
         else
         {
 
-            struct value value = getvalue(&field);
-
-            c += cstring_write_fmt(line, MESSAGE_SIZE - 1, c, " %w \"%w\"", name, &len, value.start, &value.length);
+            skip_value(&field);
 
         }
 

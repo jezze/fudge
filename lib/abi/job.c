@@ -91,9 +91,6 @@ static unsigned int hasflag(struct job_command *command, char *key)
 static unsigned int writeflag(char *data, unsigned int count, char *key, char *value)
 {
 
-    if (buffer_findbyte(value, cstring_length(value), '"') < cstring_length(value))
-        return 0;
-
     return cstring_write_fmt(data, MESSAGE_SIZE, count, "    %s \"%s\"\n", key, value);
 
 }
