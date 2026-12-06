@@ -46,7 +46,4 @@
       ]
     }
   ]
-  apply [
-    { kind "browser" }
-  ]
 }

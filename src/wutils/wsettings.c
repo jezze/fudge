@@ -14,8 +14,6 @@
 #define AREA_SIZE                       64
 #define NUM_DEVICES                     8
 #define DEVICE_SIZE                     32
-#define LINES_SIZE                      0x8000
-#define LINE_SIZE                       512
 #define ROW_COST                        7
 
 /* a value in the file, or the object its missing key goes into; field is the schema entry describing it */
@@ -69,14 +67,6 @@ struct config
 
 };
 
-struct batch
-{
-
-    char data[LINES_SIZE];
-    unsigned int count;
-
-};
-
 struct arealabel
 {
 
@@ -123,7 +113,6 @@ static unsigned int isopening;
 static char pending[LABEL_SIZE];
 static unsigned int newrecord = MQ_NONE;
 static char newdevice[DEVICE_SIZE];
-static struct batch batch;
 static char sidedata[INPUT_SIZE];
 static struct mq_node sidenodes[NUM_NODES];
 static struct mq_document side;
@@ -1732,133 +1721,6 @@ static struct opened openschema(char *path)
 
 }
 
-static void addline(struct batch *batch, struct mq_text text)
-{
-
-    if (batch->count + text.length + 1 >= LINES_SIZE)
-        return;
-
-    batch->count += buffer_write(batch->data, LINES_SIZE, text.start, text.length, batch->count);
-    batch->count += buffer_write(batch->data, LINES_SIZE, "\n", 1, batch->count);
-
-}
-
-static void addkind(struct batch *batch, struct mq_text kind, unsigned int context)
-{
-
-    char line[LINE_SIZE];
-    struct mq_text text;
-    unsigned int count = 0;
-    unsigned int child;
-
-    if (!mq_istyped(file, context, MQ_NODE_OBJECT))
-        return;
-
-    count += buffer_write(line, LINE_SIZE, kind.start, kind.length, count);
-
-    for (child = context + 1; child < file->nodes[context].next; child = file->nodes[child].next)
-    {
-
-        if (mq_istyped(file, child, MQ_NODE_SCALAR))
-        {
-
-            struct mq_text key = mq_getkey(file, child);
-            struct mq_text value = mq_getraw(file, child);
-
-            count += cstring_write_fmt(line, LINE_SIZE, count, " %w %w", key.start, &key.length, value.start, &value.length);
-
-        }
-
-    }
-
-    text.start = line;
-    text.length = count;
-
-    addline(batch, text);
-
-}
-
-static void addfile(struct batch *batch)
-{
-
-    unsigned int list = mq_findchild(&schema, 0, mq_maketext("apply"));
-    unsigned int entry;
-
-    if (!mq_istyped(&schema, list, MQ_NODE_ARRAY))
-        return;
-
-    for (entry = list + 1; entry < schema.nodes[list].next; entry = schema.nodes[entry].next)
-    {
-
-        struct mq_text line = getattribute(entry, "line");
-        struct mq_text query = getattribute(entry, "query");
-        struct mq_text kind = getattribute(entry, "kind");
-
-        if (line.length)
-            addline(batch, line);
-
-        if (!kind.length)
-            continue;
-
-        if (query.length)
-        {
-
-            unsigned int array = findpath(file, 0, query);
-            unsigned int element;
-
-            if (!mq_istyped(file, array, MQ_NODE_ARRAY))
-                continue;
-
-            for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
-                addkind(batch, kind, element);
-
-        }
-
-        else
-        {
-
-            addkind(batch, kind, 0);
-
-        }
-
-    }
-
-}
-
-static unsigned int sendlines(unsigned int target, struct batch *batch)
-{
-
-    unsigned int offset = 0;
-
-    while (offset < batch->count)
-    {
-
-        unsigned int length = batch->count - offset;
-
-        if (length > MESSAGE_SIZE)
-        {
-
-            length = MESSAGE_SIZE;
-
-            while (length && batch->data[offset + length - 1] != '\n')
-                length--;
-
-            if (!length)
-                return 0;
-
-        }
-
-        if (!channel_send(target, MESSAGE_TYPE_CONFIG, length, batch->data + offset))
-            return 0;
-
-        offset += length;
-
-    }
-
-    return 1;
-
-}
-
 static unsigned int senddocument(unsigned int target, unsigned int wrap)
 {
 
@@ -1877,7 +1739,7 @@ static unsigned int senddocument(unsigned int target, unsigned int wrap)
 
 }
 
-/* opened for one window, the lines go to its task only; otherwise the config service passes them to every linked task */
+/* opened for one window, a config goes to its task only; otherwise the config service passes it to the tasks linked by its name */
 static void publish(unsigned int source)
 {
 
@@ -1895,8 +1757,6 @@ static void publish(unsigned int source)
 
     }
 
-    batch.count = 0;
-
     for (i = 0; i < nfiles; i++)
     {
 
@@ -1905,27 +1765,13 @@ static void publish(unsigned int source)
 
         config = &files[i];
         file = &config->document;
-
-        if (schemaowner != i)
-        {
-
-            loadschema();
-
-            schemaowner = i;
-
-        }
-
-        /* a schema with defaults and nothing to apply as lines is for a task that keeps its config as a document */
-        if (mq_istyped(&schema, mq_findchild(&schema, 0, mq_maketext("defaults")), MQ_NODE_OBJECT) && mq_findchild(&schema, 0, mq_maketext("apply")) == MQ_NONE)
-            failed += !senddocument(target, !instance);
-        else
-            addfile(&batch);
+        failed += !senddocument(target, !instance);
 
     }
 
     setarea(area);
 
-    if (!sendlines(target, &batch) || failed)
+    if (failed)
         channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Could not apply\"\n");
 
 }

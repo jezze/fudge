@@ -28,8 +28,4 @@
       ]
     }
   ]
-  apply [
-    { line "bindings" }
-    { query "binding" kind "binding" }
-  ]
 }

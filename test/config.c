@@ -68,8 +68,8 @@ static void checkservice(unsigned int source)
 {
 
     char *lines = "configpeer b \"q\"\n";
-    char *document = "{\n  other { b \"w\" }\n  configpeer { b \"z\" }\n}\n";
-    char *serviceconfig = "{ service \"testconfig\" }";
+    char *document = "{\n  configpeer { b \"z\" }\n  other { b \"w\" }\n  unlinked { b \"x\" }\n}\n";
+    char *serviceconfig = "{ service \"testconfig\" path \"initrd:data/config/\" }";
     unsigned int service = fs_spawn("initrd:bin/configsrv");
     unsigned int peer = fs_spawn("initrd:test/configpeer");
     struct message *message;
@@ -92,16 +92,34 @@ static void checkservice(unsigned int source)
     if (channel_poll(peer, MESSAGE_TYPE_READY))
     {
 
-        /* lines are not passed to a task linked by name, so the first thing the peer sees is its part of the document */
+        /* lines are not passed to a task linked by names; its own config comes as it is, another it follows under its name */
         channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(lines), lines);
         channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(document), document);
 
         message = channel_poll(peer, MESSAGE_TYPE_DATA);
 
-        if (!message || message->length != 1 || !buffer_match(message->data, "z", 1))
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the peer did not get its part of the document\n");
+        if (!message || message->length != 2 || !buffer_match(message->data, "z ", 2))
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the peer did not get its own config\n");
+
+        message = channel_poll(peer, MESSAGE_TYPE_DATA);
+
+        if (!message || message->length != 3 || !buffer_match(message->data, "z w", 3))
+            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the peer did not get the config it follows\n");
 
     }
+
+    /* a config asked for comes under its name, one that does not exist is left out */
+    channel_send_fmt(service, MESSAGE_TYPE_QUERYREQUEST, "wm missing");
+
+    message = channel_poll(service, 0);
+
+    if (!message || message->type != MESSAGE_TYPE_CONFIG || message->length < 6 || !buffer_match(message->data, "{ wm {", 6))
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the wm config did not come under its name\n");
+
+    message = channel_poll(service, 0);
+
+    if (!message || message->type != MESSAGE_TYPE_QUERYRESPONSE)
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the response did not follow the configs\n");
 
     channel_send(peer, MESSAGE_TYPE_TERM, 0, 0);
     channel_send(service, MESSAGE_TYPE_TERM, 0, 0);

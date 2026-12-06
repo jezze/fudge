@@ -43,8 +43,4 @@
       ]
     }
   ]
-  apply [
-    { line "audios" }
-    { query "devices" kind "audio" }
-  ]
 }

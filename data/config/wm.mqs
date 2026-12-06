@@ -51,15 +51,7 @@
             { value "300" label "300%" }
           ]
         }
-        {
-          path "binding"
-          label "Bindings"
-          type "path"
-        }
       ]
     }
-  ]
-  apply [
-    { kind "wm" }
   ]
 }

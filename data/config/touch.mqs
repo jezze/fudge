@@ -128,8 +128,4 @@
       ]
     }
   ]
-  apply [
-    { line "touches" }
-    { query "devices" kind "touch" }
-  ]
 }

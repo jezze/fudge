@@ -82,8 +82,4 @@
       ]
     }
   ]
-  apply [
-    { line "mice" }
-    { query "devices" kind "mouse" }
-  ]
 }

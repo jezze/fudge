@@ -40,7 +40,6 @@
 #define COOKIESIZE                      2048
 #define REFRESHDELAY                    5
 #define AGENTSIZE                       128
-#define CONFIGSIZE                      512
 
 struct image
 {
@@ -2553,76 +2552,37 @@ static unsigned int mapstore(struct image *image)
 
 }
 
-static unsigned int readswitch(struct line_value value, unsigned int fallback)
+static unsigned int readswitch(char *value, unsigned int fallback)
 {
 
-    if (value.length == 2 && buffer_match(value.start, "on", 2))
+    if (cstring_match(value, "on"))
         return 1;
 
-    if (value.length == 3 && buffer_match(value.start, "off", 3))
+    if (cstring_match(value, "off"))
         return 0;
 
     return fallback;
 
 }
 
-static void configline(char *line, unsigned int length)
+static void readconfig(void)
 {
 
-    struct line_value value;
-    struct line_value agent;
+    char *value = config_getstring("scheme");
+    char *agent = config_getstring("useragent");
+    unsigned int length = cstring_length(agent);
 
-    if (!line_iskind(line, length, "browser"))
-        return;
-
-    value = line_getvalue(line, length, "scheme");
-    agent = line_getvalue(line, length, "useragent");
-    settings.javascript = readswitch(line_getvalue(line, length, "javascript"), settings.javascript);
-    settings.cookies = readswitch(line_getvalue(line, length, "cookies"), settings.cookies);
+    settings.javascript = readswitch(config_getstring("javascript"), settings.javascript);
+    settings.cookies = readswitch(config_getstring("cookies"), settings.cookies);
 
     /* the agent goes to webc through sh, so one with a quote is not taken */
-    if (agent.length && agent.length < AGENTSIZE && buffer_findbyte(agent.start, agent.length, '"') == agent.length)
-        copystring(settings.useragent, AGENTSIZE, agent.start, agent.length);
+    if (length && length < AGENTSIZE && buffer_findbyte(agent, length, '"') == length)
+        copystring(settings.useragent, AGENTSIZE, agent, length);
 
-    if (value.length == 4 && buffer_match(value.start, "dark", 4))
+    if (cstring_match(value, "dark"))
         scheme = CSS_SCHEME_DARK;
-    else if (value.length == 5 && buffer_match(value.start, "light", 5))
+    else if (cstring_match(value, "light"))
         scheme = CSS_SCHEME_LIGHT;
-
-}
-
-static void configlines(char *data, unsigned int count)
-{
-
-    unsigned int length;
-    char *line;
-
-    for (line = data; line < data + count; line += length + 1)
-    {
-
-        length = buffer_findbyte(line, data + count - line, '\n');
-
-        if (length)
-            configline(line, length);
-
-    }
-
-}
-
-static void loadconfig(void)
-{
-
-    char data[CONFIGSIZE];
-    unsigned int count = 0;
-    struct message *message;
-
-    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "browser");
-
-    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
-    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        count += buffer_write(data, CONFIGSIZE, message->data, message->length, count);
-
-    configlines(data, count);
 
 }
 
@@ -2654,13 +2614,12 @@ static void onmain(struct message *message)
 
             config = channel_lookup(config_getstring("config-service"));
 
-            if (config)
-                loadconfig();
+            readconfig();
 
             navigate((url[0]) ? url : "about:home", 1, &get);
 
             if (config)
-                channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+                channel_send(config, MESSAGE_TYPE_LINK, cstring_length("browser"), "browser");
 
             /* pictures load one at a time, after the messages that are waiting */
             while ((loading.node || scripted[0]) ? channel_drain() : channel_process())
@@ -2708,9 +2667,9 @@ static void onconfig(struct message *message)
     unsigned int old = scheme;
 
     /* the rest is used from the next page on */
-    configlines(message->data, message->length);
+    readconfig();
 
-    if (scheme != old)
+    if (wm && scheme != old)
         applyscheme();
 
 }

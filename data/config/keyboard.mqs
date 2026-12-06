@@ -53,8 +53,4 @@
       ]
     }
   ]
-  apply [
-    { line "keyboards" }
-    { query "devices" kind "keyboard" }
-  ]
 }

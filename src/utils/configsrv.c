@@ -4,18 +4,14 @@
 #define NUM_LINKS                       32
 #define REQUESTS                        8
 #define NAMESSIZE                       128
-#define LINESSIZE                       0x4000
-#define LINKNAMESIZE                    32
-#define DOCUMENTNODES                   256
-#define FILESIZE                        0x4000
-#define FILENODES                       1024
+#define DOCUMENTNODES                   1024
 #define PATHSIZE                        128
 
 struct link
 {
 
     unsigned int target;
-    char name[LINKNAMESIZE];
+    char names[NAMESSIZE];
 
 };
 
@@ -33,12 +29,9 @@ static struct request requests[REQUESTS];
 static unsigned int firstrequest;
 static unsigned int nrequests;
 static unsigned int serving;
-static char lines[LINESSIZE];
 static struct mq_node documentnodes[DOCUMENTNODES];
-static char schemadata[FILESIZE];
-static struct mq_node schemanodes[FILENODES];
-static char configdata[FILESIZE];
-static struct mq_node confignodes[FILENODES];
+static char filedata[MESSAGE_SIZE];
+static struct mq_node filenodes[DOCUMENTNODES];
 
 static unsigned int findlink(unsigned int target)
 {
@@ -66,6 +59,47 @@ static void removelink(unsigned int index)
 
 }
 
+/* the names of a link are its own config first, then the others it follows; this counts from one, zero is none */
+static unsigned int findname(char *names, struct mq_text key)
+{
+
+    unsigned int length = cstring_length(names);
+    unsigned int offset = 0;
+    unsigned int index = 1;
+
+    while (offset < length)
+    {
+
+        unsigned int count = buffer_findbyte(names + offset, length - offset, ' ');
+
+        if (count == key.length && buffer_match(names + offset, key.start, count))
+            return index;
+
+        offset += count + 1;
+        index++;
+
+    }
+
+    return 0;
+
+}
+
+/* its own config goes to a task as it is, another one inside an object under its name */
+static unsigned int sendpart(unsigned int target, unsigned int own, struct mq_text key, struct mq_text value)
+{
+
+    char data[MESSAGE_SIZE];
+    unsigned int count;
+
+    if (own)
+        return channel_send(target, MESSAGE_TYPE_CONFIG, value.length, value.start);
+
+    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{ %w %w }", key.start, &key.length, value.start, &value.length);
+
+    return count >= MESSAGE_SIZE || channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
+
+}
+
 static void senddocument(struct mq_document *document, unsigned int source)
 {
 
@@ -74,21 +108,37 @@ static void senddocument(struct mq_document *document, unsigned int source)
     while (i--)
     {
 
-        unsigned int id = mq_findchild(document, 0, mq_maketext(links[i].name));
-        struct mq_text text;
+        unsigned int child;
+        unsigned int j;
 
-        if (links[i].target == source || !mq_istyped(document, id, MQ_NODE_OBJECT))
+        if (links[i].target == source || !links[i].names[0])
             continue;
 
-        text = mq_getraw(document, id);
+        for (j = 0; (child = mq_getchild(document, 0, j)) != MQ_NONE; j++)
+        {
 
-        if (!channel_send(links[i].target, MESSAGE_TYPE_CONFIG, text.length, text.start))
-            removelink(i);
+            struct mq_text key = mq_getkey(document, child);
+            unsigned int index = findname(links[i].names, key);
+
+            if (!index || !mq_istyped(document, child, MQ_NODE_OBJECT))
+                continue;
+
+            if (!sendpart(links[i].target, index == 1, key, mq_getraw(document, child)))
+            {
+
+                removelink(i);
+
+                break;
+
+            }
+
+        }
 
     }
 
 }
 
+/* tasks linked without a name get every message as it is */
 static void sendothers(struct message *message)
 {
 
@@ -97,7 +147,7 @@ static void sendothers(struct message *message)
     while (i--)
     {
 
-        if (cstring_length(links[i].name) || links[i].target == message->source)
+        if (links[i].names[0] || links[i].target == message->source)
             continue;
 
         if (!channel_send(links[i].target, MESSAGE_TYPE_CONFIG, message->length, message->data))
@@ -107,6 +157,7 @@ static void sendothers(struct message *message)
 
 }
 
+/* a document holds a config for each task linked by that name */
 static void onconfig(struct message *message)
 {
 
@@ -117,160 +168,35 @@ static void onconfig(struct message *message)
     document.nodes = documentnodes;
     document.maxnodes = DOCUMENTNODES;
 
-    /* a document holds a config for each task linked by that name; lines go as they are to the tasks linked without one */
     if (mq_parse(&document) && mq_istyped(&document, 0, MQ_NODE_OBJECT))
         senddocument(&document, message->source);
-    else
-        sendothers(message);
+
+    sendothers(message);
 
 }
 
-static void sendlines(unsigned int target, unsigned int count)
-{
-
-    unsigned int offset = 0;
-
-    while (offset < count)
-    {
-
-        unsigned int length = count - offset;
-
-        if (length > MESSAGE_SIZE)
-        {
-
-            length = MESSAGE_SIZE;
-
-            while (length && lines[offset + length - 1] != '\n')
-                length--;
-
-            if (!length)
-                return;
-
-        }
-
-        channel_send(target, MESSAGE_TYPE_CONFIG, length, lines + offset);
-
-        offset += length;
-
-    }
-
-}
-
-static unsigned int readfile(struct mq_document *document, char *data, struct mq_node *nodes, char *name, unsigned int namelength, char *suffix)
-{
-
-    char path[PATHSIZE];
-
-    cstring_write_fmt(path, PATHSIZE, 0, "%s%w%s\\0", config_getstring("path"), name, &namelength, suffix);
-
-    document->data = data;
-    document->count = fs_read_path(path, data, FILESIZE);
-    document->nodes = nodes;
-    document->maxnodes = FILENODES;
-
-    if (document->count < FILESIZE && mq_parse(document))
-        return 1;
-
-    document->nnodes = 0;
-
-    return 0;
-
-}
-
-static struct mq_text gettext(struct mq_document *document, unsigned int parent, char *key)
-{
-
-    unsigned int id = mq_findchild(document, parent, mq_maketext(key));
-
-    return (mq_istyped(document, id, MQ_NODE_SCALAR)) ? mq_gettext(document, id) : mq_maketext("");
-
-}
-
-/* a line of the kind, then each value of the object as a key and its quoted value */
-static unsigned int writeline(unsigned int count, struct mq_document *document, unsigned int id, struct mq_text kind)
-{
-
-    unsigned int child;
-    unsigned int i;
-
-    count += buffer_write(lines, LINESSIZE, kind.start, kind.length, count);
-
-    for (i = 0; mq_istyped(document, id, MQ_NODE_OBJECT) && (child = mq_getchild(document, id, i)) != MQ_NONE; i++)
-    {
-
-        if (mq_istyped(document, child, MQ_NODE_SCALAR))
-        {
-
-            struct mq_text key = mq_getkey(document, child);
-            struct mq_text value = mq_getraw(document, child);
-
-            count += cstring_write_fmt(lines, LINESSIZE, count, " %w %w", key.start, &key.length, value.start, &value.length);
-
-        }
-
-    }
-
-    return count + buffer_write(lines, LINESSIZE, "\n", 1, count);
-
-}
-
-static unsigned int writelines(struct mq_document *document, struct mq_text query, struct mq_text kind)
-{
-
-    char path[PATHSIZE];
-    unsigned int id;
-    unsigned int element;
-    unsigned int count = 0;
-    unsigned int i;
-
-    cstring_write_fmt(path, PATHSIZE, 0, "%w\\0", query.start, &query.length);
-
-    id = mq_find(document, path);
-
-    if (!mq_istyped(document, id, MQ_NODE_ARRAY))
-        return (id != MQ_NONE) ? writeline(0, document, id, kind) : 0;
-
-    for (i = 0; (element = mq_getchild(document, id, i)) != MQ_NONE; i++)
-        count = writeline(count, document, element, kind);
-
-    return count;
-
-}
-
-/* each apply entry of the schema is a line to send, the lines of a kind from the config, or both */
+/* each name asked for that has a config gets it as an object under its name */
 static void sendconfig(unsigned int target, char *name, unsigned int namelength)
 {
 
-    struct mq_document schema;
+    char path[PATHSIZE];
     struct mq_document document;
-    unsigned int apply;
-    unsigned int entry;
-    unsigned int loaded;
-    unsigned int i;
+    struct mq_text key;
 
-    if (!readfile(&schema, schemadata, schemanodes, name, namelength, ".mqs"))
+    cstring_write_fmt(path, PATHSIZE, 0, "%s%w.mq\\0", config_getstring("path"), name, &namelength);
+
+    document.data = filedata;
+    document.count = fs_read_path(path, filedata, MESSAGE_SIZE);
+    document.nodes = filenodes;
+    document.maxnodes = DOCUMENTNODES;
+
+    if (document.count >= MESSAGE_SIZE || !mq_parse(&document) || !mq_istyped(&document, 0, MQ_NODE_OBJECT))
         return;
 
-    apply = mq_find(&schema, "apply");
+    key.start = name;
+    key.length = namelength;
 
-    if (!mq_istyped(&schema, apply, MQ_NODE_ARRAY))
-        return;
-
-    loaded = readfile(&document, configdata, confignodes, name, namelength, ".mq");
-
-    for (i = 0; (entry = mq_getchild(&schema, apply, i)) != MQ_NONE; i++)
-    {
-
-        struct mq_text line = gettext(&schema, entry, "line");
-        struct mq_text kind = gettext(&schema, entry, "kind");
-
-        if (line.length)
-            channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "%w\n", line.start, &line.length);
-
-        if (kind.length && loaded)
-            sendlines(target, writelines(&document, gettext(&schema, entry, "query"), kind));
-
-    }
+    sendpart(target, 0, key, mq_getraw(&document, 0));
 
 }
 
@@ -292,7 +218,7 @@ static void serve(struct request *request)
 
     }
 
-    /* the lines came first, so this only says there are no more */
+    /* the configs came first, so this only says there are no more */
     channel_send(request->source, MESSAGE_TYPE_QUERYRESPONSE, 0, 0);
 
 }
@@ -319,7 +245,7 @@ static void onqueryrequest(struct message *message)
     request->names[message->length] = '\0';
     nrequests++;
 
-    /* mq is waited for, and a request coming meanwhile is served after this one rather than on top of it */
+    /* files are waited for, and a request coming meanwhile is served after this one rather than on top of it */
     if (serving)
         return;
 
@@ -351,7 +277,7 @@ static void onlink(struct message *message)
     if (findlink(message->source) < nlinks)
         return;
 
-    if (nlinks == NUM_LINKS || message->length >= LINKNAMESIZE)
+    if (nlinks == NUM_LINKS || message->length >= NAMESSIZE)
     {
 
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not link to service: %s\n", config_getstring("service"));
@@ -363,7 +289,7 @@ static void onlink(struct message *message)
     link = &links[nlinks++];
     link->target = message->source;
 
-    cstring_write_fmt(link->name, LINKNAMESIZE, 0, "%w\\0", message->data, &message->length);
+    cstring_write_fmt(link->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
 
 }
 

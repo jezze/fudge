@@ -2,6 +2,5 @@
   defaults {
     query "."
     format ""
-    kind ""
   }
 }

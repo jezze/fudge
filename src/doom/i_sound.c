@@ -19,7 +19,6 @@
 #define CHUNKFRAMES                     1024
 #define AHEADMS                         200
 #define LATEMS                          300
-#define CONFIGSIZE                      256
 #define VOLUME_FULL                     100
 
 struct channel
@@ -187,66 +186,23 @@ void I_UpdateSound(void)
 
 }
 
-static void configline(char *line, unsigned int length)
+static void readconfig(void)
 {
 
-    struct line_value level;
-    struct line_value enabled;
-
-    if (!line_iskind(line, length, "doom"))
-        return;
-
-    level = line_getvalue(line, length, "volume");
-    enabled = line_getvalue(line, length, "enabled");
-    volume = (level.length) ? cstring_read_value(level.start, level.length, 10) : VOLUME_FULL;
+    volume = (cstring_length(config_getstring("volume"))) ? config_getdecimal("volume") : VOLUME_FULL;
 
     if (volume > VOLUME_FULL)
         volume = VOLUME_FULL;
 
-    if (enabled.length == 3 && buffer_match(enabled.start, "off", 3))
+    if (cstring_match(config_getstring("enabled"), "off"))
         volume = 0;
-
-}
-
-static void configlines(char *data, unsigned int count)
-{
-
-    unsigned int length;
-    char *line;
-
-    for (line = data; line < data + count; line += length + 1)
-    {
-
-        length = buffer_findbyte(line, data + count - line, '\n');
-
-        if (length)
-            configline(line, length);
-
-    }
 
 }
 
 static void onconfig(struct message *message)
 {
 
-    configlines(message->data, message->length);
-
-}
-
-static void loadconfig(void)
-{
-
-    char data[CONFIGSIZE];
-    unsigned int count = 0;
-    struct message *message;
-
-    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "doom");
-
-    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
-    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        count += buffer_write(data, CONFIGSIZE, message->data, message->length, count);
-
-    configlines(data, count);
+    readconfig();
 
 }
 
@@ -300,13 +256,10 @@ void I_InitSound(void)
 
     config = channel_lookup(config_getstring("config-service"));
 
+    readconfig();
+
     if (config)
-    {
-
-        loadconfig();
-        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
-
-    }
+        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("doom"), "doom");
 
     atexit(shutdownsound);
     lprintf(LO_INFO, "I_InitSound: %u Hz%s\n", rate, (musicready) ? ", opl music" : "");

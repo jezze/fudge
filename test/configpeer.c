@@ -7,7 +7,7 @@ static void onconfig(struct message *message)
 {
 
     if (source)
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s", config_getstring("b"));
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s %s", config_getstring("b"), config_getstring("other.b"));
 
 }
 
@@ -18,7 +18,7 @@ static void onmain(struct message *message)
 
     source = message->source;
 
-    channel_send(service, MESSAGE_TYPE_LINK, cstring_length("configpeer"), "configpeer");
+    channel_send(service, MESSAGE_TYPE_LINK, cstring_length("configpeer other"), "configpeer other");
     channel_send(source, MESSAGE_TYPE_READY, 0, 0);
     channel_hold();
     channel_send(service, MESSAGE_TYPE_UNLINK, 0, 0);

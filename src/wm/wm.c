@@ -45,6 +45,9 @@
 #define DOUBLETAP_RIGHT     1
 #define DEVICENAME          32
 #define REFERENCESIZE       256
+#define CONFIGPATHSIZE      128
+#define THEMESIZE           0x2000
+#define THEMENODES          256
 #define KEYMAP_DEFAULT      "initrd:data/keys/en_US.mq"
 #define TOUCH_PADCOUNTS     1600
 #define TOUCH_WHEELCOUNTS   24
@@ -181,11 +184,13 @@ struct state
     unsigned int drawpending;
     unsigned int owner;
     char theme[REFERENCESIZE];
-    char binding[REFERENCESIZE];
+    char background[REFERENCESIZE];
+    unsigned int reconfigure;
 
 };
 
 static void onvideoinfo(struct message *message);
+static void reconfigure(void);
 
 static struct state state;
 static struct {struct touchcontact contacts[TOUCH_CONTACTS]; unsigned int pointer; unsigned int downtime; unsigned int travel; unsigned int fingers; unsigned int button; unsigned int pressed; unsigned int speed; unsigned int time; unsigned int tapped; unsigned int taptime; unsigned int dragging; unsigned int secondtap; int accx; int accy; int accw; int motionx; int motiony; int wheel;} touch;
@@ -380,12 +385,21 @@ static unsigned int getnumber(char *data, unsigned int count, unsigned int index
 
 }
 
-static unsigned int readnumber(char *line, unsigned int length, char *key, unsigned int base, unsigned int fallback)
+static unsigned int readnumber(char *value, unsigned int base, unsigned int fallback)
 {
 
-    struct line_value value = line_getvalue(line, length, key);
+    return (value[0]) ? cstring_read_value(value, cstring_length(value), base) : fallback;
 
-    return (value.length) ? cstring_read_value(value.start, value.length, base) : fallback;
+}
+
+static char *getfield(char *list, unsigned int index, char *key)
+{
+
+    char path[CONFIGPATHSIZE];
+
+    cstring_write_fmt(path, CONFIGPATHSIZE, 0, "%s[%u].%s\\0", list, &index, key);
+
+    return config_getstring(path);
 
 }
 
@@ -620,61 +634,46 @@ static unsigned int findinputname(char *name)
 
 }
 
-/* a device listed again (a config sent in several messages) keeps its place */
-static unsigned int isword(char *data, unsigned int count, char *word)
+static unsigned int readarea(char *value, unsigned int fallback)
 {
 
-    return count == cstring_length(word) && buffer_match(data, word, count);
-
-}
-
-static unsigned int readarea(struct line_value value, unsigned int fallback)
-{
-
-    if (isword(value.start, value.length, "left"))
+    if (cstring_match(value, "left"))
         return 1;
 
-    if (isword(value.start, value.length, "right"))
+    if (cstring_match(value, "right"))
         return 2;
 
-    if (isword(value.start, value.length, "middle"))
+    if (cstring_match(value, "middle"))
         return 3;
 
-    if (isword(value.start, value.length, "off"))
+    if (cstring_match(value, "off"))
         return 0;
 
     return fallback;
 
 }
 
-static unsigned int readspeed(struct line_value value)
+static unsigned int readspeed(char *value)
 {
 
-    return util_clamp((value.length) ? cstring_read_value(value.start, value.length, 10) : MOUSE_NORMAL, 1, MOUSE_FASTEST);
+    return util_clamp(readnumber(value, 10, MOUSE_NORMAL), 1, MOUSE_FASTEST);
 
 }
 
-static void addinput(unsigned int type, char *line, unsigned int length)
+/* a device listed again keeps its place and starts over from the defaults */
+static unsigned int addinput(unsigned int type, char *name)
 {
 
-    struct line_value device = line_getvalue(line, length, "device");
-    struct line_value enabled = line_getvalue(line, length, "enabled");
-    struct line_value scroll = line_getvalue(line, length, "scroll");
-    struct line_value invert = line_getvalue(line, length, "invert");
-    struct line_value value;
-    char name[DEVICENAME];
     struct input *input;
     unsigned int index;
 
-    if (!device.length || device.length >= DEVICENAME)
-        return;
-
-    cstring_write_fmt(name, DEVICENAME, 0, "%w\\0", device.start, &device.length);
+    if (!name[0] || cstring_length(name) >= DEVICENAME)
+        return INPUTS;
 
     index = findinputname(name);
 
     if (index == INPUTS)
-        return;
+        return INPUTS;
 
     if (index == state.inputs.count)
         state.inputs.count++;
@@ -685,192 +684,56 @@ static void addinput(unsigned int type, char *line, unsigned int length)
     cstring_write_fmt(input->name, DEVICENAME, 0, "%s\\0", name);
 
     input->type = type;
-    input->enabled = !isword(enabled.start, enabled.length, "off");
+    input->enabled = 1;
     input->speed = MOUSE_NORMAL;
-    input->scroll = util_clamp((scroll.length) ? cstring_read_value(scroll.start, scroll.length, 10) : SCROLL_NORMAL, 1, SCROLL_FASTEST);
-    input->invert = isword(invert.start, invert.length, "on");
+    input->scroll = SCROLL_NORMAL;
     input->keymap = KEYMAPS;
+    input->doubletap = DOUBLETAP_DRAG;
+    input->areas[0] = 1;
+    input->areas[1] = 3;
+    input->areas[2] = 2;
+
+    return index;
+
+}
+
+static void readinput(unsigned int type, char *list, unsigned int i)
+{
+
+    unsigned int index = addinput(type, getfield(list, i, "device"));
+    struct input *input;
+    char *map;
+
+    if (index == INPUTS)
+        return;
+
+    input = &state.inputs.list[index];
+    input->enabled = !cstring_match(getfield(list, i, "enabled"), "off");
+    input->scroll = util_clamp(readnumber(getfield(list, i, "scroll"), 10, SCROLL_NORMAL), 1, SCROLL_FASTEST);
+    input->invert = cstring_match(getfield(list, i, "invert"), "on");
 
     switch (type)
     {
 
     case INPUT_KEYBOARD:
-        value = line_getvalue(line, length, "map");
-
-        if (value.length && value.length < 256)
-        {
-
-            char path[256];
-
-            cstring_write_fmt(path, 256, 0, "%w\\0", value.start, &value.length);
-            input->keymap = getkeymap(index, path);
-
-        }
-
-        else
-        {
-
-            input->keymap = getkeymap(index, KEYMAP_DEFAULT);
-
-        }
+        map = getfield(list, i, "map");
+        input->keymap = getkeymap(index, (map[0] && cstring_length(map) < 256) ? map : KEYMAP_DEFAULT);
 
         break;
 
     case INPUT_MOUSE:
-        input->speed = readspeed(line_getvalue(line, length, "speed"));
+        input->speed = readspeed(getfield(list, i, "speed"));
 
         break;
 
     case INPUT_TOUCH:
-        value = line_getvalue(line, length, "doubletap");
-        input->doubletap = isword(value.start, value.length, "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
-        input->areas[0] = readarea(line_getvalue(line, length, "bottomleft"), 1);
-        input->areas[1] = readarea(line_getvalue(line, length, "bottommiddle"), 3);
-        input->areas[2] = readarea(line_getvalue(line, length, "bottomright"), 2);
-        input->speed = readspeed(line_getvalue(line, length, "speed"));
+        input->doubletap = cstring_match(getfield(list, i, "doubletap"), "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
+        input->areas[0] = readarea(getfield(list, i, "bottomleft"), 1);
+        input->areas[1] = readarea(getfield(list, i, "bottommiddle"), 3);
+        input->areas[2] = readarea(getfield(list, i, "bottomright"), 2);
+        input->speed = readspeed(getfield(list, i, "speed"));
 
         break;
-
-    }
-
-}
-
-/* devices present but not in the config get the defaults */
-static void adddefaultinputs(unsigned int type, char *kind)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < INPUTS; i++)
-    {
-
-        char name[DEVICENAME];
-        char line[DEVICENAME * 2];
-
-        cstring_write_fmt(name, DEVICENAME, 0, "%s/%u\\0", kind, &i);
-
-        if (!channel_lookup(name))
-            break;
-
-        if (findinputname(name) == state.inputs.count)
-            addinput(type, line, cstring_write_fmt(line, DEVICENAME * 2, 0, "%s device \"%s\"", kind, name));
-
-    }
-
-}
-
-static void adddefaults(void)
-{
-
-    adddefaultinputs(INPUT_KEYBOARD, "keyboard");
-    adddefaultinputs(INPUT_MOUSE, "mouse");
-    adddefaultinputs(INPUT_TOUCH, "touch");
-
-}
-
-static void setreference(char *out, struct line_value value)
-{
-
-    if (value.length < REFERENCESIZE)
-        cstring_write_fmt(out, REFERENCESIZE, 0, "%w\\0", value.start, &value.length);
-
-}
-
-static void setwm(char *line, unsigned int length)
-{
-
-    struct line_value layout = line_getvalue(line, length, "layout");
-    struct line_value background = line_getvalue(line, length, "background");
-    struct line_value transparency = line_getvalue(line, length, "transparency");
-    unsigned int scale = readnumber(line, length, "cursor", 10, 100);
-    unsigned int i;
-
-    state.layout = (isword(layout.start, layout.length, "tiling")) ? LAYOUT_TILING : LAYOUT_DEFAULT;
-    state.opaque = isword(transparency.start, transparency.length, "off");
-    state.cursorscale = (scale >= 50 && scale <= 400) ? scale : 100;
-
-    for (i = 0; i < VIDEOS; i++)
-        state.video[i].blit.opaque = state.opaque;
-
-    loadbackground(background.start, background.length);
-    setreference(state.theme, line_getvalue(line, length, "theme"));
-    setreference(state.binding, line_getvalue(line, length, "binding"));
-
-}
-
-static struct message_videoconf readmode(char *line, unsigned int length)
-{
-
-    struct line_value value = line_getvalue(line, length, "mode");
-    unsigned int x1 = buffer_findbyte(value.start, value.length, 'x');
-    unsigned int x2 = (x1 < value.length) ? x1 + 1 + buffer_findbyte(value.start + x1 + 1, value.length - x1 - 1, 'x') : value.length;
-    struct message_videoconf mode;
-
-    mode.width = 0;
-    mode.height = 0;
-    mode.bpp = 4;
-
-    if (x2 < value.length)
-    {
-
-        unsigned int width = cstring_read_value(value.start, x1, 10);
-        unsigned int height = cstring_read_value(value.start + x1 + 1, x2 - x1 - 1, 10);
-        unsigned int bpp = cstring_read_value(value.start + x2 + 1, value.length - x2 - 1, 10) / 8;
-
-        if (width && height && bpp)
-        {
-
-            mode.width = width;
-            mode.height = height;
-            mode.bpp = bpp;
-
-        }
-
-    }
-
-    return mode;
-
-}
-
-static void readvideo(char *line, unsigned int length)
-{
-
-    struct line_value device = line_getvalue(line, length, "device");
-    struct line_value enabled = line_getvalue(line, length, "enabled");
-    struct message_videoconf mode = readmode(line, length);
-    struct videoconfig *config;
-
-    if (state.nvideoconfigs >= VIDEOS)
-        return;
-
-    config = &state.videoconfig[state.nvideoconfigs];
-    config->videoconf.width = mode.width;
-    config->videoconf.height = mode.height;
-    config->videoconf.bpp = mode.bpp;
-    config->enabled = !isword(enabled.start, enabled.length, "off");
-
-    if (device.length && device.length < DEVICENAME)
-        cstring_write_fmt(config->device, DEVICENAME, 0, "%w\\0", device.start, &device.length);
-    else
-        cstring_write_fmt(config->device, DEVICENAME, 0, "video/%u\\0", &state.nvideoconfigs);
-
-    state.nvideoconfigs++;
-
-}
-
-static void setcolor(char *line, unsigned int length)
-{
-
-    struct line_value name = line_getvalue(line, length, "name");
-    struct line_value value = line_getvalue(line, length, "value");
-
-    if (name.length && name.length < 64 && value.length)
-    {
-
-        char text[64];
-
-        cstring_write_fmt(text, 64, 0, "%w\\0", name.start, &name.length);
-        cmap_set(text, cstring_read_value(value.start, value.length, 16));
 
     }
 
@@ -894,88 +757,249 @@ static void removeinputs(unsigned int type)
 
 }
 
-static void configline(char *line, unsigned int length)
+static void readinputs(unsigned int type, char *list)
 {
 
-    if (line_iskind(line, length, "wm"))
-        setwm(line, length);
-    else if (line_iskind(line, length, "videos"))
-        state.nvideoconfigs = 0;
-    else if (line_iskind(line, length, "video"))
-        readvideo(line, length);
-    else if (line_iskind(line, length, "keyboards"))
-        removeinputs(INPUT_KEYBOARD);
-    else if (line_iskind(line, length, "mice"))
-        removeinputs(INPUT_MOUSE);
-    else if (line_iskind(line, length, "touches"))
-        removeinputs(INPUT_TOUCH);
-    else if (line_iskind(line, length, "keyboard"))
-        addinput(INPUT_KEYBOARD, line, length);
-    else if (line_iskind(line, length, "mouse"))
-        addinput(INPUT_MOUSE, line, length);
-    else if (line_iskind(line, length, "touch"))
-        addinput(INPUT_TOUCH, line, length);
-    else if (line_iskind(line, length, "color"))
-        setcolor(line, length);
-    else if (line_iskind(line, length, "bindings"))
-        bind_reset();
-    else if (line_iskind(line, length, "binding"))
-        bind_add(line, length);
+    unsigned int i;
+
+    removeinputs(type);
+
+    for (i = 0; i < INPUTS && getfield(list, i, "device")[0]; i++)
+        readinput(type, list, i);
 
 }
 
-static void configlines(char *data, unsigned int count)
+/* devices present but not in the config get the defaults */
+static void adddefaultinputs(unsigned int type, char *kind)
 {
 
-    unsigned int length;
-    char *line;
+    unsigned int i;
 
-    for (line = data; line < data + count; line += length + 1)
+    for (i = 0; i < INPUTS; i++)
     {
 
-        length = buffer_findbyte(line, data + count - line, '\n');
+        char name[DEVICENAME];
+        unsigned int index;
 
-        if (length)
-            configline(line, length);
+        cstring_write_fmt(name, DEVICENAME, 0, "%s/%u\\0", kind, &i);
+
+        if (!channel_lookup(name))
+            break;
+
+        if (findinputname(name) < state.inputs.count)
+            continue;
+
+        index = addinput(type, name);
+
+        if (index < INPUTS && type == INPUT_KEYBOARD)
+            state.inputs.list[index].keymap = getkeymap(index, KEYMAP_DEFAULT);
 
     }
 
 }
 
-static void loadreference(char *data, char *path, char *query, char *kind)
+static void adddefaults(void)
 {
 
-    if (cstring_length(path))
-        configlines(data, system_feed(0, 0, data, 0x4000, "mq -query %s -kind %s %s", query, kind, path));
+    adddefaultinputs(INPUT_KEYBOARD, "keyboard");
+    adddefaultinputs(INPUT_MOUSE, "mouse");
+    adddefaultinputs(INPUT_TOUCH, "touch");
 
 }
 
+static void setreference(char *out, char *value)
+{
+
+    if (cstring_length(value) < REFERENCESIZE)
+        cstring_write_fmt(out, REFERENCESIZE, 0, "%s\\0", value);
+
+}
+
+/* the background is decoded again only when it names another file */
+static void setwm(void)
+{
+
+    char *background = config_getstring("background");
+    unsigned int scale = readnumber(config_getstring("cursor"), 10, 100);
+    unsigned int i;
+
+    state.layout = (cstring_match(config_getstring("layout"), "tiling")) ? LAYOUT_TILING : LAYOUT_DEFAULT;
+    state.opaque = cstring_match(config_getstring("transparency"), "off");
+    state.cursorscale = (scale >= 50 && scale <= 400) ? scale : 100;
+
+    for (i = 0; i < VIDEOS; i++)
+        state.video[i].blit.opaque = state.opaque;
+
+    if (!cstring_match(state.background, background))
+    {
+
+        setreference(state.background, background);
+        loadbackground(state.background, cstring_length(state.background));
+
+    }
+
+    setreference(state.theme, config_getstring("theme"));
+
+}
+
+static struct message_videoconf readmode(char *value)
+{
+
+    unsigned int length = cstring_length(value);
+    unsigned int x1 = buffer_findbyte(value, length, 'x');
+    unsigned int x2 = (x1 < length) ? x1 + 1 + buffer_findbyte(value + x1 + 1, length - x1 - 1, 'x') : length;
+    struct message_videoconf mode;
+
+    mode.width = 0;
+    mode.height = 0;
+    mode.bpp = 4;
+
+    if (x2 < length)
+    {
+
+        unsigned int width = cstring_read_value(value, x1, 10);
+        unsigned int height = cstring_read_value(value + x1 + 1, x2 - x1 - 1, 10);
+        unsigned int bpp = cstring_read_value(value + x2 + 1, length - x2 - 1, 10) / 8;
+
+        if (width && height && bpp)
+        {
+
+            mode.width = width;
+            mode.height = height;
+            mode.bpp = bpp;
+
+        }
+
+    }
+
+    return mode;
+
+}
+
+static void readvideos(void)
+{
+
+    state.nvideoconfigs = 0;
+
+    while (state.nvideoconfigs < VIDEOS)
+    {
+
+        char *device = getfield("video.devices", state.nvideoconfigs, "device");
+        struct videoconfig *config = &state.videoconfig[state.nvideoconfigs];
+        struct message_videoconf mode;
+
+        if (!device[0] || cstring_length(device) >= DEVICENAME)
+            break;
+
+        mode = readmode(getfield("video.devices", state.nvideoconfigs, "mode"));
+        config->videoconf.width = mode.width;
+        config->videoconf.height = mode.height;
+        config->videoconf.bpp = mode.bpp;
+        config->enabled = !cstring_match(getfield("video.devices", state.nvideoconfigs, "enabled"), "off");
+
+        cstring_write_fmt(config->device, DEVICENAME, 0, "%s\\0", device);
+
+        state.nvideoconfigs++;
+
+    }
+
+}
+
+static void readbindings(void)
+{
+
+    unsigned int i;
+
+    bind_reset();
+
+    for (i = 0; getfield("wm-bindings.binding", i, "key")[0]; i++)
+        bind_add(getfield("wm-bindings.binding", i, "key"), getfield("wm-bindings.binding", i, "mod"), getfield("wm-bindings.binding", i, "action"), getfield("wm-bindings.binding", i, "command"));
+
+}
+
+/* the theme is a file the wm config names */
+static void loadtheme(char *path)
+{
+
+    static char data[THEMESIZE];
+    static struct mq_node nodes[THEMENODES];
+    struct mq_document document;
+    unsigned int colors;
+    unsigned int color;
+    unsigned int i;
+
+    document.data = data;
+    document.count = fs_read_path(path, data, THEMESIZE);
+    document.nodes = nodes;
+    document.maxnodes = THEMENODES;
+
+    if (document.count >= THEMESIZE || !mq_parse(&document))
+        return;
+
+    colors = mq_find(&document, "colors");
+
+    for (i = 0; (color = mq_getchild(&document, colors, i)) != MQ_NONE; i++)
+    {
+
+        unsigned int name = mq_findchild(&document, color, mq_maketext("name"));
+        unsigned int value = mq_findchild(&document, color, mq_maketext("value"));
+
+        if (mq_istyped(&document, name, MQ_NODE_SCALAR) && mq_istyped(&document, value, MQ_NODE_SCALAR))
+        {
+
+            struct mq_text n = mq_gettext(&document, name);
+            struct mq_text v = mq_gettext(&document, value);
+
+            if (n.length && n.length < 64 && v.length)
+            {
+
+                char text[64];
+
+                cstring_write_fmt(text, 64, 0, "%w\\0", n.start, &n.length);
+                cmap_set(text, cstring_read_value(v.start, v.length, 16));
+
+            }
+
+        }
+
+    }
+
+}
+
+static void readconfig(void)
+{
+
+    setwm();
+    readvideos();
+    readinputs(INPUT_KEYBOARD, "keyboard.devices");
+    readinputs(INPUT_MOUSE, "mouse.devices");
+    readinputs(INPUT_TOUCH, "touch.devices");
+    readbindings();
+    adddefaults();
+    loadtheme(state.theme);
+
+}
+
+/* the wm config came with the spawn; the device configs and the bindings are asked for */
 static void loadconfig(unsigned int config)
 {
 
-    static char data[0x4000];
+    struct message *message;
 
     if (config)
     {
 
-        unsigned int count = 0;
-        struct message *message;
+        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "video keyboard mouse touch wm-bindings");
 
-        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wm video keyboard mouse touch");
-
-        /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
+        /* a polled config is not stored on its own */
         while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-            count += buffer_write(data, 0x4000, message->data, message->length, count);
-
-        configlines(data, count);
+            config_store(message->data, message->length);
 
     }
 
-    adddefaults();
+    readconfig();
 
-    /* the theme and bindings are files the wm config names */
-    loadreference(data, state.theme, ".colors", "color");
-    loadreference(data, state.binding, ".binding", "binding");
+    state.reconfigure = 0;
 
 }
 
@@ -4035,7 +4059,7 @@ static void onmain(struct message *message)
     }
 
     if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wm video keyboard mouse touch wm-bindings"), "wm video keyboard mouse touch wm-bindings");
 
     applyinputs();
     configurevideo(state.video[0].channel);
@@ -4044,7 +4068,14 @@ static void onmain(struct message *message)
     draw();
 
     while (channel_process() && channel_drain())
+    {
+
+        if (state.reconfigure)
+            reconfigure();
+
         draw();
+
+    }
 
     state.inputs.count = 0;
 
@@ -4932,6 +4963,23 @@ static void applyconfig(struct message_videoconf *videoconf, unsigned int channe
 
 }
 
+static void reconfigure(void)
+{
+
+    struct message_videoconf videoconf = state.video[0].videoconf;
+    unsigned int channel = state.video[0].channel;
+
+    state.reconfigure = 0;
+
+    readconfig();
+    loadcursors();
+    applyinputs();
+
+    if (channel)
+        applyconfig(&videoconf, channel);
+
+}
+
 static void onvideoinfo(struct message *message)
 {
 
@@ -5055,18 +5103,11 @@ static void onwmrenderdata(struct message *message)
 
 }
 
+/* several configs come at once and reading them waits for files, so they are read together between messages */
 static void onconfig(struct message *message)
 {
 
-    struct message_videoconf videoconf = state.video[0].videoconf;
-    unsigned int channel = state.video[0].channel;
-
-    configlines(message->data, message->length);
-    adddefaults();
-    loadcursors();
-
-    if (channel)
-        applyconfig(&videoconf, channel);
+    state.reconfigure = 1;
 
 }
 

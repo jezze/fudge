@@ -12,6 +12,7 @@
 #define DEVICES                         4
 #define DEVICENAME                      32
 #define VOLUME_FULL                     100
+#define PATHSIZE                        64
 
 struct listing
 {
@@ -513,45 +514,35 @@ static void adddefaults(void)
 
 }
 
-static void readdevice(char *line, unsigned int length)
+static char *getfield(unsigned int index, char *key)
 {
 
-    struct line_value device = line_getvalue(line, length, "device");
-    struct line_value volume = line_getvalue(line, length, "volume");
-    struct line_value enabled = line_getvalue(line, length, "enabled");
-    char name[DEVICENAME];
+    char path[PATHSIZE];
 
-    if (!device.length || device.length >= DEVICENAME)
-        return;
+    cstring_write_fmt(path, PATHSIZE, 0, "audio.devices[%u].%s\\0", &index, key);
 
-    cstring_write_fmt(name, DEVICENAME, 0, "%w\\0", device.start, &device.length);
-    adddevice(name, (volume.length) ? cstring_read_value(volume.start, volume.length, 10) : VOLUME_FULL, !(enabled.length == 3 && buffer_match(enabled.start, "off", 3)));
+    return config_getstring(path);
 
 }
 
-static void configline(char *line, unsigned int length)
+static void readconfig(void)
 {
 
-    if (line_iskind(line, length, "audios"))
-        configured.count = 0;
-    else if (line_iskind(line, length, "audio"))
-        readdevice(line, length);
+    unsigned int i;
 
-}
+    configured.count = 0;
 
-static void configlines(char *data, unsigned int count)
-{
-
-    unsigned int length;
-    char *line;
-
-    for (line = data; line < data + count; line += length + 1)
+    for (i = 0; i < DEVICES; i++)
     {
 
-        length = buffer_findbyte(line, data + count - line, '\n');
+        char *device = getfield(i, "device");
+        char *volume = getfield(i, "volume");
 
-        if (length)
-            configline(line, length);
+        if (!device[0])
+            break;
+
+        if (cstring_length(device) < DEVICENAME)
+            adddevice(device, (volume[0]) ? cstring_read_value(volume, cstring_length(volume), 10) : VOLUME_FULL, !cstring_match(getfield(i, "enabled"), "off"));
 
     }
 
@@ -614,7 +605,7 @@ static void applyconfig(void)
 static void onconfig(struct message *message)
 {
 
-    configlines(message->data, message->length);
+    readconfig();
     adddefaults();
     applyconfig();
 
@@ -707,17 +698,13 @@ static void onwalkrequest(struct message *message)
 static void loadconfig(unsigned int config)
 {
 
-    static char data[0x1000];
-    unsigned int count = 0;
     struct message *message;
 
     channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
 
-    /* handling a line can wait for other messages, so the lines are kept until the response says there are no more */
+    /* a polled config is not stored on its own */
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        count += buffer_write(data, 0x1000, message->data, message->length, count);
-
-    configlines(data, count);
+        config_store(message->data, message->length);
 
 }
 
@@ -731,6 +718,7 @@ static void onmain(struct message *message)
     if (config)
         loadconfig(config);
 
+    readconfig();
     adddefaults();
     applyconfig();
 
@@ -763,7 +751,7 @@ static void onmain(struct message *message)
     channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
 
     if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("audiosrv audio"), "audiosrv audio");
 
     channel_hold();
 

@@ -303,46 +303,19 @@ static void choose(char *mode)
 
 }
 
-static void configlines(char *data, unsigned int count)
+static void readconfig(void)
 {
 
-    unsigned int length;
-    char *line;
+    char *value = config_getstring("wrap");
+    unsigned int i;
 
-    for (line = data; line < data + count; line += length + 1)
+    for (i = 0; i < NUM_WRAPS; i++)
     {
 
-        length = buffer_findbyte(line, data + count - line, '\n');
-
-        if (line_iskind(line, length, "wedit"))
-        {
-
-            struct line_value value = line_getvalue(line, length, "wrap");
-            unsigned int i;
-
-            for (i = 0; i < NUM_WRAPS; i++)
-            {
-
-                if (value.length == cstring_length(wraps[i]) && buffer_match(value.start, wraps[i], value.length))
-                    wrap = i;
-
-            }
-
-        }
+        if (cstring_match(value, wraps[i]))
+            wrap = i;
 
     }
-
-}
-
-static void loadconfig(void)
-{
-
-    struct message *message;
-
-    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wedit");
-
-    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
 
 }
 
@@ -351,7 +324,7 @@ static void onconfig(struct message *message)
 
     unsigned int old = wrap;
 
-    configlines(message->data, message->length);
+    readconfig();
 
     if (wm && wrap != old)
         setwrap();
@@ -363,8 +336,7 @@ static void onmain(struct message *message)
 
     config = channel_lookup(config_getstring("config-service"));
 
-    if (config)
-        loadconfig();
+    readconfig();
 
     wm = channel_lookup(config_getstring("wm-service"));
 
@@ -377,7 +349,7 @@ static void onmain(struct message *message)
         showfile();
 
         if (config)
-            channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wedit"), "wedit");
 
         channel_hold();
 

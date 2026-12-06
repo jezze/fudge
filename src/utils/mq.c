@@ -455,71 +455,13 @@ static unsigned int matchfilter(struct parser *ps, struct piece *piece)
 
 }
 
-static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
-{
-
-    struct parser field;
-
-    field.pos = ps->pos;
-    field.source = ps->source;
-    field.failed = 0;
-
-    next(&field);
-    skip_separators(&field);
-
-    while (!is_object_end(&field))
-    {
-
-        char *name = field.pos;
-        unsigned int len = 0;
-
-        while (is_key_char(&field))
-        {
-
-            next(&field);
-
-            len++;
-
-        }
-
-        skip_separators(&field);
-
-        if (is_quote(&field))
-        {
-
-            char *start = field.pos;
-            unsigned int length;
-
-            skip_string(&field);
-
-            length = field.pos - start;
-            c += cstring_write_fmt(line, MESSAGE_SIZE - 1, c, " %w %w", name, &len, start, &length);
-
-        }
-
-        else
-        {
-
-            skip_value(&field);
-
-        }
-
-        skip_separators(&field);
-
-    }
-
-    return c;
-
-}
-
 static void output(struct parser *ps, char *format)
 {
 
-    char *kind = config_getstring("kind");
     char line[MESSAGE_SIZE];
     unsigned int c = 0;
 
-    if (!format[0] && !kind[0])
+    if (!format[0])
     {
 
         struct value value = getvalue(ps);
@@ -546,22 +488,6 @@ static void output(struct parser *ps, char *format)
             skip_separators(ps);
 
         }
-
-        return;
-
-    }
-
-    if (kind[0])
-    {
-
-        c += cstring_write_fmt(line, MESSAGE_SIZE - 1, c, "%s", kind);
-
-        if (is_object_start(ps))
-            c = writepairs(ps, line, c);
-
-        line[c] = '\n';
-
-        channel_send(ps->source, MESSAGE_TYPE_DATA, c + 1, line);
 
         return;
 

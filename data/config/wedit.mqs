@@ -21,7 +21,4 @@
       ]
     }
   ]
-  apply [
-    { kind "wedit" }
-  ]
 }

@@ -34,8 +34,4 @@
       ]
     }
   ]
-  apply [
-    { line "videos" }
-    { query "devices" kind "video" }
-  ]
 }

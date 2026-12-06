@@ -27,6 +27,6 @@ struct bind_binding
 
 };
 
-void bind_add(char *line, unsigned int length);
+void bind_add(char *key, char *mod, char *action, char *command);
 void bind_reset(void);
 struct bind_binding *bind_find(unsigned int key, unsigned int mod);

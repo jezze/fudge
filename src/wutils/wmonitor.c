@@ -860,65 +860,19 @@ static void settimer(unsigned int id, unsigned int ms)
 
 }
 
-static void configlines(char *data, unsigned int count)
+static void readconfig(void)
 {
 
-    unsigned int length;
-    char *line;
+    unsigned int ms = config_getdecimal("interval");
+    unsigned int hz = config_getdecimal("framerate");
 
-    for (line = data; line < data + count; line += length + 1)
-    {
+    if (ms >= MININTERVAL)
+        interval = ms;
 
-        length = buffer_findbyte(line, data + count - line, '\n');
-
-        if (line_iskind(line, length, "wmonitor"))
-        {
-
-            struct line_value value = line_getvalue(line, length, "interval");
-            struct line_value rate = line_getvalue(line, length, "framerate");
-
-            if (value.length)
-            {
-
-                unsigned int ms = cstring_read_value(value.start, value.length, 10);
-
-                if (ms >= MININTERVAL)
-                    interval = ms;
-
-            }
-
-            if (rate.length == 4 && buffer_match(rate.start, "sync", 4))
-            {
-
-                framerate = 0;
-
-            }
-
-            else if (rate.length)
-            {
-
-                unsigned int hz = cstring_read_value(rate.start, rate.length, 10);
-
-                if (hz && hz <= MAXFRAMERATE)
-                    framerate = hz;
-
-            }
-
-        }
-
-    }
-
-}
-
-static void loadconfig(void)
-{
-
-    struct message *message;
-
-    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "wmonitor");
-
-    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        configlines(message->data, message->length);
+    if (cstring_match(config_getstring("framerate"), "sync"))
+        framerate = 0;
+    else if (hz && hz <= MAXFRAMERATE)
+        framerate = hz;
 
 }
 
@@ -935,7 +889,7 @@ static void onconfig(struct message *message)
     unsigned int oldinterval = interval;
     unsigned int oldframerate = framerate;
 
-    configlines(message->data, message->length);
+    readconfig();
 
     if (timer && interval != oldinterval)
         settimer(TIMER_REFRESH, interval);
@@ -950,8 +904,7 @@ static void onmain(struct message *message)
 
     config = channel_lookup(config_getstring("config-service"));
 
-    if (config)
-        loadconfig();
+    readconfig();
 
     timer = channel_lookup(config_getstring("timer-service"));
     smp = channel_lookup(config_getstring("smp-service"));
@@ -977,7 +930,7 @@ static void onmain(struct message *message)
         }
 
         if (config)
-            channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wmonitor"), "wmonitor");
 
         channel_hold();
 
