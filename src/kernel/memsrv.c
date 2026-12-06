@@ -665,7 +665,6 @@ static unsigned int pin(struct file *file)
     if (file->pinned)
         return 1;
 
-    /* pages mapped into tasks can not move */
     if (!count || file->ntasks)
         return 0;
 
@@ -704,7 +703,6 @@ static unsigned int pin(struct file *file)
 
     }
 
-    /* code may run from a pinned file, so its pages never move, grow or go back */
     file->pinned = 1;
 
     return 1;
@@ -963,7 +961,6 @@ unsigned long memsrv_getpage(struct mmap_entry *entry, unsigned long vaddress)
 
     file = getused(entry->paddress);
 
-    /* a stack grows down from the top of its entry, so its file grows a page at a time from the top */
     if (file && file->growsdown)
     {
 
@@ -1140,7 +1137,6 @@ void memsrv_addmemory(unsigned long address, unsigned long size)
     if (end > getaddress(npages))
         end = getaddress(npages);
 
-    /* the first memory given holds the page lists, which every page of the span has an entry in */
     if (!next && end > address)
     {
 

@@ -272,7 +272,6 @@ unsigned int kernel_continue(struct core *core)
 
         struct task *task = pool_gettask(core->itask);
 
-        /* a task on an isolated core goes back through the scheduler to be moved */
         if (core->state == CORE_STATE_ACTIVE && !task->signals.kill && !task->signals.block && !task->signals.yield && task->aborted != TASK_ABORT_PENDING)
         {
 
@@ -291,7 +290,6 @@ unsigned int kernel_continue(struct core *core)
 void kernel_schedule(struct core *core, unsigned int counter)
 {
 
-    /* the running task is charged before the core moves its count on */
     if (core->itask)
         pool_gettask(core->itask)->busy += counter - core->since;
 
@@ -315,7 +313,6 @@ void kernel_schedule(struct core *core, unsigned int counter)
 
     unblocktasks();
 
-    /* an isolated core hands what waits on it to the other cores and runs nothing */
     if (core->state != CORE_STATE_ACTIVE)
     {
 
@@ -328,7 +325,6 @@ void kernel_schedule(struct core *core, unsigned int counter)
 
     }
 
-    /* a core with nothing of its own takes a task waiting on another core */
     while ((core->itask = pool_picktaskfrom(&core->tasks)) || (core->itask = steal(core)))
     {
 
@@ -487,13 +483,17 @@ static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, un
     entry->vaddress -= head;
     entry->size = span;
 
-    if (!entry->paddress)
-        return 0;
+    if (entry->paddress)
+    {
 
-    if (id)
-        return memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset) == entry->fsize;
-    else
-        return memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head) == entry->fsize;
+        if (id)
+            return memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset) == entry->fsize;
+        else
+            return memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head) == entry->fsize;
+
+    }
+
+    return 0;
 
 }
 
