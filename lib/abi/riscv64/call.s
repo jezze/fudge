@@ -8,8 +8,8 @@
 .set CALL_INDEX_UNLOAD,                 0x08
 .set CALL_INDEX_ANNOUNCE,               0x09
 .set CALL_INDEX_PAGEALLOC,              0x0A
-.set CALL_INDEX_PAGEFREE,               0x0D
-.set CALL_INDEX_PAGEHAND,               0x0E
+.set CALL_INDEX_PAGEFREE,               0x0B
+.set CALL_INDEX_PAGEHAND,               0x0C
 .set CALL_FRAME,                        48
 
 # The kernel reads the arguments from the user stack in the same layout as on x86_64:

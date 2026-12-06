@@ -294,10 +294,10 @@ void abi_setup(void)
     abi_setcallback(0x08, unload);
     abi_setcallback(0x09, announce);
     abi_setcallback(0x0A, pagealloc);
-    abi_setcallback(0x0B, debug);
-    abi_setcallback(0x0C, debug);
-    abi_setcallback(0x0D, pagefree);
-    abi_setcallback(0x0E, pagehand);
+    abi_setcallback(0x0B, pagefree);
+    abi_setcallback(0x0C, pagehand);
+    abi_setcallback(0x0D, debug);
+    abi_setcallback(0x0E, debug);
     abi_setcallback(0x0F, debug);
 
 }

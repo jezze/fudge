@@ -8,8 +8,8 @@
 .set CALL_INDEX_UNLOAD,                 0x08
 .set CALL_INDEX_ANNOUNCE,               0x09
 .set CALL_INDEX_PAGEALLOC,              0x0A
-.set CALL_INDEX_PAGEFREE,               0x0D
-.set CALL_INDEX_PAGEHAND,               0x0E
+.set CALL_INDEX_PAGEFREE,               0x0B
+.set CALL_INDEX_PAGEHAND,               0x0C
 
 # The kernel reads the arguments from the user stack as {return address, arguments...}, which is how the
 # caller left them. The index goes in d0 and so does the result.
