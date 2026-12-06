@@ -3,7 +3,6 @@
 
 #define INPUT_SIZE                      0x10000
 #define NUM_NODES                       2048
-#define NUM_DEPTH                       16
 #define NUM_WIDGETS                     512
 #define LABEL_SIZE                      256
 #define VALUE_SIZE                      256
@@ -18,51 +17,6 @@
 #define LINES_SIZE                      0x8000
 #define LINE_SIZE                       512
 #define ROW_COST                        7
-#define NODE_OBJECT                     1
-#define NODE_ARRAY                      2
-#define NODE_SCALAR                     3
-#define NODE_NONE                       NUM_NODES
-
-struct node
-{
-
-    unsigned int type;
-    unsigned int parent;
-    unsigned int index;
-    unsigned int key;
-    unsigned int keylength;
-    unsigned int start;
-    unsigned int length;
-    unsigned int next;
-
-};
-
-struct document
-{
-
-    char data[INPUT_SIZE];
-    unsigned int count;
-    struct node nodes[NUM_NODES];
-    unsigned int nnodes;
-
-};
-
-struct parser
-{
-
-    struct document *document;
-    unsigned int pos;
-    unsigned int failed;
-
-};
-
-struct text
-{
-
-    char *start;
-    unsigned int length;
-
-};
 
 /* a value in the file, or the object its missing key goes into; field is the schema entry describing it */
 struct target
@@ -106,7 +60,9 @@ struct config
 
     char path[PATH_SIZE];
     char schemapath[PATH_SIZE];
-    struct document document;
+    char data[INPUT_SIZE];
+    struct mq_node nodes[NUM_NODES];
+    struct mq_document document;
     unsigned int loaded;
     unsigned int changed;
     unsigned int selected[NUM_NODES];
@@ -148,8 +104,10 @@ struct area
 static struct config files[NUM_FILES];
 static unsigned int nfiles;
 static struct config *config = &files[0];
-static struct document *file = &files[0].document;
-static struct document schema;
+static struct mq_document *file = &files[0].document;
+static char schemadata[INPUT_SIZE];
+static struct mq_node schemanodes[NUM_NODES];
+static struct mq_document schema;
 static unsigned int schemaowner = NUM_FILES;
 static struct area areas[NUM_AREAS];
 static unsigned int nareas;
@@ -163,206 +121,26 @@ static unsigned int selectingfile;
 static unsigned int isselecting;
 static unsigned int isopening;
 static char pending[LABEL_SIZE];
-static unsigned int newrecord = NODE_NONE;
+static unsigned int newrecord = MQ_NONE;
 static char newdevice[DEVICE_SIZE];
 static struct batch batch;
-static struct document side;
-static unsigned int sideelement = NODE_NONE;
+static char sidedata[INPUT_SIZE];
+static struct mq_node sidenodes[NUM_NODES];
+static struct mq_document side;
+static unsigned int sideelement = MQ_NONE;
 
-static char peek(struct parser *parser)
+static void setdocument(struct mq_document *document, char *data, struct mq_node *nodes)
 {
 
-    return (parser->pos < parser->document->count) ? parser->document->data[parser->pos] : '\0';
-
-}
-
-static unsigned int iswhite(char c)
-{
-
-    return c == ' ' || c == '\t' || c == '\n';
-
-}
-
-static unsigned int isseparator(char c)
-{
-
-    return iswhite(c) || c == ',';
-
-}
-
-static unsigned int iskeychar(char c)
-{
-
-    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
-
-}
-
-static void skipseparators(struct parser *parser)
-{
-
-    while (isseparator(peek(parser)))
-        parser->pos++;
-
-}
-
-static unsigned int parsevalue(struct parser *parser, unsigned int parent, unsigned int depth);
-
-static void parsechildren(struct parser *parser, unsigned int id, unsigned int depth, char end)
-{
-
-    struct document *document = parser->document;
-    unsigned int index = 0;
-
-    parser->pos++;
-
-    skipseparators(parser);
-
-    while (!parser->failed && peek(parser) != end)
-    {
-
-        unsigned int key = parser->pos;
-        unsigned int keylength = 0;
-        unsigned int child;
-
-        if (end == '}')
-        {
-
-            while (iskeychar(peek(parser)))
-                parser->pos++;
-
-            keylength = parser->pos - key;
-
-            if (!keylength || !iswhite(peek(parser)))
-            {
-
-                parser->failed = 1;
-
-                return;
-
-            }
-
-            while (iswhite(peek(parser)))
-                parser->pos++;
-
-        }
-
-        child = parsevalue(parser, id, depth + 1);
-
-        if (parser->failed)
-            return;
-
-        if (!isseparator(peek(parser)) && peek(parser) != end)
-        {
-
-            parser->failed = 1;
-
-            return;
-
-        }
-
-        document->nodes[child].index = index++;
-        document->nodes[child].key = key;
-        document->nodes[child].keylength = keylength;
-
-        skipseparators(parser);
-
-    }
-
-    parser->pos++;
-
-}
-
-static void parsescalar(struct parser *parser, struct node *node)
-{
-
-    node->type = NODE_SCALAR;
-    parser->pos++;
-
-    while (peek(parser) != '"' && peek(parser) != '\0')
-        parser->pos++;
-
-    if (peek(parser) == '"')
-        parser->pos++;
-    else
-        parser->failed = 1;
-
-}
-
-static unsigned int parsevalue(struct parser *parser, unsigned int parent, unsigned int depth)
-{
-
-    struct document *document = parser->document;
-    unsigned int id = document->nnodes;
-    struct node *node;
-
-    if (id >= NUM_NODES || depth >= NUM_DEPTH || (peek(parser) != '{' && peek(parser) != '[' && peek(parser) != '"'))
-    {
-
-        parser->failed = 1;
-
-        return NODE_NONE;
-
-    }
-
-    node = &document->nodes[id];
-    node->parent = parent;
-    node->index = 0;
-    node->key = 0;
-    node->keylength = 0;
-    node->start = parser->pos;
-    document->nnodes++;
-
-    if (peek(parser) == '{')
-    {
-
-        node->type = NODE_OBJECT;
-
-        parsechildren(parser, id, depth, '}');
-
-    }
-
-    else if (peek(parser) == '[')
-    {
-
-        node->type = NODE_ARRAY;
-
-        parsechildren(parser, id, depth, ']');
-
-    }
-
-    else
-    {
-
-        parsescalar(parser, node);
-
-    }
-
-    node->length = parser->pos - node->start;
-    node->next = document->nnodes;
-
-    return id;
-
-}
-
-static unsigned int parse(struct document *document)
-{
-
-    struct parser parser;
-
-    parser.document = document;
-    parser.pos = 0;
-    parser.failed = 0;
+    document->data = data;
+    document->count = 0;
+    document->nodes = nodes;
+    document->maxnodes = NUM_NODES;
     document->nnodes = 0;
 
-    skipseparators(&parser);
-    parsevalue(&parser, NODE_NONE, 0);
-    skipseparators(&parser);
-
-    return !parser.failed && parser.pos == document->count;
-
 }
 
-static char *load(struct document *document, char *path)
+static char *load(struct mq_document *document, char *path)
 {
 
     unsigned int target = fs_auth(path);
@@ -379,7 +157,7 @@ static char *load(struct document *document, char *path)
     if (document->count == INPUT_SIZE)
         return "File is too large";
 
-    if (!parse(document))
+    if (!mq_parse(document))
         return "File could not be parsed";
 
     return 0;
@@ -408,78 +186,7 @@ static unsigned int savefile(char *path, char *buffer, unsigned int count)
 
 }
 
-static struct text maketext(char *string)
-{
-
-    struct text text;
-
-    text.start = string;
-    text.length = cstring_length(string);
-
-    return text;
-
-}
-
-static struct text gettext(struct document *document, unsigned int id)
-{
-
-    struct text text;
-    struct node *node = &document->nodes[id];
-
-    text.start = document->data + node->start + 1;
-    text.length = node->length - 2;
-
-    return text;
-
-}
-
-static struct text getkey(struct document *document, unsigned int id)
-{
-
-    struct text text;
-
-    text.start = document->data + document->nodes[id].key;
-    text.length = document->nodes[id].keylength;
-
-    return text;
-
-}
-
-static unsigned int matchtext(struct text a, struct text b)
-{
-
-    return a.length == b.length && buffer_match(a.start, b.start, a.length);
-
-}
-
-static unsigned int istyped(struct document *document, unsigned int id, unsigned int type)
-{
-
-    return id < document->nnodes && document->nodes[id].type == type;
-
-}
-
-static unsigned int findchild(struct document *document, unsigned int parent, struct text key)
-{
-
-    unsigned int child;
-
-    if (!istyped(document, parent, NODE_OBJECT))
-        return NODE_NONE;
-
-    for (child = parent + 1; child < document->nodes[parent].next; child = document->nodes[child].next)
-    {
-
-        if (matchtext(getkey(document, child), key))
-            return child;
-
-    }
-
-    return NODE_NONE;
-
-}
-
-static unsigned int countchildren(struct document *document, unsigned int parent)
+static unsigned int countchildren(struct mq_document *document, unsigned int parent)
 {
 
     unsigned int count = 0;
@@ -492,42 +199,25 @@ static unsigned int countchildren(struct document *document, unsigned int parent
 
 }
 
-static unsigned int getchild(struct document *document, unsigned int parent, unsigned int index)
+static struct mq_text getattribute(unsigned int field, char *key)
 {
 
-    unsigned int child;
+    unsigned int id = mq_findchild(&schema, field, mq_maketext(key));
 
-    for (child = parent + 1; child < document->nodes[parent].next; child = document->nodes[child].next)
-    {
-
-        if (!index--)
-            return child;
-
-    }
-
-    return NODE_NONE;
+    return (mq_istyped(&schema, id, MQ_NODE_SCALAR)) ? mq_gettext(&schema, id) : mq_maketext("");
 
 }
 
-static struct text getattribute(unsigned int field, char *key)
+static unsigned int findpath(struct mq_document *document, unsigned int context, struct mq_text path)
 {
 
-    unsigned int id = findchild(&schema, field, maketext(key));
-
-    return (istyped(&schema, id, NODE_SCALAR)) ? gettext(&schema, id) : maketext("");
-
-}
-
-static unsigned int findpath(struct document *document, unsigned int context, struct text path)
-{
-
-    while (path.length && context != NODE_NONE)
+    while (path.length && context != MQ_NONE)
     {
 
-        struct text key = path;
+        struct mq_text key = path;
 
         key.length = buffer_findbyte(path.start, path.length, '.');
-        context = findchild(document, context, key);
+        context = mq_findchild(document, context, key);
         path.start += key.length;
         path.length -= key.length;
 
@@ -548,22 +238,22 @@ static unsigned int findpath(struct document *document, unsigned int context, st
 static unsigned int getlist(unsigned int field, char *key)
 {
 
-    unsigned int id = findchild(&schema, field, maketext(key));
+    unsigned int id = mq_findchild(&schema, field, mq_maketext(key));
 
-    return (istyped(&schema, id, NODE_ARRAY)) ? id : NODE_NONE;
+    return (mq_istyped(&schema, id, MQ_NODE_ARRAY)) ? id : MQ_NONE;
 
 }
 
 static unsigned int istype(unsigned int field, char *type)
 {
 
-    struct text value = getattribute(field, "type");
+    struct mq_text value = getattribute(field, "type");
 
-    return matchtext((value.length) ? value : maketext("text"), maketext(type));
+    return mq_matchtext((value.length) ? value : mq_maketext("text"), mq_maketext(type));
 
 }
 
-static struct text lastsegment(struct text path)
+static struct mq_text lastsegment(struct mq_text path)
 {
 
     unsigned int dot;
@@ -583,17 +273,17 @@ static struct text lastsegment(struct text path)
 static struct target resolve(unsigned int context, unsigned int field)
 {
 
-    struct text path = getattribute(field, "path");
+    struct mq_text path = getattribute(field, "path");
     struct target target;
 
     target.node = context;
-    target.parent = NODE_NONE;
+    target.parent = MQ_NONE;
     target.field = field;
     target.enabled = 1;
-    target.create = NODE_NONE;
+    target.create = MQ_NONE;
     target.device[0] = '\0';
 
-    if (context == NODE_NONE && newrecord != NODE_NONE)
+    if (context == MQ_NONE && newrecord != MQ_NONE)
     {
 
         target.create = newrecord;
@@ -602,14 +292,14 @@ static struct target resolve(unsigned int context, unsigned int field)
 
     }
 
-    while (path.length && target.node != NODE_NONE)
+    while (path.length && target.node != MQ_NONE)
     {
 
-        struct text key = path;
+        struct mq_text key = path;
 
         key.length = buffer_findbyte(path.start, path.length, '.');
         target.parent = target.node;
-        target.node = findchild(file, target.parent, key);
+        target.node = mq_findchild(file, target.parent, key);
         path.start += key.length;
         path.length -= key.length;
 
@@ -624,17 +314,17 @@ static struct target resolve(unsigned int context, unsigned int field)
     }
 
     if (path.length)
-        target.parent = NODE_NONE;
+        target.parent = MQ_NONE;
 
     return target;
 
 }
 
-static unsigned int checkwhen(unsigned int context, struct text when, unsigned int fields)
+static unsigned int checkwhen(unsigned int context, struct mq_text when, unsigned int fields)
 {
 
-    struct text key = when;
-    struct text value;
+    struct mq_text key = when;
+    struct mq_text value;
     unsigned int node;
     unsigned int sibling;
 
@@ -645,19 +335,19 @@ static unsigned int checkwhen(unsigned int context, struct text when, unsigned i
 
     value.start = when.start + key.length + 1;
     value.length = when.length - key.length - 1;
-    node = findchild(file, context, key);
+    node = mq_findchild(file, context, key);
 
-    if (istyped(file, node, NODE_SCALAR))
-        return matchtext(gettext(file, node), value);
+    if (mq_istyped(file, node, MQ_NODE_SCALAR))
+        return mq_matchtext(mq_gettext(file, node), value);
 
-    if (fields == NODE_NONE)
+    if (fields == MQ_NONE)
         return 0;
 
     for (sibling = fields + 1; sibling < schema.nodes[fields].next; sibling = schema.nodes[sibling].next)
     {
 
-        if (matchtext(getattribute(sibling, "path"), key))
-            return matchtext(getattribute(sibling, "default"), value);
+        if (mq_matchtext(getattribute(sibling, "path"), key))
+            return mq_matchtext(getattribute(sibling, "default"), value);
 
     }
 
@@ -704,7 +394,7 @@ static unsigned int splice(unsigned int offset, unsigned int removed, char *text
     buffer_copy(file->data, copy, count);
 
     file->count = count;
-    config->loaded = parse(file);
+    config->loaded = mq_parse(file);
 
     return config->loaded;
 
@@ -714,9 +404,9 @@ static unsigned int change(unsigned int id, char *value)
 {
 
     char buffer[INSERT_SIZE];
-    struct node *node;
+    struct mq_node *node;
 
-    if (!isvalid(value) || !istyped(file, id, NODE_SCALAR))
+    if (!isvalid(value) || !mq_istyped(file, id, MQ_NODE_SCALAR))
         return 0;
 
     node = &file->nodes[id];
@@ -725,18 +415,18 @@ static unsigned int change(unsigned int id, char *value)
 
 }
 
-static unsigned int insert(unsigned int parent, struct text key, char *value, unsigned int raw)
+static unsigned int insert(unsigned int parent, struct mq_text key, char *value, unsigned int raw)
 {
 
     char buffer[INSERT_SIZE];
-    struct node *node;
-    unsigned int last = NODE_NONE;
+    struct mq_node *node;
+    unsigned int last = MQ_NONE;
     unsigned int child;
     unsigned int offset;
     unsigned int multiline;
     unsigned int count = 0;
 
-    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE || !istyped(file, parent, NODE_OBJECT))
+    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE || !mq_istyped(file, parent, MQ_NODE_OBJECT))
         return 0;
 
     node = &file->nodes[parent];
@@ -745,7 +435,7 @@ static unsigned int insert(unsigned int parent, struct text key, char *value, un
     for (child = parent + 1; child < node->next; child = file->nodes[child].next)
         last = child;
 
-    if (last == NODE_NONE && multiline)
+    if (last == MQ_NONE && multiline)
     {
 
         unsigned int line = node->start;
@@ -760,7 +450,7 @@ static unsigned int insert(unsigned int parent, struct text key, char *value, un
 
     }
 
-    else if (last == NODE_NONE)
+    else if (last == MQ_NONE)
     {
 
         offset = node->start + 1;
@@ -793,7 +483,7 @@ static unsigned int insert(unsigned int parent, struct text key, char *value, un
     count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w ", key.start, &key.length);
     count += (raw) ? cstring_write_fmt(buffer, INSERT_SIZE, count, "%s", value) : writevalue(buffer, count, value);
 
-    if (last == NODE_NONE && !multiline)
+    if (last == MQ_NONE && !multiline)
         count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
 
     return splice(offset, 0, buffer, count);
@@ -828,8 +518,8 @@ static unsigned int append(unsigned int array, char *element, unsigned int lengt
 {
 
     char buffer[INSERT_SIZE];
-    struct node *node = &file->nodes[array];
-    unsigned int last = NODE_NONE;
+    struct mq_node *node = &file->nodes[array];
+    unsigned int last = MQ_NONE;
     unsigned int child;
     unsigned int count = 0;
     unsigned int offset;
@@ -837,7 +527,7 @@ static unsigned int append(unsigned int array, char *element, unsigned int lengt
     for (child = array + 1; child < node->next; child = file->nodes[child].next)
         last = child;
 
-    if (last != NODE_NONE)
+    if (last != MQ_NONE)
     {
 
         unsigned int line = findline(file->nodes[last].start);
@@ -879,7 +569,7 @@ static unsigned int append(unsigned int array, char *element, unsigned int lengt
 
     }
 
-    return splice(offset, (last == NODE_NONE) ? node->length - 2 : 0, buffer, count);
+    return splice(offset, (last == MQ_NONE) ? node->length - 2 : 0, buffer, count);
 
 }
 
@@ -888,15 +578,15 @@ static unsigned int createrecord(struct target target, char *value)
 
     char element[INSERT_SIZE];
     struct target array = resolve(0, target.create);
-    struct text key = getattribute(target.create, "key");
+    struct mq_text key = getattribute(target.create, "key");
     unsigned int fields = getlist(target.create, "fields");
     unsigned int count = 0;
     unsigned int field;
 
-    if (target.create == NODE_NONE || !isvalid(value) || !isvalid(target.device) || !key.length)
+    if (target.create == MQ_NONE || !isvalid(value) || !isvalid(target.device) || !key.length)
         return 0;
 
-    if (array.node == NODE_NONE)
+    if (array.node == MQ_NONE)
     {
 
         if (!insert(array.parent, lastsegment(getattribute(target.create, "path")), "[]", 1))
@@ -906,17 +596,17 @@ static unsigned int createrecord(struct target target, char *value)
 
     }
 
-    if (!istyped(file, array.node, NODE_ARRAY))
+    if (!mq_istyped(file, array.node, MQ_NODE_ARRAY))
         return 0;
 
     count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w ", key.start, &key.length);
     count += writevalue(element, count, target.device);
 
-    for (field = fields + 1; fields != NODE_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    for (field = fields + 1; fields != MQ_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
     {
 
-        struct text path = getattribute(field, "path");
-        struct text fallback = getattribute(field, "default");
+        struct mq_text path = getattribute(field, "path");
+        struct mq_text fallback = getattribute(field, "default");
         char text[VALUE_SIZE + 1];
 
         if (field != target.field && (!fallback.length || fallback.length > VALUE_SIZE))
@@ -945,10 +635,10 @@ static unsigned int createrecord(struct target target, char *value)
 static unsigned int apply(struct target target, char *value)
 {
 
-    if (target.node != NODE_NONE)
+    if (target.node != MQ_NONE)
         return change(target.node, value);
 
-    if (target.parent != NODE_NONE)
+    if (target.parent != MQ_NONE)
         return insert(target.parent, lastsegment(getattribute(target.field, "path")), value, 0);
 
     return createrecord(target, value);
@@ -970,7 +660,7 @@ static unsigned int loadschema(void)
     if (load(&schema, config->schemapath))
         return 0;
 
-    return istyped(&schema, findchild(&schema, 0, maketext("sections")), NODE_ARRAY);
+    return mq_istyped(&schema, mq_findchild(&schema, 0, mq_maketext("sections")), MQ_NODE_ARRAY);
 
 }
 
@@ -979,7 +669,7 @@ static void startempty(void)
 
     file->count = cstring_write_fmt(file->data, INPUT_SIZE, 0, "{\n}\n");
 
-    parse(file);
+    mq_parse(file);
 
 }
 
@@ -1022,14 +712,14 @@ static unsigned int take(struct budget *budget, unsigned int cost)
 static void writename(struct name *name, struct target target)
 {
 
-    if (target.node != NODE_NONE)
+    if (target.node != MQ_NONE)
     {
 
         cstring_write_fmt(name->id, ID_SIZE, 0, "n%u\\0", &target.node);
 
     }
 
-    else if (target.parent != NODE_NONE)
+    else if (target.parent != MQ_NONE)
     {
 
         cstring_write_fmt(name->id, ID_SIZE, 0, "m%u-%u\\0", &target.parent, &target.field);
@@ -1045,23 +735,23 @@ static void writename(struct name *name, struct target target)
 
 }
 
-static struct text getvalue(struct target target)
+static struct mq_text getvalue(struct target target)
 {
 
-    struct text value;
+    struct mq_text value;
 
-    if (istyped(file, target.node, NODE_SCALAR))
-        value = gettext(file, target.node);
+    if (mq_istyped(file, target.node, MQ_NODE_SCALAR))
+        value = mq_gettext(file, target.node);
     else
         value = getattribute(target.field, "default");
 
-    if (!target.enabled && sideelement != NODE_NONE)
+    if (!target.enabled && sideelement != MQ_NONE)
     {
 
-        unsigned int node = findchild(&side, sideelement, lastsegment(getattribute(target.field, "path")));
+        unsigned int node = mq_findchild(&side, sideelement, lastsegment(getattribute(target.field, "path")));
 
-        if (istyped(&side, node, NODE_SCALAR))
-            value = gettext(&side, node);
+        if (mq_istyped(&side, node, MQ_NODE_SCALAR))
+            value = mq_gettext(&side, node);
 
     }
 
@@ -1078,10 +768,10 @@ static unsigned int iseditable(struct target target)
     if (!target.enabled)
         return 0;
 
-    if (target.node == NODE_NONE)
-        return target.parent != NODE_NONE || target.create != NODE_NONE;
+    if (target.node == MQ_NONE)
+        return target.parent != MQ_NONE || target.create != MQ_NONE;
 
-    return istyped(file, target.node, NODE_SCALAR) && gettext(file, target.node).length <= VALUE_SIZE;
+    return mq_istyped(file, target.node, MQ_NODE_SCALAR) && mq_gettext(file, target.node).length <= VALUE_SIZE;
 
 }
 
@@ -1094,14 +784,14 @@ static void beginrow(char *id)
 
 }
 
-static void addlabel(char *id, struct text label)
+static void addlabel(char *id, struct mq_text label)
 {
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "+ panel id \"%s-label\" in \"%s-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"%s-label\" valign \"middle\" label \"%w\"\n+ layout id \"%s-value\" in \"%s-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n", id, id, id, label.start, &label.length, id, id);
 
 }
 
-static void addtext(char *parent, struct text text, char *weight)
+static void addtext(char *parent, struct mq_text text, char *weight)
 {
 
     reserve();
@@ -1114,7 +804,7 @@ static void addbox(char *parent, struct target target, char *event)
 {
 
     struct name name;
-    struct text value = getvalue(target);
+    struct mq_text value = getvalue(target);
 
     writename(&name, target);
 
@@ -1135,51 +825,51 @@ static void addselect(char *parent, struct target target)
 
 }
 
-static struct text getchoicelabel(unsigned int options, struct text value)
+static struct mq_text getchoicelabel(unsigned int options, struct mq_text value)
 {
 
     unsigned int option;
 
-    if (options != NODE_NONE)
+    if (options != MQ_NONE)
     {
 
         for (option = options + 1; option < schema.nodes[options].next; option = schema.nodes[option].next)
         {
 
-            if (matchtext(getattribute(option, "value"), value))
+            if (mq_matchtext(getattribute(option, "value"), value))
                 return getattribute(option, "label");
 
         }
 
     }
 
-    return (value.length) ? value : maketext("Not set");
+    return (value.length) ? value : mq_maketext("Not set");
 
 }
 
-static struct text getrecorddevice(struct target *target)
+static struct mq_text getrecorddevice(struct target *target)
 {
 
-    unsigned int element = (target->node != NODE_NONE) ? file->nodes[target->node].parent : target->parent;
+    unsigned int element = (target->node != MQ_NONE) ? file->nodes[target->node].parent : target->parent;
     unsigned int fields = schema.nodes[target->field].parent;
     unsigned int node;
 
-    if (target->create != NODE_NONE)
-        return maketext(target->device);
+    if (target->create != MQ_NONE)
+        return mq_maketext(target->device);
 
-    if (element == NODE_NONE || fields == NODE_NONE)
-        return maketext("");
+    if (element == MQ_NONE || fields == MQ_NONE)
+        return mq_maketext("");
 
-    node = findchild(file, element, getattribute(schema.nodes[fields].parent, "key"));
+    node = mq_findchild(file, element, getattribute(schema.nodes[fields].parent, "key"));
 
-    return (istyped(file, node, NODE_SCALAR)) ? gettext(file, node) : maketext("");
+    return (mq_istyped(file, node, MQ_NODE_SCALAR)) ? mq_gettext(file, node) : mq_maketext("");
 
 }
 
 static void addvideomodes(struct name *name, struct target *target)
 {
 
-    struct text device = getrecorddevice(target);
+    struct mq_text device = getrecorddevice(target);
     struct message_videomodes videomodes;
     char channelname[DEVICE_SIZE];
     unsigned int channel;
@@ -1214,7 +904,7 @@ static void addcycle(char *parent, struct target target)
 
     unsigned int options = getlist(target.field, "options");
     struct name name;
-    struct text label = getchoicelabel(options, getvalue(target));
+    struct mq_text label = getchoicelabel(options, getvalue(target));
     unsigned int option;
 
     writename(&name, target);
@@ -1223,11 +913,11 @@ static void addcycle(char *parent, struct target target)
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@- c%s\n+ cycle id \"c%s\" in \"%s\" mode \"%s\" span \"1\" data \"c%s\" onclick \"choose\" label \"%w\"\n", name.id, name.id, parent, (iseditable(target)) ? "normal" : "disabled", name.id, label.start, &label.length);
 
-    for (option = options + 1; options != NODE_NONE && option < schema.nodes[options].next; option = schema.nodes[option].next)
+    for (option = options + 1; options != MQ_NONE && option < schema.nodes[options].next; option = schema.nodes[option].next)
     {
 
-        struct text value = getattribute(option, "value");
-        struct text text = getattribute(option, "label");
+        struct mq_text value = getattribute(option, "value");
+        struct mq_text text = getattribute(option, "label");
 
         reserve();
 
@@ -1235,7 +925,7 @@ static void addcycle(char *parent, struct target target)
 
     }
 
-    if (matchtext(getattribute(target.field, "source"), maketext("videomodes")))
+    if (mq_matchtext(getattribute(target.field, "source"), mq_maketext("videomodes")))
         addvideomodes(&name, &target);
 
 }
@@ -1276,7 +966,7 @@ static void addcell(char *parent, struct target target, unsigned int enabled)
 
 }
 
-static void addchooser(char *id, struct text label, char *event, unsigned int count, struct text current)
+static void addchooser(char *id, struct mq_text label, char *event, unsigned int count, struct mq_text current)
 {
 
     beginrow(id);
@@ -1286,7 +976,7 @@ static void addchooser(char *id, struct text label, char *event, unsigned int co
 
 }
 
-static void addchoice(char *id, unsigned int index, struct text label)
+static void addchoice(char *id, unsigned int index, struct mq_text label)
 {
 
     reserve();
@@ -1330,17 +1020,17 @@ static void rendermissing(struct budget *budget, unsigned int field)
         cstring_write_fmt(value, ID_SIZE, 0, "f%u-value\\0", &field);
         beginrow(id);
         addlabel(id, getattribute(field, "label"));
-        addtext(value, maketext("Not found"), "normal");
+        addtext(value, mq_maketext("Not found"), "normal");
 
     }
 
 }
 
-static struct text getprefix(unsigned int element, struct text key)
+static struct mq_text getprefix(unsigned int element, struct mq_text key)
 {
 
-    unsigned int node = findchild(file, element, key);
-    struct text text = (istyped(file, node, NODE_SCALAR)) ? gettext(file, node) : maketext("");
+    unsigned int node = mq_findchild(file, element, key);
+    struct mq_text text = (mq_istyped(file, node, MQ_NODE_SCALAR)) ? mq_gettext(file, node) : mq_maketext("");
 
     text.length = buffer_findbyte(text.start, text.length, '-');
 
@@ -1348,16 +1038,16 @@ static struct text getprefix(unsigned int element, struct text key)
 
 }
 
-static unsigned int isnewprefix(unsigned int array, unsigned int element, struct text key)
+static unsigned int isnewprefix(unsigned int array, unsigned int element, struct mq_text key)
 {
 
-    struct text prefix = getprefix(element, key);
+    struct mq_text prefix = getprefix(element, key);
     unsigned int other;
 
     for (other = array + 1; other < element; other = file->nodes[other].next)
     {
 
-        if (matchtext(getprefix(other, key), prefix))
+        if (mq_matchtext(getprefix(other, key), prefix))
             return 0;
 
     }
@@ -1366,7 +1056,7 @@ static unsigned int isnewprefix(unsigned int array, unsigned int element, struct
 
 }
 
-static struct text getgroup(unsigned int field, unsigned int array, struct text key)
+static struct mq_text getgroup(unsigned int field, unsigned int array, struct mq_text key)
 {
 
     unsigned int index = 0;
@@ -1382,20 +1072,20 @@ static struct text getgroup(unsigned int field, unsigned int array, struct text 
 
     config->selected[field] = 0;
 
-    return (array + 1 < file->nodes[array].next) ? getprefix(array + 1, key) : maketext("");
+    return (array + 1 < file->nodes[array].next) ? getprefix(array + 1, key) : mq_maketext("");
 
 }
 
-static void addgroup(unsigned int field, unsigned int array, struct text key, struct text group)
+static void addgroup(unsigned int field, unsigned int array, struct mq_text key, struct mq_text group)
 {
 
-    struct text label = getattribute(field, "grouplabel");
+    struct mq_text label = getattribute(field, "grouplabel");
     unsigned int index = 0;
     unsigned int element;
     char id[ID_SIZE];
 
     cstring_write_fmt(id, ID_SIZE, 0, "g%u\\0", &field);
-    addchooser(id, (label.length) ? label : maketext("Group"), "group", 1, group);
+    addchooser(id, (label.length) ? label : mq_maketext("Group"), "group", 1, group);
 
     for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
@@ -1462,7 +1152,7 @@ static unsigned int hasheader(unsigned int columns)
 
 }
 
-static void addtop(unsigned int field, unsigned int array, unsigned int columns, struct text group)
+static void addtop(unsigned int field, unsigned int array, unsigned int columns, struct mq_text group)
 {
 
     if (getattribute(field, "group").length)
@@ -1509,16 +1199,16 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
 {
 
     unsigned int columns = getlist(field, "columns");
-    struct text key = getattribute(field, "group");
-    struct text group;
+    struct mq_text key = getattribute(field, "group");
+    struct mq_text group;
     unsigned int cost;
     unsigned int element;
 
-    if (columns == NODE_NONE || columns + 1 == schema.nodes[columns].next)
+    if (columns == MQ_NONE || columns + 1 == schema.nodes[columns].next)
         return;
 
     cost = getcost(columns);
-    group = (key.length) ? getgroup(field, array, key) : maketext("");
+    group = (key.length) ? getgroup(field, array, key) : mq_maketext("");
 
     if (take(budget, ROW_COST + cost))
         addtop(field, array, columns, group);
@@ -1526,7 +1216,7 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
     for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
     {
 
-        if (key.length && !matchtext(getprefix(element, key), group))
+        if (key.length && !mq_matchtext(getprefix(element, key), group))
             continue;
 
         if (take(budget, cost))
@@ -1536,16 +1226,16 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
 
 }
 
-static struct text getrecordlabel(unsigned int element, struct text key)
+static struct mq_text getrecordlabel(unsigned int element, struct mq_text key)
 {
 
-    unsigned int node = findchild(file, element, key);
+    unsigned int node = mq_findchild(file, element, key);
 
-    return (istyped(file, node, NODE_SCALAR)) ? gettext(file, node) : maketext("?");
+    return (mq_istyped(file, node, MQ_NODE_SCALAR)) ? mq_gettext(file, node) : mq_maketext("?");
 
 }
 
-static void addrecord(struct records *records, unsigned int element, struct text name)
+static void addrecord(struct records *records, unsigned int element, struct mq_text name)
 {
 
     unsigned int i;
@@ -1553,7 +1243,7 @@ static void addrecord(struct records *records, unsigned int element, struct text
     for (i = 0; i < records->count; i++)
     {
 
-        if (matchtext(maketext(records->names[i]), name))
+        if (mq_matchtext(mq_maketext(records->names[i]), name))
             return;
 
     }
@@ -1574,13 +1264,13 @@ static void addrecord(struct records *records, unsigned int element, struct text
 static void findrecords(struct records *records, unsigned int field, unsigned int array)
 {
 
-    struct text key = getattribute(field, "key");
-    struct text kind = getattribute(field, "discover");
+    struct mq_text key = getattribute(field, "key");
+    struct mq_text kind = getattribute(field, "discover");
     unsigned int i;
 
     records->count = 0;
 
-    if (istyped(file, array, NODE_ARRAY))
+    if (mq_istyped(file, array, MQ_NODE_ARRAY))
     {
 
         unsigned int element;
@@ -1598,13 +1288,13 @@ static void findrecords(struct records *records, unsigned int field, unsigned in
         cstring_write_fmt(name, DEVICE_SIZE, 0, "%w/%u\\0", kind.start, &kind.length, &i);
 
         if (channel_lookup(name))
-            addrecord(records, NODE_NONE, maketext(name));
+            addrecord(records, MQ_NONE, mq_maketext(name));
 
     }
 
 }
 
-static unsigned int writeplain(char *buffer, unsigned int size, unsigned int offset, struct text text)
+static unsigned int writeplain(char *buffer, unsigned int size, unsigned int offset, struct mq_text text)
 {
 
     unsigned int count = 0;
@@ -1630,20 +1320,20 @@ static unsigned int writeplain(char *buffer, unsigned int size, unsigned int off
 
 }
 
-static void loadside(unsigned int field, unsigned int element, struct text name)
+static void loadside(unsigned int field, unsigned int element, struct mq_text name)
 {
 
-    unsigned int from = findchild(&schema, field, maketext("from"));
-    struct text path = getattribute(from, "path");
-    struct text key = getattribute(field, "key");
+    unsigned int from = mq_findchild(&schema, field, mq_maketext("from"));
+    struct mq_text path = getattribute(from, "path");
+    struct mq_text key = getattribute(field, "key");
     char sidepath[PATH_SIZE];
     unsigned int count = 0;
     unsigned int array;
     unsigned int child;
 
-    sideelement = NODE_NONE;
+    sideelement = MQ_NONE;
 
-    if (!istyped(&schema, from, NODE_OBJECT) || !path.length || !checkwhen(element, getattribute(from, "when"), getlist(field, "fields")))
+    if (!mq_istyped(&schema, from, MQ_NODE_OBJECT) || !path.length || !checkwhen(element, getattribute(from, "when"), getlist(field, "fields")))
         return;
 
     while (path.length)
@@ -1675,15 +1365,15 @@ static void loadside(unsigned int field, unsigned int element, struct text name)
 
     array = findpath(&side, 0, getattribute(field, "path"));
 
-    if (!istyped(&side, array, NODE_ARRAY))
+    if (!mq_istyped(&side, array, MQ_NODE_ARRAY))
         return;
 
     for (child = array + 1; child < side.nodes[array].next; child = side.nodes[child].next)
     {
 
-        unsigned int node = findchild(&side, child, key);
+        unsigned int node = mq_findchild(&side, child, key);
 
-        if (istyped(&side, node, NODE_SCALAR) && matchtext(gettext(&side, node), name))
+        if (mq_istyped(&side, node, MQ_NODE_SCALAR) && mq_matchtext(mq_gettext(&side, node), name))
         {
 
             sideelement = child;
@@ -1700,7 +1390,7 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
 {
 
     struct records records;
-    struct text label = getattribute(field, "label");
+    struct mq_text label = getattribute(field, "label");
     unsigned int index;
 
     findrecords(&records, field, array);
@@ -1717,17 +1407,17 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
         char id[ID_SIZE];
 
         cstring_write_fmt(id, ID_SIZE, 0, "k%u\\0", &field);
-        addchooser(id, (label.length) ? label : maketext("Device"), "record", records.count, (records.count) ? maketext(records.names[index]) : maketext("None found"));
+        addchooser(id, (label.length) ? label : mq_maketext("Device"), "record", records.count, (records.count) ? mq_maketext(records.names[index]) : mq_maketext("None found"));
 
         for (i = 0; i < records.count; i++)
-            addchoice(id, i, maketext(records.names[i]));
+            addchoice(id, i, mq_maketext(records.names[i]));
 
     }
 
     if (!records.count)
         return;
 
-    if (records.elements[index] == NODE_NONE)
+    if (records.elements[index] == MQ_NONE)
     {
 
         newrecord = field;
@@ -1736,11 +1426,11 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
 
     }
 
-    loadside(field, records.elements[index], maketext(records.names[index]));
+    loadside(field, records.elements[index], mq_maketext(records.names[index]));
     renderfields(budget, getlist(field, "fields"), records.elements[index]);
 
-    newrecord = NODE_NONE;
-    sideelement = NODE_NONE;
+    newrecord = MQ_NONE;
+    sideelement = MQ_NONE;
 
 }
 
@@ -1754,7 +1444,7 @@ static void renderfield(struct budget *budget, unsigned int field, unsigned int 
 
         if (istype(field, "records"))
             renderrecords(budget, field, target.node);
-        else if (istyped(file, target.node, NODE_ARRAY))
+        else if (mq_istyped(file, target.node, MQ_NODE_ARRAY))
             rendertable(budget, field, target.node);
         else
             rendermissing(budget, field);
@@ -1775,7 +1465,7 @@ static void renderfields(struct budget *budget, unsigned int fields, unsigned in
 
     unsigned int field;
 
-    if (fields == NODE_NONE)
+    if (fields == MQ_NONE)
         return;
 
     for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
@@ -1786,12 +1476,12 @@ static void renderfields(struct budget *budget, unsigned int fields, unsigned in
 static unsigned int getsection(void)
 {
 
-    unsigned int sections = findchild(&schema, 0, maketext("sections"));
+    unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
 
     if (section >= countchildren(&schema, sections))
         section = 0;
 
-    return getchild(&schema, sections, section);
+    return mq_getchild(&schema, sections, section);
 
 }
 
@@ -1939,17 +1629,17 @@ static unsigned int findarea(unsigned int index)
 static void addareas(unsigned int index)
 {
 
-    unsigned int sections = findchild(&schema, 0, maketext("sections"));
+    unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
     unsigned int entry;
     unsigned int count = 0;
 
     for (entry = sections + 1; entry < schema.nodes[sections].next && nareas < NUM_AREAS; entry = schema.nodes[entry].next)
     {
 
-        struct text label = getattribute(entry, "label");
+        struct mq_text label = getattribute(entry, "label");
 
         if (!label.length)
-            label = maketext("Values");
+            label = mq_maketext("Values");
 
         areas[nareas].file = index;
         areas[nareas].section = count++;
@@ -2042,7 +1732,7 @@ static struct opened openschema(char *path)
 
 }
 
-static void addline(struct batch *batch, struct text text)
+static void addline(struct batch *batch, struct mq_text text)
 {
 
     if (batch->count + text.length + 1 >= LINES_SIZE)
@@ -2053,15 +1743,15 @@ static void addline(struct batch *batch, struct text text)
 
 }
 
-static void addkind(struct batch *batch, struct text kind, unsigned int context)
+static void addkind(struct batch *batch, struct mq_text kind, unsigned int context)
 {
 
     char line[LINE_SIZE];
-    struct text text;
+    struct mq_text text;
     unsigned int count = 0;
     unsigned int child;
 
-    if (!istyped(file, context, NODE_OBJECT))
+    if (!mq_istyped(file, context, MQ_NODE_OBJECT))
         return;
 
     count += buffer_write(line, LINE_SIZE, kind.start, kind.length, count);
@@ -2069,13 +1759,13 @@ static void addkind(struct batch *batch, struct text kind, unsigned int context)
     for (child = context + 1; child < file->nodes[context].next; child = file->nodes[child].next)
     {
 
-        if (istyped(file, child, NODE_SCALAR))
+        if (mq_istyped(file, child, MQ_NODE_SCALAR))
         {
 
-            struct text key = getkey(file, child);
-            struct text value = gettext(file, child);
+            struct mq_text key = mq_getkey(file, child);
+            struct mq_text value = mq_getraw(file, child);
 
-            count += cstring_write_fmt(line, LINE_SIZE, count, " %w \"%w\"", key.start, &key.length, value.start, &value.length);
+            count += cstring_write_fmt(line, LINE_SIZE, count, " %w %w", key.start, &key.length, value.start, &value.length);
 
         }
 
@@ -2091,18 +1781,18 @@ static void addkind(struct batch *batch, struct text kind, unsigned int context)
 static void addfile(struct batch *batch)
 {
 
-    unsigned int list = findchild(&schema, 0, maketext("apply"));
+    unsigned int list = mq_findchild(&schema, 0, mq_maketext("apply"));
     unsigned int entry;
 
-    if (!istyped(&schema, list, NODE_ARRAY))
+    if (!mq_istyped(&schema, list, MQ_NODE_ARRAY))
         return;
 
     for (entry = list + 1; entry < schema.nodes[list].next; entry = schema.nodes[entry].next)
     {
 
-        struct text line = getattribute(entry, "line");
-        struct text query = getattribute(entry, "query");
-        struct text kind = getattribute(entry, "kind");
+        struct mq_text line = getattribute(entry, "line");
+        struct mq_text query = getattribute(entry, "query");
+        struct mq_text kind = getattribute(entry, "kind");
 
         if (line.length)
             addline(batch, line);
@@ -2116,7 +1806,7 @@ static void addfile(struct batch *batch)
             unsigned int array = findpath(file, 0, query);
             unsigned int element;
 
-            if (!istyped(file, array, NODE_ARRAY))
+            if (!mq_istyped(file, array, MQ_NODE_ARRAY))
                 continue;
 
             for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
@@ -2226,7 +1916,7 @@ static void publish(unsigned int source)
         }
 
         /* a schema with defaults and nothing to apply as lines is for a task that keeps its config as a document */
-        if (istyped(&schema, findchild(&schema, 0, maketext("defaults")), NODE_OBJECT) && findchild(&schema, 0, maketext("apply")) == NODE_NONE)
+        if (mq_istyped(&schema, mq_findchild(&schema, 0, mq_maketext("defaults")), MQ_NODE_OBJECT) && mq_findchild(&schema, 0, mq_maketext("apply")) == MQ_NONE)
             failed += !senddocument(target, !instance);
         else
             addfile(&batch);
@@ -2256,7 +1946,7 @@ static void spawnselect(void)
 
 }
 
-static unsigned int readpart(struct text *text)
+static unsigned int readpart(struct mq_text *text)
 {
 
     unsigned int dash = buffer_findbyte(text->start, text->length, '-');
@@ -2275,13 +1965,13 @@ static struct target gettarget(struct line_value id)
 {
 
     struct target target;
-    struct text name;
+    struct mq_text name;
 
-    target.node = NODE_NONE;
-    target.parent = NODE_NONE;
-    target.field = NODE_NONE;
+    target.node = MQ_NONE;
+    target.parent = MQ_NONE;
+    target.field = MQ_NONE;
     target.enabled = 1;
-    target.create = NODE_NONE;
+    target.create = MQ_NONE;
     target.device[0] = '\0';
     name.start = id.start;
     name.length = id.length;
@@ -2338,7 +2028,7 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
 
         config->changed = 1;
 
-        if (redraw || target.node == NODE_NONE)
+        if (redraw || target.node == MQ_NONE)
             render("");
         else
             channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= status label \"\"\n");
@@ -2564,6 +2254,14 @@ static void onwmevent(struct message *message)
 
 void init(void)
 {
+
+    unsigned int i;
+
+    for (i = 0; i < NUM_FILES; i++)
+        setdocument(&files[i].document, files[i].data, files[i].nodes);
+
+    setdocument(&schema, schemadata, schemanodes);
+    setdocument(&side, sidedata, sidenodes);
 
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

@@ -4,6 +4,7 @@
 #define DATASIZE                        256
 #define CORESSIZE                       0x4000
 #define TASKSSIZE                       0x4000
+#define NODES                           2048
 #define DEFAULTINTERVAL                 250
 #define MININTERVAL                     100
 #define CPUS                            256
@@ -105,6 +106,7 @@ static char *arealabels[AREAS] = {"CPU", "Memory", "Disk", "Task"};
 static char *areaids[AREAS] = {"cpu", "memory", "disk", "task"};
 static char cores[CORESSIZE];
 static char tasks[TASKSSIZE];
+static struct mq_node nodes[NODES];
 static struct sample cpusamples[CPUS];
 static struct cpurow cpurows[CPUS];
 static struct disksample disksamples[DISKS];
@@ -129,51 +131,44 @@ static unsigned int interval = DEFAULTINTERVAL;
 static unsigned int framerate = DEFAULTFRAMERATE;
 static unsigned int area;
 
-static unsigned int getvalue(char *data, unsigned int count, char *key)
+static unsigned int readdocument(struct mq_document *document, char *path, char *data, unsigned int size)
 {
 
-    unsigned int length = cstring_length(key);
-    unsigned int offset = 0;
+    document->data = data;
+    document->count = fs_read_path(path, data, size);
+    document->nodes = nodes;
+    document->maxnodes = NODES;
 
-    while (offset < count)
-    {
+    if (document->count < size && mq_parse(document))
+        return 1;
 
-        char *line = data + offset;
-        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
-
-        if (linelength > length && buffer_match(line, key, length))
-            return cstring_read_value(line + length, linelength - length - 1, 10);
-
-        offset += linelength + 1;
-
-    }
+    document->nnodes = 0;
 
     return 0;
 
 }
 
-static unsigned int readkey(char *line, unsigned int length, char *key)
+static unsigned int getnumber(struct mq_document *document, unsigned int parent, char *key)
 {
 
-    unsigned int keylength = cstring_length(key);
+    unsigned int id = mq_findchild(document, parent, mq_maketext(key));
+    struct mq_text text;
 
-    return cstring_read_value(line + keylength, length - keylength - 1, 10);
+    if (!mq_istyped(document, id, MQ_NODE_SCALAR))
+        return 0;
+
+    text = mq_gettext(document, id);
+
+    return cstring_read_value(text.start, text.length, 10);
 
 }
 
-static unsigned int iskey(char *line, unsigned int length, char *key)
+static unsigned int isstate(struct mq_document *document, unsigned int parent, char *state)
 {
 
-    unsigned int keylength = cstring_length(key);
+    unsigned int id = mq_findchild(document, parent, mq_maketext("state"));
 
-    return length > keylength && buffer_match(line, key, keylength);
-
-}
-
-static unsigned int isline(char *line, unsigned int length, char *text)
-{
-
-    return length == cstring_length(text) && buffer_match(line, text, length);
+    return mq_istyped(document, id, MQ_NODE_SCALAR) && mq_matchtext(mq_gettext(document, id), mq_maketext(state));
 
 }
 
@@ -209,12 +204,15 @@ static struct usage readusage(void)
 {
 
     char data[DATASIZE];
+    struct mq_document document;
     struct usage usage;
-    unsigned int count = fs_read_path(config_getstring("memory"), data, DATASIZE);
-    unsigned int kib = getvalue(data, count, "  pagesize \"") / 1024;
+    unsigned int kib;
 
-    usage.total = getvalue(data, count, "  total \"") * kib;
-    usage.free = getvalue(data, count, "  free \"") * kib;
+    readdocument(&document, config_getstring("memory"), data, DATASIZE);
+
+    kib = getnumber(&document, 0, "pagesize") / 1024;
+    usage.total = getnumber(&document, 0, "total") * kib;
+    usage.free = getnumber(&document, 0, "free") * kib;
     usage.used = (usage.total > usage.free) ? usage.total - usage.free : 0;
 
     return usage;
@@ -465,22 +463,18 @@ static void setgraph(struct graph *graph, char *kind, unsigned int index, char *
 
 }
 
-static unsigned int countactive(unsigned int count)
+static unsigned int countactive(struct mq_document *document, unsigned int list)
 {
 
-    unsigned int offset = 0;
     unsigned int nactive = 0;
+    unsigned int element;
+    unsigned int i;
 
-    while (offset < count)
+    for (i = 0; (element = mq_getchild(document, list, i)) != MQ_NONE; i++)
     {
 
-        char *line = cores + offset;
-        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
-
-        if (isline(line, linelength, "      state \"ACTIVE\""))
+        if (isstate(document, element, "ACTIVE"))
             nactive++;
-
-        offset += linelength + 1;
 
     }
 
@@ -499,36 +493,30 @@ static char *getactionmode(struct cpurow *row, unsigned int nactive)
 static void refreshcpu(void)
 {
 
-    unsigned int count = fs_read_path(config_getstring("cores"), cores, CORESSIZE);
-    unsigned int nactive = countactive(count);
-    unsigned int offset = 0;
+    struct mq_document document;
+    unsigned int list;
+    unsigned int nactive;
     unsigned int ncpus = 0;
-    unsigned int core = 0;
-    unsigned int isolated = 0;
-    unsigned int busy = 0;
+    unsigned int element;
+    unsigned int i;
 
-    while (offset < count)
+    readdocument(&document, config_getstring("cores"), cores, CORESSIZE);
+
+    list = mq_find(&document, "cores");
+    nactive = countactive(&document, list);
+
+    for (i = 0; (element = mq_getchild(&document, list, i)) != MQ_NONE; i++)
     {
 
-        char *line = cores + offset;
-        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
+        unsigned int core = getnumber(&document, element, "id");
 
-        if (iskey(line, linelength, "      id \""))
-            core = readkey(line, linelength, "      id \"");
-
-        if (iskey(line, linelength, "      state \""))
-            isolated = isline(line, linelength, "      state \"ISOLATED\"");
-
-        if (iskey(line, linelength, "      busy \""))
-            busy = readkey(line, linelength, "      busy \"");
-
-        /* idle is the last value of a core */
-        if (iskey(line, linelength, "      idle \"") && core < CPUS)
+        if (core < CPUS)
         {
 
             struct graph *graph = &cpugraphs[core];
             struct cpurow *row = &cpurows[ncpus];
-            unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle \""));
+            unsigned int isolated = isstate(&document, element, "ISOLATED");
+            unsigned int usage = measure(&cpusamples[core], getnumber(&document, element, "busy"), getnumber(&document, element, "idle"));
 
             row->core = core;
             row->isolated = isolated;
@@ -542,8 +530,6 @@ static void refreshcpu(void)
             ncpus++;
 
         }
-
-        offset += linelength + 1;
 
     }
 
@@ -718,42 +704,31 @@ static void forgettasks(void)
 static void refreshtasks(void)
 {
 
-    unsigned int count = fs_read_path(config_getstring("tasks"), tasks, TASKSSIZE);
-    unsigned int offset = 0;
+    struct mq_document document;
+    unsigned int list;
+    unsigned int counter;
     unsigned int ntasks = 0;
-    unsigned int counter = 0;
-    unsigned int id = 0;
-    unsigned int busy = 0;
-    unsigned int memory = 0;
-    while (offset < count)
+    unsigned int element;
+    unsigned int i;
+
+    readdocument(&document, config_getstring("tasks"), tasks, TASKSSIZE);
+
+    counter = getnumber(&document, 0, "counter");
+    list = mq_find(&document, "tasks");
+
+    for (i = 0; (element = mq_getchild(&document, list, i)) != MQ_NONE; i++)
     {
 
-        char *line = tasks + offset;
-        unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
+        unsigned int id = getnumber(&document, element, "id");
 
-        if (iskey(line, linelength, "  counter \""))
-            counter = readkey(line, linelength, "  counter \"");
-
-        if (iskey(line, linelength, "      id \""))
-            id = readkey(line, linelength, "      id \"");
-
-        if (iskey(line, linelength, "      busy \""))
-            busy = readkey(line, linelength, "      busy \"");
-
-        if (iskey(line, linelength, "      memory \""))
-            memory = readkey(line, linelength, "      memory \"");
-
-        /* mapped is the last value of a task */
-        if (iskey(line, linelength, "      mapped \"") && id < TASKS)
+        if (id < TASKS)
         {
 
-            refreshtask(ntasks, id, busy, counter, memory, readkey(line, linelength, "      mapped \""));
+            refreshtask(ntasks, id, getnumber(&document, element, "busy"), counter, getnumber(&document, element, "memory"), getnumber(&document, element, "mapped"));
 
             ntasks++;
 
         }
-
-        offset += linelength + 1;
 
     }
 

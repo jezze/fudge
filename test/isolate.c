@@ -6,6 +6,7 @@
 #define CORES                           256
 #define HELPERS                         4
 #define ATTEMPTS                        1000
+#define NODES                           2048
 
 struct coreset
 {
@@ -26,65 +27,53 @@ struct spinset
 };
 
 static char data[CORESSIZE];
+static struct mq_node nodes[NODES];
 static struct coreset cores;
 static struct spinset spinners;
 
-static unsigned int isline(char *line, unsigned int length, char *text)
+static unsigned int getnumber(struct mq_document *document, unsigned int parent, char *key)
 {
 
-    return length == cstring_length(text) && buffer_match(line, text, length);
+    unsigned int id = mq_findchild(document, parent, mq_maketext(key));
+    struct mq_text text;
+
+    if (!mq_istyped(document, id, MQ_NODE_SCALAR))
+        return 0;
+
+    text = mq_gettext(document, id);
+
+    return cstring_read_value(text.start, text.length, 10);
 
 }
 
-static unsigned int iskey(char *line, unsigned int length, char *key)
-{
-
-    unsigned int keylength = cstring_length(key);
-
-    return length > keylength && buffer_match(line, key, keylength);
-
-}
-
-static unsigned int readkey(char *line, unsigned int length, char *key)
-{
-
-    unsigned int keylength = cstring_length(key);
-
-    return cstring_read_value(line + keylength, length - keylength - 1, 10);
-
-}
-
-/* idle is the last value of a core */
 static void readcores(struct coreset *set)
 {
 
-    unsigned int count = fs_read_path("sysinfo:cores.mq", data, CORESSIZE);
-    unsigned int offset = 0;
+    struct mq_document document;
+    unsigned int list;
+    unsigned int element;
+
+    document.data = data;
+    document.count = fs_read_path("sysinfo:cores.mq", data, CORESSIZE);
+    document.nodes = nodes;
+    document.maxnodes = NODES;
 
     set->count = 0;
 
-    while (offset < count && set->count < CORES)
+    if (document.count >= CORESSIZE || !mq_parse(&document))
+        return;
+
+    list = mq_find(&document, "cores");
+
+    while (set->count < CORES && (element = mq_getchild(&document, list, set->count)) != MQ_NONE)
     {
 
-        char *line = data + offset;
-        unsigned int length = buffer_findbyte(line, count - offset, '\n');
+        unsigned int state = mq_findchild(&document, element, mq_maketext("state"));
 
-        if (iskey(line, length, "      id \""))
-            set->ids[set->count] = readkey(line, length, "      id \"");
-
-        if (iskey(line, length, "      state \""))
-            set->isolated[set->count] = isline(line, length, "      state \"ISOLATED\"");
-
-        if (iskey(line, length, "      tasks \""))
-            set->holding[set->count] = readkey(line, length, "      tasks \"");
-
-        if (iskey(line, length, "      running \""))
-            set->holding[set->count] += readkey(line, length, "      running \"");
-
-        if (iskey(line, length, "      idle \""))
-            set->count++;
-
-        offset += length + 1;
+        set->ids[set->count] = getnumber(&document, element, "id");
+        set->isolated[set->count] = mq_istyped(&document, state, MQ_NODE_SCALAR) && mq_matchtext(mq_gettext(&document, state), mq_maketext("ISOLATED"));
+        set->holding[set->count] = getnumber(&document, element, "tasks") + getnumber(&document, element, "running");
+        set->count++;
 
     }
 

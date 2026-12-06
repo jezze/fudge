@@ -4,10 +4,12 @@
 #define NUM_LINKS                       32
 #define REQUESTS                        8
 #define NAMESSIZE                       128
-#define ENTRIESSIZE                     0x400
 #define LINESSIZE                       0x4000
 #define LINKNAMESIZE                    32
 #define DOCUMENTNODES                   256
+#define FILESIZE                        0x4000
+#define FILENODES                       1024
+#define PATHSIZE                        128
 
 struct link
 {
@@ -31,9 +33,12 @@ static struct request requests[REQUESTS];
 static unsigned int firstrequest;
 static unsigned int nrequests;
 static unsigned int serving;
-static char entries[ENTRIESSIZE];
 static char lines[LINESSIZE];
 static struct mq_node documentnodes[DOCUMENTNODES];
+static char schemadata[FILESIZE];
+static struct mq_node schemanodes[FILENODES];
+static char configdata[FILESIZE];
+static struct mq_node confignodes[FILENODES];
 
 static unsigned int findlink(unsigned int target)
 {
@@ -151,44 +156,119 @@ static void sendlines(unsigned int target, unsigned int count)
 
 }
 
+static unsigned int readfile(struct mq_document *document, char *data, struct mq_node *nodes, char *name, unsigned int namelength, char *suffix)
+{
+
+    char path[PATHSIZE];
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s%w%s\\0", config_getstring("path"), name, &namelength, suffix);
+
+    document->data = data;
+    document->count = fs_read_path(path, data, FILESIZE);
+    document->nodes = nodes;
+    document->maxnodes = FILENODES;
+
+    if (document->count < FILESIZE && mq_parse(document))
+        return 1;
+
+    document->nnodes = 0;
+
+    return 0;
+
+}
+
+static struct mq_text gettext(struct mq_document *document, unsigned int parent, char *key)
+{
+
+    unsigned int id = mq_findchild(document, parent, mq_maketext(key));
+
+    return (mq_istyped(document, id, MQ_NODE_SCALAR)) ? mq_gettext(document, id) : mq_maketext("");
+
+}
+
+/* a line of the kind, then each value of the object as a key and its quoted value */
+static unsigned int writeline(unsigned int count, struct mq_document *document, unsigned int id, struct mq_text kind)
+{
+
+    unsigned int child;
+    unsigned int i;
+
+    count += buffer_write(lines, LINESSIZE, kind.start, kind.length, count);
+
+    for (i = 0; mq_istyped(document, id, MQ_NODE_OBJECT) && (child = mq_getchild(document, id, i)) != MQ_NONE; i++)
+    {
+
+        if (mq_istyped(document, child, MQ_NODE_SCALAR))
+        {
+
+            struct mq_text key = mq_getkey(document, child);
+            struct mq_text value = mq_getraw(document, child);
+
+            count += cstring_write_fmt(lines, LINESSIZE, count, " %w %w", key.start, &key.length, value.start, &value.length);
+
+        }
+
+    }
+
+    return count + buffer_write(lines, LINESSIZE, "\n", 1, count);
+
+}
+
+static unsigned int writelines(struct mq_document *document, struct mq_text query, struct mq_text kind)
+{
+
+    char path[PATHSIZE];
+    unsigned int id;
+    unsigned int element;
+    unsigned int count = 0;
+    unsigned int i;
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%w\\0", query.start, &query.length);
+
+    id = mq_find(document, path);
+
+    if (!mq_istyped(document, id, MQ_NODE_ARRAY))
+        return (id != MQ_NONE) ? writeline(0, document, id, kind) : 0;
+
+    for (i = 0; (element = mq_getchild(document, id, i)) != MQ_NONE; i++)
+        count = writeline(count, document, element, kind);
+
+    return count;
+
+}
+
 /* each apply entry of the schema is a line to send, the lines of a kind from the config, or both */
 static void sendconfig(unsigned int target, char *name, unsigned int namelength)
 {
 
-    char *path = config_getstring("path");
-    unsigned int count = system_feed(0, 0, entries, ENTRIESSIZE, "mq -query .apply -format \"{line}|{query}|{kind}\" %s%w.mqs", path, name, &namelength);
-    unsigned int length;
-    char *entry;
+    struct mq_document schema;
+    struct mq_document document;
+    unsigned int apply;
+    unsigned int entry;
+    unsigned int loaded;
+    unsigned int i;
 
-    for (entry = entries; entry < entries + count; entry += length + 1)
+    if (!readfile(&schema, schemadata, schemanodes, name, namelength, ".mqs"))
+        return;
+
+    apply = mq_find(&schema, "apply");
+
+    if (!mq_istyped(&schema, apply, MQ_NODE_ARRAY))
+        return;
+
+    loaded = readfile(&document, configdata, confignodes, name, namelength, ".mq");
+
+    for (i = 0; (entry = mq_getchild(&schema, apply, i)) != MQ_NONE; i++)
     {
 
-        unsigned int linelength;
-        unsigned int querylength;
-        unsigned int kindlength;
-        char *query;
-        char *kind;
+        struct mq_text line = gettext(&schema, entry, "line");
+        struct mq_text kind = gettext(&schema, entry, "kind");
 
-        length = buffer_findbyte(entry, entries + count - entry, '\n');
-        linelength = buffer_findbyte(entry, length, '|');
+        if (line.length)
+            channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "%w\n", line.start, &line.length);
 
-        if (linelength == length)
-            continue;
-
-        query = entry + linelength + 1;
-        querylength = buffer_findbyte(query, length - linelength - 1, '|');
-
-        if (linelength + querylength + 1 == length)
-            continue;
-
-        kind = query + querylength + 1;
-        kindlength = length - linelength - querylength - 2;
-
-        if (linelength)
-            channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "%w\n", entry, &linelength);
-
-        if (kindlength)
-            sendlines(target, system_feed(0, 0, lines, LINESSIZE, "mq -query .%w -kind %w %s%w.mq", query, &querylength, kind, &kindlength, path, name, &namelength));
+        if (kind.length && loaded)
+            sendlines(target, writelines(&document, gettext(&schema, entry, "query"), kind));
 
     }
 
