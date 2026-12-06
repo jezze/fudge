@@ -1,0 +1,2 @@
++ button in "panel-settings" source "settings" onclick "settings"
++ button in "panel-quit" source "power" onclick "quit"

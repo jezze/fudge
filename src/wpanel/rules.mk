@@ -1,8 +1,8 @@
 B:=\
-    $(DIR_SRC)/wpanel/wbutton \
+    $(DIR_SRC)/wpanel/walfi \
 
 O:=\
-    $(DIR_SRC)/wpanel/wbutton.o \
+    $(DIR_SRC)/wpanel/walfi.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

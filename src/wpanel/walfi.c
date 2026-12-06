@@ -4,6 +4,7 @@
 #define TIMER_LOOKUP                    0
 #define LOOKUPDELAY                     100
 #define LOOKUPTRIES                     100
+#define COMMANDSIZE                     1024
 
 static unsigned int timer;
 
@@ -36,24 +37,13 @@ static unsigned int findwm(void)
 
 }
 
-static unsigned int isquotable(char *value)
-{
-
-    unsigned int length = cstring_length(value);
-
-    return buffer_findbyte(value, length, '"') == length;
-
-}
-
 static void onmain(struct message *message)
 {
 
-    char *in = config_getstring("in");
-    char *label = config_getstring("label");
-    char *icon = config_getstring("icon");
+    char *alfi = config_getstring("alfi");
     unsigned int wm;
 
-    if (!cstring_length(in) || !isquotable(in) || !isquotable(label) || !isquotable(icon))
+    if (!cstring_length(alfi))
         return;
 
     timer = channel_lookup(config_getstring("timer-service"));
@@ -62,11 +52,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        if (cstring_length(icon))
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ button in \"%s\" label \"%s\" source \"%s\" onclick \"run\"\n", in, label, icon);
-        else
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ button in \"%s\" label \"%s\" onclick \"run\"\n", in, label);
-
+        channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
@@ -84,10 +70,25 @@ static void onwmevent(struct message *message)
 
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
-        char *command = config_getstring("command");
+        unsigned int kind = buffer_findbyte(data, length, ' ');
+        char output[COMMANDSIZE];
+        char command[COMMANDSIZE];
+        unsigned int count;
+        unsigned int end;
 
-        if (line_iskind(data, length, "run") && cstring_length(command))
+        if (!kind || buffer_findbyte(data, kind, '"') < kind)
+            return;
+
+        count = system_feed(0, 0, output, COMMANDSIZE, "mq -query \".%w\" %s", data, &kind, config_getstring("commands"));
+        end = buffer_findbyte(output, count, '\n');
+
+        if (end && end < count)
+        {
+
+            cstring_write_fmt(command, COMMANDSIZE, 0, "%w\\0", output, &end);
             system_run(0, "%s &", command);
+
+        }
 
     }
 

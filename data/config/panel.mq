@@ -1,0 +1,4 @@
+{
+  settings "initrd:bin/wsettings initrd:data/config/wm.mqs initrd:data/config/localization.mqs initrd:data/config/video.mqs initrd:data/config/audio.mqs initrd:data/config/keyboard.mqs initrd:data/config/mouse.mqs initrd:data/config/touch.mqs initrd:data/config/network.mqs initrd:data/config/wm-bindings.mqs"
+  quit "initrd:bin/wquit"
+}
