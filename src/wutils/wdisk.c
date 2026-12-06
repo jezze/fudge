@@ -22,6 +22,16 @@
 #define TABLE_NONE                      0
 #define TABLE_MBR                       1
 #define TABLE_GPT                       2
+#define VIEWS                           2
+#define VIEW_PARTITIONING               0
+#define VIEW_VOLUMES                    1
+#define FORMATS                         2
+#define VOLUMES                         32
+#define VOLUMENAMESIZE                  32
+#define DISKLABELSIZE                   64
+#define PARTITIONTEXTSIZE               24
+#define VOLUMEWAITS                     40
+#define VOLUMEWAITMS                    50
 
 struct type
 {
@@ -71,12 +81,54 @@ struct name
 
 };
 
+struct digits
+{
+
+    char text[SIZEDIGITS + 1];
+
+};
+
+struct disklabel
+{
+
+    char text[DISKLABELSIZE];
+
+};
+
+struct partitiontext
+{
+
+    char text[PARTITIONTEXTSIZE];
+
+};
+
+struct volume
+{
+
+    char name[VOLUMENAMESIZE];
+    unsigned int selected;
+
+};
+
+struct device
+{
+
+    unsigned int target;
+    unsigned int blocksize;
+    unsigned int sectors;
+
+};
+
 static struct type types[TYPES] = {
     {"FAT32", 0x0C, {0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7}},
     {"Linux", 0x83, {0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47, 0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4}},
     {"EFI system", 0xEF, {0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B}}
 };
+static char *tablenames[TABLES] = {"None", "MBR", "GPT"};
+static char *viewlabels[VIEWS] = {"Partitioning", "Volumes"};
+static char *viewids[VIEWS] = {"partitioning", "volumes"};
 static unsigned int disks[DISKS];
+static struct disklabel disklabels[DISKS];
 static unsigned int ndisks;
 static unsigned int disk;
 static unsigned int block;
@@ -92,7 +144,18 @@ static unsigned char selected[GPT_ENTRIES];
 static unsigned int dirty;
 static unsigned int type;
 static unsigned int adding;
-static char sizetext[SIZEDIGITS + 1];
+static struct digits sizetext;
+static unsigned int formatting;
+static unsigned int formattable = TABLE_GPT;
+static unsigned int view;
+static struct volume volumes[VOLUMES];
+static unsigned int nvolumes;
+static unsigned int creating;
+static unsigned int volumedisk;
+static struct digits partitiontext;
+static char volumename[VOLUMENAMESIZE];
+static unsigned int timer;
+static unsigned int busy;
 static struct mtwist_state mtwist;
 
 static unsigned int reachable(unsigned int lba, unsigned int count)
@@ -522,7 +585,7 @@ static void newmbr(void)
 
 }
 
-static void newgpt(void)
+static unsigned int newgpt(void)
 {
 
     unsigned int tableblocks = GPT_TABLESIZE / blockinfo.blocksize;
@@ -533,7 +596,7 @@ static void newgpt(void)
     struct guid guid = makeguid();
 
     if (blockinfo.blockcount < 2 * tableblocks + 2 * getblockspermib())
-        return;
+        return 0;
 
     newmbr();
 
@@ -563,6 +626,8 @@ static void newgpt(void)
 
     table = TABLE_GPT;
     dirty = 1;
+
+    return 1;
 
 }
 
@@ -746,10 +811,10 @@ static struct name getname(unsigned int index)
 
 }
 
-static void setaddstatus(unsigned int wm, char *status)
+static void setstatus(unsigned int wm, char *id, char *status)
 {
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= new-status label \"%s\"\n", status);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s label \"%s\"\n", id, status);
 
 }
 
@@ -762,7 +827,7 @@ static void setbuttons(unsigned int wm)
     for (i = 0; i < getslots(); i++)
         count += selected[i];
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= newmbr mode \"%s\"\n= newgpt mode \"%s\"\n", (block) ? "normal" : "disabled", (block) ? "normal" : "disabled");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= format mode \"%s\"\n", (block && !formatting) ? "normal" : "disabled");
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= newpartition mode \"%s\"\n= remove mode \"%s\"\n", (table && !adding) ? "normal" : "disabled", (count) ? "normal" : "disabled");
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= write mode \"%s\"\n= revert mode \"%s\"\n", (dirty) ? "normal" : "disabled", (dirty) ? "normal" : "disabled");
 
@@ -771,8 +836,7 @@ static void setbuttons(unsigned int wm)
 static void refresh(unsigned int wm)
 {
 
-    char *tables[TABLES] = {"None", "MBR", "GPT"};
-    char *tablename = (!table && mbr_validate(&mbr) && mbr.partition[0].systemid == 0xEE) ? "Damaged GPT" : tables[table];
+    char *tablename = (!table && mbr_validate(&mbr) && mbr.partition[0].systemid == 0xEE) ? "Damaged GPT" : tablenames[table];
     unsigned int mib = blockinfo.blockcount / getblockspermib();
     struct span largest = findspace(0);
     unsigned int available = largest.count / getblockspermib();
@@ -819,11 +883,55 @@ static void refresh(unsigned int wm)
 
 }
 
+static void sendformats(unsigned int wm)
+{
+
+    unsigned int i;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- formats\n");
+
+    for (i = 0; i < FORMATS; i++)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ formats %u label \"%s\"\n", &i, tablenames[TABLE_MBR + i]);
+
+}
+
+static void openformat(unsigned int wm)
+{
+
+    char dialog[DIALOGSIZE];
+    unsigned int count = 0;
+
+    if (formatting)
+        return;
+
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"format-window\" label \"Format\" onclose \"formatcancel\"\n+ panel id \"format-base\" in \"format-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"formattable-row\" in \"format-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"formattable-label\" in \"formattable-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"formattable-label\" valign \"middle\" label \"Table\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"formattable-value\" in \"formattable-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"formattable\" in \"formattable-value\" span \"1\" data \"formats\" onclick \"formattable\" label \"%s\"\n", tablenames[formattable]);
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ panel id \"format-note\" in \"format-base\" padding \"3\" flow \"stretch\"\n+ text in \"format-note\" label \"Erases all partitions on %s\"\n", disklabels[disk].text);
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"format-space\" in \"format-base\" span \"1\"\n+ layout id \"format-bottom\" in \"format-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"format-write\" in \"format-bottom\" label \"Write\" onclick \"formatwrite\"\n+ text id \"format-status\" in \"format-bottom\" valign \"middle\"\n");
+
+    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
+
+    formatting = 1;
+
+}
+
+static void closeformat(unsigned int wm)
+{
+
+    if (formatting)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- format-window\n");
+
+    formatting = 0;
+
+}
+
 static void opendisk(unsigned int wm, unsigned int index)
 {
 
     char name[SERVICENAMESIZE];
 
+    closeformat(wm);
     cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", config_getstring("block-service"), &disks[index]);
 
     block = channel_lookup(name);
@@ -875,10 +983,11 @@ static void senddisks(unsigned int wm)
 
             disks[ndisks] = i;
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u label \"%s (%u MiB)\"\n", &ndisks, name, &mib);
+            cstring_write_fmt(disklabels[ndisks].text, DISKLABELSIZE - 1, 0, "%s (%u MiB)\\0", name, &mib);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u label \"%s\"\n", &ndisks, disklabels[ndisks].text);
 
             if (!ndisks)
-                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disk label \"%s (%u MiB)\"\n", name, &mib);
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disk label \"%s\"\n", disklabels[ndisks].text);
 
             ndisks++;
 
@@ -919,7 +1028,7 @@ static void opennew(unsigned int wm)
 
     channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
 
-    sizetext[0] = '\0';
+    sizetext.text[0] = '\0';
     adding = 1;
 
 }
@@ -934,16 +1043,16 @@ static void closenew(unsigned int wm)
 
 }
 
-static unsigned int isvalidsize(void)
+static unsigned int isdigits(struct digits *digits)
 {
 
-    unsigned int length = cstring_length(sizetext);
+    unsigned int length = cstring_length(digits->text);
     unsigned int i;
 
     for (i = 0; i < length; i++)
     {
 
-        if (!cstring_isdigit(sizetext[i]))
+        if (!cstring_isdigit(digits->text[i]))
             return 0;
 
     }
@@ -952,26 +1061,37 @@ static unsigned int isvalidsize(void)
 
 }
 
+static void setdigits(struct digits *digits, char *text, unsigned int length)
+{
+
+    /* too many digits are kept as a non-number, so the value is refused */
+    if (length > SIZEDIGITS)
+        cstring_write_fmt(digits->text, SIZEDIGITS + 1, 0, "x\\0");
+    else
+        cstring_write_fmt(digits->text, SIZEDIGITS + 1, 0, "%w\\0", text, &length);
+
+}
+
 static void add(unsigned int wm)
 {
 
-    unsigned int mib = cstring_read_value(sizetext, cstring_length(sizetext), 10);
+    unsigned int mib = cstring_read_value(sizetext.text, cstring_length(sizetext.text), 10);
     unsigned int slot = findslot();
     struct span span;
 
     if (!table)
     {
 
-        setaddstatus(wm, "No partition table");
+        setstatus(wm, "new-status", "No partition table");
 
         return;
 
     }
 
-    if (!isvalidsize())
+    if (!isdigits(&sizetext))
     {
 
-        setaddstatus(wm, "Size must be a number of MiB");
+        setstatus(wm, "new-status", "Size must be a number of MiB");
 
         return;
 
@@ -980,7 +1100,7 @@ static void add(unsigned int wm)
     if (slot == getslots())
     {
 
-        setaddstatus(wm, "No free partition slot");
+        setstatus(wm, "new-status", "No free partition slot");
 
         return;
 
@@ -989,7 +1109,7 @@ static void add(unsigned int wm)
     if (mib > blockinfo.blockcount / getblockspermib())
     {
 
-        setaddstatus(wm, "Not enough free space");
+        setstatus(wm, "new-status", "Not enough free space");
 
         return;
 
@@ -1000,7 +1120,7 @@ static void add(unsigned int wm)
     if (!span.used)
     {
 
-        setaddstatus(wm, "Not enough free space");
+        setstatus(wm, "new-status", "Not enough free space");
 
         return;
 
@@ -1048,6 +1168,446 @@ static void writetable(unsigned int wm)
 
 }
 
+static void writeformat(unsigned int wm)
+{
+
+    if (formattable == TABLE_GPT && !newgpt())
+    {
+
+        setstatus(wm, "format-status", "Disk too small for GPT");
+
+        return;
+
+    }
+
+    if (formattable == TABLE_MBR)
+        newmbr();
+
+    closeformat(wm);
+    writetable(wm);
+
+}
+
+static void pause(unsigned int ms)
+{
+
+    struct message_timerrequest request;
+    struct message_timerexpire expire;
+
+    request.id = 0;
+    request.ms = ms;
+    request.repeat = 0;
+
+    if (timer)
+        channel_request(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request, MESSAGE_TYPE_TIMEREXPIRE, sizeof (struct message_timerexpire), &expire);
+
+}
+
+static unsigned int readdevice(struct device *device, unsigned int lba, unsigned int count)
+{
+
+    struct message_blockrequest request;
+    struct message_blockresponse response;
+
+    if (lba > 0xFFFFFFFF / device->sectors)
+        return 0;
+
+    request.sector = lba * device->sectors;
+    request.count = count;
+    request.page = page_number((void *)blockbuffer);
+
+    return channel_request(device->target, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response) && response.count == count;
+
+}
+
+static unsigned int findmbrpartition(struct mbr *disktable, unsigned int lba)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < MBR_PARTITIONS; i++)
+    {
+
+        struct mbr_partition *partition = &disktable->partition[i];
+
+        if (partition->systemid && mbr_read32(partition->sectorlba) == lba)
+            return i + 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int findgptpartition(struct device *device, unsigned int lba)
+{
+
+    struct gpt_header gpt;
+    unsigned int entrysize;
+    unsigned int entrycount;
+    unsigned int perblock;
+    unsigned int i;
+
+    if (!readdevice(device, 1, device->blocksize))
+        return 0;
+
+    buffer_copy(&gpt, (void *)blockbuffer, sizeof (struct gpt_header));
+
+    if (!gpt_validate(&gpt) || gpt_read32(gpt.entrylba + 4))
+        return 0;
+
+    entrysize = gpt_read32(gpt.entrysize);
+    entrycount = gpt_read32(gpt.entrycount);
+
+    if (!entrysize || entrysize % GPT_ENTRYSIZE || device->blocksize % entrysize || entrycount > GPT_TABLESIZE / entrysize)
+        return 0;
+
+    perblock = device->blocksize / entrysize;
+
+    for (i = 0; i < entrycount; i++)
+    {
+
+        struct gpt_entry *entry = (struct gpt_entry *)(blockbuffer + (i % perblock) * entrysize);
+
+        if (i % perblock == 0 && !readdevice(device, gpt_read32(gpt.entrylba) + i / perblock, device->blocksize))
+            return 0;
+
+        if (gpt_isused(entry) && !gpt_read32(entry->firstlba + 4) && gpt_read32(entry->firstlba) == lba)
+            return i + 1;
+
+    }
+
+    return 0;
+
+}
+
+static struct partitiontext getpartitiontext(char *blockservice, unsigned int partsector)
+{
+
+    struct partitiontext partition;
+    struct message_blockinfo info;
+    struct device device;
+    unsigned int number = 0;
+
+    device.target = channel_lookup(blockservice);
+
+    if (device.target && channel_request(device.target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0)
+    {
+
+        device.blocksize = info.blocksize;
+        device.sectors = info.blocksize / MESSAGE_SECTORSIZE;
+
+        if (partsector % device.sectors == 0 && readdevice(&device, 0, device.blocksize))
+        {
+
+            struct mbr disktable;
+
+            buffer_copy(&disktable, (void *)blockbuffer, sizeof (struct mbr));
+
+            if (mbr_validate(&disktable))
+                number = (disktable.partition[0].systemid == 0xEE) ? findgptpartition(&device, partsector / device.sectors) : findmbrpartition(&disktable, partsector / device.sectors);
+
+        }
+
+    }
+
+    if (number)
+        cstring_write_fmt(partition.text, PARTITIONTEXTSIZE, 0, "%u\\0", &number);
+    else if (partsector)
+        cstring_write_fmt(partition.text, PARTITIONTEXTSIZE, 0, "Sector %u\\0", &partsector);
+    else
+        cstring_write_fmt(partition.text, PARTITIONTEXTSIZE, 0, "Whole disk\\0");
+
+    return partition;
+
+}
+
+/* only a filesystem service answers with a volumeinfo, any other service refuses or answers with its own info */
+static struct message_volumeinfo getvolumeinfo(unsigned int target)
+{
+
+    struct message_volumeinfo info;
+
+    buffer_clear(&info, sizeof (struct message_volumeinfo));
+
+    if (target)
+        channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VOLUMEINFO, sizeof (struct message_volumeinfo), &info);
+
+    info.blockservice[MESSAGE_IDSIZE - 1] = '\0';
+
+    return info;
+
+}
+
+static void setvolumebuttons(unsigned int wm)
+{
+
+    unsigned int count = 0;
+    unsigned int i;
+
+    for (i = 0; i < nvolumes; i++)
+        count += volumes[i].selected;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= newvolume mode \"%s\"\n= removevolume mode \"%s\"\n", (creating) ? "disabled" : "normal", (count) ? "normal" : "disabled");
+
+}
+
+static void addvolume(unsigned int wm, struct record *record)
+{
+
+    struct volume *volume = &volumes[nvolumes];
+    struct message_volumeinfo info;
+    struct partitiontext partition;
+    unsigned int i;
+
+    buffer_clear(volume, sizeof (struct volume));
+    buffer_copy(volume->name, record->name, record->length);
+
+    info = getvolumeinfo(channel_lookup(volume->name));
+
+    if (!info.blockservice[0])
+        return;
+
+    partition = getpartitiontext(info.blockservice, info.partsector);
+
+    for (i = 0; volume->name[i]; i++)
+    {
+
+        if (volume->name[i] == '"')
+            volume->name[i] = '?';
+
+    }
+
+    for (i = 0; info.blockservice[i]; i++)
+    {
+
+        if (info.blockservice[i] == '"')
+            info.blockservice[i] = '?';
+
+    }
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumes %u name \"%s\" block \"%s\" partition \"%s\"\n", &nvolumes, volume->name, info.blockservice, partition.text);
+
+    nvolumes++;
+
+}
+
+static void refreshvolumes(unsigned int wm)
+{
+
+    unsigned int target = fs_auth("namesrv:");
+    unsigned int id = (target) ? fs_walk(target, 0, "namesrv:") : 0;
+    unsigned char data[MESSAGE_SIZE];
+    unsigned int offset = 0;
+    unsigned int count;
+
+    nvolumes = 0;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- volumes\n");
+
+    while (id && nvolumes < VOLUMES && (count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
+    {
+
+        unsigned int i;
+
+        for (i = 0; i + sizeof (struct record) <= count && nvolumes < VOLUMES; i += sizeof (struct record))
+        {
+
+            struct record *record = (struct record *)(data + i);
+
+            offset = record->offset;
+
+            if (record->length && record->length < VOLUMENAMESIZE && record->name[0] != '.')
+                addvolume(wm, record);
+
+        }
+
+    }
+
+    setvolumebuttons(wm);
+
+}
+
+static void removevolumes(unsigned int wm)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nvolumes; i++)
+    {
+
+        unsigned int target = (volumes[i].selected) ? channel_lookup(volumes[i].name) : 0;
+        struct message_volumeinfo info = getvolumeinfo(target);
+
+        /* the service stops after the request it is on, and the reply comes when it is gone */
+        if (info.blockservice[0])
+        {
+
+            struct message_status status;
+
+            channel_request(target, MESSAGE_TYPE_INTERRUPT, 0, 0, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &status);
+
+        }
+
+    }
+
+    refreshvolumes(wm);
+
+}
+
+static void opencreate(unsigned int wm)
+{
+
+    char dialog[DIALOGSIZE];
+    unsigned int count = 0;
+
+    if (creating)
+        return;
+
+    volumedisk = (disk < ndisks) ? disk : 0;
+
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"volume-window\" label \"New Volume\" onclose \"volumecancel\"\n+ panel id \"volume-base\" in \"volume-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumedisk-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumedisk-label\" in \"volumedisk-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumedisk-label\" valign \"middle\" label \"Disk\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumedisk-value\" in \"volumedisk-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"volumedisk\" in \"volumedisk-value\" span \"1\" data \"disks\" onclick \"volumedisk\" label \"%s\"\n", (ndisks) ? disklabels[volumedisk].text : "No disks");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumepart-label\" in \"volumepart-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumepart-label\" valign \"middle\" label \"Partition\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-value\" in \"volumepart-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ box id \"volumepartbox\" in \"volumepart-value\" mode \"edit\" padding \"3\" flow \"stretch\" span \"1\" onchange \"volumepartition\" onenter \"createvolume\"\n+ text id \"volumepartition\" in \"volumepartbox\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumename-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumename-label\" in \"volumename-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumename-label\" valign \"middle\" label \"Name\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumename-value\" in \"volumename-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ box id \"volumenamebox\" in \"volumename-value\" mode \"edit\" padding \"3\" flow \"stretch\" span \"1\" onchange \"volumename\" onenter \"createvolume\"\n+ text id \"volumename\" in \"volumenamebox\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volume-space\" in \"volume-base\" span \"1\"\n+ layout id \"volume-bottom2\" in \"volume-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"volume-create\" in \"volume-bottom2\" label \"Create\" onclick \"createvolume\"\n+ text id \"volume-status\" in \"volume-bottom2\" valign \"middle\"\n");
+
+    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
+
+    partitiontext.text[0] = '\0';
+    volumename[0] = '\0';
+    creating = 1;
+
+}
+
+static void closecreate(unsigned int wm)
+{
+
+    if (creating)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- volume-window\n");
+
+    creating = 0;
+
+}
+
+static unsigned int isvalidname(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; volumename[i]; i++)
+    {
+
+        char c = volumename[i];
+
+        if (!cstring_isalpha(c) && !cstring_isdigit(c) && c != '-' && c != '_')
+            return 0;
+
+    }
+
+    return i > 0;
+
+}
+
+static void createvolume(unsigned int wm)
+{
+
+    unsigned int number = cstring_read_value(partitiontext.text, cstring_length(partitiontext.text), 10);
+    unsigned int partition = number - 1;
+    unsigned int i;
+
+    if (!ndisks)
+    {
+
+        setstatus(wm, "volume-status", "No disks");
+
+        return;
+
+    }
+
+    if (!isdigits(&partitiontext) || !number || number > GPT_ENTRIES)
+    {
+
+        setstatus(wm, "volume-status", "Partition must be a partition number");
+
+        return;
+
+    }
+
+    if (!isvalidname())
+    {
+
+        setstatus(wm, "volume-status", "Name takes letters, digits, - and _");
+
+        return;
+
+    }
+
+    if (channel_lookup(volumename))
+    {
+
+        setstatus(wm, "volume-status", "Name already in use");
+
+        return;
+
+    }
+
+    setstatus(wm, "volume-status", "Creating...");
+
+    busy = 1;
+
+    system_run(0, "initrd:bin/automount -service %s -index %u -partition %u -name %s", config_getstring("block-service"), &disks[volumedisk], &partition, volumename);
+
+    busy = 0;
+
+    /* automount only starts the filesystem service, which then announces itself */
+    for (i = 0; i < VOLUMEWAITS && !channel_lookup(volumename); i++)
+        pause(VOLUMEWAITMS);
+
+    if (!channel_lookup(volumename))
+    {
+
+        setstatus(wm, "volume-status", "No filesystem found");
+
+        return;
+
+    }
+
+    closecreate(wm);
+    refreshvolumes(wm);
+
+}
+
+static void sendviews(unsigned int wm)
+{
+
+    unsigned int i;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- views\n");
+
+    for (i = 0; i < VIEWS; i++)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ views %u label \"%s\"\n", &i, viewlabels[i]);
+
+}
+
+static void setview(unsigned int wm, unsigned int index)
+{
+
+    unsigned int i;
+
+    view = index;
+
+    for (i = 0; i < VIEWS; i++)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s display \"%s\"\n", viewids[i], (i == view) ? "block" : "none");
+
+    if (view == VIEW_VOLUMES)
+        refreshvolumes(wm);
+
+}
+
 static void onmain(struct message *message)
 {
 
@@ -1055,13 +1615,17 @@ static void onmain(struct message *message)
 
     mtwist_seed1(&mtwist, system_unixtime(config_getstring("clock-service")));
 
+    timer = channel_lookup(config_getstring("timer-service"));
+
     if (wm)
     {
 
         char *alfi = "initrd:data/alfi/wdisk.alfi";
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+        sendviews(wm);
         sendtypes(wm);
+        sendformats(wm);
         senddisks(wm);
 
         if (ndisks)
@@ -1112,13 +1676,7 @@ static void onwmevent(struct message *message)
         else if (line_iskind(data, length, "size"))
         {
 
-            unsigned int textlength = data + count - text;
-
-            /* too many digits are kept as a non-number, so the size is refused */
-            if (textlength > SIZEDIGITS)
-                cstring_write_fmt(sizetext, SIZEDIGITS + 1, 0, "x\\0");
-            else
-                cstring_write_fmt(sizetext, SIZEDIGITS + 1, 0, "%w\\0", text, &textlength);
+            setdigits(&sizetext, text, data + count - text);
 
         }
 
@@ -1174,29 +1732,122 @@ static void onwmevent(struct message *message)
 
         }
 
-        else if (line_iskind(data, length, "newmbr"))
+        else if (line_iskind(data, length, "format"))
         {
 
             if (block)
             {
 
-                newmbr();
-                refresh(message->source);
+                openformat(message->source);
+                setbuttons(message->source);
 
             }
 
         }
 
-        else if (line_iskind(data, length, "newgpt"))
+        else if (line_iskind(data, length, "formattable"))
         {
 
-            if (block)
-            {
+            if (index < FORMATS)
+                formattable = TABLE_MBR + index;
 
-                newgpt();
-                refresh(message->source);
+        }
 
-            }
+        else if (line_iskind(data, length, "formatwrite"))
+        {
+
+            if (block && formatting)
+                writeformat(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "formatcancel"))
+        {
+
+            closeformat(message->source);
+            setbuttons(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "view"))
+        {
+
+            if (index < VIEWS && index != view)
+                setview(message->source, index);
+
+        }
+
+        else if (line_iskind(data, length, "volumemark"))
+        {
+
+            if (index < nvolumes)
+                volumes[index].selected = cstring_read_value(value.start, value.length, 10);
+
+        }
+
+        else if (line_iskind(data, length, "volumeselect"))
+        {
+
+            setvolumebuttons(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "removevolume"))
+        {
+
+            removevolumes(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "newvolume"))
+        {
+
+            opencreate(message->source);
+            setvolumebuttons(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "volumecancel"))
+        {
+
+            closecreate(message->source);
+            setvolumebuttons(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "volumedisk"))
+        {
+
+            if (index < ndisks)
+                volumedisk = index;
+
+        }
+
+        else if (line_iskind(data, length, "volumepartition"))
+        {
+
+            setdigits(&partitiontext, text, data + count - text);
+
+        }
+
+        else if (line_iskind(data, length, "volumename"))
+        {
+
+            unsigned int textlength = data + count - text;
+
+            /* a name too long is kept as one with a refused character */
+            if (textlength >= VOLUMENAMESIZE)
+                cstring_write_fmt(volumename, VOLUMENAMESIZE, 0, "?\\0");
+            else
+                cstring_write_fmt(volumename, VOLUMENAMESIZE, 0, "%w\\0", text, &textlength);
+
+        }
+
+        else if (line_iskind(data, length, "createvolume"))
+        {
+
+            if (creating && !busy)
+                createvolume(message->source);
 
         }
 

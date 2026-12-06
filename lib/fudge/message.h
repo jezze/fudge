@@ -108,6 +108,7 @@
 #define MESSAGE_TYPE_WMPASTE            0x67
 #define MESSAGE_TYPE_COREISOLATE        0x68
 #define MESSAGE_TYPE_CORERESTORE        0x69
+#define MESSAGE_TYPE_VOLUMEINFO         0x6A
 #define PIPE_ROUTES                     10
 
 struct message
@@ -392,6 +393,14 @@ struct message_blockresponse
 {
 
     unsigned int count;
+
+};
+
+struct message_volumeinfo
+{
+
+    char blockservice[MESSAGE_IDSIZE];
+    unsigned int partsector;
 
 };
 

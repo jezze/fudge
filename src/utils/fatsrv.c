@@ -1535,6 +1535,20 @@ static void onwriterequest(struct message *message)
 
 }
 
+static void oninfo(struct message *message)
+{
+
+    struct message_volumeinfo volumeinfo;
+
+    buffer_clear(&volumeinfo, sizeof (struct message_volumeinfo));
+    cstring_write_fmt(volumeinfo.blockservice, MESSAGE_IDSIZE - 1, 0, "%s", config_getstring("block-service"));
+
+    volumeinfo.partsector = partsector;
+
+    channel_send(message->source, MESSAGE_TYPE_VOLUMEINFO, sizeof (struct message_volumeinfo), &volumeinfo);
+
+}
+
 static void onmain(struct message *message)
 {
 
@@ -1605,6 +1619,7 @@ void init(void)
 {
 
     blockbuffer = (unsigned long)page_alloc();
+    channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_CREATEREQUEST, oncreaterequest);
     channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);
