@@ -788,7 +788,9 @@ static struct util_size getsizeeach(struct widget *widget, struct util_size *lim
     {
 
         unsigned int records = record_count(widget->source, strpool_getstring(widget->attributes.data));
-        unsigned int length = widget->rowstride * records + render_unit(widget->attributes.padding) * 2;
+        /* rows still bound keep their room until the next bind, so the stride is not measured from squeezed rows */
+        unsigned int rows = util_max(records, widget->rowfirst + widget->rowcount);
+        unsigned int length = widget->rowstride * rows + render_unit(widget->attributes.padding) * 2;
 
         if (render_getdirection(widget->attributes.flow) == RENDER_DIRECTION_HORIZONTAL)
             size.w = util_min(length, limit->w);

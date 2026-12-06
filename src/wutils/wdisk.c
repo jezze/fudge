@@ -125,7 +125,7 @@ static struct type types[TYPES] = {
     {"EFI system", 0xEF, {0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B}}
 };
 static char *tablenames[TABLES] = {"None", "MBR", "GPT"};
-static char *viewlabels[VIEWS] = {"Partitioning", "Volumes"};
+static char *viewlabels[VIEWS] = {"Partition", "Volume"};
 static char *viewids[VIEWS] = {"partitioning", "volumes"};
 static unsigned int disks[DISKS];
 static struct disklabel disklabels[DISKS];

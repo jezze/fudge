@@ -1,7 +1,7 @@
 + window id "window" label "Disk Manager"
 + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
 + layout id "top" in "base" flow "horizontal-stretch" spacing "2"
-+ cycle id "view" in "top" span "1" data "views" onclick "view" label "Partitioning"
++ cycle id "view" in "top" span "1" data "views" onclick "view" label "Partition"
 + layout id "partitioning" in "base" flow "vertical-stretch" spacing "2" span "1"
 + layout id "disk-row" in "partitioning" flow "horizontal-stretch" spacing "2"
 + panel id "disk-label" in "disk-row" flow "stretch" padding "3" span "1"
