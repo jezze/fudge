@@ -23,6 +23,7 @@
 #define JS_REACTIONS                    4096
 #define JS_JOBS                         1024
 #define JS_SCRIPTS                      256
+#define JS_MODULES                      512
 #define JS_SCRATCH                      8192
 #define JS_TEXTSIZE                     4096
 #define JS_REGEXNODES                   1024
@@ -216,6 +217,16 @@ struct js_regex
 
 };
 
+struct js_module
+{
+
+    unsigned int url;
+    unsigned int scope;
+    unsigned int namespace;
+    unsigned int state;
+
+};
+
 struct js_engine
 {
 
@@ -239,6 +250,9 @@ struct js_engine
     unsigned int promiseprototype;
     unsigned int scripts[JS_SCRIPTS];
     unsigned int scriptcount;
+    struct js_module modules[JS_MODULES];
+    unsigned int modulecount;
+    unsigned int importmap;
     unsigned int timernext;
     struct js_value scratch[JS_SCRATCH];
     unsigned int scratchbusy;
@@ -300,6 +314,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node));
 void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_request *request));
 void js_run(struct js_engine *js, char *source, unsigned int count);
+void js_runmodule(struct js_engine *js, char *url, char *source, unsigned int count);
+void js_setimportmap(struct js_engine *js, char *text, unsigned int count);
 void js_dispatch(struct js_engine *js, unsigned int node, char *type);
 unsigned int js_click(struct js_engine *js, unsigned int node);
 void js_runtimers(struct js_engine *js);

@@ -363,6 +363,7 @@ struct css_rule
     int maxwidth;
     int containermin;
     int containermax;
+    unsigned int scope;
 
 };
 
@@ -402,6 +403,7 @@ struct css_sheet
     unsigned short customcount[HTML_NODES];
     int containerwidth[HTML_NODES];
     unsigned int containerrules;
+    unsigned int currentscope;
     char pool[CSS_POOLSIZE];
     unsigned int customtotal;
     unsigned int partcount;
@@ -424,6 +426,7 @@ struct css_color
 void css_reset(struct css_sheet *sheet);
 struct css_color css_parsecolor(char *text, unsigned int length);
 void css_setbase(struct css_sheet *sheet, char *url);
+void css_setscope(struct css_sheet *sheet, unsigned int host);
 char *css_backgroundurl(struct css_sheet *sheet, struct css_style *style);
 char *css_backgroundbase(struct css_sheet *sheet, struct css_style *style);
 char *css_findcustom(struct css_sheet *sheet, struct html_document *document, unsigned int node, char *name, unsigned int length);

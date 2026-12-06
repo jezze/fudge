@@ -302,6 +302,8 @@ static unsigned int newnode(struct html_document *document, unsigned int type)
 
     buffer_clear(node, sizeof (struct html_node));
 
+    document->shadow[document->nodecount] = 0;
+
     node->type = type;
 
     return document->nodecount++;
@@ -1391,6 +1393,182 @@ static void parseloop(struct parser *parser)
 
 }
 
+static unsigned int isshadowtemplate(struct html_document *document, unsigned int node)
+{
+
+    struct html_node *element = &document->nodes[node];
+    char *mode = (element->type == HTML_NODE_ELEMENT) ? html_getattribute(document, node, "shadowrootmode") : 0;
+
+    if (!mode || !cstring_match(html_getstring(document, element->name), "template") || !element->parent || document->nodes[element->parent].type != HTML_NODE_ELEMENT)
+        return 0;
+
+    return cstring_match(mode, "open") || cstring_match(mode, "closed");
+
+}
+
+static unsigned int isslot(struct html_document *document, unsigned int node)
+{
+
+    return document->nodes[node].type == HTML_NODE_ELEMENT && cstring_match(html_getstring(document, document->nodes[node].name), "slot");
+
+}
+
+static unsigned int nextoutside(struct html_document *document, unsigned int node, unsigned int root)
+{
+
+    while (node && node != root)
+    {
+
+        if (document->nodes[node].next)
+            return document->nodes[node].next;
+
+        node = document->nodes[node].parent;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int matchslot(struct html_document *document, unsigned int node, char *name)
+{
+
+    char *wanted = (document->nodes[node].type == HTML_NODE_ELEMENT) ? html_getattribute(document, node, "slot") : 0;
+
+    return cstring_match((wanted) ? wanted : "", name);
+
+}
+
+static void fillslot(struct html_document *document, unsigned int slot, unsigned int holder)
+{
+
+    char *name = html_getattribute(document, slot, "name");
+    unsigned int node = document->nodes[holder].first;
+
+    document->shadow[slot] = HTML_SHADOW_SLOT;
+
+    while (node)
+    {
+
+        unsigned int next = document->nodes[node].next;
+
+        if (matchslot(document, node, (name) ? name : ""))
+        {
+
+            /* what a slot holds is shown only when nothing is given to it */
+            if (document->shadow[slot] != HTML_SHADOW_FILLED)
+                clearchildren(document, slot);
+
+            document->shadow[slot] = HTML_SHADOW_FILLED;
+
+            detach(document, node);
+            appendchild(document, slot, node);
+
+        }
+
+        node = next;
+
+    }
+
+}
+
+static void attachshadow(struct html_document *document, unsigned int template)
+{
+
+    unsigned int host = document->nodes[template].parent;
+    unsigned int light;
+    unsigned int node;
+
+    detach(document, template);
+
+    /* the template holds what the host had after what goes in its place, and keeps what no slot takes */
+    light = document->nodes[host].first;
+
+    while (document->nodes[host].first)
+    {
+
+        node = document->nodes[host].first;
+
+        detach(document, node);
+        appendchild(document, template, node);
+
+    }
+
+    while (document->nodes[template].first && document->nodes[template].first != light)
+    {
+
+        node = document->nodes[template].first;
+
+        detach(document, node);
+        appendchild(document, host, node);
+
+    }
+
+    document->shadow[host] = HTML_SHADOW_HOST;
+
+    /* slots of shadows inside this one were filled first, so they are passed over */
+    for (node = html_next(document, host, host); node;)
+    {
+
+        if (isslot(document, node) && !document->shadow[node])
+        {
+
+            fillslot(document, node, template);
+
+            node = nextoutside(document, node, host);
+
+        }
+
+        else
+        {
+
+            node = html_next(document, node, host);
+
+        }
+
+    }
+
+}
+
+static void attachshadows(struct html_document *document)
+{
+
+    unsigned int node;
+
+    /* parsed nodes are in document order, so going backwards does a shadow inside another one first */
+    for (node = document->nodecount - 1; node > 0; node--)
+    {
+
+        if (isshadowtemplate(document, node) && !document->shadow[document->nodes[node].parent])
+            attachshadow(document, node);
+
+    }
+
+}
+
+unsigned int html_treehost(struct html_document *document, unsigned int node)
+{
+
+    while (node)
+    {
+
+        unsigned int parent = document->nodes[node].parent;
+
+        if (!parent)
+            return 0;
+
+        if (document->shadow[parent] == HTML_SHADOW_HOST)
+            return parent;
+
+        /* what a slot was given belongs where the host of the slot does */
+        node = (document->shadow[parent] == HTML_SHADOW_FILLED) ? html_treehost(document, parent) : parent;
+
+    }
+
+    return 0;
+
+}
+
 void html_parse(struct html_document *document, char *source, unsigned int count)
 {
 
@@ -1408,6 +1586,7 @@ void html_parse(struct html_document *document, char *source, unsigned int count
 
     parseloop(&parser);
     ensurebody(&parser);
+    attachshadows(document);
 
 }
 

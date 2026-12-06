@@ -161,6 +161,7 @@
 #define PART_ALTERNATIVE                18
 #define PART_HAS                        19
 #define PART_NTHOFTYPE                  20
+#define PART_HOST                       21
 #define HAS_DESCENDANT                  0
 #define HAS_CHILD                       1
 #define HAS_NEXT                        2
@@ -299,6 +300,7 @@ struct matcher
 
     struct css_sheet *sheet;
     struct html_document *document;
+    unsigned int scope;
 
 };
 
@@ -342,6 +344,7 @@ struct match
 {
 
     unsigned int origin;
+    unsigned int inner;
     unsigned int layer;
     unsigned int specificity;
     unsigned int rule;
@@ -416,6 +419,7 @@ static struct namedcolor colors[COLORS] = {
 static char *agent =
     "html,address,blockquote,body,center,dd,details,dialog,div,dl,dt,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,legend,main,menu,nav,ol,p,pre,search,section,summary,ul,article,aside,caption,listing,plaintext,xmp,optgroup{display:block}"
     "head,script,style,title,meta,link,base,template,option,datalist,param,area,map,noscript,[hidden],input[type=hidden]{display:none}"
+    "slot{display:contents}"
     "details:not([open])>:not(summary){display:none}"
     "li{display:list-item}"
     "table{display:table;border-spacing:2px}"
@@ -1189,6 +1193,18 @@ static unsigned int parsepseudo(struct selectorparser *selectorparser, unsigned 
         if (cstring_match(name, "is") || cstring_match(name, "matches") || cstring_match(name, "where"))
             return (parselist(selectorparser, stop + 1, close, combinator, 0, !cstring_match(name, "where"))) ? close + 1 : 0;
 
+        if (cstring_match(name, "host"))
+        {
+
+            if (!addpart(sheet, PART_HOST, combinator))
+                return 0;
+
+            selectorparser->specificity += 0x100;
+
+            return (parselist(selectorparser, stop + 1, close, COMBINATOR_NONE, 0, 1)) ? close + 1 : 0;
+
+        }
+
         if (cstring_match(name, "has"))
         {
 
@@ -1236,6 +1252,8 @@ static unsigned int parsepseudo(struct selectorparser *selectorparser, unsigned 
         part = addpart(sheet, PART_LINK, combinator);
     else if (cstring_match(name, "root"))
         part = addpart(sheet, PART_ROOT, combinator);
+    else if (cstring_match(name, "host"))
+        part = addpart(sheet, PART_HOST, combinator);
     else if (cstring_match(name, "checked"))
         part = addpart(sheet, PART_CHECKED, combinator);
     else if (cstring_match(name, "disabled"))
@@ -1807,6 +1825,7 @@ static void parsebody(struct parser *parser, char *selector, unsigned int start,
     rule->maxwidth = parser->maxwidth;
     rule->containermin = parser->containermin;
     rule->containermax = parser->containermax;
+    rule->scope = sheet->currentscope;
     rule->layer = parser->layer;
 
     if (rule->containermin > 0 || rule->containermax < NOLIMIT)
@@ -7315,6 +7334,9 @@ static unsigned int matchpart(struct matcher *matcher, struct css_part *part, un
     case PART_ROOT:
         return node == document->html;
 
+    case PART_HOST:
+        return matcher->scope && node == matcher->scope;
+
     case PART_NTHCHILD:
         return matchnth((int)part->name, (int)part->value, elementindex(document, node, 0));
 
@@ -7507,6 +7529,10 @@ static unsigned int before(struct match *a, struct match *b)
     if (a->origin != b->origin)
         return a->origin < b->origin;
 
+    /* what a shadow says about its host gives way to what the page around it says */
+    if (a->inner != b->inner)
+        return a->inner > b->inner;
+
     /* a later cascade layer wins over an earlier one whatever the specificity, and rules in no layer win over all */
     if (a->layer != b->layer)
         return a->layer < b->layer;
@@ -7518,6 +7544,23 @@ static unsigned int before(struct match *a, struct match *b)
 
 }
 
+static unsigned int hashost(struct css_sheet *sheet, struct css_selector *selector)
+{
+
+    unsigned int i;
+
+    for (i = selector->part; i < selector->part + selector->count; i++)
+    {
+
+        if (sheet->parts[i].type == PART_HOST)
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
 static unsigned int collect(struct css_sheet *sheet, struct html_document *document, unsigned int node, unsigned int width, int containerwidth, unsigned int scheme, unsigned int pseudo, struct match matches[MATCHES])
 {
 
@@ -7525,6 +7568,7 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
     char *name = html_getstring(document, document->nodes[node].name);
     char *id = html_getattribute(document, node, "id");
     char *classes = html_getattribute(document, node, "class");
+    unsigned int tree = html_treehost(document, node);
     unsigned int count = 0;
     unsigned int i;
 
@@ -7536,6 +7580,12 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
 
         struct css_selector *selector = &sheet->selectors[i];
         struct css_rule *rule = &sheet->rules[selector->rule];
+
+        /* a page rule reaches the tree its style sits in, and from a shadow also the host with :host */
+        if (rule->origin == CSS_ORIGIN_AUTHOR && rule->scope != tree && !(node == rule->scope && hashost(sheet, selector)))
+            continue;
+
+        matcher.scope = rule->scope;
 
         if (selector->pseudo != pseudo || (int)width < rule->minwidth || (int)width > rule->maxwidth || (rule->scheme && rule->scheme != scheme))
             continue;
@@ -7549,6 +7599,7 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
             unsigned int j = count;
 
             matches[count].origin = rule->origin;
+            matches[count].inner = rule->origin == CSS_ORIGIN_AUTHOR && rule->scope != tree;
             matches[count].layer = (rule->layer < CSS_LAYERS) ? sheet->layerorder[rule->layer] : CSS_LAYERS;
             matches[count].specificity = selector->specificity;
             matches[count].rule = selector->rule;
@@ -8905,6 +8956,14 @@ void css_setbase(struct css_sheet *sheet, char *url)
 
 }
 
+void css_setscope(struct css_sheet *sheet, unsigned int host)
+{
+
+    /* what is parsed next applies inside the shadow of this host, or to the page with none */
+    sheet->currentscope = host;
+
+}
+
 char *css_backgroundurl(struct css_sheet *sheet, struct css_style *style)
 {
 
@@ -8975,6 +9034,7 @@ void css_reset(struct css_sheet *sheet)
     sheet->pool[0] = '\0';
     sheet->full = 0;
     sheet->containerrules = 0;
+    sheet->currentscope = 0;
 
     for (i = 0; i < HTML_NODES; i++)
         sheet->containerwidth[i] = -1;

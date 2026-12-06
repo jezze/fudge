@@ -6,6 +6,9 @@
 #define HTML_NODE_DOCUMENT              0
 #define HTML_NODE_ELEMENT               1
 #define HTML_NODE_TEXT                  2
+#define HTML_SHADOW_HOST                1
+#define HTML_SHADOW_SLOT                2
+#define HTML_SHADOW_FILLED              3
 #define HTML_TAG_OTHER                  0
 #define HTML_TAG_A                      1
 #define HTML_TAG_BODY                   2
@@ -78,6 +81,7 @@ struct html_document
 
     struct html_node nodes[HTML_NODES];
     struct html_attribute attributes[HTML_ATTRIBUTES];
+    unsigned char shadow[HTML_NODES];
     char text[HTML_TEXTSIZE];
     unsigned int nodecount;
     unsigned int attributecount;
@@ -98,6 +102,7 @@ unsigned int html_gettitle(struct html_document *document);
 unsigned int html_setattribute(struct html_document *document, unsigned int node, char *name, char *value);
 void html_removeattribute(struct html_document *document, unsigned int node, char *name);
 unsigned int html_settext(struct html_document *document, unsigned int node, char *text);
+unsigned int html_treehost(struct html_document *document, unsigned int node);
 unsigned int html_next(struct html_document *document, unsigned int node, unsigned int root);
 unsigned int html_isgenerated(struct html_document *document, unsigned int node);
 unsigned int html_addgenerated(struct html_document *document, unsigned int parent, unsigned int tag, char *text, unsigned int length);

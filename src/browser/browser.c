@@ -1050,7 +1050,9 @@ static unsigned int loadstyle(unsigned int node)
         struct html_node *text = &document->nodes[element->first];
 
         css_setbase(sheet, 0);
+        css_setscope(sheet, html_treehost(document, node));
         css_parse(sheet, html_getattribute(document, node, "media"), html_getstring(document, text->text), text->length, CSS_ORIGIN_AUTHOR);
+        css_setscope(sheet, 0);
 
         return 1;
 
@@ -1074,7 +1076,9 @@ static unsigned int loadstyle(unsigned int node)
             {
 
                 css_setbase(sheet, url);
+                css_setscope(sheet, html_treehost(document, node));
                 css_parse(sheet, media, source, sheetpage.count, CSS_ORIGIN_AUTHOR);
+                css_setscope(sheet, 0);
                 css_setbase(sheet, 0);
 
             }
@@ -1964,6 +1968,15 @@ static unsigned int isscript(unsigned int node)
 
 }
 
+static unsigned int istype(unsigned int node, char *wanted)
+{
+
+    char *type = html_getattribute(document, node, "type");
+
+    return document->nodes[node].tag == HTML_TAG_SCRIPT && type && cstring_match(type, wanted);
+
+}
+
 static struct js_rect measurenode(unsigned int node)
 {
 
@@ -2049,10 +2062,47 @@ static unsigned int addstyles(void)
 
 }
 
+static unsigned int runmodule(unsigned int node)
+{
+
+    char *src = html_getattribute(document, node, "src");
+    unsigned int errors = js->errors;
+
+    /* document.currentScript is null in a module, which imports what it needs through the loader */
+    js->script = 0;
+
+    if (src)
+    {
+
+        char url[URLSIZE];
+
+        if (!resolve(url, URLSIZE, base, src) || !issafe(url))
+            return 0;
+
+        js_runmodule(js, url, 0, 0);
+
+    }
+
+    else if (document->nodes[node].first)
+    {
+
+        struct html_node *text = &document->nodes[document->nodes[node].first];
+
+        js_runmodule(js, current, html_getstring(document, text->text), text->length);
+
+    }
+
+    return js->errors == errors;
+
+}
+
 static unsigned int runscript(unsigned int node)
 {
 
     char *src = html_getattribute(document, node, "src");
+
+    if (istype(node, "module"))
+        return runmodule(node);
 
     js->script = node;
 
@@ -2098,7 +2148,7 @@ static void runwritten(void)
 
         unsigned int node = js->written[next++];
 
-        if (isscript(node) && isconnected(node))
+        if ((isscript(node) || istype(node, "module")) && isconnected(node))
             runscript(node);
 
     }
@@ -2119,7 +2169,7 @@ static unsigned int runadded(void)
 
         unsigned int node = js->scripts[i];
 
-        if (!node || !isconnected(node) || !isscript(node))
+        if (!node || !isconnected(node) || !(isscript(node) || istype(node, "module")))
             continue;
 
         js->scripts[i] = 0;
@@ -2176,13 +2226,31 @@ static void runscripts(void)
     for (node = 1; node < count; node++)
     {
 
-        if (isscript(node))
+        if (istype(node, "importmap") && document->nodes[node].first)
+        {
+
+            struct html_node *text = &document->nodes[document->nodes[node].first];
+
+            js_setimportmap(js, html_getstring(document, text->text), text->length);
+
+        }
+
+        else if (isscript(node))
         {
 
             runscript(node);
             runwritten();
 
         }
+
+    }
+
+    /* modules wait for the page like deferred scripts, then run in order */
+    for (node = 1; node < count; node++)
+    {
+
+        if (istype(node, "module") && isconnected(node))
+            runmodule(node);
 
     }
 
