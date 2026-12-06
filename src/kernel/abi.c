@@ -155,7 +155,6 @@ static unsigned int lend(unsigned int itask, unsigned int source, unsigned int t
     void *borrowed = page_borrow(source, page);
     unsigned int status = (borrowed) ? kernel_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
 
-    /* a service in the kernel reads the page in place, and the page is freed once it took the message */
     if (status == MESSAGE_OK)
         page_free(itask, page);
 
@@ -168,40 +167,39 @@ static unsigned int place(unsigned int itask, void *stack)
 
     struct {void *caller; unsigned int ichannel; unsigned int target; unsigned int event; unsigned int count; void *data; unsigned int page;} *args = stack;
 
-    /* with a page, the payload is in the page and the page goes with the message */
     if ((args->page && args->count <= PAGE_SIZE) || (args->data && args->count && checkargs(args->data, args->count)) || (!args->data && !args->count))
     {
 
         unsigned int inode = kernel_getchannelinode(itask, args->ichannel);
         struct mailbox *mailbox = pool_getnodemailbox(inode);
-        struct mailbox *target = pool_getnodemailbox(args->target);
-        unsigned int status;
 
-        if (!mailbox)
-            return MESSAGE_FAILED;
-
-        /* a request from a reply channel holds a slot there for its answer until the answer lands */
-        status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
-
-        if (status == MESSAGE_OK)
+        if (mailbox)
         {
 
-            if (args->page)
-                status = (target) ? page_send(itask, args->page, target, args->event, args->count, inode) : lend(itask, inode, args->target, args->event, args->count, args->page);
-            else
-                status = kernel_place(inode, args->target, args->event, args->count, args->data);
+            struct mailbox *target = pool_getnodemailbox(args->target);
+            unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
+
+            if (status == MESSAGE_OK)
+            {
+
+                if (args->page)
+                    status = (target) ? page_send(itask, args->page, target, args->event, args->count, inode) : lend(itask, inode, args->target, args->event, args->count, args->page);
+                else
+                    status = kernel_place(inode, args->target, args->event, args->count, args->data);
+
+            }
+
+            if (status != MESSAGE_OK)
+                mailbox_release(mailbox, args->target);
+
+            if (status == MESSAGE_RETRY)
+                kernel_signal(itask, TASK_SIGNAL_YIELD);
+
+            return (target || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 
         }
 
-        if (status != MESSAGE_OK)
-            mailbox_release(mailbox, args->target);
-
-        /* the caller tries again, so the others on its core run first */
-        if (status == MESSAGE_RETRY)
-            kernel_signal(itask, TASK_SIGNAL_YIELD);
-
-        /* a target with no mailbox is a kernel server, which never waits on a task */
-        return (target || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
+        return MESSAGE_FAILED;
 
     }
 
