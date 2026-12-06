@@ -1,6 +1,0 @@
-{
-  defaults {
-    wm-service "wm"
-    power-service "power/0"
-  }
-}

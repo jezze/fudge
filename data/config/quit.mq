@@ -1,0 +1,4 @@
+{
+  reboot "initrd:bin/reboot"
+  shutdown "initrd:bin/shutdown"
+}

@@ -106,7 +106,6 @@ src/wutils/wconnect
 src/wutils/wsettings
 src/wutils/wshell
 src/wutils/wimage
-src/wutils/wquit
 /mk/config.mk
 test/abort
 test/audio
