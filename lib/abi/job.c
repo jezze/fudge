@@ -202,45 +202,10 @@ static void setpipe(struct job *job, unsigned int index, struct message_pipe *pi
 
 }
 
-/* a line with an option its program does not take is refused before anything starts */
-static unsigned int checkoptions(struct job *job)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < job->ncommands; i++)
-    {
-
-        struct job_command *command = &job->commands[i];
-        unsigned int j;
-
-        for (j = 0; j < command->noptions; j++)
-        {
-
-            if (!config_isoption(command->program, command->keys[j]))
-            {
-
-                cstring_write_fmt(job->error, JOB_ERRORSIZE, 0, "Unknown option for %s: -%s\\0", command->program, command->keys[j]);
-
-                return 0;
-
-            }
-
-        }
-
-    }
-
-    return 1;
-
-}
-
 unsigned int job_spawn(struct job *job, char *bindir)
 {
 
     unsigned int i;
-
-    if (!checkoptions(job))
-        return 0;
 
     for (i = 0; i < job->ncommands; i++)
     {

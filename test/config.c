@@ -126,11 +126,14 @@ static void checkservice(unsigned int source)
 
 }
 
-static void option(unsigned int source, char *program, char *key, unsigned int expected)
+static void option(unsigned int source, char *program, char *prefix, unsigned int expected, char *names)
 {
 
-    if (config_isoption(program, key) != expected)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "-%s for %s was not %s\n", key, program, (expected) ? "taken" : "refused");
+    char found[128];
+    unsigned int matches = config_findoption(program, prefix, found, 128);
+
+    if (matches != expected || !cstring_match(found, names))
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "-%s for %s found \"%s\", not \"%s\"\n", prefix, program, found, names);
 
 }
 
@@ -140,14 +143,16 @@ static void checkoptions(unsigned int source)
     char text[MESSAGE_SIZE];
     unsigned int count = config_writeusage("initrd:bin/doom", text, MESSAGE_SIZE);
 
-    /* defaults and settings are options, lists in the settings and anything else are not */
-    option(source, "wm", "service", 1);
-    option(source, "initrd:bin/wm", "layout", 1);
-    option(source, "doom", "volume", 1);
-    option(source, "wm", "volum", 0);
-    option(source, "mouse", "devices", 0);
-    option(source, "echo", "pwd", 1);
-    option(source, "echo", "x", 0);
+    /* defaults and settings are options, lists in the settings and anything else are not; the start of a name is enough when only one name has it */
+    option(source, "wm", "service", 1, "service");
+    option(source, "initrd:bin/wm", "lay", 1, "layout");
+    option(source, "doom", "vol", 1, "volume");
+    option(source, "wm", "se", 2, "service, settings");
+    option(source, "wm", "volum", 0, "");
+    option(source, "mouse", "devices", 0, "");
+    option(source, "echo", "p", 1, "pwd");
+    option(source, "echo", "h", 1, "help");
+    option(source, "echo", "x", 0, "");
 
     if (count < 17 || !buffer_match(text, "Options for doom:", 17))
         channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the usage of doom was not written\n");

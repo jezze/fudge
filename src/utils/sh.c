@@ -90,6 +90,38 @@ static unsigned int seterror(struct job *job, char *fmt, char *arg)
 
 }
 
+/* an option given by the start of its name is written out whole */
+static char *expandoption(struct job *job, struct job_command *command, char *word)
+{
+
+    char names[JOB_ERRORSIZE];
+    unsigned int matches = config_findoption(command->program, word, names, JOB_ERRORSIZE);
+    unsigned int length = cstring_length(names);
+    char *name = job->strings + job->nstrings;
+    unsigned int count = 0;
+
+    if (matches == 1 && job->nstrings + length < JOB_STRINGSSIZE)
+    {
+
+        job->nstrings += buffer_write(job->strings, JOB_STRINGSSIZE, names, length + 1, job->nstrings);
+
+        return name;
+
+    }
+
+    if (matches > 1)
+        count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Ambiguous option for %s: -%s could be %s", command->program, word, names);
+    else if (!matches)
+        count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Unknown option for %s: -%s", command->program, word);
+    else
+        count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Syntax error: Line too long");
+
+    job->error[count] = '\0';
+
+    return 0;
+
+}
+
 static void addchar(struct job *job, char c)
 {
 
@@ -526,6 +558,11 @@ static unsigned int parse(struct job *job, struct parser *parser)
         case TOKEN_OPTION:
             if (!command)
                 return seterror(job, "Syntax error: Expected command before option", 0);
+
+            word = expandoption(job, command, word);
+
+            if (!word)
+                return 0;
 
             /* -help takes no value and shows the options instead of running the line */
             if (cstring_match(word, "help"))

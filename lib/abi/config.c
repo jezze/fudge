@@ -186,33 +186,83 @@ static unsigned int getfield(struct mq_document *schema, unsigned int index)
 
 }
 
-/* the options of a program are its defaults and its settings, and every program takes pwd */
-unsigned int config_isoption(char *program, char *key)
+/* the nth option of a program: help and pwd, which every program takes, then its defaults and its settings; a field that is no option is empty and the end has no start */
+static struct mq_text getname(struct mq_document *schema, unsigned int index)
 {
 
-    struct mq_document schema;
-    struct mq_text name = mq_maketext(key);
+    unsigned int defaults = mq_find(schema, "defaults");
+    unsigned int count = 0;
     unsigned int field;
-    unsigned int i;
+    struct mq_text path;
 
-    if (cstring_match(key, "pwd"))
-        return 1;
+    if (index == 0)
+        return mq_maketext("help");
 
-    if (!readschema(&schema, program))
-        return 0;
+    if (index == 1)
+        return mq_maketext("pwd");
 
-    if (mq_findchild(&schema, mq_find(&schema, "defaults"), name) != MQ_NONE)
-        return 1;
+    index -= 2;
 
-    for (i = 0; (field = getfield(&schema, i)) != MQ_NONE; i++)
+    while (mq_getchild(schema, defaults, count) != MQ_NONE)
+        count++;
+
+    if (index < count)
+        return mq_getkey(schema, mq_getchild(schema, defaults, index));
+
+    field = getfield(schema, index - count);
+
+    if (field == MQ_NONE)
     {
 
-        if (mq_matchtext(getoption(&schema, field), name))
-            return 1;
+        path.start = 0;
+        path.length = 0;
+
+        return path;
 
     }
 
-    return 0;
+    path = getoption(schema, field);
+
+    return (mq_findchild(schema, defaults, path) != MQ_NONE) ? mq_maketext("") : path;
+
+}
+
+/* an option can be given by the start of its name; a whole name is taken as it is, otherwise this counts the names it starts and writes them */
+unsigned int config_findoption(char *program, char *prefix, char *out, unsigned int size)
+{
+
+    struct mq_document schema;
+    struct mq_text name;
+    unsigned int length = cstring_length(prefix);
+    unsigned int matches = 0;
+    unsigned int count = 0;
+    unsigned int i;
+
+    readschema(&schema, program);
+
+    for (i = 0; (name = getname(&schema, i)).start; i++)
+    {
+
+        if (name.length < length || !buffer_match(name.start, prefix, length))
+            continue;
+
+        if (name.length == length)
+        {
+
+            cstring_write_fmt(out, size, 0, "%w\\0", name.start, &name.length);
+
+            return 1;
+
+        }
+
+        count += cstring_write_fmt(out, size - 1, count, (matches) ? ", %w" : "%w", name.start, &name.length);
+        matches++;
+
+    }
+
+    cstring_write_fmt(out, size, count, "\\0");
+
+    return matches;
 
 }
 
