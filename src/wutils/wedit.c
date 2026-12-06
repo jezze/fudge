@@ -295,7 +295,7 @@ static void choose(char *mode)
 
         choosing = (cstring_match(mode, "save")) ? CHOOSE_SAVE : CHOOSE_OPEN;
 
-        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: %s wm-service: \"%s\" }", mode, config_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: \"%s\" wm-service: \"%s\" }", mode, config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 

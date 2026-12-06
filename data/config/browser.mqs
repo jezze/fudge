@@ -6,40 +6,40 @@
   }
   sections: [
     {
-      label: Browser
+      label: "Browser"
       fields: [
         {
-          path: javascript
-          label: JavaScript
-          type: choice
-          default: on
+          path: "javascript"
+          label: "JavaScript"
+          type: "choice"
+          default: "on"
           options: [
-            { value: on label: On }
-            { value: off label: Off }
+            { value: "on" label: "On" }
+            { value: "off" label: "Off" }
           ]
         }
         {
-          path: cookies
-          label: Cookies
-          type: choice
-          default: on
+          path: "cookies"
+          label: "Cookies"
+          type: "choice"
+          default: "on"
           options: [
-            { value: on label: On }
-            { value: off label: Off }
+            { value: "on" label: "On" }
+            { value: "off" label: "Off" }
           ]
         }
         {
-          path: scheme
+          path: "scheme"
           label: "Color scheme"
-          type: choice
-          default: light
+          type: "choice"
+          default: "light"
           options: [
-            { value: light label: Light }
-            { value: dark label: Dark }
+            { value: "light" label: "Light" }
+            { value: "dark" label: "Dark" }
           ]
         }
         {
-          path: useragent
+          path: "useragent"
           label: "User agent"
           default: "Mozilla/5.0 (fudge)"
         }
@@ -47,6 +47,6 @@
     }
   ]
   apply: [
-    { kind: browser }
+    { kind: "browser" }
   ]
 }

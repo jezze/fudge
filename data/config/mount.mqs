@@ -1,27 +1,27 @@
 {
   sections: [
     {
-      label: Mounts
+      label: "Mounts"
       fields: [
         {
-          path: mounts
-          type: table
+          path: "mounts"
+          type: "table"
           columns: [
             {
-              path: name
-              label: Name
+              path: "name"
+              label: "Name"
             }
             {
-              path: service
-              label: Service
+              path: "service"
+              label: "Service"
             }
             {
-              path: index
-              label: Index
+              path: "index"
+              label: "Index"
             }
             {
-              path: partition
-              label: Partition
+              path: "partition"
+              label: "Partition"
             }
           ]
         }

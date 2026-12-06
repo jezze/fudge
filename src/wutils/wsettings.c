@@ -33,7 +33,6 @@ struct node
     unsigned int keylength;
     unsigned int start;
     unsigned int length;
-    unsigned int quoted;
     unsigned int next;
 
 };
@@ -184,17 +183,10 @@ static unsigned int isseparator(char c)
 
 }
 
-static unsigned int isscalarend(char c)
+static unsigned int iskeychar(char c)
 {
 
-    return isseparator(c) || c == '}' || c == ']' || c == '\0';
-
-}
-
-static unsigned int iskeyend(char c)
-{
-
-    return c == ':' || c == '"' || c == '{' || c == '[' || isscalarend(c);
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
 
 }
 
@@ -228,7 +220,7 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
         if (end == '}')
         {
 
-            while (!iskeyend(peek(parser)))
+            while (iskeychar(peek(parser)))
                 parser->pos++;
 
             keylength = parser->pos - key;
@@ -253,6 +245,15 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
         if (parser->failed)
             return;
 
+        if (!isseparator(peek(parser)) && peek(parser) != end)
+        {
+
+            parser->failed = 1;
+
+            return;
+
+        }
+
         document->nodes[child].index = index++;
         document->nodes[child].key = key;
         document->nodes[child].keylength = keylength;
@@ -269,33 +270,15 @@ static void parsescalar(struct parser *parser, struct node *node)
 {
 
     node->type = NODE_SCALAR;
+    parser->pos++;
 
-    if (peek(parser) == '"')
-    {
-
-        node->quoted = 1;
+    while (peek(parser) != '"' && peek(parser) != '\0')
         parser->pos++;
 
-        while (peek(parser) != '"' && peek(parser) != '\0')
-            parser->pos++;
-
-        if (peek(parser) == '"')
-            parser->pos++;
-        else
-            parser->failed = 1;
-
-    }
-
+    if (peek(parser) == '"')
+        parser->pos++;
     else
-    {
-
-        while (!isscalarend(peek(parser)) && peek(parser) != '"')
-            parser->pos++;
-
-        if (peek(parser) == '"')
-            parser->failed = 1;
-
-    }
+        parser->failed = 1;
 
 }
 
@@ -306,7 +289,7 @@ static unsigned int parsevalue(struct parser *parser, unsigned int parent, unsig
     unsigned int id = document->nnodes;
     struct node *node;
 
-    if (id >= NUM_NODES || depth >= NUM_DEPTH || isscalarend(peek(parser)))
+    if (id >= NUM_NODES || depth >= NUM_DEPTH || (peek(parser) != '{' && peek(parser) != '[' && peek(parser) != '"'))
     {
 
         parser->failed = 1;
@@ -321,7 +304,6 @@ static unsigned int parsevalue(struct parser *parser, unsigned int parent, unsig
     node->key = 0;
     node->keylength = 0;
     node->start = parser->pos;
-    node->quoted = 0;
     document->nnodes++;
 
     if (peek(parser) == '{')
@@ -438,8 +420,8 @@ static struct text gettext(struct document *document, unsigned int id)
     struct text text;
     struct node *node = &document->nodes[id];
 
-    text.start = document->data + node->start + node->quoted;
-    text.length = node->length - node->quoted * 2;
+    text.start = document->data + node->start + 1;
+    text.length = node->length - 2;
 
     return text;
 
@@ -693,17 +675,10 @@ static unsigned int isvalid(char *value)
 
 }
 
-static unsigned int needsquotes(char *value, unsigned int length)
+static unsigned int writevalue(char *buffer, unsigned int offset, char *value)
 {
 
-    return !length || buffer_findbyte(value, 1, '{') == 0 || buffer_findbyte(value, 1, '[') == 0 || buffer_findbyte(value, length, ' ') < length || buffer_findbyte(value, length, '\t') < length || buffer_findbyte(value, length, '\n') < length || buffer_findbyte(value, length, ',') < length || buffer_findbyte(value, length, '}') < length || buffer_findbyte(value, length, ']') < length;
-
-}
-
-static unsigned int writevalue(char *buffer, unsigned int offset, char *value, unsigned int quoted)
-{
-
-    return cstring_write_fmt(buffer, INSERT_SIZE, offset, (quoted) ? "\"%s\"" : "%s", value);
+    return cstring_write_fmt(buffer, INSERT_SIZE, offset, "\"%s\"", value);
 
 }
 
@@ -740,7 +715,7 @@ static unsigned int change(unsigned int id, char *value)
 
     node = &file->nodes[id];
 
-    return splice(node->start, node->length, buffer, writevalue(buffer, 0, value, node->quoted || needsquotes(value, cstring_length(value))));
+    return splice(node->start, node->length, buffer, writevalue(buffer, 0, value));
 
 }
 
@@ -810,7 +785,7 @@ static unsigned int insert(unsigned int parent, struct text key, char *value, un
     }
 
     count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w: ", key.start, &key.length);
-    count += writevalue(buffer, count, value, !raw && needsquotes(value, cstring_length(value)));
+    count += (raw) ? cstring_write_fmt(buffer, INSERT_SIZE, count, "%s", value) : writevalue(buffer, count, value);
 
     if (last == NODE_NONE && !multiline)
         count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
@@ -929,7 +904,7 @@ static unsigned int createrecord(struct target target, char *value)
         return 0;
 
     count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w: ", key.start, &key.length);
-    count += writevalue(element, count, target.device, needsquotes(target.device, cstring_length(target.device)));
+    count += writevalue(element, count, target.device);
 
     for (field = fields + 1; fields != NODE_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
     {
@@ -946,7 +921,7 @@ static unsigned int createrecord(struct target target, char *value)
 
         cstring_write_fmt(text, VALUE_SIZE + 1, 0, "%w\\0", fallback.start, &fallback.length);
         count += cstring_write_fmt(element, INSERT_SIZE, count, " %w: ", path.start, &path.length);
-        count += writevalue(element, count, (field == target.field) ? value : text, needsquotes((field == target.field) ? value : text, cstring_length((field == target.field) ? value : text)));
+        count += writevalue(element, count, (field == target.field) ? value : text);
 
     }
 
@@ -2267,7 +2242,7 @@ static void spawnselect(void)
     if (target)
     {
 
-        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: select wm-service: \"%s\" }", config_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: \"select\" wm-service: \"%s\" }", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 

@@ -50,7 +50,7 @@ static unsigned int readkey(char *line, unsigned int length, char *key)
 
     unsigned int keylength = cstring_length(key);
 
-    return cstring_read_value(line + keylength, length - keylength, 10);
+    return cstring_read_value(line + keylength, length - keylength - 1, 10);
 
 }
 
@@ -69,19 +69,19 @@ static void readcores(struct coreset *set)
         char *line = data + offset;
         unsigned int length = buffer_findbyte(line, count - offset, '\n');
 
-        if (iskey(line, length, "      id: "))
-            set->ids[set->count] = readkey(line, length, "      id: ");
+        if (iskey(line, length, "      id: \""))
+            set->ids[set->count] = readkey(line, length, "      id: \"");
 
-        if (iskey(line, length, "      state: "))
-            set->isolated[set->count] = isline(line, length, "      state: ISOLATED");
+        if (iskey(line, length, "      state: \""))
+            set->isolated[set->count] = isline(line, length, "      state: \"ISOLATED\"");
 
-        if (iskey(line, length, "      tasks: "))
-            set->holding[set->count] = readkey(line, length, "      tasks: ");
+        if (iskey(line, length, "      tasks: \""))
+            set->holding[set->count] = readkey(line, length, "      tasks: \"");
 
-        if (iskey(line, length, "      running: "))
-            set->holding[set->count] += readkey(line, length, "      running: ");
+        if (iskey(line, length, "      running: \""))
+            set->holding[set->count] += readkey(line, length, "      running: \"");
 
-        if (iskey(line, length, "      idle: "))
+        if (iskey(line, length, "      idle: \""))
             set->count++;
 
         offset += length + 1;
@@ -104,7 +104,7 @@ static unsigned int request(unsigned int smp, unsigned int event, unsigned int c
 static void setoption(unsigned int target, char *key, unsigned int value)
 {
 
-    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s: %u }", key, &value);
+    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s: \"%u\" }", key, &value);
 
 }
 

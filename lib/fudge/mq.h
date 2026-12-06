@@ -14,7 +14,6 @@ struct mq_node
     unsigned int keylength;
     unsigned int start;
     unsigned int length;
-    unsigned int quoted;
     unsigned int next;
 
 };

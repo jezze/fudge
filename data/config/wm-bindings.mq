@@ -1,22 +1,22 @@
 {
   binding:
   [
-    { key: q mod: alt+shift action: close }
-    { key: p mod: alt+shift action: run command: "initrd:bin/wshell" }
-    { key: k mod: alt action: next }
-    { key: j mod: alt action: previous }
-    { key: enter mod: alt action: swap }
-    { key: period mod: alt action: nextvideo }
-    { key: comma mod: alt action: previousvideo }
-    { key: period mod: alt+shift action: movenextvideo }
-    { key: comma mod: alt+shift action: movepreviousvideo }
-    { key: pageup mod: none action: scrollup }
-    { key: pagedown mod: none action: scrolldown }
-    { key: tab mod: none action: focusnext }
-    { key: tab mod: shift action: focusprevious }
-    { key: a mod: ctrl action: markall }
-    { key: c mod: ctrl+shift action: copy }
-    { key: x mod: ctrl+shift action: cut }
-    { key: v mod: ctrl+shift action: paste }
+    { key: "q" mod: "alt+shift" action: "close" }
+    { key: "p" mod: "alt+shift" action: "run" command: "initrd:bin/wshell" }
+    { key: "k" mod: "alt" action: "next" }
+    { key: "j" mod: "alt" action: "previous" }
+    { key: "enter" mod: "alt" action: "swap" }
+    { key: "period" mod: "alt" action: "nextvideo" }
+    { key: "comma" mod: "alt" action: "previousvideo" }
+    { key: "period" mod: "alt+shift" action: "movenextvideo" }
+    { key: "comma" mod: "alt+shift" action: "movepreviousvideo" }
+    { key: "pageup" mod: "none" action: "scrollup" }
+    { key: "pagedown" mod: "none" action: "scrolldown" }
+    { key: "tab" mod: "none" action: "focusnext" }
+    { key: "tab" mod: "shift" action: "focusprevious" }
+    { key: "a" mod: "ctrl" action: "markall" }
+    { key: "c" mod: "ctrl+shift" action: "copy" }
+    { key: "x" mod: "ctrl+shift" action: "cut" }
+    { key: "v" mod: "ctrl+shift" action: "paste" }
   ]
 }

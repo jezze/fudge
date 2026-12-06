@@ -24,6 +24,7 @@ struct parser
 
     char *pos;
     unsigned int source;
+    unsigned int failed;
 
 };
 
@@ -65,25 +66,10 @@ static int is_separator(struct parser *ps)
 
 }
 
-static int is_scalar_end(struct parser *ps)
+static int is_key_char(struct parser *ps)
 {
 
-    switch (*ps->pos)
-    {
-
-    case ' ':
-    case '\t':
-    case '\n':
-    case ',':
-    case '}':
-    case ']':
-    case '\0':
-        return 1;
-
-    default:
-        return 0;
-
-    }
+    return (ps->pos[0] >= 'a' && ps->pos[0] <= 'z') || (ps->pos[0] >= '0' && ps->pos[0] <= '9') || ps->pos[0] == '-';
 
 }
 
@@ -162,6 +148,17 @@ static int is_path_key_end(struct parser *ps)
 
 }
 
+static void fail(struct parser *ps)
+{
+
+    /* the end of the input ends every loop */
+    ps->failed = 1;
+
+    while (ps->pos[0])
+        next(ps);
+
+}
+
 static void skip_separators(struct parser *ps)
 {
 
@@ -178,23 +175,23 @@ static void skip_string(struct parser *ps)
     while (!is_quote(ps) && ps->pos[0])
         next(ps);
 
-    next(ps);
-
-}
-
-static void skip_scalar(struct parser *ps)
-{
-
-    while (!is_scalar_end(ps))
+    if (is_quote(ps))
         next(ps);
+    else
+        fail(ps);
 
 }
 
 static void skip_key(struct parser *ps)
 {
 
-    while (!is_key_end(ps))
+    char *start = ps->pos;
+
+    while (is_key_char(ps))
         next(ps);
+
+    if (ps->pos == start || !is_key_end(ps) || !ps->pos[0])
+        fail(ps);
 
     next(ps);
     skip_separators(ps);
@@ -203,15 +200,13 @@ static void skip_key(struct parser *ps)
 
 static void skip_value(struct parser *ps);
 
-static void skip_element(struct parser *ps)
+static void skip_element(struct parser *ps, char end)
 {
-
-    char *start = ps->pos;
 
     skip_value(ps);
 
-    if (ps->pos == start)
-        next(ps);
+    if (!is_separator(ps) && ps->pos[0] != end)
+        fail(ps);
 
 }
 
@@ -225,12 +220,15 @@ static void skip_object(struct parser *ps)
     {
 
         skip_key(ps);
-        skip_value(ps);
+        skip_element(ps, '}');
         skip_separators(ps);
 
     }
 
-    next(ps);
+    if (ps->pos[0])
+        next(ps);
+    else
+        fail(ps);
 
 }
 
@@ -243,12 +241,15 @@ static void skip_array(struct parser *ps)
     while (!is_array_end(ps))
     {
 
-        skip_element(ps);
+        skip_element(ps, ']');
         skip_separators(ps);
 
     }
 
-    next(ps);
+    if (ps->pos[0])
+        next(ps);
+    else
+        fail(ps);
 
 }
 
@@ -262,7 +263,7 @@ static void skip_value(struct parser *ps)
     else if (is_array_start(ps))
         skip_array(ps);
     else
-        skip_scalar(ps);
+        fail(ps);
 
 }
 
@@ -320,7 +321,7 @@ static int find_element(struct parser *ps, struct piece *piece)
         if (is_array_end(ps))
             return 0;
 
-        skip_element(ps);
+        skip_element(ps, ']');
         skip_separators(ps);
 
     }
@@ -465,6 +466,7 @@ static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
 
     field.pos = ps->pos;
     field.source = ps->source;
+    field.failed = 0;
 
     next(&field);
     skip_separators(&field);
@@ -541,7 +543,7 @@ static void output(struct parser *ps, char *format)
             struct parser element = *ps;
 
             output(&element, format);
-            skip_element(ps);
+            skip_element(ps, ']');
             skip_separators(ps);
 
         }
@@ -629,7 +631,7 @@ static unsigned int walk_key_in_array(struct parser *ps, struct parser *path)
         element = *ps;
         count += walk(&element, path);
 
-        skip_element(ps);
+        skip_element(ps, ']');
         skip_separators(ps);
 
     }
@@ -719,7 +721,7 @@ static unsigned int walk_filter(struct parser *ps, struct parser *path)
 
             }
 
-            skip_element(ps);
+            skip_element(ps, ']');
             skip_separators(ps);
 
         }
@@ -799,15 +801,25 @@ static void parse(unsigned int source, char *input, char *query)
 
     struct parser path;
     struct parser doc;
+    struct parser check;
 
     doc.pos = input;
     doc.source = source;
+    doc.failed = 0;
     path.pos = query;
     path.source = source;
+    path.failed = 0;
 
     skip_separators(&doc);
 
-    if (!walk(&doc, &path))
+    check = doc;
+
+    skip_value(&check);
+    skip_separators(&check);
+
+    if (check.failed || check.pos[0])
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not parse document\n");
+    else if (!walk(&doc, &path))
         channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Key not found: %s\n", query);
 
 }

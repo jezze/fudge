@@ -220,7 +220,7 @@ static unsigned int exchange(unsigned int ethernet, unsigned int timer, unsigned
 static unsigned int writeaddress(char *data, unsigned int size, unsigned int count, char *key, unsigned char address[IPV4_ADDRSIZE])
 {
 
-    return cstring_write_fmt(data, size, count, "      %s: %c.%c.%c.%c\n", key, &address[0], &address[1], &address[2], &address[3]);
+    return cstring_write_fmt(data, size, count, "      %s: \"%c.%c.%c.%c\"\n", key, &address[0], &address[1], &address[2], &address[3]);
 
 }
 
@@ -229,7 +229,7 @@ static unsigned int writelease(char *data, unsigned int size, char *device, stru
 
     unsigned int count = 0;
 
-    count += cstring_write_fmt(data, size, count, "{\n  networks: [\n    {\n      device: %s\n      type: dynamic\n", device);
+    count += cstring_write_fmt(data, size, count, "{\n  networks: [\n    {\n      device: \"%s\"\n      type: \"dynamic\"\n", device);
     count += writeaddress(data, size, count, "address", lease->address);
     count += writeaddress(data, size, count, "gateway", lease->gateway);
     count += writeaddress(data, size, count, "netmask", lease->netmask);

@@ -2,32 +2,32 @@
   mounts: [
     {
       service: "block"
-      index: 0
-      partition: 0
+      index: "0"
+      partition: "0"
       name: "efi"
     }
     {
       service: "block"
-      index: 0
-      partition: 1
+      index: "0"
+      partition: "1"
       name: "boot"
     }
     {
       service: "block"
-      index: 0
-      partition: 2
+      index: "0"
+      partition: "2"
       name: "root"
     }
     {
       service: "block"
-      index: 0
-      partition: 3
+      index: "0"
+      partition: "3"
       name: "home"
     }
     {
       service: "block"
-      index: 1
-      partition: 0
+      index: "1"
+      partition: "0"
       name: "cd"
     }
   ]

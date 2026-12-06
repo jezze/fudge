@@ -66,7 +66,7 @@ static void choose(void)
     if (target)
     {
 
-        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: select wm-service: \"%s\" }", config_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: \"select\" wm-service: \"%s\" }", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 

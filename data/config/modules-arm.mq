@@ -1,14 +1,14 @@
 {
   modules: [
-    { path: initrd:kernel/platform.ko }
-    { path: initrd:kernel/icp-timer.ko }
-    { path: initrd:kernel/pl011.ko }
-    { path: initrd:kernel/pl031.ko }
-    { path: initrd:kernel/pl050.ko }
-    { path: initrd:kernel/pl050-keyboard.ko }
-    { path: initrd:kernel/pl050-mouse.ko }
-    { path: initrd:kernel/pl110.ko }
-    { path: initrd:kernel/pl181.ko }
-    { path: initrd:kernel/smc91c111.ko }
+    { path: "initrd:kernel/platform.ko" }
+    { path: "initrd:kernel/icp-timer.ko" }
+    { path: "initrd:kernel/pl011.ko" }
+    { path: "initrd:kernel/pl031.ko" }
+    { path: "initrd:kernel/pl050.ko" }
+    { path: "initrd:kernel/pl050-keyboard.ko" }
+    { path: "initrd:kernel/pl050-mouse.ko" }
+    { path: "initrd:kernel/pl110.ko" }
+    { path: "initrd:kernel/pl181.ko" }
+    { path: "initrd:kernel/smc91c111.ko" }
   ]
 }

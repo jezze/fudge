@@ -1,32 +1,32 @@
 {
   sections: [
     {
-      label: Video
+      label: "Video"
       fields: [
         {
-          path: devices
-          type: records
-          key: device
-          discover: video
+          path: "devices"
+          type: "records"
+          key: "device"
+          discover: "video"
           fields: [
             {
-              path: enabled
-              label: Enabled
-              type: choice
-              default: on
+              path: "enabled"
+              label: "Enabled"
+              type: "choice"
+              default: "on"
               options: [
-                { value: on label: On }
-                { value: off label: Off }
+                { value: "on" label: "On" }
+                { value: "off" label: "Off" }
               ]
             }
             {
-              path: mode
-              label: Resolution
-              type: choice
-              default: preferred
-              source: videomodes
+              path: "mode"
+              label: "Resolution"
+              type: "choice"
+              default: "preferred"
+              source: "videomodes"
               options: [
-                { value: preferred label: Preferred }
+                { value: "preferred" label: "Preferred" }
               ]
             }
           ]
@@ -35,7 +35,7 @@
     }
   ]
   apply: [
-    { line: videos }
-    { query: devices kind: video }
+    { line: "videos" }
+    { query: "devices" kind: "video" }
   ]
 }

@@ -1,8 +1,8 @@
 {
   networks: [
     {
-      device: ethernet/0
-      type: dynamic
+      device: "ethernet/0"
+      type: "dynamic"
     }
   ]
 }

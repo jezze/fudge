@@ -14,34 +14,34 @@
       label: "System Monitor"
       fields: [
         {
-          path: interval
+          path: "interval"
           label: "Update interval"
-          type: choice
-          default: 250
+          type: "choice"
+          default: "250"
           options: [
-            { value: 250 label: "250 ms" }
-            { value: 500 label: "500 ms" }
-            { value: 1000 label: "1 second" }
-            { value: 2000 label: "2 seconds" }
-            { value: 5000 label: "5 seconds" }
-            { value: 10000 label: "10 seconds" }
+            { value: "250" label: "250 ms" }
+            { value: "500" label: "500 ms" }
+            { value: "1000" label: "1 second" }
+            { value: "2000" label: "2 seconds" }
+            { value: "5000" label: "5 seconds" }
+            { value: "10000" label: "10 seconds" }
           ]
         }
         {
-          path: framerate
+          path: "framerate"
           label: "Graph frame rate"
-          type: choice
-          default: 30
+          type: "choice"
+          default: "30"
           options: [
-            { value: 60 label: "60 Hz" }
-            { value: 30 label: "30 Hz" }
-            { value: sync label: Sync }
+            { value: "60" label: "60 Hz" }
+            { value: "30" label: "30 Hz" }
+            { value: "sync" label: "Sync" }
           ]
         }
       ]
     }
   ]
   apply: [
-    { kind: wmonitor }
+    { kind: "wmonitor" }
   ]
 }

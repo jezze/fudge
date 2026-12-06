@@ -15,7 +15,7 @@ static unsigned int start(char *command, unsigned int length, unsigned int input
 
         unsigned int offset;
 
-        channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" input: %u }", config_getstring("pwd"), &input);
+        channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" input: \"%u\" }", config_getstring("pwd"), &input);
         channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
 
         for (offset = 0; offset < length; offset += MESSAGE_SIZE)

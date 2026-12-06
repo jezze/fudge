@@ -1,27 +1,27 @@
 {
   sections: [
     {
-      label: Bindings
+      label: "Bindings"
       fields: [
         {
-          path: binding
-          type: table
+          path: "binding"
+          type: "table"
           columns: [
             {
-              path: key
-              label: Key
+              path: "key"
+              label: "Key"
             }
             {
-              path: mod
-              label: Modifier
+              path: "mod"
+              label: "Modifier"
             }
             {
-              path: action
-              label: Action
+              path: "action"
+              label: "Action"
             }
             {
-              path: command
-              label: Command
+              path: "command"
+              label: "Command"
             }
           ]
         }
@@ -29,7 +29,7 @@
     }
   ]
   apply: [
-    { line: bindings }
-    { query: binding kind: binding }
+    { line: "bindings" }
+    { query: "binding" kind: "binding" }
   ]
 }

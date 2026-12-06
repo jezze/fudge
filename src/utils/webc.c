@@ -80,7 +80,7 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
 
         struct message *message;
 
-        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: %s remote-address: \"%s\" remote-port: \"%s\" server-name: \"%s\" }", mode, address, port, url->host);
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: \"%s\" remote-address: \"%s\" remote-port: \"%s\" server-name: \"%s\" }", mode, address, port, url->host);
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
 
         if ((message = channel_poll(target, MESSAGE_TYPE_READY)))

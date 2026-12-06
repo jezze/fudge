@@ -19,11 +19,11 @@ static void printpartition(unsigned int source, struct mbr_partition *partition)
     unsigned int sstart = partition->sectorbase & 0x3F;
     unsigned int send = partition->sectorlimit & 0x3F;
 
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      boot: 0x%H2c\n", &partition->boot);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      id: 0x%H2c\n", &partition->systemid);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      start: %u\n", &start);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      end: %u\n", &end);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      sectors: %u\n", &sectors);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      boot: \"0x%H2c\"\n", &partition->boot);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      id: \"0x%H2c\"\n", &partition->systemid);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      start: \"%u\"\n", &start);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      end: \"%u\"\n", &end);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      sectors: \"%u\"\n", &sectors);
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "      startchs: \"%u/%u/%u\"\n", &cstart, &hstart, &sstart);
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "      endchs: \"%u/%u/%u\"\n", &cend, &hend, &send);
 
@@ -59,12 +59,12 @@ static void printentry(unsigned int source, unsigned int i, struct gpt_entry *en
     name[j] = '\0';
 
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "    {\n");
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      index: %u\n", &i);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      index: \"%u\"\n", &i);
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "      type: \"%H2c%H2c%H2c%H2c-%H2c%H2c-%H2c%H2c-%H2c%H2c-%H2c%H2c%H2c%H2c%H2c%H2c\"\n", &t[3], &t[2], &t[1], &t[0], &t[5], &t[4], &t[7], &t[6], &t[8], &t[9], &t[10], &t[11], &t[12], &t[13], &t[14], &t[15]);
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "      name: \"%s\"\n", name);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      start: %u\n", &start);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      end: %u\n", &end);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      sectors: %u\n", &sectors);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      start: \"%u\"\n", &start);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      end: \"%u\"\n", &end);
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "      sectors: \"%u\"\n", &sectors);
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "    }\n");
 
 }
@@ -132,7 +132,7 @@ static void printmbr(unsigned int source, struct mbr *mbr)
         {
 
             channel_send_fmt(source, MESSAGE_TYPE_DATA, "    {\n");
-            channel_send_fmt(source, MESSAGE_TYPE_DATA, "      index: %u\n", &i);
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "      index: \"%u\"\n", &i);
             printpartition(source, partition);
             channel_send_fmt(source, MESSAGE_TYPE_DATA, "    }\n");
 
@@ -155,8 +155,8 @@ static void onmain(struct message *message)
         struct mbr mbr;
 
         channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "{\n");
-        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  blocks: %u\n", &blockinfo.blockcount);
-        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  blocksize: %u\n", &blockinfo.blocksize);
+        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  blocks: \"%u\"\n", &blockinfo.blockcount);
+        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  blocksize: \"%u\"\n", &blockinfo.blocksize);
 
         if (readblock(block, 0))
         {
@@ -166,7 +166,7 @@ static void onmain(struct message *message)
             if (mbr_validate(&mbr))
             {
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  signature: 0x%H2c%H2c\n", &mbr.signature[0], &mbr.signature[1]);
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  signature: \"0x%H2c%H2c\"\n", &mbr.signature[0], &mbr.signature[1]);
 
                 if (mbr.partition[0].systemid == 0xEE)
                     printgpt(message->source, block);

@@ -25,17 +25,10 @@ static unsigned int isseparator(char c)
 
 }
 
-static unsigned int isscalarend(char c)
+static unsigned int iskeychar(char c)
 {
 
-    return isseparator(c) || c == '}' || c == ']' || c == '\0';
-
-}
-
-static unsigned int iskeyend(char c)
-{
-
-    return c == ':' || c == '"' || c == '{' || c == '[' || isscalarend(c);
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
 
 }
 
@@ -69,7 +62,7 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
         if (end == '}')
         {
 
-            while (!iskeyend(peek(parser)))
+            while (iskeychar(peek(parser)))
                 parser->pos++;
 
             keylength = parser->pos - key;
@@ -94,6 +87,15 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
         if (parser->failed)
             return;
 
+        if (!isseparator(peek(parser)) && peek(parser) != end)
+        {
+
+            parser->failed = 1;
+
+            return;
+
+        }
+
         document->nodes[child].index = index++;
         document->nodes[child].key = key;
         document->nodes[child].keylength = keylength;
@@ -110,33 +112,15 @@ static void parsescalar(struct parser *parser, struct mq_node *node)
 {
 
     node->type = MQ_NODE_SCALAR;
+    parser->pos++;
 
-    if (peek(parser) == '"')
-    {
-
-        node->quoted = 1;
+    while (peek(parser) != '"' && peek(parser) != '\0')
         parser->pos++;
 
-        while (peek(parser) != '"' && peek(parser) != '\0')
-            parser->pos++;
-
-        if (peek(parser) == '"')
-            parser->pos++;
-        else
-            parser->failed = 1;
-
-    }
-
+    if (peek(parser) == '"')
+        parser->pos++;
     else
-    {
-
-        while (!isscalarend(peek(parser)) && peek(parser) != '"')
-            parser->pos++;
-
-        if (peek(parser) == '"')
-            parser->failed = 1;
-
-    }
+        parser->failed = 1;
 
 }
 
@@ -147,7 +131,7 @@ static unsigned int parsevalue(struct parser *parser, unsigned int parent, unsig
     unsigned int id = document->nnodes;
     struct mq_node *node;
 
-    if (id >= document->maxnodes || depth >= MQ_DEPTH || isscalarend(peek(parser)))
+    if (id >= document->maxnodes || depth >= MQ_DEPTH || (peek(parser) != '{' && peek(parser) != '[' && peek(parser) != '"'))
     {
 
         parser->failed = 1;
@@ -162,7 +146,6 @@ static unsigned int parsevalue(struct parser *parser, unsigned int parent, unsig
     node->key = 0;
     node->keylength = 0;
     node->start = parser->pos;
-    node->quoted = 0;
     document->nnodes++;
 
     if (peek(parser) == '{')
@@ -261,7 +244,7 @@ struct mq_text mq_gettext(struct mq_document *document, unsigned int id)
 
     struct mq_node *node = &document->nodes[id];
 
-    return maketext(document->data + node->start + node->quoted, node->length - node->quoted * 2);
+    return maketext(document->data + node->start + 1, node->length - 2);
 
 }
 
@@ -418,7 +401,7 @@ void mq_terminate(struct mq_document *document)
             document->data[node->key + node->keylength] = '\0';
 
         if (node->type == MQ_NODE_SCALAR)
-            document->data[node->start + node->length - node->quoted] = '\0';
+            document->data[node->start + node->length - 1] = '\0';
 
     }
 

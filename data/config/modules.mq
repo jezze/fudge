@@ -1,19 +1,19 @@
 {
   modules: [
-    { path: initrd:kernel/base.ko }
-    { path: initrd:kernel/syslog.ko }
-    { path: initrd:kernel/block.ko }
-    { path: initrd:kernel/clock.ko }
-    { path: initrd:kernel/console.ko }
-    { path: initrd:kernel/keyboard.ko }
-    { path: initrd:kernel/mouse.ko }
-    { path: initrd:kernel/touch.ko }
-    { path: initrd:kernel/power.ko }
-    { path: initrd:kernel/battery.ko }
-    { path: initrd:kernel/timer.ko }
-    { path: initrd:kernel/audio.ko }
-    { path: initrd:kernel/video.ko }
-    { path: initrd:kernel/ethernet.ko }
-    { path: initrd:kernel/sysinfo.ko }
+    { path: "initrd:kernel/base.ko" }
+    { path: "initrd:kernel/syslog.ko" }
+    { path: "initrd:kernel/block.ko" }
+    { path: "initrd:kernel/clock.ko" }
+    { path: "initrd:kernel/console.ko" }
+    { path: "initrd:kernel/keyboard.ko" }
+    { path: "initrd:kernel/mouse.ko" }
+    { path: "initrd:kernel/touch.ko" }
+    { path: "initrd:kernel/power.ko" }
+    { path: "initrd:kernel/battery.ko" }
+    { path: "initrd:kernel/timer.ko" }
+    { path: "initrd:kernel/audio.ko" }
+    { path: "initrd:kernel/video.ko" }
+    { path: "initrd:kernel/ethernet.ko" }
+    { path: "initrd:kernel/sysinfo.ko" }
   ]
 }
