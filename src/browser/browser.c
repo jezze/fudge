@@ -1777,6 +1777,28 @@ static void paintpage(void)
 
 }
 
+static unsigned int measurecontainers(void)
+{
+
+    unsigned int changed = 0;
+    unsigned int node;
+
+    for (node = 1; node < document->nodecount; node++)
+    {
+
+        int width = (styles[node].container && layout->boxes[node].placed) ? paint_getcontent(layout, node).w : -1;
+
+        if (sheet->containerwidth[node] != width)
+            changed = 1;
+
+        sheet->containerwidth[node] = width;
+
+    }
+
+    return changed;
+
+}
+
 static void render(void)
 {
 
@@ -1787,6 +1809,15 @@ static void render(void)
 
     css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
     layout_document(layout, viewwidth, viewheight);
+
+    /* container queries need the widths of a layout, so a change is laid out once more */
+    if (sheet->containerrules && measurecontainers())
+    {
+
+        css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
+        layout_document(layout, viewwidth, viewheight);
+
+    }
 
     extent = (layout->height > (int)viewheight) ? (unsigned int)layout->height : viewheight;
 

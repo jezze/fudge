@@ -345,6 +345,7 @@
 #define NATIVE_RECT                     201
 #define NATIVE_CLIENTRECTS              202
 #define RECTFIELDS                      8
+#define TIMINGS                         12
 #define NATIVE_SEARCHPARAMS             203
 #define NATIVE_FORMDATA                 204
 #define NATIVE_PARAMSGET                205
@@ -430,6 +431,9 @@
 #define NATIVE_TRIMEND                  392
 #define NATIVE_OWNSYMBOLS               393
 #define NATIVE_INSERTRULE               394
+#define NATIVE_IMAGE                    395
+#define NATIVE_CREATEEVENT              396
+#define NATIVE_INITEVENT                397
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -756,6 +760,7 @@ static struct method paramsmethods[PARAMSMETHODS] = {
     {"entries", NATIVE_PARAMSENTRIES}, {"keys", NATIVE_PARAMSKEYS}, {"values", NATIVE_PARAMSVALUES}, {"@@iterator", NATIVE_PARAMSENTRIES}
 };
 static char *rectfields[RECTFIELDS] = {"x", "y", "width", "height", "left", "top", "right", "bottom"};
+static char *timings[TIMINGS] = {"navigationStart", "fetchStart", "requestStart", "responseStart", "responseEnd", "domLoading", "domInteractive", "domContentLoadedEventStart", "domContentLoadedEventEnd", "domComplete", "loadEventStart", "loadEventEnd"};
 static char *canvasmethods[CANVASMETHODS] = {
     "fillRect", "strokeRect", "clearRect", "beginPath", "closePath", "moveTo", "lineTo", "arc", "rect", "fill", "stroke", "save", "restore", "translate", "scale", "rotate", "setTransform", "resetTransform", "transform", "quadraticCurveTo", "bezierCurveTo", "ellipse", "arcTo", "roundRect", "createLinearGradient", "createRadialGradient", "createPattern", "measureText", "fillText", "strokeText", "drawImage", "setLineDash", "clip", "getImageData", "putImageData", "isPointInPath"
 };
@@ -5276,14 +5281,14 @@ static void addnative(struct js_engine *js, unsigned int object, char *name, uns
 
 }
 
-static struct js_value namedcollection(struct js_engine *js, char *selector)
+static struct js_value namedcollection(struct js_engine *js, unsigned int root, char *selector)
 {
 
     struct js_value list = newarray(js);
     unsigned int node;
 
     /* like an html collection, members are also reachable by id or name */
-    for (node = html_next(js->document, 0, 0); node; node = html_next(js->document, node, 0))
+    for (node = html_next(js->document, root, root); node; node = html_next(js->document, node, root))
     {
 
         struct js_value element;
@@ -5650,11 +5655,36 @@ static struct js_value prototypeproperty(struct js_engine *js, unsigned int nati
 
 }
 
+static struct js_property *findchained(struct js_engine *js, unsigned int start, unsigned int name)
+{
+
+    struct js_object *object;
+
+    for (object = &js->objects[start]; object; object = ((object->kind == KIND_PLAIN || object->kind == KIND_PROMISE) && object->parent) ? &js->objects[object->parent] : 0)
+    {
+
+        unsigned int index;
+
+        for (index = object->property; index; index = js->properties[index].next)
+        {
+
+            if (js->properties[index].name == name)
+                return &js->properties[index];
+
+        }
+
+    }
+
+    return 0;
+
+}
+
 static struct js_value getproperty(struct js_engine *js, struct js_value *target, unsigned int name)
 {
 
     char *text = getstring(js, name);
     struct js_object *object;
+    struct js_property *property;
     struct js_value method;
 
     if (target->type == JS_STRING)
@@ -5848,6 +5878,10 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (js->document->nodes[object->data].tag == HTML_TAG_CANVAS && (cstring_match(text, "width") || cstring_match(text, "height")))
             return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? 300 : 150));
 
+        /* a picture is as large as its attribute says, or as it was laid out */
+        if (js->document->nodes[object->data].tag == HTML_TAG_IMG && (cstring_match(text, "width") || cstring_match(text, "height")))
+            return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? measure(js, object->data).w : measure(js, object->data).h));
+
         /* a link tells the parts of its address, resolved against the page's */
         if (js->document->nodes[object->data].tag == HTML_TAG_A && !findproperty(js, target->number, name) && html_getattribute(js->document, object->data, "href") && islocationfield(text))
             return linkpart(js, object->data, name);
@@ -5922,6 +5956,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         if ((cstring_match(text, "submit") || cstring_match(text, "requestSubmit")) && cstring_match(html_getstring(js->document, js->document->nodes[object->data].name), "form"))
             return value(JS_OBJECT, nativefor(js, NATIVE_SUBMIT));
+
+        if (cstring_match(text, "elements") && cstring_match(html_getstring(js->document, js->document->nodes[object->data].name), "form"))
+            return namedcollection(js, object->data, "button, fieldset, input, object, output, select, textarea");
 
         if (cstring_match(text, "dataset"))
             return cachedobject(js, target, name, KIND_DATASET, object->data);
@@ -6046,6 +6083,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "createElementNS"))
             return value(JS_OBJECT, nativefor(js, NATIVE_CREATEELEMENTNS));
 
+        if (cstring_match(text, "createEvent"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_CREATEEVENT));
+
         if (cstring_match(text, "createDocumentFragment"))
             return value(JS_OBJECT, nativefor(js, NATIVE_CREATEFRAGMENT));
 
@@ -6060,16 +6100,16 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return findproperty(js, js->global, name)->value;
 
         if (cstring_match(text, "forms"))
-            return namedcollection(js, "form");
+            return namedcollection(js, 0, "form");
 
         if (cstring_match(text, "images"))
-            return namedcollection(js, "img");
+            return namedcollection(js, 0, "img");
 
         if (cstring_match(text, "links"))
-            return namedcollection(js, "a[href], area[href]");
+            return namedcollection(js, 0, "a[href], area[href]");
 
         if (cstring_match(text, "scripts"))
-            return namedcollection(js, "script");
+            return namedcollection(js, 0, "script");
 
         if (cstring_match(text, "getElementsByName"))
             return value(JS_OBJECT, nativefor(js, NATIVE_BYNAME));
@@ -6317,35 +6357,38 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
     }
 
-    for (object = &js->objects[target->number]; object; object = ((object->kind == KIND_PLAIN || object->kind == KIND_PROMISE) && object->parent) ? &js->objects[object->parent] : 0)
+    property = findchained(js, target->number, name);
+
+    /* what scripts add to Element.prototype is found from every element, with the element as this */
+    if (!property && js->objects[target->number].kind == KIND_ELEMENT)
     {
 
-        unsigned int index;
+        struct js_property *prototype = findproperty(js, js->natives[NATIVE_ELEMENT], internstring(js, "prototype"));
 
-        for (index = object->property; index; index = js->properties[index].next)
+        if (prototype && prototype->value.type == JS_OBJECT && prototype->value.number)
+            property = findchained(js, prototype->value.number, name);
+
+    }
+
+    if (property)
+    {
+
+        struct js_value *found = &property->value;
+
+        if (found->type == JS_OBJECT && js->objects[found->number].kind == KIND_GETTER)
         {
 
-            struct js_value *found = &js->properties[index].value;
+            struct js_value getter = value(JS_OBJECT, js->objects[found->number].data);
 
-            if (js->properties[index].name != name)
-                continue;
+            /* an accessor with only a setter reads as undefined */
+            if (!js->objects[found->number].data)
+                return undefined();
 
-            if (found->type == JS_OBJECT && js->objects[found->number].kind == KIND_GETTER)
-            {
-
-                struct js_value getter = value(JS_OBJECT, js->objects[found->number].data);
-
-                /* an accessor with only a setter reads as undefined */
-                if (!js->objects[found->number].data)
-                    return undefined();
-
-                return callwith(js, &getter, target);
-
-            }
-
-            return js->properties[index].value;
+            return callwith(js, &getter, target);
 
         }
+
+        return property->value;
 
     }
 
@@ -6697,6 +6740,17 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
         /* giving a canvas a size clears it */
         html_setattribute(js->document, object->data, getstring(js, name), getstring(js, tostring(js, newvalue)));
         dropcanvas(js, object->data);
+
+        js->changed = 1;
+
+        return;
+
+    }
+
+    if (object->kind == KIND_ELEMENT && js->document->nodes[object->data].tag == HTML_TAG_IMG && (cstring_match(getstring(js, name), "width") || cstring_match(getstring(js, name), "height")))
+    {
+
+        html_setattribute(js->document, object->data, getstring(js, name), getstring(js, tostring(js, newvalue)));
 
         js->changed = 1;
 
@@ -12454,6 +12508,42 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
         }
 
+    case NATIVE_CREATEEVENT:
+        {
+
+            struct js_value event = newevent(js, internstring(js, ""));
+
+            if (event.number)
+            {
+
+                addnative(js, event.number, "initEvent", NATIVE_INITEVENT);
+                addnative(js, event.number, "initCustomEvent", NATIVE_INITEVENT);
+
+            }
+
+            return event;
+
+        }
+
+    case NATIVE_INITEVENT:
+        if (self->type == JS_OBJECT)
+        {
+
+            struct js_value type = value(JS_STRING, internstring(js, getstring(js, tostring(js, first))));
+            struct js_value bubbles = value(JS_BOOLEAN, call->count > 1 && truthy(js, &call->arguments[1]));
+            struct js_value cancelable = value(JS_BOOLEAN, call->count > 2 && truthy(js, &call->arguments[2]));
+
+            putproperty(js, self->number, internstring(js, "type"), &type);
+            putproperty(js, self->number, internstring(js, "bubbles"), &bubbles);
+            putproperty(js, self->number, internstring(js, "cancelable"), &cancelable);
+
+            if (call->count > 3)
+                putproperty(js, self->number, internstring(js, "detail"), &call->arguments[3]);
+
+        }
+
+        return undefined();
+
     case NATIVE_PREVENTDEFAULT:
     case NATIVE_STOPPROPAGATION:
     case NATIVE_STOPIMMEDIATE:
@@ -14099,6 +14189,21 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
     case NATIVE_CREATEELEMENT:
         return createdelement(js, getstring(js, tostring(js, first)));
+
+    case NATIVE_IMAGE:
+        {
+
+            struct js_value image = createdelement(js, "img");
+
+            if (image.type == JS_OBJECT && call->count > 0)
+                html_setattribute(js->document, js->objects[image.number].data, "width", getstring(js, tostring(js, first)));
+
+            if (image.type == JS_OBJECT && call->count > 1)
+                html_setattribute(js->document, js->objects[image.number].data, "height", getstring(js, tostring(js, second)));
+
+            return image;
+
+        }
 
     case NATIVE_CREATETEXTNODE:
         return nodevalue(js, html_createtext(js->document, getstring(js, tostring(js, first))));
@@ -16940,6 +17045,25 @@ static void addconstant(struct js_engine *js, char *owner, char *name, double nu
 
 }
 
+static void addtiming(struct js_engine *js)
+{
+
+    struct js_property *performance = findproperty(js, js->global, internstring(js, "performance"));
+    struct js_value timing = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+    struct js_value start = numbervalue(js->now);
+    unsigned int i;
+
+    if (!performance || performance->value.type != JS_OBJECT)
+        return;
+
+    putproperty(js, performance->value.number, internstring(js, "timing"), &timing);
+
+    /* the page is taken to have loaded all at once when the engine was reset */
+    for (i = 0; i < TIMINGS; i++)
+        putproperty(js, timing.number, internstring(js, timings[i]), &start);
+
+}
+
 static void adderrors(struct js_engine *js)
 {
 
@@ -17140,6 +17264,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "structuredClone", js->natives[NATIVE_STRUCTUREDCLONE]);
     addglobal(js, "URLSearchParams", js->natives[NATIVE_SEARCHPARAMS]);
     addglobal(js, "FormData", js->natives[NATIVE_FORMDATA]);
+    addglobal(js, "Image", js->natives[NATIVE_IMAGE]);
     addglobal(js, "XMLHttpRequest", js->natives[NATIVE_XHR]);
     addglobal(js, "AbortController", js->natives[NATIVE_ABORTCONTROLLER]);
     addglobal(js, "TextEncoder", js->natives[NATIVE_TEXTENCODER]);
@@ -17149,6 +17274,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "performance", "now", NATIVE_PERFORMANCENOW);
     addmethod(js, "performance", "mark", NATIVE_NOOP);
     addmethod(js, "performance", "measure", NATIVE_NOOP);
+    addtiming(js);
     addglobal(js, "crypto", newobject(js, KIND_PLAIN, 0, 0));
     addmethod(js, "crypto", "getRandomValues", NATIVE_RANDOMVALUES);
     addmethod(js, "crypto", "randomUUID", NATIVE_RANDOMUUID);
@@ -17210,6 +17336,12 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "Element", js->natives[NATIVE_ELEMENT]);
     addglobal(js, "Event", js->natives[NATIVE_EVENT]);
     addglobal(js, "CustomEvent", js->natives[NATIVE_EVENT]);
+    addglobal(js, "UIEvent", js->natives[NATIVE_EVENT]);
+    addglobal(js, "MouseEvent", js->natives[NATIVE_EVENT]);
+    addglobal(js, "PointerEvent", js->natives[NATIVE_EVENT]);
+    addglobal(js, "KeyboardEvent", js->natives[NATIVE_EVENT]);
+    addglobal(js, "FocusEvent", js->natives[NATIVE_EVENT]);
+    addglobal(js, "InputEvent", js->natives[NATIVE_EVENT]);
     addglobal(js, "getComputedStyle", js->natives[NATIVE_COMPUTEDSTYLE]);
     addglobal(js, "HTMLElement", js->natives[NATIVE_ELEMENT]);
 
@@ -17457,6 +17589,29 @@ void js_setview(struct js_engine *js, unsigned int width, unsigned int height, s
 
 }
 
+static void dropstrings(struct js_engine *js, unsigned int strings)
+{
+
+    unsigned int slot;
+
+    /* names interned after the mark are cleared, which leaves the table as it was, as nothing else is ever removed from it */
+    for (slot = 0; slot < JS_INTERNS; slot++)
+    {
+
+        if (js->interns[slot] > strings)
+        {
+
+            js->interns[slot] = 0;
+            js->interncount--;
+
+        }
+
+    }
+
+    js->stringcount = strings;
+
+}
+
 static void runsource(struct js_engine *js, char *source, unsigned int count)
 {
 
@@ -17464,6 +17619,9 @@ static void runsource(struct js_engine *js, char *source, unsigned int count)
     struct completion completion;
     unsigned int nodes = js->nodecount;
     unsigned int reals = js->realcount;
+    unsigned int strings = js->stringcount;
+    unsigned int objects = js->objectcount;
+    unsigned int properties = js->propertycount;
     unsigned int program;
 
     parser.js = js;
@@ -17483,13 +17641,16 @@ static void runsource(struct js_engine *js, char *source, unsigned int count)
 
     program = parselist(&parser, 0);
 
-    /* nothing has run from a script that did not parse, so its nodes go back for the next one */
+    /* nothing has run from a script that did not parse, so its nodes and strings go back for the next one */
     if (parser.failed)
     {
 
         js->nodecount = nodes;
         js->realcount = reals;
         js->errors++;
+
+        if (js->objectcount == objects && js->propertycount == properties)
+            dropstrings(js, strings);
 
         return;
 

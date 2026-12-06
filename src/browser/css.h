@@ -190,6 +190,7 @@ struct css_style
     short textshadowx;
     short textshadowy;
     unsigned char filtered;
+    unsigned char container;
     unsigned short grayscale;
     unsigned short sepia;
     unsigned short invert;
@@ -360,6 +361,8 @@ struct css_rule
     unsigned int scheme;
     int minwidth;
     int maxwidth;
+    int containermin;
+    int containermax;
 
 };
 
@@ -397,6 +400,8 @@ struct css_sheet
     unsigned int gridcount;
     unsigned short customstart[HTML_NODES];
     unsigned short customcount[HTML_NODES];
+    int containerwidth[HTML_NODES];
+    unsigned int containerrules;
     char pool[CSS_POOLSIZE];
     unsigned int customtotal;
     unsigned int partcount;

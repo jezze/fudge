@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      151
+#define PROPERTIES                      153
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -132,6 +132,8 @@
 #define PROP_OUTLINEOFFSET              148
 #define PROP_TEXTSHADOW                 149
 #define PROP_FILTER                     150
+#define PROP_CONTAINER                  151
+#define PROP_CONTAINERTYPE              152
 #define ALIASES                         30
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
@@ -209,6 +211,8 @@ struct parser
     unsigned int scheme;
     int minwidth;
     int maxwidth;
+    int containermin;
+    int containermax;
     unsigned int layer;
     unsigned int layername;
 
@@ -319,6 +323,7 @@ struct context
     unsigned int rootsize;
     unsigned int width;
     unsigned int height;
+    int containerwidth;
     unsigned int scheme;
     unsigned int base;
 
@@ -368,7 +373,8 @@ static char *properties[PROPERTIES] = {
     "justify-items", "justify-self", "align-content", "place-items", "place-content", "place-self", "grid-auto-flow", "grid-auto-columns", "grid-template", "text-indent",
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
-    "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter"
+    "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
+    "container", "container-type"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -1677,6 +1683,7 @@ static unsigned int layerof(struct parser *parser, char *text, unsigned int star
 
 static void parsebody(struct parser *parser, char *selector, unsigned int start, unsigned int end, unsigned int blockstart, unsigned int blockend, unsigned int depth);
 static unsigned int evaluatemedia(struct parser *parser, char *text, unsigned int start, unsigned int end);
+static unsigned int evaluatecontainer(struct parser *parser, char *text, unsigned int start, unsigned int end);
 
 static void parsenested(struct parser *parser, char *selector, unsigned int start, unsigned int end, unsigned int blockstart, unsigned int blockend, unsigned int depth)
 {
@@ -1713,9 +1720,13 @@ static void parsenested(struct parser *parser, char *selector, unsigned int star
             unsigned int scheme = parser->scheme;
             int minwidth = parser->minwidth;
             int maxwidth = parser->maxwidth;
+            int containermin = parser->containermin;
+            int containermax = parser->containermax;
 
             /* a nested condition applies its declarations to the selector of the rule it sits in */
             if (matchword(text + item + 1, nameend - item - 1, "media") && evaluatemedia(parser, text, nameend, stop))
+                parsebody(parser, selector, start, end, stop + 1, close, depth + 1);
+            else if (matchword(text + item + 1, nameend - item - 1, "container") && evaluatecontainer(parser, text, nameend, stop))
                 parsebody(parser, selector, start, end, stop + 1, close, depth + 1);
             else if (matchword(text + item + 1, nameend - item - 1, "supports") && !(stop - skipspace(text, nameend, stop) >= 3 && matchword(text + skipspace(text, nameend, stop), 3, "not")))
                 parsebody(parser, selector, start, end, stop + 1, close, depth + 1);
@@ -1735,6 +1746,8 @@ static void parsenested(struct parser *parser, char *selector, unsigned int star
             parser->scheme = scheme;
             parser->minwidth = minwidth;
             parser->maxwidth = maxwidth;
+            parser->containermin = containermin;
+            parser->containermax = containermax;
 
         }
 
@@ -1792,7 +1805,12 @@ static void parsebody(struct parser *parser, char *selector, unsigned int start,
     rule->scheme = parser->scheme;
     rule->minwidth = parser->minwidth;
     rule->maxwidth = parser->maxwidth;
+    rule->containermin = parser->containermin;
+    rule->containermax = parser->containermax;
     rule->layer = parser->layer;
+
+    if (rule->containermin > 0 || rule->containermax < NOLIMIT)
+        sheet->containerrules++;
 
     /* declarations belong to this rule, nested rules follow it so they win over it */
     for (offset = blockstart; offset < blockend;)
@@ -5007,6 +5025,12 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
         break;
 
+    case PROP_CONTAINER:
+    case PROP_CONTAINERTYPE:
+        style->container = from->container;
+
+        break;
+
     case PROP_FILTER:
         style->filtered = from->filtered;
         style->grayscale = from->grayscale;
@@ -6202,6 +6226,7 @@ static void setcontent(struct context *context, char *value, unsigned int length
 }
 
 static void apply(struct context *context, unsigned int property, char *value);
+static unsigned int hasword(char *list, char *word);
 
 static void applyspan(struct context *context, unsigned int property, char *value, struct span *span)
 {
@@ -6801,6 +6826,12 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_FILTER:
         setfilter(context, value, length);
+
+        break;
+
+    case PROP_CONTAINER:
+    case PROP_CONTAINERTYPE:
+        style->container = hasword(value, "size") || hasword(value, "inline-size");
 
         break;
 
@@ -7487,7 +7518,7 @@ static unsigned int before(struct match *a, struct match *b)
 
 }
 
-static unsigned int collect(struct css_sheet *sheet, struct html_document *document, unsigned int node, unsigned int width, unsigned int scheme, unsigned int pseudo, struct match matches[MATCHES])
+static unsigned int collect(struct css_sheet *sheet, struct html_document *document, unsigned int node, unsigned int width, int containerwidth, unsigned int scheme, unsigned int pseudo, struct match matches[MATCHES])
 {
 
     struct matcher matcher;
@@ -7507,6 +7538,9 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
         struct css_rule *rule = &sheet->rules[selector->rule];
 
         if (selector->pseudo != pseudo || (int)width < rule->minwidth || (int)width > rule->maxwidth || (rule->scheme && rule->scheme != scheme))
+            continue;
+
+        if ((rule->containermin > 0 || rule->containermax < NOLIMIT) && (containerwidth < rule->containermin || containerwidth > rule->containermax))
             continue;
 
         if (matchkey(sheet, selector, name, id, classes) && matchselector(&matcher, selector->part, selector->part + selector->count, node))
@@ -8044,7 +8078,7 @@ static void computeelement(struct css_sheet *sheet, struct html_document *docume
 {
 
     struct match matches[MATCHES];
-    unsigned int count = collect(sheet, document, node, context->width, context->scheme, CSS_PSEUDO_NONE, matches);
+    unsigned int count = collect(sheet, document, node, context->width, context->containerwidth, context->scheme, CSS_PSEUDO_NONE, matches);
     char *styleattr = html_getattribute(document, node, "style");
     unsigned int declarationmark = sheet->declarationcount;
     unsigned int phase;
@@ -8108,7 +8142,7 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
 {
 
     struct match matches[MATCHES];
-    unsigned int count = collect(sheet, document, context->node, context->width, context->scheme, pseudo, matches);
+    unsigned int count = collect(sheet, document, context->node, context->width, context->containerwidth, context->scheme, pseudo, matches);
     struct context pseudocontext;
     struct content content;
     struct css_style style;
@@ -8465,6 +8499,38 @@ static unsigned int evaluatemedia(struct parser *parser, char *text, unsigned in
 
 }
 
+static unsigned int evaluatecontainer(struct parser *parser, char *text, unsigned int start, unsigned int end)
+{
+
+    int minwidth = parser->minwidth;
+    int maxwidth = parser->maxwidth;
+    unsigned int offset = skipspace(text, start, end);
+    unsigned int matched;
+
+    /* a named container is not looked up, so its query never matches */
+    if (offset >= end || text[offset] != '(')
+        return 0;
+
+    /* the query is read like a media query, into the width range of the nearest container */
+    parser->minwidth = parser->containermin;
+    parser->maxwidth = parser->containermax;
+    matched = evaluatequery(parser, text, offset, end);
+
+    if (matched)
+    {
+
+        parser->containermin = parser->minwidth;
+        parser->containermax = parser->maxwidth;
+
+    }
+
+    parser->minwidth = minwidth;
+    parser->maxwidth = maxwidth;
+
+    return matched;
+
+}
+
 static void parseblock(struct parser *parser, unsigned int start, unsigned int end);
 
 static void parsekeyframes(struct css_sheet *sheet, char *text, unsigned int namestart, unsigned int nameend, unsigned int close)
@@ -8679,6 +8745,20 @@ static void parseatrule(struct parser *parser, unsigned int end)
 
     }
 
+    else if (matchword(text + namestart, nameend - namestart, "container"))
+    {
+
+        int containermin = parser->containermin;
+        int containermax = parser->containermax;
+
+        if (evaluatecontainer(parser, text, nameend, stop))
+            parseblock(parser, stop + 1, close);
+
+        parser->containermin = containermin;
+        parser->containermax = containermax;
+
+    }
+
     else if (matchword(text + namestart, nameend - namestart, "supports"))
     {
 
@@ -8847,6 +8927,8 @@ unsigned int css_matchmedia(char *media)
     parser.scheme = CSS_SCHEME_ANY;
     parser.minwidth = 0;
     parser.maxwidth = NOLIMIT;
+    parser.containermin = 0;
+    parser.containermax = NOLIMIT;
 
     /* no width makes it match, so it is never needed */
     return !media || evaluatemedia(&parser, media, 0, cstring_length(media));
@@ -8865,6 +8947,8 @@ void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int co
     parser.scheme = CSS_SCHEME_ANY;
     parser.minwidth = 0;
     parser.maxwidth = NOLIMIT;
+    parser.containermin = 0;
+    parser.containermax = NOLIMIT;
     parser.layer = CSS_LAYERS;
     parser.layername = 0;
 
@@ -8877,6 +8961,8 @@ void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int co
 void css_reset(struct css_sheet *sheet)
 {
 
+    unsigned int i;
+
     sheet->partcount = 0;
     sheet->selectorcount = 0;
     sheet->declarationcount = 0;
@@ -8888,8 +8974,28 @@ void css_reset(struct css_sheet *sheet)
     sheet->poolcount = 1;
     sheet->pool[0] = '\0';
     sheet->full = 0;
+    sheet->containerrules = 0;
+
+    for (i = 0; i < HTML_NODES; i++)
+        sheet->containerwidth[i] = -1;
 
     css_parse(sheet, 0, agent, cstring_length(agent), CSS_ORIGIN_AGENT);
+
+}
+
+static int containerwidth(struct css_sheet *sheet, struct html_document *document, struct css_style *styles, unsigned int node)
+{
+
+    for (; node; node = parentelement(document, node))
+    {
+
+        if (styles[node].container)
+            return sheet->containerwidth[node];
+
+    }
+
+    /* without a container, or before the first layout, no container query matches */
+    return -1;
 
 }
 
@@ -8938,6 +9044,7 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
         context.node = node;
         context.style = &styles[node];
         context.parent = (parent) ? &styles[parent] : &root;
+        context.containerwidth = (sheet->containerrules) ? containerwidth(sheet, document, styles, parent) : -1;
 
         inherit(context.style, context.parent);
 

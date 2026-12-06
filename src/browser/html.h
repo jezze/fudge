@@ -1,7 +1,7 @@
 #define HTML_NODES                      16384
 #define HTML_ATTRIBUTES                 32768
 #define HTML_CLONEDEPTH                 64
-#define HTML_TEXTSIZE                   0x80000
+#define HTML_TEXTSIZE                   0x100000
 #define HTML_DEPTH                      40
 #define HTML_NODE_DOCUMENT              0
 #define HTML_NODE_ELEMENT               1
