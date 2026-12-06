@@ -527,6 +527,16 @@ static unsigned int parse(struct job *job, struct parser *parser)
             if (!command)
                 return seterror(job, "Syntax error: Expected command before option", 0);
 
+            /* -help takes no value and shows the options instead of running the line */
+            if (cstring_match(word, "help"))
+            {
+
+                command->help = 1;
+
+                break;
+
+            }
+
             if (command->noptions >= JOB_OPTIONS)
                 return seterror(job, "Syntax error: Too many options", 0);
 
@@ -658,6 +668,32 @@ static unsigned int parseline(struct job *job, char *data, unsigned int count, u
 }
 
 
+static unsigned int showhelp(struct job *job)
+{
+
+    unsigned int shown = 0;
+    unsigned int i;
+
+    for (i = 0; i < job->ncommands; i++)
+    {
+
+        if (job->commands[i].help)
+        {
+
+            char text[MESSAGE_SIZE];
+
+            channel_send(output, MESSAGE_TYPE_DATA, config_writeusage(job->commands[i].program, text, MESSAGE_SIZE), text);
+
+            shown++;
+
+        }
+
+    }
+
+    return shown;
+
+}
+
 static void run(char *pwd)
 {
 
@@ -675,7 +711,7 @@ static void run(char *pwd)
 
         }
 
-        if (!job.ncommands)
+        if (!job.ncommands || showhelp(&job))
             continue;
 
         if (!job_spawn(&job, BINPATH))

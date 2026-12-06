@@ -128,15 +128,162 @@ unsigned int config_getdecimal(char *path)
 
 }
 
+static unsigned int readschema(struct mq_document *schema, char *program)
+{
+
+    unsigned int count = readfile(program, ".mqs", schemadata);
+
+    return count < CONFIG_DATASIZE && parse(schema, schemadata, count, schemanodes);
+
+}
+
+static struct mq_text getvalue(struct mq_document *schema, unsigned int parent, char *key)
+{
+
+    unsigned int id = mq_findchild(schema, parent, mq_maketext(key));
+
+    return (mq_istyped(schema, id, MQ_NODE_SCALAR)) ? mq_gettext(schema, id) : mq_maketext("");
+
+}
+
+/* a field of the settings is an option when it holds one value of the config itself */
+static struct mq_text getoption(struct mq_document *schema, unsigned int field)
+{
+
+    struct mq_text path = getvalue(schema, field, "path");
+
+    if (mq_findchild(schema, field, mq_maketext("fields")) != MQ_NONE || mq_findchild(schema, field, mq_maketext("columns")) != MQ_NONE || buffer_findbyte(path.start, path.length, '.') < path.length)
+        return mq_maketext("");
+
+    return path;
+
+}
+
+static unsigned int getfield(struct mq_document *schema, unsigned int index)
+{
+
+    unsigned int sections = mq_find(schema, "sections");
+    unsigned int section;
+    unsigned int i;
+
+    for (i = 0; (section = mq_getchild(schema, sections, i)) != MQ_NONE; i++)
+    {
+
+        unsigned int fields = mq_findchild(schema, section, mq_maketext("fields"));
+        unsigned int count = 0;
+
+        while (mq_getchild(schema, fields, count) != MQ_NONE)
+            count++;
+
+        if (index < count)
+            return mq_getchild(schema, fields, index);
+
+        index -= count;
+
+    }
+
+    return MQ_NONE;
+
+}
+
+/* the options of a program are its defaults and its settings, and every program takes pwd */
+unsigned int config_isoption(char *program, char *key)
+{
+
+    struct mq_document schema;
+    struct mq_text name = mq_maketext(key);
+    unsigned int field;
+    unsigned int i;
+
+    if (cstring_match(key, "pwd"))
+        return 1;
+
+    if (!readschema(&schema, program))
+        return 0;
+
+    if (mq_findchild(&schema, mq_find(&schema, "defaults"), name) != MQ_NONE)
+        return 1;
+
+    for (i = 0; (field = getfield(&schema, i)) != MQ_NONE; i++)
+    {
+
+        if (mq_matchtext(getoption(&schema, field), name))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+unsigned int config_writeusage(char *program, char *out, unsigned int size)
+{
+
+    char *name = program + fs_dirlength(program);
+    struct mq_document schema;
+    unsigned int defaults;
+    unsigned int header;
+    unsigned int count;
+    unsigned int option;
+    unsigned int field;
+    unsigned int i;
+
+    if (!readschema(&schema, program))
+        return cstring_write_fmt(out, size, 0, "No options for %s\n", name);
+
+    header = cstring_write_fmt(out, size, 0, "Options for %s:\n", name);
+    count = header;
+    defaults = mq_find(&schema, "defaults");
+
+    for (i = 0; (option = mq_getchild(&schema, defaults, i)) != MQ_NONE; i++)
+    {
+
+        struct mq_text key = mq_getkey(&schema, option);
+        struct mq_text value = mq_getraw(&schema, option);
+
+        count += cstring_write_fmt(out, size, count, "  -%w %w\n", key.start, &key.length, value.start, &value.length);
+
+    }
+
+    for (i = 0; (field = getfield(&schema, i)) != MQ_NONE; i++)
+    {
+
+        struct mq_text path = getoption(&schema, field);
+        struct mq_text fallback = getvalue(&schema, field, "default");
+        unsigned int options = mq_findchild(&schema, field, mq_maketext("options"));
+        unsigned int j;
+
+        if (!path.length || mq_findchild(&schema, defaults, path) != MQ_NONE)
+            continue;
+
+        count += cstring_write_fmt(out, size, count, "  -%w \"%w\"", path.start, &path.length, fallback.start, &fallback.length);
+
+        for (j = 0; (option = mq_getchild(&schema, options, j)) != MQ_NONE; j++)
+        {
+
+            struct mq_text value = getvalue(&schema, option, "value");
+
+            count += cstring_write_fmt(out, size, count, (j) ? ", %w" : " (%w", value.start, &value.length);
+
+        }
+
+        count += cstring_write_fmt(out, size, count, (j) ? ")\n" : "\n");
+
+    }
+
+    return (count > header) ? count : cstring_write_fmt(out, size, 0, "No options for %s\n", name);
+
+}
+
 unsigned int config_load(unsigned int target, char *program)
 {
 
     struct mq_document schema;
-    unsigned int count = readfile(program, ".mqs", schemadata);
+    unsigned int count;
     unsigned int defaults;
     struct mq_text text;
 
-    if (count >= CONFIG_DATASIZE || !parse(&schema, schemadata, count, schemanodes))
+    if (!readschema(&schema, program))
         return 0;
 
     defaults = mq_find(&schema, "defaults");

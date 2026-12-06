@@ -126,10 +126,39 @@ static void checkservice(unsigned int source)
 
 }
 
+static void option(unsigned int source, char *program, char *key, unsigned int expected)
+{
+
+    if (config_isoption(program, key) != expected)
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "-%s for %s was not %s\n", key, program, (expected) ? "taken" : "refused");
+
+}
+
+static void checkoptions(unsigned int source)
+{
+
+    char text[MESSAGE_SIZE];
+    unsigned int count = config_writeusage("initrd:bin/doom", text, MESSAGE_SIZE);
+
+    /* defaults and settings are options, lists in the settings and anything else are not */
+    option(source, "wm", "service", 1);
+    option(source, "initrd:bin/wm", "layout", 1);
+    option(source, "doom", "volume", 1);
+    option(source, "wm", "volum", 0);
+    option(source, "mouse", "devices", 0);
+    option(source, "echo", "pwd", 1);
+    option(source, "echo", "x", 0);
+
+    if (count < 17 || !buffer_match(text, "Options for doom:", 17))
+        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the usage of doom was not written\n");
+
+}
+
 static void onmain(struct message *message)
 {
 
     checkstore(message->source);
+    checkoptions(message->source);
     checkservice(message->source);
 
 }

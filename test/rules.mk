@@ -440,13 +440,14 @@ L:=\
 
 include $(DIR_MK)/tbin.mk
 
-$(DIR_BUILDTESTINITRD): $(DIR_BUILDINITRD) $(TESTBIN) $(DIR_TEST)/boot.sh
+$(DIR_BUILDTESTINITRD): $(DIR_BUILDINITRD) $(TESTBIN) $(DIR_TEST)/boot.sh $(wildcard $(DIR_TEST)/schemas/*.mqs)
 	@echo BUILD TESTINITRD $@
 	@rm -rf $@
 	@cp -r $(DIR_BUILDINITRD) $@
 	@rm -f $@/data/wallpaper-small.png
 	@mkdir -p $@/test
 	@cp $(filter-out $(DIR_TEST)/init,$(TESTBIN)) $(DIR_TEST)/boot.sh $@/test
+	@cp $(DIR_TEST)/schemas/*.mqs $@/data/config
 	@cp $(DIR_TEST)/init $@/bin/init
 
 $(TESTRAMDISK): $(DIR_BUILDTESTINITRD)

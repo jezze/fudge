@@ -23,6 +23,7 @@ struct job_command
     char *keys[JOB_OPTIONS];
     char *values[JOB_OPTIONS];
     unsigned int noptions;
+    unsigned int help;
     struct job_route routes[JOB_ROUTES];
     unsigned int nroutes;
     unsigned int side;

@@ -1,0 +1,6 @@
+{
+  defaults {
+    input "0"
+    export "0"
+  }
+}
