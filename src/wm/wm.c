@@ -4068,6 +4068,9 @@ static void onmain(struct message *message)
 
     draw();
 
+    if (cstring_length(config_getstring("startup")))
+        system_run(0, "sh %s &", config_getstring("startup"));
+
     while (channel_process() && channel_drain())
     {
 

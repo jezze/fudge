@@ -2,9 +2,6 @@
 #include <abi.h>
 
 #define TIMER_CLOCK                     0
-#define TIMER_LOOKUP                    1
-#define LOOKUPDELAY                     100
-#define LOOKUPTRIES                     100
 
 static unsigned int wm;
 static unsigned int clock;
@@ -20,30 +17,6 @@ static void settimer(unsigned int id, unsigned int ms)
     timerrequest.repeat = 0;
 
     channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
-
-}
-
-static unsigned int findwm(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < LOOKUPTRIES; i++)
-    {
-
-        unsigned int target = channel_lookup(config_getstring("wm-service"));
-
-        if (target)
-            return target;
-
-        settimer(TIMER_LOOKUP, LOOKUPDELAY);
-
-        if (!channel_poll(timer, MESSAGE_TYPE_TIMEREXPIRE))
-            return 0;
-
-    }
-
-    return 0;
 
 }
 
@@ -67,13 +40,11 @@ static void showclock(void)
 static void onmain(struct message *message)
 {
 
+    wm = channel_lookup(config_getstring("wm-service"));
     clock = channel_lookup(config_getstring("clock-service"));
     timer = channel_lookup(config_getstring("timer-service"));
 
-    if (clock && timer)
-        wm = findwm();
-
-    if (wm)
+    if (wm && clock && timer)
     {
 
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"clock-panel\" in \"panel-clock\" padding \"3\"\n+ text id \"clock\" in \"clock-panel\" label \"--:-- --\"\n");

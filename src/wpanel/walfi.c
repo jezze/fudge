@@ -1,55 +1,15 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define TIMER_LOOKUP                    0
-#define LOOKUPDELAY                     100
-#define LOOKUPTRIES                     100
 #define COMMANDSIZE                     1024
-
-static unsigned int timer;
-
-static unsigned int findwm(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < LOOKUPTRIES; i++)
-    {
-
-        unsigned int target = channel_lookup(config_getstring("wm-service"));
-        struct message_timerrequest timerrequest;
-
-        if (target)
-            return target;
-
-        timerrequest.id = TIMER_LOOKUP;
-        timerrequest.ms = LOOKUPDELAY;
-        timerrequest.repeat = 0;
-
-        channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
-
-        if (!channel_poll(timer, MESSAGE_TYPE_TIMEREXPIRE))
-            return 0;
-
-    }
-
-    return 0;
-
-}
 
 static void onmain(struct message *message)
 {
 
     char *alfi = config_getstring("alfi");
-    unsigned int wm;
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
-    if (!cstring_length(alfi))
-        return;
-
-    timer = channel_lookup(config_getstring("timer-service"));
-    wm = (timer) ? findwm() : 0;
-
-    if (wm)
+    if (wm && cstring_length(alfi))
     {
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);

@@ -4,6 +4,7 @@
     config-service "config"
     settings "initrd:bin/wsettings"
     clipboard "mem:clipboard"
+    startup ""
   }
   sections [
     {
