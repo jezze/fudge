@@ -1,27 +1,27 @@
 {
-  defaults: {
-    wm-service: "wm"
-    config-service: "config"
+  defaults {
+    wm-service "wm"
+    config-service "config"
   }
-  sections: [
+  sections [
     {
-      label: "Text Editor"
-      fields: [
+      label "Text Editor"
+      fields [
         {
-          path: "wrap"
-          label: "Word wrap"
-          type: "choice"
-          default: "none"
-          options: [
-            { value: "none" label: "None" }
-            { value: "word" label: "Word" }
-            { value: "char" label: "Character" }
+          path "wrap"
+          label "Word wrap"
+          type "choice"
+          default "none"
+          options [
+            { value "none" label "None" }
+            { value "word" label "Word" }
+            { value "char" label "Character" }
           ]
         }
       ]
     }
   ]
-  apply: [
-    { kind: "wedit" }
+  apply [
+    { kind "wedit" }
   ]
 }

@@ -16,10 +16,10 @@ static void onpath(struct message *message)
         {
 
             channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "{\n");
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  id: \"%u\"\n", &record.id);
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  name: \"%w\"\n", record.name, &record.length);
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  type: \"%s\"\n", (record.type == RECORD_TYPE_DIRECTORY) ? "directory" : "file");
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  size: \"%u\"\n", &record.size);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  id \"%u\"\n", &record.id);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  name \"%w\"\n", record.name, &record.length);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  type \"%s\"\n", (record.type == RECORD_TYPE_DIRECTORY) ? "directory" : "file");
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  size \"%u\"\n", &record.size);
             channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "}\n");
 
         }

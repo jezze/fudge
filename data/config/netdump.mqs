@@ -1,5 +1,5 @@
 {
-  defaults: {
-    ethernet-service: "ethernet/0"
+  defaults {
+    ethernet-service "ethernet/0"
   }
 }

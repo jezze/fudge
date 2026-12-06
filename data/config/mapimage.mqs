@@ -1,8 +1,8 @@
 {
-  defaults: {
-    width: "0"
-    height: "0"
-    scale: "100"
-    palette: "FF101010 FF202020 FF000000 FFF0F0F0 FFE0E0E0 FFFFFFFF"
+  defaults {
+    width "0"
+    height "0"
+    scale "100"
+    palette "FF101010 FF202020 FF000000 FFF0F0F0 FFE0E0E0 FFFFFFFF"
   }
 }

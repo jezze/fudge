@@ -1,45 +1,45 @@
 {
-  sections: [
+  sections [
     {
-      label: "Network"
-      fields: [
+      label "Network"
+      fields [
         {
-          path: "networks"
-          type: "records"
-          key: "device"
-          discover: "ethernet"
-          from: { path: "mem:lease-{device}.mq" when: "type=dynamic" }
-          label: "Device"
-          fields: [
+          path "networks"
+          type "records"
+          key "device"
+          discover "ethernet"
+          from { path "mem:lease-{device}.mq" when "type=dynamic" }
+          label "Device"
+          fields [
             {
-              path: "type"
-              label: "Type"
-              type: "choice"
-              default: "static"
-              options: [
-                { value: "static" label: "Static" }
-                { value: "dynamic" label: "Dynamic" }
+              path "type"
+              label "Type"
+              type "choice"
+              default "static"
+              options [
+                { value "static" label "Static" }
+                { value "dynamic" label "Dynamic" }
               ]
             }
             {
-              path: "address"
-              label: "Address"
-              when: "type=static"
+              path "address"
+              label "Address"
+              when "type=static"
             }
             {
-              path: "gateway"
-              label: "Gateway"
-              when: "type=static"
+              path "gateway"
+              label "Gateway"
+              when "type=static"
             }
             {
-              path: "netmask"
-              label: "Netmask"
-              when: "type=static"
+              path "netmask"
+              label "Netmask"
+              when "type=static"
             }
             {
-              path: "dns"
-              label: "DNS"
-              when: "type=static"
+              path "dns"
+              label "DNS"
+              when "type=static"
             }
           ]
         }

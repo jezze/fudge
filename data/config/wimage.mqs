@@ -1,21 +1,21 @@
 {
-  defaults: {
-    wm-service: "wm"
-    config-service: "config"
-    mode: "normal"
+  defaults {
+    wm-service "wm"
+    config-service "config"
+    mode "normal"
   }
-  sections: [
+  sections [
     {
-      label: "Image Viewer"
-      fields: [
+      label "Image Viewer"
+      fields [
         {
-          path: "mode"
-          label: "Mode"
-          type: "choice"
-          default: "normal"
-          options: [
-            { value: "normal" label: "Normal" }
-            { value: "stretch" label: "Stretched" }
+          path "mode"
+          label "Mode"
+          type "choice"
+          default "normal"
+          options [
+            { value "normal" label "Normal" }
+            { value "stretch" label "Stretched" }
           ]
         }
       ]

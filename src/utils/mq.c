@@ -73,10 +73,10 @@ static int is_key_char(struct parser *ps)
 
 }
 
-static int is_key_end(struct parser *ps)
+static int is_space(struct parser *ps)
 {
 
-    return ps->pos[0] == ':' || ps->pos[0] == '\0';
+    return ps->pos[0] == ' ' || ps->pos[0] == '\t' || ps->pos[0] == '\n';
 
 }
 
@@ -190,11 +190,11 @@ static void skip_key(struct parser *ps)
     while (is_key_char(ps))
         next(ps);
 
-    if (ps->pos == start || !is_key_end(ps) || !ps->pos[0])
+    if (ps->pos == start || !is_space(ps))
         fail(ps);
 
-    next(ps);
-    skip_separators(ps);
+    while (is_space(ps))
+        next(ps);
 
 }
 
@@ -279,7 +279,7 @@ static int find_key(struct parser *ps, struct piece *piece)
         char *name = ps->pos;
         unsigned int len = 0;
 
-        while (!is_key_end(ps))
+        while (is_key_char(ps))
         {
 
             next(ps);
@@ -287,7 +287,6 @@ static int find_key(struct parser *ps, struct piece *piece)
 
         }
 
-        next(ps);
         skip_separators(ps);
 
         if (len == piece->len)
@@ -477,7 +476,7 @@ static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
         char *name = field.pos;
         unsigned int len = 0;
 
-        while (!is_key_end(&field))
+        while (is_key_char(&field))
         {
 
             next(&field);
@@ -486,7 +485,6 @@ static unsigned int writepairs(struct parser *ps, char *line, unsigned int c)
 
         }
 
-        next(&field);
         skip_separators(&field);
 
         if (is_object_start(&field) || is_array_start(&field))

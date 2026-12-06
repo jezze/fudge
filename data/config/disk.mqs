@@ -1,5 +1,5 @@
 {
-  defaults: {
-    block-service: "block/0"
+  defaults {
+    block-service "block/0"
   }
 }

@@ -1,6 +1,6 @@
 {
-  defaults: {
-    console-service: "console/0"
-    keyboard-service: "keyboard/0"
+  defaults {
+    console-service "console/0"
+    keyboard-service "keyboard/0"
   }
 }

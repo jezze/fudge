@@ -1,5 +1,5 @@
 {
-  defaults: {
-    arch: "x86_64"
+  defaults {
+    arch "x86_64"
   }
 }

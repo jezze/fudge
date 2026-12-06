@@ -1,4 +1,4 @@
 {
-  enabled: "on"
-  volume: "100"
+  enabled "on"
+  volume "100"
 }

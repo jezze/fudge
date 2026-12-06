@@ -26,7 +26,7 @@ static void onpath(struct message *message)
             unsigned int length = cstring_length(path);
             char *slash = (length && path[length - 1] != '/' && path[length - 1] != ':') ? "/" : "";
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s%s\" }", path, slash);
+            channel_send_fmt(message->source, MESSAGE_TYPE_CONFIG, "{ pwd \"%s%s\" }", path, slash);
 
         }
 

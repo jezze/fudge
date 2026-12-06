@@ -1,7 +1,7 @@
 {
-  defaults: {
-    wm-service: "wm"
-    clock-service: "clock/0"
-    timer-service: "timer/0"
+  defaults {
+    wm-service "wm"
+    clock-service "clock/0"
+    timer-service "timer/0"
   }
 }

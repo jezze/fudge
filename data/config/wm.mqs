@@ -1,65 +1,65 @@
 {
-  defaults: {
-    service: "wm"
-    config-service: "config"
-    settings: "initrd:bin/wsettings"
-    clipboard: "mem:clipboard"
+  defaults {
+    service "wm"
+    config-service "config"
+    settings "initrd:bin/wsettings"
+    clipboard "mem:clipboard"
   }
-  sections: [
+  sections [
     {
-      label: "Window Manager"
-      fields: [
+      label "Window Manager"
+      fields [
         {
-          path: "layout"
-          label: "Layout"
-          type: "choice"
-          default: "default"
-          options: [
-            { value: "default" label: "Default" }
-            { value: "tiling" label: "Tiling" }
+          path "layout"
+          label "Layout"
+          type "choice"
+          default "default"
+          options [
+            { value "default" label "Default" }
+            { value "tiling" label "Tiling" }
           ]
         }
         {
-          path: "theme"
-          label: "Theme"
-          type: "path"
+          path "theme"
+          label "Theme"
+          type "path"
         }
         {
-          path: "background"
-          label: "Background"
-          type: "path"
+          path "background"
+          label "Background"
+          type "path"
         }
         {
-          path: "transparency"
-          label: "Transparency"
-          type: "choice"
-          default: "on"
-          options: [
-            { value: "on" label: "On" }
-            { value: "off" label: "Off" }
+          path "transparency"
+          label "Transparency"
+          type "choice"
+          default "on"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
           ]
         }
         {
-          path: "cursor"
-          label: "Cursor size"
-          type: "choice"
-          default: "100"
-          options: [
-            { value: "100" label: "100%" }
-            { value: "150" label: "150%" }
-            { value: "200" label: "200%" }
-            { value: "300" label: "300%" }
+          path "cursor"
+          label "Cursor size"
+          type "choice"
+          default "100"
+          options [
+            { value "100" label "100%" }
+            { value "150" label "150%" }
+            { value "200" label "200%" }
+            { value "300" label "300%" }
           ]
         }
         {
-          path: "binding"
-          label: "Bindings"
-          type: "path"
+          path "binding"
+          label "Bindings"
+          type "path"
         }
       ]
     }
   ]
-  apply: [
-    { kind: "wm" }
+  apply [
+    { kind "wm" }
   ]
 }

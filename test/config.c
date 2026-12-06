@@ -24,12 +24,12 @@ static void checkstore(unsigned int source)
 
     char *held;
 
-    store(source, "{ a: \"1\" b: \"x\" list: [ { k: \"p\" v: \"1\" } { k: \"q\" v: \"2\" } ] }", 1);
+    store(source, "{ a \"1\" b \"x\" list [ { k \"p\" v \"1\" } { k \"q\" v \"2\" } ] }", 1);
 
     held = config_getstring("b");
 
     /* an update keeps the keys it does not name, and a string handed out lasts one more update */
-    store(source, "{\n  b: \"y\"\n}\n", 1);
+    store(source, "{\n  b \"y\"\n}\n", 1);
     check(source, "b", "y");
     check(source, "a", "1");
     check(source, "list[1].v", "2");
@@ -45,19 +45,21 @@ static void checkstore(unsigned int source)
         channel_send_fmt(source, MESSAGE_TYPE_ERROR, "a is not the number 1\n");
 
     /* keys are lowercase letters, digits and dashes */
-    store(source, "{ ip4-route2: \"z\" }", 1);
+    store(source, "{ ip4-route2 \"z\" }", 1);
     check(source, "ip4-route2", "z");
 
     /* lines, other values and loose syntax are not a config */
     store(source, "test b \"q\"\n", 0);
     store(source, "[ \"1\" \"2\" ]", 0);
-    store(source, "{ b: q }", 0);
-    store(source, "{ B: \"q\" }", 0);
-    store(source, "{ b_c: \"q\" }", 0);
-    store(source, "{ b : \"q\" }", 0);
-    store(source, "{ \"b\": \"q\" }", 0);
-    store(source, "{ b: \"q\"c: \"q\" }", 0);
-    store(source, "{ b: [ \"q\" q ] }", 0);
+    store(source, "{ b q }", 0);
+    store(source, "{ B \"q\" }", 0);
+    store(source, "{ b_c \"q\" }", 0);
+    store(source, "{ b: \"q\" }", 0);
+    store(source, "{ b\"q\" }", 0);
+    store(source, "{ b, \"q\" }", 0);
+    store(source, "{ \"b\" \"q\" }", 0);
+    store(source, "{ b \"q\"c \"q\" }", 0);
+    store(source, "{ b [ \"q\" q ] }", 0);
     check(source, "b", "y");
 
 }
@@ -66,8 +68,8 @@ static void checkservice(unsigned int source)
 {
 
     char *lines = "configpeer b \"q\"\n";
-    char *document = "{\n  other: { b: \"w\" }\n  configpeer: { b: \"z\" }\n}\n";
-    char *serviceconfig = "{ service: \"testconfig\" }";
+    char *document = "{\n  other { b \"w\" }\n  configpeer { b \"z\" }\n}\n";
+    char *serviceconfig = "{ service \"testconfig\" }";
     unsigned int service = fs_spawn("initrd:bin/configsrv");
     unsigned int peer = fs_spawn("initrd:test/configpeer");
     struct message *message;
@@ -84,7 +86,7 @@ static void checkservice(unsigned int source)
 
     channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(serviceconfig), serviceconfig);
     channel_send(service, MESSAGE_TYPE_MAIN, 0, 0);
-    channel_send(peer, MESSAGE_TYPE_CONFIG, cstring_write_fmt(text, 64, 0, "{ service: \"%u\" }", &service), text);
+    channel_send(peer, MESSAGE_TYPE_CONFIG, cstring_write_fmt(text, 64, 0, "{ service \"%u\" }", &service), text);
     channel_send(peer, MESSAGE_TYPE_MAIN, 0, 0);
 
     if (channel_poll(peer, MESSAGE_TYPE_READY))

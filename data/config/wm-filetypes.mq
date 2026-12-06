@@ -1,109 +1,109 @@
 {
-  filetypes: [
+  filetypes [
     {
-      suffix: ".alfi"
-      label: "View"
-      command: "wedit"
+      suffix ".alfi"
+      label "View"
+      command "wedit"
     }
     {
-      suffix: ".gb"
-      label: "Play"
-      command: "root:bin/gameboy"
+      suffix ".gb"
+      label "Play"
+      command "root:bin/gameboy"
     }
     {
-      suffix: ".html"
-      label: "View"
-      command: "wedit"
+      suffix ".html"
+      label "View"
+      command "wedit"
     }
     {
-      suffix: ".html"
-      label: "Browse"
-      command: "root:bin/browser"
+      suffix ".html"
+      label "Browse"
+      command "root:bin/browser"
     }
     {
-      suffix: ".pcx"
-      label: "View"
-      command: "wimage"
+      suffix ".pcx"
+      label "View"
+      command "wimage"
     }
     {
-      suffix: ".png"
-      label: "View"
-      command: "wimage"
+      suffix ".png"
+      label "View"
+      command "wimage"
     }
     {
-      suffix: ".jpg"
-      label: "View"
-      command: "wimage"
+      suffix ".jpg"
+      label "View"
+      command "wimage"
     }
     {
-      suffix: ".jpeg"
-      label: "View"
-      command: "wimage"
+      suffix ".jpeg"
+      label "View"
+      command "wimage"
     }
     {
-      suffix: ".gif"
-      label: "View"
-      command: "wimage"
+      suffix ".gif"
+      label "View"
+      command "wimage"
     }
     {
-      suffix: ".ko"
-      label: "Load"
-      command: "elfload"
+      suffix ".ko"
+      label "Load"
+      command "elfload"
     }
     {
-      suffix: ".ko"
-      label: "Unload"
-      command: "elfunload"
+      suffix ".ko"
+      label "Unload"
+      command "elfunload"
     }
     {
-      suffix: ".mq"
-      label: "View"
-      command: "wedit"
+      suffix ".mq"
+      label "View"
+      command "wedit"
     }
     {
-      suffix: ".mqs"
-      label: "View"
-      command: "wedit"
+      suffix ".mqs"
+      label "View"
+      command "wedit"
     }
     {
-      suffix: ".mqs"
-      label: "Edit"
-      command: "wsettings"
+      suffix ".mqs"
+      label "Edit"
+      command "wsettings"
     }
     {
-      suffix: ".nes"
-      label: "Play"
-      command: "root:bin/nes"
+      suffix ".nes"
+      label "Play"
+      command "root:bin/nes"
     }
     {
-      suffix: ".sfc"
-      label: "Play"
-      command: "root:bin/snes"
+      suffix ".sfc"
+      label "Play"
+      command "root:bin/snes"
     }
     {
-      suffix: ".sh"
-      label: "View"
-      command: "wedit"
+      suffix ".sh"
+      label "View"
+      command "wedit"
     }
     {
-      suffix: ".tof"
-      label: "View"
-      command: "wimage"
+      suffix ".tof"
+      label "View"
+      command "wimage"
     }
     {
-      suffix: ".tof"
-      label: "Edit"
-      command: "wedit"
+      suffix ".tof"
+      label "Edit"
+      command "wedit"
     }
     {
-      suffix: ".txt"
-      label: "View"
-      command: "wedit"
+      suffix ".txt"
+      label "View"
+      command "wedit"
     }
     {
-      suffix: ".wav"
-      label: "Play"
-      command: "sound"
+      suffix ".wav"
+      label "Play"
+      command "sound"
     }
   ]
 }

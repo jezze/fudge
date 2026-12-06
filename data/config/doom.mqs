@@ -1,59 +1,59 @@
 {
-  defaults: {
-    data: "root:data/doom/"
-    iwad: ""
-    file: ""
-    warp: ""
-    skill: ""
-    width: "1024"
-    height: "768"
-    renderwidth: "640"
-    renderheight: "400"
-    audio-service: "mixer"
-    config-service: "config"
-    keyboard-service: "keyboard/0"
-    mouse-service: "mouse/0"
-    timer-service: "timer/0"
-    video-service: "video/0"
-    wm-service: "wm"
+  defaults {
+    data "root:data/doom/"
+    iwad ""
+    file ""
+    warp ""
+    skill ""
+    width "1024"
+    height "768"
+    renderwidth "640"
+    renderheight "400"
+    audio-service "mixer"
+    config-service "config"
+    keyboard-service "keyboard/0"
+    mouse-service "mouse/0"
+    timer-service "timer/0"
+    video-service "video/0"
+    wm-service "wm"
   }
-  sections: [
+  sections [
     {
-      label: "Sound"
-      fields: [
+      label "Sound"
+      fields [
         {
-          path: "enabled"
-          label: "Sound"
-          type: "choice"
-          default: "on"
-          options: [
-            { value: "on" label: "On" }
-            { value: "off" label: "Off" }
+          path "enabled"
+          label "Sound"
+          type "choice"
+          default "on"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
           ]
         }
         {
-          path: "volume"
-          label: "Volume"
-          type: "choice"
-          default: "100"
-          options: [
-            { value: "0" label: "0%" }
-            { value: "10" label: "10%" }
-            { value: "20" label: "20%" }
-            { value: "30" label: "30%" }
-            { value: "40" label: "40%" }
-            { value: "50" label: "50%" }
-            { value: "60" label: "60%" }
-            { value: "70" label: "70%" }
-            { value: "80" label: "80%" }
-            { value: "90" label: "90%" }
-            { value: "100" label: "100%" }
+          path "volume"
+          label "Volume"
+          type "choice"
+          default "100"
+          options [
+            { value "0" label "0%" }
+            { value "10" label "10%" }
+            { value "20" label "20%" }
+            { value "30" label "30%" }
+            { value "40" label "40%" }
+            { value "50" label "50%" }
+            { value "60" label "60%" }
+            { value "70" label "70%" }
+            { value "80" label "80%" }
+            { value "90" label "90%" }
+            { value "100" label "100%" }
           ]
         }
       ]
     }
   ]
-  apply: [
-    { kind: "doom" }
+  apply [
+    { kind "doom" }
   ]
 }

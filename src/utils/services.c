@@ -20,7 +20,7 @@ static void onmain(struct message *message)
     }
 
     channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "{\n");
-    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  services: [\n");
+    channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  services [\n");
 
     while ((count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
     {
@@ -38,7 +38,7 @@ static void onmain(struct message *message)
                 continue;
 
             channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "    {\n");
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "      name: \"%w\"\n", record->name, &record->length);
+            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "      name \"%w\"\n", record->name, &record->length);
             channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "    }\n");
 
         }

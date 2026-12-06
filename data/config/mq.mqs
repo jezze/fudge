@@ -1,7 +1,7 @@
 {
-  defaults: {
-    query: "."
-    format: ""
-    kind: ""
+  defaults {
+    query "."
+    format ""
+    kind ""
   }
 }

@@ -1,7 +1,7 @@
 {
-  defaults: {
-    kernel: "initrd:boot/fudge"
-    mounts: "initrd:data/config/mount.mq"
-    wm-service: "wm"
+  defaults {
+    kernel "initrd:boot/fudge"
+    mounts "initrd:data/config/mount.mq"
+    wm-service "wm"
   }
 }

@@ -806,7 +806,7 @@ static void onterm(struct message *message)
     run(config_getstring("pwd"));
 
     if (config_getdecimal("export"))
-        channel_send_fmt(output, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" }", config_getstring("pwd"));
+        channel_send_fmt(output, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" }", config_getstring("pwd"));
 
 }
 

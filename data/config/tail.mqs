@@ -1,5 +1,5 @@
 {
-  defaults: {
-    n: "10"
+  defaults {
+    n "10"
   }
 }

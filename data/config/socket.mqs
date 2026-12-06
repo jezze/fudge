@@ -1,15 +1,15 @@
 {
-  defaults: {
-    clock-service: "clock/0"
-    ethernet-service: "ethernet/0"
-    local-address: ""
-    remote-address: ""
-    remote-port: "80"
-    gateway-address: ""
-    mode: ""
-    server-name: ""
-    certificates: "initrd:data/ssl/certs.pem"
-    timer-service: "timer/0"
-    timeout: "10000"
+  defaults {
+    clock-service "clock/0"
+    ethernet-service "ethernet/0"
+    local-address ""
+    remote-address ""
+    remote-port "80"
+    gateway-address ""
+    mode ""
+    server-name ""
+    certificates "initrd:data/ssl/certs.pem"
+    timer-service "timer/0"
+    timeout "10000"
   }
 }

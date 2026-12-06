@@ -1,8 +1,8 @@
 {
-  defaults: {
-    block-service: "block"
-    clock-service: "clock/0"
-    timer-service: "timer/0"
-    wm-service: "wm"
+  defaults {
+    block-service "block"
+    clock-service "clock/0"
+    timer-service "timer/0"
+    wm-service "wm"
   }
 }

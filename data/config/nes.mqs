@@ -1,12 +1,12 @@
 {
-  defaults: {
-    width: "1024"
-    height: "768"
-    bpp: "4"
-    audio-service: "mixer"
-    keyboard-service: "keyboard/0"
-    timer-service: "timer/0"
-    video-service: "video/0"
-    wm-service: "wm"
+  defaults {
+    width "1024"
+    height "768"
+    bpp "4"
+    audio-service "mixer"
+    keyboard-service "keyboard/0"
+    timer-service "timer/0"
+    video-service "video/0"
+    wm-service "wm"
   }
 }

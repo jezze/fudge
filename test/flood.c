@@ -7,7 +7,7 @@
 static void setoption(unsigned int target, char *key, unsigned int value)
 {
 
-    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s: \"%u\" }", key, &value);
+    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s \"%u\" }", key, &value);
 
 }
 

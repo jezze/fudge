@@ -1,52 +1,52 @@
 {
-  defaults: {
-    wm-service: "wm"
-    url: ""
-    config-service: "config"
+  defaults {
+    wm-service "wm"
+    url ""
+    config-service "config"
   }
-  sections: [
+  sections [
     {
-      label: "Browser"
-      fields: [
+      label "Browser"
+      fields [
         {
-          path: "javascript"
-          label: "JavaScript"
-          type: "choice"
-          default: "on"
-          options: [
-            { value: "on" label: "On" }
-            { value: "off" label: "Off" }
+          path "javascript"
+          label "JavaScript"
+          type "choice"
+          default "on"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
           ]
         }
         {
-          path: "cookies"
-          label: "Cookies"
-          type: "choice"
-          default: "on"
-          options: [
-            { value: "on" label: "On" }
-            { value: "off" label: "Off" }
+          path "cookies"
+          label "Cookies"
+          type "choice"
+          default "on"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
           ]
         }
         {
-          path: "scheme"
-          label: "Color scheme"
-          type: "choice"
-          default: "light"
-          options: [
-            { value: "light" label: "Light" }
-            { value: "dark" label: "Dark" }
+          path "scheme"
+          label "Color scheme"
+          type "choice"
+          default "light"
+          options [
+            { value "light" label "Light" }
+            { value "dark" label "Dark" }
           ]
         }
         {
-          path: "useragent"
-          label: "User agent"
-          default: "Mozilla/5.0 (fudge)"
+          path "useragent"
+          label "User agent"
+          default "Mozilla/5.0 (fudge)"
         }
       ]
     }
   ]
-  apply: [
-    { kind: "browser" }
+  apply [
+    { kind "browser" }
   ]
 }

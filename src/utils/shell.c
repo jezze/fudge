@@ -284,7 +284,7 @@ static void run(void)
 
     }
 
-    channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd: \"%s\" export: \"1\" }", config_getstring("pwd"));
+    channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" export \"1\" }", config_getstring("pwd"));
     channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
     channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
     channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);

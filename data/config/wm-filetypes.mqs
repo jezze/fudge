@@ -1,23 +1,23 @@
 {
-  sections: [
+  sections [
     {
-      label: "File types"
-      fields: [
+      label "File types"
+      fields [
         {
-          path: "filetypes"
-          type: "table"
-          columns: [
+          path "filetypes"
+          type "table"
+          columns [
             {
-              path: "suffix"
-              label: "Suffix"
+              path "suffix"
+              label "Suffix"
             }
             {
-              path: "label"
-              label: "Action"
+              path "label"
+              label "Action"
             }
             {
-              path: "command"
-              label: "Command"
+              path "command"
+              label "Command"
             }
           ]
         }

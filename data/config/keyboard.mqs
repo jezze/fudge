@@ -1,51 +1,51 @@
 {
-  sections: [
+  sections [
     {
-      label: "Keyboard"
-      fields: [
+      label "Keyboard"
+      fields [
         {
-          path: "devices"
-          type: "records"
-          key: "device"
-          discover: "keyboard"
-          fields: [
+          path "devices"
+          type "records"
+          key "device"
+          discover "keyboard"
+          fields [
             {
-              path: "enabled"
-              label: "Enabled"
-              type: "choice"
-              default: "on"
-              options: [
-                { value: "on" label: "On" }
-                { value: "off" label: "Off" }
+              path "enabled"
+              label "Enabled"
+              type "choice"
+              default "on"
+              options [
+                { value "on" label "On" }
+                { value "off" label "Off" }
               ]
             }
             {
-              path: "map"
-              label: "Keyboard layout"
-              type: "choice"
-              default: "initrd:data/keys/en_US.mq"
-              options: [
-                { value: "initrd:data/keys/en_US.mq" label: "English (US)" }
-                { value: "initrd:data/keys/cs_CZ.mq" label: "Czech" }
-                { value: "initrd:data/keys/da_DK.mq" label: "Danish" }
-                { value: "initrd:data/keys/en_GB.mq" label: "English (UK)" }
-                { value: "initrd:data/keys/fi_FI.mq" label: "Finnish" }
-                { value: "initrd:data/keys/fr_FR.mq" label: "French" }
-                { value: "initrd:data/keys/fr_BE.mq" label: "French (Belgium)" }
-                { value: "initrd:data/keys/fr_CA.mq" label: "French (Canada)" }
-                { value: "initrd:data/keys/fr_CH.mq" label: "French (Switzerland)" }
-                { value: "initrd:data/keys/de_DE.mq" label: "German" }
-                { value: "initrd:data/keys/de_CH.mq" label: "German (Switzerland)" }
-                { value: "initrd:data/keys/hu_HU.mq" label: "Hungarian" }
-                { value: "initrd:data/keys/it_IT.mq" label: "Italian" }
-                { value: "initrd:data/keys/nb_NO.mq" label: "Norwegian" }
-                { value: "initrd:data/keys/pl_PL.mq" label: "Polish" }
-                { value: "initrd:data/keys/pt_PT.mq" label: "Portuguese" }
-                { value: "initrd:data/keys/pt_BR.mq" label: "Portuguese (Brazil)" }
-                { value: "initrd:data/keys/es_ES.mq" label: "Spanish" }
-                { value: "initrd:data/keys/es_419.mq" label: "Spanish (Latin America)" }
-                { value: "initrd:data/keys/sv_SE.mq" label: "Swedish" }
-                { value: "initrd:data/keys/tr_TR.mq" label: "Turkish" }
+              path "map"
+              label "Keyboard layout"
+              type "choice"
+              default "initrd:data/keys/en_US.mq"
+              options [
+                { value "initrd:data/keys/en_US.mq" label "English (US)" }
+                { value "initrd:data/keys/cs_CZ.mq" label "Czech" }
+                { value "initrd:data/keys/da_DK.mq" label "Danish" }
+                { value "initrd:data/keys/en_GB.mq" label "English (UK)" }
+                { value "initrd:data/keys/fi_FI.mq" label "Finnish" }
+                { value "initrd:data/keys/fr_FR.mq" label "French" }
+                { value "initrd:data/keys/fr_BE.mq" label "French (Belgium)" }
+                { value "initrd:data/keys/fr_CA.mq" label "French (Canada)" }
+                { value "initrd:data/keys/fr_CH.mq" label "French (Switzerland)" }
+                { value "initrd:data/keys/de_DE.mq" label "German" }
+                { value "initrd:data/keys/de_CH.mq" label "German (Switzerland)" }
+                { value "initrd:data/keys/hu_HU.mq" label "Hungarian" }
+                { value "initrd:data/keys/it_IT.mq" label "Italian" }
+                { value "initrd:data/keys/nb_NO.mq" label "Norwegian" }
+                { value "initrd:data/keys/pl_PL.mq" label "Polish" }
+                { value "initrd:data/keys/pt_PT.mq" label "Portuguese" }
+                { value "initrd:data/keys/pt_BR.mq" label "Portuguese (Brazil)" }
+                { value "initrd:data/keys/es_ES.mq" label "Spanish" }
+                { value "initrd:data/keys/es_419.mq" label "Spanish (Latin America)" }
+                { value "initrd:data/keys/sv_SE.mq" label "Swedish" }
+                { value "initrd:data/keys/tr_TR.mq" label "Turkish" }
               ]
             }
           ]
@@ -53,8 +53,8 @@
       ]
     }
   ]
-  apply: [
-    { line: "keyboards" }
-    { query: "devices" kind: "keyboard" }
+  apply [
+    { line "keyboards" }
+    { query "devices" kind "keyboard" }
   ]
 }

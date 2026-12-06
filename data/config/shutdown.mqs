@@ -1,5 +1,5 @@
 {
-  defaults: {
-    power-service: "power/0"
+  defaults {
+    power-service "power/0"
   }
 }

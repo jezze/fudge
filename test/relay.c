@@ -15,7 +15,7 @@ struct block
 static void setoption(unsigned int target, char *key, unsigned int value)
 {
 
-    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s: \"%u\" }", key, &value);
+    channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ %s \"%u\" }", key, &value);
 
 }
 
@@ -33,7 +33,7 @@ static void onmain(struct message *message)
 
     unsigned int source = fs_spawn("initrd:test/source");
     unsigned int tr = fs_spawn("initrd:bin/tr");
-    char *trconfig = "{ f: \"a\" t: \"b\" }";
+    char *trconfig = "{ f \"a\" t \"b\" }";
     unsigned int bytes = BYTES;
     unsigned int report = 1;
     unsigned int reported = 0;

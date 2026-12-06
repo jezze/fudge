@@ -1,7 +1,7 @@
 {
-  defaults: {
-    audio-service: "mixer"
-    timer-service: "timer/0"
-    wm-service: "wm"
+  defaults {
+    audio-service "mixer"
+    timer-service "timer/0"
+    wm-service "wm"
   }
 }

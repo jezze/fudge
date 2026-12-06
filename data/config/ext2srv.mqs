@@ -1,7 +1,7 @@
 {
-  defaults: {
-    service: "ext2"
-    block-service: "block/0"
-    partsector: "0"
+  defaults {
+    service "ext2"
+    block-service "block/0"
+    partsector "0"
   }
 }

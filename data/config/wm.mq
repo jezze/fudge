@@ -1,8 +1,8 @@
 {
-  layout: "default"
-  theme: "initrd:data/config/wm-theme-default.mq"
-  background: "initrd:data/wallpaper-small.png"
-  transparency: "on"
-  cursor: "100"
-  binding: "initrd:data/config/wm-bindings.mq"
+  layout "default"
+  theme "initrd:data/config/wm-theme-default.mq"
+  background "initrd:data/wallpaper-small.png"
+  transparency "on"
+  cursor "100"
+  binding "initrd:data/config/wm-bindings.mq"
 }

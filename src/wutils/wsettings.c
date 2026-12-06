@@ -176,10 +176,17 @@ static char peek(struct parser *parser)
 
 }
 
+static unsigned int iswhite(char c)
+{
+
+    return c == ' ' || c == '\t' || c == '\n';
+
+}
+
 static unsigned int isseparator(char c)
 {
 
-    return c == ' ' || c == '\t' || c == '\n' || c == ',';
+    return iswhite(c) || c == ',';
 
 }
 
@@ -225,7 +232,7 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
 
             keylength = parser->pos - key;
 
-            if (peek(parser) != ':' || !keylength)
+            if (!keylength || !iswhite(peek(parser)))
             {
 
                 parser->failed = 1;
@@ -234,9 +241,8 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
 
             }
 
-            parser->pos++;
-
-            skipseparators(parser);
+            while (iswhite(peek(parser)))
+                parser->pos++;
 
         }
 
@@ -784,7 +790,7 @@ static unsigned int insert(unsigned int parent, struct text key, char *value, un
 
     }
 
-    count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w: ", key.start, &key.length);
+    count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w ", key.start, &key.length);
     count += (raw) ? cstring_write_fmt(buffer, INSERT_SIZE, count, "%s", value) : writevalue(buffer, count, value);
 
     if (last == NODE_NONE && !multiline)
@@ -903,7 +909,7 @@ static unsigned int createrecord(struct target target, char *value)
     if (!istyped(file, array.node, NODE_ARRAY))
         return 0;
 
-    count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w: ", key.start, &key.length);
+    count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w ", key.start, &key.length);
     count += writevalue(element, count, target.device);
 
     for (field = fields + 1; fields != NODE_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
@@ -920,7 +926,7 @@ static unsigned int createrecord(struct target target, char *value)
             continue;
 
         cstring_write_fmt(text, VALUE_SIZE + 1, 0, "%w\\0", fallback.start, &fallback.length);
-        count += cstring_write_fmt(element, INSERT_SIZE, count, " %w: ", path.start, &path.length);
+        count += cstring_write_fmt(element, INSERT_SIZE, count, " %w ", path.start, &path.length);
         count += writevalue(element, count, (field == target.field) ? value : text);
 
     }
@@ -2175,7 +2181,7 @@ static unsigned int senddocument(unsigned int target, unsigned int wrap)
         return channel_send(target, MESSAGE_TYPE_CONFIG, file->count, file->data);
 
     /* the config service passes it on to the tasks linked by this name */
-    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w: %w\n}\n", name, &namelength, file->data, &file->count);
+    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name, &namelength, file->data, &file->count);
 
     return count < MESSAGE_SIZE && channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
 
@@ -2242,7 +2248,7 @@ static void spawnselect(void)
     if (target)
     {
 
-        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode: \"select\" wm-service: \"%s\" }", config_getstring("wm-service"));
+        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode \"select\" wm-service \"%s\" }", config_getstring("wm-service"));
         channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
 

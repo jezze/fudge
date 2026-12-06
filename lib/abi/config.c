@@ -54,7 +54,7 @@ static unsigned int writepair(char *out, unsigned int count, struct mq_document 
     struct mq_text key = mq_getkey(document, id);
     struct mq_text value = mq_getraw(document, id);
 
-    return cstring_write_fmt(out, CONFIG_DATASIZE, count, "    %w: %w\n", key.start, &key.length, value.start, &value.length);
+    return cstring_write_fmt(out, CONFIG_DATASIZE, count, "    %w %w\n", key.start, &key.length, value.start, &value.length);
 
 }
 

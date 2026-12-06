@@ -18,10 +18,17 @@ static char peek(struct parser *parser)
 
 }
 
+static unsigned int iswhite(char c)
+{
+
+    return c == ' ' || c == '\t' || c == '\n';
+
+}
+
 static unsigned int isseparator(char c)
 {
 
-    return c == ' ' || c == '\t' || c == '\n' || c == ',';
+    return iswhite(c) || c == ',';
 
 }
 
@@ -67,7 +74,7 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
 
             keylength = parser->pos - key;
 
-            if (peek(parser) != ':' || !keylength)
+            if (!keylength || !iswhite(peek(parser)))
             {
 
                 parser->failed = 1;
@@ -76,9 +83,8 @@ static void parsechildren(struct parser *parser, unsigned int id, unsigned int d
 
             }
 
-            parser->pos++;
-
-            skipseparators(parser);
+            while (iswhite(peek(parser)))
+                parser->pos++;
 
         }
 

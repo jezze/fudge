@@ -1,13 +1,13 @@
 {
-  defaults: {
-    clock-service: "clock/0"
-    ethernet-service: "ethernet/0"
-    local-address: ""
-    remote-address: ""
-    remote-port: "53"
-    gateway-address: ""
-    domain: ""
-    timer-service: "timer/0"
-    timeout: "5000"
+  defaults {
+    clock-service "clock/0"
+    ethernet-service "ethernet/0"
+    local-address ""
+    remote-address ""
+    remote-port "53"
+    gateway-address ""
+    domain ""
+    timer-service "timer/0"
+    timeout "5000"
   }
 }

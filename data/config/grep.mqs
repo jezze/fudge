@@ -1,6 +1,6 @@
 {
-  defaults: {
-    prefix: ""
-    substr: ""
+  defaults {
+    prefix ""
+    substr ""
   }
 }

@@ -1,6 +1,6 @@
 {
-  defaults: {
-    service: "config"
-    path: "initrd:data/config/"
+  defaults {
+    service "config"
+    path "initrd:data/config/"
   }
 }

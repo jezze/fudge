@@ -1,8 +1,8 @@
 {
-  defaults: {
-    service: "fat"
-    block-service: "block/0"
-    clock-service: "clock/0"
-    partsector: "0"
+  defaults {
+    service "fat"
+    block-service "block/0"
+    clock-service "clock/0"
+    partsector "0"
   }
 }

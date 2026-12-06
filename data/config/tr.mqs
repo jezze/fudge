@@ -1,6 +1,6 @@
 {
-  defaults: {
-    f: ""
-    t: ""
+  defaults {
+    f ""
+    t ""
   }
 }

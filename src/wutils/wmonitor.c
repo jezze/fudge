@@ -211,10 +211,10 @@ static struct usage readusage(void)
     char data[DATASIZE];
     struct usage usage;
     unsigned int count = fs_read_path(config_getstring("memory"), data, DATASIZE);
-    unsigned int kib = getvalue(data, count, "  pagesize: \"") / 1024;
+    unsigned int kib = getvalue(data, count, "  pagesize \"") / 1024;
 
-    usage.total = getvalue(data, count, "  total: \"") * kib;
-    usage.free = getvalue(data, count, "  free: \"") * kib;
+    usage.total = getvalue(data, count, "  total \"") * kib;
+    usage.free = getvalue(data, count, "  free \"") * kib;
     usage.used = (usage.total > usage.free) ? usage.total - usage.free : 0;
 
     return usage;
@@ -477,7 +477,7 @@ static unsigned int countactive(unsigned int count)
         char *line = cores + offset;
         unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
 
-        if (isline(line, linelength, "      state: \"ACTIVE\""))
+        if (isline(line, linelength, "      state \"ACTIVE\""))
             nactive++;
 
         offset += linelength + 1;
@@ -513,22 +513,22 @@ static void refreshcpu(void)
         char *line = cores + offset;
         unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
 
-        if (iskey(line, linelength, "      id: \""))
-            core = readkey(line, linelength, "      id: \"");
+        if (iskey(line, linelength, "      id \""))
+            core = readkey(line, linelength, "      id \"");
 
-        if (iskey(line, linelength, "      state: \""))
-            isolated = isline(line, linelength, "      state: \"ISOLATED\"");
+        if (iskey(line, linelength, "      state \""))
+            isolated = isline(line, linelength, "      state \"ISOLATED\"");
 
-        if (iskey(line, linelength, "      busy: \""))
-            busy = readkey(line, linelength, "      busy: \"");
+        if (iskey(line, linelength, "      busy \""))
+            busy = readkey(line, linelength, "      busy \"");
 
         /* idle is the last value of a core */
-        if (iskey(line, linelength, "      idle: \"") && core < CPUS)
+        if (iskey(line, linelength, "      idle \"") && core < CPUS)
         {
 
             struct graph *graph = &cpugraphs[core];
             struct cpurow *row = &cpurows[ncpus];
-            unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle: \""));
+            unsigned int usage = measure(&cpusamples[core], busy, readkey(line, linelength, "      idle \""));
 
             row->core = core;
             row->isolated = isolated;
@@ -731,23 +731,23 @@ static void refreshtasks(void)
         char *line = tasks + offset;
         unsigned int linelength = buffer_findbyte(line, count - offset, '\n');
 
-        if (iskey(line, linelength, "  counter: \""))
-            counter = readkey(line, linelength, "  counter: \"");
+        if (iskey(line, linelength, "  counter \""))
+            counter = readkey(line, linelength, "  counter \"");
 
-        if (iskey(line, linelength, "      id: \""))
-            id = readkey(line, linelength, "      id: \"");
+        if (iskey(line, linelength, "      id \""))
+            id = readkey(line, linelength, "      id \"");
 
-        if (iskey(line, linelength, "      busy: \""))
-            busy = readkey(line, linelength, "      busy: \"");
+        if (iskey(line, linelength, "      busy \""))
+            busy = readkey(line, linelength, "      busy \"");
 
-        if (iskey(line, linelength, "      memory: \""))
-            memory = readkey(line, linelength, "      memory: \"");
+        if (iskey(line, linelength, "      memory \""))
+            memory = readkey(line, linelength, "      memory \"");
 
         /* mapped is the last value of a task */
-        if (iskey(line, linelength, "      mapped: \"") && id < TASKS)
+        if (iskey(line, linelength, "      mapped \"") && id < TASKS)
         {
 
-            refreshtask(ntasks, id, busy, counter, memory, readkey(line, linelength, "      mapped: \""));
+            refreshtask(ntasks, id, busy, counter, memory, readkey(line, linelength, "      mapped \""));
 
             ntasks++;
 

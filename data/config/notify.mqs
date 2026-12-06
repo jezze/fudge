@@ -1,6 +1,6 @@
 {
-  defaults: {
-    config-service: "config"
-    output-service: ""
+  defaults {
+    config-service "config"
+    output-service ""
   }
 }
