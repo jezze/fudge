@@ -25,7 +25,7 @@
 #define JS_SCRIPTS                      256
 #define JS_SCRATCH                      8192
 #define JS_TEXTSIZE                     4096
-#define JS_REGEXNODES                   128
+#define JS_REGEXNODES                   1024
 #define JS_CAPTURES                     10
 #define JS_REGEXNEST                    4
 #define JS_CLONES                       4096
