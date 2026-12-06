@@ -6,7 +6,6 @@
 #define LOOKUPTRIES                     100
 
 static unsigned int timer;
-static unsigned int shown;
 
 static unsigned int findwm(void)
 {
@@ -37,40 +36,25 @@ static unsigned int findwm(void)
 
 }
 
-static void openwindow(unsigned int wm)
+static unsigned int isquotable(char *value)
 {
 
-    if (!shown)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ window id \"window\" label \"Quit\" flow \"vertical-stretch\" onclose \"close\"\n+ panel id \"base\" in \"window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n+ layout id \"buttons\" in \"base\" flow \"horizontal-stretch\" spacing \"2\"\n+ button in \"buttons\" label \"Reboot\" span \"1\" onclick \"reboot\"\n+ button in \"buttons\" label \"Shutdown\" span \"1\" onclick \"shutdown\"\n");
+    unsigned int length = cstring_length(value);
 
-    shown = 1;
-
-}
-
-static void closewindow(unsigned int wm)
-{
-
-    if (shown)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- window\n");
-
-    shown = 0;
-
-}
-
-static void power(unsigned int event)
-{
-
-    unsigned int target = channel_lookup(config_getstring("power-service"));
-
-    if (target)
-        channel_send(target, event, 0, 0);
+    return buffer_findbyte(value, length, '"') == length;
 
 }
 
 static void onmain(struct message *message)
 {
 
+    char *in = config_getstring("in");
+    char *label = config_getstring("label");
+    char *icon = config_getstring("icon");
     unsigned int wm;
+
+    if (!cstring_length(in) || !isquotable(in) || !isquotable(label) || !isquotable(icon))
+        return;
 
     timer = channel_lookup(config_getstring("timer-service"));
     wm = (timer) ? findwm() : 0;
@@ -78,7 +62,11 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ button in \"panel-quit\" source \"power\" onclick \"open\"\n");
+        if (cstring_length(icon))
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ button in \"%s\" label \"%s\" source \"%s\" onclick \"run\"\n", in, label, icon);
+        else
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ button in \"%s\" label \"%s\" onclick \"run\"\n", in, label);
+
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
@@ -96,15 +84,10 @@ static void onwmevent(struct message *message)
 
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
+        char *command = config_getstring("command");
 
-        if (line_iskind(data, length, "open"))
-            openwindow(message->source);
-        else if (line_iskind(data, length, "close"))
-            closewindow(message->source);
-        else if (line_iskind(data, length, "reboot"))
-            power(MESSAGE_TYPE_REBOOT);
-        else if (line_iskind(data, length, "shutdown"))
-            power(MESSAGE_TYPE_POWEROFF);
+        if (line_iskind(data, length, "run") && cstring_length(command))
+            system_run(0, "%s &", command);
 
     }
 

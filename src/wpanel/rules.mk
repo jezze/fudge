@@ -1,8 +1,8 @@
 B:=\
-    $(DIR_SRC)/wpanel/wclock \
+    $(DIR_SRC)/wpanel/wbutton \
 
 O:=\
-    $(DIR_SRC)/wpanel/wclock.o \
+    $(DIR_SRC)/wpanel/wbutton.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
@@ -12,10 +12,10 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
-    $(DIR_SRC)/wpanel/wquit \
+    $(DIR_SRC)/wpanel/wclock \
 
 O:=\
-    $(DIR_SRC)/wpanel/wquit.o \
+    $(DIR_SRC)/wpanel/wclock.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

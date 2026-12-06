@@ -991,6 +991,8 @@ static void blitsourceicon(struct blit_display *display, char *source, struct ut
         blit_iconfile(display, region, line, x0, x2, color);
     else if (cstring_match(source, "power"))
         blit_iconpower(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "settings"))
+        blit_iconsettings(display, region, line, x0, x2, color);
 
 }
 

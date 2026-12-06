@@ -1,7 +1,6 @@
 {
   defaults {
     wm-service "wm"
-    timer-service "timer/0"
     power-service "power/0"
   }
 }

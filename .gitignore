@@ -93,8 +93,8 @@ src/utils/webc
 src/utils/webs
 src/utils/write
 src/wm/wm
+src/wpanel/wbutton
 src/wpanel/wclock
-src/wpanel/wquit
 src/wutils/wabout
 src/wutils/wcalc
 src/wutils/wdisk
@@ -106,6 +106,7 @@ src/wutils/wconnect
 src/wutils/wsettings
 src/wutils/wshell
 src/wutils/wimage
+src/wutils/wquit
 /mk/config.mk
 test/abort
 test/audio

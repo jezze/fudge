@@ -6,4 +6,5 @@ mq -query .mounts -format "automount -service {service} -index {index} -partitio
 audiosrv &
 wm &
 wclock &
-wquit &
+wbutton -in panel-settings -icon settings -label Settings -command "initrd:bin/wsettings initrd:data/config/wm.mqs initrd:data/config/localization.mqs initrd:data/config/video.mqs initrd:data/config/audio.mqs initrd:data/config/keyboard.mqs initrd:data/config/mouse.mqs initrd:data/config/touch.mqs initrd:data/config/network.mqs initrd:data/config/wm-bindings.mqs" &
+wbutton -in panel-quit -icon power -label Quit -command initrd:bin/wquit &

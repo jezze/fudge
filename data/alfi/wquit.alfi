@@ -1,0 +1,5 @@
++ window id "window" label "Quit" flow "vertical-stretch"
++ panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
++ layout id "buttons" in "base" flow "horizontal-stretch" spacing "2"
++ button in "buttons" label "Reboot" span "1" onclick "reboot"
++ button in "buttons" label "Shutdown" span "1" onclick "shutdown"

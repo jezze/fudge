@@ -1,0 +1,10 @@
+{
+  defaults {
+    wm-service "wm"
+    timer-service "timer/0"
+    in ""
+    label ""
+    icon ""
+    command ""
+  }
+}

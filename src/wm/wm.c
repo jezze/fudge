@@ -533,6 +533,7 @@ static void loadicons(void)
     loadicon(BLIT_ICON_HAMBURGER, "hamburger");
     loadicon(BLIT_ICON_MINIMIZE, "minimize");
     loadicon(BLIT_ICON_POWER, "power");
+    loadicon(BLIT_ICON_SETTINGS, "settings");
     loadicon(BLIT_ICON_X, "x");
 
 }
