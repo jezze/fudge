@@ -256,6 +256,19 @@ static void advance(struct widget *widget, struct widget *child, unsigned int di
 
 }
 
+static struct flow initflow(void)
+{
+
+    struct flow flow;
+
+    flow.offset = zeroposition;
+    flow.rowstart = zeroposition;
+    flow.pending = 0;
+
+    return flow;
+
+}
+
 static void startchild(struct widget *child, struct flow *flow)
 {
 
@@ -275,13 +288,9 @@ static struct util_size childrengetsize(struct widget *widget, struct util_size 
     unsigned int direction = render_getdirection(widget->attributes.flow);
     unsigned int padding = render_unit(widget->attributes.padding);
     struct util_size inner = util_size_sub(limit, padding * 2, padding * 2);
-    struct flow flow;
+    struct flow flow = initflow();
     struct util_size total = zerosize;
     struct list_item *current = 0;
-
-    flow.offset = zeroposition;
-    flow.rowstart = zeroposition;
-    flow.pending = 0;
 
     while ((current = pool_nextin(current, widget)))
     {
@@ -430,7 +439,7 @@ static struct placeinfo placechildren(struct widget *widget, struct util_size *s
 {
 
     unsigned int direction = render_getdirection(widget->attributes.flow);
-    struct flow flow;
+    struct flow flow = initflow();
     struct list_item *current = 0;
     struct placeinfo info;
 
@@ -439,9 +448,6 @@ static struct placeinfo placechildren(struct widget *widget, struct util_size *s
     info.total = zerosize;
     info.freesize = zerosize;
     info.span = zerosize;
-    flow.offset = zeroposition;
-    flow.rowstart = zeroposition;
-    flow.pending = 0;
 
     if (widget->type == WIDGET_TYPE_EACH && direction == RENDER_DIRECTION_HORIZONTAL)
         flow.offset.x = widget->rowfirst * widget->rowstride;
@@ -763,7 +769,7 @@ static struct util_size getsizebutton(struct widget *widget, struct util_size *l
 {
 
     unsigned int side = pool_getfont(widget->attributes.weight)->lineheight;
-    struct util_size padding = util_size((CONFIG_FRAME_WIDTH + render_unit(5)) * 2, (CONFIG_FRAME_HEIGHT + render_unit(3)) * 2);
+    struct util_size padding = util_size(CONFIG_BUTTON_PADDING_WIDTH * 2, CONFIG_BUTTON_PADDING_HEIGHT * 2);
     struct util_size label = (widget->attributes.source) ? util_size(side, side) : textsize(widget, limit, rowstart);
 
     return util_size_union(&label, &padding);
@@ -823,12 +829,19 @@ static struct util_size getsizeicon(struct widget *widget, struct util_size *lim
 
 }
 
+static unsigned int getlinesize(struct widget *widget)
+{
+
+    return pool_getfont(widget->attributes.weight)->lineheight + render_unit(widget->attributes.padding) * 2;
+
+}
+
 static struct util_size getsizebox(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
     struct util_size border = util_size(CONFIG_FRAME_WIDTH * 2, CONFIG_FRAME_HEIGHT * 2);
     struct util_size inner = util_size_sub(limit, border.w, border.h);
-    unsigned int line = pool_getfont(widget->attributes.weight)->lineheight + render_unit(widget->attributes.padding) * 2;
+    unsigned int line = getlinesize(widget);
     unsigned int clipped = measureclipped;
     struct util_size csize;
 
@@ -854,7 +867,7 @@ static struct util_size getsizepanel(struct widget *widget, struct util_size *li
     struct util_size csize = childrengetsize(widget, &inner);
 
     if (measureminimum && widget_isscrollable(widget))
-        csize.h = util_min(csize.h, pool_getfont(widget->attributes.weight)->lineheight + render_unit(widget->attributes.padding) * 2);
+        csize.h = util_min(csize.h, getlinesize(widget));
 
     return util_size_union(&csize, &border);
 
@@ -863,7 +876,7 @@ static struct util_size getsizepanel(struct widget *widget, struct util_size *li
 static struct util_size getsizecycle(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
-    struct util_size padding = util_size((CONFIG_FRAME_WIDTH + render_unit(5)) * 4 + CONFIG_SELECT_ARROW_WIDTH * 2, (CONFIG_FRAME_HEIGHT + render_unit(3)) * 2);
+    struct util_size padding = util_size(CONFIG_BUTTON_PADDING_WIDTH * 4 + CONFIG_SELECT_ARROW_WIDTH * 2, CONFIG_BUTTON_PADDING_HEIGHT * 2);
     struct util_size label = textsize(widget, limit, rowstart);
 
     return util_size_union(&label, &padding);
@@ -873,7 +886,7 @@ static struct util_size getsizecycle(struct widget *widget, struct util_size *li
 static struct util_size getsizeselect(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
 {
 
-    struct util_size padding = util_size((CONFIG_FRAME_WIDTH + render_unit(5)) * 3 + CONFIG_SELECT_ARROW_WIDTH, (CONFIG_FRAME_HEIGHT + render_unit(3)) * 2);
+    struct util_size padding = util_size(CONFIG_BUTTON_PADDING_WIDTH * 3 + CONFIG_SELECT_ARROW_WIDTH, CONFIG_BUTTON_PADDING_HEIGHT * 2);
     struct util_size label = textsize(widget, limit, rowstart);
 
     return util_size_union(&label, &padding);
@@ -987,7 +1000,7 @@ static void blitsourceicon(struct blit_display *display, char *source, struct ut
 static void renderbutton(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    struct util_size padding = util_size(CONFIG_FRAME_WIDTH + render_unit(5), CONFIG_FRAME_HEIGHT + render_unit(3));
+    struct util_size padding = util_size(CONFIG_BUTTON_PADDING_WIDTH, CONFIG_BUTTON_PADDING_HEIGHT);
     unsigned int shade = getshade(widget);
     unsigned int color = (shade == SHADE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : cmap_get(CMAP_TEXTSELECTED);
 
@@ -1059,7 +1072,7 @@ static void renderpanel(struct blit_display *display, struct widget *widget, int
 struct util_region render_getcyclearrow(struct widget *widget, unsigned int forward)
 {
 
-    int width = (CONFIG_FRAME_WIDTH + render_unit(5)) * 2 + CONFIG_SELECT_ARROW_WIDTH;
+    int width = CONFIG_BUTTON_PADDING_WIDTH * 2 + CONFIG_SELECT_ARROW_WIDTH;
     int x = (forward) ? widget->placement.position.x + (int)widget->placement.size.w - width : widget->placement.position.x;
 
     return util_region(x, widget->placement.position.y, width, widget->placement.size.h);
@@ -1071,7 +1084,7 @@ static void rendercycle(struct blit_display *display, struct widget *widget, int
 
     struct util_region rprev = render_getcyclearrow(widget, 0);
     struct util_region rnext = render_getcyclearrow(widget, 1);
-    struct util_size padding = util_size(rprev.size.w, CONFIG_FRAME_HEIGHT + render_unit(3));
+    struct util_size padding = util_size(rprev.size.w, CONFIG_BUTTON_PADDING_HEIGHT);
     unsigned int shade = getshade(widget);
     unsigned int text = gettextcolor(shade);
     int textx0 = util_max(x0, rprev.position.x + (int)rprev.size.w);
@@ -1089,7 +1102,7 @@ static void rendercycle(struct blit_display *display, struct widget *widget, int
 static void renderselect(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    struct util_size padding = util_size(CONFIG_FRAME_WIDTH + render_unit(5), CONFIG_FRAME_HEIGHT + render_unit(3));
+    struct util_size padding = util_size(CONFIG_BUTTON_PADDING_WIDTH, CONFIG_BUTTON_PADDING_HEIGHT);
     int right = widget->placement.position.x + (int)widget->placement.size.w - (int)padding.w;
     struct util_region rarrow = util_region(right - CONFIG_SELECT_ARROW_WIDTH, widget->placement.position.y, CONFIG_SELECT_ARROW_WIDTH, widget->placement.size.h);
     unsigned int shade = getshade(widget);
@@ -1216,16 +1229,17 @@ static void renderwindow(struct blit_display *display, struct widget *widget, in
     unsigned int onminimize = util_region_intersects(&rminimize, mouse.x, mouse.y);
     unsigned int onclose = util_region_intersects(&rclose, mouse.x, mouse.y);
     unsigned int frame = cmap_get(CMAP_TEXTLINK);
+    unsigned int inset = cmap_get(CMAP_INSET);
     unsigned int body = cmap_get(CMAP_BACKGROUNDACCENT);
     unsigned int normal = cmap_get(CMAP_TEXTNORMAL);
     unsigned int hover = cmap_get(CMAP_TEXTSELECTED);
     int tx0 = util_max(x0, rtitle.position.x);
     int tx2 = util_min(x2, rtitle.position.x + (int)rtitle.size.w);
 
-    blit_frame(display, &rhamburger, line, x0, x2, frame, cmap_get(CMAP_INSET), body);
-    blit_frame(display, &rminimize, line, x0, x2, frame, cmap_get(CMAP_INSET), body);
-    blit_frame(display, &rtitle, line, x0, x2, frame, cmap_get(CMAP_INSET), body);
-    blit_frame(display, &rclose, line, x0, x2, frame, cmap_get(CMAP_INSET), body);
+    blit_frame(display, &rhamburger, line, x0, x2, frame, inset, body);
+    blit_frame(display, &rminimize, line, x0, x2, frame, inset, body);
+    blit_frame(display, &rtitle, line, x0, x2, frame, inset, body);
+    blit_frame(display, &rclose, line, x0, x2, frame, inset, body);
 
     if (tx0 < tx2)
         textrender(display, widget, &rtitle, hover, tx0, tx2, 0, &zerosize, 0, line);

@@ -241,7 +241,7 @@ struct state
 
 };
 
-static void onvideoinfo(struct message *message);
+static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo);
 static void reconfigure(void);
 
 static struct state state;
@@ -331,22 +331,30 @@ static void selectvideos(void)
 
 }
 
+static unsigned int findvideo(unsigned int channel)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < VIDEOS; i++)
+    {
+
+        if (state.video[i].channel == channel)
+            return i;
+
+    }
+
+    return VIDEOS;
+
+}
+
 static void requestvideoinfo(unsigned int channel)
 {
 
     struct message_videoinfo videoinfo;
-    struct message message;
 
     if (channel_request(channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
-    {
-
-        message_init(&message, MESSAGE_TYPE_VIDEOINFO, channel, sizeof (struct message_videoinfo), &videoinfo);
-
-        message.page = 0;
-
-        onvideoinfo(&message);
-
-    }
+        applyvideoinfo(findvideo(channel), &videoinfo);
 
 }
 
@@ -1360,7 +1368,7 @@ static unsigned int findvideoat(int x, int y)
 
         struct util_region *region = &state.video[i].blit.region;
 
-        if (state.video[i].blit.framebuffer && x >= region->position.x && x < region->position.x + (int)region->size.w && y >= region->position.y && y < region->position.y + (int)region->size.h)
+        if (state.video[i].blit.framebuffer && util_region_intersects(region, x, y))
             return i;
 
     }
@@ -1421,23 +1429,29 @@ static void update(void)
 
 }
 
+static void damagescreen(void)
+{
+
+    struct util_region area = getarea();
+
+    render_damage(0, 0, area.size.w, area.size.h);
+
+}
+
+static void damageclamped(struct util_region *area, struct util_position *position, struct util_size *size)
+{
+
+    render_damage(util_clamp(position->x, 0, area->size.w), util_clamp(position->y, 0, area->size.h), util_clamp(position->x + size->w, 0, area->size.w), util_clamp(position->y + size->h, 0, area->size.h));
+
+}
+
 static void damage(struct widget *widget)
 {
 
     struct util_region area = getarea();
-    int x0 = util_clamp(widget->position.x, 0, area.size.w);
-    int y0 = util_clamp(widget->position.y, 0, area.size.h);
-    int x2 = util_clamp(widget->position.x + widget->size.w, 0, area.size.w);
-    int y2 = util_clamp(widget->position.y + widget->size.h, 0, area.size.h);
 
-    render_damage(x0, y0, x2, y2);
-
-    x0 = util_clamp(widget->placement.position.x, 0, area.size.w);
-    y0 = util_clamp(widget->placement.position.y, 0, area.size.h);
-    x2 = util_clamp(widget->placement.position.x + widget->placement.size.w, 0, area.size.w);
-    y2 = util_clamp(widget->placement.position.y + widget->placement.size.h, 0, area.size.h);
-
-    render_damage(x0, y0, x2, y2);
+    damageclamped(&area, &widget->position, &widget->size);
+    damageclamped(&area, &widget->placement.position, &widget->placement.size);
 
 }
 
@@ -1831,13 +1845,16 @@ static void setanchor(struct widget *item)
 {
 
     struct widget *parent = getparent(item);
+    struct widget *each = getlist(item);
     struct list_item *current = 0;
 
-    if (getlist(item))
+    if (each)
     {
 
-        if (getrecord(item))
-            anchorrecord(getlist(item), getrecord(item));
+        struct dataentry *record = getrecord(item);
+
+        if (record)
+            anchorrecord(each, record);
 
         return;
 
@@ -1856,21 +1873,27 @@ static void setanchor(struct widget *item)
 
 }
 
+static unsigned int selectinlist(struct widget *item, unsigned int range, unsigned int toggle)
+{
+
+    if (!getlist(item))
+        return 0;
+
+    selectrecords(item, range, toggle);
+    notifyselection(getparent(item));
+
+    return 1;
+
+}
+
 static void selectitem(struct widget *item)
 {
 
     struct widget *parent = getparent(item);
     struct list_item *current = 0;
 
-    if (getlist(item))
-    {
-
-        selectrecords(item, 0, 0);
-        notifyselection(parent);
-
+    if (selectinlist(item, 0, 0))
         return;
-
-    }
 
     while (parent && (current = pool_nextin(current, parent)))
     {
@@ -1890,15 +1913,8 @@ static void selectitem(struct widget *item)
 static void toggleitem(struct widget *item)
 {
 
-    if (getlist(item))
-    {
-
-        selectrecords(item, 0, 1);
-        notifyselection(getparent(item));
-
+    if (selectinlist(item, 0, 1))
         return;
-
-    }
 
     setselected(item, !item->selected);
     setanchor(item);
@@ -1913,15 +1929,8 @@ static void selectrange(struct widget *item)
     struct list_item *current = 0;
     unsigned int inside = 0;
 
-    if (getlist(item))
-    {
-
-        selectrecords(item, 1, 0);
-        notifyselection(parent);
-
+    if (selectinlist(item, 1, 0))
         return;
-
-    }
 
     while (parent && (current = pool_nextin(current, parent)))
     {
@@ -2204,11 +2213,7 @@ static void setfocus(struct widget *widget)
         damageall(state.focusedwidget);
 
         if (state.focusedwidget->type == WIDGET_TYPE_SELECT)
-        {
-
             bumpchildren(state.focusedwidget);
-
-        }
 
     }
 
@@ -2762,18 +2767,9 @@ static void edittextbox(struct widget *widget, unsigned int id)
     }
 
     if (moved && (state.keys.mod & KEYS_MOD_SHIFT))
-    {
-
         setmark(widget, (hasmarked(widget)) ? widget->markstart : previous, cursor);
-
-    }
-
     else if (moved || changed)
-    {
-
         setmark(widget, 0, 0);
-
-    }
 
     widget->cursor = cursor;
     widget->followcursor = 1;
@@ -2794,9 +2790,7 @@ static unsigned int createclipboard(unsigned int target, char *path)
     if (parent)
     {
 
-        unsigned int id;
-
-        id = fs_walk(target, 0, path);
+        unsigned int id = fs_walk(target, 0, path);
 
         if (id && !fs_remove(target, parent, id))
             return 0;
@@ -3483,11 +3477,12 @@ static unsigned int isfocusable(struct widget *widget)
 {
 
     struct widget *parent = getparent(widget);
+    struct widget *select = getselect(widget);
 
     if (widget->attributes.mode == ATTR_MODE_DISABLED)
         return 0;
 
-    if (getselect(widget) && getselect(widget) != widget)
+    if (select && select != widget)
         return 0;
 
     if (parent && parent->type == WIDGET_TYPE_ITEM)
@@ -3513,6 +3508,16 @@ static unsigned int isfocusable(struct widget *widget)
     }
 
     return 0;
+
+}
+
+static unsigned int stepwrap(unsigned int current, unsigned int count, unsigned int forward)
+{
+
+    if (current == count)
+        return (forward) ? 0 : count - 1;
+
+    return (current + ((forward) ? 1 : count - 1)) % count;
 
 }
 
@@ -3565,10 +3570,7 @@ static unsigned int cyclefocus(unsigned int forward)
 
     }
 
-    if (current == count)
-        i = (forward) ? 0 : count - 1;
-    else
-        i = (current + ((forward) ? 1 : count - 1)) % count;
+    i = stepwrap(current, count, forward);
 
     setfocus(list[i]);
     showwidget(list[i]);
@@ -3662,12 +3664,7 @@ static void stepcycle(struct widget *cycle, unsigned int forward)
     while ((record = record_next(record, cycle->source, set)) && !cstring_match(record_getfield(record, "label", 5), label))
         current++;
 
-    if (current == count)
-        current = (forward) ? 0 : count - 1;
-    else
-        current = (current + ((forward) ? 1 : count - 1)) % count;
-
-    record = record_at(cycle->source, set, current);
+    record = record_at(cycle->source, set, stepwrap(current, count, forward));
 
     if (!record)
         return;
@@ -3702,9 +3699,7 @@ static unsigned int markall(struct widget *widget)
     if (widget && widget->type == WIDGET_TYPE_BOX)
     {
 
-        unsigned int total;
-
-        total = pool_gettextlength(widget);
+        unsigned int total = pool_gettextlength(widget);
 
         setmark(widget, 0, total);
 
@@ -3851,6 +3846,28 @@ static struct keys *usekeymap(unsigned int source)
 
 }
 
+static void sendkeypress(unsigned int scancode)
+{
+
+    struct message_wmkeypress wmkeypress;
+
+    if (!state.focusedwindow)
+        return;
+
+    wmkeypress.id = state.keys.id;
+    wmkeypress.scancode = scancode;
+    wmkeypress.unicode = 0;
+    wmkeypress.length = state.keys.code.length;
+
+    buffer_copy(&wmkeypress.unicode, state.keys.code.value, wmkeypress.length);
+    wmkeypress.keymod = state.keys.mod;
+
+    channel_send(state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
+
+    state.pressedsources[scancode & (KEYS_MAPSIZE - 1)] = state.focusedwindow->source;
+
+}
+
 static void onkeypress(struct message *message)
 {
 
@@ -3866,85 +3883,26 @@ static void onkeypress(struct message *message)
         if (id && (!binding || !dobinding(binding)))
         {
 
-            if (state.focusedwidget && state.focusedwidget->type == WIDGET_TYPE_CYCLE && (id == KEYS_KEY_CURSORLEFT || id == KEYS_KEY_CURSORRIGHT))
-            {
+            struct widget *focused = state.focusedwidget;
 
-                stepcycle(state.focusedwidget, id == KEYS_KEY_CURSORRIGHT);
-
-            }
-
-            else if (state.focusedwidget && state.focusedwidget->type == WIDGET_TYPE_SELECT && (id == KEYS_KEY_CURSORUP || id == KEYS_KEY_CURSORDOWN))
-            {
-
-                stepitem(state.focusedwidget, id == KEYS_KEY_CURSORDOWN);
-
-            }
-
-            else if (state.focusedwidget && state.focusedwidget->type == WIDGET_TYPE_SELECT && id == KEYS_KEY_ENTER)
-            {
-
-                chooseitem(state.focusedwidget);
-
-            }
-
+            if (focused && focused->type == WIDGET_TYPE_CYCLE && (id == KEYS_KEY_CURSORLEFT || id == KEYS_KEY_CURSORRIGHT))
+                stepcycle(focused, id == KEYS_KEY_CURSORRIGHT);
+            else if (focused && focused->type == WIDGET_TYPE_SELECT && (id == KEYS_KEY_CURSORUP || id == KEYS_KEY_CURSORDOWN))
+                stepitem(focused, id == KEYS_KEY_CURSORDOWN);
+            else if (focused && focused->type == WIDGET_TYPE_SELECT && id == KEYS_KEY_ENTER)
+                chooseitem(focused);
             else if (selecteditem && id == KEYS_KEY_ENTER && selecteditem->attributes.onenter)
-            {
-
                 sendevent(selecteditem, selecteditem->attributes.onenter, "", "");
-
-            }
-
             else if (selecteditem && id == KEYS_KEY_CURSORUP)
-            {
-
                 moveselection(selecteditem, 0);
-
-            }
-
             else if (selecteditem && id == KEYS_KEY_CURSORDOWN)
-            {
-
                 moveselection(selecteditem, 1);
-
-            }
-
-            else if (state.focusedwidget && widget_iseditable(state.focusedwidget))
-            {
-
-                edittextbox(state.focusedwidget, id);
-
-            }
-
-            else if (state.focusedwidget && state.focusedwidget->type == WIDGET_TYPE_BOX && (state.keys.mod & KEYS_MOD_SHIFT) && ismarkkey(id))
-            {
-
-                extendmark(state.focusedwidget, id);
-
-            }
-
+            else if (focused && widget_iseditable(focused))
+                edittextbox(focused, id);
+            else if (focused && focused->type == WIDGET_TYPE_BOX && (state.keys.mod & KEYS_MOD_SHIFT) && ismarkkey(id))
+                extendmark(focused, id);
             else
-            {
-
-                if (state.focusedwindow)
-                {
-
-                    struct message_wmkeypress wmkeypress;
-
-                    wmkeypress.id = state.keys.id;
-                    wmkeypress.scancode = keypress->scancode;
-                    wmkeypress.unicode = 0;
-                    wmkeypress.length = state.keys.code.length;
-
-                    buffer_copy(&wmkeypress.unicode, state.keys.code.value, wmkeypress.length);
-                    wmkeypress.keymod = state.keys.mod;
-
-                    channel_send(state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
-
-                    state.pressedsources[keypress->scancode & (KEYS_MAPSIZE - 1)] = state.focusedwindow->source;
-
-                }
-
-            }
+                sendkeypress(keypress->scancode);
 
         }
 
@@ -4157,7 +4115,7 @@ static int getquarters(int relx, int rely, unsigned int speed)
     if (speed > MOUSE_NORMAL)
     {
 
-        int size = util_max((relx < 0) ? -relx : relx, (rely < 0) ? -rely : rely);
+        int size = util_max(util_abs(relx), util_abs(rely));
 
         return MOUSE_NORMAL + (int)(speed - MOUSE_NORMAL) * util_min(size - 1, MOUSE_RAMP) / MOUSE_RAMP;
 
@@ -4251,33 +4209,18 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 
         }
 
-        if (!state.draggedthumb && !state.focusedwidget && state.focusedwindow)
-        {
-
-            if (state.layout == LAYOUT_DEFAULT && widget_isdragable(state.focusedwindow))
-                translatewindow(state.focusedwindow, state.mousemovement.x, state.mousemovement.y);
-
-        }
+        if (!state.draggedthumb && !state.focusedwidget && state.focusedwindow && state.layout == LAYOUT_DEFAULT && widget_isdragable(state.focusedwindow))
+            translatewindow(state.focusedwindow, state.mousemovement.x, state.mousemovement.y);
 
     }
 
-    if (state.mousebuttonright)
+    if (state.mousebuttonright && state.focusedwindow && state.layout == LAYOUT_DEFAULT && widget_isresizable(state.focusedwindow))
     {
 
-        if (state.focusedwindow)
-        {
+        struct util_region region = getactiveregion();
+        struct util_size minimum = render_getwindowminsize(state.focusedwindow, &region.size);
 
-            if (state.layout == LAYOUT_DEFAULT && widget_isresizable(state.focusedwindow))
-            {
-
-                struct util_region region = getactiveregion();
-                struct util_size minimum = render_getwindowminsize(state.focusedwindow, &region.size);
-
-                scalewidget(state.focusedwindow, util_max((int)(state.focusedwindow->placement.size.w) + state.mousemovement.x, minimum.w), util_max((int)(state.focusedwindow->placement.size.h) + state.mousemovement.y, minimum.h));
-
-            }
-
-        }
+        scalewidget(state.focusedwindow, util_max((int)(state.focusedwindow->placement.size.w) + state.mousemovement.x, minimum.w), util_max((int)(state.focusedwindow->placement.size.h) + state.mousemovement.y, minimum.h));
 
     }
 
@@ -4296,6 +4239,7 @@ static void moverelative(int relx, int rely, unsigned int buttons, unsigned int 
     struct util_region area = getarea();
     int x = util_clamp(state.mouseposition.x + pixelsx, 0, (int)area.size.w - 1);
     int y = util_clamp(state.mouseposition.y + pixelsy, 0, (int)area.size.h - 1);
+
     state.mouseremainder.x = totalx - pixelsx * MOUSE_NORMAL;
     state.mouseremainder.y = totaly - pixelsy * MOUSE_NORMAL;
 
@@ -4558,7 +4502,7 @@ static unsigned int findcontact(unsigned int id, unsigned int active)
 static unsigned int gettravel(int dx, int dy)
 {
 
-    return ((dx < 0) ? -dx : dx) + ((dy < 0) ? -dy : dy);
+    return util_abs(dx) + util_abs(dy);
 
 }
 
@@ -4850,23 +4794,6 @@ static void ontouchcontact(struct message *message)
 
 }
 
-static unsigned int findvideo(unsigned int channel)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < VIDEOS; i++)
-    {
-
-        if (state.video[i].channel == channel)
-            return i;
-
-    }
-
-    return VIDEOS;
-
-}
-
 static int getorigin(unsigned int index)
 {
 
@@ -4897,7 +4824,7 @@ static void movewindows(struct util_region *from, int x, int y)
         int cx = widget->position.x + (int)widget->size.w / 2;
         int cy = widget->position.y + (int)widget->size.h / 2;
 
-        if (widget->type == WIDGET_TYPE_WINDOW && !widget->destroyed && cx >= from->position.x && cx < from->position.x + (int)from->size.w && cy >= from->position.y && cy < from->position.y + (int)from->size.h)
+        if (widget->type == WIDGET_TYPE_WINDOW && !widget->destroyed && util_region_intersects(from, cx, cy))
             translatewindow(widget, x, y);
 
     }
@@ -5007,9 +4934,7 @@ static void applyconfig(struct message_videoconf *videoconf, unsigned int channe
     else
     {
 
-        struct util_region area = getarea();
-
-        render_damage(0, 0, area.size.w, area.size.h);
+        damagescreen();
         redraw(1);
 
     }
@@ -5033,43 +4958,36 @@ static void reconfigure(void)
 
 }
 
-static void onvideoinfo(struct message *message)
+static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo)
 {
 
-    struct message_videoinfo videoinfo;
-    unsigned int index = findvideo(message->source);
     struct util_region area;
     unsigned int factor;
     unsigned int lineheight;
 
-    buffer_copy(&videoinfo, message->data, sizeof (struct message_videoinfo));
-
-    if (index == VIDEOS || videoinfo.width > LINEBUFFER)
+    if (index == VIDEOS || videoinfo->width > LINEBUFFER)
         return;
 
     if (index)
     {
 
-        if (videoinfo.framebuffer && videoinfo.connected)
-            setupvideo(index, &videoinfo);
+        if (videoinfo->framebuffer && videoinfo->connected)
+            setupvideo(index, videoinfo);
         else
             hidevideo(index);
 
         arrangevideos();
-
-        area = getarea();
-
-        render_damage(0, 0, area.size.w, area.size.h);
+        damagescreen();
         redraw(1);
 
         return;
 
     }
 
-    factor = util_min(videoinfo.height / FONT_STEPHEIGHT, FONTS - 1);
+    factor = util_min(videoinfo->height / FONT_STEPHEIGHT, FONTS - 1);
     lineheight = FONT_LINEHEIGHT + factor * FONT_LINESTEP;
 
-    setupvideo(0, &videoinfo);
+    setupvideo(0, videoinfo);
     arrangevideos();
     pool_loadfont(0, fontn[factor]);
     pool_setfont(0, lineheight);
@@ -5078,8 +4996,8 @@ static void onvideoinfo(struct message *message)
     render_setunit(factor + 1);
 
     state.active = 0;
-    state.mouseposition.x = videoinfo.width / 4;
-    state.mouseposition.y = videoinfo.height / 4;
+    state.mouseposition.x = videoinfo->width / 4;
+    state.mouseposition.y = videoinfo->height / 4;
 
     render_setmouse(state.mouseposition.x, state.mouseposition.y, BLIT_MOUSE_ARROW);
 
@@ -5089,6 +5007,16 @@ static void onvideoinfo(struct message *message)
     render_place(state.rootwidget, &state.video[0].blit.region, &area);
     placeroots();
     update();
+
+}
+
+static void onvideoinfo(struct message *message)
+{
+
+    struct message_videoinfo videoinfo;
+
+    buffer_copy(&videoinfo, message->data, sizeof (struct message_videoinfo));
+    applyvideoinfo(findvideo(message->source), &videoinfo);
 
 }
 

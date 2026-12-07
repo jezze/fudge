@@ -23,6 +23,13 @@ int util_max(int a, int b)
 
 }
 
+int util_abs(int v)
+{
+
+    return (v < 0) ? -v : v;
+
+}
+
 int util_clamp(int v, int min, int max)
 {
 

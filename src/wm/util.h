@@ -33,6 +33,7 @@ struct util_token
 unsigned int util_intersects(int x, int min, int max);
 int util_min(int a, int b);
 int util_max(int a, int b);
+int util_abs(int v);
 int util_clamp(int v, int min, int max);
 struct util_position util_position(int x, int y);
 struct util_position util_position_add(struct util_position *a, int x, int y);

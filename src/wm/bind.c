@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
+#include "util.h"
 #include "bind.h"
 
 #define NUM_KEYS                        123
@@ -7,15 +8,7 @@
 #define NUM_ACTIONS                     17
 #define NUM_BINDINGS                    32
 
-struct name
-{
-
-    unsigned int value;
-    char *name;
-
-};
-
-static struct name keys[NUM_KEYS] = {
+static struct util_token keys[NUM_KEYS] = {
     {KEYS_KEY_ESCAPE, "escape"},
     {KEYS_KEY_1, "1"},
     {KEYS_KEY_2, "2"},
@@ -141,14 +134,14 @@ static struct name keys[NUM_KEYS] = {
     {KEYS_KEY_MEDIASELECT, "mediaselect"}
 };
 
-static struct name mods[NUM_MODS] = {
+static struct util_token mods[NUM_MODS] = {
     {KEYS_MOD_SHIFT, "shift"},
     {KEYS_MOD_ALT, "alt"},
     {KEYS_MOD_CTRL, "ctrl"},
     {KEYS_MOD_META, "meta"}
 };
 
-static struct name actions[NUM_ACTIONS] = {
+static struct util_token actions[NUM_ACTIONS] = {
     {BIND_ACTION_CLOSE, "close"},
     {BIND_ACTION_FOCUSNEXT, "focusnext"},
     {BIND_ACTION_FOCUSPREVIOUS, "focusprevious"},
@@ -171,7 +164,7 @@ static struct name actions[NUM_ACTIONS] = {
 static struct bind_binding bindings[NUM_BINDINGS];
 static unsigned int nbindings;
 
-static unsigned int findname(struct name *names, unsigned int count, char *name, unsigned int length)
+static unsigned int findname(struct util_token *names, unsigned int count, char *name, unsigned int length)
 {
 
     unsigned int i;
@@ -179,8 +172,8 @@ static unsigned int findname(struct name *names, unsigned int count, char *name,
     for (i = 0; i < count; i++)
     {
 
-        if (cstring_length(names[i].name) == length && buffer_match(names[i].name, name, length))
-            return names[i].value;
+        if (cstring_length(names[i].value) == length && buffer_match(names[i].value, name, length))
+            return names[i].key;
 
     }
 
@@ -219,10 +212,12 @@ static unsigned int findmod(char *name, unsigned int length)
 void bind_add(char *key, char *mod, char *action, char *command)
 {
 
-    struct bind_binding *binding = &bindings[nbindings];
+    struct bind_binding *binding;
 
     if (nbindings >= NUM_BINDINGS)
         return;
+
+    binding = &bindings[nbindings];
 
     binding->key = findname(keys, NUM_KEYS, key, cstring_length(key));
     binding->mod = findmod(mod, cstring_length(mod));

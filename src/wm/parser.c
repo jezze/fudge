@@ -355,36 +355,19 @@ static void deletechildren(struct widget *widget)
 static void parsedelete(struct state *state, unsigned int source)
 {
 
-    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
+    struct widget *widget = (readword(state, strbuffer, STRBUFFER_SIZE)) ? pool_getwidgetbyid(source, strbuffer) : 0;
 
-    if (count)
-    {
-
-        struct widget *widget = pool_getwidgetbyid(source, strbuffer);
-
-        if (widget)
-        {
-
-            widget->destroyed = 1;
-            deletechildren(widget);
-
-        }
-
-        else
-        {
-
-            fail(state);
-
-        }
-
-    }
-
-    else
+    if (!widget)
     {
 
         fail(state);
 
+        return;
+
     }
+
+    widget->destroyed = 1;
+    deletechildren(widget);
 
 }
 
@@ -906,63 +889,32 @@ static void parseinsert(struct state *state, unsigned int source, char *in)
 {
 
     unsigned int type = getwidget(state);
+    struct widget *widget = (type) ? pool_create(source, type, "", in) : 0;
+    unsigned int start = state->offset;
 
-    if (type)
-    {
-
-        struct widget *widget = pool_create(source, type, "", in);
-
-        if (widget)
-        {
-
-            unsigned int start = state->offset;
-
-            parseattributes(state, widget);
-            saveraw(widget, state->data + start, state->offset - start);
-
-        }
-
-        else
-        {
-
-            fail(state);
-
-        }
-
-    }
-
-    else
+    if (!widget)
     {
 
         fail(state);
 
+        return;
+
     }
+
+    parseattributes(state, widget);
+    saveraw(widget, state->data + start, state->offset - start);
 
 }
 
 static void parseupdate(struct state *state, unsigned int source)
 {
 
-    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
+    struct widget *widget = (readword(state, strbuffer, STRBUFFER_SIZE)) ? pool_getwidgetbyid(source, strbuffer) : 0;
 
-    if (count)
-    {
-
-        struct widget *widget = pool_getwidgetbyid(source, strbuffer);
-
-        if (widget)
-            parseattributes(state, widget);
-        else
-            fail(state);
-
-    }
-
+    if (widget)
+        parseattributes(state, widget);
     else
-    {
-
         fail(state);
-
-    }
 
 }
 

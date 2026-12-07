@@ -84,6 +84,13 @@ static void removeat(unsigned int index)
 
 }
 
+static unsigned int iskey(struct dataentry *record, unsigned int hash, char *key)
+{
+
+    return record->hash == hash && cstring_match(strpool_getstring(record->key), key);
+
+}
+
 struct dataentry *record_find(unsigned int source, char *set, char *key)
 {
 
@@ -95,7 +102,7 @@ struct dataentry *record_find(unsigned int source, char *set, char *key)
 
         struct dataentry *record = &records[i];
 
-        if (record->hash == hash && ismatch(record, source, set) && cstring_match(strpool_getstring(record->key), key))
+        if (ismatch(record, source, set) && iskey(record, hash, key))
             return record;
 
     }
@@ -293,7 +300,7 @@ void record_remove(unsigned int source, char *set, char *key)
 
         struct dataentry *record = &records[i];
 
-        if (ismatch(record, source, set) && (!key || (record->hash == hash && cstring_match(strpool_getstring(record->key), key))))
+        if (ismatch(record, source, set) && (!key || iskey(record, hash, key)))
             removeat(i);
         else
             i++;
