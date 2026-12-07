@@ -1225,20 +1225,24 @@ static struct widget *getselecteditem(struct widget *widget)
 
 }
 
-static struct widget *gethoverwidgetat(int x, int y)
+static struct widget *gethoverwidget(struct widget *widget)
 {
 
-    struct widget *widget = getinteractivewidgetat(x, y);
     struct widget *item = (widget) ? getitem(widget) : 0;
 
     return (item) ? item : widget;
 
 }
 
-static unsigned int getmousetype(int x, int y)
+static struct widget *gethoverwidgetat(int x, int y)
 {
 
-    struct widget *widget = getinteractivewidgetat(x, y);
+    return gethoverwidget(getinteractivewidgetat(x, y));
+
+}
+
+static unsigned int getmousetypeof(struct widget *widget, int x, int y)
+{
 
     if (widget)
     {
@@ -1285,6 +1289,13 @@ static unsigned int getmousetype(int x, int y)
     }
 
     return BLIT_MOUSE_ARROW;
+
+}
+
+static unsigned int getmousetype(int x, int y)
+{
+
+    return getmousetypeof(getinteractivewidgetat(x, y), x, y);
 
 }
 
@@ -2846,7 +2857,7 @@ static unsigned int copymarked(struct widget *widget)
 
         }
 
-        return 1;
+        return count == end - start;
 
     }
 
@@ -4150,6 +4161,7 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 {
 
     unsigned int video = findvideoat(x, y);
+    struct widget *widget;
     unsigned int relayout;
 
     if (video == VIDEOS)
@@ -4182,8 +4194,10 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
     state.mouseposition.x = x;
     state.mouseposition.y = y;
 
-    sethover(gethoverwidgetat(state.mouseposition.x, state.mouseposition.y));
-    render_setmouse(state.mouseposition.x, state.mouseposition.y, getmousetype(state.mouseposition.x, state.mouseposition.y));
+    widget = getinteractivewidgetat(state.mouseposition.x, state.mouseposition.y);
+
+    sethover(gethoverwidget(widget));
+    render_setmouse(state.mouseposition.x, state.mouseposition.y, getmousetypeof(widget, state.mouseposition.x, state.mouseposition.y));
 
     if (state.mousebuttonleft)
     {

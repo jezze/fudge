@@ -185,13 +185,6 @@ void widget_unsetattributes(struct widget *widget)
 
 }
 
-unsigned int widget_intersectsy(struct widget *widget, int y)
-{
-
-    return util_region_intersectsy(&widget->placement, y) && util_region_intersectsy(&widget->clip, y);
-
-}
-
 unsigned int widget_intersects(struct widget *widget, int x, int y)
 {
 
@@ -482,6 +475,9 @@ void widget_init(struct widget *widget, unsigned int source, unsigned int type)
     widget->anchor = 0;
     widget->textrow = 0;
     widget->textoffset = 0;
+    widget->textcached = 0;
+    widget->texttopcached = 0;
+    widget->texttop = 0;
     widget->serial = 0;
     widget->scrollmax = 0;
     widget->thumb = util_region(0, 0, 0, 0);

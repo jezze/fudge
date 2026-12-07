@@ -49,6 +49,18 @@ struct flow
 
 };
 
+struct damaged
+{
+
+    struct widget *widget;
+    unsigned int scrollbar;
+    int x0;
+    int x2;
+    int y0;
+    int y2;
+
+};
+
 struct placeinfo
 {
 
@@ -654,6 +666,8 @@ static void place(struct widget *widget, struct util_region *placement, struct u
     widget->cclip.size = clip->size;
     widget->textrow = 0;
     widget->textoffset = 0;
+    widget->textcached = 0;
+    widget->texttopcached = 0;
 
     widget->cplacement = widget->placement;
 
@@ -954,6 +968,9 @@ static void textrender(struct blit_display *display, struct widget *widget, stru
 
     }
 
+    if ((unsigned int)num != widget->textrow)
+        widget->textcached = 0;
+
     icurrent = text_getrowstart(font, label, length, widget->textrow, widget->textoffset, num, widget->attributes.wrap, placement->size.w, offx);
     widget->textrow = num;
     widget->textoffset = icurrent;
@@ -961,21 +978,28 @@ static void textrender(struct blit_display *display, struct widget *widget, stru
     if (icurrent < length)
     {
 
-        struct text_rowinfo rowinfo;
+        struct text_rowinfo *rowinfo = &widget->textrowinfo;
         struct util_position offset;
 
-        text_getrowinfo(&rowinfo, font, label, length, widget->attributes.wrap, util_max((int)placement->size.w - rowx, 0), icurrent);
+        if (!widget->textcached)
+        {
 
-        offset.x = text_getrowx(&rowinfo, widget->attributes.halign, placement->size.w - padding->w * 2 - rowx) + padding->w + rowx;
-        offset.y = text_getrowy(&rowinfo, widget->attributes.valign, placement->size.h - padding->h * 2) + padding->h + font->lineheight * num;
+            text_getrowinfo(rowinfo, font, label, length, widget->attributes.wrap, util_max((int)placement->size.w - rowx, 0), icurrent);
+
+            widget->textcached = 1;
+
+        }
+
+        offset.x = text_getrowx(rowinfo, widget->attributes.halign, placement->size.w - padding->w * 2 - rowx) + padding->w + rowx;
+        offset.y = text_getrowy(rowinfo, widget->attributes.valign, placement->size.h - padding->h * 2) + padding->h + font->lineheight * num;
 
         if (util_intersects(line, placement->position.y + offset.y, placement->position.y + offset.y + font->lineheight))
         {
 
-            unsigned int mstart = util_max(0, util_min(widget->markstart, widget->markend) - rowinfo.istart);
-            unsigned int mend = util_max(0, util_max(widget->markstart, widget->markend) - rowinfo.istart);
+            unsigned int mstart = util_max(0, util_min(widget->markstart, widget->markend) - rowinfo->istart);
+            unsigned int mend = util_max(0, util_max(widget->markstart, widget->markend) - rowinfo->istart);
 
-            blit_text(display, font, label + rowinfo.istart, rowinfo.length, placement->position.x + offset.x, placement->position.y + offset.y, line, x0, x2, mstart, mend, color);
+            blit_text(display, font, label + rowinfo->istart, rowinfo->length, placement->position.x + offset.x, placement->position.y + offset.y, line, x0, x2, mstart, mend, color);
 
         }
 
@@ -1131,10 +1155,21 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
     if (widget->attributes.valign != ATTR_VALIGN_TOP)
     {
 
-        struct text_rowinfo rowinfo;
+        if (!widget->texttopcached)
+        {
 
-        if (text_getrowinfo(&rowinfo, font, strpool_getstring(widget->attributes.label), strpool_getcstringlength(widget->attributes.label), widget->attributes.wrap, widget->placement.size.w - widget->rowstart.x, 0))
-            top = text_getrowy(&rowinfo, widget->attributes.valign, widget->placement.size.h);
+            struct text_rowinfo rowinfo;
+
+            widget->texttop = 0;
+
+            if (text_getrowinfo(&rowinfo, font, strpool_getstring(widget->attributes.label), strpool_getcstringlength(widget->attributes.label), widget->attributes.wrap, widget->placement.size.w - widget->rowstart.x, 0))
+                widget->texttop = text_getrowy(&rowinfo, widget->attributes.valign, widget->placement.size.h);
+
+            widget->texttopcached = 1;
+
+        }
+
+        top = widget->texttop;
 
     }
 
@@ -1353,7 +1388,7 @@ void render_undamage(void)
 struct util_region render_update(struct blit_display *display)
 {
 
-    static struct widget *damaged[POOL_WIDGETS];
+    static struct damaged damaged[POOL_WIDGETS];
     struct list_item *current = 0;
     unsigned int ndamaged = 0;
     struct area clipped;
@@ -1377,7 +1412,18 @@ struct util_region render_update(struct blit_display *display)
         struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);
 
         if (visible.position.x < clipped.position2.x && visible.position.x + (int)visible.size.w > clipped.position0.x && visible.position.y < clipped.position2.y && visible.position.y + (int)visible.size.h > clipped.position0.y)
-            damaged[ndamaged++] = widget;
+        {
+
+            struct damaged *entry = &damaged[ndamaged++];
+
+            entry->widget = widget;
+            entry->scrollbar = widget_hasscrollbar(widget);
+            entry->x0 = util_max(visible.position.x, clipped.position0.x);
+            entry->x2 = util_min(visible.position.x + visible.size.w, clipped.position2.x);
+            entry->y0 = visible.position.y;
+            entry->y2 = visible.position.y + visible.size.h;
+
+        }
 
     }
 
@@ -1389,18 +1435,15 @@ struct util_region render_update(struct blit_display *display)
         for (i = 0; i < ndamaged; i++)
         {
 
-            struct widget *widget = damaged[i];
+            struct damaged *entry = &damaged[i];
 
-            if (widget_intersectsy(widget, line))
+            if (line >= entry->y0 && line < entry->y2)
             {
 
-                int x0 = util_max(util_max(widget->placement.position.x, widget->clip.position.x), clipped.position0.x);
-                int x2 = util_min(util_min(widget->placement.position.x + widget->placement.size.w, widget->clip.position.x + widget->clip.size.w), clipped.position2.x);
+                calls[entry->widget->type].render(display, entry->widget, line, entry->x0, entry->x2);
 
-                calls[widget->type].render(display, widget, line, x0, x2);
-
-                if (widget_hasscrollbar(widget))
-                    renderthumb(display, widget, line, x0, x2);
+                if (entry->scrollbar)
+                    renderthumb(display, entry->widget, line, entry->x0, entry->x2);
 
             }
 

@@ -74,6 +74,10 @@ struct widget
     unsigned int anchor;
     unsigned int textrow;
     unsigned int textoffset;
+    unsigned int textcached;
+    struct text_rowinfo textrowinfo;
+    unsigned int texttopcached;
+    int texttop;
     unsigned int idhash;
     unsigned int serial;
     int scrollmax;
@@ -101,7 +105,6 @@ struct widget
 
 void widget_setattribute(struct widget *widget, unsigned int attribute, char *value);
 void widget_unsetattributes(struct widget *widget);
-unsigned int widget_intersectsy(struct widget *widget, int y);
 unsigned int widget_intersects(struct widget *widget, int x, int y);
 unsigned int widget_isdragable(struct widget *widget);
 unsigned int widget_isresizable(struct widget *widget);
