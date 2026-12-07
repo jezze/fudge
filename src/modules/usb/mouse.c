@@ -12,7 +12,6 @@
 
 static struct base_driver driver;
 static struct mouse_interface mouseinterface;
-static unsigned char oldbuttons;
 
 static void onreport(unsigned int id, void *data, unsigned int count)
 {
@@ -21,29 +20,10 @@ static void onreport(unsigned int id, void *data, unsigned int count)
     {
 
         unsigned char *report = data;
-        unsigned char buttons;
-        char relx;
-        char rely;
-        unsigned int i;
+        char relx = report[1];
+        char rely = report[2];
 
-        buttons = report[0];
-        relx = report[1];
-        rely = report[2];
-
-        for (i = 0; i < 3; i++)
-        {
-
-            unsigned int bit = 1 << i;
-
-            if (!(oldbuttons & bit) && (buttons & bit))
-                mouse_notifypress(&mouseinterface, i + 1);
-
-            if ((oldbuttons & bit) && !(buttons & bit))
-                mouse_notifyrelease(&mouseinterface, i + 1);
-
-        }
-
-        oldbuttons = buttons;
+        mouse_notifybuttons(&mouseinterface, report[0] & 0x07);
 
         /* y grows downwards, as the mouse interface wants it */
         if (relx || rely)
@@ -83,8 +63,6 @@ static void driver_reset(unsigned int id)
 
 static void driver_attach(unsigned int id)
 {
-
-    oldbuttons = 0;
 
     mouse_registerinterface(&mouseinterface);
     usb_listen(id, onreport);

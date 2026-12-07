@@ -2,6 +2,8 @@
 #include <kernel.h>
 #include "mouse.h"
 
+#define BUTTONS                         8
+
 static struct unit unit;
 
 static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
@@ -88,6 +90,28 @@ void mouse_notifyrelease(struct mouse_interface *interface, unsigned int button)
     interface->buttons &= ~(1 << (button - 1));
 
     kernel_notify(&interface->resource, MESSAGE_TYPE_MOUSERELEASE, sizeof (struct message_mouserelease), &mouserelease);
+
+}
+
+/* a mask of all buttons held, bit 0 for button 1; presses and releases are told for the ones that changed */
+void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons)
+{
+
+    unsigned int changed = buttons ^ interface->buttons;
+    unsigned int i;
+
+    for (i = 0; i < BUTTONS; i++)
+    {
+
+        unsigned int bit = 1u << i;
+
+        if ((changed & bit) && (buttons & bit))
+            mouse_notifypress(interface, i + 1);
+
+        if ((changed & bit) && !(buttons & bit))
+            mouse_notifyrelease(interface, i + 1);
+
+    }
 
 }
 

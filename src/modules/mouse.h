@@ -11,6 +11,7 @@ void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, u
 void mouse_notifyscroll(struct mouse_interface *interface, char relz);
 void mouse_notifypress(struct mouse_interface *interface, unsigned int button);
 void mouse_notifyrelease(struct mouse_interface *interface, unsigned int button);
+void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons);
 void mouse_registerinterface(struct mouse_interface *interface);
 void mouse_unregisterinterface(struct mouse_interface *interface);
 void mouse_initinterface(struct mouse_interface *interface);

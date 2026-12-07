@@ -11,7 +11,6 @@ static struct mouse_interface mouseinterface;
 static unsigned int sequence;
 static unsigned int type;
 static unsigned char state;
-static unsigned char oldstate;
 static int relx;
 static int rely;
 static char relz;
@@ -41,8 +40,6 @@ static void handleirq(unsigned int irq)
         {
 
         case 0:
-            oldstate = state;
-
             /* Temp fix for unsync issue */
             if (!(data & 0x08))
                 return;
@@ -98,23 +95,7 @@ static void handleirq(unsigned int irq)
         if (sequence)
             return;
 
-        if (!(oldstate & 1) && (state & 1))
-           mouse_notifypress(&mouseinterface, 1);
-
-        if (!(oldstate & 2) && (state & 2))
-           mouse_notifypress(&mouseinterface, 2);
-
-        if (!(oldstate & 4) && (state & 4))
-           mouse_notifypress(&mouseinterface, 3);
-
-        if ((oldstate & 1) && !(state & 1))
-           mouse_notifyrelease(&mouseinterface, 1);
-
-        if ((oldstate & 2) && !(state & 2))
-           mouse_notifyrelease(&mouseinterface, 2);
-
-        if ((oldstate & 4) && !(state & 4))
-           mouse_notifyrelease(&mouseinterface, 3);
+        mouse_notifybuttons(&mouseinterface, state & 0x07);
 
         /* told in steps that fit a move, as virtio-mouse does */
         while (relx || rely)

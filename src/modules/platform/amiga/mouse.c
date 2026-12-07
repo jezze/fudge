@@ -23,32 +23,6 @@ static struct mouse_interface mouseinterface;
 static volatile unsigned short *custom = (volatile unsigned short *)REG_CUSTOM;
 static volatile unsigned char *cia = (volatile unsigned char *)REG_CIAA;
 static unsigned short position;
-static unsigned int pressed;
-
-static void updatebutton(unsigned int button, unsigned int down)
-{
-
-    unsigned int bit = 1U << button;
-
-    if (down && !(pressed & bit))
-    {
-
-        pressed |= bit;
-
-        mouse_notifypress(&mouseinterface, button);
-
-    }
-
-    else if (!down && (pressed & bit))
-    {
-
-        pressed &= ~bit;
-
-        mouse_notifyrelease(&mouseinterface, button);
-
-    }
-
-}
 
 static void handleirq(unsigned int irq)
 {
@@ -57,15 +31,23 @@ static void handleirq(unsigned int irq)
     char relx = (char)((current & 0xFF) - (position & 0xFF));
     char rely = (char)((current >> 8) - (position >> 8));
     unsigned int potgor = custom[REG_POTGOR / 2];
+    unsigned int buttons = 0;
 
     position = current;
 
     if (relx || rely)
         mouse_notifymove(&mouseinterface, relx, rely);
 
-    updatebutton(1, !(cia[REG_PRA] & REG_PRA_LEFT));
-    updatebutton(2, !(potgor & REG_POTGOR_RIGHT));
-    updatebutton(3, !(potgor & REG_POTGOR_MIDDLE));
+    if (!(cia[REG_PRA] & REG_PRA_LEFT))
+        buttons |= 1;
+
+    if (!(potgor & REG_POTGOR_RIGHT))
+        buttons |= 2;
+
+    if (!(potgor & REG_POTGOR_MIDDLE))
+        buttons |= 4;
+
+    mouse_notifybuttons(&mouseinterface, buttons);
 
 }
 

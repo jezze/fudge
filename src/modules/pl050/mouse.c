@@ -17,7 +17,6 @@ static struct mouse_interface mouseinterface;
 static unsigned int sequence;
 static unsigned int type;
 static unsigned char state;
-static unsigned char oldstate;
 static char relx;
 static char rely;
 static char relz;
@@ -25,23 +24,7 @@ static char relz;
 static void notify(void)
 {
 
-    if (!(oldstate & 1) && (state & 1))
-       mouse_notifypress(&mouseinterface, 1);
-
-    if (!(oldstate & 2) && (state & 2))
-       mouse_notifypress(&mouseinterface, 2);
-
-    if (!(oldstate & 4) && (state & 4))
-       mouse_notifypress(&mouseinterface, 3);
-
-    if ((oldstate & 1) && !(state & 1))
-       mouse_notifyrelease(&mouseinterface, 1);
-
-    if ((oldstate & 2) && !(state & 2))
-       mouse_notifyrelease(&mouseinterface, 2);
-
-    if ((oldstate & 4) && !(state & 4))
-       mouse_notifyrelease(&mouseinterface, 3);
+    mouse_notifybuttons(&mouseinterface, state & 0x07);
 
     if (relx || rely)
        mouse_notifymove(&mouseinterface, relx, -rely);
@@ -66,7 +49,6 @@ static void handleirq(unsigned int irq)
             if (!(data & 0x08))
                 continue;
 
-            oldstate = state;
             state = data;
             relz = 0;
             sequence = 1;

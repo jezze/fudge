@@ -90,7 +90,6 @@ struct hidmouse
     unsigned int usesids;
     unsigned int reportid;
     unsigned int buttoncount;
-    unsigned int oldbuttons;
     unsigned int length;
     struct field buttons;
     struct field x;
@@ -684,7 +683,7 @@ static void handlereport(struct i2c_transfer *transfer, unsigned int start)
 
     }
 
-    if (buttons != hidmouse.oldbuttons)
+    if (buttons != mouseinterface.buttons)
         flushmotion();
 
     motion.x += getbits(transfer, start, &hidmouse.x, 0);
@@ -693,20 +692,7 @@ static void handlereport(struct i2c_transfer *transfer, unsigned int start)
     if (hidmouse.wheel.found && hidmouse.wheel.relative)
         motion.wheel += getbits(transfer, start, &hidmouse.wheel, 0);
 
-    for (i = 0; i < hidmouse.buttoncount; i++)
-    {
-
-        unsigned int bit = 1 << i;
-
-        if (!(hidmouse.oldbuttons & bit) && (buttons & bit))
-            mouse_notifypress(&mouseinterface, i + 1);
-
-        if ((hidmouse.oldbuttons & bit) && !(buttons & bit))
-            mouse_notifyrelease(&mouseinterface, i + 1);
-
-    }
-
-    hidmouse.oldbuttons = buttons;
+    mouse_notifybuttons(&mouseinterface, buttons);
 
 }
 
