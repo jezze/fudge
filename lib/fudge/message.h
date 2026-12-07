@@ -201,6 +201,7 @@ struct message_keypress
 {
 
     unsigned char scancode;
+    unsigned char locks;
 
 };
 
@@ -208,6 +209,7 @@ struct message_keyrelease
 {
 
     unsigned char scancode;
+    unsigned char locks;
 
 };
 

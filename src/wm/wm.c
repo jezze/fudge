@@ -3823,7 +3823,7 @@ static void onkeypress(struct message *message)
     if (keypress)
     {
 
-        unsigned int id = keys_getcode(usekeymap(message->source), keypress->scancode);
+        unsigned int id = keys_getcode(usekeymap(message->source), keypress->scancode, keypress->locks);
         struct widget *selecteditem = (state.focusedwidget) ? getselecteditem(state.focusedwidget) : 0;
         struct bind_binding *binding = bind_find(id, state.keys.mod);
 
@@ -3926,7 +3926,7 @@ static void onkeyrelease(struct message *message)
     if (keyrelease)
     {
 
-        unsigned int id = keys_getcode(usekeymap(message->source), keyrelease->scancode);
+        unsigned int id = keys_getcode(usekeymap(message->source), keyrelease->scancode, keyrelease->locks);
         unsigned int offset = keyrelease->scancode & 0x7F;
         unsigned int target = (state.pressedsources[offset]) ? state.pressedsources[offset] : (state.focusedwindow) ? state.focusedwindow->source : 0;
 

@@ -90,7 +90,7 @@ static void onkeypress(struct message *message)
 
     struct message_keypress *keypress = message_validate(MESSAGE_TYPE_KEYPRESS, message->data, message->length);
 
-    if (keypress && keys_getcode(&keys, keypress->scancode) == KEYS_KEY_ESCAPE)
+    if (keypress && keys_getcode(&keys, keypress->scancode, keypress->locks) == KEYS_KEY_ESCAPE)
         channel_close();
 
 }

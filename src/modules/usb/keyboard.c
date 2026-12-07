@@ -10,9 +10,6 @@
 #define REQUEST_SETREPORT               0x09
 #define REQUEST_SETIDLE                 0x0A
 #define REPORT_OUTPUT                   0x02
-#define USAGE_NUMLOCK                   0x53
-#define USAGE_CAPSLOCK                  0x39
-#define USAGE_SCROLLLOCK                0x47
 #define LED_NUMLOCK                     (1 << 0)
 #define LED_CAPSLOCK                    (1 << 1)
 #define LED_SCROLLLOCK                  (1 << 2)
@@ -28,7 +25,6 @@ static struct keyboard_interface keyboardinterface;
 static unsigned char previous[REPORTSIZE];
 static unsigned char repeatkey;
 static unsigned int repeatcount;
-static unsigned char leds;
 
 static unsigned short scancodes[SCANCODES] = {
     0x0000, 0x0000, 0x0000, 0x0000, 0x001E, 0x0030, 0x002E, 0x0020,
@@ -50,11 +46,11 @@ static unsigned short modifiers[] = {
     0x001D, 0x002A, 0x0038, 0xE05B, 0xE01D, 0x0036, 0xE038, 0xE05C
 };
 
-static void notify(unsigned short scancode, unsigned int pressed)
+static unsigned int notify(unsigned short scancode, unsigned int pressed)
 {
 
     if (!scancode)
-        return;
+        return 0;
 
     if (pressed)
     {
@@ -62,7 +58,7 @@ static void notify(unsigned short scancode, unsigned int pressed)
         if (scancode & EXTENDED)
             keyboard_notifypress(&keyboardinterface, 0xE0);
 
-        keyboard_notifypress(&keyboardinterface, scancode & 0xFF);
+        return keyboard_notifypress(&keyboardinterface, scancode & 0xFF);
 
     }
 
@@ -75,6 +71,8 @@ static void notify(unsigned short scancode, unsigned int pressed)
         keyboard_notifyrelease(&keyboardinterface, (scancode & 0xFF) | 0x80);
 
     }
+
+    return 0;
 
 }
 
@@ -102,31 +100,19 @@ static unsigned int haskey(unsigned char *report, unsigned char usage)
 
 }
 
-static void toggleled(unsigned int id, unsigned char usage)
+static void setleds(unsigned int id)
 {
 
-    switch (usage)
-    {
+    unsigned char leds = 0;
 
-    case USAGE_NUMLOCK:
-        leds ^= LED_NUMLOCK;
+    if (keyboardinterface.locks & KEYS_LOCK_NUM)
+        leds |= LED_NUMLOCK;
 
-        break;
+    if (keyboardinterface.locks & KEYS_LOCK_CAPS)
+        leds |= LED_CAPSLOCK;
 
-    case USAGE_CAPSLOCK:
-        leds ^= LED_CAPSLOCK;
-
-        break;
-
-    case USAGE_SCROLLLOCK:
-        leds ^= LED_SCROLLLOCK;
-
-        break;
-
-    default:
-        return;
-
-    }
+    if (keyboardinterface.locks & KEYS_LOCK_SCROLL)
+        leds |= LED_SCROLLLOCK;
 
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETREPORT, REPORT_OUTPUT << 8, usb_getinterface(id), 1, &leds);
 
@@ -185,8 +171,8 @@ static void onreport(unsigned int id, void *data, unsigned int count)
             if (report[i] && !haskey(previous, report[i]))
             {
 
-                notify(getscancode(report[i]), 1);
-                toggleled(id, report[i]);
+                if (notify(getscancode(report[i]), 1))
+                    setleds(id);
 
                 repeatkey = report[i];
                 repeatcount = 0;
@@ -222,10 +208,7 @@ static void driver_reset(unsigned int id)
 
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPROTOCOL, 0, interface, 0, 0);
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETIDLE, IDLE << 8, interface, 0, 0);
-
-    leds = LED_NUMLOCK;
-
-    usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETREPORT, REPORT_OUTPUT << 8, interface, 1, &leds);
+    setleds(id);
 
 }
 

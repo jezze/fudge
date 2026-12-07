@@ -320,7 +320,7 @@ static void onkeypress(struct message *message)
     if (keypress)
     {
 
-        unsigned int id = keys_getcode(&keys, keypress->scancode);
+        unsigned int id = keys_getcode(&keys, keypress->scancode, keypress->locks);
 
         press(id, keys.mod);
 
@@ -336,7 +336,7 @@ static void onkeyrelease(struct message *message)
     if (keyrelease)
     {
 
-        setbutton(keys_getcode(&keys, keyrelease->scancode), 0);
+        setbutton(keys_getcode(&keys, keyrelease->scancode, keyrelease->locks), 0);
 
     }
 

@@ -4,6 +4,9 @@
 #define KEYS_MOD_CTRL                   4
 #define KEYS_MOD_META                   8
 #define KEYS_MOD_ALTGR                  16
+#define KEYS_LOCK_SCROLL                1
+#define KEYS_LOCK_NUM                   2
+#define KEYS_LOCK_CAPS                  4
 #define KEYS_MAPSIZE                    128
 #define KEYS_LAYOUT_NONE                0
 #define KEYS_LAYOUT_QWERTY_US           1
@@ -154,16 +157,11 @@ struct keys
     struct keys_map *map;
     unsigned int altgr;
     unsigned int extended;
-    unsigned int skip;
-    unsigned int numlock;
-    unsigned int numlockdown;
-    unsigned int capslock;
-    unsigned int capslockdown;
     unsigned int mod;
     unsigned int id;
     struct keys_code code;
 
 };
 
-unsigned int keys_getcode(struct keys *keys, unsigned int scancode);
+unsigned int keys_getcode(struct keys *keys, unsigned int scancode, unsigned int locks);
 void keys_init(struct keys *keys, unsigned int layout, struct keys_map *map);

@@ -9,10 +9,12 @@
 #define COMMAND_SCANCODESET             0xF0
 #define COMMAND_ENABLESCAN              0xF4
 #define COMMAND_RESET                   0xFF
+#define SCANCODE_PAUSE                  0xE1
 
 static struct base_driver driver;
 static struct keyboard_interface keyboardinterface;
 static unsigned int extended;
+static unsigned int pause;
 
 static void handleirq(unsigned int irq)
 {
@@ -24,6 +26,24 @@ static void handleirq(unsigned int irq)
 
         if (data == 0x00 || data == 0xFF || data == 0xFA)
             continue;
+
+        if (data == SCANCODE_PAUSE)
+        {
+
+            pause = 2;
+
+            continue;
+
+        }
+
+        if (pause)
+        {
+
+            pause--;
+
+            continue;
+
+        }
 
         if (data == 0xE0)
         {

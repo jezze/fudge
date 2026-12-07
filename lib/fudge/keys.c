@@ -362,20 +362,6 @@ static unsigned int iskeypadnavigation(unsigned int offset)
 
 }
 
-static unsigned int togglelock(struct keys *keys, unsigned int id, unsigned int lock, unsigned int down, unsigned int release)
-{
-
-    return (keys->id == id && !release && !down) ? !lock : lock;
-
-}
-
-static unsigned int trackdown(struct keys *keys, unsigned int id, unsigned int down, unsigned int release)
-{
-
-    return (keys->id == id) ? !release : down;
-
-}
-
 static unsigned int isletter(struct keys_code *code)
 {
 
@@ -394,28 +380,10 @@ static unsigned int isletter(struct keys_code *code)
 
 }
 
-unsigned int keys_getcode(struct keys *keys, unsigned int scancode)
+unsigned int keys_getcode(struct keys *keys, unsigned int scancode, unsigned int locks)
 {
 
-    if (keys->skip)
-    {
-
-        keys->skip--;
-        keys->id = 0;
-        keys->code.length = 0;
-
-    }
-
-    else if (scancode == 0xE1)
-    {
-
-        keys->skip = 2;
-        keys->id = 0;
-        keys->code.length = 0;
-
-    }
-
-    else if (scancode == 0xE0)
+    if (scancode == 0xE0)
     {
 
         keys->extended = 1;
@@ -430,14 +398,10 @@ unsigned int keys_getcode(struct keys *keys, unsigned int scancode)
         unsigned int offset = scancode & 0x7F;
         unsigned int release = scancode & 0x80;
 
-        if (!keys->extended && !keys->numlock && iskeypadnavigation(offset))
+        if (!keys->extended && !(locks & KEYS_LOCK_NUM) && iskeypadnavigation(offset))
             keys->extended = 1;
 
         update(keys, keys->layout, offset, release);
-        keys->numlock = togglelock(keys, KEYS_KEY_NUMLOCK, keys->numlock, keys->numlockdown, release);
-        keys->numlockdown = trackdown(keys, KEYS_KEY_NUMLOCK, keys->numlockdown, release);
-        keys->capslock = togglelock(keys, KEYS_KEY_CAPSLOCK, keys->capslock, keys->capslockdown, release);
-        keys->capslockdown = trackdown(keys, KEYS_KEY_CAPSLOCK, keys->capslockdown, release);
 
         if (offset)
         {
@@ -449,7 +413,7 @@ unsigned int keys_getcode(struct keys *keys, unsigned int scancode)
             {
 
                 unsigned int shift = (keys->mod & KEYS_MOD_SHIFT) ? 1 : 0;
-                unsigned int level = (keys->mod & KEYS_MOD_ALTGR) ? 2 + shift : shift ^ (keys->capslock && isletter(&map[offset].code[0]));
+                unsigned int level = (keys->mod & KEYS_MOD_ALTGR) ? 2 + shift : shift ^ ((locks & KEYS_LOCK_CAPS) && isletter(&map[offset].code[0]));
                 struct keys_code *code = &map[offset].code[level];
 
                 buffer_copy(&keys->code, code, sizeof (struct keys_code));
@@ -478,11 +442,6 @@ void keys_init(struct keys *keys, unsigned int layout, struct keys_map *map)
     keys->map = (map) ? map : map_us;
     keys->altgr = 0;
     keys->extended = 0;
-    keys->skip = 0;
-    keys->numlock = 1;
-    keys->numlockdown = 0;
-    keys->capslock = 0;
-    keys->capslockdown = 0;
     keys->mod = 0;
     keys->id = 0;
     keys->code.length = 0;

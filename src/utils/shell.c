@@ -508,7 +508,7 @@ static void onkeypress(struct message *message)
     if (keypress)
     {
 
-        unsigned int id = keys_getcode(&keys, keypress->scancode);
+        unsigned int id = keys_getcode(&keys, keypress->scancode, keypress->locks);
 
         if (!id)
             return;
@@ -605,7 +605,7 @@ static void onkeyrelease(struct message *message)
     if (keyrelease)
     {
 
-        keys_getcode(&keys, keyrelease->scancode);
+        keys_getcode(&keys, keyrelease->scancode, keyrelease->locks);
 
     }
 

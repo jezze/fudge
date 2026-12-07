@@ -39,6 +39,7 @@
 #define REG_COMMAND_DEV2WO              0xD3
 #define REG_COMMAND_DEV2WI              0xD4
 #define REG_COMMAND_CTRLRESET           0xFE
+#define REG_COMMAND_DEVSETLEDS          0xED
 #define REG_COMMAND_DEVIDENTIFY         0xF2
 #define REG_COMMAND_DEVRATE             0xF3
 #define REG_COMMAND_DEVENABLESCAN       0xF4
@@ -333,6 +334,19 @@ void ps2_rate(unsigned int id, unsigned char rate)
 
     if (polldata() != 0xFA)
         return;
+
+}
+
+void ps2_setleds(unsigned int id, unsigned char leds)
+{
+
+    setdevicedata(id, REG_COMMAND_DEVSETLEDS);
+
+    if (polldata() != 0xFA)
+        return;
+
+    setdevicedata(id, leds);
+    polldata();
 
 }
 

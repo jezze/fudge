@@ -280,7 +280,7 @@ static void onkeypress(struct message *message)
     if (keypress)
     {
 
-        unsigned int id = keys_getcode(&keys, keypress->scancode);
+        unsigned int id = keys_getcode(&keys, keypress->scancode, keypress->locks);
 
         press(id, keys.mod);
 
@@ -296,7 +296,7 @@ static void onkeyrelease(struct message *message)
     if (keyrelease)
     {
 
-        release(translate(keys_getcode(&keys, keyrelease->scancode)));
+        release(translate(keys_getcode(&keys, keyrelease->scancode, keyrelease->locks)));
 
     }
 

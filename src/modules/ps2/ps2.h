@@ -19,3 +19,4 @@ void ps2_enabletranslation(unsigned int id);
 void ps2_disabletranslation(unsigned int id);
 void ps2_default(unsigned int id);
 void ps2_rate(unsigned int id, unsigned char rate);
+void ps2_setleds(unsigned int id, unsigned char leds);

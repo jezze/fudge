@@ -228,7 +228,7 @@ static void onkeypress(struct message *message)
 {
 
     struct message_keypress *keypress = message->data;
-    unsigned int id = keys_getcode(&keys, keypress->scancode);
+    unsigned int id = keys_getcode(&keys, keypress->scancode, keypress->locks);
 
     press(id, keys.mod);
 
@@ -239,7 +239,7 @@ static void onkeyrelease(struct message *message)
 
     struct message_keyrelease *keyrelease = message->data;
 
-    push(ev_keyup, translate(keys_getcode(&keys, keyrelease->scancode)));
+    push(ev_keyup, translate(keys_getcode(&keys, keyrelease->scancode, keyrelease->locks)));
 
 }
 
