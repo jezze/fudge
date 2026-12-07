@@ -30,7 +30,6 @@ static void sendleds(void)
 
 }
 
-/* the lock bits are in the same order as the led byte */
 static void handlereply(unsigned char data)
 {
 

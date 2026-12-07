@@ -40,7 +40,6 @@ static void handleirq(unsigned int irq)
         {
 
         case 0:
-            /* Temp fix for unsync issue */
             if (!(data & 0x08))
                 return;
 
@@ -49,7 +48,6 @@ static void handleirq(unsigned int irq)
 
             break;
 
-        /* a movement is nine bits: the data byte with its sign in the first byte of the packet */
         case 1:
             if (state & (1 << 6))
                 relx = 0;
@@ -97,7 +95,6 @@ static void handleirq(unsigned int irq)
 
         mouse_notifybuttons(&mouseinterface, state & 0x07);
 
-        /* told in steps that fit a move, as virtio-mouse does */
         while (relx || rely)
         {
 
