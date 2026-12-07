@@ -217,15 +217,30 @@ void blit_alphaline(struct blit_display *display, unsigned int color, int x0, in
 static void blitpcfbitmap(struct blit_display *display, int rx, int x0, int x2, unsigned int color, unsigned char *data, unsigned int width, unsigned int flip)
 {
 
-    int r0 = util_max(0, x0 - rx);
-    int r1 = util_min(x2 - rx, width);
-    unsigned int r;
+    unsigned int alpha = color >> 24;
+    unsigned int solid = alpha == 0xFF || (display->opaque && alpha);
+    unsigned int pixel = 0xFF000000 | color;
+    unsigned int *linebuffer = display->linebuffer;
+    int offset = rx - display->region.position.x;
+    int r0 = (x0 > rx) ? x0 - rx : 0;
+    int r1 = (x2 - rx < (int)width) ? x2 - rx : (int)width;
+    int r;
+
+    if (!alpha)
+        return;
 
     for (r = r0; r < r1; r++)
     {
 
-        if ((data[(r >> 3)] ^ flip) & (0x80 >> (r % 8)))
-            blit_alphaline(display, color, rx + r, rx + r + 1);
+        if ((data[r >> 3] ^ flip) & (0x80 >> (r & 7)))
+        {
+
+            if (solid)
+                linebuffer[offset + r] = pixel;
+            else
+                blendline(display, color, rx + r, rx + r + 1);
+
+        }
 
     }
 
@@ -244,21 +259,29 @@ void blit_text(struct blit_display *display, struct text_font *font, char *text,
         struct text_atlas *atlas;
         unsigned int lline;
 
-        size = utf8_read(text + i, length - i, &codepoint);
-        atlas = text_getatlas(font, codepoint);
-        lline = (line - ry) % font->lineheight - (font->lineheight - atlas->height) / 2;
+        if (rx >= x2)
+            break;
 
-        if (util_intersects(lline, 0, atlas->height))
+        if ((unsigned char)text[i] < 0x80)
         {
 
-            if (util_intersects(rx, x0, x2) || util_intersects(rx + atlas->width - 1, x0, x2))
-            {
-
-                blitpcfbitmap(display, rx, x0, x2, color, atlas->bdata + lline * atlas->width, atlas->width, (i >= ms && i < me) ? 0xFF : 0);
-
-            }
+            atlas = &font->atlas[(unsigned char)text[i]];
+            size = 1;
 
         }
+
+        else
+        {
+
+            size = utf8_read(text + i, length - i, &codepoint);
+            atlas = text_getatlas(font, codepoint);
+
+        }
+
+        lline = (line - ry) % font->lineheight - (font->lineheight - atlas->height) / 2;
+
+        if (lline < atlas->height && rx + (int)atlas->width > x0)
+            blitpcfbitmap(display, rx, x0, x2, color, atlas->bdata + lline * atlas->width, atlas->width, (i >= ms && i < me) ? 0xFF : 0);
 
         rx += atlas->width;
 
@@ -430,7 +453,13 @@ void blit_raw(struct blit_display *display, unsigned int *data, unsigned int wid
         for (i = start; i < end; i++)
         {
 
-            blit_alphaline(display, row[source], i, i + 1);
+            unsigned int pixel = row[source];
+            unsigned int alpha = pixel >> 24;
+
+            if (alpha == 0xFF || (display->opaque && alpha))
+                display->linebuffer[i - display->region.position.x] = 0xFF000000 | pixel;
+            else if (alpha)
+                blendline(display, pixel, i, i + 1);
 
             remainder += width;
 

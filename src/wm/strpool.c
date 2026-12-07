@@ -107,6 +107,9 @@ unsigned int strpool_updatestring(unsigned int index, char *cstring)
 
     unsigned int update = (cstring) ? savedata(cstring_length_zero(cstring), cstring) : 0;
 
+    if (cstring && !update)
+        return index;
+
     if (index)
         freedata(index);
 
