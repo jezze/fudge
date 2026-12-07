@@ -217,6 +217,13 @@ unsigned char ps2_getstatus(void)
 
 }
 
+void ps2_setdata(unsigned int id, unsigned char value)
+{
+
+    setdevicedata(id, value);
+
+}
+
 unsigned short ps2_getirq(unsigned int id)
 {
 
