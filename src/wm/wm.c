@@ -157,6 +157,7 @@ struct state
     struct util_position mouseremainder;
     unsigned int mousebuttonleft;
     unsigned int mousebuttonright;
+    unsigned int mousebuttonsource;
     struct widget *rootwidget;
     struct widget *hoverwidget;
     struct widget *focusedwindow;
@@ -193,7 +194,7 @@ static void onvideoinfo(struct message *message);
 static void reconfigure(void);
 
 static struct state state;
-static struct {struct touchcontact contacts[TOUCH_CONTACTS]; unsigned int pointer; unsigned int downtime; unsigned int travel; unsigned int fingers; unsigned int button; unsigned int pressed; unsigned int speed; unsigned int time; unsigned int tapped; unsigned int taptime; unsigned int dragging; unsigned int secondtap; int accx; int accy; int accw; int motionx; int motiony; int wheel;} touch;
+static struct {struct touchcontact contacts[TOUCH_CONTACTS]; unsigned int pointer; unsigned int downtime; unsigned int travel; unsigned int fingers; unsigned int button; unsigned int pressed; unsigned int speed; unsigned int source; unsigned int time; unsigned int tapped; unsigned int taptime; unsigned int dragging; unsigned int secondtap; int accx; int accy; int accw; int motionx; int motiony; int wheel;} touch;
 static unsigned int linebuffer[LINEBUFFER];
 static char *fontn[FONTS] = {
     "initrd:data/font/ter-112n.pcf",
@@ -4153,7 +4154,7 @@ static void releasebutton(unsigned int button)
 
 }
 
-static void movemouse(int x, int y, unsigned int buttons)
+static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 {
 
     unsigned int video = findvideoat(x, y);
@@ -4178,11 +4179,11 @@ static void movemouse(int x, int y, unsigned int buttons)
 
     relayout = state.mousebuttonleft || state.mousebuttonright;
 
-    /* a release dropped by a full mailbox shows up as a cleared bit */
-    if (state.mousebuttonleft && !(buttons & 1))
+    /* a release dropped by a full mailbox shows up as a cleared bit, but only in the moves of the device that pressed */
+    if (source == state.mousebuttonsource && state.mousebuttonleft && !(buttons & 1))
         releasebutton(1);
 
-    if (state.mousebuttonright && !(buttons & 2))
+    if (source == state.mousebuttonsource && state.mousebuttonright && !(buttons & 2))
         releasebutton(2);
 
     state.mousemovement.x = x - state.mouseposition.x;
@@ -4251,7 +4252,7 @@ static void movemouse(int x, int y, unsigned int buttons)
 
 }
 
-static void moverelative(int relx, int rely, unsigned int buttons, unsigned int speed)
+static void moverelative(int relx, int rely, unsigned int buttons, unsigned int speed, unsigned int source)
 {
 
     int quarters = getquarters(relx, rely, speed);
@@ -4265,7 +4266,7 @@ static void moverelative(int relx, int rely, unsigned int buttons, unsigned int 
     state.mouseremainder.x = totalx - pixelsx * MOUSE_NORMAL;
     state.mouseremainder.y = totaly - pixelsy * MOUSE_NORMAL;
 
-    movemouse(x, y, buttons);
+    movemouse(x, y, buttons, source);
 
 }
 
@@ -4279,7 +4280,7 @@ static void onmousemove(struct message *message)
 
         struct input *input = findinput(message->source);
 
-        moverelative(mousemove->relx, mousemove->rely, mousemove->buttons, (input) ? input->speed : MOUSE_NORMAL);
+        moverelative(mousemove->relx, mousemove->rely, mousemove->buttons, (input) ? input->speed : MOUSE_NORMAL, message->source);
 
     }
 
@@ -4301,7 +4302,7 @@ static void onmouseposition(struct message *message)
         state.mouseremainder.x = 0;
         state.mouseremainder.y = 0;
 
-        movemouse(x, y, mouseposition->buttons);
+        movemouse(x, y, mouseposition->buttons, message->source);
 
     }
 
@@ -4392,7 +4393,13 @@ static void onmousepress(struct message *message)
     struct message_mousepress *mousepress = message_validate(MESSAGE_TYPE_MOUSEPRESS, message->data, message->length);
 
     if (mousepress)
+    {
+
+        state.mousebuttonsource = message->source;
+
         pressbutton(mousepress->button);
+
+    }
 
 }
 
@@ -4479,7 +4486,7 @@ static void flushtouch(void)
         int x = util_clamp(touch.motionx, -127, 127);
         int y = util_clamp(touch.motiony, -127, 127);
 
-        moverelative(x, y, getbuttons(), touch.speed);
+        moverelative(x, y, getbuttons(), touch.speed, touch.source);
 
         touch.motionx -= x;
         touch.motiony -= y;
@@ -4595,6 +4602,7 @@ static void ontouchcontact(struct message *message)
         return;
 
     touch.speed = (input) ? input->speed : MOUSE_NORMAL;
+    touch.source = message->source;
 
     if (contact->time != touch.time)
         flushtouch();
@@ -4674,6 +4682,8 @@ static void ontouchcontact(struct message *message)
             for (i = 0; i < TOUCH_CONTACTS; i++)
                 touch.contacts[i].pressed = 1;
 
+            state.mousebuttonsource = touch.source;
+
             pressbutton(touch.pressed);
 
         }
@@ -4736,6 +4746,7 @@ static void ontouchcontact(struct message *message)
 
                 touch.dragging = 1;
                 touch.secondtap = 0;
+                state.mousebuttonsource = touch.source;
 
                 pressbutton(1);
                 redraw(1);
