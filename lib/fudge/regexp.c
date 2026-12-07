@@ -1,439 +1,1122 @@
+#include "buffer.h"
 #include "cstring.h"
+#include "utf8.h"
 #include "regexp.h"
 
-#define MAX (~(unsigned int)0)
+#define STEPLIMIT                       2000000
+#define REPEATMAX                       0x7FFF
+#define DEPTH                           2048
+#define RE_CHAR                         1
+#define RE_ANY                          2
+#define RE_CLASS                        3
+#define RE_START                        4
+#define RE_END                          5
+#define RE_BOUNDARY                     6
+#define RE_NOTBOUNDARY                  7
+#define RE_GROUP                        8
+#define RE_ALTERNATIVE                  9
+#define RE_DIGIT                        10
+#define RE_WORD                         11
+#define RE_SPACE                        12
+#define RE_LOOK                         13
+#define RE_AT                           14
+#define RE_BACKREF                      15
+#define LOOK_BEHIND                     1
 
-struct data
+struct classitem
 {
 
-    unsigned int (*cont)(char *, char *, struct data *, unsigned int);
-    struct data *data;
-    char *pat;
-    char *str;
-    unsigned int ok;
-    unsigned int incarn;
+    unsigned int codepoint;
+    unsigned int next;
+    unsigned int escaped;
+    char shorthand;
 
 };
 
-static unsigned int seq(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o);
-static unsigned int special(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o);
-static unsigned int class1(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o);
-static unsigned int single(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o, unsigned int i);
 
-static unsigned int eat1(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
+struct frame
 {
 
-    return c(p, s + (o ? 1 : 0), d, o);
+    unsigned int node;
+    unsigned int count;
+    int start;
+    struct frame *parent;
+
+};
+
+
+static int hexdigit(char c)
+{
+
+    return (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
 
 }
 
-static unsigned int seqatomtail(char *p, char *s, struct data *d, unsigned int o)
+
+static unsigned int isspace(char c)
 {
 
-    if (*p != ')')
-        return REGEXP_SYNTAX;
-
-    return d->cont(p + 1, s, d->data, o);
+    return c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\f' || c == '\v';
 
 }
 
-static unsigned int class1tail(char *p, char *s, struct data *d, unsigned int o)
+
+static unsigned int readnumber(char *text)
 {
 
-    return class1(p, d->str, d->cont, d->data, d->ok || o);
+    unsigned int result = 0;
+    unsigned int i;
+
+    for (i = 0; cstring_isdigit(text[i]); i++)
+        result = result * 10 + text[i] - '0';
+
+    return result;
 
 }
 
-static unsigned int class1(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
+static unsigned int renew(struct regexp *re, unsigned int type)
 {
 
-    struct data d2;
+    struct regexp_node *node;
 
-    d2.cont = c;
-    d2.data = d;
-    d2.str = s;
-    d2.ok = o;
-
-    switch (*p)
+    if (re->nodecount >= REGEXP_NODES)
     {
 
-    case '\\':
-        return special(p + 1, s, class1tail, &d2, 1);
+        re->failed = 1;
 
-    case ']':
-        return c(p + 1, s, d, o);
+        return 0;
 
-    case '\0':
-        return REGEXP_SYNTAX;
+    }
 
-    case '-': case '[':
-        return REGEXP_NOTIMPL;
+    node = &re->nodes[re->nodecount];
 
-    default:
-        if (p[1] != '-')
-            return eat1(p + 1, s, class1tail, &d2, (*s == *p));
+    buffer_clear(node, sizeof (struct regexp_node));
 
-        switch (p[2])
+    node->type = type;
+    node->min = 1;
+    node->max = 1;
+
+    return re->nodecount++;
+
+}
+
+static unsigned int recompilegroup(struct regexp *re, unsigned int capture);
+static unsigned int recompilelook(struct regexp *re);
+
+static void requantifier(struct regexp *re, unsigned int index)
+{
+
+    struct regexp_node *node = &re->nodes[index];
+    char c = re->pattern[re->offset];
+
+    if (c == '*' || c == '+' || c == '?')
+    {
+
+        node->min = (c == '+') ? 1 : 0;
+        node->max = (c == '?') ? 1 : REPEATMAX;
+        re->offset++;
+
+    }
+
+    else if (c == '{' && cstring_isdigit(re->pattern[re->offset + 1]))
+    {
+
+        re->offset++;
+        node->min = readnumber(re->pattern + re->offset);
+        node->max = node->min;
+
+        while (cstring_isdigit(re->pattern[re->offset]))
+            re->offset++;
+
+        if (re->pattern[re->offset] == ',')
         {
 
-        case '\0':
-            return REGEXP_SYNTAX;
+            re->offset++;
+            node->max = (cstring_isdigit(re->pattern[re->offset])) ? readnumber(re->pattern + re->offset) : REPEATMAX;
 
-        case '[': case ']': case '\\': case '-':
-            return REGEXP_NOTIMPL;
+            while (cstring_isdigit(re->pattern[re->offset]))
+                re->offset++;
 
         }
 
-        return eat1(p + 3, s, class1tail, &d2, (*s >= p[0]) && (*s <= p[2]));
+        if (re->pattern[re->offset] == '}')
+            re->offset++;
+        else
+            re->failed = 1;
+
+    }
+
+    else
+    {
+
+        return;
+
+    }
+
+    if (re->pattern[re->offset] == '?')
+    {
+
+        node->lazy = 1;
+        re->offset++;
 
     }
 
 }
 
-static unsigned int classtail(char *p, char *s, struct data *d, unsigned int o)
+static unsigned int reescape(struct regexp *re, unsigned int index, char c)
 {
 
-    return eat1(p, s, d->cont, d->data, d->ok && o);
+    struct regexp_node *node = &re->nodes[index];
 
-}
-
-static unsigned int classnegtail(char *p, char *s, struct data *d, unsigned int o)
-{
-
-    return eat1(p, s, d->cont, d->data, d->ok && (*s != '\0') && !o);
-
-}
-
-static unsigned int class(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
-{
-
-    struct data d2;
-
-    d2.cont = c;
-    d2.data = d;
-    d2.str = s;
-    d2.ok = o;
-
-    if (*p == '^')
-        return class1(p + 1, s, classnegtail, &d2, 0);
-
-    return class1(p, s, classtail, &d2, 0);
-
-}
-
-static unsigned int constclasstail(char *p, char *s, struct data *d, unsigned int o)
-{
-
-    return d->cont(d->pat, s, d->data, o);
-
-}
-
-static unsigned int constclass(char *p1, char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
-{
-
-    struct data d2;
-
-    d2.cont = c;
-    d2.data = d;
-    d2.pat = p;
-
-    return class(p1, s, constclasstail, &d2, o);
-
-}
-
-static unsigned int special(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
-{
-
-    switch (*p)
+    switch (c)
     {
-
-    case 's':
-        return constclass(" \t\n]", p + 1, s, c, d, o);
-
-    case 'S':
-        return constclass("^ \t\n]", p + 1, s, c, d, o);
 
     case 'd':
-        return constclass("0-9]", p + 1, s, c, d, o);
-
     case 'D':
-        return constclass("^0-9]", p + 1, s, c, d, o);
-
-    case 'n':
-        return eat1(p + 1, s, c, d, o && (*s == '\n'));
-
-    case 't':
-        return eat1(p + 1, s, c, d, o && (*s == '\t'));
-
-    case '(':
-    case ')':
-    case '|':
-    case '{':
-    case '}':
-    case '?':
-    case '*':
-    case '+':
-    case '[':
-    case ']':
-    case '.':
-    case '-':
-    case '^':
-    case '\\':
-    case '$':
-        return eat1(p + 1, s, c, d, o && (*s == *p));
-
-    case 'p':
-    case 'P':
-    case 'r':
-    case 'X':
-    case 'b':
-    case 'c':
-    case 'C':
-    case 'w':
-    case 'W':
-    case 'i':
-    case 'I':
-        return REGEXP_NOTIMPL;
-
-    case '0':
-    case '1':
-    case '2':
-    case '3':
-    case '4':
-    case '5':
-    case '6':
-    case '7':
-    case 'x':
-    case 'u':
-    case 'U':
-    default:
-        return REGEXP_SYNTAX;
-
-    }
-
-}
-
-static unsigned int atom(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
-{
-
-    switch (*p)
-    {
-
-    default:
-        return eat1(p + 1, s, c, d, o && (*s == *p));
-
-    case '.':
-        return constclass("^\n]", p + 1, s, c, d, o);
-
-    case '\\':
-        return special(p + 1, s, c, d, o);
-
-    case '[':
-        return class(p + 1, s, c, d, o);
-
-    case '(':
-    {
-
-        struct data d2;
-
-        d2.cont = c;
-        d2.data = d;
-
-        return seq(p + 1, s, seqatomtail, &d2, o);
-
-    }
-
-    case '{':
-    case '}':
-    case '?':
-    case '*':
-    case '+':
-    case ')':
-    case '|':
-    case '^':
-    case '$':
-        return REGEXP_SYNTAX;
-
-    }
-
-}
-
-static unsigned int singletail(char *p, char *s, struct data *d, unsigned int o)
-{
-
-    unsigned int lo = 1;
-    unsigned int hi = 1;
-
-    switch (*p)
-    {
-
-    case '?':
-    case '*':
-    case '+':
-        if (*p != '+')
-            lo = 0;
-
-        if (*p != '?')
-            hi = MAX;
-
-        p++;
+        node->type = RE_DIGIT;
 
         break;
 
-    case '{':
+    case 'w':
+    case 'W':
+        node->type = RE_WORD;
+
+        break;
+
+    case 's':
+    case 'S':
+        node->type = RE_SPACE;
+
+        break;
+
+    case 'b':
+        node->type = RE_BOUNDARY;
+
+        break;
+
+    case 'B':
+        node->type = RE_NOTBOUNDARY;
+
+        break;
+
+    default:
+        node->type = RE_CHAR;
+        node->value = (c == 'n') ? '\n' : (c == 't') ? '\t' : (c == 'r') ? '\r' : (unsigned char)c;
+
+        return index;
+
+    }
+
+    node->negated = (c >= 'A' && c <= 'Z');
+
+    return index;
+
+}
+
+unsigned int regexp_findname(struct regexp *re, char *name, unsigned int length)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < re->namecount; i++)
     {
 
-        char *q;
-        unsigned int len;
+        if (re->names[i].length == length && buffer_match(re->pattern + re->names[i].start, name, length))
+            return re->names[i].group;
 
-        len = cstring_length(p + 1);
-        lo = hi = cstring_read_value(p + 1, len, 10);
-        q = p + len;
+    }
 
-        if ((p + 1) == q)
-            return REGEXP_SYNTAX;
+    return 0;
 
-        if (*q == ',')
+}
+
+static unsigned int rehex(struct regexp *re, unsigned int digits)
+{
+
+    unsigned int codepoint = 0;
+    unsigned int i;
+
+    for (i = 0; i < digits; i++)
+    {
+
+        int digit = hexdigit(re->pattern[re->offset]);
+
+        if (digit < 0)
+            break;
+
+        codepoint = codepoint * 16 + digit;
+        re->offset++;
+
+    }
+
+    return codepoint;
+
+}
+
+static unsigned int recompileescape(struct regexp *re, unsigned int index)
+{
+
+    char c = re->pattern[re->offset++];
+    unsigned int codepoint;
+    char bytes[4];
+    unsigned int count;
+    unsigned int last;
+    unsigned int i;
+
+    /* \1 to \9 and \k<name> match what a group matched */
+    if (c >= '1' && c <= '9')
+    {
+
+        re->nodes[index].type = RE_BACKREF;
+        re->nodes[index].value = c - '0';
+
+        return index;
+
+    }
+
+    if (c == 'k' && re->pattern[re->offset] == '<')
+    {
+
+        unsigned int start = re->offset + 1;
+        unsigned int end = start;
+
+        while (re->pattern[end] && re->pattern[end] != '>')
+            end++;
+
+        re->nodes[index].type = RE_BACKREF;
+        re->nodes[index].value = regexp_findname(re, re->pattern + start, end - start);
+        re->offset = (re->pattern[end]) ? end + 1 : end;
+
+        return index;
+
+    }
+
+    if (c != 'x' && c != 'u')
+    {
+
+        re->nodes[index].type = RE_CHAR;
+
+        if (c == 'f' || c == 'v' || c == '0')
         {
 
-            len = cstring_length(q);
-            hi = cstring_read_value(q + 1, len, 10);
-            q = q + len;
+            re->nodes[index].value = (c == 'f') ? '\f' : (c == 'v') ? '\v' : '\0';
 
-            if (q[-1] == ',')
-                hi = MAX;
+            return index;
 
         }
 
-        if ((*q != '}') || (lo > hi))
-            return REGEXP_SYNTAX;
+        return reescape(re, index, c);
 
-        p = q + 1;
+    }
+
+    /* \xHH, \uHHHH and \u{H...} are a code point, which strings keep as utf-8, one node per byte */
+    if (c == 'u' && re->pattern[re->offset] == '{')
+    {
+
+        re->offset++;
+        codepoint = rehex(re, 6);
+
+        if (re->pattern[re->offset] == '}')
+            re->offset++;
+
+    }
+
+    else
+    {
+
+        codepoint = rehex(re, (c == 'x') ? 2 : 4);
+
+    }
+
+    count = utf8_write(bytes, 4, codepoint);
+    re->nodes[index].type = RE_CHAR;
+    re->nodes[index].value = (count) ? (unsigned char)bytes[0] : 0;
+
+    for (i = 1, last = index; i < count; i++)
+    {
+
+        unsigned int byte = renew(re, RE_CHAR);
+
+        if (!byte)
+            break;
+
+        re->nodes[byte].value = (unsigned char)bytes[i];
+        re->nodes[last].next = byte;
+        last = byte;
+
+    }
+
+    return index;
+
+}
+
+static unsigned int recompilelook(struct regexp *re)
+{
+
+    unsigned int look = renew(re, RE_LOOK);
+    unsigned int alternative;
+
+    if (!look)
+        return 0;
+
+    /* (?= and (?! look ahead, (?<= and (?<! look behind */
+    re->offset++;
+
+    if (re->pattern[re->offset] == '<')
+    {
+
+        re->nodes[look].value = LOOK_BEHIND;
+        re->offset++;
+
+    }
+
+    re->nodes[look].negated = re->pattern[re->offset++] == '!';
+    re->nodes[look].child = recompilegroup(re, 0);
+
+    /* behind, every alternative has to end where the look started */
+    for (alternative = (re->nodes[look].value == LOOK_BEHIND && re->nodes[look].child) ? re->nodes[re->nodes[look].child].child : 0; alternative; alternative = re->nodes[alternative].alternative)
+    {
+
+        unsigned int at = renew(re, RE_AT);
+        unsigned int last = re->nodes[alternative].child;
+
+        if (!at)
+            break;
+
+        if (!last)
+        {
+
+            re->nodes[alternative].child = at;
+
+            continue;
+
+        }
+
+        while (re->nodes[last].next)
+            last = re->nodes[last].next;
+
+        re->nodes[last].next = at;
+
+    }
+
+    return look;
+
+}
+
+static unsigned int recompilesequence(struct regexp *re)
+{
+
+    unsigned int first = 0;
+    unsigned int last = 0;
+
+    while (!re->failed && re->pattern[re->offset] && re->pattern[re->offset] != '|' && re->pattern[re->offset] != ')')
+    {
+
+        char c = re->pattern[re->offset++];
+        unsigned int index;
+
+        if (c == '(')
+        {
+
+            unsigned int capture = 0;
+
+            if (re->pattern[re->offset] == '?' && (re->pattern[re->offset + 1] == '=' || re->pattern[re->offset + 1] == '!' || (re->pattern[re->offset + 1] == '<' && (re->pattern[re->offset + 2] == '=' || re->pattern[re->offset + 2] == '!'))))
+            {
+
+                index = recompilelook(re);
+
+            }
+
+            else
+            {
+
+                if (re->pattern[re->offset] == '?' && re->pattern[re->offset + 1] == ':')
+                {
+
+                    re->offset += 2;
+
+                }
+
+                else if (re->pattern[re->offset] == '?' && re->pattern[re->offset + 1] == '<')
+                {
+
+                    /* a named group is an ordinary capture whose name is remembered */
+                    unsigned int start = re->offset + 2;
+                    unsigned int end = start;
+
+                    while (re->pattern[end] && re->pattern[end] != '>')
+                        end++;
+
+                    if (re->pattern[end] != '>' || re->groups >= REGEXP_CAPTURES || re->namecount >= REGEXP_CAPTURES)
+                    {
+
+                        re->failed = 1;
+
+                        break;
+
+                    }
+
+                    re->names[re->namecount].start = start;
+                    re->names[re->namecount].length = end - start;
+                    re->names[re->namecount].group = re->groups;
+                    re->namecount++;
+                    re->offset = end + 1;
+                    capture = re->groups++;
+
+                }
+
+                else if (re->pattern[re->offset] == '?')
+                {
+
+                    re->failed = 1;
+
+                    break;
+
+                }
+
+                else if (re->groups < REGEXP_CAPTURES)
+                {
+
+                    capture = re->groups++;
+
+                }
+
+                index = recompilegroup(re, capture);
+
+            }
+
+            if (re->pattern[re->offset] == ')')
+                re->offset++;
+            else
+                re->failed = 1;
+
+        }
+
+        else
+        {
+
+            index = renew(re, RE_CHAR);
+
+            if (!index)
+                break;
+
+            if (c == '.')
+            {
+
+                re->nodes[index].type = RE_ANY;
+
+            }
+
+            else if (c == '^' || c == '$')
+            {
+
+                re->nodes[index].type = (c == '^') ? RE_START : RE_END;
+
+            }
+
+            else if (c == '\\' && re->pattern[re->offset])
+            {
+
+                index = recompileescape(re, index);
+
+            }
+
+            else if (c == '[')
+            {
+
+                re->nodes[index].type = RE_CLASS;
+                re->nodes[index].value = re->offset;
+
+                if (re->pattern[re->offset] == '^')
+                {
+
+                    re->nodes[index].negated = 1;
+                    re->offset++;
+
+                }
+
+                re->nodes[index].child = re->offset;
+
+                if (re->pattern[re->offset] == ']')
+                    re->offset++;
+
+                while (re->pattern[re->offset] && re->pattern[re->offset] != ']')
+                    re->offset += (re->pattern[re->offset] == '\\' && re->pattern[re->offset + 1]) ? 2 : 1;
+
+                if (re->pattern[re->offset] == ']')
+                    re->offset++;
+                else
+                    re->failed = 1;
+
+            }
+
+            else
+            {
+
+                re->nodes[index].value = (unsigned char)c;
+
+            }
+
+        }
+
+        if (!index)
+            break;
+
+        requantifier(re, index);
+
+        if (last)
+            re->nodes[last].next = index;
+        else
+            first = index;
+
+        /* an escape can be several nodes in a row, the next one follows the last of them */
+        for (last = index; re->nodes[last].type == RE_CHAR && re->nodes[last].next; last = re->nodes[last].next);
+
+    }
+
+    return first;
+
+}
+
+static unsigned int recompilegroup(struct regexp *re, unsigned int capture)
+{
+
+    unsigned int group = renew(re, RE_GROUP);
+    unsigned int last = 0;
+
+    if (!group)
+        return 0;
+
+    re->nodes[group].value = capture;
+
+    while (!re->failed)
+    {
+
+        unsigned int alternative = renew(re, RE_ALTERNATIVE);
+
+        if (!alternative)
+            return 0;
+
+        re->nodes[alternative].child = recompilesequence(re);
+
+        if (last)
+            re->nodes[last].alternative = alternative;
+        else
+            re->nodes[group].child = alternative;
+
+        last = alternative;
+
+        if (re->pattern[re->offset] != '|')
+            break;
+
+        re->offset++;
+
+    }
+
+    return group;
+
+}
+
+static char relower(char c)
+{
+
+    return (c >= 'A' && c <= 'Z') ? c + 32 : c;
+
+}
+
+static unsigned int iswordchar(char c)
+{
+
+    return cstring_isalpha(c) || cstring_isdigit(c) || c == '_';
+
+}
+
+static struct classitem reclassitem(char *pattern, unsigned int i)
+{
+
+    struct classitem item;
+    char e;
+
+    item.codepoint = (unsigned char)pattern[i];
+    item.next = i + 1;
+    item.escaped = 0;
+    item.shorthand = 0;
+
+    if (pattern[i] != '\\' || !pattern[i + 1])
+        return item;
+
+    e = pattern[i + 1];
+    item.next = i + 2;
+    item.escaped = 1;
+
+    switch (e)
+    {
+
+    case 'd':
+    case 'w':
+    case 's':
+    case 'D':
+    case 'W':
+    case 'S':
+        item.shorthand = e;
+        item.codepoint = 0;
+
+        break;
+
+    case 'n':
+        item.codepoint = '\n';
+
+        break;
+
+    case 't':
+        item.codepoint = '\t';
+
+        break;
+
+    case 'r':
+        item.codepoint = '\r';
+
+        break;
+
+    case 'f':
+        item.codepoint = '\f';
+
+        break;
+
+    case 'v':
+        item.codepoint = '\v';
+
+        break;
+
+    case 'b':
+        item.codepoint = '\b';
+
+        break;
+
+    case '0':
+        item.codepoint = 0;
+
+        break;
+
+    case 'x':
+    case 'u':
+        {
+
+            unsigned int braced = e == 'u' && pattern[item.next] == '{';
+            unsigned int digits = (braced) ? 6 : (e == 'x') ? 2 : 4;
+            unsigned int start = item.next + braced;
+            unsigned int k;
+
+            /* \xHH, \uHHHH and \u{H...} are a code point, anything shorter is the letter itself */
+            for (k = 0, item.codepoint = 0; k < digits && hexdigit(pattern[start + k]) >= 0; k++)
+                item.codepoint = item.codepoint * 16 + hexdigit(pattern[start + k]);
+
+            if (!k || (!braced && k < digits))
+            {
+
+                item.codepoint = (unsigned char)e;
+
+                break;
+
+            }
+
+            item.next = start + k + (braced && pattern[start + k] == '}');
+
+        }
+
+        break;
+
+    default:
+        item.codepoint = (unsigned char)e;
+        item.escaped = 0;
 
         break;
 
     }
 
-    default:
-        return d->cont(p, s, d->data, o);
+    return item;
 
-    }
+}
 
-    if ((lo == 0) && (d->incarn == 1))
+static unsigned int reclass(struct regexp *re, struct regexp_node *node, char c)
+{
+
+    char *pattern = re->pattern;
+    unsigned int byte = (unsigned char)c;
+    unsigned int i = node->child;
+    unsigned int first = 1;
+
+    while (pattern[i] && (pattern[i] != ']' || first))
     {
 
-        unsigned int r2 = singletail(p, d->str, d, d->ok);
+        struct classitem low = reclassitem(pattern, i);
+        struct classitem high;
 
-        if (r2 != REGEXP_FAIL)
-            return r2;
+        first = 0;
+        i = low.next;
+
+        if (low.shorthand)
+        {
+
+            char e = low.shorthand;
+
+            if ((e == 'd' && cstring_isdigit(c)) || (e == 'w' && iswordchar(c)) || (e == 's' && isspace(c)) || (e == 'D' && !cstring_isdigit(c)) || (e == 'W' && !iswordchar(c)) || (e == 'S' && !isspace(c)))
+                return 1;
+
+            continue;
+
+        }
+
+        high = low;
+
+        if (pattern[i] == '-' && pattern[i + 1] && pattern[i + 1] != ']')
+        {
+
+            high = reclassitem(pattern, i + 1);
+
+            if (high.shorthand)
+                high = low;
+            else
+                i = high.next;
+
+        }
+
+        /* strings are utf-8, so a code point past ascii from an escape matches any byte past ascii, unless it is only surrogates which utf-8 never holds */
+        if ((low.escaped || high.escaped) && high.codepoint >= 0x80)
+        {
+
+            if (byte >= 0x80 && !(low.codepoint >= 0xD800 && high.codepoint <= 0xDFFF))
+                return 1;
+
+            if (low.codepoint >= 0x80)
+                continue;
+
+            high.codepoint = 0x7F;
+
+        }
+
+        if (byte >= low.codepoint && byte <= high.codepoint)
+            return 1;
+
+        if (re->ignorecase && high.codepoint < 0x80 && (unsigned char)relower(c) >= (unsigned char)relower(low.codepoint) && (unsigned char)relower(c) <= (unsigned char)relower(high.codepoint))
+            return 1;
 
     }
 
-    if ((hi >= 1) && (d->incarn >= lo))
+    return 0;
+
+}
+
+static unsigned int rechar(struct regexp *re, struct regexp_node *node, char c)
+{
+
+    switch (node->type)
     {
 
-        unsigned int r2 = singletail(p, s, d, o);
+    case RE_CHAR:
+        return (re->ignorecase) ? relower(c) == relower((char)node->value) : c == (char)node->value;
 
-        if (r2 != REGEXP_FAIL)
-            return r2;
+    case RE_ANY:
+        return c != '\n' || re->dotall;
+
+    case RE_CLASS:
+        return reclass(re, node, (re->ignorecase) ? relower(c) : c) != node->negated;
+
+    case RE_DIGIT:
+        return cstring_isdigit(c) != node->negated;
+
+    case RE_WORD:
+        return iswordchar(c) != node->negated;
+
+    case RE_SPACE:
+        return isspace(c) != node->negated;
 
     }
 
-    if ((d->incarn > lo) && (s == d->str))
-        return REGEXP_FAIL;
-
-    if (d->incarn < hi)
-        return single(d->pat, s, d->cont, d->data, o, d->incarn + 1);
-
-    return REGEXP_FAIL;
+    return 0;
 
 }
 
-static unsigned int single(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o, unsigned int i)
+static int rematch(struct regexp *re, unsigned int index, int position, struct frame *frame);
+
+static int rerepeat(struct regexp *re, unsigned int index, int position, unsigned int count, struct frame *frame);
+
+static int reone(struct regexp *re, unsigned int index, int position, unsigned int count, struct frame *frame)
 {
 
-    struct data d2;
+    struct regexp_node *node = &re->nodes[index];
+    unsigned int alternative;
 
-    d2.cont = c;
-    d2.data = d;
-    d2.pat = p;
-    d2.str = s;
-    d2.ok = o;
-    d2.incarn = i;
-
-    return atom(p, s, singletail, &d2, o);
-
-}
-
-static unsigned int seqortail(char *p, char *s, struct data *d, unsigned int o)
-{
-
-    unsigned int r2 = d->cont(p, s, d->data, o);
-
-    if (r2 != REGEXP_FAIL)
-        return r2;
-
-    return d->cont(p, d->str, d->data, d->ok);
-
-}
-
-static unsigned int seqtail(char *p, char *s, struct data *d, unsigned int o)
-{
-
-    if (*p == '|')
+    for (alternative = node->child; alternative; alternative = re->nodes[alternative].alternative)
     {
 
-        struct data d3;
-        struct data d2;
+        struct regexp_capture saved[REGEXP_CAPTURES];
+        struct frame inner;
+        int result;
 
-        d3.cont = d->cont;
-        d3.data = d->data;
-        d3.str = s;
-        d3.ok = o;
-        d2.cont = seqortail;
-        d2.data = &d3;
-        d2.str = d->str;
-        d2.ok = d->ok;
+        buffer_copy(saved, re->captures, sizeof (struct regexp_capture) * REGEXP_CAPTURES);
 
-        return single(p + 1, d->str, seqtail, &d2, d->ok, 1);
+        inner.node = index;
+        inner.count = count;
+        inner.start = position;
+        inner.parent = frame;
+        result = rematch(re, re->nodes[alternative].child, position, &inner);
+
+        if (result >= 0)
+            return result;
+
+        buffer_copy(re->captures, saved, sizeof (struct regexp_capture) * REGEXP_CAPTURES);
 
     }
 
-    if ((*p == '\0') || (*p == ')'))
-        return d->cont(p, s, d->data, o);
-
-    return single(p, s, seqtail, d, o, 1);
+    return -1;
 
 }
 
-static unsigned int seq(char *p, char *s, unsigned int (*c)(char *, char *, struct data *, unsigned int), struct data *d, unsigned int o)
+static int rerepeat(struct regexp *re, unsigned int index, int position, unsigned int count, struct frame *frame)
 {
 
-    struct data d2;
+    struct regexp_node *node = &re->nodes[index];
+    int result = -1;
 
-    d2.cont = c;
-    d2.data = d;
-    d2.str = s;
-    d2.ok = o;
+    /* every character matched is a level of recursion, so long subjects give up instead of overflowing the stack */
+    if (++re->steps > STEPLIMIT || re->depth >= DEPTH)
+        return -1;
 
-    return seqtail(p, s, &d2, o);
+    re->depth++;
+
+    /* a single character repeats in a loop, so only groups recurse per repetition */
+    if (node->type != RE_GROUP)
+    {
+
+        unsigned int most = count;
+
+        while (most < node->max && position + (int)(most - count) < re->length && rechar(re, node, re->text[position + most - count]))
+            most++;
+
+        if (node->lazy)
+        {
+
+            for (; count <= most && result < 0; count++)
+            {
+
+                if (count >= node->min)
+                    result = rematch(re, node->next, position, frame);
+
+                position++;
+
+            }
+
+        }
+
+        else
+        {
+
+            for (; most + 1 > count && result < 0; most--)
+            {
+
+                if (most >= node->min)
+                    result = rematch(re, node->next, position + (int)(most - count), frame);
+
+            }
+
+        }
+
+        re->depth--;
+
+        return result;
+
+    }
+
+    if (!node->lazy && count < node->max)
+        result = reone(re, index, position, count, frame);
+
+    if (result < 0 && count >= node->min)
+        result = rematch(re, node->next, position, frame);
+
+    if (result < 0 && node->lazy && count < node->max)
+        result = reone(re, index, position, count, frame);
+
+    re->depth--;
+
+    return result;
 
 }
 
-static unsigned int matchtail(char *p, char *s, struct data *d, unsigned int o)
+static int rematch(struct regexp *re, unsigned int index, int position, struct frame *frame)
 {
 
-    if (*p != '\0')
-        return REGEXP_SYNTAX;
+    struct regexp_node *node;
 
-    return !(o && (*s == '\0'));
+    if (!index)
+    {
+
+        struct regexp_node *group;
+
+        if (!frame)
+            return position;
+
+        group = &re->nodes[frame->node];
+
+        if (group->value || frame->node == 1)
+        {
+
+            re->captures[group->value].start = frame->start;
+            re->captures[group->value].end = position;
+
+        }
+
+        /* a repeated group that matched nothing stops repeating */
+        if (position == frame->start)
+            return (frame->count + 1 >= group->min) ? rematch(re, group->next, position, frame->parent) : -1;
+
+        return rerepeat(re, frame->node, position, frame->count + 1, frame->parent);
+
+    }
+
+    node = &re->nodes[index];
+
+    switch (node->type)
+    {
+
+    case RE_START:
+        return (position == 0 || (re->multiline && re->text[position - 1] == '\n')) ? rematch(re, node->next, position, frame) : -1;
+
+    case RE_END:
+        return (position == re->length || (re->multiline && re->text[position] == '\n')) ? rematch(re, node->next, position, frame) : -1;
+
+    case RE_AT:
+        return (position == re->target) ? rematch(re, node->next, position, frame) : -1;
+
+    case RE_BACKREF:
+        {
+
+            struct regexp_capture *capture = &re->captures[(node->value < REGEXP_CAPTURES) ? node->value : 0];
+            int length = (capture->start >= 0 && node->value) ? capture->end - capture->start : 0;
+            int i;
+
+            /* a group that took part matches its text again, one that did not matches nothing */
+            if (position + length > re->length)
+                return -1;
+
+            for (i = 0; i < length; i++)
+            {
+
+                char a = re->text[capture->start + i];
+                char b = re->text[position + i];
+
+                if ((re->ignorecase) ? relower(a) != relower(b) : a != b)
+                    return -1;
+
+            }
+
+            return rematch(re, node->next, position + length, frame);
+
+        }
+
+    case RE_LOOK:
+        {
+
+            int saved = re->target;
+            int found = -1;
+            int start;
+
+            /* the look matches on its own from here, ahead from this position or behind ending at it */
+            if (node->value == LOOK_BEHIND)
+            {
+
+                re->target = position;
+
+                for (start = position; start >= 0 && found < 0 && re->steps <= STEPLIMIT; start--)
+                    found = rematch(re, node->child, start, 0);
+
+            }
+
+            else
+            {
+
+                found = rematch(re, node->child, position, 0);
+
+            }
+
+            re->target = saved;
+
+            return ((found >= 0) != node->negated) ? rematch(re, node->next, position, frame) : -1;
+
+        }
+
+    case RE_BOUNDARY:
+    case RE_NOTBOUNDARY:
+        {
+
+            unsigned int before = position > 0 && iswordchar(re->text[position - 1]);
+            unsigned int after = position < re->length && iswordchar(re->text[position]);
+
+            return ((before != after) == (node->type == RE_BOUNDARY)) ? rematch(re, node->next, position, frame) : -1;
+
+        }
+
+    }
+
+    return rerepeat(re, index, position, 0, frame);
 
 }
 
-unsigned int regexp_match(char *p, char *s)
+unsigned int regexp_compile(struct regexp *re, char *pattern, unsigned int flags)
 {
 
-    return seq(p, s, matchtail, 0, 1);
+    re->pattern = pattern;
+    re->offset = 0;
+    re->failed = 0;
+    re->groups = 1;
+    re->nodecount = 1;
+    re->ignorecase = (flags & REGEXP_IGNORECASE) != 0;
+    re->multiline = (flags & REGEXP_MULTILINE) != 0;
+    re->dotall = (flags & REGEXP_DOTALL) != 0;
+    re->namecount = 0;
+    re->target = -1;
+
+    recompilegroup(re, 0);
+
+    if (re->pattern[re->offset])
+        re->failed = 1;
+
+    return !re->failed;
+
+}
+
+int regexp_search(struct regexp *re, char *text, unsigned int length, int start)
+{
+
+    int position;
+
+    re->text = text;
+    re->length = length;
+    re->steps = 0;
+    re->depth = 0;
+
+    for (position = start; position <= re->length; position++)
+    {
+
+        unsigned int i;
+
+        for (i = 0; i < REGEXP_CAPTURES; i++)
+        {
+
+            re->captures[i].start = -1;
+            re->captures[i].end = -1;
+
+        }
+
+        if (rematch(re, 1, position, 0) >= 0)
+            return position;
+
+        if (re->steps > STEPLIMIT)
+            break;
+
+    }
+
+    return -1;
 
 }
 

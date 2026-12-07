@@ -1,0 +1,16 @@
+{
+  defaults {
+    service "9p"
+    clock-service "clock/0"
+    ethernet-service "ethernet/0"
+    timer-service "timer/0"
+    local-address ""
+    gateway-address ""
+    remote-address ""
+    remote-port "564"
+    domain ""
+    user "fudge"
+    aname ""
+    timeout "5000"
+  }
+}

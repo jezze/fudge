@@ -2,5 +2,6 @@
   defaults {
     prefix ""
     substr ""
+    regexp ""
   }
 }

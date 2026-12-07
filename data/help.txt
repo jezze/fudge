@@ -1,12 +1,22 @@
-To execute a program simply type the name of the program.
+To run a program, type its name. A program reads the paths given to
+it and what is piped into it, and takes options as -name value.
 
 hello                       | Hello World!
-ls                          | Print files in current working tree
+ls                          | List the current directory
+ls initrd:bin/              | List the programs
+echo initrd:data/motd.txt   | Print a file
+cd initrd:data/             | Change directory
+cd ..                       | Go up one directory
+pwd                         | Print the current directory
+ls | wc                     | Pipe one program into another
+grep -help                  | Show the options of a program
+tail -n 2 initrd:data/motd.txt
+                            | Give an option a value
+grep -regexp "^c" initrd:data/help.txt
+                            | Print the lines that match
+services                    | List the services
 
-A program does not use arguments. It only uses streams.
-
-echo /data/help.txt         | Print content of help.txt to stdout
-cd /                        | Change to root directory
-cd /system/                 | Change to home directory (from anywhere)
-cd system/                  | Change to home directory (from root)
+A path starts with a service and a colon, like initrd: or mem:. ls
+shows directories with a slash at the end. Add & after a command to
+run it in the background.
 

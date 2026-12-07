@@ -26,8 +26,6 @@
 #define JS_MODULES                      512
 #define JS_SCRATCH                      8192
 #define JS_TEXTSIZE                     4096
-#define JS_REGEXNODES                   1024
-#define JS_CAPTURES                     10
 #define JS_REGEXNEST                    4
 #define JS_CLONES                       4096
 #define JS_MEDIA                        HTML_NODES
@@ -162,61 +160,6 @@ struct js_job
 
 };
 
-struct js_renode
-{
-
-    unsigned int type;
-    unsigned int value;
-    unsigned int negated;
-    unsigned int min;
-    unsigned int max;
-    unsigned int lazy;
-    unsigned int child;
-    unsigned int alternative;
-    unsigned int next;
-
-};
-
-struct js_capture
-{
-
-    int start;
-    int end;
-
-};
-
-struct js_regexname
-{
-
-    unsigned int start;
-    unsigned int length;
-    unsigned int group;
-
-};
-
-struct js_regex
-{
-
-    char *pattern;
-    char *text;
-    int length;
-    unsigned int offset;
-    unsigned int ignorecase;
-    unsigned int failed;
-    unsigned int groups;
-    unsigned int steps;
-    unsigned int depth;
-    unsigned int multiline;
-    unsigned int dotall;
-    int target;
-    struct js_regexname names[JS_CAPTURES];
-    unsigned int namecount;
-    struct js_renode nodes[JS_REGEXNODES];
-    unsigned int nodecount;
-    struct js_capture captures[JS_CAPTURES];
-
-};
-
 struct js_module
 {
 
@@ -256,7 +199,7 @@ struct js_engine
     unsigned int timernext;
     struct js_value scratch[JS_SCRATCH];
     unsigned int scratchbusy;
-    struct js_regex regexes[JS_REGEXNEST];
+    struct regexp regexes[JS_REGEXNEST];
     unsigned int regexcount;
     unsigned int cloneoriginals[JS_CLONES];
     unsigned int clonecopies[JS_CLONES];
