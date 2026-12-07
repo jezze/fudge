@@ -1,7 +1,6 @@
 .code32
 
 .set CALL_INTERRUPT,                    0x80
-.set CALL_INDEX_DEBUG,                  0x00
 .set CALL_INDEX_PICK,                   0x01
 .set CALL_INDEX_PLACE,                  0x02
 .set CALL_INDEX_SPAWN,                  0x03
@@ -15,12 +14,6 @@
 .set CALL_INDEX_PAGEHAND,               0x0C
 
 .section .text
-
-.global call_debug
-call_debug:
-    movl $CALL_INDEX_DEBUG, %eax
-    int $CALL_INTERRUPT
-    ret
 
 .global call_despawn
 call_despawn:

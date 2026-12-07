@@ -8,6 +8,7 @@
 #define SPAWNCHUNK                      (MESSAGE_SIZE - sizeof (struct message_writerequest))
 #define SPAWNNAMESIZE                   32
 #define FS_NAMESIZE                     32
+#define FS_PATHSIZE                     1024
 
 unsigned int fs_auth(char *path)
 {
@@ -54,7 +55,7 @@ unsigned int fs_create(unsigned int target, unsigned int parent, void *buffer, u
 
 }
 
-unsigned int fs_canonical(char *out, unsigned int size, char *path)
+static unsigned int canonical(char *out, unsigned int size, char *path)
 {
 
     unsigned int length = cstring_length(path);
@@ -106,17 +107,17 @@ unsigned int fs_canonical(char *out, unsigned int size, char *path)
 unsigned int fs_absolute(char *out, unsigned int size, char *pwd, char *path)
 {
 
-    char full[1024];
+    char full[FS_PATHSIZE];
     unsigned int service = buffer_eachbyte(pwd, cstring_length(pwd), ':', 0);
 
     if (buffer_eachbyte(path, cstring_length(path), ':', 0))
-        cstring_write_fmt(full, 1024, 0, "%s\\0", path);
+        cstring_write_fmt(full, FS_PATHSIZE, 0, "%s\\0", path);
     else if (path[0] == '/')
-        cstring_write_fmt(full, 1024, 0, "%w%s\\0", pwd, &service, path);
+        cstring_write_fmt(full, FS_PATHSIZE, 0, "%w%s\\0", pwd, &service, path);
     else
-        cstring_write_fmt(full, 1024, 0, "%s%s\\0", pwd, path);
+        cstring_write_fmt(full, FS_PATHSIZE, 0, "%s%s\\0", pwd, path);
 
-    return fs_canonical(out, size, full);
+    return canonical(out, size, full);
 
 }
 
@@ -315,21 +316,7 @@ unsigned int fs_stat(unsigned int target, unsigned int id, struct record *record
 unsigned int fs_walk(unsigned int target, unsigned int parent, char *path)
 {
 
-    struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
-    struct message_walkresponse response;
-
-    path += buffer_eachbyte(path, cstring_length(path), ':', 0);
-
-    if (cstring_length(path) > MESSAGE_PATHSIZE)
-        return channel_toolong();
-
-    buffer_clear(&message, sizeof (message));
-    buffer_copy(message.path, path, cstring_length(path));
-
-    message.request.parent = parent;
-    message.request.length = cstring_length(path);
-
-    return (channel_request(target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
+    return channel_walk(target, parent, path + buffer_eachbyte(path, cstring_length(path), ':', 0));
 
 }
 
@@ -338,12 +325,12 @@ unsigned int fs_walkparent(unsigned int target, char *path)
 
     unsigned int length = fs_dirlength(path);
 
-    if (length < 1024)
+    if (length < FS_PATHSIZE)
     {
 
-        char directory[1024];
+        char directory[FS_PATHSIZE];
 
-        buffer_write(directory, 1024, path, length, 0);
+        buffer_write(directory, FS_PATHSIZE, path, length, 0);
 
         directory[length] = '\0';
 

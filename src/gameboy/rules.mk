@@ -10,7 +10,6 @@ O:=\
 L:=\
     $(DIR_LIB)/abi/abi.a \
     $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/hash/hash.a \
 
 $(DIR_SRC)/gameboy/cpu.o: CC_FLAGS:=$(filter-out -pedantic, $(CC_FLAGS))
 $(DIR_SRC)/gameboy/gameboy.o: CC_FLAGS:=$(filter-out -pedantic, $(CC_FLAGS))

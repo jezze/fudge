@@ -1,4 +1,3 @@
-.set CALL_INDEX_DEBUG,                  0x00
 .set CALL_INDEX_PICK,                   0x01
 .set CALL_INDEX_PLACE,                  0x02
 .set CALL_INDEX_SPAWN,                  0x03
@@ -28,7 +27,6 @@ call_\name:
 
 .section .text
 
-call debug, CALL_INDEX_DEBUG
 call despawn, CALL_INDEX_DESPAWN
 call kill, CALL_INDEX_KILL
 call load, CALL_INDEX_LOAD

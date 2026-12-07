@@ -1,7 +1,6 @@
 .code64
 
 .set CALL_INTERRUPT,                    0x80
-.set CALL_INDEX_DEBUG,                  0x00
 .set CALL_INDEX_PICK,                   0x01
 .set CALL_INDEX_PLACE,                  0x02
 .set CALL_INDEX_SPAWN,                  0x03
@@ -23,12 +22,6 @@
 .endm
 
 .section .text
-
-.global call_debug
-call_debug:
-    subq $CALL_FRAME, %rsp
-    movq %rdi, 8(%rsp)
-    callindex CALL_INDEX_DEBUG
 
 .global call_despawn
 call_despawn:

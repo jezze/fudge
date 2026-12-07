@@ -308,9 +308,9 @@ static void onmain(struct message *message)
         {
 
             char data[512];
-            char path[64];
+            char path[SYSTEM_LEASEPATHSIZE];
 
-            system_leasepath(path, 64, device);
+            system_leasepath(path, SYSTEM_LEASEPATHSIZE, device);
 
             if (savefile(path, data, writelease(data, 512, device, &lease)))
                 channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);

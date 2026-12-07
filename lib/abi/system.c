@@ -5,6 +5,8 @@
 #include "config.h"
 #include "system.h"
 
+#define ENTRYSIZE                       0x1000
+
 static unsigned int start(char *command, unsigned int length, unsigned int input)
 {
 
@@ -120,8 +122,8 @@ unsigned int system_feedv(void *input, unsigned int inputcount, void *output, un
 static unsigned int readentry(char *path, char *device, char *key, char *out, unsigned int size)
 {
 
-    static char data[0x1000];
-    unsigned int count = system_feed(0, 0, data, 0x1000, "mq -query \".networks[device=%s]\" -format \"{type} {%s}\" %s", device, key, path);
+    static char data[ENTRYSIZE];
+    unsigned int count = system_feed(0, 0, data, ENTRYSIZE, "mq -query \".networks[device=%s]\" -format \"{type} {%s}\" %s", device, key, path);
     unsigned int length = buffer_findbyte(data, count, '\n');
     unsigned int typelength = buffer_findbyte(data, length, ' ');
     unsigned int valuelength;
@@ -161,9 +163,9 @@ char *system_address(char *device, char *value, char *key, char *out, unsigned i
         if (readentry("initrd:data/config/network.mq", device, key, out, size) == ENTRY_DYNAMIC)
         {
 
-            char lease[64];
+            char lease[SYSTEM_LEASEPATHSIZE];
 
-            system_leasepath(lease, 64, device);
+            system_leasepath(lease, SYSTEM_LEASEPATHSIZE, device);
             readentry(lease, device, key, out, size);
 
         }

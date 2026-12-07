@@ -483,11 +483,12 @@ struct message *channel_poll(unsigned int source, unsigned int event)
 
 }
 
-static unsigned int walk(unsigned int target, unsigned int parent, char *path, unsigned int length)
+unsigned int channel_walk(unsigned int target, unsigned int parent, char *path)
 {
 
     struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
     struct message_walkresponse response;
+    unsigned int length = cstring_length(path);
 
     if (length > MESSAGE_PATHSIZE)
         return channel_toolong();
@@ -505,7 +506,7 @@ static unsigned int walk(unsigned int target, unsigned int parent, char *path, u
 unsigned int channel_lookup(char *name)
 {
 
-    return walk(MESSAGE_ROOT, 0, name, cstring_length(name));
+    return channel_walk(MESSAGE_ROOT, 0, name);
 
 }
 

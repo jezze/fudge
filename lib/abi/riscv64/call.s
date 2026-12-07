@@ -1,4 +1,3 @@
-.set CALL_INDEX_DEBUG,                  0x00
 .set CALL_INDEX_PICK,                   0x01
 .set CALL_INDEX_PLACE,                  0x02
 .set CALL_INDEX_SPAWN,                  0x03
@@ -22,12 +21,6 @@
 .endm
 
 .section .text
-
-.global call_debug
-call_debug:
-    addi sp, sp, -CALL_FRAME
-    sd a0, 8(sp)
-    callindex CALL_INDEX_DEBUG
 
 .global call_despawn
 call_despawn:
