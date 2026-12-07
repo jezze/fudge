@@ -1,7 +1,5 @@
 #define MESSAGE_SIZE                    PAGE_SIZE
-/* mail carries control, not data, so a slot is small; data goes in pages */
 #define MESSAGE_SLOTS                   16
-/* every control message fits this; data goes in pages */
 #define MESSAGE_CONTROLSIZE             256
 #define MESSAGE_PATHSIZE                240
 #define MESSAGE_TEXTSIZE                240
@@ -122,7 +120,6 @@ struct message
 
 };
 
-/* a message as a task picks it: the header, and the payload of mail copied out with it */
 struct message_box
 {
 
@@ -140,8 +137,6 @@ struct message_route
 
 };
 
-/* a complete routing table for one stage; target 0 means the owner */
-/* control messages have a fixed size, such as a path */
 struct message_id
 {
 

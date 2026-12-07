@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* the real tr, wired as sh would wire it; the page the source fills must reach this end where it was filled, never copied */
 #define BYTES                           (PAGE_SIZE * PAGE_TASKLIMIT * 4 + 123)
 #define STAGES                          2
 
@@ -69,7 +68,6 @@ static void onmain(struct message *message)
     channel_send(tr, MESSAGE_TYPE_MAIN, 0, 0);
     buffer_clear(&pipe, sizeof (struct message_pipe));
 
-    /* tr ends when its input does, so the source tells it on exit, as the stage before it in a real pipe */
     pipe.nterms = 1;
     pipe.terms[0].event = MESSAGE_TYPE_TERM;
     pipe.terms[0].to = MESSAGE_TYPE_TERM;
@@ -89,7 +87,6 @@ static void onmain(struct message *message)
         {
 
         case MESSAGE_TYPE_DATA:
-            /* the address comes first; the source also says when it waits for pages */
             if (current->source == source)
             {
 

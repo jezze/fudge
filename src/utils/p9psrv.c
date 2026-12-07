@@ -174,7 +174,6 @@ static void clunk(void)
 
 }
 
-/* the walk starts over from the root every time, at most WALKNAMES names per message */
 static unsigned int walkpath(char *path)
 {
 
@@ -277,7 +276,6 @@ static char *getpath(unsigned int id)
 
 }
 
-/* the ids are places in a table of paths, the oldest is let go when it is full */
 static unsigned int addnode(char *path)
 {
 
@@ -360,7 +358,6 @@ static unsigned int readfile(unsigned int offset, unsigned int count, void *data
 
 }
 
-/* nine p reads a directory from the start or from where the last read ended, so a later offset reads up to it again; . and .. come first */
 static unsigned int readdirectory(unsigned int id, unsigned int offset, unsigned int capacity, struct record *records)
 {
 
@@ -370,7 +367,6 @@ static unsigned int readdirectory(unsigned int id, unsigned int offset, unsigned
     unsigned int full = 0;
     unsigned int i = 0;
 
-    /* naming the entries can let go of the directory's own place in the table */
     cstring_write_fmt(path, PATHSIZE, 0, "%s\\0", getpath(id));
 
     if (offset == 0)
@@ -561,7 +557,6 @@ static unsigned int removenode(unsigned int id)
     if (!path || id == ROOT || !walkpath(path))
         return 0;
 
-    /* a remove lets go of the fid whether it worked or not */
     if (exchange(p9p_mktremove(transfer, TAG, FID)) != P9P_RREMOVE)
         return 0;
 
@@ -599,7 +594,6 @@ static void serve(struct message *message)
 
         break;
 
-    /* the data goes in the page the reader handed over with the request, which goes back filled */
     case MESSAGE_TYPE_READREQUEST:
         if ((readrequest = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length)) && (data = page_address(readrequest->page)))
             channel_give(message->source, MESSAGE_TYPE_DATA, readnode(readrequest->id, readrequest->offset, readrequest->count, PAGE_SIZE, data), data);
@@ -668,7 +662,6 @@ static void serve(struct message *message)
 
 }
 
-/* only one request talks to the server at a time; one coming in meanwhile waits in line, or is answered as failed when the line is full */
 static void onrequest(struct message *message)
 {
 
@@ -826,7 +819,6 @@ static void onmain(struct message *message)
 
     }
 
-    /* without the server there is nothing left to serve, so the service goes away with it */
     channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
     channel_close();
 

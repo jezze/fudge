@@ -432,7 +432,6 @@ static void run(void)
 
             snes_runFrame(snes);
 
-            /* also without a device, so the dsp's count of new samples stays one frame's */
             snes_setSamples(snes, audiobuffer, (audio) ? count : 1);
 
             if (audio)

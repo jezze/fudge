@@ -95,7 +95,6 @@ static unsigned int testready(unsigned int id)
         if (command(id, cb, sizeof (cb), 0, 0, 0))
             return 1;
 
-        /* a fresh device reports a unit attention first, which reading the sense data clears */
         command(id, request, sizeof (request), 1, sense, sizeof (sense));
 
     }

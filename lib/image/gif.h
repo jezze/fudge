@@ -2,7 +2,6 @@
 #define GIF_CODES                       4096
 #define GIF_INPUT                       1024
 
-/* read reads count bytes of the file at offset; only the first frame is decoded */
 struct gif
 {
 

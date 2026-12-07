@@ -332,7 +332,6 @@ unsigned int mq_find(struct mq_document *document, char *path)
     struct mq_text rest = mq_maketext(path);
     unsigned int id = (document->nnodes) ? 0 : MQ_NONE;
 
-    /* keys split by dots, [n] for the nth element, [key=value] for the first element that has it */
     while (rest.length && id != MQ_NONE)
     {
 
@@ -397,7 +396,6 @@ void mq_terminate(struct mq_document *document)
 
     unsigned int i;
 
-    /* every key and scalar ends in a zero after this, so their texts work as strings; the data is no longer a document */
     for (i = 0; i < document->nnodes; i++)
     {
 

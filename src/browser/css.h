@@ -275,7 +275,6 @@ struct css_track
 
 };
 
-/* the tracks and areas of one grid container, the style points here so it stays small */
 struct css_grid
 {
 

@@ -224,7 +224,6 @@ static void deleteend(void)
 
 }
 
-/* input is a stream of bytes, so a long one goes in as many messages as it takes */
 static void sendconsole(void *data, unsigned int count)
 {
 

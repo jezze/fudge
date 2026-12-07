@@ -150,7 +150,6 @@ static unsigned int updateundefined(unsigned int source)
 
 }
 
-/* the PCREL_HI20 results of a section, which its PCREL_LO12 relocations point back at */
 static unsigned long hiplaces[4096];
 static unsigned int hioffsets[4096];
 static unsigned int hicount;
@@ -981,7 +980,6 @@ static void load(unsigned int source, char *path)
 
     }
 
-    /* the module is linked and run from a copy in mem:, so the file it came from is never changed */
     cstring_write_fmt(mapname, 256, 0, "%s.map\\0", path);
     cstring_write_fmt(copyname, NAMESIZE, 0, "mem:%s\\0", path + fs_dirlength(path));
     cstring_write_fmt(copymapname, NAMESIZE, 0, "mem:%s.map\\0", path + fs_dirlength(path));

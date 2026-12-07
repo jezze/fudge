@@ -20,7 +20,6 @@ struct mmap_entry
 
 };
 
-/* the header's other fields take the place of one entry */
 #define MMAP_SLOTS                      (MMAP_SIZE / sizeof (struct mmap_entry) - 1)
 
 struct mmap_header

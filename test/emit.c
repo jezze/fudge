@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* odd sizes, so the pieces never line up with pages */
 #define PIECE                           1000
 
 static void onmain(struct message *message)

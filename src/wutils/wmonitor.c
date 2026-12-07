@@ -182,7 +182,6 @@ static unsigned int measure(struct sample *sample, unsigned int busy, unsigned i
     sample->busy = busy;
     sample->idle = idle;
 
-    /* a counter that went backwards was read halfway through an update */
     if (busydelta >= GLITCHLIMIT || idledelta >= GLITCHLIMIT)
         return 0;
 
@@ -249,7 +248,6 @@ static void addsize(char *id, unsigned int kib)
 
 }
 
-/* records are updated in place by key and only the extra ones removed, as unsetting a whole set scrolls its box back to the top */
 static unsigned int removestale(char *set, unsigned int count, unsigned int shown)
 {
 
@@ -268,7 +266,6 @@ static unsigned int removestale(char *set, unsigned int count, unsigned int show
 
 }
 
-/* the marker claims a number, so two monitors don't draw into the same files */
 static unsigned int createmarker(void)
 {
 
@@ -292,7 +289,6 @@ static unsigned int createmarker(void)
 
 }
 
-/* scale is the value drawn at the top, or 0 to scale to the highest visible value */
 static void creategraph(struct graph *graph, char *kind, unsigned int index, char *suffix, unsigned int scale)
 {
 
@@ -418,7 +414,6 @@ static void setupgrid(void)
 
 }
 
-/* the newest sample is the rightmost column, so the graph fills from the right */
 static void drawgraph(struct graph *graph)
 {
 
@@ -444,7 +439,6 @@ static void drawgraph(struct graph *graph)
 
 }
 
-/* the first measure covers the time since boot, so only later ones are drawn */
 static void setgraph(struct graph *graph, char *kind, unsigned int index, char *suffix, unsigned int scale, unsigned int value)
 {
 
@@ -482,7 +476,6 @@ static unsigned int countactive(struct mq_document *document, unsigned int list)
 
 }
 
-/* the last active core can not be isolated, so its button is disabled */
 static char *getactionmode(struct cpurow *row, unsigned int nactive)
 {
 
@@ -613,10 +606,8 @@ static void refreshdisk(void)
             struct graph *writegraph = &diskgraphs[i][DISKGRAPH_WRITE];
             unsigned int size = info.blockcount / (MIB / info.blocksize);
             unsigned int usage = measure(&sample->usage, info.busy, info.idle);
-            /* the first read has nothing to compare with */
             unsigned int readkib = (sample->seen) ? getspeed(info.readbytes - sample->readbytes) : 0;
             unsigned int writekib = (sample->seen) ? getspeed(info.writebytes - sample->writebytes) : 0;
-            /* filesystem usage is not known yet */
             unsigned int used = 0;
             char read[SPEEDSIZE];
             char write[SPEEDSIZE];
@@ -632,7 +623,6 @@ static void refreshdisk(void)
             writespeed(write, writekib);
             reserve();
 
-            /* a record holds at most 8 fields in the wm, so the graphs share one field and the layout adds usage, read or write */
             outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" graph \"mem:monitor%u-disk%u-\"\n", &ndisks, name, &size, &used, &usage, read, write, &instance, &i);
 
             ndisks++;
@@ -665,12 +655,10 @@ static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, un
 {
 
     struct tasksample *sample = &tasksamples[id];
-    /* a task runs on one core at a time, so its usage is its busy time over the time that passed */
     unsigned int usage = measure(&sample->usage, busy, counter - busy);
     struct tasksize own = writesize(memory);
     struct tasksize shared = writesize(mapped);
 
-    /* the first measure covers the time since the task started */
     if (!sample->seen)
         usage = 0;
 
@@ -691,7 +679,6 @@ static void forgettasks(void)
     for (i = 0; i < TASKS; i++)
     {
 
-        /* a slot left empty is measured from scratch by the next task to take it */
         if (!tasksamples[i].present)
             tasksamples[i].seen = 0;
 
@@ -741,7 +728,6 @@ static void refreshtasks(void)
 static void refresh(void)
 {
 
-    /* one message per refresh, so the wm never draws a list between its unset and its records */
     refreshcpu();
     refreshmemory();
     refreshdisk();
@@ -770,7 +756,6 @@ static void flushgraph(struct graph *graph)
 
 }
 
-/* only the graphs of the shown area are drawn */
 static void flushgraphs(void)
 {
 
@@ -811,7 +796,6 @@ static void advancegraph(struct graph *graph)
 
 }
 
-/* the graphs move one column per frame and hold the last measure for the whole interval, or with framerate 0 (sync) one column per measure */
 static void advancegraphs(void)
 {
 
@@ -976,7 +960,6 @@ static void ontimerexpire(struct message *message)
 
 }
 
-/* the new state shows at once, without waiting for the next refresh */
 static void toggleisolated(struct cpurow *row)
 {
 

@@ -252,7 +252,6 @@ static void openfile(unsigned int wm, struct record *record)
 
     closefile(wm);
 
-    /* in one message, as the wm sizes a window when the message that makes it is parsed */
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ window id \"file-window\" onclose \"closefile\"\n");
     count += cstring_write_fmt(dialog, MESSAGE_SIZE, count, "+ panel id \"file-base\" in \"file-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
     count += writeproperty(dialog, MESSAGE_SIZE, count, "name", "Name", "box", "mode \"edit\" onchange \"newname\" onenter \"rename\" ");

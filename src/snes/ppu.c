@@ -4,10 +4,6 @@
 #include "ppu.h"
 #include "snes.h"
 
-// array for layer definitions per mode:
-//   0-7: mode 0-7; 8: mode 1 + l3prio; 9: mode 7 + extbg
-
-//   0-3; layers 1-4; 4: sprites; 5: nonexistent
 static const int layersPerMode[10][12] = {
   {4, 0, 1, 4, 0, 1, 4, 2, 3, 4, 2, 3},
   {4, 0, 1, 4, 0, 1, 4, 2, 4, 2, 5, 5},
@@ -56,7 +52,6 @@ static const int spriteSizes[8][2] = {
   {16, 64}, {32, 64}, {16, 32}, {16, 32}
 };
 
-// caches & luts to reduce cpu load
 static uint32_t bright_lut[0x10];
 static uint32_t bright_now;
 static uint8_t color_clamp_lut[0x20 * 3];
@@ -65,7 +60,7 @@ static uint8_t *color_clamp_lut_i20 = &color_clamp_lut[0x20];
 static int layerCache[4] = { -1, -1, -1, -1 };
 static uint16_t bg_pixel_buf[4];
 static uint8_t bg_prio_buf[4];
-static bool bg_window_state[6]; // 0-3 (bg) 4 (spr) 5 (colorwind)
+static bool bg_window_state[6];
 
 static void ppu_handlePixel(Ppu* ppu, int x, int y);
 static int ppu_getPixel(Ppu* ppu, int x, int y, bool sub, int* r, int* g, int* b);
@@ -85,7 +80,6 @@ Ppu* ppu_init(Snes* snes) {
 }
 
 void ppu_reset(Ppu* ppu) {
-  // create brightness and color clamp LUTs (rendering opti)
   for (int i = 0; i < 0x10; i++) {
     bright_lut[i] = (i * 0x10000) / 15;
   }
@@ -94,13 +88,13 @@ void ppu_reset(Ppu* ppu) {
       color_clamp_lut[i] = 0;
     }
     if (i >= 0x20 && i <= 0x3f) {
-      color_clamp_lut[i] = i - 0x20; // 0 - 1f
+      color_clamp_lut[i] = i - 0x20;
     }
     if (i >= 0x40) {
       color_clamp_lut[i] = 0x1f;
     }
   }
-  bright_now = bright_lut[0xf]; // default
+  bright_now = bright_lut[0xf];
 
   memset(ppu->vram, 0, sizeof(ppu->vram));
   ppu->vramPointer = 0;
@@ -200,23 +194,20 @@ void ppu_reset(Ppu* ppu) {
 }
 
 bool ppu_checkOverscan(Ppu* ppu) {
-  // called at (0,225)
-  ppu->frameOverscan = ppu->overscan; // set if we have a overscan-frame
+  ppu->frameOverscan = ppu->overscan;
   return ppu->frameOverscan;
 }
 
 void ppu_handleVblank(Ppu* ppu) {
-  // called either right after ppu_checkOverscan at (0,225), or at (0,240)
   if(!ppu->forcedBlank) {
     ppu->oamAdr = ppu->oamAdrWritten;
     ppu->oamInHigh = ppu->oamInHighWritten;
     ppu->oamSecondWrite = false;
   }
-  ppu->frameInterlace = ppu->interlace; // set if we have a interlaced frame
+  ppu->frameInterlace = ppu->interlace;
 }
 
 void ppu_handleFrameStart(Ppu* ppu) {
-  // called at (0, 0)
   ppu->mosaicStartLine = 1;
   ppu->rangeOver = false;
   ppu->timeOver = false;
@@ -224,12 +215,8 @@ void ppu_handleFrameStart(Ppu* ppu) {
 }
 
 void ppu_runLine(Ppu* ppu, int line) {
-  // called for lines 1-224/239
-  // evaluate sprites
   memset(ppu->objPixelBuffer, 0, sizeof(ppu->objPixelBuffer));
   if(!ppu->forcedBlank) ppu_evaluateSprites(ppu, line - 1);
-  // NOTE: if frameskipping, return here. (ppu_evaluateSprites() must run regardless)
-  // actual line
   if(ppu->mode == 7) ppu_calculateMode7Starts(ppu, line);
   layerCache[0] = layerCache[1] = layerCache[2] = layerCache[3] = -1;
   for(int x = 0; x < 256; x+=4) {
@@ -245,7 +232,6 @@ static void ppu_handlePixel(Ppu* ppu, int x, int y) {
   int g = 0, g2 = 0;
   int b = 0, b2 = 0;
   bool halfColor = ppu->halfColor;
-  // cache for speed-up
   bg_window_state[0] = ppu_getWindowState(ppu, 0, x);
   bg_window_state[1] = ppu_getWindowState(ppu, 1, x);
   bg_window_state[2] = ppu_getWindowState(ppu, 2, x);
@@ -267,7 +253,7 @@ static void ppu_handlePixel(Ppu* ppu, int x, int y) {
       b = 0;
       bClipIfHires = true;
     }
-    int secondLayer = 5; // backdrop
+    int secondLayer = 5;
     bool mathEnabled = mainLayer < 6 && ppu->mathEnabled[mainLayer] && !(
       ppu->preventMathMode == 3 ||
       (ppu->preventMathMode == 2 && colorWindowState) ||
@@ -278,7 +264,6 @@ static void ppu_handlePixel(Ppu* ppu, int x, int y) {
       secondLayer = ppu_getPixel(ppu, x, y, true, &r2, &g2, &b2);
       if (bHighRes && bClipIfHires) { r2 = g2 = b2 = 0; }
     }
-    // TODO: math for subscreen pixels (add/sub sub to main, in hires mode)
     if(mathEnabled) {
       if(ppu->subtractColor) {
         if (ppu->addSubscreen && secondLayer != 5) {
@@ -341,8 +326,6 @@ static void ppu_handlePixel(Ppu* ppu, int x, int y) {
 }
 
 static int ppu_getPixel(Ppu* ppu, int x, int y, bool sub, int* r, int* g, int* b) {
-  // figure out which color is on this location on main- or subscreen, sets it in r, g, b
-  // returns which layer it is: 0-3 for bg layer, 4 or 6 for sprites (depending on palette), 5 for backdrop
   int actMode = ppu->mode == 1 && ppu->bg3priority ? 8 : ppu->mode;
   actMode = ppu->mode == 7 && ppu->m7extBg ? 9 : actMode;
   int layer = 5;
@@ -362,7 +345,6 @@ static int ppu_getPixel(Ppu* ppu, int x, int y, bool sub, int* r, int* g, int* b
     }
     if(layerActive) {
       if(curLayer < 4) {
-        // bg layer
         int lx = x;
         int ly = y;
         if(ppu->bgLayer[curLayer].mosaicEnabled && ppu->mosaicSize > 1) {
@@ -392,7 +374,6 @@ static int ppu_getPixel(Ppu* ppu, int x, int y, bool sub, int* r, int* g, int* b
           pixel = (bg_prio_buf[curLayer] == curPriority) ? bg_pixel_buf[curLayer] : 0;
         }
       } else {
-        // get a pixel from the sprite buffer
         pixel = 0;
         if(ppu->objPriorityBuffer[x] == curPriority) pixel = ppu->objPixelBuffer[x];
       }
@@ -412,7 +393,7 @@ static int ppu_getPixel(Ppu* ppu, int x, int y, bool sub, int* r, int* g, int* b
     *g = (color >> 5) & 0x1f;
     *b = (color >> 10) & 0x1f;
   }
-  if(layer == 4 && pixel < 0xc0) layer = 6; // sprites with palette color < 0xc0
+  if(layer == 4 && pixel < 0xc0) layer = 6;
   return layer;
 }
 
@@ -426,7 +407,6 @@ static void ppu_handleOPT(Ppu* ppu, int layer, int* lx, int* ly) {
     column = ((x - (x & 0x7)) - (ppu->bgLayer[layer].hScroll & 0xfff8)) >> 3;
   }
   if(column > 0) {
-    // fetch offset values from layer 3 tilemap
     int valid = layer == 0 ? 0x2000 : 0x4000;
     uint16_t hOffset = ppu_getOffsetValue(ppu, column - 1, 0);
     uint16_t vOffset = 0;
@@ -439,12 +419,10 @@ static void ppu_handleOPT(Ppu* ppu, int layer, int* lx, int* ly) {
       vOffset = ppu_getOffsetValue(ppu, column - 1, 1);
     }
     if(ppu->mode == 6) {
-      // TODO: not sure if correct
       if(hOffset & valid) *lx = (((hOffset & 0x3f8) + (column * 8)) * 2) | (x & 0xf);
     } else {
       if(hOffset & valid) *lx = ((hOffset & 0x3f8) + (column * 8)) | (x & 0x7);
     }
-    // TODO: not sure if correct for interlace
     if(vOffset & valid) *ly = (vOffset & 0x3ff) + (y - ppu->bgLayer[layer].vScroll);
   }
 }
@@ -461,7 +439,6 @@ static uint16_t ppu_getOffsetValue(Ppu* ppu, int col, int row) {
 }
 
 static inline void ppu_getPixelForBgLayer(Ppu* ppu, int x, int y, int layer) {
-  // figure out address of tilemap word and read it
   bool wideTiles = ppu->bgLayer[layer].bigTiles || ppu->mode == 5 || ppu->mode == 6;
   int tileBitsX = wideTiles ? 4 : 3;
   int tileHighBitX = wideTiles ? 0x200 : 0x100;
@@ -471,25 +448,19 @@ static inline void ppu_getPixelForBgLayer(Ppu* ppu, int x, int y, int layer) {
   if((x & tileHighBitX) && ppu->bgLayer[layer].tilemapWider) tilemapAdr += 0x400;
   if((y & tileHighBitY) && ppu->bgLayer[layer].tilemapHigher) tilemapAdr += ppu->bgLayer[layer].tilemapWider ? 0x800 : 0x400;
   uint16_t tile = ppu->vram[tilemapAdr & 0x7fff];
-  // check priority, get palette
   int tilePrio = (tile >> 13) & 1;
   int paletteNum = (tile & 0x1c00) >> 10;
-  // figure out position within tile
   int row = (tile & 0x8000) ? 7 - (y & 0x7) : (y & 0x7);
   int col = (tile & 0x4000) ? (x & 0x7) : 7 - (x & 0x7);
   int tileNum = tile & 0x3ff;
   if(wideTiles) {
-    // if unflipped right half of tile, or flipped left half of tile
     if(((bool) (x & 8)) ^ ((bool) (tile & 0x4000))) tileNum += 1;
   }
   if(ppu->bgLayer[layer].bigTiles) {
-    // if unflipped bottom half of tile, or flipped upper half of tile
     if(((bool) (y & 8)) ^ ((bool) (tile & 0x8000))) tileNum += 0x10;
   }
-  // read tiledata, ajust palette for mode 0
   int bitDepth = bitDepthsPerMode[ppu->mode][layer];
   if(ppu->mode == 0) paletteNum += 8 * layer;
-  // plane 1 (always)
   const uint16_t base_addr = ppu->bgLayer[layer].tileAdr + ((tileNum & 0x3ff) * 4 * bitDepth);
   const int bit2shift = 8 + col;
   int pixel = 0;
@@ -526,18 +497,15 @@ static inline void ppu_getPixelForBgLayer(Ppu* ppu, int x, int y, int layer) {
         pixel |= ((plane >> bit2shift) & 1) << 7;
     } break;
   }
-  // return cgram index, or 0 if transparent, palette number in bits 10-8 for 8-color layers
   bg_pixel_buf[layer] = (pixel == 0) ? 0 : (paletteNum << bitDepth) + pixel;
   bg_prio_buf[layer] = tilePrio;
 }
 
 static void ppu_calculateMode7Starts(Ppu* ppu, int y) {
-  // expand 13-bit values to signed values
   int hScroll = ((int16_t) (ppu->m7matrix[6] << 3)) >> 3;
   int vScroll = ((int16_t) (ppu->m7matrix[7] << 3)) >> 3;
   int xCenter = ((int16_t) (ppu->m7matrix[4] << 3)) >> 3;
   int yCenter = ((int16_t) (ppu->m7matrix[5] << 3)) >> 3;
-  // do calculation
   int clippedH = hScroll - xCenter;
   int clippedV = vScroll - yCenter;
   clippedH = (clippedH & 0x2000) ? (clippedH | ~1023) : (clippedH & 1023);
@@ -603,26 +571,20 @@ static bool ppu_getWindowState(Ppu* ppu, int layer, int x) {
 }
 
 static void ppu_evaluateSprites(Ppu* ppu, int line) {
-  // TODO: rectangular sprites
   uint8_t index = ppu->objPriority ? (ppu->oamAdr & 0xfe) : 0;
   int spritesFound = 0;
   int tilesFound = 0;
   uint8_t foundSprites[32] = {};
-  // iterate over oam to find sprites in range
   for(int i = 0; i < 128; i++) {
     uint8_t y = ppu->oam[index] >> 8;
-    // check if the sprite is on this line and get the sprite size
     uint8_t row = line - y;
     int spriteSize = spriteSizes[ppu->objSize][(ppu->highOam[index >> 3] >> ((index & 7) + 1)) & 1];
     int spriteHeight = ppu->objInterlace ? spriteSize / 2 : spriteSize;
     if(row < spriteHeight) {
-      // in y-range, get the x location, using the high bit as well
       int x = ppu->oam[index] & 0xff;
       x |= ((ppu->highOam[index >> 3] >> (index & 7)) & 1) << 8;
       if(x > 255) x -= 512;
-      // if in x-range, record
       if(x > -spriteSize || x == -256) {
-        // break if we found 32 sprites already
         spritesFound++;
         if(spritesFound > 32) {
           ppu->rangeOver = true;
@@ -634,7 +596,6 @@ static void ppu_evaluateSprites(Ppu* ppu, int line) {
     }
     index += 2;
   }
-  // iterate over found sprites backwards to fetch max 34 tile slivers
   for(int i = spritesFound; i > 0; i--) {
     index = foundSprites[i - 1];
     uint8_t y = ppu->oam[index] >> 8;
@@ -644,36 +605,29 @@ static void ppu_evaluateSprites(Ppu* ppu, int line) {
     x |= ((ppu->highOam[index >> 3] >> (index & 7)) & 1) << 8;
     if(x > 255) x -= 512;
     if(x > -spriteSize) {
-      // update row according to obj-interlace
       if(ppu->objInterlace) row = row * 2 + (ppu->evenFrame ? 0 : 1);
-      // get some data for the sprite and y-flip row if needed
       int tile = ppu->oam[index + 1] & 0xff;
       int palette = (ppu->oam[index + 1] & 0xe00) >> 9;
       bool hFlipped = ppu->oam[index + 1] & 0x4000;
       if(ppu->oam[index + 1] & 0x8000) row = spriteSize - 1 - row;
-      // fetch all tiles in x-range
       for(int col = 0; col < spriteSize; col += 8) {
         if(col + x > -8 && col + x < 256) {
-          // break if we found > 34 8*1 slivers already
           tilesFound++;
           if(tilesFound > 34) {
             ppu->timeOver = true;
             break;
           }
-          // figure out which tile this uses, looping within 16x16 pages, and get it's data
           int usedCol = hFlipped ? spriteSize - 1 - col : col;
           uint8_t usedTile = (((tile >> 4) + (row / 8)) << 4) | (((tile & 0xf) + (usedCol / 8)) & 0xf);
           uint16_t objAdr = (ppu->oam[index + 1] & 0x100) ? ppu->objTileAdr2 : ppu->objTileAdr1;
           uint16_t plane1 = ppu->vram[(objAdr + usedTile * 16 + (row & 0x7)) & 0x7fff];
           uint16_t plane2 = ppu->vram[(objAdr + usedTile * 16 + 8 + (row & 0x7)) & 0x7fff];
-          // go over each pixel
           for(int px = 0; px < 8; px++) {
             int shift = hFlipped ? px : 7 - px;
             int pixel = (plane1 >> shift) & 1;
             pixel |= ((plane1 >> (8 + shift)) & 1) << 1;
             pixel |= ((plane2 >> shift) & 1) << 2;
             pixel |= ((plane2 >> (8 + shift)) & 1) << 3;
-            // draw it in the buffer if there is a pixel here
             int screenCol = col + x + px;
             if(pixel > 0 && screenCol >= 0 && screenCol < 256) {
               ppu->objPixelBuffer[screenCol] = 0x80 + 16 * palette + pixel;
@@ -682,7 +636,7 @@ static void ppu_evaluateSprites(Ppu* ppu, int line) {
           }
         }
       }
-      if(tilesFound > 34) break; // break out of sprite-loop if max tiles found
+      if(tilesFound > 34) break;
     }
   }
 }
@@ -799,7 +753,7 @@ uint8_t ppu_read(Ppu* ppu, uint8_t adr) {
       return val;
     }
     case 0x3e: {
-      uint8_t val = 0x1; // ppu1 version (4 bit)
+      uint8_t val = 0x1;
       val |= ppu->ppu1openBus & 0x10;
       val |= ppu->rangeOver << 6;
       val |= ppu->timeOver << 7;
@@ -807,8 +761,8 @@ uint8_t ppu_read(Ppu* ppu, uint8_t adr) {
       return val;
     }
     case 0x3f: {
-      uint8_t val = 0x3; // ppu2 version (4 bit)
-      val |= ppu->snes->palTiming << 4; // ntsc/pal
+      uint8_t val = 0x3;
+      val |= ppu->snes->palTiming << 4;
       val |= ppu->ppu2openBus & 0x20;
       val |= ppu->countersLatched << 6;
       val |= ppu->evenFrame << 7;
@@ -829,7 +783,6 @@ uint8_t ppu_read(Ppu* ppu, uint8_t adr) {
 void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val) {
   switch(adr) {
     case 0x00: {
-      // TODO: oam address reset when written on first line of vblank, (and when forced blank is disabled?)
       ppu->brightness = val & 0xf;
       bright_now = bright_lut[ppu->brightness];
       ppu->forcedBlank = val & 0x80;
@@ -884,7 +837,6 @@ void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val) {
       break;
     }
     case 0x06: {
-      // TODO: mosaic line reset specifics
       ppu->bgLayer[0].mosaicEnabled = val & 0x1;
       ppu->bgLayer[1].mosaicEnabled = val & 0x2;
       ppu->bgLayer[2].mosaicEnabled = val & 0x4;
@@ -915,7 +867,6 @@ void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val) {
     case 0x0d: {
       ppu->m7matrix[6] = ((val << 8) | ppu->m7prev) & 0x1fff;
       ppu->m7prev = val;
-      // fallthrough to normal layer BG-HOFS
     }
     case 0x0f:
     case 0x11:
@@ -928,7 +879,6 @@ void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val) {
     case 0x0e: {
       ppu->m7matrix[7] = ((val << 8) | ppu->m7prev) & 0x1fff;
       ppu->m7prev = val;
-      // fallthrough to normal layer BG-VOFS
     }
     case 0x10:
     case 0x12:
@@ -961,7 +911,7 @@ void ppu_write(Ppu* ppu, uint8_t adr, uint8_t val) {
     }
     case 0x18: {
       uint16_t vramAdr = ppu_getVramRemap(ppu);
-	  if (ppu->forcedBlank || ppu->snes->inVblank) { // TODO: also cgram and oam?
+	  if (ppu->forcedBlank || ppu->snes->inVblank) {
 		ppu->vram[vramAdr & 0x7fff] = (ppu->vram[vramAdr & 0x7fff] & 0xff00) | val;
 	  }
       if(!ppu->vramIncrementOnHigh) ppu->vramPointer += ppu->vramIncrement;

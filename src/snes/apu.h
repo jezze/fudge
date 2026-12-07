@@ -27,7 +27,7 @@ struct Apu {
   uint8_t dspAdr;
   uint64_t cycles;
   SnesSync sync;
-  uint8_t inPorts[6]; // includes 2 bytes of ram
+  uint8_t inPorts[6];
   uint8_t outPorts[4];
   Timer timer[3];
 };

@@ -1,6 +1,5 @@
 #define CPIO_FIELDSIZE                  8
 
-/* newc: the fields are hexadecimal text, and names and file data start on 4-byte boundaries */
 struct cpio_header
 {
 

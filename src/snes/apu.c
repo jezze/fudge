@@ -6,7 +6,7 @@
 #include "spc.h"
 #include "dsp.h"
 
-static uint8_t bootRom[0x40]; // algorithmically constructed
+static uint8_t bootRom[0x40];
 
 static const uint8_t iplDeltas[0x40] = {
   0x18, 0x45, 0xeb, 0x61, 0x1c, 0x9a, 0xdc, 0x06, 0xa1, 0x26, 0x15, 0x07, 0x89, 0x96, 0xb8, 0xe2,
@@ -18,7 +18,7 @@ static const uint8_t iplDeltas[0x40] = {
 static void apu_cycle(Apu* apu);
 
 static uint8_t ipl_lfsr(uint32_t posTo, int32_t arrayPos) {
-  uint32_t seed = 0xa5; // it's magic! (tm)
+  uint32_t seed = 0xa5;
   uint32_t pos = 0;
   do {
     if ((pos ^ arrayPos) == posTo) break;
@@ -47,7 +47,6 @@ Apu* apu_init(Snes* snes) {
 }
 
 void apu_reset(Apu* apu) {
-  // TODO: hard reset for apu
   spc_reset(apu->spc, true);
   dsp_reset(apu->dsp);
   memset(apu->ram, 0, sizeof(apu->ram));
@@ -67,7 +66,6 @@ void apu_reset(Apu* apu) {
 }
 
 void apu_runCycles(Apu* apu) {
-  // (32040 * 32) / (1364 * 262 * 60) and (32040 * 32) / (1364 * 312 * 50) apu cycles per master cycle
   uint64_t sync_to = apu->snes->palTiming ? snes_sync(apu->snes, &apu->sync, 1068, 22165) : snes_sync(apu->snes, &apu->sync, 2136, 44671);
 
   while (apu->cycles < sync_to) {
@@ -77,11 +75,9 @@ void apu_runCycles(Apu* apu) {
 
 static void apu_cycle(Apu* apu) {
   if((apu->cycles & 0x1f) == 0) {
-    // every 32 cycles
     dsp_cycle(apu->dsp);
   }
 
-  // handle timers
   for(int i = 0; i < 3; i++) {
     if(apu->timer[i].cycles == 0) {
       apu->timer[i].cycles = i == 2 ? 16 : 128;
@@ -140,7 +136,7 @@ uint8_t apu_read(Apu* apu, uint16_t adr) {
 void apu_write(Apu* apu, uint16_t adr, uint8_t val) {
   switch(adr) {
     case 0xf0: {
-      break; // test register
+      break;
     }
     case 0xf1: {
       for(int i = 0; i < 3; i++) {

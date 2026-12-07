@@ -66,7 +66,6 @@ typedef struct SpriteEvalMachine {
 }SpriteEvalMachine;
 
 typedef struct PictureUnit {
-    // uint16_t fetch_addr;
     uint8_t has_set_addr;
     uint8_t NT;
     uint8_t AT;

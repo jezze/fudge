@@ -37,7 +37,6 @@ struct device
 static struct base_bus bus;
 static struct power_interface powerinterface;
 static void (*routines[ROUTINES][SHARED])(unsigned int irq);
-/* qemu fills the 128 virtio-mmio slots from the last one, so the bus offers the last eight */
 static struct device devices[DEVICES] = {
     {0},
     {REG_RTC, IRQ_RTC},

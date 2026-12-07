@@ -43,7 +43,6 @@ static void onmain(struct message *message)
 
     }
 
-    /* far more mail than both sides can hold, without reading the echoes first: a refused send handles its own mail, so neither side waits on the other */
     for (i = 0; i < WINDOW; i++)
     {
 

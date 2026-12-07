@@ -587,7 +587,6 @@ static void bindgroup(struct widget *each, struct list_item **instance, struct d
 
             refresh(widget, root, record);
 
-            /* the key is looked up again, as cloning and refreshing move the pool strings it points into */
             widget->instance = strpool_updatestring(widget->instance, record_getkey(record));
             *changed = 1;
 

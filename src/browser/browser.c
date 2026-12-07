@@ -624,7 +624,6 @@ static void storecookie(char *host, char *text, unsigned int length)
     if (!settings.cookies)
         return;
 
-    /* the jar goes to webc through sh, so nothing with a quote is kept */
     if (!equals || equals >= end || equals >= COOKIENAME || end - equals - 1 >= COOKIEVALUE || buffer_findbyte(text, length, '"') < length)
         return;
 
@@ -654,7 +653,6 @@ static void storecookie(char *host, char *text, unsigned int length)
 
         }
 
-        /* a cookie is removed by an age of zero or by expiring in 1970 */
         if (matchprefix(text + start, stop - start, "max-age=0") || matchprefix(text + start, stop - start, "max-age=-"))
             remove = 1;
 
@@ -824,7 +822,6 @@ static struct page loadhttp(char *url, struct request *request)
 
         writecookies(cookieline, COOKIESIZE, url);
 
-        /* a body is piped to webc, so it is never part of the command */
         if (cstring_match(request->method, "GET"))
             count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -agent \"%s\"", url, cookieline, settings.useragent);
         else
@@ -893,7 +890,6 @@ static struct page loadhttp(char *url, struct request *request)
 
             copystring(location, URLSIZE, next, cstring_length(next));
 
-            /* after a post, only 307 and 308 ask for the same request again, the others are followed with a get */
             if (status != 307 && status != 308)
                 request = &get;
 
@@ -911,7 +907,6 @@ static struct page loadhttp(char *url, struct request *request)
         if (type && !(matchprefix(type, headerlength(type), "text/html") || matchprefix(type, headerlength(type), "application/xhtml")))
             kind = (matchprefix(type, headerlength(type), "text/")) ? PAGE_TEXT : PAGE_OTHER;
 
-        /* the headers are overwritten by the body, so everything read from them comes first */
         count -= end;
 
         moveback(source, end, count);
@@ -1070,7 +1065,6 @@ static unsigned int loadstyle(unsigned int node)
 
             struct page sheetpage = load(url);
 
-            /* addresses in a stylesheet are relative to the stylesheet */
             if (sheetpage.count)
             {
 
@@ -1246,11 +1240,9 @@ static unsigned int decodepicture(struct layout_picture *picture)
     if (!pixels)
         return 0;
 
-    /* a progressive jpeg keeps its coefficients for a while in the heap after its pixels */
     if (extra)
         jpeg_decode(jpeg, (short *)(pixels + (heapused + size) / 4));
 
-    /* a gif comes whole, as its rows can be interlaced */
     if (gifs)
     {
 
@@ -1440,7 +1432,6 @@ static unsigned int loadpicture(char *url)
         pngid = (pngtarget) ? fs_walk(pngtarget, 0, url) : 0;
         pngcount = (pngid) ? fs_read_full(pngtarget, pngid, source, SOURCESIZE, 0) : 0;
 
-        /* a file that fits is read from memory, a larger one is streamed */
         if (pngcount < SOURCESIZE)
             pngid = 0;
 
@@ -1502,7 +1493,6 @@ static unsigned int addcanvas(unsigned int node)
 
     struct svg_size size;
 
-    /* a canvas is a picture of its own size that scripts draw on, painted from what they drew */
     if (picturecount >= PICTURES)
         return 0;
 
@@ -1582,7 +1572,6 @@ static void addpictures(void)
 
     }
 
-    /* background images are named in the styles, so they are computed first */
     css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
 
     loading.node = 1;
@@ -1630,7 +1619,6 @@ static void rasterize(void)
 
     }
 
-    /* each svg is drawn once at the size of its first box, a second box of another size scales it */
     for (node = 1; node < document->nodecount; node++)
     {
 
@@ -1728,7 +1716,6 @@ static void paintpage(void)
     canvas.scratch = 0;
     canvas.scratchsize = 0;
 
-    /* the heap grows by scratch space for drawing transformed boxes, after the pictures in it */
     if (heap.id && heapused + PAINT_SCRATCH * 4 <= HEAPSIZE && fs_write(heap.target, heap.id, &zero, 1, heapused + PAINT_SCRATCH * 4 - 1) == 1)
         canvas.scratchsize = PAINT_SCRATCH;
 
@@ -1746,7 +1733,6 @@ static void paintpage(void)
     if (!canvas.pixels)
         return;
 
-    /* at the shown size the page is copied into the shown image, otherwise the wm is pointed at the new one and the two change roles */
     if (viewwidth == shownwidth && height == shownheight)
     {
 
@@ -1813,7 +1799,6 @@ static void render(void)
     css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
     layout_document(layout, viewwidth, viewheight);
 
-    /* container queries need the widths of a layout, so a change is laid out once more */
     if (sheet->containerrules && measurecontainers())
     {
 
@@ -1861,7 +1846,6 @@ static void loadnextpicture(void)
         if (!src && !(element && css_backgroundurl(sheet, &styles[node])))
             continue;
 
-        /* a picture is decoded below heapbase, a render draws the svgs above it */
         heapused = heapbase;
 
         if (src && buffer_match(src, "data:", 5))
@@ -1885,8 +1869,6 @@ static void loadnextpicture(void)
         stoploading();
     else if (loading.pending && picturecount > loading.shown)
     {
-
-        /* a picture used again is shown with the next new one */
 
         render();
 
@@ -1993,7 +1975,6 @@ static struct js_rect measurenode(unsigned int node)
 static unsigned int issaferequest(struct js_request *request)
 {
 
-    /* the type goes to webc through sh like the address, and a body must fit in one request */
     return buffer_findbyte(request->type, cstring_length(request->type), '"') == cstring_length(request->type) && cstring_length(request->type) < TYPESIZE && request->count < MESSAGE_SIZE;
 
 }
@@ -2018,7 +1999,6 @@ static struct js_response fetchurl(struct js_request *request)
     how.count = request->count;
     how.type = request->type;
 
-    /* a request from a script must not change what the page shows as its own error */
     buffer_copy(saved, error, ERRORSIZE);
 
     response.count = fetchpage(url, &how).count;
@@ -2046,7 +2026,6 @@ static unsigned int addstyles(void)
     unsigned int added = 0;
     unsigned int node;
 
-    /* styles a script put in the document, like a consent banner's, count from then on */
     for (node = 1; node < document->nodecount; node++)
     {
 
@@ -2067,7 +2046,6 @@ static unsigned int runmodule(unsigned int node)
     char *src = html_getattribute(document, node, "src");
     unsigned int errors = js->errors;
 
-    /* document.currentScript is null in a module, which imports what it needs through the loader */
     js->script = 0;
 
     if (src)
@@ -2141,7 +2119,6 @@ static void runwritten(void)
 
     unsigned int next = 0;
 
-    /* scripts written by document.write run in order, right after the script that wrote them */
     while (next < js->writtencount)
     {
 
@@ -2162,7 +2139,6 @@ static unsigned int runadded(void)
     unsigned int ran = 0;
     unsigned int i;
 
-    /* scripts the page made and put in the document, like a consent or ad loader, run once each */
     for (i = 0; i < js->scriptcount; i++)
     {
 
@@ -2189,7 +2165,6 @@ static void settle(void)
 
     unsigned int round;
 
-    /* timers and added scripts can bring more of each, so this goes on for a few rounds */
     for (round = 0; round < SETTLEROUNDS; round++)
     {
 
@@ -2218,7 +2193,6 @@ static void runscripts(void)
     js_setcookie(js, cookieline);
     js_setnavigator(js, settings.useragent, settings.cookies);
 
-    /* the engine is still reset, so nothing a script of the last page left behind is taken */
     if (!settings.javascript)
         return;
 
@@ -2244,7 +2218,6 @@ static void runscripts(void)
 
     }
 
-    /* modules wait for the page like deferred scripts, then run in order */
     for (node = 1; node < count; node++)
     {
 
@@ -2276,7 +2249,6 @@ static unsigned int clicknode(unsigned int node)
 
     unsigned int handled = settings.javascript && js_click(js, node);
 
-    /* timers, scripts and styles added by the listeners take effect now, as they do on load */
     if (handled)
     {
 
@@ -2316,7 +2288,6 @@ static void takescripted(void)
     char *cookie = js_getcookie(js);
     struct js_request navigation = js_navigation(js);
 
-    /* every cookie a script wrote is one line */
     if (cookie)
     {
 
@@ -2339,11 +2310,9 @@ static void takescripted(void)
 
     }
 
-    /* the main loop opens it, so a page that keeps navigating does not nest */
     if (navigation.url && !(resolve(scripted, URLSIZE, base, navigation.url) && issafe(scripted)))
         scripted[0] = '\0';
 
-    /* a form that posts keeps its fields until the main loop opens it */
     posting = navigation.url && scripted[0] && !cstring_match(navigation.method, "GET") && issaferequest(&navigation);
 
     if (posting)
@@ -2406,7 +2375,6 @@ static void metarefresh(void)
 
         }
 
-        /* without timers a refresh is followed at once, so a slow one of the same page, often a periodic reload, is left alone, while one to another page, like after a browser check, is a redirect */
         if (delay > REFRESHDELAY && cstring_match(scripted, current))
             scripted[0] = '\0';
 
@@ -2500,7 +2468,6 @@ static void navigate(char *url, unsigned int push, struct request *request)
     else
         html_parse(document, source, loaded.count);
 
-    /* the new page has no layout yet, so scripts must not measure the boxes of the last one */
     buffer_clear(layout->boxes, sizeof (struct layout_box) * HTML_NODES);
     loadstyles();
     runscripts();
@@ -2524,7 +2491,6 @@ static void loadfonts(void)
 
     unsigned int i;
 
-    /* the outlines are read while drawing, so every font keeps its own buffer */
     for (i = 0; i < FONT_FACES; i++)
         font_load(fonts, i, fs_read_path(fontpaths[i], fonts->faces[i].data, FONT_DATA));
 
@@ -2575,7 +2541,6 @@ static void readconfig(void)
     settings.javascript = readswitch(config_getstring("javascript"), settings.javascript);
     settings.cookies = readswitch(config_getstring("cookies"), settings.cookies);
 
-    /* the agent goes to webc through sh, so one with a quote is not taken */
     if (length && length < AGENTSIZE && buffer_findbyte(agent, length, '"') == length)
         copystring(settings.useragent, AGENTSIZE, agent, length);
 
@@ -2621,7 +2586,6 @@ static void onmain(struct message *message)
             if (config)
                 channel_send(config, MESSAGE_TYPE_LINK, cstring_length("browser"), "browser");
 
-            /* pictures load one at a time, after the messages that are waiting */
             while ((loading.node || scripted[0]) ? channel_drain() : channel_process())
             {
 
@@ -2666,7 +2630,6 @@ static void onconfig(struct message *message)
 
     unsigned int old = scheme;
 
-    /* the rest is used from the next page on */
     readconfig();
 
     if (wm && scheme != old)

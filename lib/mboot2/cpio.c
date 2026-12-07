@@ -321,7 +321,6 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         }
 
-        /* the reader gets the page, copied into once from the ramdisk */
         return page_answer(source, request->page, total, server.inode);
 
     }

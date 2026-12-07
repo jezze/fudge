@@ -42,7 +42,6 @@ struct span
 };
 
 static struct message_blockinfo blockinfo;
-/* the page block data goes in and out through */
 static unsigned long blockbuffer;
 static unsigned int block;
 static unsigned int partsector;
@@ -480,7 +479,6 @@ static unsigned int stat(unsigned int id, struct record *record)
 
     cursor.length = 0;
 
-    /* getnode left the record's sector in the cache */
     if (node.type != RECORD_TYPE_DIRECTORY)
         getname(&cursor, getentryoffset(id));
 
@@ -556,7 +554,6 @@ static unsigned int findroot(void)
 
 }
 
-/* the data goes in the page the reader handed over with the request, which goes back filled */
 static void onreadrequest(struct message *message)
 {
 

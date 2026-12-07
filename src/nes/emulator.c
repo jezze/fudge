@@ -34,14 +34,12 @@ void tick_master_clock(Emulator* emulator) {
         if (emulator->type == PAL) {
             emulator->PAL_check++;
             if (emulator->PAL_check == 5) {
-                // run extra PPU cycle on 5th cycle
                 execute_ppu(&emulator->ppu);
                 emulator->PAL_check = 0;
             }
         }
     }
     if (emulator->mem.strobe && emulator->apu.cycles & 1) {
-        // controllers are strobed on a get cycle
         emulator->mem.joy1.reg = emulator->mem.joy1.status & 0xff;
         emulator->mem.joy2.reg = emulator->mem.joy2.status & 0xff;
 
@@ -53,13 +51,11 @@ void tick_master_clock(Emulator* emulator) {
 void run_frame(Emulator* emulator){
     PPU* ppu = &emulator->ppu;
 
-    // trigger turbo events
     if(ppu->frames % TURBO_SKIP == 0) {
         turbo_trigger(&emulator->mem.joy1);
         turbo_trigger(&emulator->mem.joy2);
     }
 
-    // if ppu.render is set a frame is complete
     while (!ppu->render) {
         execute(&emulator->cpu);
     }

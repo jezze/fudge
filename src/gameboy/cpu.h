@@ -55,17 +55,17 @@ struct cpu_registers_s
                 struct
                 {
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-                    unsigned char z : 1; /* Zero flag. */
-                    unsigned char n : 1; /* Add/sub flag. */
-                    unsigned char h : 1; /* Half carry flag. */
-                    unsigned char c : 1; /* Carry flag. */
+                    unsigned char z : 1;
+                    unsigned char n : 1;
+                    unsigned char h : 1;
+                    unsigned char c : 1;
                     unsigned char unused : 4;
 #else
                     unsigned char unused : 4;
-                    unsigned char c : 1; /* Carry flag. */
-                    unsigned char h : 1; /* Half carry flag. */
-                    unsigned char n : 1; /* Add/sub flag. */
-                    unsigned char z : 1; /* Zero flag. */
+                    unsigned char c : 1;
+                    unsigned char h : 1;
+                    unsigned char n : 1;
+                    unsigned char z : 1;
 #endif
                 } f_bits;
 
@@ -143,8 +143,8 @@ struct cpu_registers_s
 
     };
 
-    unsigned short sp; /* Stack pointer */
-    unsigned short pc; /* Program counter */
+    unsigned short sp;
+    unsigned short pc;
 
 };
 
@@ -160,11 +160,11 @@ struct gb_registers_s
 
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
             unsigned char unused : 5;
-            unsigned char tac_enable : 1; /* Timer enable */
-            unsigned char tac_rate : 2; /* Input clock select */
+            unsigned char tac_enable : 1;
+            unsigned char tac_rate : 2;
 #else
-            unsigned char tac_rate : 2; /* Input clock select */
-            unsigned char tac_enable : 1; /* Timer enable */
+            unsigned char tac_rate : 2;
+            unsigned char tac_enable : 1;
             unsigned char unused : 5;
 #endif
         };
@@ -196,10 +196,10 @@ struct gb_registers_s
 struct count_s
 {
 
-    unsigned int lcd_count; /* LCD Timing */
-    unsigned int div_count; /* Divider Register Counter */
-    unsigned int tima_count; /* Timer Counter */
-    unsigned int serial_count; /* Serial Counter */
+    unsigned int lcd_count;
+    unsigned int div_count;
+    unsigned int tima_count;
+    unsigned int serial_count;
 
 };
 

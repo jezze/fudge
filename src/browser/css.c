@@ -519,7 +519,6 @@ static unsigned int getmonospace(char *value, unsigned int length)
     if (!matchword(value + start, end - start, "monospace"))
         return 0;
 
-    /* fonts are never downloaded, so a list falling back to monospace gets the mono face but only monospace alone gets its smaller size */
     return (start) ? CSS_MONOSPACE_FACE : CSS_MONOSPACE_GENERIC;
 
 }
@@ -682,7 +681,6 @@ static unsigned int pooladd(struct css_sheet *sheet, char *text, unsigned int le
 
         }
 
-        /* an address keeps its case, everything around it is lowered */
         if (mode == POOL_URL && !rawfrom && i + 4 <= length && lower(text[i]) == 'u' && lower(text[i + 1]) == 'r' && lower(text[i + 2]) == 'l' && text[i + 3] == '(')
             rawfrom = i + 4;
 
@@ -691,7 +689,6 @@ static unsigned int pooladd(struct css_sheet *sheet, char *text, unsigned int le
 
         c = (rawfrom && i >= rawfrom) ? text[i] : (mode == POOL_LOWER || mode == POOL_URL) ? lower(text[i]) : text[i];
 
-        /* raw text keeps its escapes, generated content decodes them itself */
         if (c == '\\' && i + 1 < length && mode != POOL_RAW)
             c = text[++i];
 
@@ -758,7 +755,6 @@ static unsigned int findproperty(char *text, unsigned int length)
 
     }
 
-    /* text runs left to right and top to bottom, so every logical side is one physical side */
     for (i = 0; i < ALIASES; i++)
     {
 
@@ -1025,7 +1021,6 @@ static unsigned int findcompound(struct css_part *parts, unsigned int first, uns
     unsigned int start = first;
     unsigned int i;
 
-    /* the last compound starts at the last combinator outside :is, :not and :has, whose own parts can have combinators too */
     for (i = first; i < end; i += (parts[i].type == PART_IS || parts[i].type == PART_HAS) ? parts[i].name + 1 : 1)
     {
 
@@ -1139,7 +1134,6 @@ static unsigned int parselist(struct selectorparser *selectorparser, unsigned in
         else
         {
 
-            /* :is and :where forgive alternatives they can not parse, :not does not */
             if (negate || sheet->full)
                 return 0;
 
@@ -1500,7 +1494,6 @@ static unsigned int isnever(struct css_sheet *sheet, unsigned int start, unsigne
 
     unsigned int i = start;
 
-    /* only a part of the selector itself rules it out, inside :not or :is it may be the part that matches */
     while (i < end)
     {
 
@@ -1571,7 +1564,6 @@ static void parseselector(struct css_sheet *sheet, char *text, unsigned int star
 
         }
 
-        /* a pseudo element ends the selector, a bare one stands for any element */
         if (ispseudoelement(text, offset, end))
         {
 
@@ -1597,7 +1589,6 @@ static void parseselector(struct css_sheet *sheet, char *text, unsigned int star
     if (sheet->selectorcount >= CSS_SELECTORS)
         sheet->full = 1;
 
-    /* a selector that can never match is not kept, so a sheet full of hover and focus rules still fits */
     if (!offset || offset < end || combinator != COMBINATOR_NONE || sheet->selectorcount >= CSS_SELECTORS || isnever(sheet, partstart, sheet->partcount))
     {
 
@@ -1625,7 +1616,6 @@ static unsigned int nestselector(char *out, char *parent, unsigned int parentend
     unsigned int length = 0;
     unsigned int pstart = 0;
 
-    /* every parent selector is combined with every nested one, & stands for the parent and is put in front otherwise */
     while (pstart < parentend)
     {
 
@@ -1741,7 +1731,6 @@ static void parsenested(struct parser *parser, char *selector, unsigned int star
             int containermin = parser->containermin;
             int containermax = parser->containermax;
 
-            /* a nested condition applies its declarations to the selector of the rule it sits in */
             if (matchword(text + item + 1, nameend - item - 1, "media") && evaluatemedia(parser, text, nameend, stop))
                 parsebody(parser, selector, start, end, stop + 1, close, depth + 1);
             else if (matchword(text + item + 1, nameend - item - 1, "container") && evaluatecontainer(parser, text, nameend, stop))
@@ -1831,7 +1820,6 @@ static void parsebody(struct parser *parser, char *selector, unsigned int start,
     if (rule->containermin > 0 || rule->containermax < NOLIMIT)
         sheet->containerrules++;
 
-    /* declarations belong to this rule, nested rules follow it so they win over it */
     for (offset = blockstart; offset < blockend;)
     {
 
@@ -2006,7 +1994,6 @@ static int viewportbase(struct context *context, char *unit, unsigned int length
     int width = context->width;
     int height = context->height;
 
-    /* the small, large and dynamic viewports are all the same window here */
     if (length == 3 && (unit[0] == 's' || unit[0] == 'l' || unit[0] == 'd'))
     {
 
@@ -2068,7 +2055,6 @@ static struct quantity evaluatefunction(struct evaluator *evaluator, unsigned in
     if (kind == 3)
     {
 
-        /* only the preferred value may depend on the containing block, the bounds are lengths */
         if (terms[0].percent || terms[2].percent)
             evaluator->valid = 0;
 
@@ -2123,7 +2109,6 @@ static struct quantity evaluatefunction(struct evaluator *evaluator, unsigned in
 
     result = quantity(offset, percent, terms[0].length);
 
-    /* a percentage is only known at layout, so the fixed terms become a bound on it */
     if (fixed && kind == 1)
     {
 
@@ -2244,7 +2229,6 @@ static struct quantity evaluatevalue(struct evaluator *evaluator)
     if (matchword(text, unit, "pt"))
         return quantity(number.milli * 4 / 3, 0, 1);
 
-    /* angles only turn up as hues, which are counted in degrees anyway */
     if (matchword(text, unit, "deg"))
         return quantity(number.milli, 0, 0);
 
@@ -2514,7 +2498,6 @@ static struct channel readchannel(char *text, unsigned int length)
     channel.length = 0;
     channel.percent = 0;
 
-    /* a calculated channel has no element to measure against, so only plain numbers and percentages work */
     if (length > 4 && (buffer_match(text, "calc(", 5) || buffer_match(text, "min(", 4) || buffer_match(text, "max(", 4) || buffer_match(text, "clamp(", 6)))
     {
 
@@ -2647,10 +2630,8 @@ static struct colorvalue parsehsl(char *text, unsigned int length)
 
         i += channel.length;
 
-        /* saturation and lightness are percentages even without the sign */
         values[count] = (channel.percent || count == 1 || count == 2) ? channel.milli / 100 : channel.milli;
 
-        /* units after the hue, deg is the only one in use */
         while (i < length && cstring_isalpha(text[i]))
             i++;
 
@@ -2689,7 +2670,6 @@ static struct colorvalue parsemixpart(char *text, unsigned int start, unsigned i
 
     stop = end;
 
-    /* an optional percentage follows the color */
     if (stop > start && text[stop - 1] == '%')
     {
 
@@ -2730,7 +2710,6 @@ static struct colorvalue parsemix(char *text, unsigned int length)
     if (close >= length || second >= close)
         return colorvalue(0, 0);
 
-    /* every color space is mixed as srgb */
     a = parsemixpart(text, first + 1, second, &p1);
     b = parsemixpart(text, second + 1, close, &p2);
 
@@ -2789,7 +2768,6 @@ static struct colorvalue parsecolor(char *text, unsigned int length)
     if (length > 10 && buffer_match(text, "color-mix(", 10))
         return parsemix(text, length);
 
-    /* pages are drawn light, so the light half is taken */
     if (length > 11 && buffer_match(text, "light-dark(", 11))
         return parsecolor(text + 11, findstop(text, 11, length, ",") - 11);
 
@@ -2918,13 +2896,11 @@ static unsigned int setfontsize(struct context *context, char *text, unsigned in
 
         size = (value.length.unit == CSS_UNIT_PERCENT) ? (unsigned int)roundmilli(value.length.value * (int)context->parent->fontsize / 100) : (unsigned int)value.length.value;
 
-        /* only sizes relative to a keyword keep the smaller default of monospace text */
         if (value.length.unit != CSS_UNIT_PERCENT && !(length > 2 && matchword(text + length - 2, 2, "em") && text[length - 3] != 'r'))
             context->style->keyword = 0;
 
     }
 
-    /* a size of 0 hides text, other tiny sizes are kept readable */
     context->style->fontsize = (!size) ? 0 : (size < 6) ? 6 : (size > 200) ? 200 : size;
 
     return 1;
@@ -3004,7 +2980,6 @@ static void setfont(struct context *context, char *value)
         unsigned int length = buffer_findbyte(text, spans[size].length, '/');
         struct number number = parsenumber(text, length);
 
-        /* a bare number before the size is a weight */
         if (number.length && number.length == length)
             continue;
 
@@ -3079,7 +3054,6 @@ static void setfont(struct context *context, char *value)
 static unsigned int parseflexalign(char *text, unsigned int length)
 {
 
-    /* overflow guards change nothing while nothing scrolls */
     if (length > 5 && buffer_match(text, "safe ", 5))
         return parseflexalign(text + 5, length - 5);
 
@@ -3107,7 +3081,6 @@ static unsigned int parseflexalign(char *text, unsigned int length)
     if (matchword(text, length, "space-evenly"))
         return CSS_FLEX_EVENLY;
 
-    /* normal is stretch for align-items and flex-start for justify-content */
     if (matchword(text, length, "auto") || matchword(text, length, "normal"))
         return CSS_FLEX_AUTO;
 
@@ -3224,7 +3197,6 @@ static void setflex(struct context *context, char *value)
 
     }
 
-    /* a lone number means a basis of zero, so the space is shared by grow factors alone */
     if (!based)
     {
 
@@ -3269,7 +3241,6 @@ static void setflexflow(struct context *context, char *value)
 static unsigned int parsedisplay(char *text, unsigned int length)
 {
 
-    /* the old -webkit-box is kept for line-clamp, where it lays out like a block */
     if (matchword(text, length, "block") || matchword(text, length, "flow-root") || matchword(text, length, "table-caption") || matchword(text, length, "-webkit-box"))
         return CSS_DISPLAY_BLOCK;
 
@@ -3787,7 +3758,6 @@ static void storeurl(struct context *context, char *text, unsigned int length)
     unsigned int start = 4;
     unsigned int end = length;
 
-    /* the address inside url(...) without its quotes, kept until the styles are computed again */
     if (end && text[end - 1] == ')')
         end--;
 
@@ -3812,7 +3782,6 @@ static void storeurl(struct context *context, char *text, unsigned int length)
 static unsigned int bgkeyword(char *text, unsigned int length, unsigned int *vertical)
 {
 
-    /* left and top are 0%, center 50%, right and bottom 100%, in thousandths of a percent */
     vertical[0] = matchword(text, length, "top") || matchword(text, length, "bottom");
 
     if (matchword(text, length, "left") || matchword(text, length, "top"))
@@ -3850,7 +3819,6 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
             context->style->bgposition[axis].offset = 0;
             context->style->bgposition[axis].limits = 0;
 
-            /* an edge followed by a length is that far in from the edge */
             if (keyword != 50001 && i + 1 < count && !bgkeyword(value + spans[i + 1].start, spans[i + 1].length, &vertical))
             {
 
@@ -3887,7 +3855,6 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
 
     }
 
-    /* a single value leaves the other axis centered */
     if (filled == 1)
     {
 
@@ -3920,7 +3887,6 @@ static void setbgsize(struct context *context, struct span *spans, unsigned int 
     else
     {
 
-        /* one or two lengths, where auto keeps the picture's proportions */
         for (i = 0; i < count && i < 2; i++)
         {
 
@@ -3996,7 +3962,6 @@ static void setbackground(struct context *context, char *value, unsigned int ima
     unsigned int insize = 0;
     unsigned int i;
 
-    /* the shorthand sets every part, whatever it does not name goes back to the initial value */
     if (!image)
         resetbackground(context->style);
     else
@@ -4031,7 +3996,6 @@ static void setbackground(struct context *context, char *value, unsigned int ima
         if (image)
             continue;
 
-        /* position / size, where the slash can stand alone or inside a word */
         if (slash < length)
         {
 
@@ -4225,7 +4189,6 @@ static struct tracksize parsetracksize(struct context *context, char *text, unsi
     size.value = parsed.length.value;
     size.valid = parsed.valid && parsed.length.unit <= CSS_UNIT_PERCENT;
 
-    /* min(100%, 250px) in a track is the length unless the grid is narrower than it */
     if (parsed.length.limits)
     {
 
@@ -4253,7 +4216,6 @@ static struct css_track parsetrack(struct context *context, char *text, unsigned
         unsigned int comma = findstop(text, open + 1, close, ",");
         unsigned int start = skipspace(text, comma + 1, close);
 
-        /* fit-content grows with its content up to the size given */
         if (text[0] == 'f')
         {
 
@@ -4308,7 +4270,6 @@ static unsigned int addtracks(struct context *context, struct css_grid *grid, st
         char *text = value + spans[i].start;
         unsigned int length = spans[i].length;
 
-        /* line names are not used for placing, so they are skipped */
         if (text[0] == '[' || naming)
         {
 
@@ -4439,7 +4400,6 @@ static void setareas(struct context *context, char *value)
     grid->arearows = 0;
     grid->areacolumns = 0;
 
-    /* every quoted string is a row of names, a dot leaves its cell unnamed */
     while (value[i])
     {
 
@@ -4532,7 +4492,6 @@ static void setgridtemplate(struct context *context, char *value)
 
     }
 
-    /* area strings each take the row size that follows them, auto when none does */
     for (i = 0; i < slash && arealength + 8 < TEMPLATESIZE && rowlength + 8 < TEMPLATESIZE;)
     {
 
@@ -4685,7 +4644,6 @@ static void setarea(struct context *context, char *value)
 
     }
 
-    /* a single name places the item in the area of that name */
     if (part.end > part.start && cstring_isalpha(value[part.start]) && !buffer_match(value + part.start, "span", 4) && findstop(value, 0, length, "/") >= length)
     {
 
@@ -5257,10 +5215,8 @@ static void setopacity(struct context *context, char *value, unsigned int length
 
     milli = (milli < 0) ? 0 : (milli > 1000) ? 1000 : milli;
 
-    /* a box fades with everything inside it, so the factor multiplies down the tree */
     context->style->opacity = context->parent->opacity * milli / 1000;
 
-    /* a later opacity, like an animation's last frame, can bring back what zero hid */
     context->style->faded = !milli;
 
 }
@@ -5270,7 +5226,6 @@ static unsigned int setradius(struct context *context, char *value, unsigned int
 
     struct lengthvalue radius = parselength(context, value, length, context->style->fontsize);
 
-    /* an elliptical corner keeps only its horizontal radius */
     if (!radius.valid || radius.length.unit > CSS_UNIT_PERCENT || radius.length.value < 0)
         return 0;
 
@@ -5300,7 +5255,6 @@ static void setradii(struct context *context, char *value)
     if (!count)
         return;
 
-    /* the values go round from the top left as for sides, missing ones copy the opposite corner */
     for (i = 0; i < CSS_CORNERS; i++)
     {
 
@@ -5321,7 +5275,6 @@ static void addshift(struct context *context, unsigned int axis, char *text, uns
     if (!parsed.valid || parsed.length.unit > CSS_UNIT_PERCENT)
         return;
 
-    /* a pixel part rides along with a percentage as its offset, so both kinds add up */
     if (parsed.length.unit == CSS_UNIT_PERCENT)
     {
 
@@ -5355,7 +5308,6 @@ static int sinetenths(int tenths)
     unsigned int product;
     int sign = 1;
 
-    /* Bhaskara's approximation over half a turn, in tenths of a degree and thousandths of the result */
     tenths %= 3600;
 
     if (tenths < 0)
@@ -5383,7 +5335,6 @@ static int readangle(char *text, unsigned int length)
     char *unit = text + number.length;
     unsigned int rest = length - number.length;
 
-    /* an angle comes back in tenths of a degree */
     if (rest >= 4 && buffer_match(unit, "turn", 4))
         return number.milli * 36 / 10;
 
@@ -5412,7 +5363,6 @@ static void addstep(struct css_style *style, int a, int b, int c, int d)
     int m2 = style->matrix[2];
     int m3 = style->matrix[3];
 
-    /* the new step comes after the ones before it, all in thousandths and kept to what a short holds */
     style->matrix[0] = clampstep((m0 * a + m2 * b) / 1000);
     style->matrix[1] = clampstep((m1 * a + m3 * b) / 1000);
     style->matrix[2] = clampstep((m0 * c + m2 * d) / 1000);
@@ -5448,7 +5398,6 @@ static void addmatrix(struct context *context, char *name, unsigned int nameleng
 
     }
 
-    /* the arguments are split at commas and spaces alike */
     while (i < length && count < 6)
     {
 
@@ -5514,7 +5463,6 @@ static void addmatrix(struct context *context, char *name, unsigned int nameleng
         int cx = sinetenths(ax + 900);
         int cy = sinetenths(ay + 900);
 
-        /* a skew moves one axis by the tangent of its angle along the other */
         addstep(context->style, 1000, (cy) ? sinetenths(ay) * 1000 / cy : 0, (cx) ? sinetenths(ax) * 1000 / cx : 0, 1000);
 
     }
@@ -5537,7 +5485,6 @@ static void setorigin(struct context *context, char *value, unsigned int length)
     unsigned int count = countspans(value, spans, 3);
     unsigned int i;
 
-    /* the point a box turns and scales around, the middle unless named */
     for (i = 0; i < count && i < 2; i++)
     {
 
@@ -5576,7 +5523,6 @@ static void setoutline(struct context *context, unsigned int property, char *val
     unsigned int count = countspans(value, spans, 4);
     unsigned int i;
 
-    /* an outline is a width, a style and a color in any order, none or a missing style draws nothing */
     if (property == PROP_OUTLINE)
     {
 
@@ -5636,7 +5582,6 @@ static void setoutline(struct context *context, unsigned int property, char *val
 
         }
 
-        /* a line style turns a styled outline on at its medium width */
         if (property != PROP_OUTLINECOLOR && (matchword(text, size, "solid") || matchword(text, size, "dashed") || matchword(text, size, "dotted") || matchword(text, size, "double") || matchword(text, size, "auto") || matchword(text, size, "groove") || matchword(text, size, "ridge") || matchword(text, size, "inset") || matchword(text, size, "outset")))
         {
 
@@ -5660,7 +5605,6 @@ static void settextshadow(struct context *context, char *value, unsigned int len
     unsigned int color = context->style->color;
     unsigned int i;
 
-    /* the first shadow is drawn, offset by its first two lengths and without blur */
     context->style->textshadow = 0;
 
     for (i = 0; i < count && spans[i].start < end; i++)
@@ -5713,7 +5657,6 @@ static void setfilter(struct context *context, char *value, unsigned int length)
     struct css_style *style = context->style;
     unsigned int offset = 0;
 
-    /* each kept function is an amount in thousandths, one meaning unchanged where the function scales */
     style->grayscale = 0;
     style->sepia = 0;
     style->invert = 0;
@@ -5779,7 +5722,6 @@ static void settransform(struct context *context, char *value, unsigned int leng
 
     }
 
-    /* moves shift the box in layout, turning, scaling and skewing make a matrix that paint draws the box through */
     context->style->matrix[0] = 1000;
     context->style->matrix[1] = 0;
     context->style->matrix[2] = 0;
@@ -5860,7 +5802,6 @@ static void setaspect(struct context *context, char *value, unsigned int length)
     if (!width.length || width.milli <= 0)
         return;
 
-    /* the ratio is kept in thousandths of width per height, a single number means a height of one */
     if (slash >= length)
     {
 
@@ -5900,7 +5841,6 @@ static void setvalign(struct context *context, char *value, unsigned int length)
     style->valign = CSS_VALIGN_BASELINE;
     style->valignoffset = 0;
 
-    /* text-top and text-bottom are close enough to the line's own edges */
     if (matchword(value, length, "top") || matchword(value, length, "text-top"))
         style->valign = CSS_VALIGN_TOP;
     else if (matchword(value, length, "bottom") || matchword(value, length, "text-bottom"))
@@ -5977,7 +5917,6 @@ static void parseshadow(struct context *context, char *value, unsigned int start
     if (count < 2)
         return;
 
-    /* an inset shadow is drawn only without blur, as a solid frame inside the padding box */
     if (inset)
     {
 
@@ -6028,7 +5967,6 @@ static void setanimation(struct context *context, unsigned int property, char *v
     unsigned int end = findstop(value, 0, length, ",");
     unsigned int offset = 0;
 
-    /* only the first animation counts; the shorthand resets the parts it does not name */
     if (property == PROP_ANIMATION)
     {
 
@@ -6063,7 +6001,6 @@ static void setanimation(struct context *context, unsigned int property, char *v
 
             unsigned int keyframes = findkeyframes(context->sheet, value + start, stop - start);
 
-            /* times, easings and directions are not names, a name is a word that has keyframes */
             if (keyframes)
                 style->animation = keyframes;
 
@@ -6083,7 +6020,6 @@ static void setshadow(struct context *context, char *value, unsigned int length)
     context->style->shadow = 0;
     context->style->insetshadow = 0;
 
-    /* only the first outer and the first inset shadow are drawn */
     while (start < length)
     {
 
@@ -6223,7 +6159,6 @@ static void setcontent(struct context *context, char *value, unsigned int length
     content->length = 0;
     content->valid = !matchword(value, length, "none") && !matchword(value, length, "normal");
 
-    /* counters, quotes and images add nothing but still make the box */
     while (offset < length && content->valid)
     {
 
@@ -6287,7 +6222,6 @@ static void setfour(struct context *context, unsigned int first, char *value)
     if (!count)
         return;
 
-    /* top, right, bottom and left, with missing ones copied from the opposite side as for margins */
     for (side = 0; side < CSS_SIDES; side++)
     {
 
@@ -6755,7 +6689,6 @@ static void apply(struct context *context, unsigned int property, char *value)
     case PROP_OVERFLOW:
     case PROP_OVERFLOWX:
     case PROP_OVERFLOWY:
-        /* nothing scrolls inside a page, so every value but visible clips */
         if (contains(value, length, "hidden") || contains(value, length, "clip") || contains(value, length, "auto") || contains(value, length, "scroll"))
             style->overflow = 1;
         else if (matchword(value, length, "visible"))
@@ -6885,7 +6818,6 @@ static void apply(struct context *context, unsigned int property, char *value)
             struct span spans[1];
             struct lengthvalue indent;
 
-            /* hanging and each-line only change which lines are moved */
             if (!countspans(value, spans, 1))
                 break;
 
@@ -7417,7 +7349,6 @@ static unsigned int matchhas(struct matcher *matcher, unsigned int index, unsign
     struct css_part *part = &matcher->sheet->parts[index];
     unsigned int other;
 
-    /* siblings are looked for after the element, everything else inside it */
     if (part->value == HAS_NEXT || part->value == HAS_LATER)
     {
 
@@ -7529,11 +7460,9 @@ static unsigned int before(struct match *a, struct match *b)
     if (a->origin != b->origin)
         return a->origin < b->origin;
 
-    /* what a shadow says about its host gives way to what the page around it says */
     if (a->inner != b->inner)
         return a->inner > b->inner;
 
-    /* a later cascade layer wins over an earlier one whatever the specificity, and rules in no layer win over all */
     if (a->layer != b->layer)
         return a->layer < b->layer;
 
@@ -7581,7 +7510,6 @@ static unsigned int collect(struct css_sheet *sheet, struct html_document *docum
         struct css_selector *selector = &sheet->selectors[i];
         struct css_rule *rule = &sheet->rules[selector->rule];
 
-        /* a page rule reaches the tree its style sits in, and from a shadow also the host with :host */
         if (rule->origin == CSS_ORIGIN_AUTHOR && rule->scope != tree && !(node == rule->scope && hashost(sheet, selector)))
             continue;
 
@@ -7637,7 +7565,6 @@ static unsigned int matchcustom(char *name, unsigned int length, char *stored)
 
     unsigned int i;
 
-    /* declarations are read in lower case but values that hold var() are not, so names are matched without case */
     for (i = 0; i < length && stored[i]; i++)
     {
 
@@ -7699,7 +7626,6 @@ char *css_findcustom(struct css_sheet *sheet, struct html_document *document, un
         for (i = start; i < start + sheet->customcount[node]; i++)
         {
 
-            /* initial is the guaranteed-invalid value, so var() takes its fallback */
             if (matchcustom(name, length, poolstring(sheet, sheet->customs[i].name)))
                 return (cstring_match(poolstring(sheet, sheet->customs[i].value), "initial")) ? 0 : poolstring(sheet, sheet->customs[i].value);
 
@@ -7757,7 +7683,6 @@ static void expand(struct context *context, struct expansion *expansion, char *t
             while (end > start && isspace(text[end - 1]))
                 end--;
 
-            /* what var() gives stays its own tokens, so minified text next to it is kept apart */
             if (expansion->length && isjoining(expansion->text[expansion->length - 1]))
                 addspace(expansion);
 
@@ -7905,7 +7830,6 @@ static unsigned int isalttext(struct html_document *document, unsigned int node)
     char *src = html_getattribute(document, node, "src");
     char *alt = html_getattribute(document, node, "alt");
 
-    /* an image without a source is drawn as its alternative text */
     return document->nodes[node].tag == HTML_TAG_IMG && (!src || !src[0]) && alt && alt[0];
 
 }
@@ -7945,7 +7869,6 @@ static void applyhints(struct context *context, struct html_document *document, 
     if (node == document->body && (value = html_getattribute(document, node, "text")))
         applyhint(context, PROP_COLOR, value, "");
 
-    /* a canvas takes its size from the attributes as its natural size, not as a width and height */
     if (element->tag != HTML_TAG_FONT && element->tag != HTML_TAG_CANVAS && !isalttext(document, node) && (value = html_getattribute(document, node, "width")))
         applyhint(context, PROP_WIDTH, value, "px");
 
@@ -7996,7 +7919,6 @@ static void applyhints(struct context *context, struct html_document *document, 
     if (element->tag == HTML_TAG_TABLE && (value = html_getattribute(document, node, "border")) && cstring_read_value(value, cstring_length(value), 10))
         apply(context, PROP_BORDER, "1px outset gray");
 
-    /* frameborder of 0 or no takes away the frame's inset border */
     if (element->tag == HTML_TAG_IFRAME && (value = html_getattribute(document, node, "frameborder")) && (cstring_match(value, "0") || cstring_match(value, "no")))
         apply(context, PROP_BORDER, "none");
 
@@ -8005,7 +7927,6 @@ static void applyhints(struct context *context, struct html_document *document, 
 static void quirktable(struct css_style *style, struct css_style *initial)
 {
 
-    /* in quirks mode a table starts over with fonts, lines and alignment, as the html rendering rules say */
     style->fontsize = initial->fontsize;
     style->keyword = initial->keyword;
     style->lineheight = initial->lineheight;
@@ -8103,7 +8024,6 @@ static void quirkmargins(struct context *context, struct html_document *document
     unsigned int parent = parentelement(document, node);
     unsigned int tag = (parent) ? document->nodes[parent].tag : HTML_TAG_OTHER;
 
-    /* in quirks mode the default margins at the top and bottom of a body or cell are dropped, a page's own are kept */
     if (tag != HTML_TAG_BODY && tag != HTML_TAG_TD && tag != HTML_TAG_TH)
         return;
 
@@ -8154,7 +8074,6 @@ static void computeelement(struct css_sheet *sheet, struct html_document *docume
         applyrules(context, sheet, matches, count, CSS_ORIGIN_AUTHOR, 0, phase);
         applydeclarations(context, sheet, declarationmark, sheet->declarationcount - declarationmark, 0, phase);
 
-        /* an animation that fills forwards and ends is shown as its last frame, above the page's styles and below important ones */
         if (phase == PHASE_OTHER && context->style->animation && context->style->animationfill && !context->style->animationinfinite)
         {
 
@@ -8213,7 +8132,6 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
 
     inherit(&style, context->style);
 
-    /* custom properties stay with the element, so var() in a pseudo element reads the element's */
     for (phase = PHASE_FONT; phase < PHASES; phase++)
     {
 
@@ -8254,7 +8172,6 @@ static int mediamilli(char *text, unsigned int start, unsigned int end)
     while (end > start && isspace(text[end - 1]))
         end--;
 
-    /* a breakpoint like calc(1012px - .02px) is one length less another */
     if (end - start > 6 && buffer_match(text + start, "calc(", 5) && text[end - 1] == ')')
     {
 
@@ -8297,7 +8214,6 @@ static int mediamilli(char *text, unsigned int start, unsigned int end)
 static unsigned int boundwidth(struct mediabounds *bounds, char *op, unsigned int oplength, int milli)
 {
 
-    /* widths are whole pixels, so 1011.98px as a most is 1011 and as a least is 1012 */
     int floor = milli / 1000;
     int ceil = (milli + 999) / 1000;
 
@@ -8354,13 +8270,11 @@ static unsigned int evaluaterange(struct mediabounds *bounds, char *text, unsign
     unsigned int namestart = skipspace(text, start, first);
     char mirrored[2];
 
-    /* width >= 1012px */
     if (first - namestart >= 5 && buffer_match(text + namestart, "width", 5) && (first - namestart == 5 || isspace(text[namestart + 5])))
         return boundwidth(bounds, text + first, firstlength, mediamilli(text, first + firstlength, end));
 
     namestart = skipspace(text, first + firstlength, second);
 
-    /* 400px <= width, or 400px <= width <= 700px, where the first operator reads the other way round */
     if (second - namestart >= 5 && buffer_match(text + namestart, "width", 5))
     {
 
@@ -8377,7 +8291,6 @@ static unsigned int evaluaterange(struct mediabounds *bounds, char *text, unsign
 
     }
 
-    /* a range on anything else, like height, is not known here and stays out of the way as before */
     return 1;
 
 }
@@ -8388,7 +8301,6 @@ static unsigned int matchfeature(char *name, char *text, unsigned int start, uns
     unsigned int length = end - start;
     char *value = text + start;
 
-    /* the browser is a desktop window with a mouse, no forced colors and no wish for less motion or more contrast */
     if (cstring_match(name, "hover") || cstring_match(name, "any-hover"))
         return !length || matchword(value, length, "hover");
 
@@ -8558,11 +8470,9 @@ static unsigned int evaluatecontainer(struct parser *parser, char *text, unsigne
     unsigned int offset = skipspace(text, start, end);
     unsigned int matched;
 
-    /* a named container is not looked up, so its query never matches */
     if (offset >= end || text[offset] != '(')
         return 0;
 
-    /* the query is read like a media query, into the width range of the nearest container */
     parser->minwidth = parser->containermin;
     parser->maxwidth = parser->containermax;
     matched = evaluatequery(parser, text, offset, end);
@@ -8605,7 +8515,6 @@ static void parsekeyframes(struct css_sheet *sheet, char *text, unsigned int nam
     keyframes->name = pooladd(sheet, text + namestart, nameend - namestart, POOL_LOWER);
     keyframes->declarations = 0;
 
-    /* only the last frame is kept, it is where an animation that fills forwards ends */
     while (offset < close)
     {
 
@@ -8641,7 +8550,6 @@ static unsigned int orderlayers(struct css_sheet *sheet, unsigned int parent, un
 
     unsigned int i;
 
-    /* layers come in the order they were first named, and a layer's own rules come after the layers inside it */
     for (i = 0; i < sheet->layercount; i++)
     {
 
@@ -8672,14 +8580,12 @@ static unsigned int findlayer(struct css_sheet *sheet, char *name, unsigned int 
 
     }
 
-    /* past the last slot the layers share it, which keeps them under the rules in no layer */
     if (sheet->layercount >= CSS_LAYERS)
         return CSS_LAYERS - 1;
 
     while (dot && name[dot - 1] != '.')
         dot--;
 
-    /* a.b is the layer b inside a, so a is named first */
     if (dot > 1)
         parent = findlayer(sheet, name, dot - 1);
 
@@ -8707,7 +8613,6 @@ static unsigned int layerof(struct parser *parser, char *text, unsigned int star
     while (end > start && isspace(text[end - 1]))
         end--;
 
-    /* a layer inside another is named after both, and one without a name is a layer of its own */
     if (parser->layername)
         count = cstring_write(name, LAYERNAME - 1, poolstring(parser->sheet, parser->layername), 0);
 
@@ -8726,7 +8631,6 @@ static unsigned int layerof(struct parser *parser, char *text, unsigned int star
 static void parselayers(struct parser *parser, char *text, unsigned int start, unsigned int end)
 {
 
-    /* @layer a, b; only puts the layers in order */
     while (start < end)
     {
 
@@ -8943,7 +8847,6 @@ struct css_color css_parsecolor(char *text, unsigned int length)
 void css_setbase(struct css_sheet *sheet, char *url)
 {
 
-    /* addresses in what is parsed next are relative to this one, or to the page without one */
     sheet->currentbase = 0;
 
     if (url && sheet->basecount < CSS_BASES)
@@ -8959,7 +8862,6 @@ void css_setbase(struct css_sheet *sheet, char *url)
 void css_setscope(struct css_sheet *sheet, unsigned int host)
 {
 
-    /* what is parsed next applies inside the shadow of this host, or to the page with none */
     sheet->currentscope = host;
 
 }
@@ -8989,7 +8891,6 @@ unsigned int css_matchmedia(char *media)
     parser.containermin = 0;
     parser.containermax = NOLIMIT;
 
-    /* no width makes it match, so it is never needed */
     return !media || evaluatemedia(&parser, media, 0, cstring_length(media));
 
 }
@@ -9011,7 +8912,6 @@ void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int co
     parser.layer = CSS_LAYERS;
     parser.layername = 0;
 
-    /* a media attribute is a media query list, as after @media */
     if (!media || evaluatemedia(&parser, media, 0, cstring_length(media)))
         parseblock(&parser, 0, count);
 
@@ -9054,7 +8954,6 @@ static int containerwidth(struct css_sheet *sheet, struct html_document *documen
 
     }
 
-    /* without a container, or before the first layout, no container query matches */
     return -1;
 
 }
@@ -9083,13 +8982,11 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
     context.scheme = scheme;
     context.content = 0;
 
-    /* tree order, as scripts can move a node under one created after it */
     for (node = html_next(document, 0, 0); node; node = html_next(document, node, 0))
     {
 
         unsigned int parent = parentelement(document, node);
 
-        /* text in a flex container is an anonymous item that takes what its parent passes down */
         if (document->nodes[node].type == HTML_NODE_TEXT)
         {
 
@@ -9111,7 +9008,6 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
         if (document->quirks && document->nodes[node].tag == HTML_TAG_TABLE)
             quirktable(context.style, &root);
 
-        /* the old centering centers a table but not what is in it */
         if (document->nodes[node].tag == HTML_TAG_TABLE && context.style->align == CSS_ALIGN_WEBKITCENTER)
             context.style->align = CSS_ALIGN_LEFT;
 
@@ -9130,7 +9026,6 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
 
     }
 
-    /* generated boxes join the tree only now, so no selector above saw them as children */
     html_linkgenerated(document);
 
     sheet->poolcount = poolmark;

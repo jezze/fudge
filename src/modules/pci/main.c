@@ -341,67 +341,6 @@ static unsigned int bus_next(unsigned int id)
 
 }
 
-/*
-static void bus_setup(void)
-{
-
-}
-
-static unsigned int bus_next(unsigned int id)
-{
-
-    unsigned int cnum;
-    unsigned int cslot;
-    unsigned int cfunction;
-
-    for (cnum = 0; cnum < 256; cnum++)
-    {
-
-        for (cslot = 0; cslot < 32; cslot++)
-        {
-
-            unsigned int x = calcaddress(cnum, cslot, 0x00);
-            unsigned char header;
-
-            if (x <= id)
-                continue;
-
-            if (pci_inw(x, 0x00) == 0xFFFF)
-                continue;
-
-            header = pci_inb(x, 0x0E);
-
-            if (header & 0x80)
-            {
-
-                for (cfunction = 0; cfunction < 8; cfunction++)
-                {
-
-                    unsigned int y = calcaddress(cnum, cslot, cfunction);
-
-                    if (y <= id)
-                        continue;
-
-                    if (pci_inw(y, 0x00) == 0xFFFF)
-                        continue;
-
-                    return y;
-
-                }
-
-            }
-
-            return x;
-
-        }
-
-    }
-
-    return 0;
-
-}
-*/
-
 unsigned int pci_next(unsigned int id)
 {
 

@@ -17,7 +17,6 @@ struct test
 
 };
 
-/* known: why the test is expected to fail, given as its TODO; a known test that passes is reported not ok so it gets taken off; tests that count the whole pool come before audio, which keeps pages while it plays, and tests that may leave tasks holding pages go last */
 static struct test tests[TESTS] = {
     {"spawn", 0},
     {"control", 0},
@@ -68,7 +67,6 @@ static unsigned int expired(struct message *message, unsigned int id)
 
 }
 
-/* runs sh, which waits on channel 1 and drops other mail there; the deadline is armed again afterwards */
 static void dump(void)
 {
 

@@ -95,7 +95,6 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
 
         break;
 
-    /* the owner moved its content itself, so the position is not reported back to it */
     case ATTR_SCROLL:
         widget->scroll.y = attr_update(ATTR_SCROLL, value, 0);
         widget->reportedscroll = widget->scroll.y;

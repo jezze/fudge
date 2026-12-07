@@ -22,7 +22,6 @@ static void checkline(unsigned int source)
     for (i = 0; !match && substrcount && i + substrcount <= linecount; i++)
         match = buffer_match(line + i, substr, substrcount);
 
-    /* the line ends before its newline so $ matches at the end of it */
     if (!match && hasregexp)
         match = regexp_search(&regexp, line, (linecount && (line[linecount - 1] == '\n' || line[linecount - 1] == '\0')) ? linecount - 1 : linecount, 0) >= 0;
 
@@ -70,7 +69,6 @@ static void onmain(struct message *message)
 
     char *value = config_getstring("regexp");
 
-    /* the regexp points into its pattern while matching, so the pattern is kept apart from the config */
     hasregexp = cstring_length(value) > 0;
 
     if (hasregexp && (cstring_length(value) >= PATTERNSIZE || !cstring_write_fmt(pattern, PATTERNSIZE, 0, "%s\\0", value) || !regexp_compile(&regexp, pattern, 0)))

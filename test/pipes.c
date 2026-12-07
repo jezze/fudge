@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* through sh, with tr unchanged in the middle and a slow end, so the stages before it wait on their pages */
 #define BYTES                           (PAGE_SIZE * PAGE_TASKLIMIT * 8 + 123)
 #define DELAY                           20000
 #define OUTPUTSIZE                      128
@@ -19,7 +18,6 @@ static void onmain(struct message *message)
     if (count != length || !buffer_match(output, wanted, length))
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "pipe gave: %w\n", output, &count);
 
-    /* a background job writes to the log service in the kernel, which reads each page in place */
     if (!system_run(message->source, "initrd:test/emit -bytes 100 &"))
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "background pipe into the log did not run\n");
 

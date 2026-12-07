@@ -47,7 +47,6 @@ void mboot_setup(unsigned long address, unsigned long magic)
 
                 struct mboot_mmap_entry *entry = (struct mboot_mmap_entry *)current;
 
-                /* only memory below 4GB is used, as everything is mapped where it is */
                 if (entry->type == MBOOT_MMAP_AVAILABLE && !entry->address[1])
                     arch_addram(entry->address[0], (entry->length[1] || entry->length[0] > 0xFFFFFFFF - entry->address[0]) ? 0xFFFFFFFF - entry->address[0] : entry->length[0]);
 

@@ -11,10 +11,8 @@ typedef struct Input Input;
 struct Input {
   Snes* snes;
   uint8_t type;
-  // latchline
   bool latchLine;
-  // for controller
-  uint16_t currentState; // actual state
+  uint16_t currentState;
   uint16_t latchedState;
 };
 

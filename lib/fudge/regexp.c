@@ -263,7 +263,6 @@ static unsigned int recompileescape(struct regexp *re, unsigned int index)
     unsigned int last;
     unsigned int i;
 
-    /* \1 to \9 and \k<name> match what a group matched */
     if (c >= '1' && c <= '9')
     {
 
@@ -309,7 +308,6 @@ static unsigned int recompileescape(struct regexp *re, unsigned int index)
 
     }
 
-    /* \xHH, \uHHHH and \u{H...} are a code point, which strings keep as utf-8, one node per byte */
     if (c == 'u' && re->pattern[re->offset] == '{')
     {
 
@@ -359,7 +357,6 @@ static unsigned int recompilelook(struct regexp *re)
     if (!look)
         return 0;
 
-    /* (?= and (?! look ahead, (?<= and (?<! look behind */
     re->offset++;
 
     if (re->pattern[re->offset] == '<')
@@ -373,7 +370,6 @@ static unsigned int recompilelook(struct regexp *re)
     re->nodes[look].negated = re->pattern[re->offset++] == '!';
     re->nodes[look].child = recompilegroup(re, 0);
 
-    /* behind, every alternative has to end where the look started */
     for (alternative = (re->nodes[look].value == LOOK_BEHIND && re->nodes[look].child) ? re->nodes[re->nodes[look].child].child : 0; alternative; alternative = re->nodes[alternative].alternative)
     {
 
@@ -440,7 +436,6 @@ static unsigned int recompilesequence(struct regexp *re)
                 else if (re->pattern[re->offset] == '?' && re->pattern[re->offset + 1] == '<')
                 {
 
-                    /* a named group is an ordinary capture whose name is remembered */
                     unsigned int start = re->offset + 2;
                     unsigned int end = start;
 
@@ -569,7 +564,6 @@ static unsigned int recompilesequence(struct regexp *re)
         else
             first = index;
 
-        /* an escape can be several nodes in a row, the next one follows the last of them */
         for (last = index; re->nodes[last].type == RE_CHAR && re->nodes[last].next; last = re->nodes[last].next);
 
     }
@@ -707,7 +701,6 @@ static struct classitem reclassitem(char *pattern, unsigned int i)
             unsigned int start = item.next + braced;
             unsigned int k;
 
-            /* \xHH, \uHHHH and \u{H...} are a code point, anything shorter is the letter itself */
             for (k = 0, item.codepoint = 0; k < digits && hexdigit(pattern[start + k]) >= 0; k++)
                 item.codepoint = item.codepoint * 16 + hexdigit(pattern[start + k]);
 
@@ -781,7 +774,6 @@ static unsigned int reclass(struct regexp *re, struct regexp_node *node, char c)
 
         }
 
-        /* strings are utf-8, so a code point past ascii from an escape matches any byte past ascii, unless it is only surrogates which utf-8 never holds */
         if ((low.escaped || high.escaped) && high.codepoint >= 0x80)
         {
 
@@ -879,13 +871,11 @@ static int rerepeat(struct regexp *re, unsigned int index, int position, unsigne
     struct regexp_node *node = &re->nodes[index];
     int result = -1;
 
-    /* every character matched is a level of recursion, so long subjects give up instead of overflowing the stack */
     if (++re->steps > STEPLIMIT || re->depth >= DEPTH)
         return -1;
 
     re->depth++;
 
-    /* a single character repeats in a loop, so only groups recurse per repetition */
     if (node->type != RE_GROUP)
     {
 
@@ -966,7 +956,6 @@ static int rematch(struct regexp *re, unsigned int index, int position, struct f
 
         }
 
-        /* a repeated group that matched nothing stops repeating */
         if (position == frame->start)
             return (frame->count + 1 >= group->min) ? rematch(re, group->next, position, frame->parent) : -1;
 
@@ -995,7 +984,6 @@ static int rematch(struct regexp *re, unsigned int index, int position, struct f
             int length = (capture->start >= 0 && node->value) ? capture->end - capture->start : 0;
             int i;
 
-            /* a group that took part matches its text again, one that did not matches nothing */
             if (position + length > re->length)
                 return -1;
 
@@ -1021,7 +1009,6 @@ static int rematch(struct regexp *re, unsigned int index, int position, struct f
             int found = -1;
             int start;
 
-            /* the look matches on its own from here, ahead from this position or behind ending at it */
             if (node->value == LOOK_BEHIND)
             {
 

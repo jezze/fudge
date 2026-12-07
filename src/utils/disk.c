@@ -3,7 +3,6 @@
 #include <disk.h>
 
 static struct message_blockinfo blockinfo;
-/* the page block data goes in and out through */
 static unsigned long blockbuffer;
 
 static void printpartition(unsigned int source, struct mbr_partition *partition)

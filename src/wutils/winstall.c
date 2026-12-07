@@ -187,7 +187,6 @@ static void writedirectory(struct archive *archive, unsigned int source, unsigne
 
     }
 
-    /* children come before their directory and the root comes last, as with find -depth, since the kernel looks for a parent after its child */
     writeheader(archive, MODE_DIRECTORY, 0, name);
 
 }

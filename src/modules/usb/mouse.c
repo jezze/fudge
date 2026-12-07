@@ -25,11 +25,9 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 
         mouse_notifybuttons(&mouseinterface, report[0] & 0x07);
 
-        /* y grows downwards, as the mouse interface wants it */
         if (relx || rely)
             mouse_notifymove(&mouseinterface, relx, rely);
 
-        /* the wheel is positive away from the user, the opposite of a ps/2 mouse */
         if (count > 3 && report[3])
             mouse_notifyscroll(&mouseinterface, -(char)report[3]);
 

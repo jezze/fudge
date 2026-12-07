@@ -661,7 +661,6 @@ static void place(struct widget *widget, struct util_region *placement, struct u
     if (widget_isscrollable(widget))
     {
 
-        /* with an extent the owner draws the scrolled content itself, so the children stay in view */
         if (!widget->attributes.extent)
             widget->cplacement.position.y -= widget->scroll.y;
 
@@ -788,7 +787,6 @@ static struct util_size getsizeeach(struct widget *widget, struct util_size *lim
     {
 
         unsigned int records = record_count(widget->source, strpool_getstring(widget->attributes.data));
-        /* rows still bound keep their room until the next bind, so the stride is not measured from squeezed rows */
         unsigned int rows = util_max(records, widget->rowfirst + widget->rowcount);
         unsigned int length = widget->rowstride * rows + render_unit(widget->attributes.padding) * 2;
 

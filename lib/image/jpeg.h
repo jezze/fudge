@@ -37,7 +37,6 @@ struct jpeg_component
 
 };
 
-/* read reads count bytes of the file at offset; a progressive file, or one with a scan per component, needs needed bytes given to jpeg_decode */
 struct jpeg
 {
 

@@ -385,7 +385,6 @@ void pool_setup(void)
 
     }
 
-    /* MESSAGE_ROOT is never free and never renewed, so its inode stays the same */
     for (i = MESSAGE_ROOT + 1; i < POOL_NODES; i++)
     {
 
@@ -408,7 +407,6 @@ void pool_setup(void)
 
     slot = 0;
 
-    /* a channel 0 mailbox for every task, and smaller ones for replies, which need room for little more than one */
     for (i = 1; i < POOL_MAILBOXES; i++)
     {
 

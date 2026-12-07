@@ -5,7 +5,6 @@
 static unsigned int mapcodepoint(unsigned int codepoint)
 {
 
-    /* spaces of other widths are drawn as plain ones, a tab or newline never reaches a glyph */
     switch (codepoint)
     {
 
@@ -119,7 +118,6 @@ struct font_glyph *font_getglyph(struct font_set *fonts, struct font_choice choi
 
     }
 
-    /* a full table starts over rather than evicting, the page needs few distinct glyphs */
     if (fonts->entrycount >= FONT_ENTRIES * 3 / 4)
     {
 
@@ -133,10 +131,8 @@ struct font_glyph *font_getglyph(struct font_set *fonts, struct font_choice choi
     glyph = &fonts->entries[index];
     glyph->key = key;
     glyph->id = id;
-    /* glyphs step whole pixels as hinted text does, which keeps every letter on the pixel grid */
     glyph->advance = (face->ttf.unitsperem) ? scale(face, choice, (int)ttf_getadvance(&face->ttf, id)) * 64 : 0;
 
-    /* icon fonts are not loaded, their glyphs keep the square they would take up and draw nothing */
     if (isicon(codepoint))
         glyph->advance = choice.size * 64;
     glyph->rendered = 0;

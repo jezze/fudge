@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* larger than the pages a task may hold, read twice: whole pages, and odd pieces at shifting offsets */
 #define PATH                            "initrd:bin/wm"
 #define PIECE                           1000
 

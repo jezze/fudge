@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* real pipelines run side by side; a freeze shows as a hang, pressure on a mailbox as the kernel's retry log */
 #define HELPERS                         4
 
 static void setoption(unsigned int target, char *key, unsigned int value)
@@ -20,7 +19,6 @@ static void onmain(struct message *message)
     unsigned int i;
     struct message *current;
 
-    /* spawning waits on channel 1 and drops other mail there, so all are spawned before any starts */
     for (started = 0; started < HELPERS; started++)
     {
 

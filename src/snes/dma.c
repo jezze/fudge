@@ -173,23 +173,18 @@ void dma_write(Dma* dma, uint16_t adr, uint8_t val) {
 }
 
 static void dma_waitCycle(Dma* dma) {
-  // run hdma if requested, no sync (already sycned due to dma)
   if(dma->hdmaInitRequested) dma_initHdma(dma, false, 0);
   if(dma->hdmaRunRequested) dma_doHdma(dma, false, 0);
   snes_runCycles(dma->snes, 8);
 }
 
 static void dma_doDma(Dma* dma, int cpuCycles) {
-  // nmi/irq is delayed by 1 opcode if requested during dma/hdma
   dma->snes->cpu->intDelay = true;
-  // align to multiple of 8
   snes_syncCycles(dma->snes, true, 8);
-  // full transfer overhead
   dma_waitCycle(dma);
   for(int i = 0; i < 8; i++) {
     if(!dma->channel[i].dmaActive) continue;
-    // do channel i
-    dma_waitCycle(dma); // overhead per channel
+    dma_waitCycle(dma);
     int offIndex = 0;
     while(dma->channel[i].dmaActive) {
       dma_waitCycle(dma);
@@ -207,30 +202,24 @@ static void dma_doDma(Dma* dma, int cpuCycles) {
       }
     }
   }
-  // re-align to cpu cycles
   snes_syncCycles(dma->snes, false, cpuCycles);
 }
 
 static void dma_initHdma(Dma* dma, bool doSync, int cpuCycles) {
   dma->hdmaInitRequested = false;
   bool hdmaEnabled = false;
-  // check if a channel is enabled, and do reset
   for(int i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive) hdmaEnabled = true;
     dma->channel[i].doTransfer = false;
     dma->channel[i].terminated = false;
   }
   if(!hdmaEnabled) return;
-  // nmi/irq is delayed by 1 opcode if requested during dma/hdma
   dma->snes->cpu->intDelay = true;
   if(doSync) snes_syncCycles(dma->snes, true, 8);
-  // full transfer overhead
   snes_runCycles(dma->snes, 8);
   for(int i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive) {
-      // terminate any dma
       dma->channel[i].dmaActive = false;
-      // load address, repCount, and indirect address if needed
       snes_runCycles(dma->snes, 8);
       dma->channel[i].tableAdr = dma->channel[i].aAdr;
       dma->channel[i].repCount = snes_read(dma->snes, (dma->channel[i].aBank << 16) | dma->channel[i].tableAdr++);
@@ -258,17 +247,12 @@ static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
     }
   }
   if(!hdmaActive) return;
-  // nmi/irq is delayed by 1 opcode if requested during dma/hdma
   dma->snes->cpu->intDelay = true;
   if(doSync) snes_syncCycles(dma->snes, true, 8);
-  // full transfer overhead
   snes_runCycles(dma->snes, 8);
-  // do all copies
   for(int i = 0; i < 8; i++) {
-    // terminate any dma
     if(dma->channel[i].hdmaActive) dma->channel[i].dmaActive = false;
     if(dma->channel[i].hdmaActive && !dma->channel[i].terminated) {
-      // do the hdma
       if(dma->channel[i].doTransfer) {
         for(int j = 0; j < transferLength[dma->channel[i].mode]; j++) {
           snes_runCycles(dma->snes, 8);
@@ -287,7 +271,6 @@ static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
       }
     }
   }
-  // do all updates
   for(int i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive && !dma->channel[i].terminated) {
       dma->channel[i].repCount--;
@@ -299,7 +282,6 @@ static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
         dma->channel[i].tableAdr++;
         if(dma->channel[i].indirect) {
           if(dma->channel[i].repCount == 0 && i == lastActive) {
-            // if this is the last active channel, only fetch high, and use 0 for low
             dma->channel[i].size = 0;
           } else {
             snes_runCycles(dma->snes, 8);
@@ -317,11 +299,9 @@ static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
 }
 
 static void dma_transferByte(Dma* dma, uint16_t aAdr, uint8_t aBank, uint8_t bAdr, bool fromB) {
-  // accessing 0x2180 via b-bus while a-bus accesses ram gives open bus
   bool validB = !(bAdr == 0x80 && (aBank == 0x7e || aBank == 0x7f || (
     (aBank < 0x40 || (aBank >= 0x80 && aBank < 0xc0)) && aAdr < 0x2000
   )));
-  // accesing b-bus, or dma regs via a-bus gives open bus
   bool validA = !((aBank < 0x40 || (aBank >= 0x80 && aBank < 0xc0)) && (
     aAdr == 0x420b || aAdr == 0x420c || (aAdr >= 0x4300 && aAdr < 0x4380) || (aAdr >= 0x2100 && aAdr < 0x2200)
   ));
@@ -335,8 +315,6 @@ static void dma_transferByte(Dma* dma, uint16_t aAdr, uint8_t aBank, uint8_t bAd
 }
 
 void dma_handleDma(Dma* dma, int cpuCycles) {
-  // if hdma triggered, do it, except if dmastate indicates dma will be done now
-  // (it will be done as part of the dma in that case)
   if(dma->hdmaInitRequested && dma->dmaState != 2) dma_initHdma(dma, true, cpuCycles);
   if(dma->hdmaRunRequested && dma->dmaState != 2) dma_doHdma(dma, true, cpuCycles);
   if(dma->dmaState == 1) {
@@ -344,7 +322,6 @@ void dma_handleDma(Dma* dma, int cpuCycles) {
     return;
   }
   if(dma->dmaState == 2) {
-    // do dma
     dma_doDma(dma, cpuCycles);
     dma->dmaState = 0;
   }

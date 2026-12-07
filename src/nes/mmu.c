@@ -31,11 +31,9 @@ void write_mem(Memory* mem, uint16_t address, uint8_t value){
         return;
     }
 
-    // resolve mirrored registers
     if(address < IO_REG_MIRRORED_END)
         address = 0x2000 + (address - 0x2000) % 0x8;
 
-    // handle all IO registers
     if(address < IO_REG_END){
         PPU* ppu = &mem->emulator->ppu;
         APU* apu = &mem->emulator->apu;
@@ -153,11 +151,9 @@ uint8_t read_mem(Memory* mem, uint16_t address){
         return mem->bus;
     }
     
-    // resolve mirrored registers
     if(address < IO_REG_MIRRORED_END)
         address = 0x2000 + (address - 0x2000) % 0x8;
 
-    // handle all IO registers
     if(address < IO_REG_END){
         PPU* ppu = &mem->emulator->ppu;
         switch (address) {
@@ -178,7 +174,6 @@ uint8_t read_mem(Memory* mem, uint16_t address){
             case PPU_SCROLL:
             case PPU_ADDR:
             case OAM_ADDR:
-                // ppu open bus
                 mem->bus = ppu->latch;
                 return mem->bus;
             case JOY1:
@@ -190,13 +185,9 @@ uint8_t read_mem(Memory* mem, uint16_t address){
                 mem->bus |= read_joypad(&mem->joy2) & 0x1f;
                 return mem->bus;
             case APU_STATUS:
-                // BIT 5 is open bus
-                // reading from $4015 does not update the mem bus
-                // it however updates the internal bus
                 mem->emulator->cpu.ibus = (read_apu_status(&mem->emulator->apu) & ~BIT_5) | (mem->emulator->cpu.ibus & BIT_5);
                 return mem->emulator->cpu.ibus;
             default:
-                // open bus
                 return mem->bus;
         }
     }

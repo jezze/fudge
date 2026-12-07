@@ -59,7 +59,6 @@ static unsigned int findidle(void)
 
 }
 
-/* isolated cores keep their turn but are passed over */
 static unsigned int findnext(void)
 {
 
@@ -90,7 +89,6 @@ static void coreassign(unsigned int itask)
     unsigned int icore = findidle();
     struct core *core;
 
-    /* a woken task goes to an idle core if there is one, otherwise the cores take turns */
     if (icore == POOL_CORES)
         icore = findnext();
 
@@ -135,7 +133,6 @@ static unsigned int countactive(void)
 
 }
 
-/* the last active core is never isolated, as the tasks need somewhere to run */
 static unsigned int isolate(unsigned int icore)
 {
 
@@ -154,7 +151,6 @@ static unsigned int isolate(unsigned int icore)
 
     spinlock_release(&spinlock);
 
-    /* the core hands its tasks over the next time it schedules, which a core asking for itself does on the way back */
     if (status == MESSAGE_OK && icore != apic_getid())
         apic_sendint(icore, APIC_REG_ICR_LEVEL_ASSERT | 0xFE);
 

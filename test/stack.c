@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* runs far past the old fixed 32 KiB stack and 2 MiB code region: deep recursion, one frame that skips many pages, and a large bss */
 #define DEPTH                           4096
 #define FRAMESIZE                       1024
 #define BIGFRAMESIZE                    0x00010000

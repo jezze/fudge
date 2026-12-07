@@ -240,8 +240,6 @@ static void detect(void)
         if (madt->flags & 0x01)
         {
 
-            /* pic_disable(); */
-
         }
 
         while (madttable < madtend)
@@ -286,8 +284,6 @@ static void detect(void)
 
             if (entry->type == 4)
             {
-
-                /* local apic nmi */
 
             }
 
@@ -370,7 +366,6 @@ static void enablex2apic(void)
     if (data.eax & MSR_APIC_X2APIC)
         return;
 
-    /* going straight from disabled to x2apic is not allowed, so enable first */
     data.eax |= MSR_APIC_ENABLE;
 
     msr_set(MSR_APIC, &data);
@@ -393,7 +388,6 @@ static void setuplocal(unsigned int lint0, unsigned int lint1)
 
     apic_outd(APIC_REG_TPR, 0x00000000);
 
-    /* x2apic has no DFR and a read-only LDR */
     if (!x2apic)
     {
 
@@ -468,7 +462,6 @@ unsigned int apic_setlevel(unsigned int irq, unsigned int activelow)
     if (irq >= OVERRIDES)
         return 0;
 
-    /* kept per irq, because the pins are only programmed once smp.ko sets up the IOAPIC */
     modes[irq] = IOAPIC_LEVEL | ((activelow) ? IOAPIC_ACTIVELOW : 0);
 
     updateirq(irq);

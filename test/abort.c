@@ -39,7 +39,6 @@ static void onmain(struct message *message)
 
     }
 
-    /* the peer now waits for mail: a first kill makes it abort and tell its owner */
     if (call_kill(peer) != MESSAGE_OK)
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "kill failed\n");
 

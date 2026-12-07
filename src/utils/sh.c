@@ -90,7 +90,6 @@ static unsigned int seterror(struct job *job, char *fmt, char *arg)
 
 }
 
-/* an option given by the start of its name is written out whole */
 static char *expandoption(struct job *job, struct job_command *command, char *word)
 {
 
@@ -564,7 +563,6 @@ static unsigned int parse(struct job *job, struct parser *parser)
             if (!word)
                 return 0;
 
-            /* -help takes no value and shows the options instead of running the line */
             if (cstring_match(word, "help"))
             {
 

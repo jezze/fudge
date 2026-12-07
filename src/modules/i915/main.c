@@ -189,7 +189,6 @@ static void checkchild(unsigned int child, unsigned int size)
     unsigned int flags = (size >= I915_CHILD_MINSIZE) ? read8(child + I915_CHILD_FLAGS) : 0;
     char port = (dvo < I915_PORTS - 1) ? ports[dvo] : '?';
 
-    /* the first HDMI-capable connector, but a plain HDMI socket over a Type-C one */
     if ((!hdmi.found || (hdmi.typec && !(flags & (I915_CHILD_FLAGS_TYPEC | I915_CHILD_FLAGS_TBT)))) && port != '?' && ddc && (type & I915_CHILD_TYPE_TMDS) && !(type & (I915_CHILD_TYPE_NOTHDMI | I915_CHILD_TYPE_INTERNAL)))
     {
 

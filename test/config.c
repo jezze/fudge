@@ -28,7 +28,6 @@ static void checkstore(unsigned int source)
 
     held = config_getstring("b");
 
-    /* an update keeps the keys it does not name, and a string handed out lasts one more update */
     store(source, "{\n  b \"y\"\n}\n", 1);
     check(source, "b", "y");
     check(source, "a", "1");
@@ -44,11 +43,9 @@ static void checkstore(unsigned int source)
     if (config_getdecimal("a") != 1)
         channel_send_fmt(source, MESSAGE_TYPE_ERROR, "a is not the number 1\n");
 
-    /* keys are lowercase letters, digits and dashes */
     store(source, "{ ip4-route2 \"z\" }", 1);
     check(source, "ip4-route2", "z");
 
-    /* lines, other values and loose syntax are not a config */
     store(source, "test b \"q\"\n", 0);
     store(source, "[ \"1\" \"2\" ]", 0);
     store(source, "{ b q }", 0);
@@ -92,7 +89,6 @@ static void checkservice(unsigned int source)
     if (channel_poll(peer, MESSAGE_TYPE_READY))
     {
 
-        /* lines are not passed to a task linked by names; its own config comes as it is, another it follows under its name */
         channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(lines), lines);
         channel_send(service, MESSAGE_TYPE_CONFIG, cstring_length(document), document);
 
@@ -108,7 +104,6 @@ static void checkservice(unsigned int source)
 
     }
 
-    /* a config asked for comes under its name, one that does not exist is left out */
     channel_send_fmt(service, MESSAGE_TYPE_QUERYREQUEST, "wm missing");
 
     message = channel_poll(service, 0);
@@ -143,7 +138,6 @@ static void checkoptions(unsigned int source)
     char text[MESSAGE_SIZE];
     unsigned int count = config_writeusage("initrd:bin/doom", text, MESSAGE_SIZE);
 
-    /* defaults and settings are options, lists in the settings and anything else are not; the start of a name is enough when only one name has it */
     option(source, "wm", "service", 1, "service");
     option(source, "initrd:bin/wm", "lay", 1, "layout");
     option(source, "doom", "vol", 1, "volume");

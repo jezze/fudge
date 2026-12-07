@@ -3,7 +3,6 @@
 #include <disk.h>
 
 static struct message_blockinfo blockinfo;
-/* the page block data goes in and out through */
 static unsigned long blockbuffer;
 
 static unsigned int block;
@@ -1180,7 +1179,6 @@ static unsigned int getrecord(struct ext2_entry *entry, struct record *record, u
 
     }
 
-    /* the size is only in the node, and reading it may reuse the buffer the entry is in */
     simpleread(&node, id);
 
     record->size = ((node.type & 0xF000) == 0x8000) ? getfilesize(&node) : node.sizeLow;
@@ -1780,7 +1778,6 @@ static void oncreaterequest(struct message *message)
 
 }
 
-/* the data goes in the page the reader handed over with the request, which goes back filled */
 static void onreadrequest(struct message *message)
 {
 

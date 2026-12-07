@@ -146,7 +146,6 @@ static struct mq_text getvalue(struct mq_document *schema, unsigned int parent, 
 
 }
 
-/* a field of the settings is an option when it holds one value of the config itself */
 static struct mq_text getoption(struct mq_document *schema, unsigned int field)
 {
 
@@ -186,7 +185,6 @@ static unsigned int getfield(struct mq_document *schema, unsigned int index)
 
 }
 
-/* the nth option of a program: help and pwd, which every program takes, then its defaults and its settings; a field that is no option is empty and the end has no start */
 static struct mq_text getname(struct mq_document *schema, unsigned int index)
 {
 
@@ -227,7 +225,6 @@ static struct mq_text getname(struct mq_document *schema, unsigned int index)
 
 }
 
-/* an option can be given by the start of its name; a whole name is taken as it is, otherwise this counts the names it starts and writes them */
 unsigned int config_findoption(char *program, char *prefix, char *out, unsigned int size)
 {
 

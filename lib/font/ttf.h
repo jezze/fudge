@@ -57,7 +57,6 @@ struct ttf_box
 
 };
 
-/* coordinates while rasterizing are 1/256 pixel, the glyph box is at most TTF_SIZE pixels each way */
 struct ttf_raster
 {
 

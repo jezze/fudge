@@ -152,7 +152,6 @@ static unsigned int ndisks;
 static unsigned int disk;
 static unsigned int block;
 static struct message_blockinfo blockinfo;
-/* the page block data goes in and out through */
 static unsigned long blockbuffer;
 static unsigned char scratch[PAGE_SIZE];
 static unsigned int table;
@@ -349,7 +348,6 @@ static struct span getusable(void)
 
 }
 
-/* a count of 0 asks for the largest gap */
 static struct span findspace(unsigned int count)
 {
 
@@ -492,7 +490,6 @@ static struct guid makeguid(void)
     for (i = 0; i < GUIDSIZE; i += 4)
         gpt_write32(guid.bytes + i, mtwist_rand(&mtwist));
 
-    /* random version 4, variant 1 */
     guid.bytes[7] = (guid.bytes[7] & 0x0F) | 0x40;
     guid.bytes[8] = (guid.bytes[8] & 0x3F) | 0x80;
 
@@ -534,7 +531,6 @@ static unsigned int loadgpt(void)
     if (!gpt_validate(&header) || gpt_read32(header.headersize) != GPT_HEADERSIZE || gpt_read32(header.headercrc) != getheadercrc(&header))
         return 0;
 
-    /* blockcount is 32 bits, so a table reaching past that is not this disk's */
     if (gpt_read32(header.firstlba + 4) || gpt_read32(header.lastlba + 4) || gpt_read32(header.backuplba + 4) || gpt_read32(header.entrylba + 4))
         return 0;
 
@@ -684,7 +680,6 @@ static unsigned int writegpt(void)
 static unsigned int writembr(void)
 {
 
-    /* a block bigger than a sector keeps the rest of its contents */
     if (!readblocks(0, scratch, blockinfo.blocksize))
         return 0;
 
@@ -879,7 +874,6 @@ static void refresh(unsigned int wm)
             unsigned int last = (span.count) ? span.start + span.count - 1 : span.start;
             unsigned int size = span.count / getblockspermib();
 
-            /* a name that only repeats the type, as wdisk writes them, is not shown */
             if (cstring_match(name.text, typename.text))
                 name.text[0] = '\0';
 
@@ -1038,7 +1032,6 @@ static void opennew(unsigned int wm)
     if (adding)
         return;
 
-    /* in one message, as the wm sizes a window when the message that makes it is parsed */
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"new-window\" label \"New Partition\" onclose \"cancel\"\n+ panel id \"new-base\" in \"new-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"type-row\" in \"new-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"type-label\" in \"type-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"type-label\" valign \"middle\" label \"Type\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"type-value\" in \"type-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"type\" in \"type-value\" span \"1\" data \"types\" onclick \"type\" label \"%s\"\n", types[type].label);
@@ -1084,7 +1077,6 @@ static unsigned int isdigits(struct digits *digits)
 static void setdigits(struct digits *digits, char *text, unsigned int length)
 {
 
-    /* too many digits are kept as a non-number, so the value is refused */
     if (length > SIZEDIGITS)
         cstring_write_fmt(digits->text, SIZEDIGITS + 1, 0, "x\\0");
     else
@@ -1399,7 +1391,6 @@ static struct partitiontext getpartitiontext(char *blockservice, unsigned int pa
 
 }
 
-/* only a filesystem service answers with a volumeinfo, any other service refuses or answers with its own info */
 static struct message_volumeinfo getvolumeinfo(unsigned int target)
 {
 
@@ -1516,7 +1507,6 @@ static void removevolumes(unsigned int wm)
         unsigned int target = (volumes[i].selected) ? channel_lookup(volumes[i].name) : 0;
         struct message_volumeinfo info = getvolumeinfo(target);
 
-        /* the service stops after the request it is on, and the reply comes when it is gone */
         if (info.blockservice[0])
         {
 
@@ -1574,7 +1564,6 @@ static void loadvolumeparts(unsigned int wm)
 
     loadpartitions(&volumeparts);
 
-    /* a disc or a disk without a table is one filesystem, which automount takes as the first partition */
     if (volumeparts.device.target && !volumeparts.count)
         addpartition(&volumeparts, 0, 0, volumeparts.device.blockcount);
 
@@ -1707,7 +1696,6 @@ static void createvolume(unsigned int wm)
 
     busy = 0;
 
-    /* automount only starts the filesystem service, which then announces itself */
     for (i = 0; i < VOLUMEWAITS && !channel_lookup(volumename); i++)
         pause(VOLUMEWAITMS);
 
@@ -1803,7 +1791,6 @@ static void onwmevent(struct message *message)
         if (line_iskind(data, length, "disk"))
         {
 
-            /* a cycle of one disk steps onto the same one, which must not drop unsaved changes */
             if (index < ndisks && index != disk)
                 opendisk(message->source, index);
 
@@ -1962,7 +1949,6 @@ static void onwmevent(struct message *message)
         else if (line_iskind(data, length, "volumedisk"))
         {
 
-            /* a cycle of one disk steps onto the same one, which must not drop the chosen partition */
             if (creating && index < ndisks && index != volumedisk)
             {
 
@@ -1993,7 +1979,6 @@ static void onwmevent(struct message *message)
 
             unsigned int textlength = data + count - text;
 
-            /* a name too long is kept as one with a refused character */
             if (textlength >= VOLUMENAMESIZE)
                 cstring_write_fmt(volumename, VOLUMENAMESIZE, 0, "?\\0");
             else

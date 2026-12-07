@@ -29,7 +29,6 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
 }
 
-/* one finger of a touch surface in its own units (0 to xmax and ymax), the contact count and the surface's button with each report, time in the driver's ticks */
 void touch_notifycontact(struct touch_interface *interface, unsigned int id, unsigned int tip, unsigned int x, unsigned int y, unsigned int xmax, unsigned int ymax, unsigned int count, unsigned int button, unsigned int time)
 {
 

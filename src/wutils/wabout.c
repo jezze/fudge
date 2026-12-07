@@ -670,7 +670,6 @@ static void setupaudio(void)
     if (!audio)
         return;
 
-    /* a few ticks of silence first, so the device has something to play while the next tick is made */
     buffer_clear(sounddata, FRAMES * 4);
 
     for (i = 0; i < 3; i++)

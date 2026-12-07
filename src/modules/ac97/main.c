@@ -115,7 +115,6 @@ static unsigned int audiointerface_setformat(unsigned int rate, unsigned int cha
 
     spinlock_acquire(&spinlock);
 
-    /* a new stream: drop what is left of the last one, qemu also reopens its voice on a rate change and only a fresh start revives it */
     resetpcmout();
 
     if (vra)
@@ -138,7 +137,6 @@ static unsigned int audiointerface_setformat(unsigned int rate, unsigned int cha
 static unsigned int audiointerface_write(void *buffer, unsigned int count)
 {
 
-    /* whole frames only: two channels of 16 bits */
     count &= ~3;
 
     if (count)
@@ -160,7 +158,6 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
 
             next = (io_inb(nabm + NABM_POLVI) + 1) % ENTRIES;
 
-            /* the buffer after the last valid one is still being played, so every buffer is full */
             if (!(io_inw(nabm + NABM_POSR) & NABM_POSR_DCH) && next == io_inb(nabm + NABM_POCIV))
             {
 
@@ -211,7 +208,6 @@ static unsigned int audiointerface_getqueued(void)
         unsigned int last = io_inb(nabm + NABM_POLVI);
         unsigned int i;
 
-        /* what is left of the buffer being played, in samples, then the buffers after it */
         queued = io_inw(nabm + NABM_POPICB) * 2;
 
         for (i = io_inb(nabm + NABM_POCIV); i != last; i = (i + 1) % ENTRIES)
@@ -228,7 +224,6 @@ static unsigned int audiointerface_getqueued(void)
 static void driver_init(unsigned int id)
 {
 
-    /* the device wants the buffer list on an 8 byte boundary, and the module loader doesn't keep the alignment of static data */
     entries = (struct entry *)(((unsigned long)memory + 7) & ~7UL);
     buffers = (unsigned char *)(entries + ENTRIES);
 

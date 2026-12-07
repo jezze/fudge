@@ -7,7 +7,6 @@
 #define UNITSIZE                        260
 
 static struct message_blockinfo blockinfo;
-/* the page block data goes in and out through */
 static unsigned long blockbuffer;
 static unsigned int block;
 static unsigned int partsector;
@@ -1462,7 +1461,6 @@ static void oncreaterequest(struct message *message)
 
 }
 
-/* the data goes in the page the reader handed over with the request, which goes back filled */
 static void onreadrequest(struct message *message)
 {
 

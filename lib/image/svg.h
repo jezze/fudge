@@ -65,7 +65,6 @@ struct svg_number
 
 };
 
-/* numbers are 16.16 fixed point, angles a 16 bit fraction of a turn and the canvas at most SVG_WIDTH wide */
 struct svg
 {
 

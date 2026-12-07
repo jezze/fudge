@@ -31,7 +31,6 @@ struct font_face
 
 };
 
-/* everything the fonts need lives here, so it can sit in mapped memory instead of the program image */
 struct font_set
 {
 
@@ -53,7 +52,6 @@ struct font_choice
 
 };
 
-/* advances are 1/64 pixel so text measured in pieces adds up the same as when it is drawn */
 struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned int mono);
 int font_getascent(struct font_set *fonts, struct font_choice choice);
 int font_getdescent(struct font_set *fonts, struct font_choice choice);

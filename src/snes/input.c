@@ -7,10 +7,8 @@
 Input* input_init(Snes* snes) {
   Input* input = malloc(sizeof(Input));
   input->snes = snes;
-  // TODO: handle (where?)
   input->type = 1;
   input->currentState = 0;
-  // TODO: handle I/O line (and latching of PPU)
   return input;
 }
 

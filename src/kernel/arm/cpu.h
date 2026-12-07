@@ -39,7 +39,6 @@ struct cpu_general
 
 };
 
-/* sp and lr are the interrupted mode's banked registers */
 struct cpu_interrupt
 {
 
@@ -50,7 +49,6 @@ struct cpu_interrupt
 
 };
 
-/* the layout isr.s saves on the kernel stack */
 struct cpu_frame
 {
 

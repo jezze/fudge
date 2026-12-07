@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* many times what a task may have out, so every page it takes goes round the pipe again and again */
 #define BYTES                           (PAGE_SIZE * PAGE_TASKLIMIT * 32 + 123)
 #define DELAY                           20000
 #define STAGES                          3
@@ -12,7 +11,6 @@ static char *names[STAGES] = {
     "sink"
 };
 
-/* wired as sh would wire it: a stage's input is the one before it, and it passes TERM on to the next when it ends */
 static void setoption(unsigned int target, char *key, unsigned int value)
 {
 
@@ -57,7 +55,6 @@ static void onmain(struct message *message)
     unsigned int done = 0;
     unsigned int i;
 
-    /* spawning waits on channel 1 and drops other mail there, so all are spawned before any starts */
     targets[0] = fs_spawn("initrd:test/source");
     targets[1] = fs_spawn("initrd:test/stage");
     targets[2] = fs_spawn("initrd:test/sink");

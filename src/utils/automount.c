@@ -5,7 +5,6 @@
 #define SERVICE_PATHSIZE                64
 
 static struct message_blockinfo blockinfo;
-/* the page block data goes in and out through */
 static unsigned long blockbuffer;
 static unsigned char gptefi[16] = {0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B};
 static unsigned char gptbasic[16] = {0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44, 0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7};
@@ -157,14 +156,12 @@ static void mount(unsigned int source, char *service, unsigned int index, unsign
 
     target = channel_lookup(path);
 
-    /* mount.mq lists devices that may not be there, so a missing one is not an error */
     if (!target)
         return;
 
     if (!channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo) || blockinfo.blocksize < MESSAGE_SECTORSIZE)
         return;
 
-    /* a disc (also a hybrid one with an MBR) is one filesystem, mounted as partition 0 */
     if (!ipartition && mountcdfs(source, target, name, service, index))
         return;
 

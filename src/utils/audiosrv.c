@@ -263,7 +263,6 @@ static unsigned int render(struct device *device, unsigned int frames)
 
             putframe(device->output, count++, left, right);
 
-            /* the resampler takes over from here when the drift is corrected */
             resampler->previous[0] = left;
             resampler->previous[1] = right;
 
@@ -328,7 +327,6 @@ static void mix(unsigned int frames)
 
 }
 
-/* every device gets each mixed block before the next is mixed, so the slowest one paces all */
 static unsigned int flush(void)
 {
 
@@ -373,7 +371,6 @@ static void oninfo(struct message *message)
 
     unsigned int i;
 
-    /* a request comes from the client's reply channel, not the one its data comes from, so it is answered once every ring has room for another message */
     if (!hasroom())
     {
 
@@ -397,7 +394,6 @@ static void oninfo(struct message *message)
 
 }
 
-/* the device plays by its own clock, not the timer's: hold what it has queued where it settled by stretching what is sent to it a little */
 static void trackdrift(struct device *device)
 {
 
@@ -548,7 +544,6 @@ static unsigned int findconfigured(char *name)
 
 }
 
-/* a device listed again keeps its place */
 static void adddevice(char *name, unsigned int volume, unsigned int enabled)
 {
 
@@ -571,7 +566,6 @@ static void adddevice(char *name, unsigned int volume, unsigned int enabled)
 
 }
 
-/* devices present but not in the config get the defaults */
 static void adddefaults(void)
 {
 
@@ -628,7 +622,6 @@ static void readconfig(void)
 
 }
 
-/* devices already playing keep their format and position; new ones are configured once */
 static void applyconfig(void)
 {
 
@@ -720,7 +713,6 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 
 }
 
-/* the records go in the page the reader handed over with the request, which goes back filled */
 static void onreadrequest(struct message *message)
 {
 
@@ -782,7 +774,6 @@ static void loadconfig(unsigned int config)
 
     channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
 
-    /* a polled config is not stored on its own */
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
         config_store(message->data, message->length);
 

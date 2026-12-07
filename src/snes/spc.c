@@ -20,8 +20,6 @@ static void spc_pushWord(Spc* spc, uint16_t value);
 static uint16_t spc_readWord(Spc* spc, uint16_t adrl, uint16_t adrh);
 static void spc_doOpcode(Spc* spc, uint8_t opcode);
 
-// addressing modes and opcode functions not declared, only used after defintions
-
 Spc* spc_init(void* mem, SpcReadHandler read, SpcWriteHandler write, SpcIdleHandler idle) {
   Spc* spc = malloc(sizeof(Spc));
   spc->mem = mem;
@@ -52,14 +50,8 @@ void spc_reset(Spc* spc, bool hard) {
   spc->step = 0;
 }
 
-// Actraiser 2, Rendering Ranger B2, and a handful of other games have
-// very tight timing constraints while processing uploads from the main cpu.
-// Certain select opcodes as well as all 2-cycle (1 fetch, 1 exec_insn) run
-// in single-cycle mode.   -dink sept 15, 2023
-
 void spc_runOpcode(Spc* spc) {
   if(spc->resetWanted) {
-    // based on 6502, brk without writes
     spc->resetWanted = false;
     spc_read(spc, spc->pc);
     spc_read(spc, spc->pc);
@@ -82,7 +74,7 @@ void spc_runOpcode(Spc* spc) {
     return;
   }
   spc_doOpcode(spc, spc->opcode);
-  if (spc->step == 1) spc->step = 0; // reset step for non cycle-stepped opcodes.
+  if (spc->step == 1) spc->step = 0;
 }
 
 static uint8_t spc_read(Spc* spc, uint16_t adr) {
@@ -140,7 +132,6 @@ static void spc_setZN(Spc* spc, uint8_t value) {
 
 static void spc_doBranch(Spc* spc, uint8_t value, bool check) {
   if(check) {
-    // taken branch: 2 extra cycles
     spc_idle(spc);
     spc_idle(spc);
     spc->pc += (int8_t) value;
@@ -171,8 +162,6 @@ static uint16_t spc_readWord(Spc* spc, uint16_t adrl, uint16_t adrh) {
   uint8_t value = spc_read(spc, adrl);
   return value | (spc_read(spc, adrh) << 8);
 }
-
-// adressing modes
 
 static uint16_t spc_adrDp(Spc* spc) {
   return spc_readOpcode(spc) | (spc->p << 8);
@@ -332,8 +321,6 @@ static uint16_t spc_adrIndP(Spc* spc) {
   spc_read(spc, spc->pc);
   return spc->x++ | (spc->p << 8);
 }
-
-// opcode functions
 
 static void spc_and(Spc* spc, uint16_t adr) {
   spc->a &= spc_read(spc, adr);
@@ -522,9 +509,8 @@ static void spc_dec(Spc* spc, uint16_t adr) {
 
 static void spc_doOpcode(Spc* spc, uint8_t opcode) {
   switch(opcode) {
-    case 0x00: { // nop imp
+    case 0x00: {
       spc_read(spc, spc->pc);
-      // no operation
       break;
     }
     case 0x01:
@@ -542,7 +528,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0xc1:
     case 0xd1:
     case 0xe1:
-    case 0xf1: { // tcall imp
+    case 0xf1: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc_pushWord(spc, spc->pc);
@@ -558,7 +544,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0x82:
     case 0xa2:
     case 0xc2:
-    case 0xe2: { // set1 dp
+    case 0xe2: {
       uint16_t adr = spc_adrDp(spc);
       spc_write(spc, adr, spc_read(spc, adr) | (1 << (opcode >> 5)));
       break;
@@ -570,7 +556,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0x92:
     case 0xb2:
     case 0xd2:
-    case 0xf2: { // clr1 dp
+    case 0xf2: {
       uint16_t adr = spc_adrDp(spc);
       spc_write(spc, adr, spc_read(spc, adr) & ~(1 << (opcode >> 5)));
       break;
@@ -582,7 +568,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0x83:
     case 0xa3:
     case 0xc3:
-    case 0xe3: { // bbs dp, rel
+    case 0xe3: {
       uint8_t val = spc_read(spc, spc_adrDp(spc));
       spc_idle(spc);
       spc_doBranch(spc, spc_readOpcode(spc), val & (1 << (opcode >> 5)));
@@ -595,60 +581,60 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0x93:
     case 0xb3:
     case 0xd3:
-    case 0xf3: { // bbc dp, rel
+    case 0xf3: {
       uint8_t val = spc_read(spc, spc_adrDp(spc));
       spc_idle(spc);
       spc_doBranch(spc, spc_readOpcode(spc), (val & (1 << (opcode >> 5))) == 0);
       break;
     }
-    case 0x04: { // or  dp
+    case 0x04: {
       spc_or(spc, spc_adrDp(spc));
       break;
     }
-    case 0x05: { // or  abs
+    case 0x05: {
       spc_or(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x06: { // or  ind
+    case 0x06: {
       spc_or(spc, spc_adrInd(spc));
       break;
     }
-    case 0x07: { // or  idx
+    case 0x07: {
       spc_or(spc, spc_adrIdx(spc));
       break;
     }
-    case 0x08: { // or  imm
+    case 0x08: {
       spc_or(spc, spc_adrImm(spc));
       break;
     }
-    case 0x09: { // orm dp, dp
+    case 0x09: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpDp(spc, &src);
       spc_orm(spc, dst, src);
       break;
     }
-    case 0x0a: { // or1 abs.bit
+    case 0x0a: {
       uint16_t adr = 0;
       uint8_t bit = spc_adrAbsBit(spc, &adr);
       spc->c = spc->c | ((spc_read(spc, adr) >> bit) & 1);
       spc_idle(spc);
       break;
     }
-    case 0x0b: { // asl dp
+    case 0x0b: {
       spc_asl(spc, spc_adrDp(spc));
       break;
     }
-    case 0x0c: { // asl abs
+    case 0x0c: {
       spc_asl(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x0d: { // pushp imp
+    case 0x0d: {
       spc_read(spc, spc->pc);
       spc_pushByte(spc, spc_getFlags(spc));
       spc_idle(spc);
       break;
     }
-    case 0x0e: { // tset1 abs
+    case 0x0e: {
       uint16_t adr = spc_adrAbs(spc);
       uint8_t val = spc_read(spc, adr);
       spc_read(spc, adr);
@@ -657,7 +643,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_write(spc, adr, val | spc->a);
       break;
     }
-    case 0x0f: { // brk imp
+    case 0x0f: {
       spc_read(spc, spc->pc);
       spc_pushWord(spc, spc->pc);
       spc_pushByte(spc, spc_getFlags(spc));
@@ -667,7 +653,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->pc = spc_readWord(spc, 0xffde, 0xffdf);
       break;
     }
-    case 0x10: { // bpl rel (!spc->n)
+    case 0x10: {
       switch (spc->step++) {
         case 1: spc->dat = spc_readOpcode(spc); if (spc->n) spc->step = 0; break;
         case 2: spc_idle(spc); break;
@@ -675,35 +661,35 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0x14: { // or  dpx
+    case 0x14: {
       spc_or(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x15: { // or  abx
+    case 0x15: {
       spc_or(spc, spc_adrAbx(spc));
       break;
     }
-    case 0x16: { // or  aby
+    case 0x16: {
       spc_or(spc, spc_adrAby(spc));
       break;
     }
-    case 0x17: { // or  idy
+    case 0x17: {
       spc_or(spc, spc_adrIdy(spc));
       break;
     }
-    case 0x18: { // orm dp, imm
+    case 0x18: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpImm(spc, &src);
       spc_orm(spc, dst, src);
       break;
     }
-    case 0x19: { // orm ind, ind
+    case 0x19: {
       uint8_t src = 0;
       uint16_t dst = spc_adrIndInd(spc, &src);
       spc_orm(spc, dst, src);
       break;
     }
-    case 0x1a: { // decw dp
+    case 0x1a: {
       uint16_t low = 0;
       uint16_t high = spc_adrDpWord(spc, &low);
       uint16_t value = spc_read(spc, low) - 1;
@@ -714,129 +700,129 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->n = value & 0x8000;
       break;
     }
-    case 0x1b: { // asl dpx
+    case 0x1b: {
       spc_asl(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x1c: { // asla imp
+    case 0x1c: {
       spc_read(spc, spc->pc);
       spc->c = spc->a & 0x80;
       spc->a <<= 1;
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x1d: { // decx imp
+    case 0x1d: {
       spc_read(spc, spc->pc);
       spc->x--;
       spc_setZN(spc, spc->x);
       break;
     }
-    case 0x1e: { // cmpx abs
+    case 0x1e: {
       spc_cmpx(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x1f: { // jmp iax
+    case 0x1f: {
       uint16_t pointer = spc_readOpcodeWord(spc);
       spc_idle(spc);
       spc->pc = spc_readWord(spc, (pointer + spc->x) & 0xffff, (pointer + spc->x + 1) & 0xffff);
       break;
     }
-    case 0x20: { // clrp imp
+    case 0x20: {
       spc_read(spc, spc->pc);
       spc->p = false;
       break;
     }
-    case 0x24: { // and dp
+    case 0x24: {
       spc_and(spc, spc_adrDp(spc));
       break;
     }
-    case 0x25: { // and abs
+    case 0x25: {
       spc_and(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x26: { // and ind
+    case 0x26: {
       spc_and(spc, spc_adrInd(spc));
       break;
     }
-    case 0x27: { // and idx
+    case 0x27: {
       spc_and(spc, spc_adrIdx(spc));
       break;
     }
-    case 0x28: { // and imm
+    case 0x28: {
       spc_and(spc, spc_adrImm(spc));
       break;
     }
-    case 0x29: { // andm dp, dp
+    case 0x29: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpDp(spc, &src);
       spc_andm(spc, dst, src);
       break;
     }
-    case 0x2a: { // or1n abs.bit
+    case 0x2a: {
       uint16_t adr = 0;
       uint8_t bit = spc_adrAbsBit(spc, &adr);
       spc->c = spc->c | (~(spc_read(spc, adr) >> bit) & 1);
       spc_idle(spc);
       break;
     }
-    case 0x2b: { // rol dp
+    case 0x2b: {
       spc_rol(spc, spc_adrDp(spc));
       break;
     }
-    case 0x2c: { // rol abs
+    case 0x2c: {
       spc_rol(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x2d: { // pusha imp
+    case 0x2d: {
       spc_read(spc, spc->pc);
       spc_pushByte(spc, spc->a);
       spc_idle(spc);
       break;
     }
-    case 0x2e: { // cbne dp, rel
+    case 0x2e: {
       uint8_t val = spc_read(spc, spc_adrDp(spc)) ^ 0xff;
       spc_idle(spc);
       uint8_t result = spc->a + val + 1;
       spc_doBranch(spc, spc_readOpcode(spc), result != 0);
       break;
     }
-    case 0x2f: { // bra rel
+    case 0x2f: {
       spc_doBranch(spc, spc_readOpcode(spc), true);
       break;
     }
-    case 0x30: { // bmi rel
+    case 0x30: {
       spc_doBranch(spc, spc_readOpcode(spc), spc->n);
       break;
     }
-    case 0x34: { // and dpx
+    case 0x34: {
       spc_and(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x35: { // and abx
+    case 0x35: {
       spc_and(spc, spc_adrAbx(spc));
       break;
     }
-    case 0x36: { // and aby
+    case 0x36: {
       spc_and(spc, spc_adrAby(spc));
       break;
     }
-    case 0x37: { // and idy
+    case 0x37: {
       spc_and(spc, spc_adrIdy(spc));
       break;
     }
-    case 0x38: { // andm dp, imm
+    case 0x38: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpImm(spc, &src);
       spc_andm(spc, dst, src);
       break;
     }
-    case 0x39: { // andm ind, ind
+    case 0x39: {
       uint8_t src = 0;
       uint16_t dst = spc_adrIndInd(spc, &src);
       spc_andm(spc, dst, src);
       break;
     }
-    case 0x3a: { // incw dp
+    case 0x3a: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDpWord(spc, &spc->adr1); break;
         case 2: spc->dat16 = spc_read(spc, spc->adr1) + 1; break;
@@ -851,11 +837,11 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0x3b: { // rol dpx
+    case 0x3b: {
       spc_rol(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x3c: { // rola imp
+    case 0x3c: {
       spc_read(spc, spc->pc);
       bool newC = spc->a & 0x80;
       spc->a = (spc->a << 1) | spc->c;
@@ -863,20 +849,20 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x3d: { // incx imp
+    case 0x3d: {
       spc_read(spc, spc->pc);
       spc->x++;
       spc_setZN(spc, spc->x);
       break;
     }
-    case 0x3e: { // cmpx dp
+    case 0x3e: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_cmpx(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0x3f: { // call abs
+    case 0x3f: {
       uint16_t dst = spc_readOpcodeWord(spc);
       spc_idle(spc);
       spc_pushWord(spc, spc->pc);
@@ -885,58 +871,58 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->pc = dst;
       break;
     }
-    case 0x40: { // setp imp
+    case 0x40: {
       spc_read(spc, spc->pc);
       spc->p = true;
       break;
     }
-    case 0x44: { // eor dp
+    case 0x44: {
       spc_eor(spc, spc_adrDp(spc));
       break;
     }
-    case 0x45: { // eor abs
+    case 0x45: {
       spc_eor(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x46: { // eor ind
+    case 0x46: {
       spc_eor(spc, spc_adrInd(spc));
       break;
     }
-    case 0x47: { // eor idx
+    case 0x47: {
       spc_eor(spc, spc_adrIdx(spc));
       break;
     }
-    case 0x48: { // eor imm
+    case 0x48: {
       spc_eor(spc, spc_adrImm(spc));
       break;
     }
-    case 0x49: { // eorm dp, dp
+    case 0x49: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpDp(spc, &src);
       spc_eorm(spc, dst, src);
       break;
     }
-    case 0x4a: { // and1 abs.bit
+    case 0x4a: {
       uint16_t adr = 0;
       uint8_t bit = spc_adrAbsBit(spc, &adr);
       spc->c = spc->c & ((spc_read(spc, adr) >> bit) & 1);
       break;
     }
-    case 0x4b: { // lsr dp
+    case 0x4b: {
       spc_lsr(spc, spc_adrDp(spc));
       break;
     }
-    case 0x4c: { // lsr abs
+    case 0x4c: {
       spc_lsr(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x4d: { // pushx imp
+    case 0x4d: {
       spc_read(spc, spc->pc);
       spc_pushByte(spc, spc->x);
       spc_idle(spc);
       break;
     }
-    case 0x4e: { // tclr1 abs
+    case 0x4e: {
       uint16_t adr = spc_adrAbs(spc);
       uint8_t val = spc_read(spc, adr);
       spc_read(spc, adr);
@@ -945,7 +931,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_write(spc, adr, val & ~spc->a);
       break;
     }
-    case 0x4f: { // pcall dp
+    case 0x4f: {
       uint8_t dst = spc_readOpcode(spc);
       spc_idle(spc);
       spc_pushWord(spc, spc->pc);
@@ -953,39 +939,39 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->pc = 0xff00 | dst;
       break;
     }
-    case 0x50: { // bvc rel
+    case 0x50: {
       spc_doBranch(spc, spc_readOpcode(spc), !spc->v);
       break;
     }
-    case 0x54: { // eor dpx
+    case 0x54: {
       spc_eor(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x55: { // eor abx
+    case 0x55: {
       spc_eor(spc, spc_adrAbx(spc));
       break;
     }
-    case 0x56: { // eor aby
+    case 0x56: {
       spc_eor(spc, spc_adrAby(spc));
       break;
     }
-    case 0x57: { // eor idy
+    case 0x57: {
       spc_eor(spc, spc_adrIdy(spc));
       break;
     }
-    case 0x58: { // eorm dp, imm
+    case 0x58: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpImm(spc, &src);
       spc_eorm(spc, dst, src);
       break;
     }
-    case 0x59: { // eorm ind, ind
+    case 0x59: {
       uint8_t src = 0;
       uint16_t dst = spc_adrIndInd(spc, &src);
       spc_eorm(spc, dst, src);
       break;
     }
-    case 0x5a: { // cmpw dp
+    case 0x5a: {
       uint16_t low = 0;
       uint16_t high = spc_adrDpWord(spc, &low);
       uint16_t value = spc_readWord(spc, low, high) ^ 0xffff;
@@ -996,57 +982,57 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->n = result & 0x8000;
       break;
     }
-    case 0x5b: { // lsr dpx
+    case 0x5b: {
       spc_lsr(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x5c: { // lsra imp
+    case 0x5c: {
       spc_read(spc, spc->pc);
       spc->c = spc->a & 1;
       spc->a >>= 1;
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x5d: { // movxa imp
+    case 0x5d: {
       spc_read(spc, spc->pc);
       spc->x = spc->a;
       spc_setZN(spc, spc->x);
       break;
     }
-    case 0x5e: { // cmpy abs
+    case 0x5e: {
       spc_cmpy(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x5f: { // jmp abs
+    case 0x5f: {
       spc->pc = spc_readOpcodeWord(spc);
       break;
     }
-    case 0x60: { // clrc imp
+    case 0x60: {
       spc_read(spc, spc->pc);
       spc->c = false;
       break;
     }
-    case 0x64: { // cmp dp
+    case 0x64: {
       spc_cmp(spc, spc_adrDp(spc));
       break;
     }
-    case 0x65: { // cmp abs
+    case 0x65: {
       spc_cmp(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x66: { // cmp ind
+    case 0x66: {
       spc_cmp(spc, spc_adrInd(spc));
       break;
     }
-    case 0x67: { // cmp idx
+    case 0x67: {
       spc_cmp(spc, spc_adrIdx(spc));
       break;
     }
-    case 0x68: { // cmp imm
+    case 0x68: {
       spc_cmp(spc, spc_adrImm(spc));
       break;
     }
-    case 0x69: { // cmpm dp, dp
+    case 0x69: {
       switch (spc->step++) {
         case 1: spc_adrDpDp_stepped(spc); break;
         case 2: spc_adrDpDp_stepped(spc); break;
@@ -1056,72 +1042,72 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0x6a: { // and1n abs.bit
+    case 0x6a: {
       uint16_t adr = 0;
       uint8_t bit = spc_adrAbsBit(spc, &adr);
       spc->c = spc->c & (~(spc_read(spc, adr) >> bit) & 1);
       break;
     }
-    case 0x6b: { // ror dp
+    case 0x6b: {
       spc_ror(spc, spc_adrDp(spc));
       break;
     }
-    case 0x6c: { // ror abs
+    case 0x6c: {
       spc_ror(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x6d: { // pushy imp
+    case 0x6d: {
       spc_read(spc, spc->pc);
       spc_pushByte(spc, spc->y);
       spc_idle(spc);
       break;
     }
-    case 0x6e: { // dbnz dp, rel
+    case 0x6e: {
       uint16_t adr = spc_adrDp(spc);
       uint8_t result = spc_read(spc, adr) - 1;
       spc_write(spc, adr, result);
       spc_doBranch(spc, spc_readOpcode(spc), result != 0);
       break;
     }
-    case 0x6f: { // ret imp
+    case 0x6f: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->pc = spc_pullWord(spc);
       break;
     }
-    case 0x70: { // bvs rel
+    case 0x70: {
       spc_doBranch(spc, spc_readOpcode(spc), spc->v);
       break;
     }
-    case 0x74: { // cmp dpx
+    case 0x74: {
       spc_cmp(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x75: { // cmp abx
+    case 0x75: {
       spc_cmp(spc, spc_adrAbx(spc));
       break;
     }
-    case 0x76: { // cmp aby
+    case 0x76: {
       spc_cmp(spc, spc_adrAby(spc));
       break;
     }
-    case 0x77: { // cmp idy
+    case 0x77: {
       spc_cmp(spc, spc_adrIdy(spc));
       break;
     }
-    case 0x78: { // cmpm dp, imm
+    case 0x78: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpImm(spc, &src);
       spc_cmpm(spc, dst, src);
       break;
     }
-    case 0x79: { // cmpm ind, ind
+    case 0x79: {
       uint8_t src = 0;
       uint16_t dst = spc_adrIndInd(spc, &src);
       spc_cmpm(spc, dst, src);
       break;
     }
-    case 0x7a: { // addw dp
+    case 0x7a: {
       uint16_t low = 0;
       uint16_t high = spc_adrDpWord(spc, &low);
       uint8_t vall = spc_read(spc, low);
@@ -1138,11 +1124,11 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->y = result >> 8;
       break;
     }
-    case 0x7b: { // ror dpx
+    case 0x7b: {
       spc_ror(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x7c: { // rora imp
+    case 0x7c: {
       spc_read(spc, spc->pc);
       bool newC = spc->a & 1;
       spc->a = (spc->a >> 1) | (spc->c << 7);
@@ -1150,86 +1136,86 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x7d: { // movax imp
+    case 0x7d: {
       spc_read(spc, spc->pc);
       spc->a = spc->x;
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x7e: { // cmpy dp
+    case 0x7e: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_cmpy(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0x7f: { // reti imp
+    case 0x7f: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc_setFlags(spc, spc_pullByte(spc));
       spc->pc = spc_pullWord(spc);
       break;
     }
-    case 0x80: { // setc imp
+    case 0x80: {
       spc_read(spc, spc->pc);
       spc->c = true;
       break;
     }
-    case 0x84: { // adc dp
+    case 0x84: {
       spc_adc(spc, spc_adrDp(spc));
       break;
     }
-    case 0x85: { // adc abs
+    case 0x85: {
       spc_adc(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x86: { // adc ind
+    case 0x86: {
       spc_adc(spc, spc_adrInd(spc));
       break;
     }
-    case 0x87: { // adc idx
+    case 0x87: {
       spc_adc(spc, spc_adrIdx(spc));
       break;
     }
-    case 0x88: { // adc imm
+    case 0x88: {
       spc_adc(spc, spc_adrImm(spc));
       break;
     }
-    case 0x89: { // adcm dp, dp
+    case 0x89: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpDp(spc, &src);
       spc_adcm(spc, dst, src);
       break;
     }
-    case 0x8a: { // eor1 abs.bit
+    case 0x8a: {
       uint16_t adr = 0;
       uint8_t bit = spc_adrAbsBit(spc, &adr);
       spc->c = spc->c ^ ((spc_read(spc, adr) >> bit) & 1);
       spc_idle(spc);
       break;
     }
-    case 0x8b: { // dec dp
+    case 0x8b: {
       spc_dec(spc, spc_adrDp(spc));
       break;
     }
-    case 0x8c: { // dec abs
+    case 0x8c: {
       spc_dec(spc, spc_adrAbs(spc));
       break;
     }
-    case 0x8d: { // movy imm
+    case 0x8d: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrImm(spc); break;
         case 2: spc_movy(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0x8e: { // popp imp
+    case 0x8e: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc_setFlags(spc, spc_pullByte(spc));
       break;
     }
-    case 0x8f: { // movm dp, imm
+    case 0x8f: {
       switch (spc->step++) {
         case 1: spc->dat = spc_readOpcode(spc); break;
         case 2: spc->adr = spc_readOpcode(spc) | (spc->p << 8); break;
@@ -1238,39 +1224,39 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0x90: { // bcc rel
+    case 0x90: {
       spc_doBranch(spc, spc_readOpcode(spc), !spc->c);
       break;
     }
-    case 0x94: { // adc dpx
+    case 0x94: {
       spc_adc(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x95: { // adc abx
+    case 0x95: {
       spc_adc(spc, spc_adrAbx(spc));
       break;
     }
-    case 0x96: { // adc aby
+    case 0x96: {
       spc_adc(spc, spc_adrAby(spc));
       break;
     }
-    case 0x97: { // adc idy
+    case 0x97: {
       spc_adc(spc, spc_adrIdy(spc));
       break;
     }
-    case 0x98: { // adcm dp, imm
+    case 0x98: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpImm(spc, &src);
       spc_adcm(spc, dst, src);
       break;
     }
-    case 0x99: { // adcm ind, ind
+    case 0x99: {
       uint8_t src = 0;
       uint16_t dst = spc_adrIndInd(spc, &src);
       spc_adcm(spc, dst, src);
       break;
     }
-    case 0x9a: { // subw dp
+    case 0x9a: {
       uint16_t low = 0;
       uint16_t high = spc_adrDpWord(spc, &low);
       uint8_t vall = spc_read(spc, low);
@@ -1287,23 +1273,23 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc->y = result >> 8;
       break;
     }
-    case 0x9b: { // dec dpx
+    case 0x9b: {
       spc_dec(spc, spc_adrDpx(spc));
       break;
     }
-    case 0x9c: { // deca imp
+    case 0x9c: {
       spc_read(spc, spc->pc);
       spc->a--;
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x9d: { // movxp imp
+    case 0x9d: {
       spc_read(spc, spc->pc);
       spc->x = spc->sp;
       spc_setZN(spc, spc->x);
       break;
     }
-    case 0x9e: { // div imp
+    case 0x9e: {
       spc_read(spc, spc->pc);
       for(int i = 0; i < 10; i++) spc_idle(spc);
       spc->h = (spc->x & 0xf) <= (spc->y & 0xf);
@@ -1323,7 +1309,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0x9f: { // xcn imp
+    case 0x9f: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc_idle(spc);
@@ -1332,39 +1318,39 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0xa0: { // ei  imp
+    case 0xa0: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->i = true;
       break;
     }
-    case 0xa4: { // sbc dp
+    case 0xa4: {
       spc_sbc(spc, spc_adrDp(spc));
       break;
     }
-    case 0xa5: { // sbc abs
+    case 0xa5: {
       spc_sbc(spc, spc_adrAbs(spc));
       break;
     }
-    case 0xa6: { // sbc ind
+    case 0xa6: {
       spc_sbc(spc, spc_adrInd(spc));
       break;
     }
-    case 0xa7: { // sbc idx
+    case 0xa7: {
       spc_sbc(spc, spc_adrIdx(spc));
       break;
     }
-    case 0xa8: { // sbc imm
+    case 0xa8: {
       spc_sbc(spc, spc_adrImm(spc));
       break;
     }
-    case 0xa9: { // sbcm dp, dp
+    case 0xa9: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpDp(spc, &src);
       spc_sbcm(spc, dst, src);
       break;
     }
-    case 0xaa: { // mov1 abs.bit
+    case 0xaa: {
       switch (spc->step++) {
         case 1: spc_adrAbsBit_stepped(spc); break;
         case 2: spc_adrAbsBit_stepped(spc); break;
@@ -1372,25 +1358,25 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xab: { // inc dp
+    case 0xab: {
       spc_inc(spc, spc_adrDp(spc));
       break;
     }
-    case 0xac: { // inc abs
+    case 0xac: {
       spc_inc(spc, spc_adrAbs(spc));
       break;
     }
-    case 0xad: { // cmpy imm
+    case 0xad: {
       spc_cmpy(spc, spc_adrImm(spc));
       break;
     }
-    case 0xae: { // popa imp
+    case 0xae: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->a = spc_pullByte(spc);
       break;
     }
-    case 0xaf: { // movs ind+
+    case 0xaf: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrIndP(spc); break;
         case 2: spc_idle(spc); break;
@@ -1398,7 +1384,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xb0: { // bcs rel (spc->c)
+    case 0xb0: {
       switch (spc->step++) {
         case 1: spc->dat = spc_readOpcode(spc); if (!spc->c) spc->step = 0; break;
         case 2: spc_idle(spc); break;
@@ -1406,35 +1392,35 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xb4: { // sbc dpx
+    case 0xb4: {
       spc_sbc(spc, spc_adrDpx(spc));
       break;
     }
-    case 0xb5: { // sbc abx
+    case 0xb5: {
       spc_sbc(spc, spc_adrAbx(spc));
       break;
     }
-    case 0xb6: { // sbc aby
+    case 0xb6: {
       spc_sbc(spc, spc_adrAby(spc));
       break;
     }
-    case 0xb7: { // sbc idy
+    case 0xb7: {
       spc_sbc(spc, spc_adrIdy(spc));
       break;
     }
-    case 0xb8: { // sbcm dp, imm
+    case 0xb8: {
       uint8_t src = 0;
       uint16_t dst = spc_adrDpImm(spc, &src);
       spc_sbcm(spc, dst, src);
       break;
     }
-    case 0xb9: { // sbcm ind, ind
+    case 0xb9: {
       uint8_t src = 0;
       uint16_t dst = spc_adrIndInd(spc, &src);
       spc_sbcm(spc, dst, src);
       break;
     }
-    case 0xba: { // movw dp
+    case 0xba: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDpWord(spc, &spc->adr1); break;
         case 2: spc->dat = spc_read(spc, spc->adr1); break;
@@ -1450,22 +1436,22 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xbb: { // inc dpx
+    case 0xbb: {
       spc_inc(spc, spc_adrDpx(spc));
       break;
     }
-    case 0xbc: { // inca imp
+    case 0xbc: {
       spc_read(spc, spc->pc);
       spc->a++;
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0xbd: { // movpx imp
+    case 0xbd: {
       spc_read(spc, spc->pc);
       spc->sp = spc->x;
       break;
     }
-    case 0xbe: { // das imp
+    case 0xbe: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       if(spc->a > 0x99 || !spc->c) {
@@ -1478,7 +1464,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0xbf: { // mov ind+
+    case 0xbf: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrIndP(spc); break;
         case 2: spc->a = spc_read(spc, spc->adr); break;
@@ -1486,13 +1472,13 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xc0: { // di  imp
+    case 0xc0: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->i = false;
       break;
     }
-    case 0xc4: { // movs dp
+    case 0xc4: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_movs(spc, spc->adr); break;
@@ -1500,7 +1486,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xc5: { // movs abs
+    case 0xc5: {
       switch (spc->step++) {
         case 1: spc_adrAbs_stepped(spc); break;
         case 2: spc_adrAbs_stepped(spc); break;
@@ -1509,7 +1495,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xc6: { // movs ind
+    case 0xc6: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrInd(spc); break;
         case 2: spc_movs(spc, spc->adr); break;
@@ -1517,7 +1503,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xc7: { // movs idx
+    case 0xc7: {
       switch (spc->step++) {
         case 1: spc_adrIdx_stepped(spc); break;
         case 2: spc_adrIdx_stepped(spc); break;
@@ -1528,11 +1514,11 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xc8: { // cmpx imm
+    case 0xc8: {
       spc_cmpx(spc, spc_adrImm(spc));
       break;
     }
-    case 0xc9: { // movsx abs
+    case 0xc9: {
       switch (spc->step++) {
         case 1: spc_adrAbs_stepped(spc); break;
         case 2: spc_adrAbs_stepped(spc); break;
@@ -1541,7 +1527,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xca: { // mov1s abs.bit
+    case 0xca: {
       switch (spc->step++) {
         case 1: spc_adrAbsBit_stepped(spc); break;
         case 2: spc_adrAbsBit_stepped(spc); break;
@@ -1551,7 +1537,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xcb: { // movsy dp
+    case 0xcb: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_movsy(spc, spc->adr); break;
@@ -1559,7 +1545,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xcc: { // movsy abs
+    case 0xcc: {
       switch (spc->step++) {
         case 1: spc_adrAbs_stepped(spc); break;
         case 2: spc_adrAbs_stepped(spc); break;
@@ -1568,20 +1554,20 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xcd: { // movx imm
+    case 0xcd: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrImm(spc); break;
         case 2: spc_movx(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0xce: { // popx imp
+    case 0xce: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->x = spc_pullByte(spc);
       break;
     }
-    case 0xcf: { // mul imp
+    case 0xcf: {
       spc_read(spc, spc->pc);
       for(int i = 0; i < 7; i++) spc_idle(spc);
       uint16_t result = spc->a * spc->y;
@@ -1590,7 +1576,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->y);
       break;
     }
-    case 0xd0: { // bne rel (!spc->z)
+    case 0xd0: {
       switch (spc->step++) {
         case 1: spc->dat = spc_readOpcode(spc); if (spc->z) spc->step = 0; break;
         case 2: spc_idle(spc); break;
@@ -1598,7 +1584,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xd4: { // movs dpx
+    case 0xd4: {
       switch (spc->step++) {
         case 1: spc_adrDpx_stepped(spc); break;
         case 2: spc_adrDpx_stepped(spc); break;
@@ -1607,7 +1593,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xd5: { // movs abx
+    case 0xd5: {
       switch (spc->step++) {
         case 1: spc_adrAbx_stepped(spc); break;
         case 2: spc_adrAbx_stepped(spc); break;
@@ -1617,7 +1603,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xd6: { // movs aby
+    case 0xd6: {
       switch (spc->step++) {
         case 1: spc_adrAby_stepped(spc); break;
         case 2: spc_adrAby_stepped(spc); break;
@@ -1627,7 +1613,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xd7: { // movs idy
+    case 0xd7: {
       switch (spc->step++) {
         case 1: spc_adrIdy_stepped(spc); break;
         case 2: spc_adrIdy_stepped(spc); break;
@@ -1638,7 +1624,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xd8: { // movsx dp
+    case 0xd8: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_movsx(spc, spc->adr); break;
@@ -1646,7 +1632,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xd9: { // movsx dpy
+    case 0xd9: {
       switch (spc->step++) {
         case 1: spc_adrDpy_stepped(spc); break;
         case 2: spc_adrDpy_stepped(spc); break;
@@ -1655,7 +1641,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xda: { // movws dp
+    case 0xda: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDpWord(spc, &spc->adr1); break;
         case 2: spc_read(spc, spc->adr1); break;
@@ -1664,7 +1650,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xdb: { // movsy dpx
+    case 0xdb: {
       switch (spc->step++) {
         case 1: spc_adrDpx_stepped(spc); break;
         case 2: spc_adrDpx_stepped(spc); break;
@@ -1673,26 +1659,26 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xdc: { // decy imp
+    case 0xdc: {
       spc_read(spc, spc->pc);
       spc->y--;
       spc_setZN(spc, spc->y);
       break;
     }
-    case 0xdd: { // movay imp
+    case 0xdd: {
       spc_read(spc, spc->pc);
       spc->a = spc->y;
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0xde: { // cbne dpx, rel
+    case 0xde: {
       uint8_t val = spc_read(spc, spc_adrDpx(spc)) ^ 0xff;
       spc_idle(spc);
       uint8_t result = spc->a + val + 1;
       spc_doBranch(spc, spc_readOpcode(spc), result != 0);
       break;
     }
-    case 0xdf: { // daa imp
+    case 0xdf: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       if(spc->a > 0x99 || spc->c) {
@@ -1705,20 +1691,20 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       spc_setZN(spc, spc->a);
       break;
     }
-    case 0xe0: { // clrv imp
+    case 0xe0: {
       spc_read(spc, spc->pc);
       spc->v = false;
       spc->h = false;
       break;
     }
-    case 0xe4: { // mov dp
+    case 0xe4: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_mov(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0xe5: { // mov abs
+    case 0xe5: {
       switch (spc->step++) {
         case 1: spc_adrAbs_stepped(spc); break;
         case 2: spc_adrAbs_stepped(spc); break;
@@ -1726,14 +1712,14 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xe6: { // mov ind
+    case 0xe6: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrInd(spc); break;
         case 2: spc_mov(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0xe7: { // mov idx
+    case 0xe7: {
       switch (spc->step++) {
         case 1: spc_adrIdx_stepped(spc); break;
         case 2: spc_adrIdx_stepped(spc); break;
@@ -1743,14 +1729,14 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xe8: { // mov imm
+    case 0xe8: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrImm(spc); break;
         case 2: spc_mov(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0xe9: { // movx abs
+    case 0xe9: {
       switch (spc->step++) {
         case 1: spc_adrAbs_stepped(spc); break;
         case 2: spc_adrAbs_stepped(spc); break;
@@ -1758,21 +1744,21 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xea: { // not1 abs.bit
+    case 0xea: {
       uint16_t adr = 0;
       uint8_t bit = spc_adrAbsBit(spc, &adr);
       uint8_t result = spc_read(spc, adr) ^ (1 << bit);
       spc_write(spc, adr, result);
       break;
     }
-    case 0xeb: { // movy dp
+    case 0xeb: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_movy(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0xec: { // movy abs
+    case 0xec: {
       switch (spc->step++) {
         case 1: spc_adrAbs_stepped(spc); break;
         case 2: spc_adrAbs_stepped(spc); break;
@@ -1780,25 +1766,25 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
    }
-    case 0xed: { // notc imp
+    case 0xed: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->c = !spc->c;
       break;
     }
-    case 0xee: { // popy imp
+    case 0xee: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->y = spc_pullByte(spc);
       break;
     }
-    case 0xef: { // sleep imp
+    case 0xef: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
-      spc->stopped = true; // no interrupts, so sleeping stops as well
+      spc->stopped = true;
       break;
     }
-    case 0xf0: { // beq rel (spc->z)
+    case 0xf0: {
       switch (spc->step++) {
         case 1: spc->dat = spc_readOpcode(spc); if (!spc->z) spc->step = 0; break;
         case 2: spc_idle(spc); break;
@@ -1806,7 +1792,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xf4: { // mov dpx
+    case 0xf4: {
       switch (spc->step++) {
         case 1: spc_adrDpx_stepped(spc); break;
         case 2: spc_adrDpx_stepped(spc); break;
@@ -1814,7 +1800,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xf5: { // mov abx
+    case 0xf5: {
       switch (spc->step++) {
         case 1: spc_adrAbx_stepped(spc); break;
         case 2: spc_adrAbx_stepped(spc); break;
@@ -1823,7 +1809,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xf6: { // mov aby
+    case 0xf6: {
       switch (spc->step++) {
         case 1: spc_adrAby_stepped(spc); break;
         case 2: spc_adrAby_stepped(spc); break;
@@ -1832,7 +1818,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xf7: { // mov idy
+    case 0xf7: {
       switch (spc->step++) {
         case 1: spc_adrIdy_stepped(spc); break;
         case 2: spc_adrIdy_stepped(spc); break;
@@ -1842,14 +1828,14 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xf8: { // movx dp
+    case 0xf8: {
       switch (spc->step++) {
         case 1: spc->adr = spc_adrDp(spc); break;
         case 2: spc_movx(spc, spc->adr); spc->step = 0; break;
       }
       break;
     }
-    case 0xf9: { // movx dpy
+    case 0xf9: {
       switch (spc->step++) {
         case 1: spc_adrDpy_stepped(spc); break;
         case 2: spc_adrDpy_stepped(spc); break;
@@ -1857,7 +1843,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xfa: { // movm dp, dp
+    case 0xfa: {
       switch (spc->step++) {
         case 1: spc_adrDpDp_stepped(spc); break;
         case 2: spc_adrDpDp_stepped(spc); break;
@@ -1866,7 +1852,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xfb: { // movy dpx
+    case 0xfb: {
       switch (spc->step++) {
         case 1: spc_adrDpx_stepped(spc); break;
         case 2: spc_adrDpx_stepped(spc); break;
@@ -1874,19 +1860,19 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xfc: { // incy imp
+    case 0xfc: {
       spc_read(spc, spc->pc);
       spc->y++;
       spc_setZN(spc, spc->y);
       break;
     }
-    case 0xfd: { // movya imp
+    case 0xfd: {
       spc_read(spc, spc->pc);
       spc->y = spc->a;
       spc_setZN(spc, spc->y);
       break;
     }
-    case 0xfe: { // dbnzy rel
+    case 0xfe: {
       switch (spc->step++) {
         case 1: spc_read(spc, spc->pc); break;
         case 2: spc_idle(spc); spc->y--; break;
@@ -1896,7 +1882,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       }
       break;
     }
-    case 0xff: { // stop imp
+    case 0xff: {
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc->stopped = true;

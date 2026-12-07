@@ -60,7 +60,6 @@ struct interrupt
 
 };
 
-/* groups in the order Intel's reference firmware numbers them (its GPCL table, the group in bits 16-23 of a pad like GPDI): community port, first pad in the community, pads, first HOSTSW_OWN/GPI_IS/GPI_IE register */
 static struct group groupstgllp[GROUPSTGLLP] = {
     {0x6E, 0, 26, 0}, {0x6E, 26, 16, 1}, {0x6E, 42, 25, 2},
     {0x69, 0, 8, 0}, {0x69, 8, 9, 1},
@@ -79,7 +78,6 @@ static struct group groupstglh[GROUPSTGLH] = {
     {0x69, 0, 15, 0}, {0x69, 15, 9, 1}, {0x69, 24, 14, 2}
 };
 
-/* a chip is recognised by its SMBus controller, visible at 00:1F.4 on Intel PCHs; sbreg (0 for none known) and irq are used when neither the firmware (SBRG, SGIR) nor P2SB says; register offsets as Linux's pinctrl driver for the chip; Tiger Lake H is untested */
 static struct chip chips[CHIPS] = {
     {"Tiger Lake LP", 0xA0A3, 0xFD000000, 14, 16, 0xB0, 0x100, 0x120, groupstgllp, GROUPSTGLLP},
     {"Tiger Lake H", 0x43A3, 0, 14, 16, 0xC0, 0x100, 0x120, groupstglh, GROUPSTGLH}
@@ -152,7 +150,6 @@ static void handleirq(unsigned int irq)
         if (readpad(is) & (1 << interrupt->pad.bit))
         {
 
-            /* clear first: the next announcement, even one made while the client reads, latches again and is not wiped out */
             writepad(is, 1 << interrupt->pad.bit);
 
             found += interrupt->routine();
@@ -161,7 +158,6 @@ static void handleirq(unsigned int irq)
 
     }
 
-    /* the line is shared by every pad: one that keeps firing without any client finding anything is set up wrong (pad or apic polarity), so give up on it and the clients poll */
     spurious = (found) ? 0 : spurious + 1;
 
     if (spurious == STORM)
@@ -205,7 +201,6 @@ static unsigned long readp2sb(void)
 
     unsigned long sbreg;
 
-    /* the sideband registers sit behind the hidden P2SB device: show it, read its BAR, hide it again */
     pci_outb(P2SB, P2SB_HIDE, 0);
 
     sbreg = pci_ind(P2SB, PCI_CONFIG_BAR0) & 0xFFFFFFF0;
@@ -280,7 +275,6 @@ struct gpio_pad gpio_findpad(unsigned int group, unsigned int pad)
     dw0 = community + padbar + index * chip->padsize;
     value = readpad(dw0);
 
-    /* only a GPIO input will do */
     if ((value & DW0_PMODE) || (value & DW0_RXDIS) || !(value & DW0_TXDIS))
         return gpiopad;
 
@@ -325,7 +319,6 @@ unsigned int gpio_setinterrupt(struct gpio_pad *pad, unsigned int (*routine)(voi
     if (i == PADS)
         return 0;
 
-    /* edge, inverted so each falling edge of an active low line latches the status once, routed to the GPIO controller's shared interrupt instead of SCI, SMI, NMI or the IOxAPIC */
     dw0 &= ~(DW0_ROUTES | DW0_RXEVCFG);
     dw0 |= DW0_RXINV | DW0_RXEVCFG_EDGE;
 
@@ -381,7 +374,6 @@ void module_init(void)
     if (!chip)
         return;
 
-    /* Intel's reference firmware keeps the sideband base and the GPIO controller's interrupt in SBRG and SGIR, 0 when it has none */
     firmwaresbreg = acpi_readfield("SBRG").value;
     firmwareirq = acpi_readfield("SGIR").value;
     sbreg = (firmwaresbreg) ? firmwaresbreg : readp2sb();

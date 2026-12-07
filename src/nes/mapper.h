@@ -65,17 +65,12 @@ typedef struct Mapper {
     void (*write_CHR)(struct Mapper *, uint16_t, uint8_t);
     void (*reset)(struct Mapper *);
 
-    // mapper extension structs would be attached here
-    // memory should be allocated dynamically and should
-    // not be freed since this is done by the generic mapper functions
     void *extension;
     struct Emulator *emulator;
 } Mapper;
 
 int load_data(ROMData *data, Mapper *mapper);
 void set_mirroring(Mapper *mapper, Mirroring mirroring);
-
-// mapper specifics
 
 int load_UXROM(Mapper *mapper);
 int load_MMC1(Mapper *mapper);

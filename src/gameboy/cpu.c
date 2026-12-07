@@ -4,7 +4,6 @@
 #include "video.h"
 #include "cpu.h"
 
-/* Interrupt masks */
 #define VBLANK_INTR                     0x01
 #define LCDC_INTR                       0x02
 #define TIMER_INTR                      0x04
@@ -12,7 +11,6 @@
 #define CONTROL_INTR                    0x10
 #define ANY_INTR                        0x1F
 
-/* Memory addresses */
 #define ROM_0_ADDR                      0x0000
 #define ROM_N_ADDR                      0x4000
 #define VRAM_ADDR                       0x8000
@@ -26,21 +24,15 @@
 #define HRAM_ADDR                       0xFF80
 #define INTR_EN_ADDR                    0xFFFF
 
-/* Cart section sizes */
 #define ROM_BANK_SIZE                   0x4000
 #define WRAM_BANK_SIZE                  0x1000
 #define CRAM_BANK_SIZE                  0x2000
 #define VRAM_BANK_SIZE                  0x2000
 
-/* DIV Register is incremented at rate of 16384Hz.
- * 4194304 / 16384 = 256 clock cycles for one increment. */
 #define DIV_CYCLES                      256
 
-/* Serial clock locked to 8192Hz on DMG.
- * 4194304 / (8192 / 8) = 4096 clock cycles for sending 1 byte. */
 #define SERIAL_CYCLES                   4096
 
-/* STAT register masks */
 #define STAT_LYC_INTR                   0x40
 #define STAT_MODE_2_INTR                0x20
 #define STAT_MODE_1_INTR                0x10
@@ -49,14 +41,12 @@
 #define STAT_MODE                       0x03
 #define STAT_USER_BITS                  0xF8
 
-/* LCD characteristics */
 #define LCD_LINE_CYCLES                 456
 #define LCD_MODE_0_CYCLES               0
 #define LCD_MODE_2_CYCLES               204
 #define LCD_MODE_3_CYCLES               284
 #define LCD_VERT_LINES                  154
 
-/* LCDC control masks */
 #define LCDC_ENABLE                     0x80
 #define LCDC_WINDOW_MAP                 0x40
 #define LCDC_WINDOW_ENABLE              0x20
@@ -66,7 +56,6 @@
 #define LCDC_OBJ_ENABLE                 0x02
 #define LCDC_BG_ENABLE                  0x01
 
-/* VRAM Locations */
 #define VRAM_TILES_1                    (0x8000 - VRAM_ADDR)
 #define VRAM_TILES_2                    (0x8800 - VRAM_ADDR)
 #define VRAM_BMAP_1                     (0x9800 - VRAM_ADDR)
@@ -74,14 +63,12 @@
 #define VRAM_TILES_3                    (0x8000 - VRAM_ADDR + VRAM_BANK_SIZE)
 #define VRAM_TILES_4                    (0x8800 - VRAM_ADDR + VRAM_BANK_SIZE)
 
-/* Interrupt jump addresses */
 #define VBLANK_INTR_ADDR                0x0040
 #define LCDC_INTR_ADDR                  0x0048
 #define TIMER_INTR_ADDR                 0x0050
 #define SERIAL_INTR_ADDR                0x0058
 #define CONTROL_INTR_ADDR               0x0060
 
-/* SPRITE controls */
 #define NUM_SPRITES                     0x28
 #define MAX_SPRITES_LINE                0x0A
 #define OBJ_PRIORITY                    0x80
@@ -707,9 +694,9 @@ static void __gb_execute_cb(struct gb_s *gb)
         switch (cbop)
         {
 
-        case 0x0: /* RdC R */
-        case 0x1: /* Rd R */
-            if (d) /* RRC R / RR R */
+        case 0x0:
+        case 0x1:
+            if (d)
             {
 
                 unsigned char temp = val;
@@ -723,7 +710,7 @@ static void __gb_execute_cb(struct gb_s *gb)
 
             }
 
-            else /* RLC R / RL R */
+            else
             {
 
                 unsigned char temp = val;
@@ -740,7 +727,7 @@ static void __gb_execute_cb(struct gb_s *gb)
             break;
 
         case 0x2:
-            if (d) /* SRA R */
+            if (d)
             {
 
                 gb->cpu_reg.f_bits.c = val & 0x01;
@@ -751,7 +738,7 @@ static void __gb_execute_cb(struct gb_s *gb)
 
             }
 
-            else /* SLA R */
+            else
             {
 
                 gb->cpu_reg.f_bits.c = (val >> 7);
@@ -765,7 +752,7 @@ static void __gb_execute_cb(struct gb_s *gb)
             break;
 
         case 0x3:
-            if (d) /* SRL R */
+            if (d)
             {
 
                 gb->cpu_reg.f_bits.c = val & 0x01;
@@ -776,7 +763,7 @@ static void __gb_execute_cb(struct gb_s *gb)
 
             }
 
-            else /* SWAP R */
+            else
             {
 
                 unsigned char temp = (val >> 4) & 0x0F;
@@ -796,7 +783,7 @@ static void __gb_execute_cb(struct gb_s *gb)
 
         break;
 
-    case 0x1: /* BIT B, R */
+    case 0x1:
         gb->cpu_reg.f_bits.z = !((val >> b) & 0x1);
         gb->cpu_reg.f_bits.n = 0;
         gb->cpu_reg.f_bits.h = 1;
@@ -804,12 +791,12 @@ static void __gb_execute_cb(struct gb_s *gb)
 
         break;
 
-    case 0x2: /* RES B, R */
+    case 0x2:
         val &= (0xFE << b) | (0xFF >> (8 - b));
 
         break;
 
-    case 0x3: /* SET B, R */
+    case 0x3:
         val |= (0x1 << b);
 
         break;
@@ -1183,26 +1170,26 @@ static void __gb_step_cpu(struct gb_s *gb)
     switch (opcode)
     {
 
-    case 0x00: /* NOP */
+    case 0x00:
         break;
 
-    case 0x01: /* LD BC, imm */
+    case 0x01:
         gb->cpu_reg.c = __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.b = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x02: /* LD (BC), A */
+    case 0x02:
         __gb_write(gb, gb->cpu_reg.bc, gb->cpu_reg.a);
 
         break;
 
-    case 0x03: /* INC BC */
+    case 0x03:
         gb->cpu_reg.bc++;
 
         break;
 
-    case 0x04: /* INC B */
+    case 0x04:
         gb->cpu_reg.b++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.b == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1210,7 +1197,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x05: /* DEC B */
+    case 0x05:
         gb->cpu_reg.b--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.b == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1218,12 +1205,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x06: /* LD B, imm */
+    case 0x06:
         gb->cpu_reg.b = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x07: /* RLCA */
+    case 0x07:
         gb->cpu_reg.a = (gb->cpu_reg.a << 1) | (gb->cpu_reg.a >> 7);
         gb->cpu_reg.f_bits.z = 0;
         gb->cpu_reg.f_bits.n = 0;
@@ -1232,7 +1219,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x08: /* LD (imm), SP */
+    case 0x08:
         {
 
             unsigned short temp = __gb_read(gb, gb->cpu_reg.pc++);
@@ -1245,7 +1232,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x09: /* ADD HL, BC */
+    case 0x09:
         {
 
             unsigned int temp = gb->cpu_reg.hl + gb->cpu_reg.bc;
@@ -1259,17 +1246,17 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x0A: /* LD A, (BC) */
+    case 0x0A:
         gb->cpu_reg.a = __gb_read(gb, gb->cpu_reg.bc);
 
         break;
 
-    case 0x0B: /* DEC BC */
+    case 0x0B:
         gb->cpu_reg.bc--;
 
         break;
 
-    case 0x0C: /* INC C */
+    case 0x0C:
         gb->cpu_reg.c++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.c == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1277,7 +1264,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x0D: /* DEC C */
+    case 0x0D:
         gb->cpu_reg.c--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.c == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1285,12 +1272,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x0E: /* LD C, imm */
+    case 0x0E:
         gb->cpu_reg.c = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x0F: /* RRCA */
+    case 0x0F:
         gb->cpu_reg.f_bits.c = gb->cpu_reg.a & 0x01;
         gb->cpu_reg.a = (gb->cpu_reg.a >> 1) | (gb->cpu_reg.a << 7);
         gb->cpu_reg.f_bits.z = 0;
@@ -1299,26 +1286,26 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x10: /* STOP */
+    case 0x10:
         break;
 
-    case 0x11: /* LD DE, imm */
+    case 0x11:
         gb->cpu_reg.e = __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.d = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x12: /* LD (DE), A */
+    case 0x12:
         __gb_write(gb, gb->cpu_reg.de, gb->cpu_reg.a);
 
         break;
 
-    case 0x13: /* INC DE */
+    case 0x13:
         gb->cpu_reg.de++;
 
         break;
 
-    case 0x14: /* INC D */
+    case 0x14:
         gb->cpu_reg.d++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.d == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1326,7 +1313,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x15: /* DEC D */
+    case 0x15:
         gb->cpu_reg.d--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.d == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1334,12 +1321,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x16: /* LD D, imm */
+    case 0x16:
         gb->cpu_reg.d = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x17: /* RLA */
+    case 0x17:
         {
 
             unsigned char temp = gb->cpu_reg.a;
@@ -1354,7 +1341,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x18: /* JR imm */
+    case 0x18:
         {
 
             char temp = __gb_read(gb, gb->cpu_reg.pc++);
@@ -1365,7 +1352,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x19: /* ADD HL, DE */
+    case 0x19:
         {
 
             unsigned int temp = gb->cpu_reg.hl + gb->cpu_reg.de;
@@ -1379,17 +1366,17 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x1A: /* LD A, (DE) */
+    case 0x1A:
         gb->cpu_reg.a = __gb_read(gb, gb->cpu_reg.de);
 
         break;
 
-    case 0x1B: /* DEC DE */
+    case 0x1B:
         gb->cpu_reg.de--;
 
         break;
 
-    case 0x1C: /* INC E */
+    case 0x1C:
         gb->cpu_reg.e++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.e == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1397,7 +1384,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x1D: /* DEC E */
+    case 0x1D:
         gb->cpu_reg.e--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.e == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1405,12 +1392,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x1E: /* LD E, imm */
+    case 0x1E:
         gb->cpu_reg.e = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x1F: /* RRA */
+    case 0x1F:
         {
 
             unsigned char temp = gb->cpu_reg.a;
@@ -1425,7 +1412,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x20: /* JP NZ, imm */
+    case 0x20:
         if (!gb->cpu_reg.f_bits.z)
         {
 
@@ -1445,25 +1432,25 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x21: /* LD HL, imm */
+    case 0x21:
         gb->cpu_reg.l = __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.h = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x22: /* LDI (HL), A */
+    case 0x22:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.a);
 
         gb->cpu_reg.hl++;
 
         break;
 
-    case 0x23: /* INC HL */
+    case 0x23:
         gb->cpu_reg.hl++;
 
         break;
 
-    case 0x24: /* INC H */
+    case 0x24:
         gb->cpu_reg.h++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.h == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1471,7 +1458,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x25: /* DEC H */
+    case 0x25:
         gb->cpu_reg.h--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.h == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1479,12 +1466,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x26: /* LD H, imm */
+    case 0x26:
         gb->cpu_reg.h = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x27: /* DAA */
+    case 0x27:
     {
 
         unsigned short a = gb->cpu_reg.a;
@@ -1522,7 +1509,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x28: /* JP Z, imm */
+    case 0x28:
         if (gb->cpu_reg.f_bits.z)
         {
 
@@ -1542,7 +1529,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x29: /* ADD HL, HL */
+    case 0x29:
     {
 
         unsigned int temp = gb->cpu_reg.hl + gb->cpu_reg.hl;
@@ -1556,17 +1543,17 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x2A: /* LD A, (HL+) */
+    case 0x2A:
         gb->cpu_reg.a = __gb_read(gb, gb->cpu_reg.hl++);
 
         break;
 
-    case 0x2B: /* DEC HL */
+    case 0x2B:
         gb->cpu_reg.hl--;
 
         break;
 
-    case 0x2C: /* INC L */
+    case 0x2C:
         gb->cpu_reg.l++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.l == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1574,7 +1561,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x2D: /* DEC L */
+    case 0x2D:
         gb->cpu_reg.l--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.l == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1582,19 +1569,19 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x2E: /* LD L, imm */
+    case 0x2E:
         gb->cpu_reg.l = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x2F: /* CPL */
+    case 0x2F:
         gb->cpu_reg.a = ~gb->cpu_reg.a;
         gb->cpu_reg.f_bits.n = 1;
         gb->cpu_reg.f_bits.h = 1;
 
         break;
 
-    case 0x30: /* JP NC, imm */
+    case 0x30:
         if (!gb->cpu_reg.f_bits.c)
         {
 
@@ -1614,25 +1601,25 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x31: /* LD SP, imm */
+    case 0x31:
         gb->cpu_reg.sp = __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.sp |= __gb_read(gb, gb->cpu_reg.pc++) << 8;
 
         break;
 
-    case 0x32: /* LD (HL), A */
+    case 0x32:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.a);
 
         gb->cpu_reg.hl--;
 
         break;
 
-    case 0x33: /* INC SP */
+    case 0x33:
         gb->cpu_reg.sp++;
 
         break;
 
-    case 0x34: /* INC (HL) */
+    case 0x34:
     {
 
         unsigned char temp = __gb_read(gb, gb->cpu_reg.hl) + 1;
@@ -1647,7 +1634,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x35: /* DEC (HL) */
+    case 0x35:
     {
 
         unsigned char temp = __gb_read(gb, gb->cpu_reg.hl) - 1;
@@ -1662,19 +1649,19 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x36: /* LD (HL), imm */
+    case 0x36:
         __gb_write(gb, gb->cpu_reg.hl, __gb_read(gb, gb->cpu_reg.pc++));
 
         break;
 
-    case 0x37: /* SCF */
+    case 0x37:
         gb->cpu_reg.f_bits.n = 0;
         gb->cpu_reg.f_bits.h = 0;
         gb->cpu_reg.f_bits.c = 1;
 
         break;
 
-    case 0x38: /* JP C, imm */
+    case 0x38:
         if (gb->cpu_reg.f_bits.c)
         {
             char temp = __gb_read(gb, gb->cpu_reg.pc++);
@@ -1693,7 +1680,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x39: /* ADD HL, SP */
+    case 0x39:
     {
 
         unsigned int temp = gb->cpu_reg.hl + gb->cpu_reg.sp;
@@ -1707,17 +1694,17 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x3A: /* LD A, (HL) */
+    case 0x3A:
         gb->cpu_reg.a = __gb_read(gb, gb->cpu_reg.hl--);
 
         break;
 
-    case 0x3B: /* DEC SP */
+    case 0x3B:
         gb->cpu_reg.sp--;
 
         break;
 
-    case 0x3C: /* INC A */
+    case 0x3C:
         gb->cpu_reg.a++;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -1725,7 +1712,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x3D: /* DEC A */
+    case 0x3D:
         gb->cpu_reg.a--;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 1;
@@ -1733,325 +1720,324 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x3E: /* LD A, imm */
+    case 0x3E:
         gb->cpu_reg.a = __gb_read(gb, gb->cpu_reg.pc++);
 
         break;
 
-    case 0x3F: /* CCF */
+    case 0x3F:
         gb->cpu_reg.f_bits.n = 0;
         gb->cpu_reg.f_bits.h = 0;
         gb->cpu_reg.f_bits.c = ~gb->cpu_reg.f_bits.c;
 
         break;
 
-    case 0x40: /* LD B, B */
+    case 0x40:
         break;
 
-    case 0x41: /* LD B, C */
+    case 0x41:
         gb->cpu_reg.b = gb->cpu_reg.c;
 
         break;
 
-    case 0x42: /* LD B, D */
+    case 0x42:
         gb->cpu_reg.b = gb->cpu_reg.d;
 
         break;
 
-    case 0x43: /* LD B, E */
+    case 0x43:
         gb->cpu_reg.b = gb->cpu_reg.e;
 
         break;
 
-    case 0x44: /* LD B, H */
+    case 0x44:
         gb->cpu_reg.b = gb->cpu_reg.h;
 
         break;
 
-    case 0x45: /* LD B, L */
+    case 0x45:
         gb->cpu_reg.b = gb->cpu_reg.l;
 
         break;
 
-    case 0x46: /* LD B, (HL) */
+    case 0x46:
         gb->cpu_reg.b = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x47: /* LD B, A */
+    case 0x47:
         gb->cpu_reg.b = gb->cpu_reg.a;
 
         break;
 
-    case 0x48: /* LD C, B */
+    case 0x48:
         gb->cpu_reg.c = gb->cpu_reg.b;
 
         break;
 
-    case 0x49: /* LD C, C */
+    case 0x49:
         break;
 
-    case 0x4A: /* LD C, D */
+    case 0x4A:
         gb->cpu_reg.c = gb->cpu_reg.d;
 
         break;
 
-    case 0x4B: /* LD C, E */
+    case 0x4B:
         gb->cpu_reg.c = gb->cpu_reg.e;
 
         break;
 
-    case 0x4C: /* LD C, H */
+    case 0x4C:
         gb->cpu_reg.c = gb->cpu_reg.h;
 
         break;
 
-    case 0x4D: /* LD C, L */
+    case 0x4D:
         gb->cpu_reg.c = gb->cpu_reg.l;
 
         break;
 
-    case 0x4E: /* LD C, (HL) */
+    case 0x4E:
         gb->cpu_reg.c = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x4F: /* LD C, A */
+    case 0x4F:
         gb->cpu_reg.c = gb->cpu_reg.a;
 
         break;
 
-    case 0x50: /* LD D, B */
+    case 0x50:
         gb->cpu_reg.d = gb->cpu_reg.b;
 
         break;
 
-    case 0x51: /* LD D, C */
+    case 0x51:
         gb->cpu_reg.d = gb->cpu_reg.c;
 
         break;
 
-    case 0x52: /* LD D, D */
+    case 0x52:
         break;
 
-    case 0x53: /* LD D, E */
+    case 0x53:
         gb->cpu_reg.d = gb->cpu_reg.e;
 
         break;
 
-    case 0x54: /* LD D, H */
+    case 0x54:
         gb->cpu_reg.d = gb->cpu_reg.h;
 
         break;
 
-    case 0x55: /* LD D, L */
+    case 0x55:
         gb->cpu_reg.d = gb->cpu_reg.l;
 
         break;
 
-    case 0x56: /* LD D, (HL) */
+    case 0x56:
         gb->cpu_reg.d = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x57: /* LD D, A */
+    case 0x57:
         gb->cpu_reg.d = gb->cpu_reg.a;
 
         break;
 
-    case 0x58: /* LD E, B */
+    case 0x58:
         gb->cpu_reg.e = gb->cpu_reg.b;
 
         break;
 
-    case 0x59: /* LD E, C */
+    case 0x59:
         gb->cpu_reg.e = gb->cpu_reg.c;
 
         break;
 
-    case 0x5A: /* LD E, D */
+    case 0x5A:
         gb->cpu_reg.e = gb->cpu_reg.d;
 
         break;
 
-    case 0x5B: /* LD E, E */
+    case 0x5B:
         break;
 
-    case 0x5C: /* LD E, H */
+    case 0x5C:
         gb->cpu_reg.e = gb->cpu_reg.h;
 
         break;
 
-    case 0x5D: /* LD E, L */
+    case 0x5D:
         gb->cpu_reg.e = gb->cpu_reg.l;
 
         break;
 
-    case 0x5E: /* LD E, (HL) */
+    case 0x5E:
         gb->cpu_reg.e = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x5F: /* LD E, A */
+    case 0x5F:
         gb->cpu_reg.e = gb->cpu_reg.a;
 
         break;
 
-    case 0x60: /* LD H, B */
+    case 0x60:
         gb->cpu_reg.h = gb->cpu_reg.b;
 
         break;
 
-    case 0x61: /* LD H, C */
+    case 0x61:
         gb->cpu_reg.h = gb->cpu_reg.c;
 
         break;
 
-    case 0x62: /* LD H, D */
+    case 0x62:
         gb->cpu_reg.h = gb->cpu_reg.d;
 
         break;
 
-    case 0x63: /* LD H, E */
+    case 0x63:
         gb->cpu_reg.h = gb->cpu_reg.e;
 
         break;
 
-    case 0x64: /* LD H, H */
+    case 0x64:
         break;
 
-    case 0x65: /* LD H, L */
+    case 0x65:
         gb->cpu_reg.h = gb->cpu_reg.l;
 
         break;
 
-    case 0x66: /* LD H, (HL) */
+    case 0x66:
         gb->cpu_reg.h = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x67: /* LD H, A */
+    case 0x67:
         gb->cpu_reg.h = gb->cpu_reg.a;
 
         break;
 
-    case 0x68: /* LD L, B */
+    case 0x68:
         gb->cpu_reg.l = gb->cpu_reg.b;
 
         break;
 
-    case 0x69: /* LD L, C */
+    case 0x69:
         gb->cpu_reg.l = gb->cpu_reg.c;
 
         break;
 
-    case 0x6A: /* LD L, D */
+    case 0x6A:
         gb->cpu_reg.l = gb->cpu_reg.d;
 
         break;
 
-    case 0x6B: /* LD L, E */
+    case 0x6B:
         gb->cpu_reg.l = gb->cpu_reg.e;
 
         break;
 
-    case 0x6C: /* LD L, H */
+    case 0x6C:
         gb->cpu_reg.l = gb->cpu_reg.h;
 
         break;
 
-    case 0x6D: /* LD L, L */
+    case 0x6D:
         break;
 
-    case 0x6E: /* LD L, (HL) */
+    case 0x6E:
         gb->cpu_reg.l = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x6F: /* LD L, A */
+    case 0x6F:
         gb->cpu_reg.l = gb->cpu_reg.a;
 
         break;
 
-    case 0x70: /* LD (HL), B */
+    case 0x70:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.b);
 
         break;
 
-    case 0x71: /* LD (HL), C */
+    case 0x71:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.c);
 
         break;
 
-    case 0x72: /* LD (HL), D */
+    case 0x72:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.d);
 
         break;
 
-    case 0x73: /* LD (HL), E */
+    case 0x73:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.e);
 
         break;
 
-    case 0x74: /* LD (HL), H */
+    case 0x74:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.h);
 
         break;
 
-    case 0x75: /* LD (HL), L */
+    case 0x75:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.l);
 
         break;
 
-    case 0x76: /* HALT */
-        /* TODO: Emulate HALT bug? */
+    case 0x76:
         gb->gb_halt = 1;
         break;
 
-    case 0x77: /* LD (HL), A */
+    case 0x77:
         __gb_write(gb, gb->cpu_reg.hl, gb->cpu_reg.a);
 
         break;
 
-    case 0x78: /* LD A, B */
+    case 0x78:
         gb->cpu_reg.a = gb->cpu_reg.b;
 
         break;
 
-    case 0x79: /* LD A, C */
+    case 0x79:
         gb->cpu_reg.a = gb->cpu_reg.c;
 
         break;
 
-    case 0x7A: /* LD A, D */
+    case 0x7A:
         gb->cpu_reg.a = gb->cpu_reg.d;
 
         break;
 
-    case 0x7B: /* LD A, E */
+    case 0x7B:
         gb->cpu_reg.a = gb->cpu_reg.e;
 
         break;
 
-    case 0x7C: /* LD A, H */
+    case 0x7C:
         gb->cpu_reg.a = gb->cpu_reg.h;
 
         break;
 
-    case 0x7D: /* LD A, L */
+    case 0x7D:
         gb->cpu_reg.a = gb->cpu_reg.l;
 
         break;
 
-    case 0x7E: /* LD A, (HL) */
+    case 0x7E:
         gb->cpu_reg.a = __gb_read(gb, gb->cpu_reg.hl);
 
         break;
 
-    case 0x7F: /* LD A, A */
+    case 0x7F:
         break;
 
-    case 0x80: /* ADD A, B */
+    case 0x80:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.b;
@@ -2066,7 +2052,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x81: /* ADD A, C */
+    case 0x81:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.c;
@@ -2081,7 +2067,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x82: /* ADD A, D */
+    case 0x82:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.d;
@@ -2096,7 +2082,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x83: /* ADD A, E */
+    case 0x83:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.e;
@@ -2111,7 +2097,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x84: /* ADD A, H */
+    case 0x84:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.h;
@@ -2126,7 +2112,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x85: /* ADD A, L */
+    case 0x85:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.l;
@@ -2141,7 +2127,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x86: /* ADD A, (HL) */
+    case 0x86:
     {
 
         unsigned char hl = __gb_read(gb, gb->cpu_reg.hl);
@@ -2157,7 +2143,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x87: /* ADD A, A */
+    case 0x87:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.a;
@@ -2172,7 +2158,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x88: /* ADC A, B */
+    case 0x88:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.b + gb->cpu_reg.f_bits.c;
@@ -2187,7 +2173,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x89: /* ADC A, C */
+    case 0x89:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.c + gb->cpu_reg.f_bits.c;
@@ -2202,7 +2188,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x8A: /* ADC A, D */
+    case 0x8A:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.d + gb->cpu_reg.f_bits.c;
@@ -2217,7 +2203,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x8B: /* ADC A, E */
+    case 0x8B:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.e + gb->cpu_reg.f_bits.c;
@@ -2232,7 +2218,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x8C: /* ADC A, H */
+    case 0x8C:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.h + gb->cpu_reg.f_bits.c;
@@ -2247,7 +2233,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x8D: /* ADC A, L */
+    case 0x8D:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.l + gb->cpu_reg.f_bits.c;
@@ -2262,7 +2248,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x8E: /* ADC A, (HL) */
+    case 0x8E:
     {
 
         unsigned char val = __gb_read(gb, gb->cpu_reg.hl);
@@ -2278,14 +2264,13 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x8F: /* ADC A, A */
+    case 0x8F:
     {
 
         unsigned short temp = gb->cpu_reg.a + gb->cpu_reg.a + gb->cpu_reg.f_bits.c;
 
         gb->cpu_reg.f_bits.z = ((temp & 0xFF) == 0x00);
         gb->cpu_reg.f_bits.n = 0;
-        /* TODO: Optimisation here? */
         gb->cpu_reg.f_bits.h = (gb->cpu_reg.a ^ gb->cpu_reg.a ^ temp) & 0x10 ? 1 : 0;
         gb->cpu_reg.f_bits.c = (temp & 0xFF00) ? 1 : 0;
         gb->cpu_reg.a = (temp & 0xFF);
@@ -2294,7 +2279,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x90: /* SUB B */
+    case 0x90:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.b;
@@ -2309,7 +2294,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x91: /* SUB C */
+    case 0x91:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.c;
@@ -2324,7 +2309,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x92: /* SUB D */
+    case 0x92:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.d;
@@ -2339,7 +2324,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x93: /* SUB E */
+    case 0x93:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.e;
@@ -2354,7 +2339,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x94: /* SUB H */
+    case 0x94:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.h;
@@ -2369,7 +2354,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x95: /* SUB L */
+    case 0x95:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.l;
@@ -2384,7 +2369,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x96: /* SUB (HL) */
+    case 0x96:
     {
 
         unsigned char val = __gb_read(gb, gb->cpu_reg.hl);
@@ -2400,7 +2385,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x97: /* SUB A */
+    case 0x97:
         gb->cpu_reg.a = 0;
         gb->cpu_reg.f_bits.z = 1;
         gb->cpu_reg.f_bits.n = 1;
@@ -2409,7 +2394,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0x98: /* SBC A, B */
+    case 0x98:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.b - gb->cpu_reg.f_bits.c;
@@ -2424,7 +2409,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x99: /* SBC A, C */
+    case 0x99:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.c - gb->cpu_reg.f_bits.c;
@@ -2439,7 +2424,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x9A: /* SBC A, D */
+    case 0x9A:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.d - gb->cpu_reg.f_bits.c;
@@ -2454,7 +2439,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x9B: /* SBC A, E */
+    case 0x9B:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.e - gb->cpu_reg.f_bits.c;
@@ -2469,7 +2454,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x9C: /* SBC A, H */
+    case 0x9C:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.h - gb->cpu_reg.f_bits.c;
@@ -2484,7 +2469,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x9D: /* SBC A, L */
+    case 0x9D:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.l - gb->cpu_reg.f_bits.c;
@@ -2499,7 +2484,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x9E: /* SBC A, (HL) */
+    case 0x9E:
     {
 
         unsigned char val = __gb_read(gb, gb->cpu_reg.hl);
@@ -2515,7 +2500,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0x9F: /* SBC A, A */
+    case 0x9F:
         gb->cpu_reg.a = gb->cpu_reg.f_bits.c ? 0xFF : 0x00;
         gb->cpu_reg.f_bits.z = gb->cpu_reg.f_bits.c ? 0x00 : 0x01;
         gb->cpu_reg.f_bits.n = 1;
@@ -2523,7 +2508,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA0: /* AND B */
+    case 0xA0:
         gb->cpu_reg.a = gb->cpu_reg.a & gb->cpu_reg.b;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2532,7 +2517,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA1: /* AND C */
+    case 0xA1:
         gb->cpu_reg.a = gb->cpu_reg.a & gb->cpu_reg.c;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2541,7 +2526,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA2: /* AND D */
+    case 0xA2:
         gb->cpu_reg.a = gb->cpu_reg.a & gb->cpu_reg.d;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2550,7 +2535,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA3: /* AND E */
+    case 0xA3:
         gb->cpu_reg.a = gb->cpu_reg.a & gb->cpu_reg.e;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2559,7 +2544,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA4: /* AND H */
+    case 0xA4:
         gb->cpu_reg.a = gb->cpu_reg.a & gb->cpu_reg.h;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2568,7 +2553,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA5: /* AND L */
+    case 0xA5:
         gb->cpu_reg.a = gb->cpu_reg.a & gb->cpu_reg.l;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2577,7 +2562,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA6: /* AND B */
+    case 0xA6:
         gb->cpu_reg.a = gb->cpu_reg.a & __gb_read(gb, gb->cpu_reg.hl);
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2586,7 +2571,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA7: /* AND A */
+    case 0xA7:
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
         gb->cpu_reg.f_bits.h = 1;
@@ -2594,7 +2579,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA8: /* XOR B */
+    case 0xA8:
         gb->cpu_reg.a = gb->cpu_reg.a ^ gb->cpu_reg.b;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2603,7 +2588,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xA9: /* XOR C */
+    case 0xA9:
         gb->cpu_reg.a = gb->cpu_reg.a ^ gb->cpu_reg.c;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2612,7 +2597,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xAA: /* XOR D */
+    case 0xAA:
         gb->cpu_reg.a = gb->cpu_reg.a ^ gb->cpu_reg.d;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2621,7 +2606,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xAB: /* XOR E */
+    case 0xAB:
         gb->cpu_reg.a = gb->cpu_reg.a ^ gb->cpu_reg.e;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2630,7 +2615,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xAC: /* XOR H */
+    case 0xAC:
         gb->cpu_reg.a = gb->cpu_reg.a ^ gb->cpu_reg.h;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2639,7 +2624,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xAD: /* XOR L */
+    case 0xAD:
         gb->cpu_reg.a = gb->cpu_reg.a ^ gb->cpu_reg.l;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2648,7 +2633,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xAE: /* XOR (HL) */
+    case 0xAE:
         gb->cpu_reg.a = gb->cpu_reg.a ^ __gb_read(gb, gb->cpu_reg.hl);
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2657,7 +2642,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xAF: /* XOR A */
+    case 0xAF:
         gb->cpu_reg.a = 0x00;
         gb->cpu_reg.f_bits.z = 1;
         gb->cpu_reg.f_bits.n = 0;
@@ -2666,7 +2651,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB0: /* OR B */
+    case 0xB0:
         gb->cpu_reg.a = gb->cpu_reg.a | gb->cpu_reg.b;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2675,7 +2660,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB1: /* OR C */
+    case 0xB1:
         gb->cpu_reg.a = gb->cpu_reg.a | gb->cpu_reg.c;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2684,7 +2669,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB2: /* OR D */
+    case 0xB2:
         gb->cpu_reg.a = gb->cpu_reg.a | gb->cpu_reg.d;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2693,7 +2678,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB3: /* OR E */
+    case 0xB3:
         gb->cpu_reg.a = gb->cpu_reg.a | gb->cpu_reg.e;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2702,7 +2687,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB4: /* OR H */
+    case 0xB4:
         gb->cpu_reg.a = gb->cpu_reg.a | gb->cpu_reg.h;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2711,7 +2696,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB5: /* OR L */
+    case 0xB5:
         gb->cpu_reg.a = gb->cpu_reg.a | gb->cpu_reg.l;
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2720,7 +2705,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB6: /* OR (HL) */
+    case 0xB6:
         gb->cpu_reg.a = gb->cpu_reg.a | __gb_read(gb, gb->cpu_reg.hl);
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -2729,7 +2714,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB7: /* OR A */
+    case 0xB7:
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
         gb->cpu_reg.f_bits.h = 0;
@@ -2737,7 +2722,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xB8: /* CP B */
+    case 0xB8:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.b;
@@ -2751,7 +2736,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xB9: /* CP C */
+    case 0xB9:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.c;
@@ -2765,7 +2750,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xBA: /* CP D */
+    case 0xBA:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.d;
@@ -2779,7 +2764,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xBB: /* CP E */
+    case 0xBB:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.e;
@@ -2793,7 +2778,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xBC: /* CP H */
+    case 0xBC:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.h;
@@ -2807,7 +2792,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xBD: /* CP L */
+    case 0xBD:
     {
 
         unsigned short temp = gb->cpu_reg.a - gb->cpu_reg.l;
@@ -2821,8 +2806,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    /* TODO: Optimsation by combining similar opcode routines. */
-    case 0xBE: /* CP B */
+    case 0xBE:
     {
 
         unsigned char val = __gb_read(gb, gb->cpu_reg.hl);
@@ -2837,7 +2821,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xBF: /* CP A */
+    case 0xBF:
         gb->cpu_reg.f_bits.z = 1;
         gb->cpu_reg.f_bits.n = 1;
         gb->cpu_reg.f_bits.h = 0;
@@ -2845,7 +2829,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xC0: /* RET NZ */
+    case 0xC0:
         if (!gb->cpu_reg.f_bits.z)
         {
 
@@ -2857,13 +2841,13 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xC1: /* POP BC */
+    case 0xC1:
         gb->cpu_reg.c = __gb_read(gb, gb->cpu_reg.sp++);
         gb->cpu_reg.b = __gb_read(gb, gb->cpu_reg.sp++);
 
         break;
 
-    case 0xC2: /* JP NZ, imm */
+    case 0xC2:
         if (!gb->cpu_reg.f_bits.z)
         {
 
@@ -2884,7 +2868,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xC3: /* JP imm */
+    case 0xC3:
     {
 
         unsigned short temp = __gb_read(gb, gb->cpu_reg.pc++);
@@ -2896,7 +2880,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xC4: /* CALL NZ imm */
+    case 0xC4:
         if (!gb->cpu_reg.f_bits.z)
         {
 
@@ -2920,13 +2904,13 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xC5: /* PUSH BC */
+    case 0xC5:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.b);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.c);
 
         break;
 
-    case 0xC6: /* ADD A, imm */
+    case 0xC6:
     {
 
         unsigned char value = __gb_read(gb, gb->cpu_reg.pc++);
@@ -2942,7 +2926,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xC7: /* RST 0x0000 */
+    case 0xC7:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -2950,7 +2934,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xC8: /* RET Z */
+    case 0xC8:
         if (gb->cpu_reg.f_bits.z)
         {
 
@@ -2964,7 +2948,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xC9: /* RET */
+    case 0xC9:
     {
 
         unsigned short temp = __gb_read(gb, gb->cpu_reg.sp++);
@@ -2976,7 +2960,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xCA: /* JP Z, imm */
+    case 0xCA:
         if (gb->cpu_reg.f_bits.z)
         {
 
@@ -2997,12 +2981,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xCB: /* CB INST */
+    case 0xCB:
         __gb_execute_cb(gb);
 
         break;
 
-    case 0xCC: /* CALL Z, imm */
+    case 0xCC:
         if (gb->cpu_reg.f_bits.z)
         {
 
@@ -3027,7 +3011,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xCD: /* CALL imm */
+    case 0xCD:
     {
 
         unsigned short addr = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3043,7 +3027,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xCE: /* ADC A, imm */
+    case 0xCE:
     {
 
         unsigned char value, a, carry;
@@ -3061,7 +3045,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xCF: /* RST 0x0008 */
+    case 0xCF:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3069,7 +3053,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xD0: /* RET NC */
+    case 0xD0:
         if (!gb->cpu_reg.f_bits.c)
         {
 
@@ -3083,13 +3067,13 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xD1: /* POP DE */
+    case 0xD1:
         gb->cpu_reg.e = __gb_read(gb, gb->cpu_reg.sp++);
         gb->cpu_reg.d = __gb_read(gb, gb->cpu_reg.sp++);
 
         break;
 
-    case 0xD2: /* JP NC, imm */
+    case 0xD2:
         if (!gb->cpu_reg.f_bits.c)
         {
 
@@ -3110,7 +3094,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xD4: /* CALL NC, imm */
+    case 0xD4:
         if (!gb->cpu_reg.f_bits.c)
         {
 
@@ -3135,13 +3119,13 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xD5: /* PUSH DE */
+    case 0xD5:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.d);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.e);
 
         break;
 
-    case 0xD6: /* SUB imm */
+    case 0xD6:
     {
 
         unsigned char val = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3157,7 +3141,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xD7: /* RST 0x0010 */
+    case 0xD7:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3165,7 +3149,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xD8: /* RET C */
+    case 0xD8:
         if (gb->cpu_reg.f_bits.c)
         {
 
@@ -3179,7 +3163,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xD9: /* RETI */
+    case 0xD9:
     {
 
         unsigned short temp = __gb_read(gb, gb->cpu_reg.sp++);
@@ -3192,7 +3176,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xDA: /* JP C, imm */
+    case 0xDA:
         if (gb->cpu_reg.f_bits.c)
         {
 
@@ -3213,7 +3197,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xDC: /* CALL C, imm */
+    case 0xDC:
         if (gb->cpu_reg.f_bits.c)
         {
 
@@ -3238,7 +3222,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xDE: /* SBC A, imm */
+    case 0xDE:
     {
 
         unsigned char temp_8 = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3254,7 +3238,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xDF: /* RST 0x0018 */
+    case 0xDF:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3262,30 +3246,29 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xE0: /* LD (0xFF00+imm), A */
+    case 0xE0:
         __gb_write(gb, 0xFF00 | __gb_read(gb, gb->cpu_reg.pc++), gb->cpu_reg.a);
 
         break;
 
-    case 0xE1: /* POP HL */
+    case 0xE1:
         gb->cpu_reg.l = __gb_read(gb, gb->cpu_reg.sp++);
         gb->cpu_reg.h = __gb_read(gb, gb->cpu_reg.sp++);
 
         break;
 
-    case 0xE2: /* LD (C), A */
+    case 0xE2:
         __gb_write(gb, 0xFF00 | gb->cpu_reg.c, gb->cpu_reg.a);
 
         break;
 
-    case 0xE5: /* PUSH HL */
+    case 0xE5:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.h);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.l);
 
         break;
 
-    case 0xE6: /* AND imm */
-        /* TODO: Optimisation? */
+    case 0xE6:
         gb->cpu_reg.a = gb->cpu_reg.a & __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -3294,7 +3277,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xE7: /* RST 0x0020 */
+    case 0xE7:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3302,12 +3285,11 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xE8: /* ADD SP, imm */
+    case 0xE8:
     {
 
         char offset = __gb_read(gb, gb->cpu_reg.pc++);
 
-        /* TODO: Move flag assignments for optimisation. */
         gb->cpu_reg.f_bits.z = 0;
         gb->cpu_reg.f_bits.n = 0;
         gb->cpu_reg.f_bits.h = ((gb->cpu_reg.sp & 0xF) + (offset & 0xF) > 0xF) ? 1 : 0;
@@ -3318,12 +3300,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xE9: /* JP (HL) */
+    case 0xE9:
         gb->cpu_reg.pc = gb->cpu_reg.hl;
 
         break;
 
-    case 0xEA: /* LD (imm), A */
+    case 0xEA:
     {
 
         unsigned short addr = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3336,7 +3318,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xEE: /* XOR imm */
+    case 0xEE:
         gb->cpu_reg.a = gb->cpu_reg.a ^ __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -3345,7 +3327,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xEF: /* RST 0x0028 */
+    case 0xEF:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3353,12 +3335,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xF0: /* LD A, (0xFF00+imm) */
+    case 0xF0:
         gb->cpu_reg.a = __gb_read(gb, 0xFF00 | __gb_read(gb, gb->cpu_reg.pc++));
 
         break;
 
-    case 0xF1: /* POP AF */
+    case 0xF1:
     {
 
         unsigned char temp_8 = __gb_read(gb, gb->cpu_reg.sp++);
@@ -3373,23 +3355,23 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xF2: /* LD A, (C) */
+    case 0xF2:
         gb->cpu_reg.a = __gb_read(gb, 0xFF00 | gb->cpu_reg.c);
 
         break;
 
-    case 0xF3: /* DI */
+    case 0xF3:
         gb->gb_ime = 0;
 
         break;
 
-    case 0xF5: /* PUSH AF */
+    case 0xF5:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.a);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.f_bits.z << 7 | gb->cpu_reg.f_bits.n << 6 | gb->cpu_reg.f_bits.h << 5 | gb->cpu_reg.f_bits.c << 4);
 
         break;
 
-    case 0xF6: /* OR imm */
+    case 0xF6:
         gb->cpu_reg.a = gb->cpu_reg.a | __gb_read(gb, gb->cpu_reg.pc++);
         gb->cpu_reg.f_bits.z = (gb->cpu_reg.a == 0x00);
         gb->cpu_reg.f_bits.n = 0;
@@ -3398,7 +3380,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xF7: /* PUSH AF */
+    case 0xF7:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3406,7 +3388,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
         break;
 
-    case 0xF8: /* LD HL, SP+/-imm */
+    case 0xF8:
     {
 
         char offset = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3421,12 +3403,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xF9: /* LD SP, HL */
+    case 0xF9:
         gb->cpu_reg.sp = gb->cpu_reg.hl;
 
         break;
 
-    case 0xFA: /* LD A, (imm) */
+    case 0xFA:
     {
 
         unsigned short addr = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3438,12 +3420,12 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xFB: /* EI */
+    case 0xFB:
         gb->gb_ime = 1;
 
         break;
 
-    case 0xFE: /* CP imm */
+    case 0xFE:
     {
 
         unsigned char temp_8 = __gb_read(gb, gb->cpu_reg.pc++);
@@ -3458,7 +3440,7 @@ static void __gb_step_cpu(struct gb_s *gb)
 
     }
 
-    case 0xFF: /* RST 0x0038 */
+    case 0xFF:
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc >> 8);
         __gb_write(gb, --gb->cpu_reg.sp, gb->cpu_reg.pc & 0xFF);
 
@@ -3688,17 +3670,6 @@ enum gb_init_error_e gb_init(struct gb_s *gb, unsigned char (*gb_rom_read)(struc
     const unsigned short mbc_location = 0x0147;
     const unsigned short bank_count_location = 0x0148;
     const unsigned short ram_size_location = 0x0149;
-
-    /**
-     * Table for cartridge type (MBC). -1 if invalid.
-     * TODO: MMM01 is untested.
-     * TODO: MBC6 is untested.
-     * TODO: MBC7 is unsupported.
-     * TODO: POCKET CAMERA is unsupported.
-     * TODO: BANDAI TAMA5 is unsupported.
-     * TODO: HuC3 is unsupported.
-     * TODO: HuC1 is unsupported.
-     **/
 
     static const unsigned char cart_mbc[] = {
         0, 1, 1, 1, -1, 2, 2, -1, 0, 0, -1, 0, 0, 0, -1, 3,

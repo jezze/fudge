@@ -159,7 +159,6 @@ static unsigned int readmac(unsigned int id, unsigned int index)
     if (!usb_control(id, USB_REQUEST_IN, REQUEST_GETDESCRIPTOR, (DESCRIPTOR_STRING << 8) | index, language, STRINGSIZE, string) || string[0] < STRINGSIZE)
         return 0;
 
-    /* twelve hex digits in utf-16 */
     for (i = 0; i < MACSIZE; i++)
     {
 
@@ -201,7 +200,6 @@ static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 
     buffer_copy(txbuffer, buffer, count);
 
-    /* a frame filling whole packets would need a zero length packet to end it, a padding byte does the same */
     if (length % PACKETMULTIPLE == 0)
         txbuffer[length++] = 0;
 
@@ -233,11 +231,9 @@ static void driver_reset(unsigned int id)
     if (!functions.data || !readmac(id, functions.macstring))
         return;
 
-    /* the data interface's setting 0 has no endpoints, setting 1 holds the bulk pair */
     if (!usb_control(id, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_INTERFACE, REQUEST_SETINTERFACE, 1, functions.data, 0, 0))
         return;
 
-    /* optional, some adapters refuse it */
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPACKETFILTER, FILTER_ALLMULTICAST | FILTER_DIRECTED | FILTER_BROADCAST, usb_getinterface(id), 0, 0);
 
     ready = 1;

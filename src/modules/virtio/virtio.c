@@ -104,7 +104,6 @@ static unsigned long mapcapability(unsigned int id, unsigned char offset)
         unsigned long address;
         unsigned long page;
 
-        /* a 32 bit kernel can't reach a bar the firmware put above 4 GB */
         if (sizeof (unsigned long) == 4 && bar < 5 && (pci_ind(id, PCI_CONFIG_BAR0 + bar * 4) & 0x06) == 0x04 && pci_ind(id, PCI_CONFIG_BAR0 + bar * 4 + 4))
             return 0;
 

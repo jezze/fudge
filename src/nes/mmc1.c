@@ -43,10 +43,8 @@ int load_MMC1(Mapper *mapper) {
     mmc1->reg = REG_INIT;
     mmc1->PRG_mode = 3;
     mmc1->cpu_cycle = -1;
-    // PRG banks in 8k chunks
     mmc1->PRG_clamp = next_power_of_2(mapper->PRG_banks);
     mmc1->PRG_clamp = mmc1->PRG_clamp > 0 ? mmc1->PRG_clamp - 1 : 0;
-    // CHR banks in 1k chunks
     mmc1->CHR_clamp = next_power_of_2(mapper->CHR_banks * 2);
     mmc1->CHR_clamp = mmc1->CHR_clamp > 0 ? mmc1->CHR_clamp - 1 : 0;
 
@@ -71,25 +69,20 @@ static void write_PRG(Mapper *mapper, uint16_t address, uint8_t value) {
     uint8_t next_cycle = mapper->emulator->cpu.t_cycles - mmc1->cpu_cycle == 1;
     mmc1->cpu_cycle = mapper->emulator->cpu.t_cycles;
     if (value & REG_RESET) {
-        // reset
         mmc1->reg = REG_INIT;
         mmc1->PRG_mode = 3;
         set_PRG_banks(mmc1, mapper);
     } else {
-        // ignore consecutive writes
         if (next_cycle)
             return;
         mmc1->reg = (mmc1->reg >> 1) | ((value & BIT_0) << 5);
 
         if (!(mmc1->reg & BIT_0))
-            // register not yet full
             return;
 
-        // remove register size check bit
         mmc1->reg >>= 1;
         switch (address & 0xE000) {
             case 0x8000:
-                // mirroring
                 switch (mmc1->reg & MIRROR_BITS) {
                     case 0: set_mirroring(mapper, ONE_SCREEN_LOWER);
                         break;
@@ -156,12 +149,10 @@ static void set_PRG_banks(MMC1_t *mmc1, Mapper *mapper) {
             mmc1->PRG_bank2 = mmc1->PRG_bank1 + 0x4000;
             break;
         case 2:
-            // fix first bank switch second bank
             mmc1->PRG_bank1 = mapper->PRG_ROM + (0x4000 * (mmc1->PRG_reg & BIT_4));
             mmc1->PRG_bank2 = mapper->PRG_ROM + 0x4000 * mmc1->PRG_reg;
             break;
         case 3:
-            // fix second bank switch first bank
             mmc1->PRG_bank1 = mapper->PRG_ROM + 0x4000 * mmc1->PRG_reg;
             if (mapper->PRG_banks > 16)
                 mmc1->PRG_bank2 = mapper->PRG_ROM + (((mmc1->PRG_reg & BIT_4) > 0) + 1) * 0x40000 - 0x4000;
@@ -175,7 +166,6 @@ static void set_PRG_banks(MMC1_t *mmc1, Mapper *mapper) {
 
 static void set_CHR_banks(MMC1_t *mmc1, Mapper *mapper) {
     if (mmc1->CHR_mode) {
-        // 2 4KB banks
         mmc1->CHR_bank1 = mapper->CHR_ROM + (0x1000 * mmc1->CHR1_reg);
         mmc1->CHR_bank2 = mapper->CHR_ROM + (0x1000 * mmc1->CHR2_reg);
     } else {

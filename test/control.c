@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* control messages have a fixed size: one too long is not sent, and the sender's owner gets an error instead */
 static void onmain(struct message *message)
 {
 

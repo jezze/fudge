@@ -41,7 +41,6 @@ static unsigned int writerequest(char *request, struct url *url)
     char *cookieend = (cookie[0]) ? "\r\n" : "";
     unsigned int count = cstring_write_fmt(request, MESSAGE_SIZE, 0, "%s /%s%s%s HTTP/1.1\r\nHost: %s\r\nUser-Agent: %s\r\n%s%s%s", config_getstring("method"), path, mark, query, url->host, config_getstring("agent"), cookiename, cookie, cookieend);
 
-    /* a body comes after its type and length, and the whole request is one message to the socket */
     if (isposting())
         count += cstring_write_fmt(request, MESSAGE_SIZE, count, "Content-Type: %s\r\nContent-Length: %u\r\n", config_getstring("type"), &bodycount);
 
@@ -137,7 +136,6 @@ static void ondata(struct message *message)
 static void onmain(struct message *message)
 {
 
-    /* a post waits for its body, which is piped in and ends with term */
     if (!isposting())
         sendrequest(message->source);
 

@@ -414,7 +414,6 @@ static unsigned int route(unsigned int nid, unsigned int depth)
 
             command(codec.address, nid, VERB_SETPOWER);
 
-            /* a mixer sums its inputs, the others pick one; a pin's input amp is for recording */
             if (type == WIDGET_MIXER)
                 unmute(nid, caps, i);
             else
@@ -540,14 +539,12 @@ static unsigned int resetcontroller(void)
     write8(REG_CORBCTL, 0);
     write8(REG_RIRBCTL, 0);
     write32(REG_INTCTL, 0);
-    /* the wake bits are sticky, clear what firmware left so only codecs answering this reset count */
     write16(REG_STATESTS, 0x7FFF);
     write32(REG_GCTL, read32(REG_GCTL) & ~REG_GCTL_CRST);
 
     if (!waitbits32(REG_GCTL, REG_GCTL_CRST, 0))
         return 0;
 
-    /* codecs need the link held in reset for at least 100 us, counted in register reads of about a microsecond on hardware */
     for (i = 0; i < RESETHOLD; i++)
         read32(REG_GCTL);
 
@@ -556,7 +553,6 @@ static unsigned int resetcontroller(void)
     if (!waitbits32(REG_GCTL, REG_GCTL_CRST, REG_GCTL_CRST))
         return 0;
 
-    /* codecs announce themselves within 521 us of the reset, give slow ones the same time again */
     for (i = 0; i < TIMEOUT && !codecs; i++)
         codecs = read16(REG_STATESTS);
 
@@ -611,7 +607,6 @@ static void setuplink(void)
     write16(REG_RIRBWP, REG_RIRBWP_RST);
     write16(REG_RINTCNT, 1);
     write8(REG_CORBCTL, REG_RINGRUN);
-    /* without the response interrupt status, qemu stops after RINTCNT responses; INTCTL keeps it from the cpu */
     write8(REG_RIRBCTL, REG_RINGRUN | REG_RIRBCTL_RINTCTL);
 
 }
@@ -623,7 +618,6 @@ static void stopstream(void)
     waitbits32(stream.base + SD_CTL, SD_CTL_RUN, 0);
     write8(stream.base + SD_STS, SD_STS_CLEAR);
 
-    /* the next start begins at the top of the ring, and anything played after the queued data must be silence */
     if (stream.running)
         buffer_clear(dma->ring, RINGSIZE);
 
@@ -666,7 +660,6 @@ static void update(void)
     position = read32(stream.base + SD_LPIB) % RINGSIZE;
     played = (position + RINGSIZE - stream.position) % RINGSIZE;
 
-    /* silence what was played, so the ring never comes round to old sound */
     if (stream.position + played <= RINGSIZE)
     {
 
@@ -693,7 +686,6 @@ static void update(void)
 
     }
 
-    /* play some silence before stopping, a stop drops what the codec still holds */
     stream.idle += played - stream.queued;
     stream.queued = 0;
 
@@ -766,7 +758,6 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
 
     unsigned int first;
 
-    /* whole frames only: two channels of 16 bits */
     count &= ~3;
 
     if (!count)
@@ -775,7 +766,6 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
     spinlock_acquire(&spinlock);
     update();
 
-    /* start behind some silence, so the next write has time to arrive before the engine runs dry */
     if (!stream.running)
     {
 
@@ -786,7 +776,6 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
 
     }
 
-    /* the ring ran dry: continue a little ahead of the engine, which has fetched past the position */
     if (stream.running && !stream.queued)
     {
 
@@ -850,7 +839,6 @@ static unsigned int istigerlake(unsigned int id)
 static unsigned long mapregisters(unsigned long address)
 {
 
-    /* tasks only share the kernel's mappings below 4 GB */
     if (high32((void *)address))
     {
 
@@ -881,7 +869,6 @@ static unsigned int setup(unsigned int id)
 
     }
 
-    /* Skylake and later lose codecs in the reset with this clock gating on */
     if (istigerlake(id))
         pci_outd(id, PCI_CGCTL, cgctl & ~PCI_CGCTL_MISCBDCGE);
 
@@ -944,7 +931,6 @@ static void driver_init(unsigned int id)
 
     unsigned int i;
 
-    /* the device wants its rings and buffer list on 128 byte boundaries, and the module loader doesn't keep the alignment of static data */
     dma = (struct dma *)(((unsigned long)memory + ALIGN - 1) & ~(unsigned long)(ALIGN - 1));
 
     for (i = 0; i < CHUNKS; i++)
@@ -971,7 +957,6 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
     if (type != PCI_BUS || pci_inb(id, PCI_CONFIG_CLASS) != PCI_CLASS_MEDIA)
         return 0;
 
-    /* Tiger Lake says audio rather than HD audio when its DSP is enabled, the HD audio registers still work */
     return pci_inb(id, PCI_CONFIG_SUBCLASS) == SUBCLASS_HDA || istigerlake(id);
 
 }
@@ -992,7 +977,6 @@ static void driver_reset(unsigned int id)
 
     mmio = mapregisters(address);
 
-    /* firmware may leave a device it didn't use with decoding off, then every register reads all ones */
     pci_outw(id, PCI_CONFIG_COMMAND, pci_inw(id, PCI_CONFIG_COMMAND) | PCI_COMMAND_MEMORY);
     pci_setmaster(id);
 
@@ -1024,7 +1008,6 @@ static void driver_attach(unsigned int id)
 
         }
 
-        /* without msi the timer does the interrupt's work: firmware often routes the pin above what apic programs */
         if (msi)
         {
 

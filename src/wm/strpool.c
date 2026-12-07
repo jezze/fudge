@@ -105,7 +105,6 @@ static void freedata(unsigned int index)
 unsigned int strpool_updatestring(unsigned int index, char *cstring)
 {
 
-    /* saved before the old one is freed, as freeing moves the data a cstring from the pool points into */
     unsigned int update = (cstring) ? savedata(cstring_length_zero(cstring), cstring) : 0;
 
     if (index)

@@ -112,7 +112,6 @@ static unsigned int readframe(struct jpeg *jpeg)
         component->h = (jpeg->ncomponents == 1) ? 1 : sampling >> 4;
         component->v = (jpeg->ncomponents == 1) ? 1 : sampling & 0x0F;
 
-        /* only factors of one and two, which is every subsampling seen on the web */
         if (component->h < 1 || component->h > 2 || component->v < 1 || component->v > 2 || component->quant >= JPEG_TABLES)
             return 0;
 
@@ -505,7 +504,6 @@ static int limit(int value, int bound)
 static int dequantize(int value, unsigned int quant)
 {
 
-    /* an 8 bit image never has a coefficient outside 12 bits, a damaged one is kept from overflowing the transform */
     return limit(limit(value, 32767) * (int)quant, 2047);
 
 }
@@ -603,7 +601,6 @@ static void decodeacfirst(struct jpeg *jpeg, struct jpeg_component *component, u
         if (!size)
         {
 
-            /* a run below 15 ends this block and maybe the ones after it */
             if (run < 15)
             {
 
@@ -672,7 +669,6 @@ static void decodeacrefine(struct jpeg *jpeg, struct jpeg_component *component, 
 
             }
 
-            /* coefficients already set get a correction bit, zeros count down the run */
             while (k <= jpeg->end)
             {
 
@@ -854,7 +850,6 @@ static void idct(struct jpeg *jpeg, unsigned int index, unsigned int base)
 
     }
 
-    /* the rows also add the rounding and the level shift of 128 */
     for (i = 0; i < 8; i++)
     {
 
@@ -907,7 +902,6 @@ static void restart(struct jpeg *jpeg)
 
     }
 
-    /* a restart marker starts the next interval, anything else ends the data */
     if (jpeg->marker >= 0xD0 && jpeg->marker <= 0xD7)
         resetscan(jpeg);
 
@@ -975,7 +969,6 @@ static void decodescan(struct jpeg *jpeg)
     if (jpeg->scancount == 1)
     {
 
-        /* a scan of one component goes over just the blocks the image covers */
         struct jpeg_component *component = &jpeg->components[jpeg->scan[0]];
         unsigned int width = ((jpeg->width * component->h + jpeg->hmax - 1) / jpeg->hmax + 7) / 8;
         unsigned int height = ((jpeg->height * component->v + jpeg->vmax - 1) / jpeg->vmax + 7) / 8;
@@ -1201,7 +1194,6 @@ unsigned int jpeg_decode(struct jpeg *jpeg, short *coefficients)
 
         decodescan(jpeg);
 
-        /* the scan may have run into the next marker already */
         marker = (jpeg->marker && !(jpeg->marker >= 0xD0 && jpeg->marker <= 0xD7)) ? jpeg->marker : findmarker(jpeg);
 
         if (marker == 0xD9 || marker == END || !nextscan(jpeg, marker))

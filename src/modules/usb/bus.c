@@ -205,7 +205,6 @@ static unsigned int msi;
 static unsigned int gethigh(void *address)
 {
 
-    /* two shifts, as one shift of 32 is too wide for a 32 bit long */
     return ((unsigned long)address >> 16) >> 16;
 
 }
@@ -264,7 +263,6 @@ static void enqueue(struct trbring *ring, unsigned int parameter0, unsigned int 
 
     ring->index++;
 
-    /* the last place in the ring links back to the start and flips the cycle bit, chained inside a td */
     if (ring->index == RINGSIZE - 1)
     {
 
@@ -329,7 +327,6 @@ static void queuereceive(struct device *device, unsigned int index)
 
     unsigned char *buffer = device->receivebuffer + index * RECEIVESIZE;
 
-    /* the event data trb carries the slot back in its event, also after a short packet */
     enqueue(&device->bulkinring, (unsigned long)buffer, gethigh(buffer), RECEIVESIZE, TRB_TYPE(TRB_NORMAL) | TRB_CHAIN);
     enqueue(&device->bulkinring, index, 0, 0, TRB_TYPE(TRB_EVENTDATA) | TRB_IOC);
     ringdoorbell(device->slot, device->bulkin);
@@ -493,7 +490,6 @@ static void deliverreceives(struct device *device)
 
         spinlock_release(&spinlock);
 
-        /* the slot isn't queued again until its data has been handed over, frames that arrive while nobody listens are dropped */
         if (callback && count)
             callback(id, device->receivebuffer + index * RECEIVESIZE, count);
 
@@ -726,7 +722,6 @@ static unsigned int getinterval(struct device *device, unsigned int interval)
     if (device->speed == SPEED_FULL || device->speed == SPEED_LOW)
     {
 
-        /* frames of 1 ms, as a power of two of 125 us */
         unsigned int units = interval * 8;
         unsigned int exponent = 0;
 
@@ -780,7 +775,6 @@ static void parseconfiguration(struct device *device, unsigned char *data, unsig
             switch (descriptor[3] & 0x03)
             {
 
-            /* bulk endpoints may sit in an alternate setting, as with cdc data interfaces */
             case 2:
                 if (in && !device->bulkin)
                 {
@@ -959,7 +953,6 @@ static unsigned int setupdevice(struct device *device)
 
         count = (descriptor[17] > CONFIGURATIONS) ? CONFIGURATIONS : descriptor[17];
 
-        /* network adapters and qemu list a vendor or rndis configuration before the cdc one */
         for (i = 0; i < count; i++)
         {
 
@@ -997,7 +990,6 @@ static unsigned int resetport(unsigned int port)
     if (!(read32(portsc) & PORTSC_CCS))
         return 0;
 
-    /* usb 3 ports are enabled already, usb 2 ports need a reset to be */
     if (!(read32(portsc) & PORTSC_PED))
     {
 
@@ -1493,7 +1485,6 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
 
         transferresult.done = 0;
 
-        /* one trb per page, so none crosses a 64 KB boundary */
         for (offset = 0; offset < count || !count; offset += PAGESIZE)
         {
 
@@ -1507,7 +1498,6 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
 
         }
 
-        /* a short packet skips to this trb, whose event holds the bytes moved by the whole td */
         enqueue(ring, 0, 0, 0, TRB_TYPE(TRB_EVENTDATA) | TRB_IOC);
 
         ringdoorbell(device->slot, dci);
@@ -1590,7 +1580,6 @@ static void bus_setup(void)
     if (!pciid)
         return;
 
-    /* a 32 bit kernel can't reach registers the firmware put above 4 GB, which ovmf does with 64 bit bars */
     if (sizeof (unsigned long) == 4 && (pci_ind(pciid, PCI_CONFIG_BAR0) & 0x06) == 0x04 && pci_ind(pciid, PCI_CONFIG_BAR1))
         return;
 

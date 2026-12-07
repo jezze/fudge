@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* cores are isolated down to one, work still runs on what is left and the isolated cores hold none of it, not even a task that never calls the kernel */
 #define CORESSIZE                       0x4000
 #define CORES                           256
 #define HELPERS                         4
@@ -189,7 +188,6 @@ static unsigned int isdrained(struct coreset *set)
 
 }
 
-/* an isolated core hands its tasks over when it next schedules, which the request only asks for */
 static void checkisolated(unsigned int source, unsigned int expected)
 {
 
@@ -259,13 +257,11 @@ static void onmain(struct message *message)
 
     last = cores.count - 1;
 
-    /* one spinner for each other core; they never block, so only isolation moves them */
     startspinners(&spinners, last);
 
     if (spinners.count < last)
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "only %u spinners started\n", &spinners.count);
 
-    /* the first core is kept, as the boot core is the one that takes the timer and shares itself between the spinners; the core this runs on may be among the others, so a task is moved off a core it is running on */
     for (i = 1; i < cores.count; i++)
     {
 

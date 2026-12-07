@@ -13,9 +13,6 @@ static struct base_driver driver;
 static struct console_interface consoleinterface;
 static struct video_interface videointerface;
 static unsigned char *consoledata = (unsigned char *)0x000B8000;
-/*
-static unsigned char *videodata = (unsigned char *)0x000A0000;
-*/
 
 static void print(char c)
 {

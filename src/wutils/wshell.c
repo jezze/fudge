@@ -59,7 +59,6 @@ static struct terminal term;
 static unsigned int shell;
 static unsigned int wm;
 
-/* input is a stream of bytes, so a long one goes in as many messages as it takes */
 static void sendconsole(void *data, unsigned int count)
 {
 

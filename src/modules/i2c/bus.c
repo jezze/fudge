@@ -194,7 +194,6 @@ static struct base_bus bus;
 static struct client clients[DEVICES];
 static unsigned int nclients;
 
-/* Intel's reference firmware has a touchpad (TPD0) under I2C1 and a touch panel (TPL0) under I2C0 whose _INI fills their templates from these; the touchpad comes first so it stays the device the bus drives */
 static struct setting settings[SETTINGS] = {
     {1, "SDS1", 0x01, "TPDT", "TPDB", "TPDS", "TPDH", "GPDI"},
     {0, "SDS0", 0x02, "TPLT", "TPLB", "TPLS", "TPLH", "GPLI"}
@@ -403,7 +402,6 @@ static unsigned int readsettings(void)
         struct acpi_field pad = acpi_readfield(setting->pad);
         struct client *client;
 
-        /* what the device's _STA checks */
         if (!type || !(enable & setting->enablebit) || !address)
             continue;
 
@@ -440,7 +438,6 @@ static void scani2c(struct scan *scan, struct device *device, unsigned int offse
     address = getword(scan, offset + 16);
     speed = getdword(scan, offset + 12);
 
-    /* firmware templates leave address 0 (general call) until their methods fill it in */
     if (address)
         addclient(address, getcontroller(scan, source), speed, 1);
 
@@ -544,7 +541,6 @@ static unsigned int isnameseg(struct scan *scan, unsigned int offset)
 
 }
 
-/* the last segment of the NameString at offset, or the table length when there is none */
 static unsigned int getlastseg(struct scan *scan, unsigned int offset)
 {
 
@@ -561,7 +557,6 @@ static unsigned int getlastseg(struct scan *scan, unsigned int offset)
 
 }
 
-/* the operands of a short method body like Return (PKG3 (FMH1, FML1, FMD1)) or Return (Package () {0x80, 0xA0, 0x1E}): its last three names or integers */
 static struct tokens gettokens(struct scan *scan, unsigned int start, unsigned int end)
 {
 
@@ -672,7 +667,6 @@ static unsigned int gettokenvalue(struct scan *scan, struct tokens *tokens, unsi
 
 }
 
-/* Method (<method>) inside a Device or Scope whose last name segment is <device> */
 static struct timing findtimingtable(struct scan *scan, char *device, char *method)
 {
 
@@ -807,7 +801,6 @@ static unsigned int high32(unsigned long address)
 static unsigned long mapregisters(unsigned long address, unsigned int index)
 {
 
-    /* tasks only share the kernel's mappings below 4 GB, and Tiger Lake firmware often puts these above: each controller gets its own page of a fixed window */
     if (high32(address))
     {
 
@@ -860,7 +853,6 @@ static void poweron(unsigned int id)
 
         pci_outw(id, pm + PCI_PMCSR, pci_inw(id, pm + PCI_PMCSR) & ~PCI_PMCSR_STATE);
 
-        /* D3hot to D0 takes 10 ms, a configuration read takes about a microsecond */
         for (i = 0; i < POWERDELAY; i++)
             pci_inw(id, PCI_CONFIG_VENDOR);
 
@@ -945,7 +937,6 @@ static unsigned int assignregisters(unsigned int id)
     if (sizeof (unsigned long) == 4 || (pci_ind(id, PCI_CONFIG_BAR0) & PCI_BAR_TYPE) != PCI_BAR_MEMORY64)
         return 0;
 
-    /* firmware leaves these unassigned, as Linux shows assigning them; take a 4 GB slot above everything in use */
     inuse = getupperinuse();
     upper = inuse + 2;
     limit = getupperlimit();
@@ -978,7 +969,6 @@ static unsigned int getcycles(unsigned int ns)
 
 }
 
-/* what Linux computes without FMCN/SSCN: the bus minimum high and low times plus the default 300 ns fall time, less the controller's own cycles, and its 230 ns SDA hold for these Intel controllers */
 static struct timing computetiming(unsigned int high, unsigned int low)
 {
 
@@ -1002,12 +992,10 @@ static void setmode(struct controller *controller, unsigned int speed, unsigned 
     controller->mode.high = timing->high;
     controller->mode.low = timing->low;
 
-    /* like Linux: hold the transmitted SDA as the firmware says and the received one a cycle */
     controller->mode.hold = timing->hold | (1 << REG_SDAHOLD_RXSHIFT);
 
 }
 
-/* the counts and SDA hold the firmware gives for the controller (FMCN for 400 kHz, SSCN for 100 kHz), else our own standard mode guess for a 120 MHz clock */
 static void choosemode(struct controller *controller, unsigned int index, unsigned int speed)
 {
 
@@ -1059,7 +1047,6 @@ static unsigned int setup(struct controller *controller)
 
 }
 
-/* a transfer that runs out of time is still on the bus: like Linux, have the controller finish it with a STOP before turning it off, so the device is not left holding SDA */
 static void stoptransfer(struct controller *controller)
 {
 
@@ -1270,7 +1257,6 @@ static unsigned int isused(unsigned int index)
 
 }
 
-/* the slowest device on the controller sets its speed */
 static unsigned int getspeed(unsigned int index)
 {
 
@@ -1388,7 +1374,6 @@ static void bus_setup(void)
 
     }
 
-    /* a device whose controller the scan could not name goes on the first one */
     for (i = 0; i < nclients; i++)
     {
 
@@ -1397,7 +1382,6 @@ static void bus_setup(void)
 
     }
 
-    /* a one-byte read shows whether each device answers at its address before any driver takes it */
     for (i = 0; i < nclients; i++)
     {
 

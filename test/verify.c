@@ -22,7 +22,6 @@ static void wait(unsigned int delay)
 
 }
 
-/* what emit writes after tr -f a -t b */
 static unsigned char expected(unsigned int at)
 {
 
@@ -59,7 +58,6 @@ static void onmain(struct message *message)
 
 }
 
-/* the pages given before the end are all read by now; the verdict goes on down the pipe */
 static void onterm(struct message *message)
 {
 

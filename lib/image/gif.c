@@ -123,7 +123,6 @@ unsigned int gif_open(struct gif *gif, unsigned int (*read)(struct gif *gif, voi
     if ((header[10] & 0x80) && !readpalette(gif, 2 << (header[10] & 7)))
         return 0;
 
-    /* extensions come before the first image, the graphic control one says which color is transparent */
     while (nextbyte(gif, &label))
     {
 
@@ -191,7 +190,6 @@ static unsigned int readcode(struct gif *gif, struct bits *bits, unsigned int si
 
     unsigned int code;
 
-    /* the codes are packed low bits first into sub-blocks of at most 255 bytes */
     while (bits->count < size)
     {
 
@@ -237,7 +235,6 @@ static unsigned int rowof(struct gif *gif, unsigned int line)
     unsigned int pass2 = (h + 3) / 8;
     unsigned int pass3 = (h + 1) / 4;
 
-    /* interlaced rows come as every 8th from 0, every 8th from 4, every 4th from 2, then every 2nd from 1 */
     if (!gif->interlaced)
         return line;
 
@@ -317,7 +314,6 @@ unsigned int gif_decode(struct gif *gif, unsigned int *pixels)
         if (code > next || (old == NOCODE && code >= clear))
             return 0;
 
-        /* a code not in the table yet is the previous string plus its own first byte */
         if (code == next)
         {
 

@@ -45,7 +45,6 @@ struct cpu_general
 
 };
 
-/* the rest of a 68040's access fault frame (format 7) */
 struct cpu_fault040
 {
 
@@ -67,7 +66,6 @@ struct cpu_fault040
 
 };
 
-/* the rest of a 68060's access fault frame (format 4) */
 struct cpu_fault060
 {
 
@@ -84,7 +82,6 @@ union cpu_fault
 
 };
 
-/* the layout isr.s saves on the kernel stack: the user stack pointer and the registers, then the frame the cpu pushed; fault only exists in an access fault's frame */
 struct cpu_frame
 {
 

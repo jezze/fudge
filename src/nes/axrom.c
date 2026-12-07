@@ -20,7 +20,6 @@ static void write_PRG(Mapper *mapper, uint16_t address, uint8_t value) {
 }
 
 static uint8_t read_PRG(Mapper *mapper, uint16_t address) {
-    // PRG bank determined by bit 0 - 2
     return *(mapper->PRG_ptrs[0] + (address - 0x8000));
 }
 

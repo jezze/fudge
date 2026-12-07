@@ -7,7 +7,6 @@
 static int select_mapper(Mapper *mapper);
 static void set_mapping(Mapper *mapper, uint16_t tl, uint16_t tr, uint16_t bl, uint16_t br);
 
-// generic mapper implementations
 static uint8_t read_PRG(Mapper *mapper, uint16_t address);
 static void write_PRG(Mapper *mapper, uint16_t address, uint8_t value);
 static uint8_t read_CHR(Mapper *mapper, uint16_t address);
@@ -17,7 +16,6 @@ static void write_ROM(Mapper *mapper, uint16_t address, uint8_t value);
 static void set_bus(Mapper * mapper, uint16_t addr);
 
 static int select_mapper(Mapper *mapper) {
-    // load generic implementations
     mapper->read_PRG = read_PRG;
     mapper->write_PRG = write_PRG;
     mapper->read_CHR = read_CHR;
@@ -89,17 +87,14 @@ void set_mirroring(Mapper *mapper, Mirroring mirroring) {
 }
 
 static void set_bus(Mapper * mapper, uint16_t addr) {
-    // Used to monitor cartridge bus changes used for clocking
 }
 
 static uint8_t read_ROM(Mapper *mapper, uint16_t address) {
     if (address < 0x6000) {
-        // expansion rom
         LOG(DEBUG, "Attempted to read from unavailable expansion ROM");
         return mapper->emulator->mem.bus;
     }
     if (address < 0x8000) {
-        // PRG ram
         if (mapper->PRG_RAM != NULL)
             return mapper->PRG_RAM[address - 0x6000 & mapper->PRG_RAM_clamp];
 
@@ -107,7 +102,6 @@ static uint8_t read_ROM(Mapper *mapper, uint16_t address) {
         return mapper->emulator->mem.bus;
     }
 
-    // PRG
     return mapper->read_PRG(mapper, address);
 }
 
@@ -118,7 +112,6 @@ static void write_ROM(Mapper *mapper, uint16_t address, uint8_t value) {
     }
 
     if (address < 0x8000) {
-        // extended ram
         if (mapper->PRG_RAM != NULL)
             mapper->PRG_RAM[address - 0x6000 & mapper->PRG_RAM_clamp] = value;
         else {
@@ -127,7 +120,6 @@ static void write_ROM(Mapper *mapper, uint16_t address, uint8_t value) {
         return;
     }
 
-    // PRG
     mapper->write_PRG(mapper, address, value);
 }
 
@@ -152,7 +144,6 @@ static void write_CHR(Mapper *mapper, uint16_t address, uint8_t value) {
 }
 
 int load_data(ROMData *rom_data, Mapper *mapper) {
-    // clear mapper
     memset(mapper, 0, sizeof(Mapper));
     const uint8_t *header = rom_data->rom;
     size_t offset = INES_HEADER_SIZE;
@@ -255,7 +246,6 @@ int load_data(ROMData *rom_data, Mapper *mapper) {
                 mapper->type = PAL;
                 break;
             case 2:
-                // multi-region
                 mapper->type = DUAL;
                 break;
             case 3:
@@ -285,7 +275,6 @@ int load_data(ROMData *rom_data, Mapper *mapper) {
 
         if (rom_data->rom_name != NULL) {
             if (strstr(rom_data->rom_name, "(E)") != NULL && mapper->type == NTSC) {
-                // probably PAL ROM
                 mapper->type = PAL;
             }
         }
@@ -299,7 +288,6 @@ int load_data(ROMData *rom_data, Mapper *mapper) {
         return -1;
     }
 
-    // the banks stay in the loaded file, which is never freed
     mapper->PRG_ROM = rom_data->rom + offset;
     offset += 0x4000 * mapper->PRG_banks;
 

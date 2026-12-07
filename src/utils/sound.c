@@ -97,7 +97,6 @@ static int decodefloat(void *data, unsigned int size)
     unsigned int shift = (size == 8) ? 1028 - exponent : 135 - exponent;
     int value;
 
-    /* 1.0 and beyond, infinities and NaN clip; the shift turns the mantissa into the value times 32768 */
     if (exponent >= one)
         value = 32767;
     else if (shift >= 32)
@@ -361,7 +360,6 @@ static unsigned int readwav(struct wav *wav, unsigned int target, unsigned int i
     wav->align = read16(fmt + 12);
     wav->bits = read16(fmt + 14);
 
-    /* the subformat's first two bytes are the format tag it stands for */
     if (wav->tag == TAG_EXTENSIBLE && count >= FMTSIZE)
         wav->tag = read16(fmt + 24);
 
@@ -395,7 +393,6 @@ static void play(unsigned int source, struct wav *wav, unsigned int target, unsi
     resampler.phase = 0;
     resampler.started = 0;
 
-    /* whole frames per message, since the drivers drop a partial one */
     while (offset < end && (count = fs_read_full(target, id, buffer, (end - offset < chunksize) ? end - offset : chunksize, offset)))
     {
 

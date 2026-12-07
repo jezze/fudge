@@ -47,7 +47,6 @@ double number_floor(double x)
     if (!number_isfinite(x) || x >= TWO52 || x <= -TWO52)
         return x;
 
-    /* adding and taking away 2^52 drops the fraction, rounding to nearest, which is then corrected downwards */
     t = (x >= 0) ? x + TWO52 : x - TWO52;
     t = (x >= 0) ? t - TWO52 : t + TWO52;
 
@@ -146,7 +145,6 @@ double number_sqrt(double x)
     if (x == 0 || !number_isfinite(x))
         return x;
 
-    /* bring the value near one by powers of four, whose roots are powers of two */
     while (x >= 4.0)
     {
 
@@ -190,7 +188,6 @@ double number_exp(double x)
     if (x < -745.2)
         return 0.0;
 
-    /* e^x is 2^n times e^r, with r small enough for a short series */
     n = number_round(x / LN2HI);
     r = (x - n * LN2HI) - n * LN2LO;
 
@@ -228,7 +225,6 @@ double number_log(double x)
     if (!number_isfinite(x))
         return x;
 
-    /* x is m times 2^k with m near one, and log m comes from the series of atanh */
     while (x >= TWO32)
     {
 
@@ -298,7 +294,6 @@ double number_pow(double a, double b)
     if (number_isnan(a) || number_isnan(b))
         return number_nan();
 
-    /* whole powers are multiplied out, which keeps them exact as long as the result fits */
     if (b == number_floor(b) && b < 2147483648.0 && b > -2147483648.0)
     {
 
@@ -359,7 +354,6 @@ static double quadrant(double x, unsigned int cosine)
     if (!number_isfinite(x))
         return number_nan();
 
-    /* the angle comes down to within an eighth turn of zero, the quarter turns taken off pick the series and sign */
     k = number_round(x / PIO2HI);
     r = (x - k * PIO2HI) - k * PIO2LO;
     q = ((unsigned int)number_mod(number_mod(k, 4.0) + 4.0, 4.0) + cosine) & 3;
@@ -420,7 +414,6 @@ double number_atan(double x)
     if (x > 1.0)
         return NUMBER_PI / 2 - number_atan(1.0 / x);
 
-    /* above tan(pi/8) the angle is taken from pi/4 so the series stays short */
     if (x > 0.41421356237309503)
         return NUMBER_PI / 4 + number_atan((x - 1.0) / (x + 1.0));
 
@@ -492,7 +485,6 @@ int number_toint32(double x)
     if (!number_isfinite(x))
         return 0;
 
-    /* the whole part taken modulo 2^32, then read as signed */
     m = number_trunc(x);
     m = m - number_floor(m / TWO32) * TWO32;
 
@@ -532,7 +524,6 @@ struct number_parsed number_parse(char *text, unsigned int count)
 
     }
 
-    /* digits past those a double can hold only move the decimal point */
     for (; i < count && text[i] >= '0' && text[i] <= '9'; i++, digits++)
     {
 
@@ -618,7 +609,6 @@ struct number_parsed number_parse(char *text, unsigned int count)
 
     }
 
-    /* a large power of ten is split so neither half overflows before the other is applied */
     if (exponent < -300)
         mantissa = mantissa * power10(-300) * power10(exponent + 300);
     else if (exponent > 300)
@@ -683,7 +673,6 @@ static struct digits shortest(double value, char *digits)
     if (power10(exponent + 1) <= value)
         exponent++;
 
-    /* the fewest digits that read back as the same number */
     for (precision = 1; precision <= DIGITS; precision++)
     {
 
@@ -781,7 +770,6 @@ unsigned int number_format(double value, char *buffer)
     count = found.count;
     n = found.point;
 
-    /* where the point goes follows the rules of Number.prototype.toString */
     if ((int)count <= n && n <= 21)
     {
 
@@ -860,7 +848,6 @@ unsigned int number_fixed(double value, unsigned int digits, char *buffer)
     if (digits > 20)
         digits = 20;
 
-    /* the nearest number with that many decimals, the larger one when two are as near */
     scaled = number_floor(((value < 0) ? -value : value) * power10((int)digits) + 0.5);
 
     if (value < 0 && scaled > 0)
@@ -881,7 +868,6 @@ unsigned int number_fixed(double value, unsigned int digits, char *buffer)
 
     }
 
-    /* writing the zeros in front already placed the point when the number had fewer digits than decimals */
     if (digits && count <= digits)
     {
 
@@ -939,7 +925,6 @@ unsigned int number_radix(double value, unsigned int radix, char *buffer)
     for (i = 0; i < count; i++)
         buffer[offset++] = digits[count - 1 - i];
 
-    /* the fraction goes on until it runs out or there are more digits than a double can mean */
     if (fraction > 0)
     {
 

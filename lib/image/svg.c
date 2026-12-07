@@ -1323,7 +1323,6 @@ void svg_stroke(struct svg *svg, struct svg_matrix *matrix, int width, unsigned 
     int scale = sqrtfix((int)magnitude(svg_mulfix(matrix->a, matrix->d) - svg_mulfix(matrix->b, matrix->c)));
     int radius = svg_mulfix(width, scale) >> 9;
 
-    /* a line thinner than a quarter pixel is drawn that wide and fainter */
     if (radius < 64)
     {
 

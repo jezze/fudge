@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* the disk test/run attaches: the same pattern file on a FAT and an ext2 partition, read through their services */
 #define FILES                           2
 #define SIZE                            40000
 #define WRITTEN                         9000
@@ -47,7 +46,6 @@ static unsigned int matches(unsigned int target, unsigned int id, unsigned int s
 
 }
 
-/* written across several pages, then read back */
 static unsigned int writeback(char *path)
 {
 

@@ -52,8 +52,6 @@ static volatile unsigned int *gicd = (volatile unsigned int *)MAP_GICD;
 static volatile unsigned char *gicdbytes = (volatile unsigned char *)MAP_GICD;
 static volatile unsigned int *gicc = (volatile unsigned int *)MAP_GICC;
 
-/* QEMU hands out the virtio-mmio transports from the last one down: the eight highest. The GIC is
-   mapped away from its address, which shares a 2 MB region with task code at 0x08048000 */
 static struct device devices[DEVICES] = {
     {0},
     {0, IRQ_TIMER},

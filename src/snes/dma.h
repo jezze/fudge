@@ -12,21 +12,21 @@ typedef struct DmaChannel {
   uint8_t bAdr;
   uint16_t aAdr;
   uint8_t aBank;
-  uint16_t size; // also indirect hdma adr
-  uint8_t indBank; // hdma
-  uint16_t tableAdr; // hdma
-  uint8_t repCount; // hdma
+  uint16_t size;
+  uint8_t indBank;
+  uint16_t tableAdr;
+  uint8_t repCount;
   uint8_t unusedByte;
   bool dmaActive;
   bool hdmaActive;
   uint8_t mode;
   bool fixed;
   bool decrement;
-  bool indirect; // hdma
+  bool indirect;
   bool fromB;
   bool unusedBit;
-  bool doTransfer; // hdma
-  bool terminated; // hdma
+  bool doTransfer;
+  bool terminated;
 } DmaChannel;
 
 struct Dma {
@@ -39,8 +39,8 @@ struct Dma {
 
 Dma* dma_init(Snes* snes);
 void dma_reset(Dma* dma);
-uint8_t dma_read(Dma* dma, uint16_t adr); // 43x0-43xf
-void dma_write(Dma* dma, uint16_t adr, uint8_t val); // 43x0-43xf
+uint8_t dma_read(Dma* dma, uint16_t adr);
+void dma_write(Dma* dma, uint16_t adr, uint8_t val);
 void dma_handleDma(Dma* dma, int cpuCycles);
 void dma_startDma(Dma* dma, uint8_t val, bool hdma);
 

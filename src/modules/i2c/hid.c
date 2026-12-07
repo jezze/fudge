@@ -207,7 +207,6 @@ static unsigned int sendcommand(struct i2c_transfer *transfer, unsigned int comm
 
 }
 
-/* SET_REPORT of a one-byte feature report: command register with opcode and report, then the data register, the length, the report id and the value */
 static unsigned int setfeature(struct i2c_transfer *transfer, unsigned int reportid, unsigned int value)
 {
 
@@ -316,7 +315,6 @@ static void setfield(struct field *field, unsigned int offset, unsigned int size
 
 }
 
-/* the touchpad collection of a Precision Touchpad or a touch screen: each finger's tip switch, contact id and absolute X/Y, all in the report of the first, then the contact count and the button */
 static void parsepadinput(struct parser *parser, struct hidpad *pad, unsigned int base, unsigned int flags)
 {
 
@@ -559,7 +557,6 @@ static void parsereportdescriptor(struct i2c_transfer *transfer, struct parser *
             if (parser->depth == parser->mousedepth)
                 parser->mousedepth = 0;
 
-            /* a finger counts once it has its fields, a collection without them is cleared for the next */
             if (parser->depth == parser->fingerdepth)
             {
 
@@ -601,7 +598,6 @@ static void parsereportdescriptor(struct i2c_transfer *transfer, struct parser *
     hidpad.found = (hidpad.application == HID_USAGE_TOUCHSCREEN || hidpad.modereport) && hidpad.nfingers && !hidpad.fingers[0].x.relative && hidpad.xmax && hidpad.ymax;
     mouse->length = 2 + mouse->usesids + (parser->offsets[mouse->reportid] + 7) / 8;
 
-    /* reading just the mouse report keeps each poll short; the length word says what the device had */
     if (mouse->length > hid.inputlength || mouse->length > I2C_TRANSFER_IN)
         mouse->length = (hid.inputlength < I2C_TRANSFER_IN) ? hid.inputlength : I2C_TRANSFER_IN;
 
@@ -649,7 +645,6 @@ static char clamp(int value)
 static unsigned int ispadasserted(void)
 {
 
-    /* the line is active low; without the pad, read as before and let the device answer empty */
     return !pad.dw0 || gpio_islow(&pad);
 
 }
@@ -672,7 +667,6 @@ static void notifymove(int x, int y)
 
 }
 
-/* motion is sent at most once a tick: a task's mailbox holds 8 messages and kernel_notify drops what does not fit, so a stream of moves would push out presses and releases */
 static void flushmotion(void)
 {
 
@@ -687,7 +681,6 @@ static void flushmotion(void)
 
 }
 
-/* one report at a time, so a press and release that arrive in the same drain are both seen; motion before a button change is sent first to keep the order */
 static void handlereport(struct i2c_transfer *transfer, unsigned int start)
 {
 
@@ -722,7 +715,6 @@ static unsigned short scaleposition(unsigned int value, unsigned int max)
 
 }
 
-/* the touchpad reports its fingers as they are and the wm makes pointer motion, taps and scrolling of them; a frame's first report has the contact count and the fingers it holds, later ones the rest (hybrid reporting) */
 static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
 {
 
@@ -761,7 +753,6 @@ static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
 
 }
 
-/* the first finger is the pointer: its position while down, button 1 for touching */
 static void handlescreenreport(struct i2c_transfer *transfer, unsigned int start)
 {
 
@@ -796,14 +787,12 @@ static unsigned int poll(unsigned int force)
     unsigned int count = 0;
     unsigned int i;
 
-    /* the touchpad drops a report nobody reads soon after its interrupt, so take all it has now; its line can already be released when the interrupt arrives, so an interrupt reads once regardless */
     for (i = 0; i < DRAINS && ((force && !i) || ispadasserted()); i++)
     {
 
         unsigned int tries;
         unsigned int ok = 0;
 
-        /* the touchpad announced a report: a read that fails leaves it unread, and it waits for it before announcing more; a lost arbitration is retried at once, a timeout (already long) waits for the next tick */
         for (tries = 0; tries <= RETRIES && !ok; tries++)
         {
 
@@ -900,7 +889,6 @@ static void setupmouse(void)
 
     readlength = hidmouse.length;
 
-    /* like Linux, put a Precision Touchpad into touchpad mode and do pointer motion and taps ourselves; its mouse emulation recognises taps poorly */
     if (hidpad.found && hidpad.application == HID_USAGE_TOUCHSCREEN)
     {
 

@@ -151,7 +151,6 @@ static int is_path_key_end(struct parser *ps)
 static void fail(struct parser *ps)
 {
 
-    /* the end of the input ends every loop */
     ps->failed = 1;
 
     while (ps->pos[0])

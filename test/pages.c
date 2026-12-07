@@ -47,7 +47,6 @@ static unsigned int readfree(void)
 static void onmain(struct message *message)
 {
 
-    /* services hold pages of their own, such as the disk services' block pages, so what comes back is measured against the start */
     unsigned int before = readfree();
     unsigned int free;
     unsigned int count;

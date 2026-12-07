@@ -47,7 +47,6 @@ static void replace(unsigned int source, struct message *message)
 
 }
 
-/* in place, so data that came in a page goes on in that page */
 static void ondata(struct message *message)
 {
 

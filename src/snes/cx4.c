@@ -1,22 +1,6 @@
 // cx4 simulator for LakeSnes, (c) 2023 dink
 // License: MIT
 
-// Big Thanks:
-//   Ikari, Nocash, Overload, Segher for all the CX4 research and documentation!
-//   Rupert Carmichael for help with degree interpolation
-//   Atan for pie recipe
-
-// Notes:
-//1: Since neither X2 or X3 relies on: this core doesn't emulate
-//     2 of the cache peculiarities documented by ikari: Roll over to
-//     second prg-cache on end of first & stop at end of second cache
-//2: ~224-cycle/frame deficit
-//     Where does it come from?  Possible cpu startup/stop latency?
-//     Related to cache population (7f48)?  Somewhere else?
-//3: Ugly sound on the X2 titlescreen is caused by the "DMA frame boundary"
-//     issue, it can be solved (with duct-tape) by swapping the vblank order
-//     in snes.cpp: snes_runFrame()
-
 #include "port.h"
 #include "snes.h"
 #include "cx4.h"
@@ -25,23 +9,20 @@
 #define DEBUG_CACHE     0
 #define DEBUG_DMA		0
 
-// CPU flags
 enum {
-	CC_Z = 1 << 0, // Zero
-	CC_C = 1 << 1, // Carry
-	CC_N = 1 << 2, // Negative
-	CC_V = 1 << 3, // oVerflow
-	CC_I = 1 << 4  // Interrupt
+	CC_Z = 1 << 0,
+	CC_C = 1 << 1,
+	CC_N = 1 << 2,
+	CC_V = 1 << 3,
+	CC_I = 1 << 4
 };
 
-// BUS state
 enum {
 	B_IDLE  = 0,
 	B_READ  = 1,
 	B_WRITE = 2
 };
 
-// IRQ config
 enum {
 	IRQ_ACKNOWLEDGE = 1 << 0
 };
@@ -105,13 +86,11 @@ typedef struct CX4 {
 
 	uint64_t multiplier;
 
-	// bus
 	uint32_t bus_address;
 	uint32_t bus_mode;
 	uint32_t bus_data;
 	int32_t bus_timer;
 
-	// cpu registers (bus)
 	uint32_t bus_address_pointer;
 	uint32_t ram_address_pointer;
 	uint32_t rom_data;
@@ -126,7 +105,6 @@ typedef struct CX4 {
 	uint16_t dma_length;
 	int32_t dma_timer;
 
-	// - calculated @ init -
 	int32_t struct_data_length;
 	uint64_t sync_to;
 	Snes *snes;
@@ -134,8 +112,6 @@ typedef struct CX4 {
 
 static CX4 cx4;
 
-// the data rom, as upstream generated it: 0x800000 / i, 0x100000 * sqrt(i), then 0x1000000 * sin, 0x800000 / (pi / 2) * asin(i / 128.0),
-// 0x10000 * tan and 0x1000000 * cos (0xffffff for i 0) in 90 / 128 degree steps
 static const uint32_t cx4Rom[0x400] = {
 	0xffffff, 0x800000, 0x400000, 0x2aaaaa, 0x200000, 0x199999, 0x155555, 0x124924,
 	0x100000, 0x0e38e3, 0x0ccccc, 0x0ba2e8, 0x0aaaaa, 0x09d89d, 0x092492, 0x088888,
@@ -304,20 +280,18 @@ static int find_cache(uint32_t address)
 
 static void populate_cache(uint32_t address)
 {
-	cx4.prg_cache_timer = 224; // what is the source of this?  (re: note at top of file)
+	cx4.prg_cache_timer = 224;
 
 	if (cx4.prg_cache[cx4.prg_cache_page] == address) return;
 #if 0
 	int temp = -1;
 	if ((temp = find_cache(address)) != -1) {
-		//bprintf(0, _T("populate cache is already cached!  %x\n"), address);
 		cx4.prg_cache_page = temp;
 		return;
 	}
 #endif
 
 #if DEBUG_CACHE
-	//bprintf(0, _T("caching bank  %x  @  cache pg.  %x  (prev: %x)\n"), cx4.PB, cx4.prg_cache_page, cx4.prg_cache[cx4.prg_cache_page]);
 #endif
 
 	cx4.prg_cache[cx4.prg_cache_page] = address;
@@ -329,7 +303,6 @@ static void populate_cache(uint32_t address)
 
 	cx4.prg_cache_timer += ((cx4.waitstate & 0x07) * CACHE_PAGE) * 2;
 #if DEBUG_CACHE
-	//bprintf(0, _T("cache loaded, cycles %d\n"), cx4.prg_cache_timer);
 #endif
 }
 
@@ -338,34 +311,20 @@ static void do_cache()
 	int new_page;
 
 #if DEBUG_CACHE
-	//bprintf(0, _T("cache list: %x  %x\n"), cx4.prg_cache[0], cx4.prg_cache[1]);
 #endif
 
-	// is our page cached?
 	if ((new_page = find_cache(resolve_cache_address())) != -1) {
-		//bprintf(0, _T("our page is already cached, yay.\n"));
 		cx4.prg_cache_page = new_page;
 		return;
 	} else {
-		// not cached, go to next slot
 		cx4.prg_cache_page = (cx4.prg_cache_page + 1) & 1;
 #if 0
-		// Locked page issue:
-		// (X2) after boss battle, on the "You got ..." screen: the blue raster box
-		// flickers in for a frame or 2 before it fades in, because:
-		// Cache pg 0 is locked with bank 0, pg1 is unlocked
-		// pg 1 has to swap between pb 2 and 9 about 100 times per frame, and
-		// this eats a lot of cycles!
 
-		// can we use this slot?
 		if (cx4.prg_cache_lock & (1 << cx4.prg_cache_page)) {
-			//bprintf(0, _T("-> page %x is locked (with %x) ...\n"), cx4.prg_cache_page, cx4.prg_cache[cx4.prg_cache_page]);
 			cx4.prg_cache_page = (cx4.prg_cache_page + 1) & 1;
-			// how about the other one?
 			if (cx4.prg_cache_lock & (1 << cx4.prg_cache_page)) {
-				//bprintf(0, _T("CX4: we can't cache, operations terminated.\n"));
 				cx4.running = 0;
-				return; // not cached, can't cache. uhoh!
+				return;
 			}
 		}
 #endif
@@ -395,7 +354,6 @@ static void cycle_advance(int32_t cyc)
 static uint16_t fetch()
 {
 #if 0
-	// debug: bypass cache
 	uint16_t opcode = 0;
 	uint32_t address = (cx4.prg_base_address + (cx4.PB * (CACHE_PAGE << 1)) + (cx4.PC << 1)) & 0xffffff;
 	opcode  = snes_read(cx4.snes, address++);
@@ -405,7 +363,6 @@ static uint16_t fetch()
 #endif
 	cx4.PC++;
 	if (cx4.PC == 0) {
-		//bprintf(0, _T("PC == 0!  PB / Next:  %x  %x\n"), cx4.PB, cx4.PB_latch);
 		cx4.PB = cx4.PB_latch;
 
 		do_cache();
@@ -420,8 +377,6 @@ static uint16_t fetch()
 
 static uint32_t get_waitstate(uint32_t address)
 {
-	// assumptions: waitstate is always the same for cart ROM and RAM
-	// .waitstate 0x33 (boot) 0x44 (set by X2/X3)
 	return (is_internal_ram(address)) ? 0 : (cx4.waitstate & 0x07);
 }
 
@@ -433,7 +388,6 @@ static void do_dma()
 	uint32_t dest_cyc = get_waitstate(dest);
 	uint32_t source_cyc = get_waitstate(source);
 #if DEBUG_DMA
-	//bprintf(0, _T("dma\tsrc/dest/len:  %x  %x  %x\n"), source, dest, cx4.dma_length);
 #endif
 	for (int i = 0; i < cx4.dma_length; i++) {
 		snes_write(cx4.snes, dest++, snes_read(cx4.snes, source++));
@@ -441,13 +395,12 @@ static void do_dma()
 
 	cx4.dma_timer = cx4.dma_length * (1 + dest_cyc + source_cyc);
 #if DEBUG_DMA
-	//bprintf(0, _T("dma end, cycles %d\n"), cx4.dma_timer);
 #endif
 }
 
 uint8_t cx4_read(uint32_t address)
 {
-	cx4_run(); // get up-to-date
+	cx4_run();
 
 	if ((address & 0xfff) < 0xc00) {
 		return cx4.ram[address & 0xfff];
@@ -481,12 +434,6 @@ uint8_t cx4_read(uint32_t address)
 		case 0x7f53: case 0x7f54: case 0x7f55: case 0x7f56:
 		case 0x7f57: case 0x7f59: case 0x7f5b: case 0x7f5c:
 		case 0x7f5d: case 0x7f5e: case 0x7f5f: {
-			// cx4 status (address 58 & 5a not mapped, returns 0)
-			// tr.. ..is
-			//           t.transfer in-progress (bus, cache, dma)
-			//           r.running or transfer in-progress
-			//           i.irq flag
-			//           s.processor suspended
 			const int transfer = (cx4.prg_cache_timer > 0) || (cx4.bus_timer > 0) || (cx4.dma_timer > 0);
 			const int running = transfer || cx4.running;
 			const uint8_t res = (transfer << 7) | (running << 6) | (get_I() << 1) | (cx4.suspend_timer != 0);
@@ -500,8 +447,6 @@ uint8_t cx4_read(uint32_t address)
 		case 0x7f74: case 0x7f75: case 0x7f76: case 0x7f77:
 		case 0x7f78: case 0x7f79: case 0x7f7a: case 0x7f7b:
 		case 0x7f7c: case 0x7f7d: case 0x7f7e: case 0x7f7f:
-			// this provides the vector table for when the cx4 chip disconnects
-			// the rom(s) from the bus during cpu/transfer operations
 			return cx4.vectors[address & 0x1f];
 	}
 
@@ -547,13 +492,11 @@ void cx4_write(uint32_t address, uint8_t data)
 				cx4.running = 1;
 				cx4.cycles_start = cx4.cycles;
 #if DEBUG_STARTSTOP
-				//bprintf(0, _T("cx4 start @ %I64u  -  "), cx4.cycles);
-				//bprintf(0, _T("cache PB: %x\tPC: %x\tcache: %x\n"), cx4.PB, cx4.PC, resolve_cache_address());
 #endif
 				do_cache();
 			}
 			break;
-		case 0x7f50: cx4.waitstate = data & 0x77; break; // oooo aaaa  o.rom, a.ram
+		case 0x7f50: cx4.waitstate = data & 0x77; break;
 		case 0x7f51:
 			cx4.irqcfg = data & 0x01;
 			if (cx4.irqcfg & IRQ_ACKNOWLEDGE) {
@@ -561,7 +504,7 @@ void cx4_write(uint32_t address, uint8_t data)
 				set_I(0);
 			}
 			break;
-		case 0x7f52: cx4.unkcfg = data & 0x01; break; // this is up for debate, previously thought to en/disable 2nd rom chip on certain carts
+		case 0x7f52: cx4.unkcfg = data & 0x01; break;
 		case 0x7f53: cx4.running = 0; break;
 		case 0x7f55: case 0x7f56: case 0x7f57: case 0x7f58:
 		case 0x7f59: case 0x7f5a: case 0x7f5b: case 0x7f5c: {
@@ -583,8 +526,6 @@ void cx4_write(uint32_t address, uint8_t data)
 	}
 }
 
-// special function (purpose?) registers
-
 static uint32_t get_sfr(uint8_t address)
 {
 	switch (address & 0x7f) {
@@ -597,8 +538,8 @@ static uint32_t get_sfr(uint8_t address)
 		case 0x1c: return cx4.ram_address_pointer;
 		case 0x20: return cx4.PC;
 		case 0x28: return cx4.PB_latch;
-		case 0x2e: // rom
-		case 0x2f: // ram
+		case 0x2e:
+		case 0x2f:
 			cx4.bus_timer = ((cx4.waitstate >> ((~address & 1) << 2)) & 0x07) + 1;
 			cx4.bus_address = cx4.bus_address_pointer;
 			cx4.bus_mode = B_READ;
@@ -641,8 +582,8 @@ static void set_sfr(uint8_t address, uint32_t data)
 		case 0x1c: cx4.ram_address_pointer = data; break;
 		case 0x20: cx4.PC = data; break;
 		case 0x28: cx4.PB_latch = (data & 0x7fff); break;
-		case 0x2e: // rom
-		case 0x2f: // ram
+		case 0x2e:
+		case 0x2f:
 			cx4.bus_timer = ((cx4.waitstate >> ((~address & 1) << 2)) & 0x07) + 1;
 			cx4.bus_address = cx4.bus_address_pointer;
 			cx4.bus_mode = B_WRITE;
@@ -705,12 +646,12 @@ static void run_insn()
 	uint32_t temp = 0;
 
 	switch (opcode & 0xfc00) {
-		case 0x0000: // nop
+		case 0x0000:
 			break;
 
-		case 0x0800: // jmp page,pc
+		case 0x0800:
 			jmpjsr(false, true, sub_op, immed); break;
-		case 0x0c00: // jmp if flag,page,pc
+		case 0x0c00:
 			jmpjsr(false, get_Z(), sub_op, immed); break;
 		case 0x1000:
 			jmpjsr(false, get_C(), sub_op, immed); break;
@@ -718,9 +659,9 @@ static void run_insn()
 			jmpjsr(false, get_N(), sub_op, immed); break;
 		case 0x1800:
 			jmpjsr(false, get_V(), sub_op, immed); break;
-		case 0x2800: // jsr page,pc
+		case 0x2800:
 			jmpjsr(true, true, sub_op, immed); break;
-		case 0x2c00: // jsr if flag,page,pc
+		case 0x2c00:
 			jmpjsr(true, get_Z(), sub_op, immed); break;
 		case 0x3000:
 			jmpjsr(true, get_C(), sub_op, immed); break;
@@ -729,7 +670,7 @@ static void run_insn()
 		case 0x3800:
 			jmpjsr(true, get_V(), sub_op, immed); break;
 
-		case 0x3c00: // return
+		case 0x3c00:
 			cx4.SP = (cx4.SP - 1) & 0x07;
 			cx4.PC = cx4.stack[cx4.SP].PC;
 			cx4.PB = cx4.stack[cx4.SP].PB;
@@ -737,36 +678,36 @@ static void run_insn()
 			cycle_advance(2);
 			break;
 
-		case 0x1c00: // finish/execute bus transfer
+		case 0x1c00:
 			cycle_advance(cx4.bus_timer);
 			break;
 
-		case 0x2400: // skip cc,imm
-			if (!!(cx4.cc & (1 << ((0x13 >> sub_op) & 3))) == immed) { // note: re-indexes processor flags to match order of sub_op [O,C,Z,N]
+		case 0x2400:
+			if (!!(cx4.cc & (1 << ((0x13 >> sub_op) & 3))) == immed) {
 				fetch();
 			}
 			break;
 
-		case 0x4000: // inc bus address
+		case 0x4000:
 			cx4.bus_address_pointer = (cx4.bus_address_pointer + 1) & 0xffffff;
 			break;
 
-		case 0x4800: // cmp immed,A
+		case 0x4800:
 		case 0x4c00:
 			sub(get_immed(), get_A());
 			break;
 
-		case 0x5000: // cmp A,immed
+		case 0x5000:
 		case 0x5400:
 			sub(get_A(), get_immed());
 			break;
 
-		case 0x5800: // sign_extend A[?,8,16,? bit]
+		case 0x5800:
 			cx4.A = signextend(cx4.A, sub_op << 3) & 0xffffff;
 			set_NZ(cx4.A);
 			break;
 
-		case 0x6000: // mov x,immed
+		case 0x6000:
 		case 0x6400:
 			switch (sub_op) {
 				case 0: cx4.A = get_immed(); break;
@@ -776,7 +717,7 @@ static void run_insn()
 			}
 			break;
 
-		case 0xe000: // mov sfr[imm],x
+		case 0xe000:
 			switch (sub_op) {
 				case 0: set_sfr(immed, cx4.A); break;
 				case 1: set_sfr(immed, cx4.bus_data); break;
@@ -785,126 +726,125 @@ static void run_insn()
 			}
 			break;
 
-		case 0x6800: // RDRAM subop,A
+		case 0x6800:
 			temp = cx4.A & 0xfff;
 			if (temp < 0xc00) {
 				set_byte(cx4.ram_data, cx4.ram[temp], sub_op);
 			}
 			break;
-		case 0x6c00: // RDRAM immed,A
+		case 0x6c00:
 			temp = (cx4.ram_address_pointer + immed) & 0xfff;
 			if (temp < 0xc00) {
 				set_byte(cx4.ram_data, cx4.ram[temp], sub_op);
 			}
 			break;
 
-		case 0xe800: // WRRAM subop,A
+		case 0xe800:
 			temp = cx4.A & 0xfff;
 			if (temp < 0xc00) {
 				cx4.ram[temp] = get_byte(cx4.ram_data, sub_op);
 			}
 			break;
-		case 0xec00: // WRRAM immed,A
+		case 0xec00:
 			temp = (cx4.ram_address_pointer + immed) & 0xfff;
 			if (temp < 0xc00) {
 				cx4.ram[temp] = get_byte(cx4.ram_data, sub_op);
 			}
 			break;
 
-		case 0x7000: // RDROM
+		case 0x7000:
 			cx4.rom_data = cx4Rom[cx4.A & 0x3ff];
 			break;
 		case 0x7400:
 			cx4.rom_data = cx4Rom[((sub_op << 8) | immed) & 0x3ff];
 			break;
 
-		case 0x7c00: // mov PB_latch[l/h],imm
+		case 0x7c00:
 			set_byte(cx4.PB_latch, immed, sub_op);
 			cx4.PB_latch &= 0x7fff;
 			break;
 
-		case 0x8000: // ADD A,imm
+		case 0x8000:
 		case 0x8400:
 			cx4.A = add(get_A(), get_immed());
 			break;
 
-		case 0x8800: // SUB imm,A
+		case 0x8800:
 		case 0x8c00:
 			cx4.A = sub(get_immed(), get_A());
 			break;
 
-		case 0x9000: // SUB A,imm
+		case 0x9000:
 		case 0x9400:
 			cx4.A = sub(get_A(), get_immed());
 			break;
 
-		case 0x9800: // MUL imm,A
+		case 0x9800:
 		case 0x9c00:
 			cx4.multiplier = ((int64_t)signextend(get_immed(), 24) * signextend(cx4.A, 24)) & 0xffffffffffff;
 			break;
 
-		case 0xa000: // XNOR A,imm
+		case 0xa000:
 		case 0xa400:
 			set_A(~(get_A()) ^ get_immed());
 			set_NZ(cx4.A);
 			break;
 
-		case 0xa800: // XOR A,imm
+		case 0xa800:
 		case 0xac00:
 			set_A((get_A()) ^ get_immed());
 			set_NZ(cx4.A);
 			break;
 
-		case 0xb000: // AND A,imm
+		case 0xb000:
 		case 0xb400:
 			set_A((get_A()) & get_immed());
 			set_NZ(cx4.A);
 			break;
 
-		case 0xb800: // OR A,imm
+		case 0xb800:
 		case 0xbc00:
 			set_A((get_A()) | get_immed());
 			set_NZ(cx4.A);
 			break;
 
-		case 0xc000: // SHR A,imm
+		case 0xc000:
 		case 0xc400:
 			set_A(cx4.A >> (get_immed() & 0x1f));
 			set_NZ(cx4.A);
 			break;
 
-		case 0xc800: // ASR A,imm
+		case 0xc800:
 		case 0xcc00:
 			set_A(signextend(cx4.A, 24) >> (get_immed() & 0x1f));
 			set_NZ(cx4.A);
 			break;
 
-		case 0xd000: // ROR A,imm
+		case 0xd000:
 		case 0xd400:
 			temp = get_immed() & 0x1f;
 			set_A((cx4.A >> temp) | (cx4.A << (24 - temp)));
 			set_NZ(cx4.A);
 			break;
 
-		case 0xd800: // SHL A,imm
+		case 0xd800:
 		case 0xdc00:
 			set_A(cx4.A << (get_immed() & 0x1f));
 			set_NZ(cx4.A);
 			break;
 
-		case 0xf000: // XCHG A,regs
+		case 0xf000:
 			temp = cx4.A;
 			cx4.A = cx4.reg[immed & 0xf];
 			cx4.reg[immed & 0xf] = temp;
 			break;
 
-		case 0xf800: // clear
+		case 0xf800:
 			cx4.A = cx4.ram_address_pointer = cx4.ram_data = cx4.PB_latch = 0x00;
 			break;
 
-		case 0xfc00: // stop
+		case 0xfc00:
 #if DEBUG_STARTSTOP
-			//bprintf(0, _T("cx4 OP-stop, cycles ran %d\n"), (int)((int64_t)cx4.cycles - cx4.cycles_start));
 #endif
 			cx4.running = 0;
 			if (~cx4.irqcfg & IRQ_ACKNOWLEDGE) {
@@ -917,7 +857,6 @@ static void run_insn()
 
 static void tally_cycles()
 {
-	// 20000000 / (1364 * 312 * 50) or 20000000 / (1364 * 262 * 60) cx4 cycles per master cycle
 	cx4.sync_to = (cx4.snes->palTiming) ? snes_sync(cx4.snes, &cx4.sync, 12500, 13299) : snes_sync(cx4.snes, &cx4.sync, 125000, 134013);
 }
 

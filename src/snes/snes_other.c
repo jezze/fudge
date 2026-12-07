@@ -7,54 +7,48 @@
 #include "dsp.h"
 
 typedef struct CartHeader {
-  // normal header
-  uint8_t headerVersion; // 1, 2, 3
-  char name[22]; // $ffc0-$ffd4 (max 21 bytes + \0), $ffd4=$00: header V2
-  uint8_t speed; // $ffd5.7-4 (always 2 or 3)
-  uint8_t type; // $ffd5.3-0
-  uint8_t coprocessor; // $ffd6.7-4
-  uint8_t chips; // $ffd6.3-0
-  uint32_t romSize; // $ffd7 (0x400 << x)
-  uint32_t ramSize; // $ffd8 (0x400 << x)
-  uint8_t region; // $ffd9 (also NTSC/PAL)
-  uint8_t maker; // $ffda ($33: header V3)
-  uint8_t version; // $ffdb
-  uint16_t checksumComplement; // $ffdc,$ffdd
-  uint16_t checksum; // $ffde,$ffdf
-  // v2/v3 (v2 only exCoprocessor)
-  char makerCode[3]; // $ffb0,$ffb1: (2 chars + \0)
-  char gameCode[5]; // $ffb2-$ffb5: (4 chars + \0)
-  uint32_t flashSize; // $ffbc (0x400 << x)
-  uint32_t exRamSize; // $ffbd (0x400 << x) (used for GSU?)
-  uint8_t specialVersion; // $ffbe
-  uint8_t exCoprocessor; // $ffbf (if coprocessor = $f)
-  // calculated stuff
-  int16_t score; // score for header, to see which mapping is most likely
-  bool pal; // if this is a rom for PAL regions instead of NTSC
-  uint8_t cartType; // calculated type
-  bool hasBattery; // battery
+  uint8_t headerVersion;
+  char name[22];
+  uint8_t speed;
+  uint8_t type;
+  uint8_t coprocessor;
+  uint8_t chips;
+  uint32_t romSize;
+  uint32_t ramSize;
+  uint8_t region;
+  uint8_t maker;
+  uint8_t version;
+  uint16_t checksumComplement;
+  uint16_t checksum;
+  char makerCode[3];
+  char gameCode[5];
+  uint32_t flashSize;
+  uint32_t exRamSize;
+  uint8_t specialVersion;
+  uint8_t exCoprocessor;
+  int16_t score;
+  bool pal;
+  uint8_t cartType;
+  bool hasBattery;
 } CartHeader;
 
 static void readHeader(const uint8_t* data, int length, int location, CartHeader* header);
 
 bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
-  // if smaller than smallest possible, don't load
   if(length < 0x8000) {
     return false;
   }
-  // check headers
   CartHeader headers[6];
   memset(headers, 0, sizeof(headers));
   for(int i = 0; i < 6; i++) {
     headers[i].score = -50;
   }
-  if(length >= 0x8000) readHeader(data, length, 0x7fc0, &headers[0]); // lorom
-  if(length >= 0x8200) readHeader(data, length, 0x81c0, &headers[1]); // lorom + header
-  if(length >= 0x10000) readHeader(data, length, 0xffc0, &headers[2]); // hirom
-  if(length >= 0x10200) readHeader(data, length, 0x101c0, &headers[3]); // hirom + header
-  if(length >= 0x410000) readHeader(data, length, 0x40ffc0, &headers[4]); // exhirom
-  if(length >= 0x410200) readHeader(data, length, 0x4101c0, &headers[5]); // exhirom + header
-  // see which it is, go backwards to allow picking ExHiROM over HiROM for roms with headers in both spots
+  if(length >= 0x8000) readHeader(data, length, 0x7fc0, &headers[0]);
+  if(length >= 0x8200) readHeader(data, length, 0x81c0, &headers[1]);
+  if(length >= 0x10000) readHeader(data, length, 0xffc0, &headers[2]);
+  if(length >= 0x10200) readHeader(data, length, 0x101c0, &headers[3]);
+  if(length >= 0x410000) readHeader(data, length, 0x40ffc0, &headers[4]);
+  if(length >= 0x410200) readHeader(data, length, 0x4101c0, &headers[5]);
   int max = 0;
   int used = 0;
   for(int i = 5; i >= 0; i--) {
@@ -64,15 +58,12 @@ bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
     }
   }
   if(used & 1) {
-    // odd-numbered ones are for headered roms
-    data += 0x200; // move pointer past header
-    length -= 0x200; // and subtract from size
+    data += 0x200;
+    length -= 0x200;
   }
-  // check if we can load it
   if(headers[used].cartType > 4) {
     return false;
   }
-  // expand to a power of 2
   int newLength = 0x8000;
   while(true) {
     if(length <= newLength) {
@@ -81,7 +72,7 @@ bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
     newLength *= 2;
   }
   uint8_t* newData = malloc(newLength);
-  if(newData == NULL) return false; // the heap is full
+  if(newData == NULL) return false;
   memcpy(newData, data, length);
   int test = 1;
   while(length != newLength) {
@@ -91,31 +82,27 @@ bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
     }
     test *= 2;
   }
-  // coprocessor check
   if (headers[used].exCoprocessor == 0x10) {
-    headers[used].cartType = 4; // cx4
+    headers[used].cartType = 4;
   }
-  // load it
   cart_load(
     snes->cart, headers[used].cartType,
     newData, newLength, headers[used].chips > 0 ? headers[used].ramSize : 0,
     headers[used].hasBattery
   );
-  // -- cart specific config --
-  snes->ramFill = 0x00; // default, 0-fill
+  snes->ramFill = 0x00;
   if (!strcmp(headers[used].name, "DEATH BRADE") || !strcmp(headers[used].name, "POWERDRIVE")) {
     snes->ramFill = 0xff;
   }
   if (!strcmp(headers[used].name, "ASHITANO JOE") || !strcmp(headers[used].name, "SUCCESS JOE")) {
-    snes->ramFill = 0x3f; // game prefers 0x3f fill
+    snes->ramFill = 0x3f;
   }
-  snes_reset(snes, true); // reset after loading
-  snes->palTiming = headers[used].pal; // set region
+  snes_reset(snes, true);
+  snes->palTiming = headers[used].pal;
   return true;
 }
 
 void snes_setButtonState(Snes* snes, int player, int button, bool pressed) {
-  // set key in controller
   if(player == 1) {
     if(pressed) {
       snes->input1->currentState |= 1 << button;
@@ -132,13 +119,10 @@ void snes_setButtonState(Snes* snes, int player, int button, bool pressed) {
 }
 
 void snes_setSamples(Snes* snes, int16_t* sampleData, int samplesPerFrame) {
-  // size is 2 (int16) * 2 (stereo) * samplesPerFrame
-  // sets samples in the sampleData
   dsp_getSamples(snes->apu->dsp, sampleData, samplesPerFrame);
 }
 
 static void readHeader(const uint8_t* data, int length, int location, CartHeader* header) {
-  // read name, TODO: non-ASCII names?
   for(int i = 0; i < 21; i++) {
     uint8_t ch = data[location + i];
     if(ch >= 0x20 && ch < 0x7f) {
@@ -148,13 +132,11 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
     }
   }
   header->name[21] = 0;
-  // clean name (strip end space)
   int slen = strlen(header->name);
   while (slen > 0 && header->name[slen-1] == ' ') {
 	  header->name[slen-1] = '\0';
 	  slen--;
   }
-  // read rest
   header->speed = data[location + 0x15] >> 4;
   header->type = data[location + 0x15] & 0xf;
   header->coprocessor = data[location + 0x16] >> 4;
@@ -167,11 +149,9 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
   header->version = data[location + 0x1b];
   header->checksumComplement = (data[location + 0x1d] << 8) + data[location + 0x1c];
   header->checksum = (data[location + 0x1f] << 8) + data[location + 0x1e];
-  // read v3 and/or v2
   header->headerVersion = 1;
   if(header->maker == 0x33) {
     header->headerVersion = 3;
-    // maker code
     for(int i = 0; i < 2; i++) {
       uint8_t ch = data[location - 0x10 + i];
       if(ch >= 0x20 && ch < 0x7f) {
@@ -181,7 +161,6 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
       }
     }
     header->makerCode[2] = 0;
-    // game code
     for(int i = 0; i < 4; i++) {
       uint8_t ch = data[location - 0xe + i];
       if(ch >= 0x20 && ch < 0x7f) {
@@ -199,13 +178,9 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
     header->headerVersion = 2;
     header->exCoprocessor = data[location - 1];
   }
-  // get region
   header->pal = (header->region >= 0x2 && header->region <= 0xc) || header->region == 0x11;
   header->cartType = location < 0x9000 ? 1 : 2;
   if(location > 0x400000) header->cartType = 3;
-  // get score
-  // TODO: check name, maker/game-codes (if V3) for ASCII, more vectors,
-  //   more first opcode, rom-sizes (matches?), type (matches header location?)
   int score = 0;
   score += (header->speed == 2 || header->speed == 3) ? 5 : -4;
   score += (header->type <= 3 || header->type == 5) ? 5 : -2;
@@ -215,7 +190,6 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
   score += (header->checksum + header->checksumComplement == 0xffff) ? 8 : -6;
   uint16_t resetVector = data[location + 0x3c] | (data[location + 0x3d] << 8);
   score += (resetVector >= 0x8000) ? 8 : -20;
-  // check first opcode after reset
   int opcodeLoc = location + 0x40 - 0x8000 + (resetVector & 0x7fff);
   uint8_t opcode = 0xff;
   if(opcodeLoc < length) {
@@ -224,15 +198,12 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
     score -= 14;
   }
   if(opcode == 0x78 || opcode == 0x18) {
-    // sei, clc (for clc:xce)
     score += 6;
   }
   if(opcode == 0x4c || opcode == 0x5c || opcode == 0x9c) {
-    // jmp abs, jml abl, stz abs
     score += 3;
   }
   if(opcode == 0x00 || opcode == 0xff || opcode == 0xdb) {
-    // brk, sbc alx, stp
     score -= 6;
   }
   header->score = score;

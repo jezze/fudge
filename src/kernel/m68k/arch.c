@@ -502,7 +502,6 @@ unsigned int arch_syscall(struct cpu_frame *frame)
 
     frame->general.d0.value = abi_call(index, core->itask, frame->usp.reference);
 
-    /* a module's code was relocated with data writes (call 0x07 is load) */
     if (index == 0x07)
         cpu_invalidatecode();
 
@@ -548,7 +547,6 @@ void arch_setup2(void)
     cpu_setroot(ARCH_MMU_KERNELBASE);
     cpu_settc(CPU_TC_ENABLE);
 
-    /* a cpu without a working MMU (some 68080 cores) drops the write, and tasks would run on whatever is at their addresses */
     if (cpu_gettc() != CPU_TC_ENABLE)
     {
 

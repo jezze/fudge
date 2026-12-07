@@ -93,8 +93,6 @@ static char *getromname(struct gb_s* gb, char title_str[16])
 static void gb_error(struct gb_s *gb, const enum gb_error_e gb_err, const unsigned short val)
 {
 
-    /* EXIT */
-
 }
 
 static void flush(void)
@@ -398,7 +396,6 @@ static void setupaudio(void)
     if (!audio)
         return;
 
-    /* a few ticks of silence first, so the device has something to play while the next frame is made */
     buffer_clear(sound, sizeof (sound));
 
     for (i = 0; i < 3; i++)

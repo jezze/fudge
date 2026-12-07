@@ -31,7 +31,6 @@ static void handleirq(unsigned int irq)
 
 static unsigned int stuck;
 
-/* bounded: a line that keeps the transmitter full is stuck, and its bytes are dropped without waiting until it empties again */
 static unsigned int waittransmit(void)
 {
 

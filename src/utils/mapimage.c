@@ -102,7 +102,6 @@ static unsigned int readjpeg(struct jpeg *jpeg, void *buffer, unsigned int count
 static unsigned int openjpeg(void)
 {
 
-    /* a progressive jpeg needs memory for its coefficients that this program does not have */
     if (!jpeg_open(&jpeg, readjpeg) || jpeg.needed)
         return 0;
 

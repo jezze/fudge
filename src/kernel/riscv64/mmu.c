@@ -2,7 +2,6 @@
 #include <kernel.h>
 #include "mmu.h"
 
-/* Sv39: entries hold the physical page number from bit 10 and the flags below it */
 struct mmu_table
 {
 

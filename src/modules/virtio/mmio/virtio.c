@@ -7,7 +7,6 @@
 #include <modules/platform/virt/virt.h>
 #include "../virtio.h"
 
-/* virtio-mmio: device->common is the register base, device->modern means version 2 */
 #define REG_MAGIC                       0x000
 #define REG_MAGIC_VALUE                 0x74726976
 #define REG_VERSION                     0x004
@@ -106,7 +105,6 @@ unsigned int virtio_setup(struct virtio_device *device, unsigned int id)
     version = readreg(device, REG_VERSION);
     device->modern = (version == 2);
 
-    /* a legacy device keeps its rings in the cpu's byte order, which only matches the little-endian rings on little-endian cpus */
     return version == 2 || (version == 1 && virtio_le16(1) == 1);
 
 }

@@ -24,8 +24,6 @@ int load_colordreams(Mapper *mapper) {
 }
 
 int load_colordreams46(Mapper *mapper) {
-    // two store the two registers
-    // CHR = 0, PRG = 1
     mapper->extension = calloc(1, sizeof(reg_t));
     mapper->write_ROM = write_ROM;
     mapper->read_PRG = read_PRG;
@@ -57,14 +55,6 @@ static void write_ROM(Mapper *mapper, uint16_t address, uint8_t value) {
         return;
     }
 
-    /*
-    7  bit  0
-    ---- ----
-    .CCC ...P
-     |||    |
-     |||    +- PRG LOW
-     +++------ CHR LOW
-    */
     reg_t *reg = mapper->extension;
     reg->CHR &= ~0x7;
     reg->CHR |= (value & 0x70) >> 4;
@@ -84,15 +74,6 @@ static uint8_t read_PRG(Mapper *mapper, uint16_t address) {
 }
 
 static void write_PRG(Mapper *mapper, uint16_t address, uint8_t value) {
-    /*
-    7  bit  0
-    ---- ----
-    CCCC LLPP
-    |||| ||||
-    |||| ||++- Select 32 KB PRG ROM bank for CPU $8000-$FFFF
-    |||| ++--- Used for lockout defeat
-    ++++------ Select 8 KB CHR ROM bank for PPU $0000-$1FFF
-    */
     mapper->PRG_ptrs[0] = mapper->PRG_ROM + (value & 0x3) * 0x8000;
     mapper->CHR_ptrs[0] = mapper->CHR_ROM + 0x2000 * ((value >> 4) & 0xf);
 }

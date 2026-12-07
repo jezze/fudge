@@ -158,7 +158,6 @@ static int min(int a, int b)
 static int half(int value)
 {
 
-    /* centered boxes land on whole pixels the way css snaps them: halves round up */
     return (value >= 0) ? (value + 1) / 2 : value / 2;
 
 }
@@ -171,7 +170,6 @@ static int percentof(int base, int value)
     int low = base * (magnitude % 100);
     int result;
 
-    /* the value is a thousandth of a percent, split so tall pages do not overflow, and rounded */
     if (base < 0)
         return -percentof(-base, value);
 
@@ -254,7 +252,6 @@ static void advance(struct layout *layout, struct metrics *metrics, struct pen *
 
     struct font_glyph *glyph = font_getglyph(layout->fonts, metrics->choice, font_setcase(codepoint, metrics->casing));
 
-    /* pairs are kerned within a word only, spaces are measured apart from the words around them */
     pen->x += glyph->advance + metrics->spacing * 64 + font_getkerning(layout->fonts, metrics->choice, pen->previous, glyph->id);
     pen->previous = (codepoint == ' ') ? 0 : glyph->id;
 
@@ -270,7 +267,6 @@ static int measuretext(struct layout *layout, struct metrics *metrics, char *tex
     pen.x = 0;
     pen.previous = 0;
 
-    /* the pieces are added in 1/64 pixels and rounded once, as painting does */
     while (i < length)
     {
 
@@ -467,7 +463,6 @@ static void fitline(struct layout *layout, struct flow *flow)
 
     band = findband(layout, flow, flow->y);
 
-    /* a left float placed beside a line already started pushes what is on it over */
     if (isempty(layout, flow))
         flow->x += band.left - flow->left;
     else if (band.left > flow->left)
@@ -614,7 +609,6 @@ static struct css_style *getitemstyle(struct layout *layout, struct flow *flow, 
     if (item->atomic)
         return getstyle(layout, item->node);
 
-    /* text takes the alignment of the inline element around it, not of the block it flows in or of the flex container it is an item of */
     return (parent == flow->node || item->node == flow->node) ? 0 : getstyle(layout, parent);
 
 }
@@ -628,7 +622,6 @@ static unsigned int linealign(struct layout *layout, struct flow *flow, struct l
     if (flow->type != FLOW_FLEXROW)
         return (style) ? style->valign : CSS_VALIGN_BASELINE;
 
-    /* in a flex line the items and the text between them line up as flex items do */
     align = getstyle(layout, flow->node)->alignitems;
 
     if (item->atomic && style->alignself != CSS_FLEX_AUTO)
@@ -756,13 +749,11 @@ static void flushline(struct layout *layout, struct flow *flow, unsigned int for
 
     }
 
-    /* boxes hung from the top or bottom only make the line taller once the rest has set it */
     descent = max(descent, tallest - ascent);
 
     if (flow->type == FLOW_FLEXROW)
     {
 
-        /* a flex line gives its free space to auto margins first, then places items as justify-content says */
         automargins = countlinemargins(layout, flow);
         free = max(flow->right - flow->left - used, 0);
 
@@ -793,7 +784,6 @@ static void flushline(struct layout *layout, struct flow *flow, unsigned int for
         struct layout_item *item = &layout->items[i];
         int itembaseline = alignitem(layout, flow, item, flow->y, baseline, ascent + descent, middle);
 
-        /* a flex line has no baseline of its own, it takes the one of its first item */
         if (flow->type == FLOW_FLEXROW && i == flow->itemstart)
             firstbaseline = itembaseline;
 
@@ -834,7 +824,6 @@ static void flushline(struct layout *layout, struct flow *flow, unsigned int for
 
     fitline(layout, flow);
 
-    /* floats that did not fit beside the line go below it, now that it is done */
     if (flow->deferredcount)
     {
 
@@ -880,7 +869,6 @@ static void placepiece(struct layout *layout, struct flow *flow, struct text *te
         unsigned int leading = spacewidth && flow->space == text->node && start > getnode(layout, text->node)->text;
         struct layout_item *item = (!isempty(layout, flow)) ? &layout->items[layout->itemcount - 1] : 0;
 
-        /* a collapsed space is drawn with the text it came from, so backgrounds have no gaps */
         if (spacewidth && !leading && item && !item->atomic && item->fragmentstart == layout->fragmentcount - 1 && layout->fragments[item->fragmentstart].node == flow->space)
             layout->fragments[item->fragmentstart].w += spacewidth;
 
@@ -923,7 +911,6 @@ static void countwrap(struct layout *layout, struct flow *flow)
 
     layout->wrapped++;
 
-    /* a line broken against the edge of the box being measured means its content wants more room than it has */
     if (flow->right >= layout->wrapedge)
         layout->edgewraps++;
 
@@ -950,7 +937,6 @@ static void placeword(struct layout *layout, struct flow *flow, struct text *tex
 
     while (text->wrap && width > flow->right - flow->left && dropline(layout, flow));
 
-    /* long words break to fit anyway, but only text allowed to break anywhere makes the narrowest box narrower */
     while (text->wrap && (!layout->minimum || text->breaking) && isempty(layout, flow) && width > flow->right - flow->left && end - start > 1)
     {
 
@@ -984,7 +970,6 @@ static unsigned int isletter(char c)
 static unsigned int breaksafter(char *data, unsigned int start, unsigned int stop)
 {
 
-    /* a hyphen between letters and an em dash before anything but space allow a break after them */
     if (data[stop - 1] == '-')
         return stop - start > 1 && isletter(data[stop - 2]) && isletter(data[stop]);
 
@@ -1070,7 +1055,6 @@ static void addtext(struct layout *layout, struct flow *flow, unsigned int node)
 
         }
 
-        /* text in a flex row is one item: its spaces are trimmed and it keeps the gap to the item before */
         if (flow->type == FLOW_FLEXROW && !started)
         {
 
@@ -1289,7 +1273,6 @@ static int replacedwidth(struct layout *layout, unsigned int node, struct metric
     if (element->tag == HTML_TAG_INPUT && !(type && (cstring_match(type, "submit") || cstring_match(type, "button") || cstring_match(type, "reset") || cstring_match(type, "image"))))
         return charwidth * ((size) ? (int)cstring_read_value(size, cstring_length(size), 10) : 20) + max(widest - charwidth, 0);
 
-    /* a select keeps room for its arrow and a little inner padding whatever padding the page gives it */
     if (element->tag == HTML_TAG_SELECT)
         return labelwidth + 16 + getstyle(layout, node)->fontsize / 4;
 
@@ -1298,7 +1281,6 @@ static int replacedwidth(struct layout *layout, unsigned int node, struct metric
 
         char *cols = html_getattribute(document, node, "cols");
 
-        /* a text area keeps room for its scrollbar beside the columns */
         return charwidth * ((cols) ? (int)cstring_read_value(cols, cstring_length(cols), 10) : 20) + SCROLLBARWIDTH;
 
     }
@@ -1312,7 +1294,6 @@ static unsigned int haswidth(struct layout *layout, unsigned int node)
 
     struct css_style *style = getstyle(layout, node);
 
-    /* a percentage of a width still being measured is no width yet, only the box being measured has one */
     if (style->width.unit == CSS_UNIT_PERCENT)
         return !layout->measuring || node == layout->measured;
 
@@ -1343,7 +1324,6 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     int height = (haspercent) ? resolve(&style->height, parent->height.value) : (hasheight) ? style->height.value : metrics.ascent + metrics.descent;
     char *rows = html_getattribute(layout->document, node, "rows");
 
-    /* canvas, video and iframe are never drawn but take the room of their natural size, 300 by 150 without attributes */
     if (!picture && isembedded(getnode(layout, node)->tag))
     {
 
@@ -1369,14 +1349,12 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     if (style->height.unit != CSS_UNIT_PX && cstring_match(html_getstring(layout->document, getnode(layout, node)->name), "textarea"))
         height = (metrics.ascent + metrics.descent) * ((rows) ? (int)cstring_read_value(rows, cstring_length(rows), 10) : 2);
 
-    /* border-box only changes a size the page set, a natural size is always the content */
     if (style->borderbox && sized)
         width = max(width - bl - br, 0);
 
     if (style->borderbox && hasheight)
         height = max(height - bt - bb, 0);
 
-    /* a height found from the containing block, as for a positioned box with top and bottom */
     if (layout->heightnode == node)
     {
 
@@ -1391,7 +1369,6 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
         int ratiowidth = (int)picture->ratiowidth;
         int ratioheight = (int)picture->ratioheight;
 
-        /* without a size of its own a picture with only a ratio fills the line, like an svg without width */
         if (!sized && !hasheight)
             width = (picture->width) ? (int)picture->width : (picture->height && ratioheight) ? (int)picture->height * ratiowidth / ratioheight : (ratioheight) ? max(availw - bl - br - resolve(&style->margin[CSS_LEFT], availw) - resolve(&style->margin[CSS_RIGHT], availw), 0) : 300;
         else if (!sized)
@@ -1409,7 +1386,6 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     if (style->maxwidth.unit == CSS_UNIT_PX || style->maxwidth.unit == CSS_UNIT_PERCENT)
         width = min(width, resolve(&style->maxwidth, availw) - ((style->borderbox) ? bl + br : 0));
 
-    /* a picture is kept inside its line, but when the content is only being measured its own width is what it needs */
     if (!layout->measuring)
         width = min(width, max(availw - bl - br - resolve(&style->margin[CSS_LEFT], availw) - resolve(&style->margin[CSS_RIGHT], availw), 0));
 
@@ -1429,13 +1405,11 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     box->y = top;
     box->w = bl + width + br;
 
-    /* a block-level picture centers with auto margins like any block */
     if (style->display != CSS_DISPLAY_INLINE && style->display != CSS_DISPLAY_INLINEBLOCK && style->margin[CSS_LEFT].unit == CSS_UNIT_AUTO)
         box->x = x + max((style->margin[CSS_RIGHT].unit == CSS_UNIT_AUTO) ? half(availw - box->w) : availw - box->w - resolve(&style->margin[CSS_RIGHT], availw), 0);
 
     box->h = bt + height + bb;
 
-    /* a text field or select sits on the line by the baseline of its text, even when it has none */
     if (!picture && hastextbaseline(layout, node))
     {
 
@@ -1444,7 +1418,6 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
     }
 
-    /* a checkbox or radio sits on the line by its bottom edge, its margin hangs below */
     if (ischeckable(layout, node))
     {
 
@@ -1486,7 +1459,6 @@ static int placesized(struct layout *layout, unsigned int node, int x, int top, 
 
     int height;
 
-    /* the margins were resolved against the containing block, the outer width would give percentages the wrong base */
     layout->forcenode = node;
     layout->forcewidth = width;
     layout->marginnode = node;
@@ -1539,30 +1511,24 @@ static int measure(struct layout *layout, unsigned int node, int availw)
 
     layoutblock(layout, node, 0, 0, availw);
 
-    /* an empty box had no right margin added to its extent, so none is taken off */
     needed = (layout->extent > 0) ? layout->extent - ml - resolve(&style->margin[CSS_RIGHT], availw) : 0;
 
-    /* a percentage of a width still being found is no width, so the content decides the narrowest box */
     if (style->width.unit == CSS_UNIT_PX || (style->width.unit == CSS_UNIT_PERCENT && layout->measuring == 1 && !layout->minimum) || isreplaced(layout, node))
         needed = layout->boxes[node].w;
 
-    /* content that cannot wrap any narrower makes the box wider than the room it was given, as in css */
     needed = max(needed, 0);
 
-    /* content that had to break against the box's own edge would rather have all the room there is */
     if (!layout->minimum && layout->edgewraps)
         needed = max(needed, availw - ml - resolve(&style->margin[CSS_RIGHT], availw));
 
     extra = style->borderwidth[CSS_LEFT] + style->borderwidth[CSS_RIGHT] + resolve(&style->padding[CSS_LEFT], availw) + resolve(&style->padding[CSS_RIGHT], availw);
 
-    /* but never past a max-width or short of a min-width, whatever the content wants */
     if (style->maxwidth.unit == CSS_UNIT_PX)
         needed = min(needed, style->maxwidth.value + ((style->borderbox) ? 0 : extra));
 
     if (style->minwidth.unit == CSS_UNIT_PX)
         needed = max(needed, style->minwidth.value + ((style->borderbox) ? 0 : extra));
 
-    /* a width guessed at the depth limit is not kept, so it never stands in for a real one */
     if (!layout->truncated && !layout->minimum && layout->measured == node)
     {
 
@@ -1630,7 +1596,6 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
 
     ascent = mt + height + mb;
 
-    /* an inline-block sits on the baseline of its last line box, or on its bottom edge without one */
     if (layout->baselinedepth == layout->atomicdepth + 1)
         ascent = min(max(layout->baseline - flow->y, 0), mt + height + mb);
     else if (flow->type == FLOW_NORMAL && getstyle(layout, node)->flexbox)
@@ -1665,7 +1630,6 @@ static void layoutblockchild(struct layout *layout, struct flow *flow, unsigned 
 
     flushline(layout, flow, 0);
 
-    /* the first block's margin has already been joined with the parent's, which moved the parent instead */
     top = (flow->collapsed) ? flow->y : flow->y + collapse(flow->pending, collapse(resolve(&style->margin[CSS_TOP], availw), leadingmargin(layout, node, availw)));
     flow->collapsed = 0;
     layout->trailing = 0;
@@ -1673,7 +1637,6 @@ static void layoutblockchild(struct layout *layout, struct flow *flow, unsigned 
     if (style->clear)
         top = max(top, clearance(layout, style->clear, flow->y));
 
-    /* a box sized to its content is measured first and then placed at that width, as a button is even when it is a block */
     if ((style->width.unit == CSS_UNIT_FIT || (getnode(layout, node)->tag == HTML_TAG_BUTTON && style->width.unit == CSS_UNIT_AUTO)) && !isreplaced(layout, node))
     {
 
@@ -1684,7 +1647,6 @@ static void layoutblockchild(struct layout *layout, struct flow *flow, unsigned 
 
     }
 
-    /* a box with its own formatting context sits beside floats instead of under them */
     if (style->overflow || style->display == CSS_DISPLAY_TABLE)
     {
 
@@ -1731,7 +1693,6 @@ static void placefloat(struct layout *layout, struct flow *flow, unsigned int no
     width = measure(layout, node, availw);
     outer = ml + width + mr;
 
-    /* a float that fits beside the text already on the line stays on it, a left one moves that text over */
     sameline = (!style->clear || clearance(layout, style->clear, flow->y) == flow->y) && !isempty(layout, flow) && flow->x + outer <= flow->right && !(layout->floatcount > layout->floatbase && layout->floats[layout->floatcount - 1].top > flow->y);
 
     if (!isempty(layout, flow) && !sameline && flow->type == FLOW_NORMAL && flow->deferredcount < FLOWDEFERRED)
@@ -1746,7 +1707,6 @@ static void placefloat(struct layout *layout, struct flow *flow, unsigned int no
     if (!isempty(layout, flow) && !sameline)
         flushline(layout, flow, 0);
 
-    /* measuring wants the line's text and floats added up, so a right float starting a line goes first like a left one */
     side = (layout->measuring && !sameline) ? CSS_FLOAT_LEFT : style->floating;
 
     y = flow->y + max(flow->pending, 0);
@@ -1784,7 +1744,6 @@ static void placefloat(struct layout *layout, struct flow *flow, unsigned int no
 
     }
 
-    /* shrinking to fit, a float needs its width after whatever is left of it, not the edge it was pushed to */
     start = (sameline && y == flow->y) ? flow->x : band.left;
     layout->extent = max(extent, start + outer);
 
@@ -1806,7 +1765,6 @@ static unsigned int iswebkitcentered(struct layout *layout, unsigned int node)
     unsigned int parent = getnode(layout, node)->parent;
     struct css_style *container = (parent) ? getstyle(layout, parent) : 0;
 
-    /* center and align=center put narrower blocks in the middle, with their margins around them */
     return container && container->align == CSS_ALIGN_WEBKITCENTER && !container->flexbox && !container->gridbox && !style->floating && isvisible(style);
 
 }
@@ -1816,7 +1774,6 @@ static int firstbottom(struct layout *layout, unsigned int node)
 
     unsigned int child;
 
-    /* a flex item without lines of its own is taken to sit on its bottom edge, so the container does too */
     for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
     {
 
@@ -1912,7 +1869,6 @@ static int leadingmargin(struct layout *layout, unsigned int node, int availw)
         if (!isvisible(style) || style->floating)
             continue;
 
-        /* an inline that starts with a block lets that block's margin through, as if it were not there */
         if (style->display == CSS_DISPLAY_INLINE)
             return leadingmargin(layout, child, availw);
 
@@ -1936,7 +1892,6 @@ static void layoutnode(struct layout *layout, struct flow *flow, unsigned int no
     if (element->type == HTML_NODE_TEXT)
     {
 
-        /* text of size 0 takes no room and shows nothing, which pages use to hide it */
         if ((flow->type == FLOW_NORMAL || !isblank(layout, node)) && getstyle(layout, element->parent)->fontsize)
             addtext(layout, flow, node);
 
@@ -2121,7 +2076,6 @@ static void initflow(struct layout *layout, struct flow *flow, unsigned int node
     if (style->flexbox)
         flow->type = (style->column) ? FLOW_FLEXCOLUMN : FLOW_FLEXROW;
 
-    /* only the first line of a block is indented, a percentage counts as nothing while the width is still being found */
     if (flow->type == FLOW_NORMAL && !(layout->measuring && style->indent.unit == CSS_UNIT_PERCENT))
         flow->x += resolve(&style->indent, right - left);
 
@@ -2172,7 +2126,6 @@ static unsigned int isrow(struct layout *layout, unsigned int node)
     if (style->display != CSS_DISPLAY_TABLE)
         return 0;
 
-    /* a table of bare cells holds them in one anonymous row */
     for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
     {
 
@@ -2209,7 +2162,6 @@ static void measurerow(struct layout *layout, unsigned int row, struct columns *
         style = getstyle(layout, cell);
         span = getspan(layout, cell, COLUMNS - column);
 
-        /* the first row tells how much the collapsed borders between columns give back */
         if (first && columns->collapse && column)
             columns->shared += min(right, style->borderwidth[CSS_LEFT]);
 
@@ -2326,7 +2278,6 @@ static int computecolumns(struct layout *layout, unsigned int node, struct colum
 
     }
 
-    /* every column gets its narrowest width and the rest is shared by how much more each wants */
     for (i = 0; i < columns->count; i++)
     {
 
@@ -2427,7 +2378,6 @@ static void layoutrow(struct layout *layout, struct flow *flow, unsigned int row
     box->y = flow->y + columns->spacing;
     box->w = flow->right - flow->left;
 
-    /* collapsed borders are shared, the wider of two touching ones is drawn and the narrower one takes no room */
     if (columns->collapse)
         box->y -= min(columns->overlap, rowborder(layout, row, CSS_TOP));
 
@@ -2451,7 +2401,6 @@ static void layoutrow(struct layout *layout, struct flow *flow, unsigned int row
         width += columns->spacing * ((int)span - 1);
         cells[count].margins = 0;
 
-        /* a box that is not a cell sits in an anonymous cell, so its margins count */
         if (getstyle(layout, cell)->display != CSS_DISPLAY_CELL)
         {
 
@@ -2466,7 +2415,6 @@ static void layoutrow(struct layout *layout, struct flow *flow, unsigned int row
         cells[count].node = cell;
         cells[count].fragmentstart = layout->fragmentcount;
 
-        /* the columns already settled how wide the cell is, its own width took part in that */
         if (getstyle(layout, cell)->display == CSS_DISPLAY_CELL)
         {
 
@@ -2493,7 +2441,6 @@ static void layoutrow(struct layout *layout, struct flow *flow, unsigned int row
         unsigned int valign = getstyle(layout, cells[i].node)->valign;
         int space = rowheight - cells[i].natural;
 
-        /* baseline is taken as top, which it is for cells starting with a line of the same font */
         if (valign == CSS_VALIGN_MIDDLE || valign == CSS_VALIGN_BOTTOM)
             translate(layout, cells[i].node, cells[i].fragmentstart, cells[i].fragmentend, 0, (valign == CSS_VALIGN_MIDDLE) ? space / 2 : space, 0);
 
@@ -2577,7 +2524,6 @@ static void layouttablepass(struct layout *layout, struct flow *flow, unsigned i
 static void layouttable(struct layout *layout, struct flow *flow, unsigned int table, struct columns *columns)
 {
 
-    /* the header goes first and the footer last, wherever they are in the source */
     layouttablepass(layout, flow, table, columns, 0);
     layouttablepass(layout, flow, table, columns, 1);
     layouttablepass(layout, flow, table, columns, 2);
@@ -2613,7 +2559,6 @@ static unsigned int hostsrows(struct layout *layout, unsigned int node)
     if (style->display != CSS_DISPLAY_BLOCK || style->flexbox || hastext(layout, node))
         return 0;
 
-    /* rows in a plain block share one anonymous table, as a table made display block keeps its columns */
     for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
     {
 
@@ -2723,7 +2668,6 @@ static unsigned int iscontents(struct layout *layout, unsigned int node)
 static unsigned int flatafter(struct layout *layout, unsigned int node, unsigned int current)
 {
 
-    /* what follows a node, stepping back out of the boxes that are only their contents */
     while (current && current != node)
     {
 
@@ -2743,7 +2687,6 @@ static unsigned int flatnext(struct layout *layout, unsigned int node, unsigned 
 
     unsigned int child = (prev) ? flatafter(layout, node, prev) : getnode(layout, node)->first;
 
-    /* a box that is only its contents has no box of its own, so its children stand in its place */
     while (child && iscontents(layout, child))
         child = (getnode(layout, child)->first) ? getnode(layout, child)->first : flatafter(layout, node, child);
 
@@ -2770,7 +2713,6 @@ static unsigned int nextitem(struct layout *layout, unsigned int node, unsigned 
 
     }
 
-    /* items go by order and then by source, backwards for a reversed direction */
     for (child = flatnext(layout, node, 0); child; child = flatnext(layout, node, child))
     {
 
@@ -2803,7 +2745,6 @@ static void alignflexitem(struct layout *layout, struct layout_flexitem *item, u
     struct css_style *style = getstyle(layout, item->node);
     int delta = (align == CSS_FLEX_CENTER) ? half(space) : (align == CSS_FLEX_END) ? space : 0;
 
-    /* an item taller than its line still centers on it or hangs from its end */
     if (space <= 0 && !delta)
         return;
 
@@ -2820,7 +2761,6 @@ static int minimumsize(struct layout *layout, unsigned int node, int availw)
     struct css_style *style = getstyle(layout, node);
     int size;
 
-    /* an item with an automatic minimum does not shrink below its content, unless it clips */
     if (style->minwidth.unit != CSS_UNIT_AUTO)
         return resolve(&style->minwidth, availw) + ((style->borderbox) ? 0 : padded(style, availw));
 
@@ -2847,14 +2787,12 @@ static void flexsizes(struct layout *layout, unsigned int start, unsigned int en
         struct layout_flexitem *item = &layout->flexitems[i];
         struct css_style *style = getstyle(layout, item->node);
 
-        /* growing only goes below the content from a basis smaller than it, like flex: 1 */
         item->frozen = 0;
         item->minimum = (free < 0 || style->basis.unit == CSS_UNIT_PX || style->basis.unit == CSS_UNIT_PERCENT) ? minimumsize(layout, item->node, availw) : 0;
         item->maximum = (style->maxwidth.unit == CSS_UNIT_PX || style->maxwidth.unit == CSS_UNIT_PERCENT) ? resolve(&style->maxwidth, availw) + ((style->borderbox) ? 0 : padded(style, availw)) : 0x7FFFFFFF;
 
     }
 
-    /* items that would shrink below their minimum or grow past their maximum are held there and the rest share again */
     while (free)
     {
 
@@ -2962,7 +2900,6 @@ static unsigned int isstretched(struct layout *layout, struct css_style *contain
 
     struct css_style *style = getstyle(layout, item->node);
 
-    /* a form field is not a picture, it stretches like any box and centers its text in the new height */
     return getalign(container, style) == CSS_FLEX_STRETCH && style->height.unit == CSS_UNIT_AUTO && (!isreplaced(layout, item->node) || isfield(layout, item->node));
 
 }
@@ -2989,7 +2926,6 @@ static unsigned int usesheight(struct layout *layout, unsigned int node)
 
     struct css_style *style = getstyle(layout, node);
 
-    /* a column flexbox shares out the height it is given, so it has to know it */
     return haspercentchild(layout, node) || (style->flexbox && style->column) || isfield(layout, node);
 
 }
@@ -2997,7 +2933,6 @@ static unsigned int usesheight(struct layout *layout, unsigned int node)
 static unsigned int wantsstretch(struct layout *layout, struct css_style *container, struct layout_flexitem *item, int cross)
 {
 
-    /* a percentage height inside resolves against the stretched height even when the item already fills it */
     if (!isstretched(layout, container, item))
         return 0;
 
@@ -3137,7 +3072,6 @@ static unsigned int countcolumns(struct css_grid *grid, int width, int gap, unsi
     if (!grid)
         return 1;
 
-    /* repeated tracks fill the row with as many as fit, tracks without size fit without end, auto-fit drops the ones left empty */
     if (grid->repeat)
     {
 
@@ -3302,7 +3236,6 @@ static void placegriditems(struct layout *layout, struct css_grid *grid, unsigne
     for (i = 0; i < LAYOUT_GRIDROWS; i++)
         cells[i] = 0;
 
-    /* items with a fixed place go first, then the rest fill the gaps row by row */
     for (pass = 0; pass < 2; pass++)
     {
 
@@ -3349,7 +3282,6 @@ static void placegriditems(struct layout *layout, struct css_grid *grid, unsigne
             if (columns.from >= 0)
             {
 
-                /* the cursor moves down to the item, so later items follow it */
                 if (!(flow & CSS_GRIDFLOW_COLUMN))
                     item->row = cursorrow + ((unsigned int)columns.from < cursorcolumn);
 
@@ -3377,7 +3309,6 @@ static void placegriditems(struct layout *layout, struct css_grid *grid, unsigne
             else if (flow & CSS_GRIDFLOW_COLUMN)
             {
 
-                /* column flow fills the explicit rows top down before it opens the next column */
                 while (cursorcolumn < count - 1 && (cursorrow + item->rows > max(rowlimit, item->rows) || !isfree(cells, cursorrow, cursorcolumn, item->rows, item->columns, count)))
                 {
 
@@ -3448,7 +3379,6 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
         int smallest = 0;
         int largest = 0;
 
-        /* content only counts for items in this one column, wider ones are left to the leftover space */
         if (track.minkind >= CSS_TRACK_FR || track.minkind == CSS_TRACK_AUTO || track.maxkind >= CSS_TRACK_FR || track.maxkind == CSS_TRACK_AUTO)
         {
 
@@ -3470,7 +3400,6 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
         }
 
         state->base[c] = (track.minkind == CSS_TRACK_PX || track.minkind == CSS_TRACK_PERCENT) ? fixedsize(track.minkind, track.minvalue, width) : (track.minkind == CSS_TRACK_MAXCONTENT) ? largest : smallest;
-        /* a grid being measured wants each fr track as wide as its content, the space to share comes later */
         if (track.maxkind == CSS_TRACK_FR && layout->measuring)
             state->base[c] = max(state->base[c], (layout->minimum) ? smallest : largest);
 
@@ -3483,7 +3412,6 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
 
     }
 
-    /* tracks grow towards their limit first, what is left goes to the fractions or else to the auto tracks */
     for (c = 0; c < count; c++)
     {
 
@@ -3495,7 +3423,6 @@ static void sizegridcolumns(struct layout *layout, struct css_grid *grid, unsign
 
     }
 
-    /* while measuring, the tracks are as wide as their content and nothing is spread over the rest */
     if (layout->measuring)
         return;
 
@@ -3584,7 +3511,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     unsigned int absolutecount = layout->absolutecount;
     struct spread spread;
 
-    /* nested grids are bounded, as a tree built by script can nest without end */
     if (layout->griddepth >= LAYOUT_GRIDDEPTH)
     {
 
@@ -3622,7 +3548,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
     count = countcolumns(grid, width, columngap, layout->flexcount - base);
 
-    /* column flow opens as many columns as the items need */
     if (grid && (grid->flow & CSS_GRIDFLOW_COLUMN))
     {
 
@@ -3647,7 +3572,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     for (i = 0; i < count; i++)
         state.offsets[i + 1] = state.offsets[i] + state.sizes[i] + columngap;
 
-    /* columns narrower than the grid are moved as a group by justify-content, but not while only measuring, as for flex */
     spread = spreadcontent((layout->measuring) ? CSS_FLEX_START : style->justify, width - (state.offsets[count] - columngap), count);
 
     for (i = 0; i <= count; i++)
@@ -3661,7 +3585,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     rows = max(rows, (grid) ? max(grid->rowcount, grid->arearows) : 0);
     rows = min(rows, LAYOUT_GRIDROWS);
 
-    /* rows are filled top down, an item spanning rows makes the last of them big enough */
     for (r = 0; r < rows; r++)
     {
 
@@ -3683,7 +3606,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             if (item->row != r)
                 continue;
 
-            /* an item that is not stretched is as wide as its content and sits in its cell by justify-self */
             if (itemstyle->width.unit == CSS_UNIT_PX || itemstyle->width.unit == CSS_UNIT_PERCENT || (justify != CSS_FLEX_AUTO && justify != CSS_FLEX_STRETCH))
                 item->size = min(basesize(layout, item->node, span, 0), inside);
             else
@@ -3720,7 +3642,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
     state.tops[rows] = y;
 
-    /* flexible rows share the height a container with one has left, else auto rows stretch or align-content moves the rows */
     if (rows && room > y - flow->y - rowgap && !layout->measuring)
     {
 
@@ -3762,7 +3683,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
     }
 
-    /* a stretched item has a definite height, so every item is placed again in its final row for what depends on it */
     if (!layout->measuring && needsgridrestretch(layout, style, base, &state, rows, rowgap))
     {
 
@@ -3791,7 +3711,6 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
     }
 
-    /* every item is stretched over its rows unless it says otherwise */
     for (i = base; i < layout->flexcount; i++)
     {
 
@@ -3876,7 +3795,6 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
             struct layout_flexitem *item = &layout->flexitems[end];
             int outer = item->ml + item->size + item->mr + ((end > start) ? gap : 0);
 
-            /* every item may have been rounded up by half a pixel, which must not push the last one down */
             if (style->wrap && end > start && used + outer > availw + (int)(end - start + 2) / 2)
                 break;
 
@@ -3887,7 +3805,6 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
         count = end - start;
         free = availw - used;
 
-        /* a container being measured takes the width of its items, so no free space is handed out */
         if (!layout->measuring && free)
         {
 
@@ -3951,11 +3868,9 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
 
         }
 
-        /* a single line is as tall as a container with a height, even when its items are taller, unless a wrapping container aligns its lines */
         if (start == base && end == layout->flexcount && (!style->wrap || stretchlines))
             cross = max((fixed >= 0) ? fixed : cross, minimum);
 
-        /* a stretched item has a definite height, so the line is placed again for what depends on it */
         if (!layout->measuring && needsrestretch(layout, style, start, end, cross))
         {
 
@@ -4006,7 +3921,6 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
 
     }
 
-    /* lines of a wrapping container with a height share what is left of it, each item aligns in its taller line, or align-content moves the lines */
     if (!layout->measuring && linecount && (linecount > 1 || style->wrap) && room > y - flow->y)
     {
 
@@ -4056,7 +3970,6 @@ static unsigned int countautomargins(struct css_style *style, unsigned int first
 static unsigned int columnalign(struct css_style *container, struct css_style *style)
 {
 
-    /* auto margins across a column push the item over instead of stretching it */
     if (style->margin[CSS_LEFT].unit == CSS_UNIT_AUTO)
         return (style->margin[CSS_RIGHT].unit == CSS_UNIT_AUTO) ? CSS_FLEX_CENTER : CSS_FLEX_END;
 
@@ -4092,7 +4005,6 @@ static int shrinkfloor(struct layout *layout, struct layout_flexitem *item)
     struct css_style *style = getstyle(layout, item->node);
     int floor = (style->minheight.unit == CSS_UNIT_PX) ? style->minheight.value : 0;
 
-    /* an item sized by its content cannot get smaller than it, unless it clips what overflows */
     if (style->height.unit == CSS_UNIT_AUTO && !style->overflow && !isreplaced(layout, item->node))
         return item->height;
 
@@ -4109,7 +4021,6 @@ static int shrinkweight(struct layout *layout, struct layout_flexitem *item)
     if (shrinkfloor(layout, item) >= item->height)
         return 0;
 
-    /* shrinking goes by the size inside padding and border, scaled by flex-shrink */
     return style->shrink * max(inner, 0) / 100;
 
 }
@@ -4169,7 +4080,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
         item->mr = resolve(&childstyle->margin[CSS_RIGHT], availw);
         item->mt = resolve(&childstyle->margin[CSS_TOP], availw);
         item->mb = resolve(&childstyle->margin[CSS_BOTTOM], availw);
-        /* while shrinking to fit, a stretched item asks only for its content so the column can be narrow */
         item->size = (align == CSS_FLEX_STRETCH && !layout->measuring && childstyle->width.unit != CSS_UNIT_PX && childstyle->width.unit != CSS_UNIT_PERCENT && !isreplaced(layout, child)) ? max(availw - item->ml - item->mr, 0) : min(basesize(layout, child, availw, 0), max(availw - item->ml - item->mr, 0));
 
         if (y > flow->y)
@@ -4183,8 +4093,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
 
     }
 
-    /* justify-content needs a height to share, so only a container with one gets it */
-    /* a min-height only gives room when the items leave some */
     if (fixed < 0 && minimum > y - flow->y)
         fixed = minimum;
 
@@ -4204,7 +4112,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
         for (i = base; i < layout->flexcount; i++)
             grow += getstyle(layout, layout->flexitems[i].node)->grow;
 
-        /* a grown item whose content is placed against its height is laid out again at that height */
         if (free > 0 && grow && needsregrow(layout, base))
         {
 
@@ -4239,7 +4146,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
 
         }
 
-        /* items too tall for the box give up height by their shrink and size, down to what they cannot lose */
         else if (free < 0 && shrinktotal(layout, base))
         {
 
@@ -4276,7 +4182,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
 
         }
 
-        /* growing items take the free height first, the box gets taller and the rest moves down */
         else if (free > 0 && grow)
         {
 
@@ -4296,7 +4201,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
 
         }
 
-        /* auto margins take the free height before justify-content gets any */
         else if (free > 0 && automargins)
         {
 
@@ -4319,7 +4223,6 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
 
         }
 
-        /* items that overflow are still centered or pushed to the end, past the top if need be */
         else if (free > 0 || style->justify == CSS_FLEX_CENTER || style->justify == CSS_FLEX_END)
         {
 
@@ -4456,7 +4359,6 @@ static struct area getcontaining(struct layout *layout, unsigned int container, 
     area.w = box->w - style->borderwidth[CSS_LEFT] - style->borderwidth[CSS_RIGHT];
     area.h = box->h - style->borderwidth[CSS_TOP] - style->borderwidth[CSS_BOTTOM];
 
-    /* without a positioned ancestor the box is placed against the first screen, not the whole page */
     if (container == layout->document->html && style->position == CSS_POSITION_STATIC)
     {
 
@@ -4468,7 +4370,6 @@ static struct area getcontaining(struct layout *layout, unsigned int container, 
     if (!owner)
         return area;
 
-    /* a positioned inline has no box of its own, its lines together make the block its absolute children are placed in */
     for (i = 0; i < layout->fragmentcount; i++)
     {
 
@@ -4516,7 +4417,6 @@ static int staticshift(struct layout *layout, unsigned int node, int top, int ou
     int inner = box->y + style->borderwidth[CSS_TOP] + resolve(&style->padding[CSS_TOP], box->w);
     int space = box->h - style->borderwidth[CSS_TOP] - style->borderwidth[CSS_BOTTOM] - resolve(&style->padding[CSS_TOP], box->w) - resolve(&style->padding[CSS_BOTTOM], box->w) - outer;
 
-    /* a box taken out of a flex row still lines up with the other items when nothing places it */
     if (!(style->flexbox || style->display == CSS_DISPLAY_FLEX) || style->column)
         return 0;
 
@@ -4559,7 +4459,6 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
     int y;
     int height;
 
-    /* a fixed box is placed against the first screen, since the page scrolls as one picture */
     if (style->position == CSS_POSITION_FIXED)
     {
 
@@ -4579,7 +4478,6 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
     heightnode = layout->heightnode;
     forceheight = layout->forceheight;
 
-    /* heights against the containing block are known here, before the box is laid out */
     if (style->height.unit == CSS_UNIT_PERCENT)
     {
 
@@ -4672,7 +4570,6 @@ static void shiftrelative(struct layout *layout, unsigned int node, unsigned int
     int dx = 0;
     int dy = 0;
 
-    /* sticky boxes stay where they are until scrolled to their inset, which never happens at the top of the page */
     if (style->sticky)
         return;
 
@@ -4717,7 +4614,6 @@ static int definiteheight(struct layout *layout, unsigned int node, int availw)
     if (style->height.unit == CSS_UNIT_PX)
         return max(style->height.value - inner, 0);
 
-    /* a percentage needs a parent whose height does not depend on its content */
     if (style->height.unit == CSS_UNIT_PERCENT && parent && layout->boxes[parent].definite)
         return max(resolve(&style->height, layout->boxes[parent].definite - 1) - inner, 0);
 
@@ -4780,7 +4676,6 @@ static void ellipsize(struct layout *layout, unsigned int index, int right)
     unsigned int keep = fitbytes(layout, &metrics, text, fragment->length, max(right - fragment->x - dots, 0));
     unsigned int offset;
 
-    /* the text is cut where it and the dots still fit, and the two are written as text of its own */
     while (keep && text[keep - 1] == ' ')
         keep--;
 
@@ -4789,7 +4684,6 @@ static void ellipsize(struct layout *layout, unsigned int index, int right)
     if (offset == NONE || addtextbytes(layout, ELLIPSIS, 3) == NONE)
         return;
 
-    /* generated text is painted in the style of its node, so it belongs to the element the text was in */
     fragment->type = LAYOUT_FRAGMENT_GENERATED;
     fragment->node = owner;
     fragment->text = offset;
@@ -4821,7 +4715,6 @@ static void ellipsizelines(struct layout *layout, unsigned int start, int right)
         if (!istextfragment(fragment))
             continue;
 
-        /* a new line starts uncut */
         if (line != baseline)
         {
 
@@ -4875,11 +4768,9 @@ static int clamplines(struct layout *layout, unsigned int start, unsigned int li
             baseline = fragment->y + fragment->ascent;
             count++;
 
-            /* the first line past the clamp is where the box ends */
             if (count > lines)
             {
 
-                /* the last line kept ends in dots, its text cut back as far as they need */
                 if (last != NONE)
                     ellipsize(layout, last, right);
 
@@ -4959,7 +4850,6 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     }
 
-    /* a flex container has already decided this item's width */
     if (layout->forcenode == node)
     {
 
@@ -5023,7 +4913,6 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     box->y = top;
     box->definite = definiteheight(layout, node, availw) + 1;
 
-    /* an aspect ratio turns the width into a height when nothing else gives one */
     if (!box->definite && style->aspect)
         box->definite = max(((style->borderbox) ? cw + extra : cw) * 1000 / (int)style->aspect - ((style->borderbox) ? bt + bb + pt + pb : 0), 0) + 1;
 
@@ -5034,7 +4923,6 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     legend = findlegend(layout, node);
 
-    /* a fieldset's legend sits on its top border, which is as thick as the legend for what comes after */
     if (legend)
         bt = max(bt, placelegend(layout, legend, box->x + bl + pl, top, cw));
 
@@ -5128,12 +5016,9 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     if (layout->marker && layout->fragments[layout->marker - 1].node == node)
         placemarker(layout, top + bt + pt + layout->fragments[layout->marker - 1].ascent);
 
-    /* a last child's bottom margin passes through a parent without border, padding or height */
     trailing = (isopen(layout, node, CSS_BOTTOM) && !box->definite && !(style->minheight.unit == CSS_UNIT_PX && style->minheight.value > 0)) ? flow.pending : 0;
-    /* one that stays inside ends the content at its edge, so a negative one pulls the bottom up, never above the top */
     contentheight = max(flow.y + flow.pending - trailing - (top + bt + pt), 0);
 
-    /* only a formatting context root holds its floats, elsewhere they reach into what follows until cleared */
     if (isroot(layout, node))
     {
 
@@ -5144,7 +5029,6 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     layout->floatbase = floatbase;
 
-    /* a line clamp ends the box after its last line, and that line or any line too long for a box with ellipsis ends in ... */
     if (!layout->measuring && style->lineclamp && style->overflow)
         contentheight = clamplines(layout, fragmentstart, style->lineclamp, top + bt + pt, box->x + bl + pl + cw, contentheight);
 
@@ -5165,15 +5049,12 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     box->w = bl + pl + cw + pr + br;
     box->h = bt + pt + contentheight + pb + bb;
 
-    /* content is measured to the right edge of the border, so nested padding counts when shrinking to fit */
     if (layout->extent > 0)
         layout->extent += pr + br;
 
-    /* a max-width only caps the box, it is as wide as the cap when its content had to wrap to fit */
     if (sized || (capped && layout->wrapped != wrapped))
         layout->extent = max(layout->extent, box->x + box->w);
 
-    /* a parent shrinking to fit makes room for the margin too, measure takes its own box's off again */
     if (layout->extent > 0)
         layout->extent += mr;
 
@@ -5185,7 +5066,6 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     if (!layout->measuring && style->position == CSS_POSITION_RELATIVE)
         shiftrelative(layout, node, fragmentstart, availw);
 
-    /* a transform moves the box once it has its size, percentages being of that size */
     if (!layout->measuring && (resolve(&style->shift[0], box->w) || resolve(&style->shift[1], box->h)))
         translate(layout, node, fragmentstart, layout->fragmentcount, resolve(&style->shift[0], box->w), resolve(&style->shift[1], box->h), 1);
 
@@ -5219,7 +5099,6 @@ static void setlayers(struct layout *layout)
     unsigned int node = document->html;
     unsigned int i;
 
-    /* the page itself is the first layer, then every positioned box starts one of its own */
     buffer_clear(layout->layerroot, sizeof (unsigned short) * document->nodecount);
 
     layout->layers[0] = 0;
@@ -5234,14 +5113,12 @@ static void setlayers(struct layout *layout)
 
         layout->layerroot[node] = layout->layerroot[element->parent];
 
-        /* a box drawn through a transform is drawn as a layer of its own too, as css makes it a stacking context */
         if (element->type == HTML_NODE_ELEMENT && (style->position != CSS_POSITION_STATIC || style->turned) && layout->boxes[node].placed && layout->layercount < LAYOUT_LAYERS)
         {
 
             int key = stackkey(layout, node);
             unsigned int j = layout->layercount++;
 
-            /* layers go by z-index and stay in source order otherwise, the page first among those at zero */
             while (j > 0 && layout->layerkeys[j - 1] > key)
             {
 
@@ -5261,7 +5138,6 @@ static void setlayers(struct layout *layout)
 
     }
 
-    /* every node gets the place of its layer in the drawing order */
     buffer_clear(layout->layer, sizeof (unsigned short) * document->nodecount);
 
     for (i = 0; i < layout->layercount; i++)
@@ -5275,7 +5151,6 @@ static void setlayers(struct layout *layout)
 
     }
 
-    /* the fragments are sorted by layer once, so each layer draws only its own */
     buffer_clear(layout->layerstart, sizeof (unsigned int) * (LAYOUT_LAYERS + 1));
 
     for (i = 0; i < layout->fragmentcount; i++)
@@ -5406,7 +5281,6 @@ unsigned int layout_findnode(struct layout *layout, int x, int y)
 
     unsigned int i;
 
-    /* the layer drawn last is on top, so it is asked first */
     for (i = layout->layercount; i > 0; i--)
     {
 

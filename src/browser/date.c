@@ -23,7 +23,6 @@ static int daysfromcivil(int year, int month, int day)
     int doy;
     int doe;
 
-    /* days since 1970-01-01 in the proleptic gregorian calendar, with march as the first month */
     year -= month <= 2;
     era = floordiv(year, 400);
     yoe = year - era * 400;
@@ -45,7 +44,6 @@ double date_make(double year, double month, double day, double hours, double min
     if (!number_isfinite(year) || !number_isfinite(month) || !number_isfinite(day) || !number_isfinite(hours) || !number_isfinite(minutes) || !number_isfinite(seconds) || !number_isfinite(milliseconds))
         return number_nan();
 
-    /* a month past either end of the year carries into the year */
     whole = number_floor(number_trunc(month) / 12.0);
     y = (int)(number_trunc(year) + whole);
     m = (int)(number_trunc(month) - whole * 12.0);
@@ -133,7 +131,6 @@ double date_parse(char *text)
 
     while (accept(&reader, ' '));
 
-    /* the iso form, YYYY-MM-DDTHH:MM:SS.sssZ, with every part after the year optional and / allowed between the date's parts */
     if (accept(&reader, '-'))
         sign = -1;
     else
@@ -311,7 +308,6 @@ unsigned int date_format(double time, unsigned int kind, char *buffer)
     case DATE_LOCALE:
     case DATE_LOCALEDATE:
     case DATE_LOCALETIME:
-        /* the way en-US writes it, the time on a twelve hour clock */
         if (kind != DATE_LOCALETIME)
         {
 

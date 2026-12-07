@@ -14,7 +14,6 @@ struct deflate_huffman
 
 };
 
-/* with ring set, out is a window of ocount bytes (a power of two) that the output wraps around, and ooffset counts all output; refill, when set, is called for more input and returns how much it put in in */
 struct deflate
 {
 

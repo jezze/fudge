@@ -24,7 +24,6 @@ union cpu_register
 
 };
 
-/* x0-x30 */
 struct cpu_general
 {
 
@@ -71,7 +70,6 @@ struct cpu_interrupt
 
 };
 
-/* the layout trap.s saves on the kernel stack */
 struct cpu_frame
 {
 

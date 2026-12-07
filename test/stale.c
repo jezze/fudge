@@ -55,7 +55,6 @@ static void onmain(struct message *message)
     if (peer == old)
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "new peer got the old peer's inode\n");
 
-    /* the old mailbox may take mail until it is retired, never more than it holds */
     for (i = 0; i <= MESSAGE_SLOTS && channel_send(old, MESSAGE_TYPE_DATA, sizeof (unsigned int), &value); i++);
 
     if (i > MESSAGE_SLOTS)

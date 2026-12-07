@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* the stage is killed once the sink has had REPORT pages; every page must come back to the pool */
 #define BYTES                           (PAGE_SIZE * PAGE_TASKLIMIT * 32 + 123)
 #define DELAY                           20000
 #define STAGES                          3
@@ -32,7 +31,6 @@ static unsigned int readfree(void)
 
 }
 
-/* wired as sh would wire it: a stage's input is the one before it, and it passes TERM on to the next when it ends */
 static void start(unsigned int target, unsigned int prev, unsigned int next)
 {
 
@@ -74,7 +72,6 @@ static void onmain(struct message *message)
     unsigned int done = 0;
     unsigned int i;
 
-    /* spawning waits on channel 1 and drops other mail there, so all are spawned before any starts */
     targets[0] = fs_spawn("initrd:test/source");
     targets[1] = fs_spawn("initrd:test/stage");
     targets[2] = fs_spawn("initrd:test/sink");
@@ -116,7 +113,6 @@ static void onmain(struct message *message)
         switch (current->type)
         {
 
-        /* after the kill, failing and aborting is what the stages are expected to do */
         case MESSAGE_TYPE_ERROR:
             if (!killed)
                 channel_send(message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
@@ -135,7 +131,6 @@ static void onmain(struct message *message)
             if (i == 1 && (!status || status->code != MESSAGE_STATUS_ABORTED))
                 channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "stage was not aborted\n");
 
-            /* the sink waits for pages that will never come */
             if (i == 1)
                 call_kill(targets[2]);
 

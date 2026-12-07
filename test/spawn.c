@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* more than the kernel's task pool holds, so retired tasks must be reused */
 #define SEQUENTIAL                      512
 #define CONCURRENT                      16
 

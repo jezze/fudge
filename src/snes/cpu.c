@@ -23,8 +23,6 @@ static void cpu_writeWord(Cpu* cpu, uint32_t adrl, uint32_t adrh, uint16_t value
 static void cpu_doInterrupt(Cpu* cpu);
 static void cpu_doOpcode(Cpu* cpu, uint8_t opcode);
 
-// addressing modes and opcode functions not declared, only used after defintions
-
 Cpu* cpu_init(void* mem, CpuReadHandler read, CpuWriteHandler write, CpuIdleHandler idle) {
   Cpu* cpu = malloc(sizeof(Cpu));
   cpu->mem = mem;
@@ -66,7 +64,6 @@ void cpu_reset(Cpu* cpu, bool hard) {
 void cpu_runOpcode(Cpu* cpu) {
   if(cpu->resetWanted) {
     cpu->resetWanted = false;
-    // reset: brk/interrupt without writes
     cpu_read(cpu, (cpu->k << 16) | cpu->pc);
     cpu_idle(cpu);
     cpu_read(cpu, 0x100 | (cpu->sp-- & 0xff));
@@ -76,7 +73,7 @@ void cpu_runOpcode(Cpu* cpu) {
     cpu->e = true;
     cpu->i = true;
     cpu->d = false;
-    cpu_setFlags(cpu, cpu_getFlags(cpu)); // updates x and m flags, clears upper half of x and y if needed
+    cpu_setFlags(cpu, cpu_getFlags(cpu));
     cpu->k = 0;
     cpu->pc = cpu_readWord(cpu, 0xfffc, 0xfffd, false);
     return;
@@ -97,7 +94,6 @@ void cpu_runOpcode(Cpu* cpu) {
       return;
     }
   }
-  // not stopped or waiting, execute a opcode or go to interrupt
   if(cpu->intWanted) {
     cpu_read(cpu, (cpu->k << 16) | cpu->pc);
     cpu_doInterrupt(cpu);
@@ -197,7 +193,7 @@ static void cpu_doBranch(Cpu* cpu, bool check) {
   uint8_t value = cpu_readOpcode(cpu);
   if(check) {
     cpu_checkInt(cpu);
-    cpu_idle(cpu); // taken branch: 1 extra cycle
+    cpu_idle(cpu);
     cpu->pc += (int8_t) value;
   }
 }
@@ -256,19 +252,14 @@ static void cpu_doInterrupt(Cpu* cpu) {
   if(cpu->nmiWanted) {
     cpu->nmiWanted = false;
     cpu->pc = cpu_readWord(cpu, 0xffea, 0xffeb, false);
-  } else { // irq
+  } else {
     cpu->pc = cpu_readWord(cpu, 0xffee, 0xffef, false);
   }
 }
 
-// addressing modes
-
 static void cpu_adrImp(Cpu* cpu) {
-  // only for 2-cycle implied opcodes
   cpu_checkInt(cpu);
   if(cpu->intWanted) {
-    // if interrupt detected in 2-cycle implied/accumulator opcode,
-    // idle cycle turns into read from pc
     cpu_read(cpu, (cpu->k << 16) | cpu->pc);
   } else {
     cpu_idle(cpu);
@@ -287,14 +278,14 @@ static uint32_t cpu_adrImm(Cpu* cpu, uint32_t* low, bool xFlag) {
 
 static uint32_t cpu_adrDp(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   *low = (cpu->dp + adr) & 0xffff;
   return (cpu->dp + adr + 1) & 0xffff;
 }
 
 static uint32_t cpu_adrDpx(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   cpu_idle(cpu);
   *low = (cpu->dp + adr + cpu->x) & 0xffff;
   return (cpu->dp + adr + cpu->x + 1) & 0xffff;
@@ -302,7 +293,7 @@ static uint32_t cpu_adrDpx(Cpu* cpu, uint32_t* low) {
 
 static uint32_t cpu_adrDpy(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   cpu_idle(cpu);
   *low = (cpu->dp + adr + cpu->y) & 0xffff;
   return (cpu->dp + adr + cpu->y + 1) & 0xffff;
@@ -310,7 +301,7 @@ static uint32_t cpu_adrDpy(Cpu* cpu, uint32_t* low) {
 
 static uint32_t cpu_adrIdp(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   uint16_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   *low = (cpu->db << 16) + pointer;
   return ((cpu->db << 16) + pointer + 1) & 0xffffff;
@@ -318,7 +309,7 @@ static uint32_t cpu_adrIdp(Cpu* cpu, uint32_t* low) {
 
 static uint32_t cpu_adrIdx(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   cpu_idle(cpu);
   uint16_t pointer = cpu_readWord(cpu, (cpu->dp + adr + cpu->x) & 0xffff, (cpu->dp + adr + cpu->x + 1) & 0xffff, false);
   *low = (cpu->db << 16) + pointer;
@@ -327,9 +318,8 @@ static uint32_t cpu_adrIdx(Cpu* cpu, uint32_t* low) {
 
 static uint32_t cpu_adrIdy(Cpu* cpu, uint32_t* low, bool write) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   uint16_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
-  // writing opcode or x = 0 or page crossed: 1 extra cycle
   if(write || !cpu->xf || ((pointer >> 8) != ((pointer + cpu->y) >> 8))) cpu_idle(cpu);
   *low = ((cpu->db << 16) + pointer + cpu->y) & 0xffffff;
   return ((cpu->db << 16) + pointer + cpu->y + 1) & 0xffffff;
@@ -337,7 +327,7 @@ static uint32_t cpu_adrIdy(Cpu* cpu, uint32_t* low, bool write) {
 
 static uint32_t cpu_adrIdl(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   uint32_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   pointer |= cpu_read(cpu, (cpu->dp + adr + 2) & 0xffff) << 16;
   *low = pointer;
@@ -346,7 +336,7 @@ static uint32_t cpu_adrIdl(Cpu* cpu, uint32_t* low) {
 
 static uint32_t cpu_adrIly(Cpu* cpu, uint32_t* low) {
   uint8_t adr = cpu_readOpcode(cpu);
-  if(cpu->dp & 0xff) cpu_idle(cpu); // dpr not 0: 1 extra cycle
+  if(cpu->dp & 0xff) cpu_idle(cpu);
   uint32_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   pointer |= cpu_read(cpu, (cpu->dp + adr + 2) & 0xffff) << 16;
   *low = (pointer + cpu->y) & 0xffffff;
@@ -377,7 +367,6 @@ static uint32_t cpu_adrAbs(Cpu* cpu, uint32_t* low) {
 
 static uint32_t cpu_adrAbx(Cpu* cpu, uint32_t* low, bool write) {
   uint16_t adr = cpu_readOpcodeWord(cpu, false);
-  // writing opcode or x = 0 or page crossed: 1 extra cycle
   if(write || !cpu->xf || ((adr >> 8) != ((adr + cpu->x) >> 8))) cpu_idle(cpu);
   *low = ((cpu->db << 16) + adr + cpu->x) & 0xffffff;
   return ((cpu->db << 16) + adr + cpu->x + 1) & 0xffffff;
@@ -385,7 +374,6 @@ static uint32_t cpu_adrAbx(Cpu* cpu, uint32_t* low, bool write) {
 
 static uint32_t cpu_adrAby(Cpu* cpu, uint32_t* low, bool write) {
   uint16_t adr = cpu_readOpcodeWord(cpu, false);
-  // writing opcode or x = 0 or page crossed: 1 extra cycle
   if(write || !cpu->xf || ((adr >> 8) != ((adr + cpu->y) >> 8))) cpu_idle(cpu);
   *low = ((cpu->db << 16) + adr + cpu->y) & 0xffffff;
   return ((cpu->db << 16) + adr + cpu->y + 1) & 0xffffff;
@@ -404,8 +392,6 @@ static uint32_t cpu_adrAlx(Cpu* cpu, uint32_t* low) {
   *low = (adr + cpu->x) & 0xffffff;
   return (adr + cpu->x + 1) & 0xffffff;
 }
-
-// opcode functions
 
 static void cpu_and(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
@@ -783,7 +769,7 @@ static void cpu_trb(Cpu* cpu, uint32_t low, uint32_t high) {
 
 static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
   switch(opcode) {
-    case 0x00: { // brk imm(s)
+    case 0x00: {
       uint32_t vector = (cpu->e) ? 0xfffe : 0xffe6;
       cpu_readOpcode(cpu);
       if (!cpu->e) cpu_pushByte(cpu, cpu->k);
@@ -795,13 +781,13 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu->pc = cpu_readWord(cpu, vector, vector + 1, true);
       break;
     }
-    case 0x01: { // ora idx
+    case 0x01: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x02: { // cop imm(s)
+    case 0x02: {
       uint32_t vector = (cpu->e) ? 0xfff4 : 0xffe4;
       cpu_readOpcode(cpu);
       if (!cpu->e) cpu_pushByte(cpu, cpu->k);
@@ -813,49 +799,49 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu->pc = cpu_readWord(cpu, vector, vector + 1, true);
       break;
     }
-    case 0x03: { // ora sr
+    case 0x03: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x04: { // tsb dp
+    case 0x04: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_tsb(cpu, low, high);
       break;
     }
-    case 0x05: { // ora dp
+    case 0x05: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x06: { // asl dp
+    case 0x06: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_asl(cpu, low, high);
       break;
     }
-    case 0x07: { // ora idl
+    case 0x07: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x08: { // php imp
+    case 0x08: {
       cpu_idle(cpu);
       cpu_checkInt(cpu);
       cpu_pushByte(cpu, cpu_getFlags(cpu));
       break;
     }
-    case 0x09: { // ora imm(m)
+    case 0x09: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x0a: { // asla imp
+    case 0x0a: {
       cpu_adrImp(cpu);
       if(cpu->mf) {
         cpu->c = cpu->a & 0x80;
@@ -867,93 +853,93 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x0b: { // phd imp
+    case 0x0b: {
       cpu_idle(cpu);
       cpu_pushWord(cpu, cpu->dp, true);
       break;
     }
-    case 0x0c: { // tsb abs
+    case 0x0c: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_tsb(cpu, low, high);
       break;
     }
-    case 0x0d: { // ora abs
+    case 0x0d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x0e: { // asl abs
+    case 0x0e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_asl(cpu, low, high);
       break;
     }
-    case 0x0f: { // ora abl
+    case 0x0f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x10: { // bpl rel
+    case 0x10: {
       cpu_doBranch(cpu, !cpu->n);
       break;
     }
-    case 0x11: { // ora idy(r)
+    case 0x11: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x12: { // ora idp
+    case 0x12: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x13: { // ora isy
+    case 0x13: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x14: { // trb dp
+    case 0x14: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_trb(cpu, low, high);
       break;
     }
-    case 0x15: { // ora dpx
+    case 0x15: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x16: { // asl dpx
+    case 0x16: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_asl(cpu, low, high);
       break;
     }
-    case 0x17: { // ora ily
+    case 0x17: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x18: { // clc imp
+    case 0x18: {
       cpu_adrImp(cpu);
       cpu->c = false;
       break;
     }
-    case 0x19: { // ora aby(r)
+    case 0x19: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x1a: { // inca imp
+    case 0x1a: {
       cpu_adrImp(cpu);
       if(cpu->mf) {
         cpu->a = (cpu->a & 0xff00) | ((cpu->a + 1) & 0xff);
@@ -963,49 +949,49 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x1b: { // tcs imp
+    case 0x1b: {
       cpu_adrImp(cpu);
       cpu->sp = (cpu->e) ? (cpu->a & 0xff) | 0x100 : cpu->a;
       break;
     }
-    case 0x1c: { // trb abs
+    case 0x1c: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_trb(cpu, low, high);
       break;
     }
-    case 0x1d: { // ora abx(r)
+    case 0x1d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x1e: { // asl abx
+    case 0x1e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_asl(cpu, low, high);
       break;
     }
-    case 0x1f: { // ora alx
+    case 0x1f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_ora(cpu, low, high);
       break;
     }
-    case 0x20: { // jsr abs
+    case 0x20: {
       uint16_t value = cpu_readOpcodeWord(cpu, false);
       cpu_idle(cpu);
       cpu_pushWord(cpu, cpu->pc - 1, true);
       cpu->pc = value;
       break;
     }
-    case 0x21: { // and idx
+    case 0x21: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x22: { // jsl abl
+    case 0x22: {
       uint16_t value = cpu_readOpcodeWord(cpu, false);
       cpu_pushByte(cpu, cpu->k);
       cpu_idle(cpu);
@@ -1015,50 +1001,50 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu->k = newK;
       break;
     }
-    case 0x23: { // and sr
+    case 0x23: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x24: { // bit dp
+    case 0x24: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_bit(cpu, low, high);
       break;
     }
-    case 0x25: { // and dp
+    case 0x25: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x26: { // rol dp
+    case 0x26: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_rol(cpu, low, high);
       break;
     }
-    case 0x27: { // and idl
+    case 0x27: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x28: { // plp imp
+    case 0x28: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       cpu_checkInt(cpu);
       cpu_setFlags(cpu, cpu_pullByte(cpu));
       break;
     }
-    case 0x29: { // and imm(m)
+    case 0x29: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x2a: { // rola imp
+    case 0x2a: {
       cpu_adrImp(cpu);
       int result = (cpu->a << 1) | cpu->c;
       if(cpu->mf) {
@@ -1071,95 +1057,95 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x2b: { // pld imp
+    case 0x2b: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       cpu->dp = cpu_pullWord(cpu, true);
       cpu_setZN(cpu, cpu->dp, false);
       break;
     }
-    case 0x2c: { // bit abs
+    case 0x2c: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_bit(cpu, low, high);
       break;
     }
-    case 0x2d: { // and abs
+    case 0x2d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x2e: { // rol abs
+    case 0x2e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_rol(cpu, low, high);
       break;
     }
-    case 0x2f: { // and abl
+    case 0x2f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x30: { // bmi rel
+    case 0x30: {
       cpu_doBranch(cpu, cpu->n);
       break;
     }
-    case 0x31: { // and idy(r)
+    case 0x31: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x32: { // and idp
+    case 0x32: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x33: { // and isy
+    case 0x33: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x34: { // bit dpx
+    case 0x34: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_bit(cpu, low, high);
       break;
     }
-    case 0x35: { // and dpx
+    case 0x35: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x36: { // rol dpx
+    case 0x36: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_rol(cpu, low, high);
       break;
     }
-    case 0x37: { // and ily
+    case 0x37: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x38: { // sec imp
+    case 0x38: {
       cpu_adrImp(cpu);
       cpu->c = true;
       break;
     }
-    case 0x39: { // and aby(r)
+    case 0x39: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x3a: { // deca imp
+    case 0x3a: {
       cpu_adrImp(cpu);
       if(cpu->mf) {
         cpu->a = (cpu->a & 0xff00) | ((cpu->a - 1) & 0xff);
@@ -1169,37 +1155,37 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x3b: { // tsc imp
+    case 0x3b: {
       cpu_adrImp(cpu);
       cpu->a = cpu->sp;
       cpu_setZN(cpu, cpu->a, false);
       break;
     }
-    case 0x3c: { // bit abx(r)
+    case 0x3c: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_bit(cpu, low, high);
       break;
     }
-    case 0x3d: { // and abx(r)
+    case 0x3d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x3e: { // rol abx
+    case 0x3e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_rol(cpu, low, high);
       break;
     }
-    case 0x3f: { // and alx
+    case 0x3f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_and(cpu, low, high);
       break;
     }
-    case 0x40: { // rti imp
+    case 0x40: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       cpu_setFlags(cpu, cpu_pullByte(cpu));
@@ -1208,24 +1194,24 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu->k = cpu_pullByte(cpu);
       break;
     }
-    case 0x41: { // eor idx
+    case 0x41: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x42: { // wdm imm(s)
+    case 0x42: {
       cpu_checkInt(cpu);
       cpu_readOpcode(cpu);
       break;
     }
-    case 0x43: { // eor sr
+    case 0x43: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x44: { // mvp bm
+    case 0x44: {
       uint8_t dest = cpu_readOpcode(cpu);
       uint8_t src = cpu_readOpcode(cpu);
       cpu->db = dest;
@@ -1245,25 +1231,25 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_idle(cpu);
       break;
     }
-    case 0x45: { // eor dp
+    case 0x45: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x46: { // lsr dp
+    case 0x46: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_lsr(cpu, low, high);
       break;
     }
-    case 0x47: { // eor idl
+    case 0x47: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x48: { // pha imp
+    case 0x48: {
       cpu_idle(cpu);
       if(cpu->mf) {
         cpu_checkInt(cpu);
@@ -1273,13 +1259,13 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       }
       break;
     }
-    case 0x49: { // eor imm(m)
+    case 0x49: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x4a: { // lsra imp
+    case 0x4a: {
       cpu_adrImp(cpu);
       cpu->c = cpu->a & 1;
       if(cpu->mf) {
@@ -1290,57 +1276,57 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x4b: { // phk imp
+    case 0x4b: {
       cpu_idle(cpu);
       cpu_checkInt(cpu);
       cpu_pushByte(cpu, cpu->k);
       break;
     }
-    case 0x4c: { // jmp abs
+    case 0x4c: {
       cpu->pc = cpu_readOpcodeWord(cpu, true);
       break;
     }
-    case 0x4d: { // eor abs
+    case 0x4d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x4e: { // lsr abs
+    case 0x4e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_lsr(cpu, low, high);
       break;
     }
-    case 0x4f: { // eor abl
+    case 0x4f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x50: { // bvc rel
+    case 0x50: {
       cpu_doBranch(cpu, !cpu->v);
       break;
     }
-    case 0x51: { // eor idy(r)
+    case 0x51: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x52: { // eor idp
+    case 0x52: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x53: { // eor isy
+    case 0x53: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x54: { // mvn bm
+    case 0x54: {
       uint8_t dest = cpu_readOpcode(cpu);
       uint8_t src = cpu_readOpcode(cpu);
       cpu->db = dest;
@@ -1360,36 +1346,36 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_idle(cpu);
       break;
     }
-    case 0x55: { // eor dpx
+    case 0x55: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x56: { // lsr dpx
+    case 0x56: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_lsr(cpu, low, high);
       break;
     }
-    case 0x57: { // eor ily
+    case 0x57: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x58: { // cli imp
+    case 0x58: {
       cpu_adrImp(cpu);
       cpu->i = false;
       break;
     }
-    case 0x59: { // eor aby(r)
+    case 0x59: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x5a: { // phy imp
+    case 0x5a: {
       cpu_idle(cpu);
       if(cpu->xf) {
         cpu_checkInt(cpu);
@@ -1399,38 +1385,38 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       }
       break;
     }
-    case 0x5b: { // tcd imp
+    case 0x5b: {
       cpu_adrImp(cpu);
       cpu->dp = cpu->a;
       cpu_setZN(cpu, cpu->dp, false);
       break;
     }
-    case 0x5c: { // jml abl
+    case 0x5c: {
       uint16_t value = cpu_readOpcodeWord(cpu, false);
       cpu_checkInt(cpu);
       cpu->k = cpu_readOpcode(cpu);
       cpu->pc = value;
       break;
     }
-    case 0x5d: { // eor abx(r)
+    case 0x5d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x5e: { // lsr abx
+    case 0x5e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_lsr(cpu, low, high);
       break;
     }
-    case 0x5f: { // eor alx
+    case 0x5f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_eor(cpu, low, high);
       break;
     }
-    case 0x60: { // rts imp
+    case 0x60: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       cpu->pc = cpu_pullWord(cpu, false) + 1;
@@ -1438,49 +1424,49 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_idle(cpu);
       break;
     }
-    case 0x61: { // adc idx
+    case 0x61: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x62: { // per rll
+    case 0x62: {
       uint16_t value = cpu_readOpcodeWord(cpu, false);
       cpu_idle(cpu);
       cpu_pushWord(cpu, cpu->pc + (int16_t) value, true);
       break;
     }
-    case 0x63: { // adc sr
+    case 0x63: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x64: { // stz dp
+    case 0x64: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_stz(cpu, low, high);
       break;
     }
-    case 0x65: { // adc dp
+    case 0x65: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x66: { // ror dp
+    case 0x66: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_ror(cpu, low, high);
       break;
     }
-    case 0x67: { // adc idl
+    case 0x67: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x68: { // pla imp
+    case 0x68: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       if(cpu->mf) {
@@ -1492,13 +1478,13 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x69: { // adc imm(m)
+    case 0x69: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x6a: { // rora imp
+    case 0x6a: {
       cpu_adrImp(cpu);
       bool carry = cpu->a & 1;
       if(cpu->mf) {
@@ -1510,7 +1496,7 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x6b: { // rtl imp
+    case 0x6b: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       cpu->pc = cpu_pullWord(cpu, false) + 1;
@@ -1518,87 +1504,87 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu->k = cpu_pullByte(cpu);
       break;
     }
-    case 0x6c: { // jmp ind
+    case 0x6c: {
       uint16_t adr = cpu_readOpcodeWord(cpu, false);
       cpu->pc = cpu_readWord(cpu, adr, (adr + 1) & 0xffff, true);
       break;
     }
-    case 0x6d: { // adc abs
+    case 0x6d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x6e: { // ror abs
+    case 0x6e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_ror(cpu, low, high);
       break;
     }
-    case 0x6f: { // adc abl
+    case 0x6f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x70: { // bvs rel
+    case 0x70: {
       cpu_doBranch(cpu, cpu->v);
       break;
     }
-    case 0x71: { // adc idy(r)
+    case 0x71: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x72: { // adc idp
+    case 0x72: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x73: { // adc isy
+    case 0x73: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x74: { // stz dpx
+    case 0x74: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_stz(cpu, low, high);
       break;
     }
-    case 0x75: { // adc dpx
+    case 0x75: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x76: { // ror dpx
+    case 0x76: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_ror(cpu, low, high);
       break;
     }
-    case 0x77: { // adc ily
+    case 0x77: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x78: { // sei imp
+    case 0x78: {
       cpu_adrImp(cpu);
       cpu->i = true;
       break;
     }
-    case 0x79: { // adc aby(r)
+    case 0x79: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x7a: { // ply imp
+    case 0x7a: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       if(cpu->xf) {
@@ -1610,83 +1596,83 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->y, cpu->xf);
       break;
     }
-    case 0x7b: { // tdc imp
+    case 0x7b: {
       cpu_adrImp(cpu);
       cpu->a = cpu->dp;
       cpu_setZN(cpu, cpu->a, false);
       break;
     }
-    case 0x7c: { // jmp iax
+    case 0x7c: {
       uint16_t adr = cpu_readOpcodeWord(cpu, false);
       cpu_idle(cpu);
       cpu->pc = cpu_readWord(cpu, (cpu->k << 16) | ((adr + cpu->x) & 0xffff), (cpu->k << 16) | ((adr + cpu->x + 1) & 0xffff), true);
       break;
     }
-    case 0x7d: { // adc abx(r)
+    case 0x7d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x7e: { // ror abx
+    case 0x7e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_ror(cpu, low, high);
       break;
     }
-    case 0x7f: { // adc alx
+    case 0x7f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_adc(cpu, low, high);
       break;
     }
-    case 0x80: { // bra rel
+    case 0x80: {
       cpu_doBranch(cpu, true);
       break;
     }
-    case 0x81: { // sta idx
+    case 0x81: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x82: { // brl rll
+    case 0x82: {
       cpu->pc += (int16_t) cpu_readOpcodeWord(cpu, false);
       cpu_checkInt(cpu);
       cpu_idle(cpu);
       break;
     }
-    case 0x83: { // sta sr
+    case 0x83: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x84: { // sty dp
+    case 0x84: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_sty(cpu, low, high);
       break;
     }
-    case 0x85: { // sta dp
+    case 0x85: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x86: { // stx dp
+    case 0x86: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_stx(cpu, low, high);
       break;
     }
-    case 0x87: { // sta idl
+    case 0x87: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x88: { // dey imp
+    case 0x88: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->y = (cpu->y - 1) & 0xff;
@@ -1696,7 +1682,7 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->y, cpu->xf);
       break;
     }
-    case 0x89: { // biti imm(m)
+    case 0x89: {
       if(cpu->mf) {
         cpu_checkInt(cpu);
         uint8_t result = (cpu->a & 0xff) & cpu_readOpcode(cpu);
@@ -1707,7 +1693,7 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       }
       break;
     }
-    case 0x8a: { // txa imp
+    case 0x8a: {
       cpu_adrImp(cpu);
       if(cpu->mf) {
         cpu->a = (cpu->a & 0xff00) | (cpu->x & 0xff);
@@ -1717,83 +1703,83 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x8b: { // phb imp
+    case 0x8b: {
       cpu_idle(cpu);
       cpu_checkInt(cpu);
       cpu_pushByte(cpu, cpu->db);
       break;
     }
-    case 0x8c: { // sty abs
+    case 0x8c: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_sty(cpu, low, high);
       break;
     }
-    case 0x8d: { // sta abs
+    case 0x8d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x8e: { // stx abs
+    case 0x8e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_stx(cpu, low, high);
       break;
     }
-    case 0x8f: { // sta abl
+    case 0x8f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x90: { // bcc rel
+    case 0x90: {
       cpu_doBranch(cpu, !cpu->c);
       break;
     }
-    case 0x91: { // sta idy
+    case 0x91: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, true);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x92: { // sta idp
+    case 0x92: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x93: { // sta isy
+    case 0x93: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x94: { // sty dpx
+    case 0x94: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_sty(cpu, low, high);
       break;
     }
-    case 0x95: { // sta dpx
+    case 0x95: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x96: { // stx dpy
+    case 0x96: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpy(cpu, &low);
       cpu_stx(cpu, low, high);
       break;
     }
-    case 0x97: { // sta ily
+    case 0x97: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x98: { // tya imp
+    case 0x98: {
       cpu_adrImp(cpu);
       if(cpu->mf) {
         cpu->a = (cpu->a & 0xff00) | (cpu->y & 0xff);
@@ -1803,18 +1789,18 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->a, cpu->mf);
       break;
     }
-    case 0x99: { // sta aby
+    case 0x99: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, true);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x9a: { // txs imp
+    case 0x9a: {
       cpu_adrImp(cpu);
       cpu->sp = (cpu->e) ? (cpu->x & 0xff) | 0x100 : cpu->x;
       break;
     }
-    case 0x9b: { // txy imp
+    case 0x9b: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->y = cpu->x & 0xff;
@@ -1824,79 +1810,79 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->y, cpu->xf);
       break;
     }
-    case 0x9c: { // stz abs
+    case 0x9c: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_stz(cpu, low, high);
       break;
     }
-    case 0x9d: { // sta abx
+    case 0x9d: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0x9e: { // stz abx
+    case 0x9e: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_stz(cpu, low, high);
       break;
     }
-    case 0x9f: { // sta alx
+    case 0x9f: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_sta(cpu, low, high);
       break;
     }
-    case 0xa0: { // ldy imm(x)
+    case 0xa0: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, true);
       cpu_ldy(cpu, low, high);
       break;
     }
-    case 0xa1: { // lda idx
+    case 0xa1: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xa2: { // ldx imm(x)
+    case 0xa2: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, true);
       cpu_ldx(cpu, low, high);
       break;
     }
-    case 0xa3: { // lda sr
+    case 0xa3: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xa4: { // ldy dp
+    case 0xa4: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_ldy(cpu, low, high);
       break;
     }
-    case 0xa5: { // lda dp
+    case 0xa5: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xa6: { // ldx dp
+    case 0xa6: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_ldx(cpu, low, high);
       break;
     }
-    case 0xa7: { // lda idl
+    case 0xa7: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xa8: { // tay imp
+    case 0xa8: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->y = cpu->a & 0xff;
@@ -1906,13 +1892,13 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->y, cpu->xf);
       break;
     }
-    case 0xa9: { // lda imm(m)
+    case 0xa9: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xaa: { // tax imp
+    case 0xaa: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->x = cpu->a & 0xff;
@@ -1922,7 +1908,7 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->x, cpu->xf);
       break;
     }
-    case 0xab: { // plb imp
+    case 0xab: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       cpu_checkInt(cpu);
@@ -1930,88 +1916,88 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->db, true);
       break;
     }
-    case 0xac: { // ldy abs
+    case 0xac: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_ldy(cpu, low, high);
       break;
     }
-    case 0xad: { // lda abs
+    case 0xad: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xae: { // ldx abs
+    case 0xae: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_ldx(cpu, low, high);
       break;
     }
-    case 0xaf: { // lda abl
+    case 0xaf: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xb0: { // bcs rel
+    case 0xb0: {
       cpu_doBranch(cpu, cpu->c);
       break;
     }
-    case 0xb1: { // lda idy(r)
+    case 0xb1: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xb2: { // lda idp
+    case 0xb2: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xb3: { // lda isy
+    case 0xb3: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xb4: { // ldy dpx
+    case 0xb4: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_ldy(cpu, low, high);
       break;
     }
-    case 0xb5: { // lda dpx
+    case 0xb5: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xb6: { // ldx dpy
+    case 0xb6: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpy(cpu, &low);
       cpu_ldx(cpu, low, high);
       break;
     }
-    case 0xb7: { // lda ily
+    case 0xb7: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xb8: { // clv imp
+    case 0xb8: {
       cpu_adrImp(cpu);
       cpu->v = false;
       break;
     }
-    case 0xb9: { // lda aby(r)
+    case 0xb9: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xba: { // tsx imp
+    case 0xba: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->x = cpu->sp & 0xff;
@@ -2021,7 +2007,7 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->x, cpu->xf);
       break;
     }
-    case 0xbb: { // tyx imp
+    case 0xbb: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->x = cpu->y & 0xff;
@@ -2031,80 +2017,80 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->x, cpu->xf);
       break;
     }
-    case 0xbc: { // ldy abx(r)
+    case 0xbc: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_ldy(cpu, low, high);
       break;
     }
-    case 0xbd: { // lda abx(r)
+    case 0xbd: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xbe: { // ldx aby(r)
+    case 0xbe: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_ldx(cpu, low, high);
       break;
     }
-    case 0xbf: { // lda alx
+    case 0xbf: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_lda(cpu, low, high);
       break;
     }
-    case 0xc0: { // cpy imm(x)
+    case 0xc0: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, true);
       cpu_cpy(cpu, low, high);
       break;
     }
-    case 0xc1: { // cmp idx
+    case 0xc1: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xc2: { // rep imm(s)
+    case 0xc2: {
       uint8_t val = cpu_readOpcode(cpu);
       cpu_checkInt(cpu);
       cpu_setFlags(cpu, cpu_getFlags(cpu) & ~val);
       cpu_idle(cpu);
       break;
     }
-    case 0xc3: { // cmp sr
+    case 0xc3: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xc4: { // cpy dp
+    case 0xc4: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_cpy(cpu, low, high);
       break;
     }
-    case 0xc5: { // cmp dp
+    case 0xc5: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xc6: { // dec dp
+    case 0xc6: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_dec(cpu, low, high);
       break;
     }
-    case 0xc7: { // cmp idl
+    case 0xc7: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xc8: { // iny imp
+    case 0xc8: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->y = (cpu->y + 1) & 0xff;
@@ -2114,13 +2100,13 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->y, cpu->xf);
       break;
     }
-    case 0xc9: { // cmp imm(m)
+    case 0xc9: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xca: { // dex imp
+    case 0xca: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->x = (cpu->x - 1) & 0xff;
@@ -2130,94 +2116,94 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->x, cpu->xf);
       break;
     }
-    case 0xcb: { // wai imp
+    case 0xcb: {
       cpu->waiting = true;
       cpu_idle(cpu);
       cpu_idle(cpu);
       break;
     }
-    case 0xcc: { // cpy abs
+    case 0xcc: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_cpy(cpu, low, high);
       break;
     }
-    case 0xcd: { // cmp abs
+    case 0xcd: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xce: { // dec abs
+    case 0xce: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_dec(cpu, low, high);
       break;
     }
-    case 0xcf: { // cmp abl
+    case 0xcf: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xd0: { // bne rel
+    case 0xd0: {
       cpu_doBranch(cpu, !cpu->z);
       break;
     }
-    case 0xd1: { // cmp idy(r)
+    case 0xd1: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xd2: { // cmp idp
+    case 0xd2: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xd3: { // cmp isy
+    case 0xd3: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xd4: { // pei dp
+    case 0xd4: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_pushWord(cpu, cpu_readWord(cpu, low, high, false), true);
       break;
     }
-    case 0xd5: { // cmp dpx
+    case 0xd5: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xd6: { // dec dpx
+    case 0xd6: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_dec(cpu, low, high);
       break;
     }
-    case 0xd7: { // cmp ily
+    case 0xd7: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xd8: { // cld imp
+    case 0xd8: {
       cpu_adrImp(cpu);
       cpu->d = false;
       break;
     }
-    case 0xd9: { // cmp aby(r)
+    case 0xd9: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xda: { // phx imp
+    case 0xda: {
       cpu_idle(cpu);
       if(cpu->xf) {
         cpu_checkInt(cpu);
@@ -2227,87 +2213,87 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       }
       break;
     }
-    case 0xdb: { // stp imp
+    case 0xdb: {
       cpu->stopped = true;
       cpu_idle(cpu);
       cpu_idle(cpu);
       break;
     }
-    case 0xdc: { // jml ial
+    case 0xdc: {
       uint16_t adr = cpu_readOpcodeWord(cpu, false);
       cpu->pc = cpu_readWord(cpu, adr, (adr + 1) & 0xffff, false);
       cpu_checkInt(cpu);
       cpu->k = cpu_read(cpu, (adr + 2) & 0xffff);
       break;
     }
-    case 0xdd: { // cmp abx(r)
+    case 0xdd: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xde: { // dec abx
+    case 0xde: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_dec(cpu, low, high);
       break;
     }
-    case 0xdf: { // cmp alx
+    case 0xdf: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_cmp(cpu, low, high);
       break;
     }
-    case 0xe0: { // cpx imm(x)
+    case 0xe0: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, true);
       cpu_cpx(cpu, low, high);
       break;
     }
-    case 0xe1: { // sbc idx
+    case 0xe1: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdx(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xe2: { // sep imm(s)
+    case 0xe2: {
       uint8_t val = cpu_readOpcode(cpu);
       cpu_checkInt(cpu);
       cpu_setFlags(cpu, cpu_getFlags(cpu) | val);
       cpu_idle(cpu);
       break;
     }
-    case 0xe3: { // sbc sr
+    case 0xe3: {
       uint32_t low = 0;
       uint32_t high = cpu_adrSr(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xe4: { // cpx dp
+    case 0xe4: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_cpx(cpu, low, high);
       break;
     }
-    case 0xe5: { // sbc dp
+    case 0xe5: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xe6: { // inc dp
+    case 0xe6: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDp(cpu, &low);
       cpu_inc(cpu, low, high);
       break;
     }
-    case 0xe7: { // sbc idl
+    case 0xe7: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdl(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xe8: { // inx imp
+    case 0xe8: {
       cpu_adrImp(cpu);
       if(cpu->xf) {
         cpu->x = (cpu->x + 1) & 0xff;
@@ -2317,18 +2303,17 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->x, cpu->xf);
       break;
     }
-    case 0xe9: { // sbc imm(m)
+    case 0xe9: {
       uint32_t low = 0;
       uint32_t high = cpu_adrImm(cpu, &low, false);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xea: { // nop imp
+    case 0xea: {
       cpu_adrImp(cpu);
-      // no operation
       break;
     }
-    case 0xeb: { // xba imp
+    case 0xeb: {
       uint8_t low = cpu->a & 0xff;
       uint8_t high = cpu->a >> 8;
       cpu->a = (low << 8) | high;
@@ -2338,86 +2323,86 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_idle(cpu);
       break;
     }
-    case 0xec: { // cpx abs
+    case 0xec: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_cpx(cpu, low, high);
       break;
     }
-    case 0xed: { // sbc abs
+    case 0xed: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xee: { // inc abs
+    case 0xee: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbs(cpu, &low);
       cpu_inc(cpu, low, high);
       break;
     }
-    case 0xef: { // sbc abl
+    case 0xef: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbl(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xf0: { // beq rel
+    case 0xf0: {
       cpu_doBranch(cpu, cpu->z);
       break;
     }
-    case 0xf1: { // sbc idy(r)
+    case 0xf1: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdy(cpu, &low, false);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xf2: { // sbc idp
+    case 0xf2: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIdp(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xf3: { // sbc isy
+    case 0xf3: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIsy(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xf4: { // pea imm(l)
+    case 0xf4: {
       cpu_pushWord(cpu, cpu_readOpcodeWord(cpu, false), true);
       break;
     }
-    case 0xf5: { // sbc dpx
+    case 0xf5: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xf6: { // inc dpx
+    case 0xf6: {
       uint32_t low = 0;
       uint32_t high = cpu_adrDpx(cpu, &low);
       cpu_inc(cpu, low, high);
       break;
     }
-    case 0xf7: { // sbc ily
+    case 0xf7: {
       uint32_t low = 0;
       uint32_t high = cpu_adrIly(cpu, &low);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xf8: { // sed imp
+    case 0xf8: {
       cpu_adrImp(cpu);
       cpu->d = true;
       break;
     }
-    case 0xf9: { // sbc aby(r)
+    case 0xf9: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAby(cpu, &low, false);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xfa: { // plx imp
+    case 0xfa: {
       cpu_idle(cpu);
       cpu_idle(cpu);
       if(cpu->xf) {
@@ -2429,15 +2414,15 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu_setZN(cpu, cpu->x, cpu->xf);
       break;
     }
-    case 0xfb: { // xce imp
+    case 0xfb: {
       cpu_adrImp(cpu);
       bool temp = cpu->c;
       cpu->c = cpu->e;
       cpu->e = temp;
-      cpu_setFlags(cpu, cpu_getFlags(cpu)); // updates x and m flags, clears upper half of x and y if needed
+      cpu_setFlags(cpu, cpu_getFlags(cpu));
       break;
     }
-    case 0xfc: { // jsr iax
+    case 0xfc: {
       uint8_t adrl = cpu_readOpcode(cpu);
       cpu_pushWord(cpu, cpu->pc, false);
       uint16_t adr = adrl | (cpu_readOpcode(cpu) << 8);
@@ -2446,19 +2431,19 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       cpu->pc = value;
       break;
     }
-    case 0xfd: { // sbc abx(r)
+    case 0xfd: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, false);
       cpu_sbc(cpu, low, high);
       break;
     }
-    case 0xfe: { // inc abx
+    case 0xfe: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAbx(cpu, &low, true);
       cpu_inc(cpu, low, high);
       break;
     }
-    case 0xff: { // sbc alx
+    case 0xff: {
       uint32_t low = 0;
       uint32_t high = cpu_adrAlx(cpu, &low);
       cpu_sbc(cpu, low, high);

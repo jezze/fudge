@@ -2,7 +2,6 @@
 
 #include "port.h"
 
-// the loudest sample get_sample returns
 #define SAMPLE_MAX 32000
 
 struct Emulator;
@@ -31,9 +30,9 @@ typedef struct {
 } LengthCounter;
 
 typedef struct {
-    Divider t;     // 11 bit timer
-    LengthCounter l;      // length counter
-    uint8_t id;     // pulse id whether 1 or 2
+    Divider t;
+    LengthCounter l;
+    uint8_t id;
     uint8_t neg;
     uint8_t shift;
     Divider sweep;
@@ -78,16 +77,13 @@ typedef struct {
     uint8_t interrupt;
     uint16_t rate;
     uint16_t rate_index;
-    // output unit
     uint8_t bits_remaining;
     uint8_t silence;
     uint8_t bits;
-    // memory reader
     uint8_t sample;
     uint8_t empty;
     uint16_t bytes_remaining;
     uint16_t current_addr;
-    // dma
     uint8_t dma_scheduled;
     uint8_t ready;
     uint8_t toggle_delay;

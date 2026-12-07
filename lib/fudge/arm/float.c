@@ -17,7 +17,6 @@ struct format
 
 };
 
-/* a normal number is mantissa * 2 to the power (exponent - 62), with the mantissa's leading 1 at bit 62 */
 struct number
 {
 
@@ -107,7 +106,6 @@ static void unpack(struct number *number, ulonglong bits, struct format *format)
 
 }
 
-/* rounds to nearest, ties to even, into the format's bits, going subnormal, zero or infinite where it must */
 static ulonglong pack(struct number *number, struct format *format)
 {
 
@@ -333,7 +331,6 @@ static ulonglong divide(ulonglong a, ulonglong b)
 
 }
 
-/* -1, 0 or 1, or 2 when either is a NaN */
 static int compare(ulonglong a, ulonglong b)
 {
 
@@ -378,7 +375,6 @@ static ulonglong fromunsigned(ulonglong value, unsigned int sign)
 
 }
 
-/* the magnitude truncated toward zero, limit where it does not fit */
 static ulonglong tounsigned(ulonglong a, ulonglong limit)
 {
 

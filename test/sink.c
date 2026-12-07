@@ -66,7 +66,6 @@ static void onmain(struct message *message)
 
 }
 
-/* the stage before ends after all it gave, so everything has arrived by now */
 static void onterm(struct message *message)
 {
 

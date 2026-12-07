@@ -90,7 +90,6 @@ static void findcmap(struct ttf_font *font, unsigned int cmap)
     unsigned int count = read16(font, cmap + 2);
     unsigned int i;
 
-    /* full unicode tables are preferred over the basic plane ones */
     for (i = 0; i < count; i++)
     {
 
@@ -120,7 +119,6 @@ static void findkern(struct ttf_font *font, unsigned int kern)
     font->kern = 0;
     font->kernpairs = 0;
 
-    /* only the first subtable is used, and only when it holds horizontal pairs to look up */
     if (!kern || read16(font, kern) != 0 || !read16(font, kern + 2) || read16(font, kern + 8) != 0x0001)
         return;
 
@@ -331,7 +329,6 @@ static unsigned int loadsimple(struct ttf_font *font, struct ttf_outline *outlin
         unsigned int flag = read8(font, cursor++);
         unsigned int repeat = (flag & FLAG_REPEAT) ? read8(font, cursor++) : 0;
 
-        /* the flags wait in the points until the coordinates are read */
         points[i++].on = flag;
 
         while (repeat-- && i < count)
@@ -409,7 +406,6 @@ static unsigned int loadcomposite(struct ttf_font *font, struct ttf_outline *out
 
         }
 
-        /* components anchored by point numbers are rare and placed without an offset */
         local.dx = (flags & COMPONENT_XY) ? dx : 0;
         local.dy = (flags & COMPONENT_XY) ? dy : 0;
         local.a = 0x4000;
@@ -530,7 +526,6 @@ static void accumulate(struct ttf_raster *raster, int row, int xa, int xb, int d
     first = x0 >> 8;
     last = (x1 + 255) >> 8;
 
-    /* the area under each part of the edge goes to its cell, what is left carries to the right */
     if (last <= first + 1)
     {
 
@@ -677,7 +672,6 @@ static void drawcontour(struct pen *pen, struct ttf_point *points, unsigned int 
     while (first < count && !points[first].on)
         first++;
 
-    /* a contour of only control points starts between the first two */
     if (first == count)
     {
 
@@ -716,7 +710,6 @@ static void drawcontour(struct pen *pen, struct ttf_point *points, unsigned int 
 
         }
 
-        /* two control points in a row have an implied point halfway between them */
         if (pending)
             curveto(pen, cx, cy, (cx + point->x) / 2, (cy + point->y) / 2);
 
@@ -751,7 +744,6 @@ struct ttf_box ttf_render(struct ttf_raster *raster, struct ttf_outline *outline
     box.width = 0;
     box.height = 0;
 
-    /* points become 1/256 pixel with y growing down from the baseline */
     for (i = 0; i < outline->pointcount; i++)
     {
 

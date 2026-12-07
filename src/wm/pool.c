@@ -592,7 +592,6 @@ void pool_loadresources(void)
 
     struct list_item *current = 0;
 
-    /* a resized, moved or not yet mapped image is mapped again, after every stale user of the file has let go of the old mapping */
     while ((current = pool_next(current)))
     {
 
@@ -614,7 +613,6 @@ void pool_loadresources(void)
 
         struct widget *widget = current->data;
 
-        /* a template's source still holds its {fields}, so only its copies get an image */
         if (widget->type == WIDGET_TYPE_MEDIA && !intemplate(widget) && !widget->resource && widget->attributes.source)
             widget->resource = pool_createraw(widget, strpool_getstring(widget->attributes.source));
 

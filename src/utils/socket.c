@@ -72,7 +72,6 @@ static void requesttls(unsigned int ethernet, struct message *message)
     connection.unixtime = system_unixtime(config_getstring("clock-service"));
     connection.ondata = ontlsdata;
 
-    /* weak: the only sources are the clock and the timer, read between network round trips */
     for (i = 0; i < TLS_SEEDSIZE; i += 4)
     {
 
@@ -186,7 +185,6 @@ static void onmain(struct message *message)
 
         char address[32];
 
-        /* the ticks keep two connections opened in the same second from getting the same port and sequence numbers */
         mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")) ^ getticks(config_getstring("timer-service")));
         socket_bind_ipv4s(&local, system_address(config_getstring("ethernet-service"), config_getstring("local-address"), "address", address, 32));
         socket_bind_tcpv(&local, mtwist_rand(&state), mtwist_rand(&state), mtwist_rand(&state));

@@ -66,7 +66,6 @@ static void onmain(struct message *message)
 
     }
 
-    /* spawning waits on channel 1 and drops other mail there, so no sender starts before all exist */
     for (i = 0; i < started; i++)
         start(targets[i]);
 

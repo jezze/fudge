@@ -8,13 +8,9 @@
 #include "mixer.h"
 
 
-// frame rate in Hz
 #define NTSC_FRAME_RATE 60
 #define PAL_FRAME_RATE 50
 
-// turbo keys toggle rate (Hz)
-// value should be a factor of FRAME_RATE
-// and should never exceed FRAME_RATE for best result
 #define NTSC_TURBO_RATE 30
 #define PAL_TURBO_RATE 25
 

@@ -19,11 +19,9 @@ struct Cart {
   uint32_t ramSize;
 };
 
-// TODO: how to handle reset & load?
-
 Cart* cart_init(Snes* snes);
-void cart_reset(Cart* cart); // will reset special chips etc, general reading is set up in load
-void cart_load(Cart* cart, int type, uint8_t* rom, int romSize, int ramSize, bool hasBattery); // takes rom, sets up ram buffer
+void cart_reset(Cart* cart);
+void cart_load(Cart* cart, int type, uint8_t* rom, int romSize, int ramSize, bool hasBattery);
 uint8_t cart_read(Cart* cart, uint8_t bank, uint16_t adr);
 void cart_write(Cart* cart, uint8_t bank, uint16_t adr, uint8_t val);
 

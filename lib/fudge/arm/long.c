@@ -8,7 +8,6 @@ struct division
 
 };
 
-/* the long division __aeabi_uldivmod and __aeabi_ldivmod hand their result back from; dividing by 0 gives 0 */
 void __udivmoddi4s(struct division *division, ulonglong n, ulonglong d)
 {
 
@@ -39,7 +38,6 @@ void __udivmoddi4s(struct division *division, ulonglong n, ulonglong d)
 
 }
 
-/* the quotient truncated toward zero, the remainder taking the dividend's sign */
 void __divmoddi4s(struct division *division, ulonglong n, ulonglong d)
 {
 

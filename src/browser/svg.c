@@ -228,7 +228,6 @@ static void parsepaint(struct render *render, struct state *state, struct paint 
 
     }
 
-    /* custom properties come from the page's css, with the fallback after the comma when there is none */
     if (length > 6 && buffer_match(text, "var(", 4) && render->sheet && render->depth < DEPTH)
     {
 
@@ -886,7 +885,6 @@ static void walkuse(struct render *render, unsigned int node, struct state *stat
     svg_setmatrix(&shift, SVG_ONE, 0, 0, SVG_ONE, getlength(render, node, "x", render->viewwidth, 0), getlength(render, node, "y", render->viewheight, 0));
     svg_multiply(&state->matrix, &shift);
 
-    /* a symbol fits its own viewbox into the use, which fills the viewport unless it says otherwise */
     if (matchname(render, target, "symbol"))
     {
 
@@ -1135,7 +1133,6 @@ void svg_render(struct svg_canvas *canvas, struct html_document *document, struc
 static int canvasfixed(double value)
 {
 
-    /* coordinates become 16.16 fixed point, kept inside what that can hold */
     if (value > 32000.0)
         return 32000 << 16;
 
@@ -1202,7 +1199,6 @@ static void canvastext(struct svg_canvas *canvas, double sx, double sy, struct j
     int baseline;
     unsigned int offset;
 
-    /* the text is measured first so its alignment can move it, then drawn glyph by glyph */
     for (offset = 0; offset < length;)
     {
 
@@ -1274,7 +1270,6 @@ void svg_rendercanvas(struct svg_canvas *canvas, struct js_canvasop *ops, unsign
     if (!canvas->width || canvas->width > SVG_WIDTH || !canvas->height || !width || !height)
         return;
 
-    /* the canvas is drawn at its own size and stretched to its box */
     sx = (double)canvas->width / width;
     sy = (double)canvas->height / height;
     raster.svg.pixels = canvas->pixels;
@@ -1322,7 +1317,6 @@ void svg_rendercanvas(struct svg_canvas *canvas, struct js_canvasop *ops, unsign
                 double sweep = op->a[4] - op->a[3];
                 int from;
 
-                /* clockwise sweeps forward, anticlockwise back, and never more than one turn */
                 if (op->a[5] && sweep > 0)
                     sweep -= turn * (1 + (int)(sweep / turn));
 

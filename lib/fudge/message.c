@@ -27,7 +27,6 @@ void message_init(struct message *message, unsigned int event, unsigned int sour
 
 }
 
-/* data goes in pages; every other message is control, carried in the mailbox */
 unsigned int message_isdata(unsigned int type)
 {
 
@@ -253,7 +252,6 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
 
         return 0;
 
-    /* the text follows the header in a field of fixed size and ends with its only null */
     case MESSAGE_TYPE_WMEVENT:
         if (count == sizeof (struct message_wmevent) + MESSAGE_TEXTSIZE)
         {
@@ -268,7 +266,6 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
         return 0;
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        /* the data is in the page the request names */
         if (count == sizeof (struct message_writerequest))
         {
 

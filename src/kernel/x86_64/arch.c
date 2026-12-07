@@ -742,7 +742,6 @@ static void setupmem(void)
     unsigned long start = alignup(ARCH_FIXED);
     unsigned long end = aligndown(PAGE_VBASE);
 
-    /* mem: gets the ram between the fixed part and the user window, and between the chunk and the task windows, mapped where it is */
     memsrv_setup(start, end, unmap);
     addmemory(start, ARCH_USER_BASE);
     addmemory(alignup(ARCH_END), end);

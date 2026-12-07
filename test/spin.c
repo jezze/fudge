@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* keeps its core busy without a call into the kernel until it is killed */
 static void onmain(struct message *message)
 {
 

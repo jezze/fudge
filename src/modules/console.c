@@ -50,7 +50,6 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
 }
 
-/* input is a stream of bytes, so a long one goes in as many messages as it takes */
 void console_notifydata(struct console_interface *interface, void *buffer, unsigned int count)
 {
 

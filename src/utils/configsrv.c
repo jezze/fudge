@@ -59,7 +59,6 @@ static void removelink(unsigned int index)
 
 }
 
-/* the names of a link are its own config first, then the others it follows; this counts from one, zero is none */
 static unsigned int findname(char *names, struct mq_text key)
 {
 
@@ -84,7 +83,6 @@ static unsigned int findname(char *names, struct mq_text key)
 
 }
 
-/* its own config goes to a task as it is, another one inside an object under its name */
 static unsigned int sendpart(unsigned int target, unsigned int own, struct mq_text key, struct mq_text value)
 {
 
@@ -138,7 +136,6 @@ static void senddocument(struct mq_document *document, unsigned int source)
 
 }
 
-/* tasks linked without a name get every message as it is */
 static void sendothers(struct message *message)
 {
 
@@ -157,7 +154,6 @@ static void sendothers(struct message *message)
 
 }
 
-/* a document holds a config for each task linked by that name */
 static void onconfig(struct message *message)
 {
 
@@ -175,7 +171,6 @@ static void onconfig(struct message *message)
 
 }
 
-/* each name asked for that has a config gets it as an object under its name */
 static void sendconfig(unsigned int target, char *name, unsigned int namelength)
 {
 
@@ -218,7 +213,6 @@ static void serve(struct request *request)
 
     }
 
-    /* the configs came first, so this only says there are no more */
     channel_send(request->source, MESSAGE_TYPE_QUERYRESPONSE, 0, 0);
 
 }
@@ -245,7 +239,6 @@ static void onqueryrequest(struct message *message)
     request->names[message->length] = '\0';
     nrequests++;
 
-    /* files are waited for, and a request coming meanwhile is served after this one rather than on top of it */
     if (serving)
         return;
 

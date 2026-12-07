@@ -128,7 +128,6 @@ static void handleevent(struct input_event *event)
 
             unsigned int button = (event->code == BTN_LEFT) ? 1 : (event->code == BTN_RIGHT) ? 2 : 3;
 
-            /* a tap is position, button, sync: the button goes where the pointer is meant to be */
             report();
 
             if (event->value)

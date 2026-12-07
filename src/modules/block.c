@@ -11,7 +11,6 @@ static unsigned int elapsed(unsigned int now, unsigned int since)
 
     unsigned int value = now - since;
 
-    /* a transfer can end on another core than the one it started on */
     return (value < 0x80000000) ? value : 0;
 
 }
@@ -76,7 +75,6 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
 
             unsigned int status;
 
-            /* the driver fills the page the requester brought, which stays the requester's */
             session->type = BLOCK_TYPE_READ;
             session->source = source;
             session->buffer = (unsigned long)borrowed;

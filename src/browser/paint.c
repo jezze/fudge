@@ -138,7 +138,6 @@ static struct corners getcorners(struct css_style *style, struct layout_box *box
     int scale = 1000;
     unsigned int i;
 
-    /* a percentage is of the width across and of the height down, so half of each makes an ellipse */
     for (i = 0; i < CSS_CORNERS; i++)
     {
 
@@ -151,7 +150,6 @@ static struct corners getcorners(struct css_style *style, struct layout_box *box
 
     }
 
-    /* corners that would overlap along a side all shrink by the same factor */
     scale = fitscale(scale, box->w, corners.rx[CSS_TOPLEFT], corners.rx[CSS_TOPRIGHT]);
     scale = fitscale(scale, box->w, corners.rx[CSS_BOTTOMLEFT], corners.rx[CSS_BOTTOMRIGHT]);
     scale = fitscale(scale, box->h, corners.ry[CSS_TOPLEFT], corners.ry[CSS_BOTTOMLEFT]);
@@ -175,7 +173,6 @@ static struct corners growcorners(struct corners *corners, int amount)
     struct corners grown;
     unsigned int i;
 
-    /* a corner with no rounding stays sharp when the box it follows grows or shrinks */
     for (i = 0; i < CSS_CORNERS; i++)
     {
 
@@ -431,7 +428,6 @@ static void paintmitred(struct paint_canvas *canvas, struct layout_box *box, str
     unsigned int right = fade(style->bordercolor[CSS_RIGHT], style->opacity);
     int j;
 
-    /* corners are split along the line from the outer to the inner corner, which is what draws css triangles */
     for (j = 0; j < box->h; j++)
     {
 
@@ -499,7 +495,6 @@ static void paintshadow(struct paint_canvas *canvas, struct layout_box *box, str
     if (!(color >> 24) || right <= left || bottom <= top)
         return;
 
-    /* the blur is a ramp across twice its radius on each edge, and the box itself covers the inside */
     for (j = y0; j < y1; j++)
     {
 
@@ -545,7 +540,6 @@ static void paintinset(struct paint_canvas *canvas, struct layout_box *box, stru
     int holeright = max(min(right + style->insetx - style->insetspread, right), holeleft);
     int holebottom = max(min(bottom + style->insety - style->insetspread, bottom), holetop);
 
-    /* the shadow covers the padding box except where the box, moved by the offset and shrunk by the spread, still is */
     fill(canvas, left, top, right - left, holetop - top, color);
     fill(canvas, left, holebottom, right - left, bottom - holebottom, color);
     fill(canvas, left, holetop, holeleft - left, holebottom - holetop, color);
@@ -581,7 +575,6 @@ static void paintpicture(struct paint_canvas *canvas, struct layout_picture *pic
         int left = max(x0, box->x + insets.left);
         int right = min(x1, box->x + box->w - insets.right);
 
-        /* a rounded box cuts its picture to the same corners */
         for (i = left; i < right; i++)
         {
 
@@ -602,7 +595,6 @@ static void paintpicture(struct paint_canvas *canvas, struct layout_picture *pic
 static int paintlength(struct css_length *length, int base)
 {
 
-    /* a percentage is kept in thousandths */
     if (length->unit == CSS_UNIT_PERCENT)
         return (int)((long)base * length->value / 100000) + length->offset;
 
@@ -626,7 +618,6 @@ static void paintbackground(struct paint_canvas *canvas, struct layout *layout, 
     if (!picture->columns || !picture->width || !picture->height || width <= 0 || height <= 0)
         return;
 
-    /* the tile is the picture's own size, or what background-size makes of it, proportions kept where a side is auto */
     tile.w = picture->width;
     tile.h = picture->height;
 
@@ -667,7 +658,6 @@ static void paintbackground(struct paint_canvas *canvas, struct layout *layout, 
     if (tile.w <= 0 || tile.h <= 0)
         return;
 
-    /* a position puts the same point of the tile on that point of the box, so percentages are of the space left over */
     tile.x = left + paintlength(&style->bgposition[0], width - tile.w);
     tile.y = top + paintlength(&style->bgposition[1], height - tile.h);
 
@@ -743,7 +733,6 @@ static void paintbox(struct paint_canvas *canvas, struct layout *layout, unsigne
     if (!isrounded(&corners))
     {
 
-        /* a clipped background leaves the border, and with content-box the padding, uncovered */
         int cl = (style->backgroundclip == CSS_CLIP_BORDER) ? 0 : bl + ((style->backgroundclip == CSS_CLIP_CONTENT) ? padding(&style->padding[CSS_LEFT]) : 0);
         int cr = (style->backgroundclip == CSS_CLIP_BORDER) ? 0 : br + ((style->backgroundclip == CSS_CLIP_CONTENT) ? padding(&style->padding[CSS_RIGHT]) : 0);
         int ct = (style->backgroundclip == CSS_CLIP_BORDER) ? 0 : bt + ((style->backgroundclip == CSS_CLIP_CONTENT) ? padding(&style->padding[CSS_TOP]) : 0);
@@ -800,7 +789,6 @@ static void paintbox(struct paint_canvas *canvas, struct layout *layout, unsigne
         int innerheight = box->h - bt - bb;
         int innerwidth = box->w - bl - br;
 
-        /* an inner corner is its outer one less the border on each side, so unequal borders make it oval */
         inner.rx[CSS_TOPLEFT] = max(corners.rx[CSS_TOPLEFT] - bl, 0);
         inner.ry[CSS_TOPLEFT] = max(corners.ry[CSS_TOPLEFT] - bt, 0);
         inner.rx[CSS_TOPRIGHT] = max(corners.rx[CSS_TOPRIGHT] - br, 0);
@@ -848,7 +836,6 @@ static void paintfieldset(struct paint_canvas *canvas, struct layout *layout, un
     int offset = max(legend->y + legend->h / 2 - bt / 2 - box->y, 0);
     unsigned int color = fade(style->bordercolor[CSS_TOP], style->opacity);
 
-    /* the box starts at the middle of its legend and its top border leaves a gap where the legend is */
     buffer_copy(&plain, style, sizeof (struct css_style));
 
     plain.borderwidth[CSS_TOP] = 0;
@@ -868,7 +855,6 @@ static void paintfieldset(struct paint_canvas *canvas, struct layout *layout, un
 static void paintplaceholder(struct paint_canvas *canvas, struct layout_box *box)
 {
 
-    /* a spacer image sized to nothing shows nothing, even when it does not load */
     if (box->w <= 0 || box->h <= 0)
         return;
 
@@ -930,7 +916,6 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
     choice.face = fragment->face;
     choice.size = fragment->size;
 
-    /* glyphs advance in 1/64 pixels from the left of the piece, the same sums layout measured */
     while (i < fragment->length)
     {
 
@@ -1065,7 +1050,6 @@ static void paintfragment(struct paint_canvas *canvas, struct layout *layout, st
     if (style->hidden)
         return;
 
-    /* text clipped to a background is drawn in that background */
     while (clip && document->nodes[clip].type == HTML_NODE_ELEMENT && !layout->styles[clip].textclip && layout->styles[clip].display == CSS_DISPLAY_INLINE)
         clip = document->nodes[clip].parent;
 
@@ -1138,7 +1122,6 @@ static void setclip(struct paint_canvas *canvas, struct layout *layout, unsigned
 
         }
 
-        /* a positioned box is only clipped by the boxes that contain it */
         if (style->position == CSS_POSITION_FIXED)
             parent = 0;
 
@@ -1210,7 +1193,6 @@ static unsigned int canvasnode(struct layout *layout)
 
     struct html_document *document = layout->document;
 
-    /* the root takes its background from the body when it has none of its own */
     if (document->html && hasbackground(&layout->styles[document->html]))
         return document->html;
 
@@ -1330,7 +1312,6 @@ static unsigned int painttransformed(struct paint_canvas *canvas, struct layout 
     int x;
     int y;
 
-    /* the layer is drawn flat into a buffer of its box, then each pixel it covers on the page is looked up there */
     flat.width = min((int)canvas->width, box->x + box->w);
     flat.height = box->h;
     flat.top = box->y;
@@ -1339,7 +1320,6 @@ static unsigned int painttransformed(struct paint_canvas *canvas, struct layout 
     flat.scratch = 0;
     flat.scratchsize = 0;
 
-    /* the buffer is scratch space the caller gives, without it the layer is drawn as it is */
     if (!canvas->scratch || !determinant || box->x < 0 || box->w <= 0 || box->h <= 0 || (unsigned int)(flat.width * flat.height) > canvas->scratchsize)
         return 0;
 
@@ -1398,7 +1378,6 @@ void paint_document(struct paint_canvas *canvas, struct layout *layout)
     setclip(canvas, layout, 0);
     fill(canvas, 0, canvas->top, canvas->width, canvas->height, paint_getbackground(layout));
 
-    /* the canvas background covers at least the screen, also below a short page */
     if (node && layout->styles[node].gradient && layout->document->html)
     {
 
@@ -1417,7 +1396,6 @@ void paint_document(struct paint_canvas *canvas, struct layout *layout)
 
     }
 
-    /* each layer is drawn whole, boxes then inline backgrounds then text, so a box on top covers the text below it */
     for (i = 0; i < layout->layercount; i++)
     {
 

@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* one second of the mixer's own format, so the sound card must play every frame unchanged; test/run checks what it played */
 #define FRAMES                          48000
 #define STEPS                           30000
 #define FRAMESIZE                       4

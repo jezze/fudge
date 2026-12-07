@@ -16,7 +16,6 @@
 #define DEVICE_SIZE                     32
 #define ROW_COST                        7
 
-/* a value in the file, or the object its missing key goes into; field is the schema entry describing it */
 struct target
 {
 
@@ -1732,14 +1731,12 @@ static unsigned int senddocument(unsigned int target, unsigned int wrap)
     if (!wrap)
         return channel_send(target, MESSAGE_TYPE_CONFIG, file->count, file->data);
 
-    /* the config service passes it on to the tasks linked by this name */
     count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name, &namelength, file->data, &file->count);
 
     return count < MESSAGE_SIZE && channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
 
 }
 
-/* opened for one window, a config goes to its task only; otherwise the config service passes it to the tasks linked by its name */
 static void publish(unsigned int source)
 {
 
@@ -1806,7 +1803,6 @@ static unsigned int readpart(struct mq_text *text)
 
 }
 
-/* the target is named by the widget id written by writename, after a letter for the cycle or button around it */
 static struct target gettarget(struct line_value id)
 {
 

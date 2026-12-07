@@ -4,7 +4,6 @@
 #include "arch.h"
 #include "mmu.h"
 
-/* 4 KB granule, 39-bit addresses: entries hold the physical address in bits 12-47 and the flags below it; memory below ARCH_RAMBASE is mapped as device memory */
 struct mmu_table
 {
 

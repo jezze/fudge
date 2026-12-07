@@ -23,11 +23,9 @@ static void onmain(struct message *message)
         unsigned int count = (total - sent < PAGE_SIZE) ? total - sent : PAGE_SIZE;
         unsigned int i;
 
-        /* the owner learns once that the pool ran dry, before this task sleeps for the first time */
         if (!block)
         {
 
-            /* control, so it needs no page of the ones this task has run out of */
             if (!announced++)
                 channel_send(message->source, MESSAGE_TYPE_READY, 0, 0);
 
@@ -38,7 +36,6 @@ static void onmain(struct message *message)
         for (i = 0; i < count; i++)
             block->bytes[i] = sent + i;
 
-        /* so a test can see the page arrive at the end of a pipe without having been copied */
         if (!sent && config_getdecimal("report"))
         {
 

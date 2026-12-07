@@ -294,8 +294,6 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
 
             remote->info.tcp.state = TCP_STATE_TIMEWAIT;
 
-            /* Sleep some time */
-
             remote->info.tcp.state = TCP_STATE_CLOSED;
 
         }
@@ -311,8 +309,6 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
 
             remote->info.tcp.state = TCP_STATE_TIMEWAIT;
             remote->info.tcp.seq = net_load32(header->ack);
-
-            /* Sleep some time */
 
             remote->info.tcp.state = TCP_STATE_CLOSED;
 
@@ -363,7 +359,7 @@ unsigned int socket_handle_arp(unsigned int target, struct socket *local, struct
         struct arp_header *aheader = (struct arp_header *)(data + elen);
         unsigned short alen = arp_hlen(aheader);
         void *pdata = data + elen + alen;
-        unsigned int psize = 0; /* figure this out */
+        unsigned int psize = 0;
 
         handlearp(target, local, remote, aheader, pdata, psize);
 
@@ -707,11 +703,6 @@ unsigned int socket_receive(unsigned int target, struct socket *local, struct so
 
             if (payloadcount)
                 return payloadcount;
-
-/*
-            if (remote->info.tcp.state == TCP_STATE_CLOSED)
-                remote->info.tcp.state = local->info.tcp.state;
-*/
 
             if (remote->info.tcp.state == TCP_STATE_LASTACK || remote->info.tcp.state == TCP_STATE_CLOSED)
                 return 0;

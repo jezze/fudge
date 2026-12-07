@@ -8,7 +8,6 @@ struct block
 
 };
 
-/* in place, so the page goes on as it came */
 static void invert(unsigned int target, struct message *message)
 {
 
@@ -22,7 +21,6 @@ static void invert(unsigned int target, struct message *message)
 
 }
 
-/* a filled output page is given away before the next one is taken from the pool */
 static void expand(unsigned int target, struct message *message)
 {
 

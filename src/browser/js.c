@@ -405,7 +405,6 @@
 #define VIEW_ZERO                       3
 #define NATIVE_DATEPARSE                186
 #define NATIVE_DATEUTC                  187
-/* ordinary natives stay below 240, canvas methods begin at 320, where the ranges of date methods and math functions begin, location methods follow the canvas */
 #define NATIVE_NAVIGATE                 356
 #define NATIVE_RELOAD                   357
 #define NATIVE_FINALLY                  358
@@ -826,7 +825,6 @@ static unsigned int isspace(char c)
 static unsigned int isnamestart(char c)
 {
 
-    /* # starts private names, which are kept as ordinary ones */
     return cstring_isalpha(c) || c == '_' || c == '$' || c == '#' || (unsigned char)c >= 0x80;
 
 }
@@ -867,7 +865,6 @@ static unsigned int intern(struct js_engine *js, char *text, unsigned int length
 
     unsigned int slot = djb_hash(length, text) & (JS_INTERNS - 1);
 
-    /* slots hold offset + 1 so an empty one is zero, and are probed one after another */
     while (js->interns[slot])
     {
 
@@ -915,7 +912,6 @@ static struct js_value numbervalue(double real)
 
     struct js_value result;
 
-    /* number keeps the integer part for what counts in whole steps, clamped where it would not fit */
     result.type = JS_NUMBER;
     result.real = real;
     result.number = (number_isnan(real)) ? 0 : (real >= 2147483647.0) ? 2147483647 : (real <= -2147483648.0) ? (-2147483647 - 1) : (int)real;
@@ -1138,7 +1134,6 @@ static double stringreal(char *text)
     unsigned int start = 0;
     struct number_parsed result;
 
-    /* Number() ignores space around the number, reads an empty string as 0 and anything else as NaN */
     while (start < length && isspace(text[start]))
         start++;
 
@@ -1206,7 +1201,6 @@ static double toreal(struct js_engine *js, struct js_value *value)
         return stringreal(getstring(js, value->number));
 
     case JS_OBJECT:
-        /* a date counts as its time */
         if (findproperty(js, value->number, internstring(js, "@@time")))
             return timeof(js, value);
 
@@ -1249,7 +1243,6 @@ static unsigned int joinarray(struct js_engine *js, unsigned int array, char *se
     unsigned int plain = 1;
     unsigned int i;
 
-    /* without objects every piece is a string already kept, so the result is measured and then written once */
     for (i = 0; i < length && plain; i++)
     {
 
@@ -1265,7 +1258,6 @@ static unsigned int joinarray(struct js_engine *js, unsigned int array, char *se
 
     }
 
-    /* the second pass must not add strings, which only a full intern table would make it do */
     if (plain && js->interncount < JS_INTERNS / 4 * 3 && js->stringcount + total + 1 <= JS_STRINGSIZE)
     {
 
@@ -1357,7 +1349,6 @@ static unsigned int tostring(struct js_engine *js, struct js_value *value)
         if (js->objects[value->number].kind == KIND_ARRAY)
             return joinarray(js, value->number, ",");
 
-        /* an object that has a toString of its own, or from its class, says what it is */
         if (js->objects[value->number].kind == KIND_PLAIN)
         {
 
@@ -1440,7 +1431,6 @@ static unsigned int looseequal(struct js_engine *js, struct js_value *a, struct 
     if (a->type != b->type && a->type != JS_OBJECT && b->type != JS_OBJECT)
         return toreal(js, a) == toreal(js, b);
 
-    /* an object against a number or string is compared by what it turns into */
     if (a->type != b->type)
     {
 
@@ -1515,7 +1505,6 @@ static unsigned int readunicode(struct parser *parser)
     if (codepoint < 0xD800 || codepoint >= 0xDC00 || parser->offset + 6 > parser->count || parser->source[parser->offset] != '\\' || parser->source[parser->offset + 1] != 'u')
         return codepoint;
 
-    /* a surrogate pair written as two escapes is one code point */
     offset = parser->offset;
     parser->offset += 2;
     low = readhex(parser, 4);
@@ -1714,7 +1703,6 @@ static void scanregex(struct parser *parser)
     parser->offset++;
     js->strings[js->stringcount++] = '\0';
 
-    /* the flags follow the pattern as a second string */
     while (parser->offset < parser->count && cstring_isalpha(source[parser->offset]) && js->stringcount + 2 < JS_STRINGSIZE)
         js->strings[js->stringcount++] = source[parser->offset++];
 
@@ -1732,7 +1720,6 @@ static double literalreal(char *text, unsigned int length)
     unsigned int count = 0;
     unsigned int i;
 
-    /* separators and a bigint's n are left out of what is read */
     for (i = 0; i < length && count < NUMBER_TEXTSIZE * 2; i++)
     {
 
@@ -1834,7 +1821,6 @@ static void nexttoken(struct parser *parser)
             char c = source[parser->offset];
             int digit = (c >= '0' && c <= '9') ? c - '0' : (base == 16 && c >= 'a' && c <= 'f') ? c - 'a' + 10 : (base == 16 && c >= 'A' && c <= 'F') ? c - 'A' + 10 : -1;
 
-            /* underscores only separate digits */
             if (c == '_')
             {
 
@@ -1853,7 +1839,6 @@ static void nexttoken(struct parser *parser)
 
         }
 
-        /* one fraction and one exponent with its sign, so 1..x and 1.5.x are members and 1e-5 is one number */
         if (base == 10 && parser->offset < parser->count && source[parser->offset] == '.')
         {
 
@@ -1884,7 +1869,6 @@ static void nexttoken(struct parser *parser)
 
         }
 
-        /* a bigint is kept as a number */
         if (parser->offset < parser->count && source[parser->offset] == 'n')
             parser->offset++;
 
@@ -1955,7 +1939,6 @@ static void nexttoken(struct parser *parser)
         unsigned int length = 0;
         unsigned int escaped = 0;
 
-        /* a name can spell a letter as \u, and is then known by the letter */
         while (parser->offset < parser->count && (isnamechar(source[parser->offset]) || isnameescape(parser)))
         {
 
@@ -2143,7 +2126,6 @@ static void skipasync(struct parser *parser)
 
     next = peektoken(parser);
 
-    /* the function that follows is marked async when its body is parsed */
     if (next.type == TOKEN_NAME || (next.type == TOKEN_PUNCTUATOR && parser->source[next.start] == '('))
     {
 
@@ -2399,7 +2381,6 @@ static unsigned int numberkey(struct parser *parser)
 
     struct js_value number = numbervalue(parser->token.real);
 
-    /* a number as a key is the name the number prints as, like 376000 for 376e3 */
     return internstring(parser->js, getstring(parser->js, tostring(parser->js, &number)));
 
 }
@@ -2417,7 +2398,6 @@ static unsigned int parseaccessor(struct parser *parser)
     buffer_copy(&token, &parser->token, sizeof (struct token));
     nexttoken(parser);
 
-    /* get and set are only accessors when a name follows; otherwise they are names themselves */
     if (parser->token.type == TOKEN_NAME || parser->token.type == TOKEN_STRING || parser->token.type == TOKEN_NUMBER || ispunctuator(parser, "["))
         return accessor;
 
@@ -2477,7 +2457,6 @@ static unsigned int parseclass(struct parser *parser)
 
         }
 
-        /* a static block runs once with the class as this, like a static field that keeps nothing */
         if (isstatic && ispunctuator(parser, "{"))
         {
 
@@ -2511,7 +2490,6 @@ static unsigned int parseclass(struct parser *parser)
         js->nodes[member].c = (isstatic) ? MEMBER_STATIC : 0;
         js->nodes[member].op = accessor;
 
-        /* a computed name keeps its expression in value until the class is made */
         if (accept(parser, "["))
         {
 
@@ -2543,7 +2521,6 @@ static unsigned int parseclass(struct parser *parser)
         if (!ispunctuator(parser, "("))
         {
 
-            /* a field keeps its initializer as the body of a function called with the new object as this */
             unsigned int initializer = newnode(parser, NODE_FUNCTION);
 
             if (!initializer)
@@ -2613,7 +2590,6 @@ static unsigned int parseprimary(struct parser *parser)
     struct js_engine *js = parser->js;
     unsigned int node;
 
-    /* import( calls the import function of the script, import.meta is the module's own object */
     if (isword(parser, "import"))
     {
 
@@ -2652,7 +2628,6 @@ static unsigned int parseprimary(struct parser *parser)
 
             js->nodes[node].value = parser->token.value;
 
-            /* a number that is not a whole int keeps its double in a table, the node holding its place */
             if (parser->token.type == TOKEN_NUMBER && parser->token.real != (double)parser->token.value)
             {
 
@@ -2781,7 +2756,6 @@ static unsigned int parseprimary(struct parser *parser)
 
             unsigned int item;
 
-            /* a hole between commas holds undefined */
             if (ispunctuator(parser, ","))
             {
 
@@ -2856,7 +2830,6 @@ static unsigned int parseprimary(struct parser *parser)
                 buffer_copy(&token, &parser->token, sizeof (struct token));
                 nexttoken(parser);
 
-                /* async before a method name marks the method, otherwise async is the name */
                 if (parser->token.type == TOKEN_NAME || parser->token.type == TOKEN_STRING || parser->token.type == TOKEN_NUMBER || ispunctuator(parser, "[") || ispunctuator(parser, "*"))
                     parser->async = 1;
                 else
@@ -2970,7 +2943,6 @@ static unsigned int parsetagged(struct parser *parser)
     unsigned int lastvalue = 0;
     unsigned int part = newnode(parser, NODE_STRING);
 
-    /* a tag gets the array of the template's strings first and the values between them after it */
     if (!strings || !part)
         return 0;
 
@@ -3056,7 +3028,6 @@ static unsigned int parsepostfix(struct parser *parser)
 
         nexttoken(parser);
 
-        /* new.target is looked up like a name, each function call declares it */
         if (accept(parser, "."))
         {
 
@@ -3129,7 +3100,6 @@ static unsigned int parsepostfix(struct parser *parser)
 
     }
 
-    /* once a link is optional the rest of the chain is skipped with it, so every later link carries the flag */
     while (!parser->failed)
     {
 
@@ -3247,7 +3217,6 @@ static unsigned int parseunary(struct parser *parser)
         struct token next = peektoken(parser);
         unsigned int yield;
 
-        /* a plain yield is a name outside a generator, as it is in old scripts */
         if (beginsoperand(parser, &next) || (next.type == TOKEN_PUNCTUATOR && next.length == 1 && parser->source[next.start] == '*') || (next.type == TOKEN_PUNCTUATOR && (parser->source[next.start] == ')' || parser->source[next.start] == ';' || parser->source[next.start] == '}' || parser->source[next.start] == ',')))
         {
 
@@ -3536,7 +3505,6 @@ static void parsepattern(struct parser *parser, unsigned int declarator)
         unsigned int computed = 0;
         unsigned int name;
 
-        /* in an object pattern the key comes first and may be followed by : and a target */
         if (pattern == PATTERN_OBJECT && !rest)
         {
 
@@ -3549,7 +3517,6 @@ static void parsepattern(struct parser *parser, unsigned int declarator)
             else if (!ispunctuator(parser, "["))
                 parser->failed = 1;
 
-            /* a key in brackets is worked out when the pattern takes its values */
             if (ispunctuator(parser, "["))
             {
 
@@ -3604,13 +3571,11 @@ static void parsepattern(struct parser *parser, unsigned int declarator)
         else if (!parser->js->nodes[name].value && !(pattern == PATTERN_ARRAY && ispunctuator(parser, ",")))
             parser->js->nodes[name].value = parsename(parser);
 
-        /* a nested pattern has no room for a key in brackets */
         if (computed && parser->js->nodes[name].type == NODE_DECLARATOR)
             parser->failed = 1;
         else if (computed)
             parser->js->nodes[name].c = computed;
 
-        /* a renamed name keeps its key in b; a nested pattern keeps it in value, as b holds its names */
         if (parser->js->nodes[name].type == NODE_DECLARATOR)
             parser->js->nodes[name].value = key;
         else
@@ -3729,7 +3694,6 @@ static unsigned int parseblock(struct parser *parser)
 
         parser->js->nodes[node].a = parselist(parser, "}");
 
-        /* a block that declares with let, const or class gets its own scope when it runs */
         for (statement = parser->js->nodes[node].a; statement; statement = parser->js->nodes[statement].next)
         {
 
@@ -3793,7 +3757,6 @@ static unsigned int parsespecifiers(struct parser *parser, unsigned int first)
     while (last && parser->js->nodes[last].next)
         last = parser->js->nodes[last].next;
 
-    /* a { a, b as c } list, where the name before as is the one the other module knows */
     while (!parser->failed && !ispunctuator(parser, "}"))
     {
 
@@ -3862,7 +3825,6 @@ static unsigned int parsefrom(struct parser *parser)
 
     nexttoken(parser);
 
-    /* import attributes, like with { type: "json" }, are read and left out */
     if (isword(parser, "with") || isword(parser, "assert"))
     {
 
@@ -3979,7 +3941,6 @@ static struct chain exportpattern(struct parser *parser, unsigned int declarator
     if (!js->nodes[declarator].c)
         return addexported(parser, chain, js->nodes[declarator].value);
 
-    /* a hole in an array pattern has no name */
     for (element = js->nodes[declarator].b; element; element = js->nodes[element].next)
     {
 
@@ -4081,7 +4042,6 @@ static unsigned int parseexport(struct parser *parser)
             unsigned int statement = parsestatement(parser);
             unsigned int named = (statement) ? js->nodes[statement].a : 0;
 
-            /* a function or class without a name is still a declaration, kept under a name nobody can write */
             if (named && !js->nodes[named].value)
                 js->nodes[named].value = fallback;
 
@@ -4123,7 +4083,6 @@ static unsigned int parsestatement(struct parser *parser)
     if (ispunctuator(parser, "{"))
         return parseblock(parser);
 
-    /* import( and import.meta are expressions, any other import or export is only read in a module */
     if (parser->module && isword(parser, "import"))
     {
 
@@ -4175,7 +4134,6 @@ static unsigned int parsestatement(struct parser *parser)
 
         struct token next = peektoken(parser);
 
-        /* a name and a colon label the statement after them */
         if (next.type == TOKEN_PUNCTUATOR && next.length == 1 && parser->source[next.start] == ':')
         {
 
@@ -4338,7 +4296,6 @@ static unsigned int parsestatement(struct parser *parser)
 
             nexttoken(parser);
 
-            /* for-in takes a whole expression, commas and all, for-of only one */
             js->nodes[node].b = (js->nodes[node].c == LOOP_OF) ? parseassignment(parser) : parseexpression(parser);
 
             expect(parser, ")");
@@ -4363,7 +4320,6 @@ static unsigned int parsestatement(struct parser *parser)
 
         js->nodes[node].value = parsestatement(parser);
 
-        /* closures made in the loop see each turn's own copy of its let variables */
         js->nodes[node].op = parser->functions != functions;
 
         return node;
@@ -4522,7 +4478,6 @@ static unsigned int parsestatement(struct parser *parser)
 
         nexttoken(parser);
 
-        /* a label on the same line names the statement it is for, kept as its name plus one */
         if (parser->token.type == TOKEN_NAME && buffer_findbyte(parser->source + end, parser->token.start - end, '\n') == parser->token.start - end)
         {
 
@@ -4770,7 +4725,6 @@ static struct js_value innerhtml(struct js_engine *js, unsigned int node, unsign
     struct output output;
     unsigned int start = js->stringcount;
 
-    /* nothing else adds strings while the markup is written, so it goes straight after the last one */
     output.js = js;
     output.data = js->strings + start;
     output.count = 0;
@@ -4890,7 +4844,6 @@ static unsigned int matchattribute(struct js_engine *js, unsigned int node, char
     char *attribute;
     unsigned int size;
 
-    /* ~= is a word in the list, |= the value or its prefix with a dash, ^= $= and *= start, end and contain */
     if (equal && equal < length && buffer_findbyte("~|^$*", 5, text[equal - 1]) < 5)
     {
 
@@ -4927,7 +4880,6 @@ static unsigned int matchattribute(struct js_engine *js, unsigned int node, char
     while (length && isspace(text[length - 1]))
         length--;
 
-    /* a case flag after the value is let go, matching stays exact */
     if (length > 2 && (text[length - 1] == 'i' || text[length - 1] == 's') && isspace(text[length - 2]))
     {
 
@@ -4994,7 +4946,6 @@ static unsigned int skipnested(char *text, unsigned int i, unsigned int length)
     unsigned int depth = 0;
     char quote = 0;
 
-    /* from an opening bracket or parenthesis to just after the one closing it, quotes inside are skipped whole */
     for (; i < length; i++)
     {
 
@@ -5073,7 +5024,6 @@ static unsigned int matchnth(char *text, unsigned int length, unsigned int index
 
     span[length] = '\0';
 
-    /* an+b, with odd and even as 2n+1 and 2n, and a lone n or -n as a of one */
     if (cstring_match(span, "odd") || cstring_match(span, "even"))
     {
 
@@ -5192,7 +5142,6 @@ static unsigned int matchpseudo(struct js_engine *js, unsigned int scope, unsign
     if (equalspan("link", name, length) || equalspan("any-link", name, length))
         return (tag == HTML_TAG_A || cstring_match(tagname, "area")) && html_getattribute(document, node, "href");
 
-    /* custom elements count as defined, nothing is hovered, focused, open as a popover or targeted */
     if (equalspan("defined", name, length))
         return 1;
 
@@ -5238,7 +5187,6 @@ static unsigned int matchcompound(struct js_engine *js, unsigned int scope, unsi
 
             unsigned int end;
 
-            /* pseudo-elements are never elements of the document */
             if (i < length && text[i] == ':')
                 return 0;
 
@@ -5283,7 +5231,6 @@ static unsigned int matchselector(struct js_engine *js, unsigned int scope, unsi
     char combinator = ' ';
     char seen = 0;
 
-    /* the last compound is matched first, then what is before it through its combinator */
     while (i < length)
     {
 
@@ -5406,7 +5353,6 @@ static struct js_value newarray(struct js_engine *js)
 static void pusharray(struct js_engine *js, struct js_value *array, struct js_value *item)
 {
 
-    /* a full pool would drop the item, after searching the whole array for it */
     if (js->propertycount >= JS_PROPERTIES)
         throwerror(js, NATIVE_TYPEERROR, "Out of properties");
     else if (array->type == JS_OBJECT)
@@ -5449,7 +5395,6 @@ static struct js_value textvalue(struct js_engine *js, unsigned int root)
     unsigned int count = 0;
     unsigned int node;
 
-    /* nothing adds strings while the text is gathered, so it is written straight after the last one, with no size limit */
     for (node = html_next(document, root, root); node; node = html_next(document, node, root))
     {
 
@@ -5778,7 +5723,6 @@ static struct js_value namedcollection(struct js_engine *js, unsigned int root, 
     struct js_value list = newarray(js);
     unsigned int node;
 
-    /* like an html collection, members are also reachable by id or name */
     for (node = html_next(js->document, root, root); node; node = html_next(js->document, node, root))
     {
 
@@ -5816,7 +5760,6 @@ static struct js_value selectvalue(struct js_engine *js, unsigned int node)
     unsigned int option = 0;
     unsigned int current;
 
-    /* a select gives the value of its selected option, or of the first one; an option without a value gives its text */
     for (current = (document->nodes[node].tag == HTML_TAG_OPTION) ? node : html_next(document, node, node); current; current = html_next(document, current, node))
     {
 
@@ -5893,7 +5836,6 @@ static void dropcanvas(struct js_engine *js, unsigned int node)
     unsigned int kept = 0;
     unsigned int i;
 
-    /* a cleared canvas forgets what was drawn on it, which keeps an animation from filling the list */
     for (i = 0; i < js->canvasopcount; i++)
     {
 
@@ -5938,7 +5880,6 @@ static unsigned int iswriter(struct js_engine *js, unsigned int script)
 
     unsigned int i;
 
-    /* the parser ran the scripts that were in the page and those document.write put there */
     if (script < js->parsed)
         return 1;
 
@@ -5959,7 +5900,6 @@ static void runinserted(struct js_engine *js)
 
     unsigned int i;
 
-    /* an inline script made by a script runs as soon as it is in the document, one with src is loaded by the browser later */
     for (i = 0; i < js->scriptcount; i++)
     {
 
@@ -5985,7 +5925,6 @@ static void runinserted(struct js_engine *js)
 static void insertnode(struct js_engine *js, unsigned int parent, unsigned int child, unsigned int before)
 {
 
-    /* a fragment goes in as its children and is left empty */
     if (child && isfragment(js, child))
     {
 
@@ -6013,7 +5952,6 @@ static struct js_value templatecontent(struct js_engine *js, struct js_value *te
     unsigned int child;
     struct js_value content;
 
-    /* the content is a fragment holding copies of the template's children, made once and kept */
     if (cached)
         return cached->value;
 
@@ -6035,7 +5973,6 @@ static struct js_rect measure(struct js_engine *js, unsigned int node)
 
     struct js_rect empty;
 
-    /* before the page is laid out, or for a node that was not, everything is at zero */
     if (js->measure && node)
         return js->measure(node);
 
@@ -6121,7 +6058,6 @@ static struct js_value createdelement(struct js_engine *js, char *name)
 
     unsigned int node = html_createelement(js->document, name);
 
-    /* a script made here runs once it is in the document, unlike one written with innerHTML */
     if (node && js->document->nodes[node].tag == HTML_TAG_SCRIPT)
     {
 
@@ -6141,7 +6077,6 @@ static struct js_value prototypeproperty(struct js_engine *js, unsigned int nati
 
     struct js_property *prototype = findproperty(js, js->natives[native], internstring(js, "prototype"));
 
-    /* what scripts add to String.prototype and the like is found from the plain values too */
     return (prototype && prototype->value.type == JS_OBJECT) ? getproperty(js, &prototype->value, name) : undefined();
 
 }
@@ -6189,7 +6124,6 @@ static struct js_property *findchained(struct js_engine *js, unsigned int start,
 
     struct js_object *object;
 
-    /* an array, map or set made by a class extending Array, Map or Set has the class's prototype as parent */
     for (object = &js->objects[start]; object; object = ((object->kind == KIND_PLAIN || object->kind == KIND_PROMISE || object->kind == KIND_ARRAY || object->kind == KIND_MAP || object->kind == KIND_SET) && object->parent) ? &js->objects[object->parent] : 0)
     {
 
@@ -6376,14 +6310,12 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "getClientRects"))
             return value(JS_OBJECT, nativefor(js, NATIVE_CLIENTRECTS));
 
-        /* the root's client size is the view, which needs no layout */
         if (object->data == js->document->html && cstring_match(text, "clientWidth"))
             return value(JS_NUMBER, js->viewwidth);
 
         if (object->data == js->document->html && cstring_match(text, "clientHeight"))
             return value(JS_NUMBER, js->viewheight);
 
-        /* sizes come from the last layout, where scrolling is not counted */
         if (cstring_match(text, "offsetWidth") || cstring_match(text, "clientWidth") || cstring_match(text, "scrollWidth"))
             return value(JS_NUMBER, measure(js, object->data).w);
 
@@ -6408,15 +6340,12 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (js->document->nodes[object->data].tag == HTML_TAG_CANVAS && (cstring_match(text, "width") || cstring_match(text, "height")))
             return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? 300 : 150));
 
-        /* a picture is as large as its attribute says, or as it was laid out */
         if (js->document->nodes[object->data].tag == HTML_TAG_IMG && (cstring_match(text, "width") || cstring_match(text, "height")))
             return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? measure(js, object->data).w : measure(js, object->data).h));
 
-        /* a link tells the parts of its address, resolved against the page's */
         if (js->document->nodes[object->data].tag == HTML_TAG_A && !findproperty(js, target->number, name) && html_getattribute(js->document, object->data, "href") && islocationfield(text))
             return linkpart(js, object->data, name);
 
-        /* a shadow root is the element itself, so what goes in it is shown in its place */
         if (cstring_match(text, "attachShadow"))
             return value(JS_OBJECT, nativefor(js, NATIVE_SELF));
 
@@ -6429,7 +6358,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "replaceChildren"))
             return value(JS_OBJECT, nativefor(js, NATIVE_REPLACECHILDREN));
 
-        /* a style element is its own sheet, a rule put in it is more text read when the style is parsed */
         if (cstring_match(text, "sheet") && js->document->nodes[object->data].tag == HTML_TAG_STYLE)
             return value(JS_OBJECT, target->number);
 
@@ -6442,7 +6370,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "dispatchEvent"))
             return value(JS_OBJECT, nativefor(js, NATIVE_DISPATCHEVENT));
 
-        /* nothing scrolls and there is no focus to move */
         if (cstring_match(text, "focus") || cstring_match(text, "blur") || cstring_match(text, "scrollIntoView"))
             return value(JS_OBJECT, nativefor(js, NATIVE_NOOP));
 
@@ -6594,7 +6521,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "body"))
             return elementvalue(js, js->document->body);
 
-        /* nothing takes focus, so it stays on the body */
         if (cstring_match(text, "activeElement"))
             return elementvalue(js, js->document->body);
 
@@ -6634,7 +6560,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "importNode"))
             return value(JS_OBJECT, nativefor(js, NATIVE_IMPORTNODE));
 
-        /* scripts run once the page is parsed, so it is never still loading */
         if (cstring_match(text, "readyState"))
             return value(JS_STRING, internstring(js, "complete"));
 
@@ -6661,7 +6586,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
             unsigned int node;
 
-            /* forms and images are reachable by name, as in document.myform */
             for (node = 1; node < js->document->nodecount; node++)
             {
 
@@ -6716,7 +6640,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "scrollTo") || cstring_match(text, "scroll"))
             return value(JS_OBJECT, nativefor(js, NATIVE_NOOP));
 
-        /* the page is laid out as one picture that is never scrolled */
         if (cstring_match(text, "scrollY") || cstring_match(text, "scrollX") || cstring_match(text, "pageYOffset") || cstring_match(text, "pageXOffset"))
             return value(JS_NUMBER, 0);
 
@@ -6870,7 +6793,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         }
 
-        /* a function's name and how many parameters come before the first default or rest */
         if ((cstring_match(text, "name") || cstring_match(text, "length")) && !findproperty(js, target->number, name))
         {
 
@@ -6888,7 +6810,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         }
 
-    /* fall through */
     case KIND_NATIVE:
     case KIND_BOUND:
         if (cstring_match(text, "call"))
@@ -6906,7 +6827,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
     property = findchained(js, target->number, name);
 
-    /* an object made from an array, as by Object.create([]), has its length and methods */
     if (!property && js->objects[target->number].kind == KIND_PLAIN)
     {
 
@@ -6928,7 +6848,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
     }
 
-    /* what scripts add to Element.prototype, Document.prototype, Set.prototype and the like is found from what they make, with it as this */
     if (!property)
     {
 
@@ -6949,7 +6868,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
             struct js_value getter = value(JS_OBJECT, js->objects[found->number].data);
 
-            /* an accessor with only a setter reads as undefined */
             if (!js->objects[found->number].data)
                 return undefined();
 
@@ -6970,7 +6888,6 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
     if (cstring_match(text, "isPrototypeOf"))
         return value(JS_OBJECT, nativefor(js, NATIVE_ISPROTOTYPEOF));
 
-    /* what every object takes from Object.prototype, and functions from Function */
     if (cstring_match(text, "toString"))
         return value(JS_OBJECT, nativefor(js, NATIVE_OBJECTTOSTRING));
 
@@ -6993,7 +6910,6 @@ static void putaccessor(struct js_engine *js, unsigned int object, unsigned int 
     if (function->type != JS_OBJECT)
         return;
 
-    /* an accessor keeps its getter as data and its setter as parent, a get and a set of one name share it */
     if (property && property->value.type == JS_OBJECT && js->objects[property->value.number].kind == KIND_GETTER)
     {
 
@@ -7022,7 +6938,6 @@ static void copyproperties(struct js_engine *js, struct js_value *to, struct js_
     for (property = js->objects[from->number].property; property; property = js->properties[property].next)
         count++;
 
-    /* properties are kept newest first, so they are copied from the end to keep their order, and later ones win */
     while (count--)
     {
 
@@ -7034,7 +6949,6 @@ static void copyproperties(struct js_engine *js, struct js_value *to, struct js_
         for (i = 0; i < count; i++)
             property = js->properties[property].next;
 
-        /* the engine's own @@ names, like a generator's position, stay behind */
         if (getstring(js, js->properties[property].name)[0] == '@' && getstring(js, js->properties[property].name)[1] == '@')
             continue;
 
@@ -7054,7 +6968,6 @@ static unsigned int callsetter(struct js_engine *js, struct js_value *target, un
 
     unsigned int current;
 
-    /* an accessor on the object or its prototypes takes the assignment, one without a setter ignores it */
     for (current = target->number; current; current = (js->objects[current].kind == KIND_PLAIN) ? js->objects[current].parent : 0)
     {
 
@@ -7092,7 +7005,6 @@ static void selectoption(struct js_engine *js, unsigned int select, char *wanted
 
     unsigned int node;
 
-    /* the option with that value, or that text when it has none, becomes the selected one */
     for (node = html_next(js->document, select, select); node; node = html_next(js->document, node, select))
     {
 
@@ -7147,7 +7059,6 @@ static void writecookie(struct js_engine *js, char *line)
     if (!equals || equals >= end)
         return;
 
-    /* the pairs already there stay, except the one with this name, and the new one goes last */
     while (old[start])
     {
 
@@ -7191,7 +7102,6 @@ static void writecookie(struct js_engine *js, char *line)
 
     putproperty(js, js->documentobject, internstring(js, "cookie"), &text);
 
-    /* each write is kept whole, attributes too, for the browser to put in its jar */
     js->cookielines = (js->cookielines) ? concat(js, concat(js, js->cookielines, internstring(js, "\n")), addstring(js, line, length)) : addstring(js, line, length);
 
 }
@@ -7225,7 +7135,6 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
     }
 
-    /* a frozen object keeps what it had */
     if (object->kind == KIND_PLAIN && findproperty(js, target->number, internstring(js, "@@frozen")))
         return;
 
@@ -7306,7 +7215,6 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
     if (object->kind == KIND_ELEMENT && js->document->nodes[object->data].tag == HTML_TAG_CANVAS && (cstring_match(getstring(js, name), "width") || cstring_match(getstring(js, name), "height")))
     {
 
-        /* giving a canvas a size clears it */
         html_setattribute(js->document, object->data, getstring(js, name), getstring(js, tostring(js, newvalue)));
         dropcanvas(js, object->data);
 
@@ -7380,7 +7288,6 @@ static struct js_value readbinding(struct js_engine *js, struct js_value result)
 
     unsigned int depth;
 
-    /* an imported name reads the variable of the module it came from, through any modules passing it on */
     for (depth = 0; depth < BINDINGDEPTH && result.type == JS_OBJECT && js->objects[result.number].kind == KIND_BINDING; depth++)
     {
 
@@ -7433,7 +7340,6 @@ static struct js_value lookup(struct js_engine *js, unsigned int scope, unsigned
     if (cstring_match(text, "this"))
         return value(JS_OBJECT, js->global);
 
-    /* the global scope is the window, so its own properties, like dispatchEvent or innerWidth, are names too */
     {
 
         struct js_value global = value(JS_OBJECT, js->global);
@@ -7512,7 +7418,6 @@ static void hoistname(struct js_engine *js, unsigned int scope, unsigned int nam
     struct js_value global = value(JS_OBJECT, js->global);
     struct js_value none = undefined();
 
-    /* a name that is already there, like a parameter or a global from an earlier script, keeps its value */
     if (!name || findproperty(js, scope, name))
         return;
 
@@ -7561,7 +7466,6 @@ static void hoistvars(struct js_engine *js, unsigned int scope, unsigned int sta
 
     node = &js->nodes[statement];
 
-    /* var belongs to the whole function, wherever it is written, but not to the functions inside it */
     switch (node->type)
     {
 
@@ -7721,7 +7625,6 @@ static void putentry(struct js_engine *js, struct js_value *entries, struct js_v
 
 }
 
-/* a map or set keeps its entries as key, value pairs in one array; a set stores each value twice */
 static struct js_value drain(struct js_engine *js, struct js_value *source)
 {
 
@@ -7731,7 +7634,6 @@ static struct js_value drain(struct js_engine *js, struct js_value *source)
     struct js_value result;
     unsigned int count;
 
-    /* an iterable makes an iterator, and an iterator is stepped until it is done */
     if (isfunction(js, &maker))
     {
 
@@ -7792,7 +7694,6 @@ static struct js_value listof(struct js_engine *js, struct js_value *source)
 
         result = newarray(js);
 
-        /* a string spreads into characters, keeping the bytes of one utf-8 character together */
         for (i = 1; start < cstring_length(getstring(js, text)); i++)
         {
 
@@ -7874,7 +7775,6 @@ static int indexof(char *name)
 
     int index = 0;
 
-    /* a key that is a whole number written plainly counts as an index */
     if (!name[0] || (name[0] == '0' && name[1]) || cstring_length(name) > 9)
         return -1;
 
@@ -7918,7 +7818,6 @@ static struct js_value keysof(struct js_engine *js, unsigned int object, unsigne
     for (property = js->objects[object].property; property; property = js->properties[property].next)
         count++;
 
-    /* index keys come first and in order, smallest first */
     while (1)
     {
 
@@ -7949,7 +7848,6 @@ static struct js_value keysof(struct js_engine *js, unsigned int object, unsigne
 
     }
 
-    /* the other keys as they were made, which is the reverse of the newest first list, leaving the engine's own @@ names out */
     for (i = count; i > 0; i--)
     {
 
@@ -7992,7 +7890,6 @@ static int compare(struct js_engine *js, struct js_value *function, struct js_va
         result = callfunction(js, &order);
         difference = toreal(js, &result);
 
-        /* only the sign counts, so a fraction still orders */
         return (difference > 0) ? 1 : (difference < 0) ? -1 : 0;
 
     }
@@ -8038,7 +7935,6 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
     struct js_value json;
     unsigned int i;
 
-    /* a full output or a cycle ends the whole walk, so shared objects can not multiply the work */
     if (output->full || output->cyclic)
         return;
 
@@ -8047,7 +7943,6 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
         struct js_value method = getproperty(js, item, internstring(js, "toJSON"));
 
-        /* an object with toJSON, like a date, is written as what that gives */
         if (isfunction(js, &method))
         {
 
@@ -8130,7 +8025,6 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
     }
 
-    /* an object that holds itself somewhere below can not be written */
     for (i = 0; i < depth; i++)
     {
 
@@ -8226,7 +8120,6 @@ static struct js_value jsonstringify(struct js_engine *js, struct js_value *item
     if (item->type == JS_UNDEFINED)
         return undefined();
 
-    /* the third argument indents, by that many spaces or by that string, ten at most */
     if (gap->type == JS_NUMBER)
         output.gaplength = (gap->number < 0) ? 0 : (gap->number > 10) ? 10 : gap->number;
 
@@ -8471,7 +8364,6 @@ static struct js_value matchresult(struct js_engine *js, struct regexp *re)
     if (result.type == JS_OBJECT)
         putproperty(js, result.number, internstring(js, "index"), &index);
 
-    /* named groups are also found by name in groups */
     if (result.type == JS_OBJECT && re->namecount)
     {
 
@@ -8509,7 +8401,6 @@ static unsigned int expandreplacement(struct js_engine *js, struct regexp *re, s
 
         initcall(&call, replacement, 0);
 
-        /* a function gets the match, each group, where it was found and the whole text */
         for (i = 0; i < re->groups && call.count < ARGUMENTS - 2; i++)
             call.arguments[call.count++] = (re->captures[i].start >= 0) ? value(JS_STRING, addstring(js, re->text + re->captures[i].start, re->captures[i].end - re->captures[i].start)) : undefined();
 
@@ -8523,7 +8414,6 @@ static unsigned int expandreplacement(struct js_engine *js, struct regexp *re, s
 
     text = getstring(js, tostring(js, replacement));
 
-    /* $1 to $9 and $& put in what matched, $<name> a named group, and $$ is a dollar sign */
     for (i = 0; text[i]; i++)
     {
 
@@ -8626,7 +8516,6 @@ static struct js_value regexreplace(struct js_engine *js, struct js_value *subje
 
     struct js_value result;
 
-    /* a replacement callback can run another expression, each running one keeps its compiled form here */
     if (js->regexcount >= JS_REGEXNEST)
     {
 
@@ -8722,7 +8611,6 @@ static struct js_value regexmatch(struct js_engine *js, struct js_value *subject
 
     struct js_value result;
 
-    /* a replacement callback can run another expression, each running one keeps its compiled form here */
     if (js->regexcount >= JS_REGEXNEST)
     {
 
@@ -8831,7 +8719,6 @@ static struct js_value regexsplit(struct js_engine *js, struct js_value *subject
 
     struct js_value result;
 
-    /* a replacement callback can run another expression, each running one keeps its compiled form here */
     if (js->regexcount >= JS_REGEXNEST)
     {
 
@@ -8895,7 +8782,6 @@ static unsigned int removedots(char *text, unsigned int start, unsigned int leng
     while (end < length && text[end] != '?' && text[end] != '#')
         end++;
 
-    /* each segment after a slash is kept, dropped when it is a dot or dropped with the one before when it is two */
     while (i < end)
     {
 
@@ -8968,7 +8854,6 @@ static struct js_value newurl(struct js_engine *js, struct js_value *address, st
     while (scheme < hreflength && href[scheme] != ':' && href[scheme] != '/' && href[scheme] != '?' && href[scheme] != '#')
         scheme++;
 
-    /* an address with a scheme stands alone, anything else takes as much of the base as it does not replace */
     if (scheme && scheme < hreflength && href[scheme] == ':')
     {
 
@@ -9061,7 +8946,6 @@ static struct js_value newurl(struct js_engine *js, struct js_value *address, st
     addnative(js, url.number, "toString", NATIVE_URLHREF);
     addnative(js, url.number, "toJSON", NATIVE_URLHREF);
 
-    /* the parameters are read from the address once, changing them does not change href */
     search = getproperty(js, &url, internstring(js, "search"));
     entries = paramsobject(js, &params);
 
@@ -9089,7 +8973,6 @@ static void defineproperty(struct js_engine *js, struct js_value *target, unsign
 
     }
 
-    /* a descriptor without a value, like {writable: false}, keeps what is there */
     else if ((descriptor->type == JS_OBJECT && findproperty(js, descriptor->number, internstring(js, "value"))) || !findproperty(js, target->number, name))
     {
 
@@ -9135,7 +9018,6 @@ static unsigned int newpromise(struct js_engine *js)
     struct js_promise *promise;
     unsigned int object;
 
-    /* a full table is counted so it shows, and the caller gets no promise */
     if (js->promisecount >= JS_PROMISES)
     {
 
@@ -9237,7 +9119,6 @@ static void addreaction(struct js_engine *js, unsigned int source, struct js_rea
     else
     {
 
-        /* reactions run in the order they were added */
         while (js->reactions[last].next)
             last = js->reactions[last].next;
 
@@ -9542,7 +9423,6 @@ static void runjobs(struct js_engine *js)
 
     unsigned int count;
 
-    /* jobs queued by jobs run too, but a microtask loop that never ends is stopped */
     for (count = 0; js->jobcount && count < JOBCHAIN; count++)
     {
 
@@ -9615,7 +9495,6 @@ static struct js_value awaitvalue(struct js_engine *js, struct js_value *operand
 
     promise = promiseof(js, object);
 
-    /* there is no suspending, so the queued work runs here until the promise settles */
     for (rounds = 0; promise->state == PROMISE_PENDING && rounds < AWAITROUNDS; rounds++)
     {
 
@@ -9633,7 +9512,6 @@ static struct js_value awaitvalue(struct js_engine *js, struct js_value *operand
 
     js->throwing = 1;
 
-    /* a promise nothing can settle leaves the async function where it is, as a browser would */
     if (promise->state == PROMISE_PENDING)
     {
 
@@ -9692,7 +9570,6 @@ static struct js_value asyncresult(struct js_engine *js, struct js_value *result
 static struct js_value bodystring(struct js_engine *js, struct js_response *response)
 {
 
-    /* a body that does not fit is counted and left empty, as if nothing came back */
     if (js->stringcount + response->count + 1 > JS_STRINGSIZE)
     {
 
@@ -9719,7 +9596,6 @@ static struct js_response loadurl(struct js_engine *js, struct js_value *method,
     response.count = 0;
     response.status = 0;
 
-    /* reading and posting are supported, other methods are requests that failed */
     if (!js->load || !((length == 3 && findword(verb, length, "get")) || (length == 4 && findword(verb, length, "post"))))
         return response;
 
@@ -9728,7 +9604,6 @@ static struct js_response loadurl(struct js_engine *js, struct js_value *method,
     request.body = (text) ? getstring(js, text) : "";
     request.count = (text) ? cstring_length(request.body) : 0;
 
-    /* without a type of its own a body of form fields is a form, and any other is text */
     if (type->type == JS_STRING)
         request.type = getstring(js, type->number);
     else
@@ -9817,7 +9692,6 @@ static void firexhr(struct js_engine *js, struct js_value *xhr, char *type)
     if (isfunction(js, &handler))
         callargument(js, &handler, xhr, &event);
 
-    /* a handler that throws is counted, and the other handlers still run */
     if (js->throwing)
         js->errors++;
 
@@ -9862,7 +9736,6 @@ static void finishxhr(struct js_engine *js, struct js_value *xhr)
 
         response = parsejson(js, &body);
 
-        /* a body that is not json gives null, as it does in a browser */
         if (js->throwing)
             response = value(JS_NULL, 0);
 
@@ -9942,7 +9815,6 @@ static struct js_value combinepromises(struct js_engine *js, unsigned int kind, 
 static unsigned int randomnumber(struct js_engine *js)
 {
 
-    /* xorshift, good enough for pages that only want some variety */
     js->seed ^= js->seed << 13;
     js->seed ^= js->seed >> 17;
     js->seed ^= js->seed << 5;
@@ -9987,7 +9859,6 @@ static struct js_value callmath(struct js_engine *js, unsigned int function, str
         if (x == 0 || !number_isfinite(x))
             return numbervalue(x);
 
-        /* a root from logarithms, polished by one step of Newton */
         result = number_exp(number_log((x < 0) ? -x : x) / 3.0);
         result = (2.0 * result + ((x < 0) ? -x : x) / (result * result)) / 3.0;
 
@@ -10087,7 +9958,6 @@ static double parseint(char *text, int radix)
 
     }
 
-    /* a 0x prefix means hexadecimal unless another radix was asked for */
     if ((radix == 0 || radix == 16) && text[0] == '0' && (text[1] == 'x' || text[1] == 'X'))
     {
 
@@ -10159,7 +10029,6 @@ static unsigned int formatnumber(struct js_engine *js, unsigned int kind, double
 
             int exponent = (int)number_floor(number_log((number < 0) ? -number : number) / 2.302585092994046);
 
-            /* precision decimals in all, written with a point unless the number is too big or small for it */
             if (exponent < -6 || exponent >= digits)
                 number_format(number, text);
             else
@@ -10192,7 +10061,6 @@ static unsigned int localegrouped(struct js_engine *js, double number, unsigned 
     if (!number_isfinite(number))
         return realstring(js, number);
 
-    /* the way en-US writes it: commas between groups of three digits, and decimals either all kept or trailing zeros dropped */
     length = number_fixed(number, decimals, plain);
 
     while (trim && decimals && length && plain[length - 1] == '0')
@@ -10298,7 +10166,6 @@ static void flatten(struct js_engine *js, struct js_value *result, struct js_val
 
         struct js_value item = itemat(js, array, i);
 
-        /* every item is a step, as arrays that share an array can multiply the work */
         if (++js->steps > STEPLIMIT)
         {
 
@@ -10361,7 +10228,6 @@ static unsigned int codepointat(char *text, unsigned int index, unsigned int *co
     unsigned int length = cstring_length(text);
     unsigned int offset = 0;
 
-    /* strings are kept as utf-8, so an index counts characters rather than bytes */
     while (offset < length)
     {
 
@@ -10388,7 +10254,6 @@ static unsigned int encodeuri(struct js_engine *js, char *text, unsigned int mod
     unsigned int length = cstring_length(text);
     unsigned int i;
 
-    /* letters, digits and -_.!~*'() stay, a whole uri keeps the characters that build it, and a form writes space as + */
     if (start + length * 3 + 1 > JS_STRINGSIZE)
         return internstring(js, "");
 
@@ -10477,7 +10342,6 @@ static unsigned int base64(struct js_engine *js, char *text, unsigned int encode
     if (start + length * 2 + 4 > JS_STRINGSIZE)
         return internstring(js, "");
 
-    /* six bits per character one way, eight bits per byte the other */
     for (i = 0; i < length; i++)
     {
 
@@ -10520,11 +10384,9 @@ static struct js_value deepclone(struct js_engine *js, unsigned int base, struct
 
     copyvalue(&result, item);
 
-    /* plain objects and arrays are copied all the way down, anything else is shared */
     if (item->type != JS_OBJECT || js->throwing || (js->objects[item->number].kind != KIND_PLAIN && js->objects[item->number].kind != KIND_ARRAY))
         return result;
 
-    /* an object met again, through a cycle or a second reference, gets the copy already made */
     for (i = base; i < js->clonecount; i++)
     {
 
@@ -10588,7 +10450,6 @@ static struct js_value deepclone(struct js_engine *js, unsigned int base, struct
 static struct js_value structuredclone(struct js_engine *js, struct js_value *item)
 {
 
-    /* a getter may clone while a clone runs, so each clone only looks at the entries it made */
     unsigned int base = js->clonecount;
     struct js_value result = deepclone(js, base, item);
 
@@ -10604,7 +10465,6 @@ static double dateargument(struct js_engine *js, struct call *call, unsigned int
     double parts[7] = {1970, 0, 1, 0, 0, 0, 0};
     unsigned int i;
 
-    /* year, month and on, where a missing day is the first and missing times are zero */
     for (i = 0; i < 7 && start + i < call->count; i++)
         parts[i] = toreal(js, &call->arguments[start + i]);
 
@@ -10622,7 +10482,6 @@ static struct js_value makedate(struct js_engine *js, struct call *call)
     struct js_value time;
     char text[DATE_TEXTSIZE];
 
-    /* called without new, Date gives the present as a string */
     if (self->type != JS_OBJECT || js->objects[self->number].parent != js->date || findproperty(js, self->number, internstring(js, "@@time")))
     {
 
@@ -10738,7 +10597,6 @@ static struct js_value calldate(struct js_engine *js, unsigned int method, struc
             fields[5] = parts.seconds;
             fields[6] = parts.milliseconds;
 
-            /* a setter takes its field and, when given, the ones after it, like setHours(h, m, s, ms) */
             for (i = 0; i < call->count; i++)
             {
 
@@ -10802,7 +10660,6 @@ static unsigned int decodeparam(struct js_engine *js, char *text, unsigned int l
     char *copy = getstring(js, addstring(js, text, length));
     unsigned int i;
 
-    /* in a query a plus is a space */
     for (i = 0; copy[i]; i++)
     {
 
@@ -10841,7 +10698,6 @@ static void collectform(struct js_engine *js, struct js_value *entries, unsigned
 
     unsigned int node;
 
-    /* every named field of the form, with checkboxes and radios only when checked */
     for (node = html_next(js->document, form, form); node; node = html_next(js->document, node, form))
     {
 
@@ -10890,7 +10746,6 @@ static struct js_value newparams(struct js_engine *js, struct call *call, unsign
 
     entries = paramsobject(js, &params);
 
-    /* made from a query string, an object, a list of pairs or, for FormData, a form */
     if (form && nodeof(js, source))
         collectform(js, &entries, nodeof(js, source));
     else if (source->type == JS_STRING)
@@ -10954,7 +10809,6 @@ static struct js_value callparams(struct js_engine *js, unsigned int native, str
     if (native == NATIVE_PARAMSSET || native == NATIVE_PARAMSDELETE)
     {
 
-        /* the pairs are built again without the name, and set puts it back once at its first place */
         struct js_value kept = newarray(js);
 
         for (i = 0; i < length; i++)
@@ -11072,7 +10926,6 @@ static unsigned int intlnumber(struct js_engine *js, struct js_value *format, do
     struct js_value fraction = (options.type == JS_OBJECT) ? getproperty(js, &options, internstring(js, "maximumFractionDigits")) : undefined();
     char *kind = (style.type == JS_STRING) ? getstring(js, style.number) : "decimal";
 
-    /* currency is written in dollars with cents, percent as a whole number of percent, and the rest grouped */
     if (cstring_match(kind, "currency"))
         return concat(js, internstring(js, (number < 0) ? "-$" : "$"), localegrouped(js, (number < 0) ? -number : number, 2, 0));
 
@@ -11107,7 +10960,6 @@ static void getmatrix(struct js_engine *js, struct js_value *context, double *ma
     struct js_value stored = getproperty(js, context, internstring(js, "@@matrix"));
     unsigned int i;
 
-    /* without a transform yet the matrix is the identity */
     for (i = 0; i < 6; i++)
     {
 
@@ -11146,7 +10998,6 @@ static unsigned int canvascolor(struct js_engine *js, struct js_value *context, 
     struct css_color color;
     unsigned int value;
 
-    /* a gradient or pattern paints in the first color it was given */
     if (style.type == JS_OBJECT)
         style = getproperty(js, &style, internstring(js, "@@color"));
 
@@ -11202,7 +11053,6 @@ static unsigned int isboldfont(char *text)
 
     unsigned int i;
 
-    /* bold as a word, or a weight of 600 and up */
     for (i = 0; text[i]; i++)
     {
 
@@ -11236,7 +11086,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
 
     getmatrix(js, context, m);
 
-    /* lengths are scaled by how much the transform grows an area, rotation of rectangles is not kept */
     scale = number_sqrt((m[0] * m[3] - m[1] * m[2] < 0) ? m[1] * m[2] - m[0] * m[3] : m[0] * m[3] - m[1] * m[2]);
 
     switch (method)
@@ -11244,7 +11093,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
 
     case CANVAS_FILLRECT:
     case CANVAS_STROKERECT:
-        /* under rotation or skew a rectangle is drawn as the four corners it turns into */
         if (m[1] != 0 || m[2] != 0)
         {
 
@@ -11265,7 +11113,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
 
         }
 
-    /* fall through */
     case CANVAS_CLEARRECT:
         {
 
@@ -11323,7 +11170,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
         if (m[0] != m[3] || m[1] != -m[2] || method == CANVAS_ELLIPSE)
         {
 
-            /* an arc that the transform stretches, or an ellipse, is drawn as a line through points on it */
             unsigned int ellipse = method == CANVAS_ELLIPSE;
             double rx = v[2];
             double ry = (ellipse) ? v[3] : v[2];
@@ -11359,7 +11205,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
             double arc[6];
             unsigned int ellipse = 0;
 
-            /* an ellipse is drawn as an arc of its first radius */
             arc[0] = m[0] * v[0] + m[2] * v[1] + m[4];
             arc[1] = m[1] * v[0] + m[3] * v[1] + m[5];
             arc[2] = v[2] * scale;
@@ -11416,7 +11261,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
 
             }
 
-            /* the state kept is the transform and the styles */
             if (method == CANVAS_SAVE && lengthof(js, &stack) < CANVASSTACK * 5)
             {
 
@@ -11545,7 +11389,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
     case CANVAS_MEASURETEXT:
         {
 
-            /* text is not drawn on a canvas, but it is measured at about half the font size a character */
             struct js_value metrics = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
             struct js_value font = getproperty(js, context, internstring(js, "font"));
             struct js_value width;
@@ -11582,7 +11425,6 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
     case CANVAS_STROKETEXT:
         {
 
-            /* the size and weight come from the font, the place from textAlign and textBaseline */
             struct js_value font = getproperty(js, context, internstring(js, "font"));
             struct js_value align = getproperty(js, context, internstring(js, "textAlign"));
             struct js_value baseline = getproperty(js, context, internstring(js, "textBaseline"));
@@ -11735,7 +11577,6 @@ static struct js_value callarraylike(struct js_engine *js, struct call *call, un
     if (count < 0 || count > ARRAYLIKE)
         count = 0;
 
-    /* an array method on something array-like works on a copy, and one that changes it writes the copy back */
     for (i = 0; i < count && !js->throwing; i++)
     {
 
@@ -11877,7 +11718,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_BYTAG:
         {
 
-            /* class names become a selector of classes, built in a copy so no buffer sits on the stack */
             unsigned int selector = (native->data == NATIVE_BYCLASS) ? concat(js, internstring(js, "."), tostring(js, first)) : tostring(js, first);
             char *text = getstring(js, selector);
 
@@ -12008,7 +11848,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value result = newarray(js);
             unsigned int length = 0;
 
-            /* strings, maps and sets become arrays first, so only array-likes are left */
             call->arguments[0] = listof(js, first);
 
             if (first->type == JS_OBJECT)
@@ -12125,7 +11964,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value event = newevent(js, internstring(js, getstring(js, tostring(js, first))));
 
-            /* new events only bubble when asked to, and a custom one carries its detail */
             if (event.number)
             {
 
@@ -12197,7 +12035,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return undefined();
 
     case NATIVE_DISPATCHEVENT:
-        /* window and document keep their listeners at node 0, where load goes too */
         if ((element || kind == KIND_WINDOW || kind == KIND_DOCUMENT) && first->type == JS_OBJECT)
         {
 
@@ -12215,7 +12052,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return value(JS_BOOLEAN, 1);
 
     case NATIVE_COMPUTEDSTYLE:
-        /* scripts cannot see the cascade, so the computed style is the inline one */
         return (nodeof(js, first)) ? getproperty(js, first, internstring(js, "style")) : undefined();
 
     case NATIVE_SETSTYLEPROPERTY:
@@ -12239,7 +12075,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             char *name = getstring(js, addstring(js, text, cstring_length(text)));
             unsigned int count = 0;
 
-            /* the property comes as css-name and is looked up as cssName, written over a copy as it only gets shorter */
             for (i = 0; text[i]; i++)
             {
 
@@ -12281,7 +12116,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return call->arguments[0];
 
     case NATIVE_SYMBOL:
-        /* symbols are strings that no ordinary key is likely to collide with */
         return value(JS_STRING, concat(js, concat(js, internstring(js, "@@symbol("), tostring(js, first)), internstring(js, ")")));
 
     case NATIVE_ASSIGN:
@@ -12306,7 +12140,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_FETCH:
         {
 
-            /* the request is made here and now, and only the promise settles later */
             struct js_value url = (first->type == JS_OBJECT) ? getproperty(js, first, internstring(js, "url")) : value(JS_STRING, tostring(js, first));
             struct js_value method = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "method")) : undefined();
             struct js_value body = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "body")) : undefined();
@@ -12382,7 +12215,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_OBSERVER:
         {
 
-            /* the document is never watched, so observers report nothing */
             struct js_value observer = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
             struct js_value nothing = value(JS_OBJECT, js->natives[NATIVE_ZERO]);
             struct js_value norecords = value(JS_OBJECT, js->natives[NATIVE_NORECORDS]);
@@ -12428,7 +12260,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 callfunction(js, &executor);
 
-                /* an executor that throws rejects its promise */
                 if (js->throwing && !js->suspended)
                 {
 
@@ -12541,7 +12372,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             }
 
-            /* the module is loaded and run in a task of its own, never in the middle of the script asking */
             pusharray(js, &arguments, &address);
             putproperty(js, load.number, internstring(js, "this"), &promise);
             putproperty(js, load.number, internstring(js, "arguments"), &arguments);
@@ -12750,7 +12580,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_PARSEFROMSTRING:
         {
 
-            /* the parsed document is an html element of its own, so it can be searched like one */
             struct js_value parsed = elementvalue(js, html_createelement(js->document, "html"));
             struct js_value head = elementvalue(js, html_createelement(js->document, "head"));
             struct js_value body = elementvalue(js, html_createelement(js->document, "body"));
@@ -13074,7 +12903,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             int length = (self->type == JS_STRING) ? (int)cstring_length(getstring(js, self->number)) : (int)lengthof(js, self);
             int index = number_toint32(toreal(js, first));
 
-            /* a negative index counts from the end */
             if (index < 0)
                 index += length;
 
@@ -13119,7 +12947,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             }
 
-            /* infinity, or any depth past the limit, goes one level past it, so only a cycle or a deeper array is refused */
             flatten(js, &result, &source, (depth > FLATDEPTH) ? FLATDEPTH + 1 : (depth >= 1) ? (unsigned int)depth : 0, 0);
 
             return result;
@@ -13211,7 +13038,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             setproperty(js, first, internstring(js, "lastIndex"), &zero);
 
-            /* exec again and again, stepping past empty matches so it cannot stand still */
             for (i = 0; i < GENERATORLIMIT && !js->throwing; i++)
             {
 
@@ -13266,7 +13092,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return call->self;
 
     case NATIVE_GETCONTEXT:
-        /* only the 2d context is drawn */
         if (element && js->document->nodes[element].tag == HTML_TAG_CANVAS && cstring_match(getstring(js, tostring(js, first)), "2d"))
             return getcontext(js, self);
 
@@ -13301,7 +13126,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         if (self->type == JS_OBJECT)
         {
 
-            /* every format is en-US, the options that matter most are kept to read when formatting */
             if (second->type == JS_OBJECT)
                 putproperty(js, self->number, internstring(js, "@@options"), second);
 
@@ -13337,7 +13161,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_FORMATRELATIVE:
         {
 
-            /* "in 3 days" and "3 days ago", the unit without its plural s when there is one */
             double amount = toreal(js, first);
             double size = (amount < 0) ? -amount : amount;
             char *unit = getstring(js, tostring(js, second));
@@ -13377,7 +13200,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             unsigned int length = lengthof(js, self);
             unsigned int width;
 
-            /* a comparator that sorts again would overwrite the scratch, so that is refused */
             if (length * 2 > JS_SCRATCH || js->scratchbusy)
             {
 
@@ -13392,7 +13214,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             for (i = 0; i < length; i++)
                 js->scratch[i] = itemat(js, self, (native->data == NATIVE_REVERSE) ? length - 1 - i : i);
 
-            /* a bottom-up merge sort: stable like the real one, and n log n calls to the comparator */
             for (width = 1; width < length && native->data == NATIVE_SORT && !js->throwing; width *= 2)
             {
 
@@ -13597,7 +13418,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             unsigned int pattern = (isregex(js, first)) ? js->objects[first->number].data : addstring(js, getstring(js, tostring(js, first)), cstring_length(getstring(js, tostring(js, first))));
             char *flags = (call->count >= 2) ? getstring(js, tostring(js, second)) : "";
 
-            /* the flags must follow the pattern directly */
             if (isregex(js, first) || js->stringcount != pattern + cstring_length(getstring(js, pattern)) + 1)
                 pattern = addstring(js, getstring(js, pattern), cstring_length(getstring(js, pattern)));
 
@@ -13744,7 +13564,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
                 if (kind == KIND_MAP)
                     return listof(js, self);
 
-            /* fall through */
             default:
                 {
 
@@ -13835,7 +13654,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return value(JS_BOOLEAN, self->type == JS_OBJECT && findproperty(js, self->number, internstring(js, getstring(js, tostring(js, first)))) != 0);
 
     case NATIVE_OWNSYMBOLS:
-        /* symbols are names starting with @@ and never listed as properties */
         return newarray(js);
 
     case NATIVE_ISPROTOTYPEOF:
@@ -13849,7 +13667,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             if (self->type != JS_OBJECT || first->type != JS_OBJECT)
                 return value(JS_BOOLEAN, 0);
 
-            /* every object comes from Object.prototype, other chains are followed through plain objects as instanceof does */
             if (root.type == JS_OBJECT && root.number == self->number)
                 return value(JS_BOOLEAN, first->number != self->number);
 
@@ -13873,7 +13690,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             char *name = getstring(js, tostring(js, first));
 
-            /* an own property is enumerable unless it is one of the engine's own @@ names */
             return value(JS_BOOLEAN, self->type == JS_OBJECT && !(name[0] == '@' && name[1] == '@') && findproperty(js, self->number, internstring(js, name)) != 0);
 
         }
@@ -14046,7 +13862,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return callparams(js, native->data, call);
 
     case NATIVE_PERFORMANCENOW:
-        /* there is no fine clock, so time moves on a little with every look at it */
         js->ticks += 0.1;
 
         return numbervalue(js->ticks);
@@ -14075,7 +13890,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             if (!options.number)
                 return undefined();
 
-            /* every format is en-US, and the clock is read as UTC */
             putproperty(js, options.number, internstring(js, "locale"), &locale);
             putproperty(js, options.number, internstring(js, "timeZone"), &zone);
             putproperty(js, options.number, internstring(js, "calendar"), &calendar);
@@ -14110,7 +13924,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             query = callargument(js, &serialize, &params, 0);
             action = (action) ? action : "";
 
-            /* a post sends the fields as its body, a get puts them in the address */
             if (posting && action[0])
                 href = value(JS_STRING, internstring(js, action));
             else if (posting && location && location->value.type == JS_OBJECT)
@@ -14121,7 +13934,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             js->posturl = (posting) ? (unsigned int)href.number : 0;
             js->postbody = (posting) ? tostring(js, &query) : 0;
 
-            /* the browser opens it once the scripts are done, like location.href */
             if (location && location->value.type == JS_OBJECT)
                 putproperty(js, location->value.number, internstring(js, "href"), &href);
 
@@ -14133,7 +13945,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_POSTMESSAGE:
         {
 
-            /* both run later like a timer, one with a deadline and the other as a message event */
             struct js_value later = value(JS_OBJECT, newobject(js, KIND_NATIVE, 0, (native->data == NATIVE_IDLECALLBACK) ? NATIVE_IDLERUN : NATIVE_MESSAGERUN));
 
             if (!later.number || js->timercount >= JS_TIMERS || (native->data == NATIVE_IDLECALLBACK && !isfunction(js, first)))
@@ -14174,7 +13985,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             unsigned int child;
             unsigned int text = internstring(js, "");
 
-            /* like a browser, only a script the parser ran may write, and what it writes goes in right after it */
             if (!script || !iswriter(js, script) || !isconnected(js, script))
                 return undefined();
 
@@ -14210,7 +14020,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 js->writeafter = child;
 
-                /* its scripts run right after the one that wrote them, as the parser would run them */
                 for (node = child; node; node = html_next(js->document, node, child))
                 {
 
@@ -14264,7 +14073,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
             struct js_value href = value(JS_STRING, tostring(js, first));
 
-            /* the browser opens what href says once the scripts are done */
             if (location && location->value.type == JS_OBJECT)
                 putproperty(js, location->value.number, internstring(js, "href"), &href);
 
@@ -14292,7 +14100,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_HISTORYSTATE:
-        /* nothing is navigated, the state is just kept */
         if (self->type == JS_OBJECT)
             putproperty(js, self->number, internstring(js, "state"), first);
 
@@ -14357,7 +14164,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             putproperty(js, self->number, internstring(js, "@@status"), &status);
             putproperty(js, self->number, internstring(js, "@@body"), &body);
 
-            /* a synchronous request is done when send returns, otherwise it finishes like a timer */
             if (!truthy(js, &async))
             {
 
@@ -14403,7 +14209,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             char *name = getstring(js, tostring(js, first));
 
-            /* only the type matters, it goes with a body */
             if (self->type == JS_OBJECT && cstring_length(name) == 12 && findword(name, 12, "content-type"))
             {
 
@@ -14446,7 +14251,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
         return call->self;
 
-    /* timers run as soon as they can here, so a signal for a timeout or for any of some signals stays open */
     case NATIVE_SIGNALABORT:
     case NATIVE_SIGNALOPEN:
         return newsignal(js, native->data == NATIVE_SIGNALABORT);
@@ -14481,7 +14285,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_ENCODE:
         {
 
-            /* without typed arrays the bytes come as a plain array */
             struct js_value result = newarray(js);
             char *text = getstring(js, tostring(js, first));
 
@@ -14523,7 +14326,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_DEFINEELEMENT:
-        /* elements are not upgraded, the class is only remembered */
         if (self->type == JS_OBJECT)
             putproperty(js, self->number, internstring(js, getstring(js, tostring(js, first))), second);
 
@@ -14586,7 +14388,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         if (!isfunction(js, first))
             return value(JS_NUMBER, 0);
 
-        /* a full table drops the timer, which is counted so it shows */
         if (js->timercount >= JS_TIMERS)
         {
 
@@ -14641,7 +14442,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 struct js_value item = getproperty(js, self, numberstring(js, i));
 
-                /* includes finds NaN, which is never equal to itself */
                 if (strictequal(js, &item, first) || (item.type == JS_NUMBER && first->type == JS_NUMBER && number_isnan(item.real) && number_isnan(first->real)))
                     return value(JS_BOOLEAN, 1);
 
@@ -14695,7 +14495,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             int low;
             int high;
 
-            /* unlike slice, both ends are clamped to the string and taken in either order */
             start = (start < 0) ? 0 : (start > length) ? length : start;
             end = (end < 0) ? 0 : (end > length) ? length : end;
             low = (start < end) ? start : end;
@@ -14781,7 +14580,6 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         if (call->count < 2 || !isfunction(js, second))
             return undefined();
 
-        /* a full table drops the listener, which is counted so it shows */
         if (js->listenercount >= JS_LISTENERS)
         {
 
@@ -14999,7 +14797,6 @@ static struct js_value rungenerator(struct js_engine *js, unsigned int body, uns
     struct completion completion;
     unsigned int outer = js->generator;
 
-    /* there is no suspending, so the body runs to its end and its values are handed out afterwards */
     if (!values.number)
         return undefined();
 
@@ -15230,7 +15027,6 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
 
     js->depth--;
 
-    /* an async function hands back a promise of what it returned or threw */
     if (node->c & FUNCTION_ASYNC && !(node->c & FUNCTION_GENERATOR))
         result = asyncresult(js, &result);
 
@@ -15318,7 +15114,6 @@ static int bitwise(unsigned int op, int a, int b)
 static unsigned int hasproperty(struct js_engine *js, struct js_value *target, unsigned int name)
 {
 
-    /* an own property counts even when it holds undefined */
     return findproperty(js, target->number, name) || getproperty(js, target, name).type != JS_UNDEFINED;
 
 }
@@ -15347,7 +15142,6 @@ static unsigned int instanceof(struct js_engine *js, struct js_value *object, st
     if (constructor->number == (int)nativefor(js, NATIVE_NEWSET))
         return js->objects[object->number].kind == KIND_SET;
 
-    /* HTMLVideoElement and the like are elements with one tag */
     if (js->objects[constructor->number].kind == KIND_NATIVE && js->objects[constructor->number].data == NATIVE_ELEMENT)
     {
 
@@ -15429,7 +15223,6 @@ static struct js_value combine(struct js_engine *js, unsigned int op, struct js_
             double x;
             double y;
 
-            /* two strings compare by their characters, anything else as numbers, where NaN is never in order */
             if (a->type == JS_STRING && b->type == JS_STRING)
             {
 
@@ -15540,7 +15333,6 @@ static struct js_value typeofvalue(struct js_engine *js, struct js_value *operan
         break;
 
     case JS_STRING:
-        /* symbols are kept as strings with a prefix no ordinary string has */
         name = (cstring_length(getstring(js, operand->number)) > 9 && buffer_match(getstring(js, operand->number), "@@symbol(", 9)) ? "symbol" : "string";
 
         break;
@@ -15560,7 +15352,6 @@ static void adoptnative(struct js_engine *js, struct js_value *self, struct js_v
     if (self->type != JS_OBJECT || made->type != JS_OBJECT || self->number == made->number || js->objects[self->number].kind != KIND_PLAIN || !(kind == KIND_PLAIN || kind == KIND_ARRAY || kind == KIND_MAP || kind == KIND_SET))
         return;
 
-    /* super( to Array, Map, Set or Error makes this what the built-in made, keeping the prototype of the class */
     js->objects[self->number].kind = kind;
     js->objects[self->number].data = js->objects[made->number].data;
 
@@ -15738,7 +15529,6 @@ static struct js_value evaluateclass(struct js_engine *js, struct js_node *node,
     if (js->throwing)
         return undefined();
 
-    /* inside its body a class is known by its own name, which static parts run before the declaration needs */
     if (node->value)
         declare(js, classscope, node->value, &constructor);
 
@@ -15748,7 +15538,6 @@ static struct js_value evaluateclass(struct js_engine *js, struct js_node *node,
     putproperty(js, constructor.number, internstring(js, "prototype"), &prototype);
     putproperty(js, constructor.number, internstring(js, "@@fields"), &fields);
 
-    /* statics are inherited by copying them when the class is made */
     if (parent.type == JS_OBJECT)
     {
 
@@ -15764,7 +15553,6 @@ static struct js_value evaluateclass(struct js_engine *js, struct js_node *node,
 
             copyvalue(&item, &js->properties[property].value);
 
-            /* an accessor gets a pair of its own, so the class's own get or set does not change its parent's */
             if (item.type == JS_OBJECT && js->objects[item.number].kind == KIND_GETTER)
                 item = value(JS_OBJECT, newobject(js, KIND_GETTER, js->objects[item.number].parent, js->objects[item.number].data));
 
@@ -15860,7 +15648,6 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
         object = newobject(js, KIND_ARRAY, 0, 0);
         count = 0;
 
-        /* the strings given to a template tag also come as raw, here the same strings */
         if (node->op && object)
         {
 
@@ -15932,7 +15719,6 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
 
             }
 
-            /* __proto__ in a literal sets the prototype instead of making a property */
             if (js->nodes[child].c == 0 && cstring_match(getstring(js, name), "__proto__"))
             {
 
@@ -15984,7 +15770,6 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
         else if (node->op == OP_AND || node->op == OP_OR || node->op == OP_NULLISH)
         {
 
-            /* a logical assignment only evaluates and stores when the left side asks for it */
             a = evaluate(js, node->a, scope);
 
             if ((node->op == OP_AND) ? !truthy(js, &a) : (node->op == OP_OR) ? truthy(js, &a) : a.type > JS_NULL)
@@ -16031,7 +15816,6 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
             struct js_value values = value(JS_OBJECT, js->generator);
             unsigned int i;
 
-            /* yield* hands over every value of what it is given, a plain yield just the one */
             if (node->op)
             {
 
@@ -16055,7 +15839,6 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
 
             }
 
-            /* a generator that never ends stops once it has given enough */
             if (lengthof(js, &values) >= GENERATORLIMIT)
             {
 
@@ -16084,7 +15867,6 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
         if (node->op == OP_DELETE)
         {
 
-            /* only properties can be deleted, and asking for anything else just says yes */
             if (js->nodes[node->a].type == NODE_MEMBER || js->nodes[node->a].type == NODE_INDEX)
             {
 
@@ -16288,7 +16070,6 @@ static unsigned int keeplooping(struct completion *completion, unsigned int labe
 
     unsigned int mine = !completion->label || completion->label == label;
 
-    /* a labelled break or continue for an outer loop leaves this one and goes on outwards */
     if (completion->type == COMPLETION_BREAK)
     {
 
@@ -16347,7 +16128,6 @@ static unsigned int blockscope(struct js_engine *js, unsigned int scope)
 static unsigned int functionscope(struct js_engine *js, unsigned int scope)
 {
 
-    /* var skips the scopes of blocks and loops */
     while (js->objects[scope].kind == KIND_SCOPE && js->objects[scope].data == 1 && js->objects[scope].parent)
         scope = js->objects[scope].parent;
 
@@ -16431,7 +16211,6 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
     if (node->c == LOOP_OF)
         source = listof(js, &source);
 
-    /* for-in takes an array's keys like any object's, so holes are skipped and named keys are kept */
     if (node->c == LOOP_OF)
     {
 
@@ -16455,7 +16234,6 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
 
     keys = keysof(js, source.number, 0);
 
-    /* the keys are taken first, and one deleted along the way is skipped */
     for (i = 0; i < lengthof(js, &keys); i++)
     {
 
@@ -16517,7 +16295,6 @@ static void executeswitch(struct js_engine *js, struct js_node *node, unsigned i
 
     }
 
-    /* a labelled break is for whatever carries that label */
     if (completion->type == COMPLETION_BREAK && !completion->label)
         completion->type = COMPLETION_NORMAL;
 
@@ -16532,7 +16309,6 @@ static void executeloop(struct js_engine *js, struct js_node *node, unsigned int
 
     js->label = 0;
 
-    /* let in the head belongs to the loop, and with closures in it each turn gets a copy */
     if (node->type == NODE_FOR && islexical(js, node->a))
         scope = blockscope(js, scope);
 
@@ -16583,7 +16359,6 @@ static void execute(struct js_engine *js, unsigned int index, unsigned int scope
     if (!index || js->throwing)
         return;
 
-    /* a for loop declaring with let or const keeps its names in a scope of its own */
     if (node->type == NODE_FOR && islexical(js, node->a))
         scope = blockscope(js, scope);
 
@@ -16599,7 +16374,6 @@ static void execute(struct js_engine *js, unsigned int index, unsigned int scope
         for (child = node->a; child && !js->throwing; child = js->nodes[child].next)
         {
 
-            /* var x; has already been made by hoisting, and must not undo an earlier value */
             if (!node->op && !js->nodes[child].a && !js->nodes[child].c)
                 continue;
 
@@ -16640,7 +16414,6 @@ static void execute(struct js_engine *js, unsigned int index, unsigned int scope
     case NODE_TRY:
         execute(js, node->a, scope, completion);
 
-        /* a suspended await is not an error, so catch and finally wait like the rest of the function */
         if (js->suspended)
             break;
 
@@ -16707,7 +16480,6 @@ static void execute(struct js_engine *js, unsigned int index, unsigned int scope
         break;
 
     case NODE_LABEL:
-        /* a loop takes its label as it starts, anything else just ends when broken out of */
         js->label = (unsigned int)node->value + 1;
 
         execute(js, node->a, scope, completion);
@@ -16796,7 +16568,6 @@ static void addtiming(struct js_engine *js)
 
     putproperty(js, performance->value.number, internstring(js, "timing"), &timing);
 
-    /* the page is taken to have loaded all at once when the engine was reset */
     for (i = 0; i < TIMINGS; i++)
         putproperty(js, timing.number, internstring(js, timings[i]), &start);
 
@@ -16808,7 +16579,6 @@ static void adderrors(struct js_engine *js)
     unsigned int base = 0;
     unsigned int i;
 
-    /* every error kind has a prototype with its name, inheriting toString from the one of Error */
     for (i = 0; i < ERRORS; i++)
     {
 
@@ -16909,7 +16679,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
         struct js_value empty = value(JS_STRING, internstring(js, ""));
 
-        /* the browser gives the cookies, and pages are not opened from a referrer */
         putproperty(js, js->documentobject, internstring(js, "cookie"), &empty);
         putproperty(js, js->documentobject, internstring(js, "referrer"), &empty);
 
@@ -16923,7 +16692,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
         struct js_value visible = stringvalue(js, "visible");
         struct js_value no = value(JS_BOOLEAN, 0);
 
-        /* a page is never in a frame here, so the window is its own top and parent, and it is always shown */
         addglobal(js, "top", js->global);
         addglobal(js, "parent", js->global);
         addglobal(js, "frames", js->global);
@@ -16968,7 +16736,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     for (i = 0; i < NUMBERCONSTANTS; i++)
         addconstant(js, "Number", numberconstants[i].name, numberconstants[i].value);
 
-    /* the constants a double cannot be written down as */
     addconstant(js, "Number", "POSITIVE_INFINITY", number_infinity());
     addconstant(js, "Number", "NEGATIVE_INFINITY", -number_infinity());
     addconstant(js, "Number", "NaN", number_nan());
@@ -17070,7 +16837,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
         struct js_value zero = value(JS_NUMBER, 0);
 
-        /* scripts run before anything scrolls */
         putproperty(js, js->global, internstring(js, "scrollX"), &zero);
         putproperty(js, js->global, internstring(js, "scrollY"), &zero);
         putproperty(js, js->global, internstring(js, "pageXOffset"), &zero);
@@ -17293,7 +17059,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
         putproperty(js, js->natives[NATIVE_ELEMENT], internstring(js, "prototype"), &prototype);
 
-        /* HTMLButtonElement and the like have a prototype of their own on top of the one of Element */
         for (i = 0; i < ELEMENTTYPES; i++)
         {
 
@@ -17352,7 +17117,6 @@ void js_setview(struct js_engine *js, unsigned int width, unsigned int height, s
     js->viewwidth = width;
     js->viewheight = height;
 
-    /* the window and screen are the size of the view, which never scrolls as far as scripts know */
     for (i = 0; i < VIEWFIELDS; i++)
     {
 
@@ -17386,7 +17150,6 @@ static void dropstrings(struct js_engine *js, unsigned int strings)
 
     unsigned int slot;
 
-    /* names interned after the mark are cleared, which leaves the table as it was, as nothing else is ever removed from it */
     for (slot = 0; slot < JS_INTERNS; slot++)
     {
 
@@ -17434,7 +17197,6 @@ static void runsource(struct js_engine *js, char *source, unsigned int count)
 
     program = parselist(&parser, 0);
 
-    /* nothing has run from a script that did not parse, so its nodes and strings go back for the next one */
     if (parser.failed)
     {
 
@@ -17455,7 +17217,6 @@ static void runsource(struct js_engine *js, char *source, unsigned int count)
     hoistlist(js, js->global, program);
     execlist(js, program, js->global, &completion);
 
-    /* an await at the top of a script that nothing settles just stops the script */
     if (js->throwing && !js->suspended)
         js->errors++;
 
@@ -17499,7 +17260,6 @@ static unsigned int mapimport(struct js_engine *js, char *text)
     if (exact && exact->value.type == JS_STRING)
         return exact->value.number;
 
-    /* a key ending in / maps everything under it, and the longest such key wins */
     for (index = js->objects[js->importmap].property; index; index = js->properties[index].next)
     {
 
@@ -17529,7 +17289,6 @@ static unsigned int resolvespecifier(struct js_engine *js, unsigned int specifie
     struct js_value root = (mapped && js->locationhref) ? value(JS_STRING, js->locationhref) : stringvalue(js, base);
     struct js_value url;
 
-    /* a bare name like react means nothing without an import map */
     if (!mapped && !(text[0] == '/' || (text[0] == '.' && (text[1] == '/' || (text[1] == '.' && text[2] == '/'))) || hasscheme(text)))
         return 0;
 
@@ -17563,7 +17322,6 @@ static struct js_value moduleimporter(struct js_engine *js, unsigned int url)
     struct js_value self = value(JS_STRING, url);
     struct js_value arguments = newarray(js);
 
-    /* import( in a module resolves against the module, so its import function carries the address */
     if (bound.number)
     {
 
@@ -17626,7 +17384,6 @@ static void reexport(struct js_engine *js, struct js_module *module, struct js_m
 
     }
 
-    /* export * passes on every name but default, and not over a name of the module's own */
     for (index = js->objects[dependency->namespace].property; index; index = js->properties[index].next)
     {
 
@@ -17650,7 +17407,6 @@ static void sortnamespace(struct js_engine *js, unsigned int object)
     unsigned int property = js->objects[object].property;
     unsigned int sorted = 0;
 
-    /* lists are newest first, so names kept last to first come out in order */
     while (property)
     {
 
@@ -17688,7 +17444,6 @@ static unsigned int linkmodule(struct js_engine *js, struct js_module *module, u
     unsigned int statement;
     unsigned int specifier;
 
-    /* the names a module exports are there before the modules it imports run, so a cycle finds them */
     for (statement = program; statement; statement = js->nodes[statement].next)
     {
 
@@ -17744,7 +17499,6 @@ static unsigned int linkmodule(struct js_engine *js, struct js_module *module, u
 
     }
 
-    /* a namespace lists its names in order, as they are known by now */
     sortnamespace(js, module->namespace);
 
     return !js->throwing;
@@ -17852,7 +17606,6 @@ static unsigned int evaluatemodule(struct js_engine *js, unsigned int url, char 
         if (js->objectcount == objects && js->propertycount == properties)
             dropstrings(js, strings);
 
-        /* the failure is kept, so the next module importing this one does not load and parse it again */
         module = &js->modules[js->modulecount++];
         module->url = url;
         module->scope = 0;
@@ -17892,7 +17645,6 @@ static unsigned int evaluatemodule(struct js_engine *js, unsigned int url, char 
     if (linkmodule(js, module, program))
         runmodulebody(js, module, program);
 
-    /* an await at the top of a module leaves the rest of it to the promise it waits on */
     if (js->throwing && js->suspended)
     {
 
@@ -17914,7 +17666,6 @@ static unsigned int fetchmodule(struct js_engine *js, unsigned int url)
     struct js_request request;
     struct js_response response;
 
-    /* a module runs once, and one still running is part of a cycle and given as it is */
     if (found)
     {
 
@@ -17950,7 +17701,6 @@ static unsigned int fetchmodule(struct js_engine *js, unsigned int url)
 
     }
 
-    /* the loader's buffer is read again by the next load, but parsing is done before any import loads */
     return evaluatemodule(js, url, response.data, response.count);
 
 }
@@ -18018,7 +17768,6 @@ void js_setimportmap(struct js_engine *js, char *text, unsigned int count)
 
     }
 
-    /* a later map adds what an earlier one does not have */
     for (index = js->objects[imports.number].property; index; index = js->properties[index].next)
     {
 
@@ -18066,7 +17815,6 @@ static struct js_value compilehandler(struct js_engine *js, char *text)
 
     expression = parseexpression(&parser);
 
-    /* a handler longer than the text buffer is cut off, and then it does not parse */
     if (parser.failed || parser.token.type != TOKEN_END)
     {
 
@@ -18128,13 +17876,11 @@ static unsigned int callhandler(struct js_engine *js, struct js_value *function,
     js->throwing = 0;
     result = callfunction(js, &call);
 
-    /* a listener that throws is counted, as a browser would report it, and the rest still run */
     if (js->throwing)
         js->errors++;
 
     js->throwing = 0;
 
-    /* an on-handler that returns false cancels the event */
     if (result.type == JS_BOOLEAN && !result.number)
     {
 
@@ -18184,7 +17930,6 @@ static unsigned int dispatch(struct js_engine *js, unsigned int node, struct js_
     if (node == JS_MEDIA)
         return handled;
 
-    /* onclick and the like, set as a property or written in the markup; body's onload belongs to the window */
     handler = findhandler(js, node, name, target.type == JS_OBJECT && (unsigned int)target.number == js->documentobject);
 
     if (isfunction(js, &handler) && callhandler(js, &handler, &current, event))
@@ -18204,7 +17949,6 @@ static unsigned int bubble(struct js_engine *js, unsigned int target, unsigned i
     unsigned int handled = 0;
     unsigned int node;
 
-    /* one event goes from the target up through its parents to the document, unless a listener stops it */
     if (given)
         copyvalue(&event, given);
     else
@@ -18240,7 +17984,6 @@ void js_dispatch(struct js_engine *js, unsigned int node, char *type)
 
     js->steps = 0;
 
-    /* events the page itself raises, like load, stay on their target */
     if (event.number)
         putproperty(js, event.number, internstring(js, "bubbles"), &no);
 
@@ -18270,7 +18013,6 @@ void js_runtimers(struct js_engine *js)
 
     runjobs(js);
 
-    /* timers set by timers run too, but only so many, since an animation loop sets one every frame */
     while (js->timernext < js->timercount && js->timernext < limit)
         runtimer(js);
 
@@ -18314,7 +18056,6 @@ struct js_request js_navigation(struct js_engine *js)
     if (!location)
         return request;
 
-    /* location = "..." puts a string where the object was */
     if (location->value.type == JS_STRING)
     {
 
@@ -18334,7 +18075,6 @@ struct js_request js_navigation(struct js_engine *js)
 
     request.url = getstring(js, href.number);
 
-    /* a form that posted opens with its fields as the body, unless a script went somewhere else after */
     if (js->posturl && (unsigned int)href.number == js->posturl)
     {
 
@@ -18365,7 +18105,6 @@ void js_setnavigator(struct js_engine *js, char *agent, unsigned int cookies)
     struct js_value text = value(JS_STRING, addstring(js, agent, cstring_length(agent)));
     struct js_value enabled = value(JS_BOOLEAN, cookies);
 
-    /* consent banners give up when cookies are off, as they do in other browsers */
     putproperty(js, navigator->value.number, internstring(js, "userAgent"), &text);
     putproperty(js, navigator->value.number, internstring(js, "cookieEnabled"), &enabled);
 

@@ -16,7 +16,7 @@ static void snes_catchupApu(Snes* snes);
 static void snes_doAutoJoypad(Snes* snes);
 static uint8_t snes_readReg(Snes* snes, uint16_t adr);
 static void snes_writeReg(Snes* snes, uint16_t adr, uint8_t val);
-static uint8_t snes_rread(Snes* snes, uint32_t adr); // wrapped by read, to set open bus
+static uint8_t snes_rread(Snes* snes, uint32_t adr);
 static int snes_getAccessTime(Snes* snes, uint32_t adr);
 
 Snes* snes_init(void) {
@@ -82,7 +82,6 @@ void snes_runFrame(Snes* snes) {
 
 void snes_runCycles(Snes* snes, int cycles) {
   if(snes->hPos + cycles >= 536 && snes->hPos < 536) {
-    // if we go past 536, add 40 cycles for dram refersh
     cycles += 40;
   }
   for(int i = 0; i < cycles; i += 2) {
@@ -104,7 +103,6 @@ void snes_syncCycles(Snes* snes, bool start, int syncCycles) {
 static void snes_runCycle(Snes* snes) {
   snes->cycles += 2;
   if ((snes->hPos & 2) == 0) {
-    // check for h/v timer irq's every 4 cycles
     if (snes->hvTimer > 0) {
       snes->hvTimer -= 2;
       if (snes->hvTimer == 0) {
@@ -118,14 +116,11 @@ static void snes_runCycle(Snes* snes) {
       (snes->hPos == snes->hTimer || !snes->hIrqEnabled)
     );
     if(!snes->irqCondition && condition) {
-      // when h/v condition, there is a slight delay before irq hits (mecarobot golf)
       snes->hvTimer = 4;
     }
     snes->irqCondition = condition;
   }
-  // increment position; must come after irq checks! (hagane, cybernator)
   snes->hPos += 2;
-  // handle positional stuff
   if (snes->hPos == snes->nextHoriEvent) {
     switch (snes->hPos) {
       case 16: {
@@ -134,37 +129,30 @@ static void snes_runCycle(Snes* snes) {
       } break;
       case 512: {
         snes->nextHoriEvent = 1104;
-        // render the line halfway of the screen for better compatibility
         if(!snes->inVblank && snes->vPos > 0) ppu_runLine(snes->ppu, snes->vPos);
       } break;
       case 1104: {
         if(!snes->inVblank) snes->dma->hdmaRunRequested = true;
         if(!snes->palTiming) {
-          // line 240 of odd frame with no interlace is 4 cycles shorter
-          // if((snes->hPos == 1360 && snes->vPos == 240 && !ppu_evenFrame() && !ppu_frameInterlace()) || snes->hPos == 1364) {
           snes->nextHoriEvent = (snes->vPos == 240 && !snes->ppu->evenFrame && !snes->ppu->frameInterlace) ? 1360 : 1364;
         } else {
-          // line 311 of odd frame with interlace is 4 cycles longer
-          // if((snes->hPos == 1364 && (snes->vPos != 311 || ppu_evenFrame() || !ppu_frameInterlace())) || snes->hPos == 1368)
           snes->nextHoriEvent = (snes->vPos != 311 || snes->ppu->evenFrame || !snes->ppu->frameInterlace) ? 1364 : 1368;
         }
       } break;
       case 1360:
       case 1364:
-      case 1368: { // this is the end (of the h-line)
+      case 1368: {
         snes->nextHoriEvent = 16;
 
         snes->hPos = 0;
         snes->vPos++;
         if(!snes->palTiming) {
-          // even interlace frame is 263 lines
           if((snes->vPos == 262 && (!snes->ppu->frameInterlace || !snes->ppu->evenFrame)) || snes->vPos == 263) {
             if (snes->cart->type == 4) cx4_run();
             snes->vPos = 0;
             snes->frames++;
           }
 	    } else {
-          // even interlace frame is 313 lines
           if((snes->vPos == 312 && (!snes->ppu->frameInterlace || !snes->ppu->evenFrame)) || snes->vPos == 313) {
             if (snes->cart->type == 4) cx4_run();
             snes->vPos = 0;
@@ -172,32 +160,23 @@ static void snes_runCycle(Snes* snes) {
           }
         }
 
-        // end of hblank, do most vPos-tests
         bool startingVblank = false;
         if(snes->vPos == 0) {
-          // end of vblank
           snes->inVblank = false;
           snes->inNmi = false;
           ppu_handleFrameStart(snes->ppu);
         } else if(snes->vPos == 225) {
-          // ask the ppu if we start vblank now or at vPos 240 (overscan)
           startingVblank = !ppu_checkOverscan(snes->ppu);
         } else if(snes->vPos == 240){
-          // if we are not yet in vblank, we had an overscan frame, set startingVblank
           if(!snes->inVblank) startingVblank = true;
         }
         if(startingVblank) {
-          // catch up the apu at end of emulated frame (we end frame @ start of vblank)
           snes_catchupApu(snes);
-          // notify dsp of frame-end, because sometimes dma will extend much further past vblank (or even into the next frame)
-          // Megaman X2 (titlescreen animation), Tales of Phantasia (game demo), Actraiser 2 (fade-in @ bootup)
 		  dsp_newFrame(snes->apu->dsp);
-          // we are starting vblank
           ppu_handleVblank(snes->ppu);
           snes->inVblank = true;
           snes->inNmi = true;
           if(snes->autoJoyRead) {
-            // TODO: this starts a little after start of vblank
             snes->autoJoyTimer = 4224;
             snes_doAutoJoypad(snes);
           }
@@ -208,7 +187,6 @@ static void snes_runCycle(Snes* snes) {
       } break;
     }
   }
-  // handle autoJoyRead-timer
   if(snes->autoJoyTimer > 0) snes->autoJoyTimer -= 2;
 }
 
@@ -218,7 +196,6 @@ static void snes_catchupApu(Snes* snes) {
 
 static void snes_doAutoJoypad(Snes* snes) {
   memset(snes->portAutoRead, 0, sizeof(snes->portAutoRead));
-  // latch controllers
   input_latch(snes->input1, true);
   input_latch(snes->input2, true);
   input_latch(snes->input1, false);
@@ -238,7 +215,7 @@ uint8_t snes_readBBus(Snes* snes, uint8_t adr) {
     return ppu_read(snes->ppu, adr);
   }
   if(adr < 0x80) {
-    snes_catchupApu(snes); // catch up the apu before reading
+    snes_catchupApu(snes);
     return snes->apu->outPorts[adr & 0x3];
   }
   if(adr == 0x80) {
@@ -255,7 +232,7 @@ void snes_writeBBus(Snes* snes, uint8_t adr, uint8_t val) {
     return;
   }
   if(adr < 0x80) {
-    snes_catchupApu(snes); // catch up the apu before writing
+    snes_catchupApu(snes);
     snes->apu->inPorts[adr & 0x3] = val;
     return;
   }
@@ -283,7 +260,7 @@ void snes_writeBBus(Snes* snes, uint8_t adr, uint8_t val) {
 static uint8_t snes_readReg(Snes* snes, uint16_t adr) {
   switch(adr) {
     case 0x4210: {
-      uint8_t val = 0x2; // CPU version (4 bit)
+      uint8_t val = 0x2;
       val |= snes->inNmi << 7;
       snes->inNmi = false;
       return val | (snes->openBus & 0x70);
@@ -301,7 +278,7 @@ static uint8_t snes_readReg(Snes* snes, uint16_t adr) {
       return val | (snes->openBus & 0x3e);
     }
     case 0x4213: {
-      return snes->ppuLatch << 7; // IO-port
+      return snes->ppuLatch << 7;
     }
     case 0x4214: {
       return snes->divideResult & 0xff;
@@ -344,17 +321,15 @@ static void snes_writeReg(Snes* snes, uint16_t adr, uint8_t val) {
         snes->inIrq = false;
         cpu_setIrq(snes->cpu, false);
       }
-      // if nmi is enabled while inNmi is still set, immediately generate nmi
       if(!snes->nmiEnabled && (val & 0x80) && snes->inNmi) {
         cpu_nmi(snes->cpu);
       }
       snes->nmiEnabled = val & 0x80;
-	  snes->cpu->intDelay = true; // nmi/irq is delayed by 1 opcode (TODINK: check if this conflicts with above nmi..)
+	  snes->cpu->intDelay = true;
 	  break;
     }
     case 0x4201: {
       if(!(val & 0x80) && snes->ppuLatch) {
-        // latch the ppu h/v registers
         ppu_latchHV(snes->ppu);
       }
       snes->ppuLatch = val & 0x80;
@@ -424,14 +399,14 @@ static uint8_t snes_rread(Snes* snes, uint32_t adr) {
   uint8_t bank = adr >> 16;
   adr &= 0xffff;
   if(bank == 0x7e || bank == 0x7f) {
-    return snes->ram[((bank & 1) << 16) | adr]; // ram
+    return snes->ram[((bank & 1) << 16) | adr];
   }
   if(bank < 0x40 || (bank >= 0x80 && bank < 0xc0)) {
     if(adr < 0x2000) {
-      return snes->ram[adr]; // ram mirror
+      return snes->ram[adr];
     }
     if(adr >= 0x2100 && adr < 0x2200) {
-      return snes_readBBus(snes, adr & 0xff); // B-bus
+      return snes_readBBus(snes, adr & 0xff);
     }
     if(adr == 0x4016) {
       return input_read(snes->input1) | (snes->openBus & 0xfc);
@@ -440,13 +415,12 @@ static uint8_t snes_rread(Snes* snes, uint32_t adr) {
       return input_read(snes->input2) | (snes->openBus & 0xe0) | 0x1c;
     }
     if(adr >= 0x4200 && adr < 0x4220) {
-      return snes_readReg(snes, adr); // internal registers
+      return snes_readReg(snes, adr);
     }
     if(adr >= 0x4300 && adr < 0x4380) {
-      return dma_read(snes->dma, adr); // dma registers
+      return dma_read(snes->dma, adr);
     }
   }
-  // read from cart
   return cart_read(snes->cart, bank, adr);
 }
 
@@ -455,27 +429,26 @@ void snes_write(Snes* snes, uint32_t adr, uint8_t val) {
   uint8_t bank = adr >> 16;
   adr &= 0xffff;
   if(bank == 0x7e || bank == 0x7f) {
-    snes->ram[((bank & 1) << 16) | adr] = val; // ram
+    snes->ram[((bank & 1) << 16) | adr] = val;
   }
   if(bank < 0x40 || (bank >= 0x80 && bank < 0xc0)) {
     if(adr < 0x2000) {
-      snes->ram[adr] = val; // ram mirror
+      snes->ram[adr] = val;
     }
     if(adr >= 0x2100 && adr < 0x2200) {
-      snes_writeBBus(snes, adr & 0xff, val); // B-bus
+      snes_writeBBus(snes, adr & 0xff, val);
     }
     if(adr == 0x4016) {
-      input_latch(snes->input1, val & 1); // input latch
+      input_latch(snes->input1, val & 1);
       input_latch(snes->input2, val & 1);
     }
     if(adr >= 0x4200 && adr < 0x4220) {
-      snes_writeReg(snes, adr, val); // internal registers
+      snes_writeReg(snes, adr, val);
     }
     if(adr >= 0x4300 && adr < 0x4380) {
-      dma_write(snes->dma, adr, val); // dma registers
+      dma_write(snes->dma, adr, val);
     }
   }
-  // write to cart
   cart_write(snes->cart, bank, adr, val);
 }
 
@@ -483,13 +456,11 @@ static int snes_getAccessTime(Snes* snes, uint32_t adr) {
   uint8_t bank = adr >> 16;
   adr &= 0xffff;
   if((bank < 0x40 || (bank >= 0x80 && bank < 0xc0)) && adr < 0x8000) {
-    // 00-3f,80-bf:0-7fff
-    if(adr < 0x2000 || adr >= 0x6000) return 8; // 0-1fff, 6000-7fff
-    if(adr < 0x4000 || adr >= 0x4200) return 6; // 2000-3fff, 4200-5fff
-    return 12; // 4000-41ff
+    if(adr < 0x2000 || adr >= 0x6000) return 8;
+    if(adr < 0x4000 || adr >= 0x4200) return 6;
+    return 12;
   }
-  // 40-7f,co-ff:0000-ffff, 00-3f,80-bf:8000-ffff
-  return (snes->fastMem && bank >= 0x80) ? 6 : 8; // depends on setting in banks 80+
+  return (snes->fastMem && bank >= 0x80) ? 6 : 8;
 }
 
 uint8_t snes_read(Snes* snes, uint32_t adr) {

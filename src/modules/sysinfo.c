@@ -15,7 +15,6 @@ static struct record rootrecords[ROOTRECORDS];
 static struct spinlock spinlock;
 static char output[OUTPUTSIZE];
 static unsigned char response[MESSAGE_SIZE];
-/* the page a reader brought to carry the answer counts as free: the answer describes the pool without it */
 static unsigned int asking;
 static unsigned int outputcount;
 static unsigned int outputid;
@@ -26,7 +25,6 @@ static unsigned int elapsed(unsigned int now, unsigned int since)
 
     unsigned int value = now - since;
 
-    /* the counter read here can lag the one another core stored */
     return (value < 0x80000000) ? value : 0;
 
 }
@@ -119,7 +117,6 @@ static struct taskmemory getmemory(struct task *task)
 
         struct mmap_entry *entry = &header->entries[i];
 
-        /* the message pages are mapped into every task and the header only for the kernel, so neither is counted */
         if (entry->type == MMAP_TYPE_MEM)
             memory.mapped += entry->size / 1024;
         else if ((entry->flags & MMAP_FLAG_USERMODE) && entry->vaddress != PAGE_VBASE)
@@ -541,7 +538,6 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
         void *borrowed;
         unsigned int total;
 
-        /* what is read describes the system before the page for the answer is taken from the pool */
         spinlock_acquire(&spinlock);
 
         asking = request->page;

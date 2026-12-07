@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-/* runs one real pipeline round after round; every round must give what the first gave; many small pages, as from ls, once showed a TERM overtaking them */
 #define COMMANDS                        4
 #define ROUNDS                          20
 #define OUTPUTSIZE                      4096

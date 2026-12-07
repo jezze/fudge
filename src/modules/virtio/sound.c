@@ -254,7 +254,6 @@ static unsigned int audiointerface_setformat(unsigned int rate, unsigned int cha
 static unsigned int audiointerface_write(void *buffer, unsigned int count)
 {
 
-    /* whole frames only */
     count -= count % framesize;
 
     if (count)

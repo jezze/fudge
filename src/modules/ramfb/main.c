@@ -19,7 +19,6 @@
 #define DMA_WRITE                       (1 << 4)
 #define POLLS                           0x100000
 
-/* fw_cfg wants big-endian words, ramfb's configuration too */
 struct dma
 {
 

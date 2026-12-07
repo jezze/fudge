@@ -36,19 +36,16 @@ typedef struct WindowLayer {
 
 struct Ppu {
   Snes* snes;
-  // vram access
   uint16_t vram[0x8000];
   uint16_t vramPointer;
   bool vramIncrementOnHigh;
   uint16_t vramIncrement;
   uint8_t vramRemapMode;
   uint16_t vramReadBuffer;
-  // cgram access
   uint16_t cgram[0x100];
   uint8_t cgramPointer;
   bool cgramSecondWrite;
   uint8_t cgramBuffer;
-  // oam access
   uint16_t oam[0x100];
   uint8_t highOam[0x20];
   uint8_t oamAdr;
@@ -57,42 +54,35 @@ struct Ppu {
   bool oamInHighWritten;
   bool oamSecondWrite;
   uint8_t oamBuffer;
-  // object/sprites
   bool objPriority;
   uint16_t objTileAdr1;
   uint16_t objTileAdr2;
   uint8_t objSize;
-  uint8_t objPixelBuffer[256]; // line buffers
+  uint8_t objPixelBuffer[256];
   uint8_t objPriorityBuffer[256];
   bool timeOver;
   bool rangeOver;
   bool objInterlace;
-  // background layers
   BgLayer bgLayer[4];
   uint8_t scrollPrev;
   uint8_t scrollPrev2;
   uint8_t mosaicSize;
   uint8_t mosaicStartLine;
-  // layers
   Layer layer[5];
-  // mode 7
-  int16_t m7matrix[8]; // a, b, c, d, x, y, h, v
+  int16_t m7matrix[8];
   uint8_t m7prev;
   bool m7largeField;
   bool m7charFill;
   bool m7xFlip;
   bool m7yFlip;
   bool m7extBg;
-  // mode 7 internal
   int32_t m7startX;
   int32_t m7startY;
-  // windows
   WindowLayer windowLayer[6];
   uint8_t window1left;
   uint8_t window1right;
   uint8_t window2left;
   uint8_t window2right;
-  // color math
   uint8_t clipMode;
   uint8_t preventMathMode;
   bool addSubscreen;
@@ -102,7 +92,6 @@ struct Ppu {
   uint8_t fixedColorR;
   uint8_t fixedColorG;
   uint8_t fixedColorB;
-  // settings
   bool forcedBlank;
   uint8_t brightness;
   uint8_t mode;
@@ -110,11 +99,10 @@ struct Ppu {
   bool evenFrame;
   bool pseudoHires;
   bool overscan;
-  bool frameOverscan; // if we are overscanning this frame (determined at 0,225)
+  bool frameOverscan;
   bool interlace;
-  bool frameInterlace; // if we are interlacing this frame (determined at start vblank)
+  bool frameInterlace;
   bool directColor;
-  // latching
   uint16_t hCount;
   uint16_t vCount;
   bool hCountSecond;
@@ -122,8 +110,6 @@ struct Ppu {
   bool countersLatched;
   uint8_t ppu1openBus;
   uint8_t ppu2openBus;
-  // pixel buffer (xbgr)
-  // times 2 for even and odd frame
   uint8_t pixelBuffer[512 * 4 * 239 * 2];
 };
 

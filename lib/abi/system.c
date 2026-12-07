@@ -154,7 +154,6 @@ unsigned int system_leasepath(char *out, unsigned int size, char *device)
 char *system_address(char *device, char *value, char *key, char *out, unsigned int size)
 {
 
-    /* the value when one is given, else the networks entry whose device is this one; a dynamic entry takes its lease when there is one */
     if (!cstring_length(value))
     {
 

@@ -408,7 +408,6 @@ void vga_setmode(unsigned int flags, unsigned int vdisplay, unsigned int vscan, 
 
     }
 
-    /* 0x11 */
     outar(0x12, 0x0F);
     outar(0x13, 0x00);
     outar(0x14, 0x00);

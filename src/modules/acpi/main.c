@@ -336,7 +336,6 @@ static struct acpi_sdth *gettable(unsigned int index)
 
 }
 
-/* where the last NameSeg of the NameString at offset is, and how many bytes the NameString takes */
 static struct namestring getnamestring(struct aml *aml, unsigned int offset)
 {
 
@@ -373,7 +372,6 @@ static struct namestring getnamestring(struct aml *aml, unsigned int offset)
 
 }
 
-/* Name (<name>, <integer>) anywhere in the tables, the way firmware stores addresses it patches at boot */
 static struct integer findnamedinteger(struct aml *name, unsigned int nameoffset)
 {
 
@@ -422,7 +420,6 @@ static struct integer findnamedinteger(struct aml *name, unsigned int nameoffset
 
 }
 
-/* an integer operand: a constant, or a name holding one */
 static struct integer getoperand(struct aml *aml, unsigned int offset)
 {
 
@@ -540,7 +537,6 @@ static struct fieldunit findfieldunit(struct aml *aml, char *name)
             if (end > aml->length || namestring.seg + 4 > aml->length)
                 continue;
 
-            /* field list: named and reserved units add their bit widths, access entries take no bits */
             for (offset += 1; offset < end;)
             {
 

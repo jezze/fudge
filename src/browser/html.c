@@ -129,7 +129,6 @@ static unsigned int isquirky(char *text, unsigned int count)
     while (offset < count && isspace(text[offset]))
         offset++;
 
-    /* only a doctype named html, without one of the old public ids, keeps a page out of quirks mode */
     if (!matchlower(text + offset, count - offset, "html") || (offset + 4 < count && !isspace(text[offset + 4]) && text[offset + 4] != '>'))
         return 1;
 
@@ -832,7 +831,6 @@ static void readstarttag(struct parser *parser)
 
     readname(parser, name);
 
-    /* a late html or body tag still gives its attributes, as long as the element has none yet */
     if (cstring_match(name, "html"))
     {
 
@@ -898,7 +896,6 @@ static void readstarttag(struct parser *parser)
 
     selfclosing = readattributes(parser, node);
 
-    /* scripts always run, so what noscript holds is only text, as in a browser with scripting on */
     if (inlist("|script|style|noscript|", name))
         readraw(parser, node, name, 0);
     else if (inlist("|title|textarea|", name))
@@ -1455,7 +1452,6 @@ static void fillslot(struct html_document *document, unsigned int slot, unsigned
         if (matchslot(document, node, (name) ? name : ""))
         {
 
-            /* what a slot holds is shown only when nothing is given to it */
             if (document->shadow[slot] != HTML_SHADOW_FILLED)
                 clearchildren(document, slot);
 
@@ -1481,7 +1477,6 @@ static void attachshadow(struct html_document *document, unsigned int template)
 
     detach(document, template);
 
-    /* the template holds what the host had after what goes in its place, and keeps what no slot takes */
     light = document->nodes[host].first;
 
     while (document->nodes[host].first)
@@ -1506,7 +1501,6 @@ static void attachshadow(struct html_document *document, unsigned int template)
 
     document->shadow[host] = HTML_SHADOW_HOST;
 
-    /* slots of shadows inside this one were filled first, so they are passed over */
     for (node = html_next(document, host, host); node;)
     {
 
@@ -1535,7 +1529,6 @@ static void attachshadows(struct html_document *document)
 
     unsigned int node;
 
-    /* parsed nodes are in document order, so going backwards does a shadow inside another one first */
     for (node = document->nodecount - 1; node > 0; node--)
     {
 
@@ -1560,7 +1553,6 @@ unsigned int html_treehost(struct html_document *document, unsigned int node)
         if (document->shadow[parent] == HTML_SHADOW_HOST)
             return parent;
 
-        /* what a slot was given belongs where the host of the slot does */
         node = (document->shadow[parent] == HTML_SHADOW_FILLED) ? html_treehost(document, parent) : parent;
 
     }
@@ -1625,7 +1617,6 @@ static unsigned int clonenode(struct html_document *document, unsigned int node,
     if (!copy)
         return 0;
 
-    /* names, text and attribute values are never changed in place, so the copy shares them */
     document->nodes[copy].tag = document->nodes[node].tag;
     document->nodes[copy].name = document->nodes[node].name;
     document->nodes[copy].text = document->nodes[node].text;

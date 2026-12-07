@@ -3,7 +3,6 @@
 #define PNG_INPUT                       1024
 #define PNG_LINE                        8192
 
-/* deflate comes first so the refill finds the png; read reads count bytes of the file at offset */
 struct png
 {
 
