@@ -44,7 +44,6 @@ void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
 
 }
 
-/* an absolute position, 0 to 65535 across each axis of whatever the device covers */
 void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, unsigned short y)
 {
 
@@ -93,7 +92,6 @@ void mouse_notifyrelease(struct mouse_interface *interface, unsigned int button)
 
 }
 
-/* a mask of all buttons held, bit 0 for button 1; presses and releases are told for the ones that changed */
 void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons)
 {
 
