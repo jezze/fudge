@@ -52,6 +52,7 @@
 #define TOUCH_PADCOUNTS     1600
 #define TOUCH_WHEELCOUNTS   24
 #define TOUCH_TAPTICKS      12
+#define TOUCH_TAPTRAVEL     50
 #define TOUCH_AREAHEIGHT    5
 #define TOUCH_AREAS         3
 #define TOUCH_CONTACTS      5
@@ -107,21 +108,6 @@ struct input
 
 };
 
-struct touchcontact
-{
-
-    unsigned int active;
-    unsigned int id;
-    unsigned int area;
-    unsigned int zone;
-    unsigned int pressed;
-    unsigned int downtime;
-    unsigned int travel;
-    int lastx;
-    int lasty;
-
-};
-
 struct inputs
 {
 
@@ -141,10 +127,51 @@ struct linked
 struct keymap
 {
 
-    char path[256];
+    char path[REFERENCESIZE];
     struct keys_map map[KEYS_MAPSIZE];
     unsigned int count;
     struct keys keys;
+
+};
+
+struct touchcontact
+{
+
+    unsigned int active;
+    unsigned int id;
+    unsigned int area;
+    unsigned int zone;
+    unsigned int pressed;
+    unsigned int downtime;
+    unsigned int travel;
+    int lastx;
+    int lasty;
+
+};
+
+struct touch
+{
+
+    struct touchcontact contacts[TOUCH_CONTACTS];
+    unsigned int pointer;
+    unsigned int fingers;
+    unsigned int downtime;
+    unsigned int travel;
+    unsigned int time;
+    unsigned int button;
+    unsigned int pressed;
+    unsigned int dragging;
+    unsigned int tapped;
+    unsigned int taptime;
+    unsigned int secondtap;
+    unsigned int speed;
+    unsigned int source;
+    int accx;
+    int accy;
+    int accw;
+    int motionx;
+    int motiony;
+    int wheel;
 
 };
 
@@ -194,7 +221,7 @@ static void onvideoinfo(struct message *message);
 static void reconfigure(void);
 
 static struct state state;
-static struct {struct touchcontact contacts[TOUCH_CONTACTS]; unsigned int pointer; unsigned int downtime; unsigned int travel; unsigned int fingers; unsigned int button; unsigned int pressed; unsigned int speed; unsigned int source; unsigned int time; unsigned int tapped; unsigned int taptime; unsigned int dragging; unsigned int secondtap; int accx; int accy; int accw; int motionx; int motiony; int wheel;} touch;
+static struct touch touch;
 static unsigned int linebuffer[LINEBUFFER];
 static char *fontn[FONTS] = {
     "initrd:data/font/ter-112n.pcf",
@@ -573,7 +600,7 @@ static void loadkeymap(struct keymap *keymap, char *path)
     char *line;
 
     buffer_clear(keymap->map, KEYS_MAPSIZE * sizeof (struct keys_map));
-    cstring_write_fmt(keymap->path, 256, 0, "%s\\0", path);
+    cstring_write_fmt(keymap->path, REFERENCESIZE, 0, "%s\\0", path);
 
     keymap->count = 0;
 
@@ -4529,6 +4556,20 @@ static unsigned int findcontact(unsigned int id, unsigned int active)
 
 }
 
+static unsigned int gettravel(int dx, int dy)
+{
+
+    return ((dx < 0) ? -dx : dx) + ((dy < 0) ? -dy : dy);
+
+}
+
+static unsigned int istap(struct message_touchcontact *contact, unsigned int downtime, unsigned int travel)
+{
+
+    return contact->time - downtime <= TOUCH_TAPTICKS && travel <= contact->xmax / TOUCH_TAPTRAVEL;
+
+}
+
 static unsigned int countfingers(void)
 {
 
@@ -4659,7 +4700,7 @@ static void ontouchcontact(struct message *message)
         dy = (int)contact->y - slot->lasty;
         slot->lastx = contact->x;
         slot->lasty = contact->y;
-        slot->travel += ((dx < 0) ? -dx : dx) + ((dy < 0) ? -dy : dy);
+        slot->travel += gettravel(dx, dy);
         slot->zone = zone;
 
         if (slot->area && !zone && !touch.button)
@@ -4712,7 +4753,7 @@ static void ontouchcontact(struct message *message)
     if (slot->area)
     {
 
-        if (!contact->tip && !slot->pressed && !touch.button && touch.pointer == TOUCH_CONTACTS && !countfingers() && contact->time - slot->downtime <= TOUCH_TAPTICKS && slot->travel <= contact->xmax / 50u)
+        if (!contact->tip && !slot->pressed && !touch.button && touch.pointer == TOUCH_CONTACTS && !countfingers() && istap(contact, slot->downtime, slot->travel))
         {
 
             touch.secondtap = 0;
@@ -4761,8 +4802,7 @@ static void ontouchcontact(struct message *message)
 
     }
 
-    if (countfingers() > touch.fingers)
-        touch.fingers = countfingers();
+    touch.fingers = util_max(touch.fingers, countfingers());
 
     if (index != touch.pointer)
         return;
@@ -4770,7 +4810,7 @@ static void ontouchcontact(struct message *message)
     if (contact->tip)
     {
 
-        touch.travel += ((dx < 0) ? -dx : dx) + ((dy < 0) ? -dy : dy);
+        touch.travel += gettravel(dx, dy);
 
         if (touch.fingers >= 2)
         {
@@ -4807,7 +4847,7 @@ static void ontouchcontact(struct message *message)
 
     }
 
-    if (contact->time - touch.downtime <= TOUCH_TAPTICKS && touch.travel <= contact->xmax / 50u && !slot->pressed && !touch.button)
+    if (istap(contact, touch.downtime, touch.travel) && !slot->pressed && !touch.button)
         endtap(contact->time, touch.fingers);
 
 }
@@ -5390,7 +5430,6 @@ void init(void)
 {
 
     touch.pointer = TOUCH_CONTACTS;
-    touch.speed = MOUSE_NORMAL;
 
     keys_init(&state.keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     keys_init(&state.plainkeys, KEYS_LAYOUT_QWERTY_US, (void *)0);
