@@ -15,6 +15,7 @@ static unsigned int oninfo(struct audio_interface *interface, unsigned int sourc
         audioinfo.rate = interface->rate;
         audioinfo.channels = interface->channels;
         audioinfo.bits = interface->bits;
+        audioinfo.queued = interface->getqueued();
 
         return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
 
@@ -98,13 +99,14 @@ void audio_unregisterinterface(struct audio_interface *interface)
 
 }
 
-void audio_initinterface(struct audio_interface *interface, unsigned int (*setformat)(unsigned int rate, unsigned int channels, unsigned int bits), unsigned int (*write)(void *buffer, unsigned int count))
+void audio_initinterface(struct audio_interface *interface, unsigned int (*setformat)(unsigned int rate, unsigned int channels, unsigned int bits), unsigned int (*write)(void *buffer, unsigned int count), unsigned int (*getqueued)(void))
 {
 
     resource_init(&interface->resource, RESOURCE_AUDIOINTERFACE, interface, operands_place);
 
     interface->setformat = setformat;
     interface->write = write;
+    interface->getqueued = getqueued;
 
 }
 

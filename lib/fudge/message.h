@@ -363,6 +363,7 @@ struct message_audioinfo
     unsigned int rate;
     unsigned int channels;
     unsigned int bits;
+    unsigned int queued;
 
 };
 

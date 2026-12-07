@@ -7,6 +7,10 @@
 #define FRAMESIZE                       4
 #define FRAMEMAX                        (MESSAGE_SIZE / FRAMESIZE)
 #define CUSHION                         3
+#define SETTLE                          60
+#define SMOOTH                          16
+#define MARGIN                          (RATE / 50 * FRAMESIZE)
+#define STRETCH                         1000
 #define ROOT                            1
 #define ROOTRECORDS                     2
 #define DEVICES                         4
@@ -55,6 +59,16 @@ struct resampler
 
 };
 
+struct drift
+{
+
+    unsigned int ticks;
+    unsigned int average;
+    unsigned int setpoint;
+    int adjust;
+
+};
+
 struct device
 {
 
@@ -64,6 +78,7 @@ struct device
     unsigned int volume;
     unsigned int rate;
     unsigned int pending;
+    struct drift drift;
     struct resampler resampler;
     unsigned char output[MESSAGE_SIZE];
 
@@ -164,6 +179,7 @@ static void sendinfo(unsigned int target)
     audioinfo.rate = RATE;
     audioinfo.channels = 2;
     audioinfo.bits = 16;
+    audioinfo.queued = 0;
 
     channel_send(target, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
 
@@ -232,6 +248,7 @@ static unsigned int render(struct device *device, unsigned int frames)
 {
 
     struct resampler *resampler = &device->resampler;
+    unsigned int rate = device->rate + device->drift.adjust * (int)(device->rate / STRETCH);
     unsigned int count = 0;
     unsigned int i;
 
@@ -241,19 +258,23 @@ static unsigned int render(struct device *device, unsigned int frames)
         int left = scale(sums[i * 2], device->volume);
         int right = scale(sums[i * 2 + 1], device->volume);
 
-        if (device->rate == RATE)
+        if (rate == RATE)
         {
 
             putframe(device->output, count++, left, right);
+
+            /* the resampler takes over from here when the drift is corrected */
+            resampler->previous[0] = left;
+            resampler->previous[1] = right;
 
             continue;
 
         }
 
-        while (resampler->phase < device->rate)
+        while (resampler->phase < rate)
         {
 
-            int fraction = resampler->phase * 32768 / device->rate;
+            int fraction = resampler->phase * 32768 / rate;
 
             putframe(device->output, count++, resampler->previous[0] + (left - resampler->previous[0]) * fraction / 32768, resampler->previous[1] + (right - resampler->previous[1]) * fraction / 32768);
 
@@ -261,7 +282,7 @@ static unsigned int render(struct device *device, unsigned int frames)
 
         }
 
-        resampler->phase -= device->rate;
+        resampler->phase -= rate;
         resampler->previous[0] = left;
         resampler->previous[1] = right;
 
@@ -376,6 +397,61 @@ static void oninfo(struct message *message)
 
 }
 
+/* the device plays by its own clock, not the timer's: hold what it has queued where it settled by stretching what is sent to it a little */
+static void trackdrift(struct device *device)
+{
+
+    struct drift *drift = &device->drift;
+    struct message_audioinfo audioinfo;
+
+    if (!channel_request(device->target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo) || !audioinfo.queued)
+    {
+
+        drift->ticks = 0;
+        drift->adjust = 0;
+
+        return;
+
+    }
+
+    if (!drift->ticks)
+        drift->average = audioinfo.queued;
+    else if (audioinfo.queued > drift->average)
+        drift->average += (audioinfo.queued - drift->average) / SMOOTH;
+    else
+        drift->average -= (drift->average - audioinfo.queued) / SMOOTH;
+
+    if (drift->ticks < SETTLE)
+    {
+
+        drift->ticks++;
+        drift->setpoint = drift->average;
+
+    }
+
+    else if (drift->average > drift->setpoint + MARGIN)
+    {
+
+        drift->adjust = -1;
+
+    }
+
+    else if (drift->average + MARGIN < drift->setpoint)
+    {
+
+        drift->adjust = 1;
+
+    }
+
+    else if ((drift->adjust < 0 && drift->average <= drift->setpoint) || (drift->adjust > 0 && drift->average >= drift->setpoint))
+    {
+
+        drift->adjust = 0;
+
+    }
+
+}
+
 static void ontimertick(struct message *message)
 {
 
@@ -386,6 +462,7 @@ static void ontimertick(struct message *message)
 
         unsigned int elapsed = timertick->counter - pace.counter;
         unsigned int played;
+        unsigned int i;
 
         if (!pace.started || elapsed > hz)
             elapsed = 0;
@@ -396,6 +473,9 @@ static void ontimertick(struct message *message)
         played = pace.rest / hz;
         pace.rest %= hz;
         pace.ahead = (played < pace.ahead) ? pace.ahead - played : 0;
+
+        for (i = 0; i < devices.count; i++)
+            trackdrift(&devices.list[i]);
 
         if (!flush())
             return;

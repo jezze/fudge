@@ -20,6 +20,7 @@
 #define NABM_POSR                       0x16
 #define NABM_POSR_DCH                   (1 << 0)
 #define NABM_POSR_CLEAR                 0x1C
+#define NABM_POPICB                     0x18
 #define NABM_POCR                       0x1B
 #define NABM_POCR_RPBM                  (1 << 0)
 #define NABM_POCR_RR                    (1 << 1)
@@ -197,6 +198,33 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
 
 }
 
+static unsigned int audiointerface_getqueued(void)
+{
+
+    unsigned int queued = 0;
+
+    spinlock_acquire(&spinlock);
+
+    if (running && !(io_inw(nabm + NABM_POSR) & NABM_POSR_DCH))
+    {
+
+        unsigned int last = io_inb(nabm + NABM_POLVI);
+        unsigned int i;
+
+        /* what is left of the buffer being played, in samples, then the buffers after it */
+        queued = io_inw(nabm + NABM_POPICB) * 2;
+
+        for (i = io_inb(nabm + NABM_POCIV); i != last; i = (i + 1) % ENTRIES)
+            queued += entries[(i + 1) % ENTRIES].samples * 2;
+
+    }
+
+    spinlock_release(&spinlock);
+
+    return queued;
+
+}
+
 static void driver_init(unsigned int id)
 {
 
@@ -204,7 +232,7 @@ static void driver_init(unsigned int id)
     entries = (struct entry *)(((unsigned long)memory + 7) & ~7UL);
     buffers = (unsigned char *)(entries + ENTRIES);
 
-    audio_initinterface(&audiointerface, audiointerface_setformat, audiointerface_write);
+    audio_initinterface(&audiointerface, audiointerface_setformat, audiointerface_write, audiointerface_getqueued);
 
     audiointerface.rate = 48000;
     audiointerface.channels = 2;

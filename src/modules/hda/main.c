@@ -822,6 +822,22 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
 
 }
 
+static unsigned int audiointerface_getqueued(void)
+{
+
+    unsigned int queued;
+
+    spinlock_acquire(&spinlock);
+    update();
+
+    queued = stream.queued;
+
+    spinlock_release(&spinlock);
+
+    return queued;
+
+}
+
 static unsigned int istigerlake(unsigned int id)
 {
 
@@ -941,7 +957,7 @@ static void driver_init(unsigned int id)
 
     }
 
-    audio_initinterface(&audiointerface, audiointerface_setformat, audiointerface_write);
+    audio_initinterface(&audiointerface, audiointerface_setformat, audiointerface_write, audiointerface_getqueued);
 
     audiointerface.rate = 0;
     audiointerface.channels = 2;

@@ -103,6 +103,7 @@ static unsigned char controlmemory[VIRTIO_QUEUEMEMORY];
 static unsigned char txmemory[VIRTIO_QUEUEMEMORY];
 static unsigned char buffers[BUFFERS][BUFFERSIZE];
 static struct status statuses[BUFFERS];
+static unsigned int lengths[BUFFERS];
 static struct xfer xfer;
 static struct header response;
 static struct info info;
@@ -276,6 +277,8 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
         head = txnext * 3;
 
         buffer_copy(buffers[txnext], buffer, count);
+
+        lengths[txnext] = count;
         virtio_setdesc(&txqueue, head, &xfer, sizeof (struct xfer), VIRTIO_DESC_NEXT, head + 1);
         virtio_setdesc(&txqueue, head + 1, buffers[txnext], count, VIRTIO_DESC_NEXT, head + 2);
         virtio_setdesc(&txqueue, head + 2, &statuses[txnext], sizeof (struct status), VIRTIO_DESC_WRITE, 0);
@@ -293,10 +296,28 @@ static unsigned int audiointerface_write(void *buffer, unsigned int count)
 
 }
 
+static unsigned int audiointerface_getqueued(void)
+{
+
+    unsigned int queued = 0;
+    unsigned int i;
+
+    spinlock_acquire(&spinlock);
+    reclaim();
+
+    for (i = 0; i < txpending; i++)
+        queued += lengths[(txnext + BUFFERS - txpending + i) % BUFFERS];
+
+    spinlock_release(&spinlock);
+
+    return queued;
+
+}
+
 static void driver_init(unsigned int id)
 {
 
-    audio_initinterface(&audiointerface, audiointerface_setformat, audiointerface_write);
+    audio_initinterface(&audiointerface, audiointerface_setformat, audiointerface_write, audiointerface_getqueued);
 
 }
 
