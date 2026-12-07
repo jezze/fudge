@@ -133,13 +133,25 @@ static void handleirq(unsigned int irq)
 
         }
 
-        lock = (extended || pause) ? 0 : getlock(data & 0x7F);
+        if (data == SCANCODE_PAUSE)
+        {
+
+            pause = 2;
+
+            return;
+
+        }
 
         if (pause)
+        {
+
             pause--;
 
-        if (data == SCANCODE_PAUSE)
-            pause = 2;
+            return;
+
+        }
+
+        lock = extended ? 0 : getlock(data & 0x7F);
 
         if (data == 0xE0)
         {
