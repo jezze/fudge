@@ -57,6 +57,30 @@
 #define TOUCH_AREAS         3
 #define TOUCH_CONTACTS      5
 #define LINEBUFFER          3840
+#define BUTTON_LEFT         1
+#define BUTTON_RIGHT        2
+#define BUTTON_MIDDLE       3
+#define BUTTONMASK_LEFT     1
+#define BUTTONMASK_RIGHT    2
+#define IDSIZE              64
+#define REPLYSIZE           64
+#define IMAGEPATHSIZE       64
+#define PALETTESIZE         64
+#define COLORNAMESIZE       64
+#define COMMANDSIZE         128
+#define CMAPSIZE            768
+#define KEYMAPSIZE          0x2000
+#define KEYLEVELS           4
+#define KEYCODESIZE         4
+#define FONT_STEPHEIGHT     320
+#define FONT_LINEHEIGHT     12
+#define FONT_LINESTEP       4
+#define MOUSE_MOVEMAX       127
+#define MOUSE_POSITIONMAX   65535
+#define SCROLL_PAGEMIN      16
+#define CONFIG_SECTIONS     "video keyboard mouse touch wm-bindings"
+#define CONFIG_LINKS        "wm " CONFIG_SECTIONS
+#define BINDINGS_LIST       "wm-bindings.binding"
 
 struct listing
 {
@@ -223,6 +247,7 @@ static void reconfigure(void);
 static struct state state;
 static struct touch touch;
 static unsigned int linebuffer[LINEBUFFER];
+static char textbuffer[TEXTBOX_SIZE];
 static char *fontn[FONTS] = {
     "initrd:data/font/ter-112n.pcf",
     "initrd:data/font/ter-114n.pcf",
@@ -328,10 +353,10 @@ static void requestvideoinfo(unsigned int channel)
 static void configurevideo(unsigned int channel)
 {
 
-    unsigned char black[768];
+    unsigned char black[CMAPSIZE];
 
-    buffer_clear(black, 768);
-    channel_send(channel, MESSAGE_TYPE_VIDEOCMAP, 768, &black);
+    buffer_clear(black, CMAPSIZE);
+    channel_send(channel, MESSAGE_TYPE_VIDEOCMAP, CMAPSIZE, &black);
     channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[0].videoconf);
     requestvideoinfo(channel);
 
@@ -434,30 +459,29 @@ static char *getfield(char *list, unsigned int index, char *key)
 static void loadbackground(char *path, unsigned int length)
 {
 
-    if (length && length < 256)
+    if (length && length < REFERENCESIZE)
     {
 
-        char name[256];
-        char size[64];
+        char name[REFERENCESIZE];
+        char size[REPLYSIZE];
         unsigned int count;
 
         buffer_copy(name, path, length);
 
         name[length] = 0;
-        count = system_feed(0, 0, size, 63, "mapimage %s mem:background", name);
+        count = system_feed(0, 0, size, REPLYSIZE - 1, "mapimage %s mem:background", name);
         size[count] = 0;
 
         if (count)
         {
 
-            char data[128];
-
+            char data[COMMANDSIZE];
             unsigned int i;
 
-            parser_parse(0, "root", cstring_write_fmt(data, 128, 0, "= background %s", size), data);
+            parser_parse(0, "root", cstring_write_fmt(data, COMMANDSIZE, 0, "= background %s", size), data);
 
             for (i = 1; i < VIDEOS; i++)
-                parser_parse(0, "root", cstring_write_fmt(data, 128, 0, "= background%u %s", &i, size), data);
+                parser_parse(0, "root", cstring_write_fmt(data, COMMANDSIZE, 0, "= background%u %s", &i, size), data);
 
             pool_loadresources();
 
@@ -490,21 +514,21 @@ static unsigned int getquotednumber(char *data, unsigned int count, unsigned int
 static void loadimage(struct blit_image *image, char *directory, char *name, unsigned int scale, char *palette)
 {
 
-    char path[64];
-    char reply[64];
+    char path[IMAGEPATHSIZE];
+    char reply[REPLYSIZE];
     unsigned int target;
     unsigned int id;
     unsigned int count;
     struct record record;
 
-    cstring_write_fmt(path, 64, 0, "mem:%s-%s\\0", directory, name);
+    cstring_write_fmt(path, IMAGEPATHSIZE, 0, "mem:%s-%s\\0", directory, name);
 
     target = fs_auth(path);
 
     if (image->pixels)
         fs_munmap(target, fs_walk(target, 0, path));
 
-    count = system_feed(0, 0, reply, 63, "mapimage -scale %u -palette \"%s\" initrd:data/toffee/%s.tof %s", &scale, palette, name, path);
+    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -scale %u -palette \"%s\" initrd:data/toffee/%s.tof %s", &scale, palette, name, path);
     image->pixels = 0;
     image->width = getquotednumber(reply, count, 0);
     image->height = getquotednumber(reply, count, 1);
@@ -525,9 +549,9 @@ static void loadcursor(unsigned int type, char *name, int hotx, int hoty)
     unsigned int body = cmap_get(CMAP_CURSORBODY);
     unsigned int dark = 0;
     unsigned int light = cmap_get(CMAP_CURSORLIGHT);
-    char palette[64];
+    char palette[PALETTESIZE];
 
-    cstring_write_fmt(palette, 64, 0, "%H8u %H8u %H8u %H8u\\0", &shadow, &body, &dark, &light);
+    cstring_write_fmt(palette, PALETTESIZE, 0, "%H8u %H8u %H8u %H8u\\0", &shadow, &body, &dark, &light);
     loadimage(&state.cursors[type], "cursor", name, state.cursorscale, palette);
     blit_setmouse(type, &state.cursors[type], hotx * (int)state.cursorscale / 100, hoty * (int)state.cursorscale / 100);
 
@@ -576,12 +600,12 @@ static void setkey(struct keymap *keymap, char *line, unsigned int length)
 
         unsigned int i;
 
-        for (i = 0; i < 4; i++)
+        for (i = 0; i < KEYLEVELS; i++)
         {
 
             struct keys_code *code = &keymap->map[scancode].code[i];
 
-            code->length = utf8_write((char *)code->value, 4, getnumber(line, length, i + 1, 16, 0));
+            code->length = utf8_write((char *)code->value, KEYCODESIZE, getnumber(line, length, i + 1, 16, 0));
 
         }
 
@@ -594,7 +618,7 @@ static void setkey(struct keymap *keymap, char *line, unsigned int length)
 static void loadkeymap(struct keymap *keymap, char *path)
 {
 
-    static char data[0x2000];
+    static char data[KEYMAPSIZE];
     unsigned int count = 0;
     unsigned int linelength;
     char *line;
@@ -605,7 +629,7 @@ static void loadkeymap(struct keymap *keymap, char *path)
     keymap->count = 0;
 
     if (cstring_length(path))
-        count = system_feed(0, 0, data, 0x2000, "mq -query .keys -format \"{scancode} {levels}\" %s", path);
+        count = system_feed(0, 0, data, KEYMAPSIZE, "mq -query .keys -format \"{scancode} {levels}\" %s", path);
 
     for (line = data; line < data + count; line += linelength + 1)
     {
@@ -666,13 +690,13 @@ static unsigned int readarea(char *value, unsigned int fallback)
 {
 
     if (cstring_match(value, "left"))
-        return 1;
+        return BUTTON_LEFT;
 
     if (cstring_match(value, "right"))
-        return 2;
+        return BUTTON_RIGHT;
 
     if (cstring_match(value, "middle"))
-        return 3;
+        return BUTTON_MIDDLE;
 
     if (cstring_match(value, "off"))
         return 0;
@@ -716,9 +740,9 @@ static unsigned int addinput(unsigned int type, char *name)
     input->scroll = SCROLL_NORMAL;
     input->keymap = KEYMAPS;
     input->doubletap = DOUBLETAP_DRAG;
-    input->areas[0] = 1;
-    input->areas[1] = 3;
-    input->areas[2] = 2;
+    input->areas[0] = BUTTON_LEFT;
+    input->areas[1] = BUTTON_MIDDLE;
+    input->areas[2] = BUTTON_RIGHT;
 
     return index;
 
@@ -744,7 +768,7 @@ static void readinput(unsigned int type, char *list, unsigned int i)
 
     case INPUT_KEYBOARD:
         map = getfield(list, i, "map");
-        input->keymap = getkeymap(index, (map[0] && cstring_length(map) < 256) ? map : KEYMAP_DEFAULT);
+        input->keymap = getkeymap(index, (map[0] && cstring_length(map) < REFERENCESIZE) ? map : KEYMAP_DEFAULT);
 
         break;
 
@@ -755,9 +779,9 @@ static void readinput(unsigned int type, char *list, unsigned int i)
 
     case INPUT_TOUCH:
         input->doubletap = cstring_match(getfield(list, i, "doubletap"), "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
-        input->areas[0] = readarea(getfield(list, i, "bottomleft"), 1);
-        input->areas[1] = readarea(getfield(list, i, "bottommiddle"), 3);
-        input->areas[2] = readarea(getfield(list, i, "bottomright"), 2);
+        input->areas[0] = readarea(getfield(list, i, "bottomleft"), BUTTON_LEFT);
+        input->areas[1] = readarea(getfield(list, i, "bottommiddle"), BUTTON_MIDDLE);
+        input->areas[2] = readarea(getfield(list, i, "bottomright"), BUTTON_RIGHT);
         input->speed = readspeed(getfield(list, i, "speed"));
 
         break;
@@ -937,8 +961,8 @@ static void readbindings(void)
 
     bind_reset();
 
-    for (i = 0; getfield("wm-bindings.binding", i, "key")[0]; i++)
-        bind_add(getfield("wm-bindings.binding", i, "key"), getfield("wm-bindings.binding", i, "mod"), getfield("wm-bindings.binding", i, "action"), getfield("wm-bindings.binding", i, "command"));
+    for (i = 0; getfield(BINDINGS_LIST, i, "key")[0]; i++)
+        bind_add(getfield(BINDINGS_LIST, i, "key"), getfield(BINDINGS_LIST, i, "mod"), getfield(BINDINGS_LIST, i, "action"), getfield(BINDINGS_LIST, i, "command"));
 
 }
 
@@ -974,12 +998,12 @@ static void loadtheme(char *path)
             struct mq_text n = mq_gettext(&document, name);
             struct mq_text v = mq_gettext(&document, value);
 
-            if (n.length && n.length < 64 && v.length)
+            if (n.length && n.length < COLORNAMESIZE && v.length)
             {
 
-                char text[64];
+                char text[COLORNAMESIZE];
 
-                cstring_write_fmt(text, 64, 0, "%w\\0", n.start, &n.length);
+                cstring_write_fmt(text, COLORNAMESIZE, 0, "%w\\0", n.start, &n.length);
                 cmap_set(text, cstring_read_value(v.start, v.length, 16));
 
             }
@@ -1012,7 +1036,7 @@ static void loadconfig(unsigned int config)
     if (config)
     {
 
-        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "video keyboard mouse touch wm-bindings");
+        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, CONFIG_SECTIONS);
 
         while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
             config_store(message->data, message->length);
@@ -2487,8 +2511,6 @@ static struct widget *gettextchild(struct widget *widget)
 
 }
 
-static char textbuffer[TEXTBOX_SIZE];
-
 static unsigned int copytext(struct widget *text)
 {
 
@@ -3381,7 +3403,7 @@ static void scrollpage(int direction)
     struct widget *scrollablewidget = getscrollablewidgetat(state.mouseposition.x, state.mouseposition.y);
 
     if (scrollablewidget)
-        scrollwidget(scrollablewidget, direction * util_max((int)widget_getview(scrollablewidget).size.h, 16));
+        scrollwidget(scrollablewidget, direction * util_max((int)widget_getview(scrollablewidget).size.h, SCROLL_PAGEMIN));
 
     sethover(gethoverwidgetat(state.mouseposition.x, state.mouseposition.y));
 
@@ -3918,7 +3940,7 @@ static void onkeypress(struct message *message)
 
                     channel_send(state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
 
-                    state.pressedsources[keypress->scancode & 0x7F] = state.focusedwindow->source;
+                    state.pressedsources[keypress->scancode & (KEYS_MAPSIZE - 1)] = state.focusedwindow->source;
 
                 }
 
@@ -3941,7 +3963,7 @@ static void onkeyrelease(struct message *message)
     {
 
         unsigned int id = keys_getcode(usekeymap(message->source), keyrelease->scancode, keyrelease->locks);
-        unsigned int offset = keyrelease->scancode & 0x7F;
+        unsigned int offset = keyrelease->scancode & (KEYS_MAPSIZE - 1);
         unsigned int target = (state.pressedsources[offset]) ? state.pressedsources[offset] : (state.focusedwindow) ? state.focusedwindow->source : 0;
 
         state.pressedsources[offset] = 0;
@@ -4073,7 +4095,7 @@ static void onmain(struct message *message)
     }
 
     if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wm video keyboard mouse touch wm-bindings"), "wm video keyboard mouse touch wm-bindings");
+        channel_send(config, MESSAGE_TYPE_LINK, cstring_length(CONFIG_LINKS), CONFIG_LINKS);
 
     applyinputs();
     configurevideo(state.video[0].channel);
@@ -4151,13 +4173,13 @@ static void releasebutton(unsigned int button)
     switch (button)
     {
 
-    case 1:
+    case BUTTON_LEFT:
         state.mousebuttonleft = 0;
         state.draggedthumb = 0;
 
         break;
 
-    case 2:
+    case BUTTON_RIGHT:
         state.mousebuttonright = 0;
 
         break;
@@ -4191,11 +4213,11 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 
     relayout = state.mousebuttonleft || state.mousebuttonright;
 
-    if (source == state.mousebuttonsource && state.mousebuttonleft && !(buttons & 1))
-        releasebutton(1);
+    if (source == state.mousebuttonsource && state.mousebuttonleft && !(buttons & BUTTONMASK_LEFT))
+        releasebutton(BUTTON_LEFT);
 
-    if (source == state.mousebuttonsource && state.mousebuttonright && !(buttons & 2))
-        releasebutton(2);
+    if (source == state.mousebuttonsource && state.mousebuttonright && !(buttons & BUTTONMASK_RIGHT))
+        releasebutton(BUTTON_RIGHT);
 
     state.mousemovement.x = x - state.mouseposition.x;
     state.mousemovement.y = y - state.mouseposition.y;
@@ -4306,8 +4328,8 @@ static void onmouseposition(struct message *message)
     {
 
         struct util_region region = (state.video[0].blit.framebuffer) ? state.video[0].blit.region : getarea();
-        int x = region.position.x + (int)((unsigned int)mouseposition->x * (region.size.w - 1) / 65535);
-        int y = region.position.y + (int)((unsigned int)mouseposition->y * (region.size.h - 1) / 65535);
+        int x = region.position.x + (int)((unsigned int)mouseposition->x * (region.size.w - 1) / MOUSE_POSITIONMAX);
+        int y = region.position.y + (int)((unsigned int)mouseposition->y * (region.size.h - 1) / MOUSE_POSITIONMAX);
 
         state.mouseremainder.x = 0;
         state.mouseremainder.y = 0;
@@ -4336,64 +4358,60 @@ static void pressbutton(unsigned int button)
     struct widget *window = getwidgetoftypeat(WIDGET_TYPE_WINDOW, state.mouseposition.x, state.mouseposition.y);
     struct widget *interactivewidget = getinteractivewidgetat(state.mouseposition.x, state.mouseposition.y);
 
+    switch (button)
     {
 
-        switch (button)
+    case BUTTON_LEFT:
+        state.mousebuttonleft = 1;
+
+        setfocuswindow(window);
+        grabthumb();
+
+        if (!state.draggedthumb)
+            setfocus(interactivewidget);
+
+        if (interactivewidget)
         {
 
-        case 1:
-            state.mousebuttonleft = 1;
+            struct widget *item = getitem(interactivewidget);
 
-            setfocuswindow(window);
-            grabthumb();
+            if (item && getselect(item))
+                item = 0;
 
-            if (!state.draggedthumb)
-                setfocus(interactivewidget);
+            if (item && (state.keys.mod & KEYS_MOD_SHIFT))
+                selectrange(item);
+            else if (item && (state.keys.mod & KEYS_MOD_CTRL))
+                toggleitem(item);
+            else if (item)
+                selectitem(item);
 
-            if (interactivewidget)
+            if (!item || !(state.keys.mod & (KEYS_MOD_SHIFT | KEYS_MOD_CTRL)))
+                clickwidget(interactivewidget);
+
+            if (interactivewidget->type == WIDGET_TYPE_CYCLE)
+                clickcycle(interactivewidget);
+
+            if (interactivewidget->type == WIDGET_TYPE_BOX)
             {
 
-                struct widget *item = getitem(interactivewidget);
+                unsigned int index = getpointerindex(interactivewidget);
 
-                if (item && getselect(item))
-                    item = 0;
-
-                if (item && (state.keys.mod & KEYS_MOD_SHIFT))
-                    selectrange(item);
-                else if (item && (state.keys.mod & KEYS_MOD_CTRL))
-                    toggleitem(item);
-                else if (item)
-                    selectitem(item);
-
-                if (!item || !(state.keys.mod & (KEYS_MOD_SHIFT | KEYS_MOD_CTRL)))
-                    clickwidget(interactivewidget);
-
-                if (interactivewidget->type == WIDGET_TYPE_CYCLE)
-                    clickcycle(interactivewidget);
-
-                if (interactivewidget->type == WIDGET_TYPE_BOX)
-                {
-
-                    unsigned int index = getpointerindex(interactivewidget);
-
-                    setmark(interactivewidget, index, index);
-
-                }
+                setmark(interactivewidget, index, index);
 
             }
 
-            break;
-
-        case 2:
-            state.mousebuttonright = 1;
-
-            break;
-
         }
 
-        redraw(1);
+        break;
+
+    case BUTTON_RIGHT:
+        state.mousebuttonright = 1;
+
+        break;
 
     }
+
+    redraw(1);
 
 }
 
@@ -4481,7 +4499,7 @@ static int scaletouch(int delta, int *accumulator, unsigned int range, unsigned 
 static unsigned int getbuttons(void)
 {
 
-    return (state.mousebuttonleft ? 1 : 0) | (state.mousebuttonright ? 2 : 0);
+    return (state.mousebuttonleft ? BUTTONMASK_LEFT : 0) | (state.mousebuttonright ? BUTTONMASK_RIGHT : 0);
 
 }
 
@@ -4491,8 +4509,8 @@ static void flushtouch(void)
     while (touch.motionx || touch.motiony)
     {
 
-        int x = util_clamp(touch.motionx, -127, 127);
-        int y = util_clamp(touch.motiony, -127, 127);
+        int x = util_clamp(touch.motionx, -MOUSE_MOVEMAX, MOUSE_MOVEMAX);
+        int y = util_clamp(touch.motiony, -MOUSE_MOVEMAX, MOUSE_MOVEMAX);
 
         moverelative(x, y, getbuttons(), touch.speed, touch.source);
 
@@ -4594,14 +4612,14 @@ static unsigned int getpressed(void)
 
     }
 
-    return 1;
+    return BUTTON_LEFT;
 
 }
 
 static void endtap(unsigned int time, unsigned int fingers)
 {
 
-    clicktouch((fingers >= 2 || touch.secondtap) ? 2 : 1);
+    clicktouch((fingers >= 2 || touch.secondtap) ? BUTTON_RIGHT : BUTTON_LEFT);
 
     touch.tapped = fingers < 2 && !touch.secondtap;
     touch.taptime = time;
@@ -4769,7 +4787,7 @@ static void ontouchcontact(struct message *message)
                 touch.secondtap = 0;
                 state.mousebuttonsource = touch.source;
 
-                pressbutton(1);
+                pressbutton(BUTTON_LEFT);
                 redraw(1);
 
             }
@@ -4818,7 +4836,7 @@ static void ontouchcontact(struct message *message)
     if (touch.dragging)
     {
 
-        releasebutton(1);
+        releasebutton(BUTTON_LEFT);
         redraw(1);
 
         touch.dragging = 0;
@@ -5020,6 +5038,7 @@ static void onvideoinfo(struct message *message)
 
     struct message_videoinfo videoinfo;
     unsigned int index = findvideo(message->source);
+    struct util_region area;
     unsigned int factor;
     unsigned int lineheight;
 
@@ -5030,8 +5049,6 @@ static void onvideoinfo(struct message *message)
 
     if (index)
     {
-
-        struct util_region area;
 
         if (videoinfo.framebuffer && videoinfo.connected)
             setupvideo(index, &videoinfo);
@@ -5049,8 +5066,8 @@ static void onvideoinfo(struct message *message)
 
     }
 
-    factor = util_min(videoinfo.height / 320, FONTS - 1);
-    lineheight = 12 + factor * 4;
+    factor = util_min(videoinfo.height / FONT_STEPHEIGHT, FONTS - 1);
+    lineheight = FONT_LINEHEIGHT + factor * FONT_LINESTEP;
 
     setupvideo(0, &videoinfo);
     arrangevideos();
@@ -5066,16 +5083,11 @@ static void onvideoinfo(struct message *message)
 
     render_setmouse(state.mouseposition.x, state.mouseposition.y, BLIT_MOUSE_ARROW);
 
-    {
+    area = getarea();
 
-        struct util_region area = getarea();
-
-        render_damage(0, 0, area.size.w, area.size.h);
-        render_place(state.rootwidget, &state.video[0].blit.region, &area);
-        placeroots();
-
-    }
-
+    render_damage(0, 0, area.size.w, area.size.h);
+    render_place(state.rootwidget, &state.video[0].blit.region, &area);
+    placeroots();
     update();
 
 }
@@ -5147,7 +5159,7 @@ static void onconfig(struct message *message)
 static struct widget *getaddressed(struct message *message, unsigned int size)
 {
 
-    char id[64];
+    char id[IDSIZE];
     unsigned int length;
 
     if (message->length <= size)
@@ -5155,7 +5167,7 @@ static struct widget *getaddressed(struct message *message, unsigned int size)
 
     length = message->length - size;
 
-    cstring_write_fmt(id, 64, 0, "%w\\0", (char *)message->data + size, &length);
+    cstring_write_fmt(id, IDSIZE, 0, "%w\\0", (char *)message->data + size, &length);
 
     return pool_getwidgetbyid(message->source, id);
 
@@ -5205,10 +5217,10 @@ static void onwmread(struct message *message)
 {
 
     unsigned int source = message->source;
-    char id[64];
+    char id[IDSIZE];
     struct widget *widget;
 
-    cstring_write_fmt(id, 64, 0, "%s\\0", message->data);
+    cstring_write_fmt(id, IDSIZE, 0, "%s\\0", message->data);
 
     widget = pool_getwidgetbyid(source, id);
 
@@ -5280,8 +5292,8 @@ static void parsefile(unsigned int source, char *path)
 static void setsettings(unsigned int source, char *data, unsigned int count)
 {
 
-    char alfi[256];
-    char path[256];
+    char alfi[REFERENCESIZE];
+    char path[REFERENCESIZE];
     struct list_item *current = 0;
     unsigned int length = buffer_findbyte(data, count, '\0');
     unsigned int colon = buffer_findbyte(data, length, ':');
@@ -5289,7 +5301,7 @@ static void setsettings(unsigned int source, char *data, unsigned int count)
     unsigned int dir;
     unsigned int name;
 
-    cstring_write_fmt(alfi, 256, 0, "%w\\0", data, &length);
+    cstring_write_fmt(alfi, REFERENCESIZE, 0, "%w\\0", data, &length);
 
     dir = fs_dirlength(alfi);
     name = cstring_length(alfi) - dir;
@@ -5297,7 +5309,7 @@ static void setsettings(unsigned int source, char *data, unsigned int count)
     if (name > 5 && buffer_match(alfi + dir + name - 5, ".alfi", 5))
         name -= 5;
 
-    cstring_write_fmt(path, 256, 0, "%wdata/config/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
+    cstring_write_fmt(path, REFERENCESIZE, 0, "%wdata/config/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
 
     while ((current = pool_nextsource(current, source)))
     {
@@ -5323,10 +5335,10 @@ static void onwmrenderfile(struct message *message)
 static void onwmflush(struct message *message)
 {
 
-    char id[64];
+    char id[IDSIZE];
     struct widget *widget;
 
-    cstring_write_fmt(id, 64, 0, "%s\\0", message->data);
+    cstring_write_fmt(id, IDSIZE, 0, "%s\\0", message->data);
 
     widget = pool_getwidgetbyid(message->source, id);
 
@@ -5390,12 +5402,12 @@ static void setupwidgets(void)
     for (i = 1; i < VIDEOS; i++)
     {
 
-        char data2[128];
-        char id[16];
+        char data2[COMMANDSIZE];
+        char id[IDSIZE];
 
-        parser_parse(0, "", cstring_write_fmt(data2, 128, 0, "+ layout id \"root%u\" flow \"stretch\"\n", &i), data2);
-        parser_parse(0, "", cstring_write_fmt(data2, 128, 0, "+ media id \"background%u\" in \"root%u\" source \"mem:background\"\n", &i, &i), data2);
-        cstring_write_fmt(id, 16, 0, "root%u\\0", &i);
+        parser_parse(0, "", cstring_write_fmt(data2, COMMANDSIZE, 0, "+ layout id \"root%u\" flow \"stretch\"\n", &i), data2);
+        parser_parse(0, "", cstring_write_fmt(data2, COMMANDSIZE, 0, "+ media id \"background%u\" in \"root%u\" source \"mem:background\"\n", &i, &i), data2);
+        cstring_write_fmt(id, IDSIZE, 0, "root%u\\0", &i);
 
         state.roots[i] = pool_getwidgetbyid(0, id);
 

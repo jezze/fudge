@@ -104,50 +104,23 @@ unsigned int text_getrowinfo(struct text_rowinfo *rowinfo, struct text_font *fon
 
         }
 
-        if (rowinfo->width + atlas->width > maxw && i > offset)
+        if (rowinfo->width + atlas->width > maxw && i > offset && wrap != ATTR_WRAP_NONE)
         {
 
-            switch (wrap)
+            if (wrap == ATTR_WRAP_WORD && foundspace)
             {
 
-            case ATTR_WRAP_WORD:
-                if (foundspace)
-                {
-
-                    rowinfo->width = sw;
-                    rowinfo->height = sh;
-                    rowinfo->iend = si;
-                    rowinfo->length = rowinfo->iend - rowinfo->istart;
-                    rowinfo->linebreak = 1;
-
-                    return si;
-
-                }
-
-                else
-                {
-
-                    rowinfo->iend = i;
-                    rowinfo->length = rowinfo->iend - rowinfo->istart;
-                    rowinfo->linebreak = 1;
-
-                    return i;
-
-                }
-
-                break;
-
-            case ATTR_WRAP_CHAR:
-                rowinfo->iend = i;
-                rowinfo->length = rowinfo->iend - rowinfo->istart;
-                rowinfo->linebreak = 1;
-
-                return i;
-
-            default:
-                break;
+                rowinfo->width = sw;
+                rowinfo->height = sh;
+                i = si;
 
             }
+
+            rowinfo->iend = i;
+            rowinfo->length = rowinfo->iend - rowinfo->istart;
+            rowinfo->linebreak = 1;
+
+            return i;
 
         }
 

@@ -22,6 +22,7 @@
 #define NUM_COMMANDS                    7
 #define NAME_SIZE                       256
 #define TEMPLATE_SIZE                   4096
+#define STRBUFFER_SIZE                  4096
 #define NUM_WIDGETS                     12
 #define NUM_ATTRIBUTES                  27
 
@@ -97,7 +98,7 @@ struct state
 
 };
 
-static char strbuffer[4096];
+static char strbuffer[STRBUFFER_SIZE];
 
 static void initstate(struct state *state, void *data, unsigned int count, unsigned int instance)
 {
@@ -229,7 +230,7 @@ static unsigned int readword(struct state *state, char *result, unsigned int cou
 static unsigned int getcommand(struct state *state)
 {
 
-    unsigned int count = readword(state, strbuffer, 4096);
+    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
 
     return (count) ? util_getkey(commands, NUM_COMMANDS, strbuffer) : NONE;
 
@@ -238,7 +239,7 @@ static unsigned int getcommand(struct state *state)
 static unsigned int getattribute(struct state *state)
 {
 
-    unsigned int count = readword(state, strbuffer, 4096);
+    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
 
     return (count) ? util_getkey(attributes, NUM_ATTRIBUTES, strbuffer) : 0;
 
@@ -247,7 +248,7 @@ static unsigned int getattribute(struct state *state)
 static unsigned int getwidget(struct state *state)
 {
 
-    unsigned int count = readword(state, strbuffer, 4096);
+    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
 
     return (count) ? util_getkey(widgets, NUM_WIDGETS, strbuffer) : 0;
 
@@ -291,7 +292,7 @@ static void parseattributes(struct state *state, struct widget *widget)
         if (attribute)
         {
 
-            unsigned int count = readword(state, strbuffer, 4096);
+            unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
             char *value = (count) ? strbuffer : 0;
 
             if (issamelabel(widget, attribute, value))
@@ -330,7 +331,7 @@ static void parsecomment(struct state *state)
 {
 
     while (!state->errors && !state->linebreak)
-        readword(state, strbuffer, 4096);
+        readword(state, strbuffer, STRBUFFER_SIZE);
 
 }
 
@@ -354,7 +355,7 @@ static void deletechildren(struct widget *widget)
 static void parsedelete(struct state *state, unsigned int source)
 {
 
-    unsigned int count = readword(state, strbuffer, 4096);
+    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
 
     if (count)
     {
@@ -837,7 +838,7 @@ static void parserecord(struct state *state, unsigned int source)
         if (state->linebreak)
             fail(state);
         else
-            record_setfield(record, name, (readword(state, strbuffer, 4096)) ? strbuffer : "");
+            record_setfield(record, name, (readword(state, strbuffer, STRBUFFER_SIZE)) ? strbuffer : "");
 
     }
 
@@ -897,7 +898,7 @@ static void parseunset(struct state *state, unsigned int source)
     record_remove(source, set, key);
 
     while (!state->linebreak)
-        readword(state, strbuffer, 4096);
+        readword(state, strbuffer, STRBUFFER_SIZE);
 
 }
 
@@ -942,7 +943,7 @@ static void parseinsert(struct state *state, unsigned int source, char *in)
 static void parseupdate(struct state *state, unsigned int source)
 {
 
-    unsigned int count = readword(state, strbuffer, 4096);
+    unsigned int count = readword(state, strbuffer, STRBUFFER_SIZE);
 
     if (count)
     {

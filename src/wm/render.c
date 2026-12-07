@@ -23,8 +23,6 @@
 #define SHADE_FOCUS                     2
 #define SHADE_DISABLED                  3
 
-static unsigned int hasdamage;
-
 struct area
 {
 
@@ -62,6 +60,7 @@ struct placeinfo
 
 };
 
+static unsigned int hasdamage;
 static struct area area;
 static struct util_position zeroposition;
 static struct util_size zerosize;
@@ -881,15 +880,6 @@ static struct util_size getsizeselect(struct widget *widget, struct util_size *l
 
 }
 
-static struct util_size getsizetext(struct widget *widget, struct util_size *limit, struct util_position *rowstart)
-{
-
-    struct util_size label = textsize(widget, limit, rowstart);
-
-    return util_size(label.w, label.h);
-
-}
-
 static void placebox(struct widget *widget)
 {
 
@@ -1451,7 +1441,7 @@ void render_init(void)
     setupcall(WIDGET_TYPE_MEDIA, getsizemedia, 0, rendermedia);
     setupcall(WIDGET_TYPE_PANEL, getsizepanel, placepanel, renderpanel);
     setupcall(WIDGET_TYPE_SELECT, getsizeselect, placeselect, renderselect);
-    setupcall(WIDGET_TYPE_TEXT, getsizetext, 0, rendertext);
+    setupcall(WIDGET_TYPE_TEXT, textsize, 0, rendertext);
     setupcall(WIDGET_TYPE_WINDOW, getsizefixed, placewindow, renderwindow);
 
 }

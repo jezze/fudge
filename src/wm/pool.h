@@ -28,7 +28,6 @@ unsigned int pool_gettextoffset(struct widget *widget, unsigned int index);
 void pool_bump(struct widget *widget);
 struct widget *pool_create(unsigned int source, unsigned int type, char *id, char *in);
 void pool_destroy(struct widget *widget);
-struct pool_rawresource *pool_createraw(struct widget *widget, char *source);
 struct text_font *pool_getfont(unsigned int index);
 void pool_setfont(unsigned int index, unsigned int lineheight);
 void pool_loadfont(unsigned int index, char *path);

@@ -16,6 +16,11 @@
 #define FRAME_INSET                     2
 #define FRAME_LINE                      3
 #define FRAME_COLORS                    4
+#define FRAME_LINE0                     1
+#define FRAME_LINE1                     3
+#define FRAME_LINE2                     5
+#define FRAME_LINE3                     7
+#define FRAME_ROWS                      7
 
 struct linesegment
 {
@@ -380,22 +385,22 @@ void blit_mouse(struct blit_display *display, unsigned int type, int mx, int my,
 void blit_frame(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int frame, unsigned int inset, unsigned int body)
 {
 
-    static struct linesegment line0[1] = {
+    static struct linesegment line0[FRAME_LINE0] = {
         {REL0, REL2, 0, 0, FRAME_SHADOW}
     };
-    static struct linesegment line1[3] = {
+    static struct linesegment line1[FRAME_LINE1] = {
         {REL0, REL0, 0, 1, FRAME_SHADOW},
         {REL0, REL2, 1, -1, FRAME_LINE},
         {REL2, REL2, -1, 0, FRAME_SHADOW}
     };
-    static struct linesegment line2[5] = {
+    static struct linesegment line2[FRAME_LINE2] = {
         {REL0, REL0, 0, 1, FRAME_SHADOW},
         {REL0, REL0, 1, 2, FRAME_LINE},
         {REL0, REL2, 2, -2, FRAME_INSET},
         {REL2, REL2, -2, -1, FRAME_LINE},
         {REL2, REL2, -1, 0, FRAME_SHADOW}
     };
-    static struct linesegment line3[7] = {
+    static struct linesegment line3[FRAME_LINE3] = {
         {REL0, REL0, 0, 1, FRAME_SHADOW},
         {REL0, REL0, 1, 2, FRAME_LINE},
         {REL0, REL0, 2, 3, FRAME_INSET},
@@ -404,14 +409,14 @@ void blit_frame(struct blit_display *display, struct util_region *region, int li
         {REL2, REL2, -2, -1, FRAME_LINE},
         {REL2, REL2, -1, 0, FRAME_SHADOW}
     };
-    static struct rowsegment rows[7] = {
-        {REL0, REL0, 0, 1, line0, 1},
-        {REL0, REL0, 1, 2, line1, 3},
-        {REL0, REL0, 2, 3, line2, 5},
-        {REL0, REL2, 3, -3, line3, 7},
-        {REL2, REL2, -3, -2, line2, 5},
-        {REL2, REL2, -2, -1, line1, 3},
-        {REL2, REL2, -1, 0, line0, 1}
+    static struct rowsegment rows[FRAME_ROWS] = {
+        {REL0, REL0, 0, 1, line0, FRAME_LINE0},
+        {REL0, REL0, 1, 2, line1, FRAME_LINE1},
+        {REL0, REL0, 2, 3, line2, FRAME_LINE2},
+        {REL0, REL2, 3, -3, line3, FRAME_LINE3},
+        {REL2, REL2, -3, -2, line2, FRAME_LINE2},
+        {REL2, REL2, -2, -1, line1, FRAME_LINE1},
+        {REL2, REL2, -1, 0, line0, FRAME_LINE0}
     };
     unsigned int colors[FRAME_COLORS];
 
@@ -420,7 +425,7 @@ void blit_frame(struct blit_display *display, struct util_region *region, int li
     colors[FRAME_INSET] = inset;
     colors[FRAME_LINE] = frame;
 
-    blitsegment(display, rows, 7, line, region, x0, x2, colors);
+    blitsegment(display, rows, FRAME_ROWS, line, region, x0, x2, colors);
 
 }
 
@@ -462,7 +467,6 @@ void blit_raw(struct blit_display *display, unsigned int *data, unsigned int wid
     }
 
 }
-
 
 void blit_setmouse(unsigned int type, struct blit_image *image, int hotx, int hoty)
 {

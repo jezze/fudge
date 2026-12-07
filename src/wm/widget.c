@@ -6,8 +6,6 @@
 #include "widget.h"
 #include "strpool.h"
 
-#define WIDGET_COPYSIZE                 4096
-
 void widget_setattribute(struct widget *widget, unsigned int attribute, char *value)
 {
 
@@ -204,30 +202,14 @@ unsigned int widget_intersects(struct widget *widget, int x, int y)
 unsigned int widget_isdragable(struct widget *widget)
 {
 
-    switch (widget->type)
-    {
-
-    case WIDGET_TYPE_WINDOW:
-        return 1;
-
-    }
-
-    return 0;
+    return widget->type == WIDGET_TYPE_WINDOW;
 
 }
 
 unsigned int widget_isresizable(struct widget *widget)
 {
 
-    switch (widget->type)
-    {
-
-    case WIDGET_TYPE_WINDOW:
-        return 1;
-
-    }
-
-    return 0;
+    return widget->type == WIDGET_TYPE_WINDOW;
 
 }
 
@@ -308,17 +290,7 @@ unsigned int widget_ishidden(struct widget *widget)
 static void copyattribute(struct widget *widget, unsigned int attribute, unsigned int index)
 {
 
-    static char buffer[WIDGET_COPYSIZE];
-    unsigned int length = strpool_getcstringlength(index);
-
-    if (length >= WIDGET_COPYSIZE)
-        length = WIDGET_COPYSIZE - 1;
-
-    buffer_write(buffer, WIDGET_COPYSIZE, strpool_getstring(index), length, 0);
-
-    buffer[length] = '\0';
-
-    widget_setattribute(widget, attribute, (index) ? buffer : 0);
+    widget_setattribute(widget, attribute, (index) ? strpool_getstring(index) : 0);
 
 }
 
@@ -411,7 +383,7 @@ void widget_scrollto(struct widget *widget, struct util_region *region)
 
 }
 
-void widget_init_attributes(struct widget_attributes *attributes, unsigned type)
+static void initattributes(struct widget_attributes *attributes, unsigned int type)
 {
 
     attributes->data = 0;
@@ -512,12 +484,18 @@ void widget_init(struct widget *widget, unsigned int source, unsigned int type)
     widget->textoffset = 0;
     widget->serial = 0;
     widget->scrollmax = 0;
+    widget->thumb = util_region(0, 0, 0, 0);
     widget->position = util_position(0, 0);
     widget->size = util_size(0, 0);
     widget->scroll = util_position(0, 0);
     widget->reportedscroll = 0;
     widget->cursorposition = util_position(0, 0);
     widget->cursorsize = util_size(0, 0);
+    widget->changed = 0;
+    widget->drawn = util_region(0, 0, 0, 0);
+    widget->drawncursor = util_region(0, 0, 0, 0);
+    widget->drawnscroll = util_position(0, 0);
+    widget->drawnscrollmax = 0;
     widget->placement = util_region(0, 0, 0, 0);
     widget->cplacement = util_region(0, 0, 0, 0);
     widget->clip = util_region(0, 0, 0, 0);
@@ -525,7 +503,7 @@ void widget_init(struct widget *widget, unsigned int source, unsigned int type)
     widget->rowstart = util_position(0, 0);
     widget->rowstop = util_position(0, 0);
 
-    widget_init_attributes(&widget->attributes, widget->type);
+    initattributes(&widget->attributes, widget->type);
 
 }
 

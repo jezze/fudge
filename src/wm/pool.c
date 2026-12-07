@@ -10,6 +10,8 @@
 #include "pool.h"
 
 #define MAX_FONTS                       2
+#define MAX_PCFENTRIES                  24
+#define MAX_RAWSIDE                     0x4000
 
 static struct list widgetlist;
 static struct list bumplist;
@@ -374,7 +376,7 @@ void pool_destroy(struct widget *widget)
 
 }
 
-struct pool_rawresource *pool_createraw(struct widget *widget, char *source)
+static struct pool_rawresource *createraw(struct widget *widget, char *source)
 {
 
     struct pool_rawresource *resource = 0;
@@ -404,7 +406,7 @@ struct pool_rawresource *pool_createraw(struct widget *widget, char *source)
         resource->target = fs_auth(source);
         resource->id = (resource->target) ? fs_walk(resource->target, 0, source) : 0;
 
-        if (resource->id && width && height && width <= 0x4000 && height <= 0x4000 && fs_stat(resource->target, resource->id, &record) && record.size / 4 / width >= height)
+        if (resource->id && width && height && width <= MAX_RAWSIDE && height <= MAX_RAWSIDE && fs_stat(resource->target, resource->id, &record) && record.size / 4 / width >= height)
             resource->data = fs_mmap(resource->target, resource->id, 0);
 
         return resource;
@@ -503,6 +505,16 @@ static void loadatlas(struct text_font *font, unsigned int target, unsigned int 
 
             }
 
+            if (atlas->width > TEXT_ATLASSIZE || atlas->height > TEXT_ATLASSIZE || atlas->width * atlas->height > TEXT_ATLASSIZE)
+            {
+
+                atlas->width = 0;
+                atlas->height = 0;
+
+                continue;
+
+            }
+
             fs_read_full(target, id, &bitmapoffset, sizeof (unsigned int), bitmapentry->offset + 8 + 4 * index);
 
             bitmapoffset = pcf_convert32(bitmapoffset, bitmapentry->format);
@@ -534,11 +546,11 @@ void pool_loadfont(unsigned int index, char *path)
 
             header.entries = pcf_convert32(header.entries, PCF_FORMAT_DEFAULT);
 
-            if (buffer_match(header.magic, PCF_MAGIC, 4) && header.entries < 24)
+            if (buffer_match(header.magic, PCF_MAGIC, 4) && header.entries < MAX_PCFENTRIES)
             {
 
                 struct text_font *font = &fonts[index];
-                struct pcf_entry entries[24];
+                struct pcf_entry entries[MAX_PCFENTRIES];
                 unsigned int i;
 
                 fs_read_full(target, id, entries, sizeof (struct pcf_entry) * header.entries, sizeof (struct pcf_header));
@@ -614,7 +626,7 @@ void pool_loadresources(void)
         struct widget *widget = current->data;
 
         if (widget->type == WIDGET_TYPE_MEDIA && !intemplate(widget) && !widget->resource && widget->attributes.source)
-            widget->resource = pool_createraw(widget, strpool_getstring(widget->attributes.source));
+            widget->resource = createraw(widget, strpool_getstring(widget->attributes.source));
 
     }
 

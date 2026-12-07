@@ -1,11 +1,12 @@
 #define TEXT_GLYPHS                     256
+#define TEXT_ATLASSIZE                  256
 
 struct text_atlas
 {
 
     unsigned int height;
     unsigned int width;
-    unsigned char bdata[256];
+    unsigned char bdata[TEXT_ATLASSIZE];
 
 };
 
