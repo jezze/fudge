@@ -621,7 +621,6 @@ static void loadkeymap(struct keymap *keymap, char *path)
 
 }
 
-/* the nth keyboard keeps its map in the nth slot, reloaded only when its path changes */
 static unsigned int getkeymap(unsigned int index, char *path)
 {
 
@@ -689,7 +688,6 @@ static unsigned int readspeed(char *value)
 
 }
 
-/* a device listed again keeps its place and starts over from the defaults */
 static unsigned int addinput(unsigned int type, char *name)
 {
 
@@ -798,7 +796,6 @@ static void readinputs(unsigned int type, char *list)
 
 }
 
-/* devices present but not in the config get the defaults */
 static void adddefaultinputs(unsigned int type, char *kind)
 {
 
@@ -844,7 +841,6 @@ static void setreference(char *out, char *value)
 
 }
 
-/* the background is decoded again only when it names another file */
 static void setwm(void)
 {
 
@@ -946,7 +942,6 @@ static void readbindings(void)
 
 }
 
-/* the theme is a file the wm config names */
 static void loadtheme(char *path)
 {
 
@@ -1009,7 +1004,6 @@ static void readconfig(void)
 
 }
 
-/* the wm config came with the spawn; the device configs and the bindings are asked for */
 static void loadconfig(unsigned int config)
 {
 
@@ -1020,7 +1014,6 @@ static void loadconfig(unsigned int config)
 
         channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "video keyboard mouse touch wm-bindings");
 
-        /* a polled config is not stored on its own */
         while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
             config_store(message->data, message->length);
 
@@ -1500,7 +1493,6 @@ static void launch(char *command)
 
 }
 
-/* apply from these settings goes only to the task that owns the window */
 static void opensettings(struct widget *window)
 {
 
@@ -1542,7 +1534,6 @@ static struct dataentry *getrecord(struct widget *item)
 
 }
 
-/* text the user typed follows the line after a newline */
 static void sendwmevent(unsigned int source, char *action, char *id, struct dataentry *record, char *pairs, char *text)
 {
 
@@ -1578,7 +1569,6 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
 
     count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", text);
 
-    /* a control message of fixed size: an event that does not fit fails rather than losing its end */
     if (count >= MESSAGE_TEXTSIZE)
     {
 
@@ -2947,7 +2937,6 @@ static void sendselect(struct widget *item)
 
         char pairs[EVENTPAIRS_SIZE];
 
-        /* a label that fills the pairs could not fit in the event either */
         if (cstring_write_fmt(pairs, EVENTPAIRS_SIZE, 0, " value \"%s\"\\0", (text) ? strpool_getstring(text->attributes.label) : "") < EVENTPAIRS_SIZE)
             sendevent(select, select->attributes.onselect, pairs, "");
         else
@@ -2960,7 +2949,6 @@ static void sendselect(struct widget *item)
 static void closewindow(struct widget *window)
 {
 
-    /* a window with onclose is closed by its task, so a task can have windows besides its main one */
     if (window->attributes.onclose)
         sendevent(window, window->attributes.onclose, "", "");
     else
@@ -3144,7 +3132,6 @@ static void reportscrolls(void)
 
     struct list_item *current = 0;
 
-    /* like sizes, a thumb drag is reported when it ends */
     if (state.mousebuttonleft || state.mousebuttonright)
         return;
 
@@ -3174,7 +3161,6 @@ static void reportsizes(void)
 
     struct list_item *current = 0;
 
-    /* sizes go out when the drag ends: a report per step fills a slow client, and the wm retries sending to it until it catches up (KERN-0023) */
     if (state.mousebuttonleft || state.mousebuttonright)
         return;
 
@@ -4008,7 +3994,6 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 
 }
 
-/* the records go in the page the reader handed over with the request, which goes back filled */
 static void onreadrequest(struct message *message)
 {
 
@@ -4206,7 +4191,6 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 
     relayout = state.mousebuttonleft || state.mousebuttonright;
 
-    /* a release dropped by a full mailbox shows up as a cleared bit, but only in the moves of the device that pressed */
     if (source == state.mousebuttonsource && state.mousebuttonleft && !(buttons & 1))
         releasebutton(1);
 
@@ -4313,7 +4297,6 @@ static void onmousemove(struct message *message)
 
 }
 
-/* an absolute position covers the first video, the built-in screen a touchscreen sits on */
 static void onmouseposition(struct message *message)
 {
 
@@ -4479,7 +4462,6 @@ static void onmouserelease(struct message *message)
 
 }
 
-/* surface units to pointer counts, the whole range being counts; the remainder is kept so slow movement is not lost */
 static int scaletouch(int delta, int *accumulator, unsigned int range, unsigned int counts)
 {
 
@@ -4503,7 +4485,6 @@ static unsigned int getbuttons(void)
 
 }
 
-/* motion is gathered per driver tick and moved at once, so the acceleration sees what a mouse report would */
 static void flushtouch(void)
 {
 
@@ -4627,7 +4608,6 @@ static void endtap(unsigned int time, unsigned int fingers)
 
 }
 
-/* fingers that touch down in a bottom area set to a button are kept apart: they never move the pointer, scroll or count as fingers, and pressing the surface clicks the button of the area such a finger rests in, else the left button, so another finger can move the pointer while one holds the button; such a finger that leaves the area while the surface is not pressed becomes an ordinary one, and a short touch of one alone is a tap; of the others, the first moves the pointer and two scroll; a short touch that barely moves is a tap, one finger a left click and two a right click; a touch soon after a one-finger tap either holds the left button until it lifts (drag, a quick second tap being a double click) or, set to right, makes that second tap a right click */
 static void ontouchcontact(struct message *message)
 {
 
@@ -5150,7 +5130,6 @@ static void render(unsigned int source, unsigned int count, void *data)
 
 }
 
-/* what a client gives in a page is its markup */
 static void onwmrenderdata(struct message *message)
 {
 
@@ -5158,7 +5137,6 @@ static void onwmrenderdata(struct message *message)
 
 }
 
-/* several configs come at once and reading them waits for files, so they are read together between messages */
 static void onconfig(struct message *message)
 {
 
@@ -5352,7 +5330,6 @@ static void onwmflush(struct message *message)
 
     widget = pool_getwidgetbyid(message->source, id);
 
-    /* any widget, so images copied from a template can be redrawn through a parent with an id */
     if (widget)
     {
 
