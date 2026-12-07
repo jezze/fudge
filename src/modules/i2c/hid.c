@@ -18,6 +18,7 @@
 #define USAGES                          16
 #define REPORTIDS                       256
 #define BUTTONS                         3
+#define FINGERS                         5
 #define HID_POWERON                     0x0800
 #define HID_RESET                       0x0100
 #define HID_SETREPORT                   0x03
@@ -98,6 +99,16 @@ struct hidmouse
 
 };
 
+struct hidfinger
+{
+
+    struct field tip;
+    struct field contactid;
+    struct field x;
+    struct field y;
+
+};
+
 struct hidpad
 {
 
@@ -108,10 +119,8 @@ struct hidpad
     unsigned int selectreport;
     unsigned int xmax;
     unsigned int ymax;
-    struct field tip;
-    struct field contactid;
-    struct field x;
-    struct field y;
+    struct hidfinger fingers[FINGERS];
+    unsigned int nfingers;
     struct field contactcount;
     struct field button;
 
@@ -133,7 +142,6 @@ struct parser
     unsigned int logicalmax;
     unsigned int application;
     unsigned int fingerdepth;
-    unsigned int fingerdone;
     unsigned int offsets[REPORTIDS];
 
 };
@@ -142,6 +150,7 @@ static struct base_driver driver;
 static struct mouse_interface mouseinterface;
 static struct touch_interface touchinterface;
 static unsigned int contacts;
+static unsigned int remaining;
 static struct i2c_transfer transfer;
 static unsigned int unread;
 static struct {int x; int y; int wheel;} motion;
@@ -307,10 +316,11 @@ static void setfield(struct field *field, unsigned int offset, unsigned int size
 
 }
 
-/* the touchpad collection of a Precision Touchpad (one finger per report, hybrid reporting) or a touch screen's (its first finger): the tip switch, contact id and absolute X/Y, the contact count and the button */
+/* the touchpad collection of a Precision Touchpad or a touch screen: each finger's tip switch, contact id and absolute X/Y, all in the report of the first, then the contact count and the button */
 static void parsepadinput(struct parser *parser, struct hidpad *pad, unsigned int base, unsigned int flags)
 {
 
+    struct hidfinger *finger = &pad->fingers[pad->nfingers];
     unsigned int i;
 
     if ((parser->application != HID_USAGE_TOUCHPAD && parser->application != HID_USAGE_TOUCHSCREEN) || (flags & HID_INPUT_CONSTANT))
@@ -321,7 +331,7 @@ static void parsepadinput(struct parser *parser, struct hidpad *pad, unsigned in
 
     pad->application = parser->application;
 
-    if (pad->x.found && pad->reportid != parser->reportid)
+    if (pad->fingers[0].x.found && pad->reportid != parser->reportid)
         return;
 
     for (i = 0; i < parser->reportcount; i++)
@@ -334,26 +344,28 @@ static void parsepadinput(struct parser *parser, struct hidpad *pad, unsigned in
         {
 
             if (usage == HID_USAGE_TIPSWITCH)
-                setfield(&pad->tip, offset, parser->reportsize, flags);
+                setfield(&finger->tip, offset, parser->reportsize, flags);
 
             if (usage == HID_USAGE_CONTACTID)
-                setfield(&pad->contactid, offset, parser->reportsize, flags);
+                setfield(&finger->contactid, offset, parser->reportsize, flags);
 
-            if (usage == HID_USAGE_X && !pad->x.found)
+            if (usage == HID_USAGE_X && !finger->x.found)
             {
 
-                setfield(&pad->x, offset, parser->reportsize, flags);
+                setfield(&finger->x, offset, parser->reportsize, flags);
 
-                pad->xmax = parser->logicalmax;
+                if (!pad->nfingers)
+                    pad->xmax = parser->logicalmax;
 
             }
 
-            if (usage == HID_USAGE_Y && !pad->y.found)
+            if (usage == HID_USAGE_Y && !finger->y.found)
             {
 
-                setfield(&pad->y, offset, parser->reportsize, flags);
+                setfield(&finger->y, offset, parser->reportsize, flags);
 
-                pad->ymax = parser->logicalmax;
+                if (!pad->nfingers)
+                    pad->ymax = parser->logicalmax;
 
             }
 
@@ -535,7 +547,7 @@ static void parsereportdescriptor(struct i2c_transfer *transfer, struct parser *
             if (parser->depth == 1)
                 parser->application = getusage(parser, 0);
 
-            if ((parser->application == HID_USAGE_TOUCHPAD || parser->application == HID_USAGE_TOUCHSCREEN) && !parser->fingerdepth && !parser->fingerdone && getusage(parser, 0) == HID_USAGE_FINGER)
+            if ((parser->application == HID_USAGE_TOUCHPAD || parser->application == HID_USAGE_TOUCHSCREEN) && !parser->fingerdepth && hidpad.nfingers < FINGERS && getusage(parser, 0) == HID_USAGE_FINGER)
                 parser->fingerdepth = parser->depth;
 
             if (!parser->mousedepth && !mouse->x.found && data == HID_COLLECTION_APPLICATION && getusage(parser, 0) == HID_USAGE_MOUSE)
@@ -547,11 +559,18 @@ static void parsereportdescriptor(struct i2c_transfer *transfer, struct parser *
             if (parser->depth == parser->mousedepth)
                 parser->mousedepth = 0;
 
+            /* a finger counts once it has its fields, a collection without them is cleared for the next */
             if (parser->depth == parser->fingerdepth)
             {
 
+                struct hidfinger *finger = &hidpad.fingers[hidpad.nfingers];
+
                 parser->fingerdepth = 0;
-                parser->fingerdone = 1;
+
+                if (finger->tip.found && finger->x.found && finger->y.found)
+                    hidpad.nfingers++;
+                else
+                    buffer_clear(finger, sizeof (struct hidfinger));
 
             }
 
@@ -579,7 +598,7 @@ static void parsereportdescriptor(struct i2c_transfer *transfer, struct parser *
     }
 
     mouse->found = mouse->x.found && mouse->y.found && mouse->x.relative && mouse->y.relative;
-    hidpad.found = (hidpad.application == HID_USAGE_TOUCHSCREEN || hidpad.modereport) && hidpad.tip.found && hidpad.x.found && hidpad.y.found && !hidpad.x.relative && hidpad.xmax && hidpad.ymax;
+    hidpad.found = (hidpad.application == HID_USAGE_TOUCHSCREEN || hidpad.modereport) && hidpad.nfingers && !hidpad.fingers[0].x.relative && hidpad.xmax && hidpad.ymax;
     mouse->length = 2 + mouse->usesids + (parser->offsets[mouse->reportid] + 7) / 8;
 
     /* reading just the mouse report keeps each poll short; the length word says what the device had */
@@ -703,21 +722,42 @@ static unsigned short scaleposition(unsigned int value, unsigned int max)
 
 }
 
-/* the touchpad reports its fingers as they are, one per report, and the wm makes pointer motion, taps and scrolling of them; only a frame's first report has the contact count */
+/* the touchpad reports its fingers as they are and the wm makes pointer motion, taps and scrolling of them; a frame's first report has the contact count and the fingers it holds, later ones the rest (hybrid reporting) */
 static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
 {
 
     unsigned int count = (hidpad.contactcount.found) ? getunsigned(transfer, start, &hidpad.contactcount, 0) : 0;
     unsigned int button = (hidpad.button.found) ? getunsigned(transfer, start, &hidpad.button, 0) & 1 : 0;
-    unsigned int tip = getunsigned(transfer, start, &hidpad.tip, 0) & 1;
-    unsigned int id = (hidpad.contactid.found) ? getunsigned(transfer, start, &hidpad.contactid, 0) & 0xFF : 0;
-    unsigned int x = getunsigned(transfer, start, &hidpad.x, 0);
-    unsigned int y = getunsigned(transfer, start, &hidpad.y, 0);
+    unsigned int n;
+    unsigned int i;
 
     if (count)
-        contacts = count;
+    {
 
-    touch_notifycontact(&touchinterface, id, tip, x, y, hidpad.xmax, hidpad.ymax, contacts, button, ticks);
+        contacts = count;
+        remaining = count;
+
+    }
+
+    n = (remaining < hidpad.nfingers) ? remaining : hidpad.nfingers;
+
+    if (!hidpad.contactcount.found || !n)
+        n = 1;
+
+    remaining = (remaining > n) ? remaining - n : 0;
+
+    for (i = 0; i < n; i++)
+    {
+
+        struct hidfinger *finger = &hidpad.fingers[i];
+        unsigned int tip = getunsigned(transfer, start, &finger->tip, 0) & 1;
+        unsigned int id = (finger->contactid.found) ? getunsigned(transfer, start, &finger->contactid, 0) & 0xFF : 0;
+        unsigned int x = getunsigned(transfer, start, &finger->x, 0);
+        unsigned int y = getunsigned(transfer, start, &finger->y, 0);
+
+        touch_notifycontact(&touchinterface, id, tip, x, y, hidpad.xmax, hidpad.ymax, contacts, button, ticks);
+
+    }
 
 }
 
@@ -725,9 +765,9 @@ static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
 static void handlescreenreport(struct i2c_transfer *transfer, unsigned int start)
 {
 
-    unsigned int tip = getbits(transfer, start, &hidpad.tip, 0) & 1;
-    unsigned int x = getunsigned(transfer, start, &hidpad.x, 0);
-    unsigned int y = getunsigned(transfer, start, &hidpad.y, 0);
+    unsigned int tip = getbits(transfer, start, &hidpad.fingers[0].tip, 0) & 1;
+    unsigned int x = getunsigned(transfer, start, &hidpad.fingers[0].x, 0);
+    unsigned int y = getunsigned(transfer, start, &hidpad.fingers[0].y, 0);
 
     if (tip && (!touch.active || x != (unsigned int)touch.lastx || y != (unsigned int)touch.lasty))
     {
