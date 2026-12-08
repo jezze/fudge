@@ -1342,6 +1342,15 @@ static void enableinterrupts(struct controller *controller)
 
         controller->irq = pci_getirq(controller->pciid);
 
+        if (!controller->irq || controller->irq == 0xFF)
+        {
+
+            debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i2c: controller has no interrupt line");
+
+            return;
+
+        }
+
         for (i = 0; &controllers[i] != controller; i++)
         {
 

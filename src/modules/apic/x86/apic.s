@@ -5,101 +5,437 @@
 .align 16
 .global apic_isr
 apic_isr:
-    .align 8
+    .align 16
     pushl $0x00
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x01
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x02
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x03
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x04
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x05
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x06
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x07
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x08
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x09
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x0A
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x0B
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x0C
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x0D
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x0E
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x0F
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x10
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x11
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x12
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x13
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x14
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x15
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x16
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x17
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x18
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x19
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x1A
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x1B
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x1C
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x1D
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x1E
     jmp apic_common
-    .align 8
+    .align 16
     pushl $0x1F
+    jmp apic_common
+    .align 16
+    pushl $0x20
+    jmp apic_common
+    .align 16
+    pushl $0x21
+    jmp apic_common
+    .align 16
+    pushl $0x22
+    jmp apic_common
+    .align 16
+    pushl $0x23
+    jmp apic_common
+    .align 16
+    pushl $0x24
+    jmp apic_common
+    .align 16
+    pushl $0x25
+    jmp apic_common
+    .align 16
+    pushl $0x26
+    jmp apic_common
+    .align 16
+    pushl $0x27
+    jmp apic_common
+    .align 16
+    pushl $0x28
+    jmp apic_common
+    .align 16
+    pushl $0x29
+    jmp apic_common
+    .align 16
+    pushl $0x2A
+    jmp apic_common
+    .align 16
+    pushl $0x2B
+    jmp apic_common
+    .align 16
+    pushl $0x2C
+    jmp apic_common
+    .align 16
+    pushl $0x2D
+    jmp apic_common
+    .align 16
+    pushl $0x2E
+    jmp apic_common
+    .align 16
+    pushl $0x2F
+    jmp apic_common
+    .align 16
+    pushl $0x30
+    jmp apic_common
+    .align 16
+    pushl $0x31
+    jmp apic_common
+    .align 16
+    pushl $0x32
+    jmp apic_common
+    .align 16
+    pushl $0x33
+    jmp apic_common
+    .align 16
+    pushl $0x34
+    jmp apic_common
+    .align 16
+    pushl $0x35
+    jmp apic_common
+    .align 16
+    pushl $0x36
+    jmp apic_common
+    .align 16
+    pushl $0x37
+    jmp apic_common
+    .align 16
+    pushl $0x38
+    jmp apic_common
+    .align 16
+    pushl $0x39
+    jmp apic_common
+    .align 16
+    pushl $0x3A
+    jmp apic_common
+    .align 16
+    pushl $0x3B
+    jmp apic_common
+    .align 16
+    pushl $0x3C
+    jmp apic_common
+    .align 16
+    pushl $0x3D
+    jmp apic_common
+    .align 16
+    pushl $0x3E
+    jmp apic_common
+    .align 16
+    pushl $0x3F
+    jmp apic_common
+    .align 16
+    pushl $0x40
+    jmp apic_common
+    .align 16
+    pushl $0x41
+    jmp apic_common
+    .align 16
+    pushl $0x42
+    jmp apic_common
+    .align 16
+    pushl $0x43
+    jmp apic_common
+    .align 16
+    pushl $0x44
+    jmp apic_common
+    .align 16
+    pushl $0x45
+    jmp apic_common
+    .align 16
+    pushl $0x46
+    jmp apic_common
+    .align 16
+    pushl $0x47
+    jmp apic_common
+    .align 16
+    pushl $0x48
+    jmp apic_common
+    .align 16
+    pushl $0x49
+    jmp apic_common
+    .align 16
+    pushl $0x4A
+    jmp apic_common
+    .align 16
+    pushl $0x4B
+    jmp apic_common
+    .align 16
+    pushl $0x4C
+    jmp apic_common
+    .align 16
+    pushl $0x4D
+    jmp apic_common
+    .align 16
+    pushl $0x4E
+    jmp apic_common
+    .align 16
+    pushl $0x4F
+    jmp apic_common
+    .align 16
+    pushl $0x50
+    jmp apic_common
+    .align 16
+    pushl $0x51
+    jmp apic_common
+    .align 16
+    pushl $0x52
+    jmp apic_common
+    .align 16
+    pushl $0x53
+    jmp apic_common
+    .align 16
+    pushl $0x54
+    jmp apic_common
+    .align 16
+    pushl $0x55
+    jmp apic_common
+    .align 16
+    pushl $0x56
+    jmp apic_common
+    .align 16
+    pushl $0x57
+    jmp apic_common
+    .align 16
+    pushl $0x58
+    jmp apic_common
+    .align 16
+    pushl $0x59
+    jmp apic_common
+    .align 16
+    pushl $0x5A
+    jmp apic_common
+    .align 16
+    pushl $0x5B
+    jmp apic_common
+    .align 16
+    pushl $0x5C
+    jmp apic_common
+    .align 16
+    pushl $0x5D
+    jmp apic_common
+    .align 16
+    pushl $0x5E
+    jmp apic_common
+    .align 16
+    pushl $0x5F
+    jmp apic_common
+    .align 16
+    pushl $0x60
+    jmp apic_common
+    .align 16
+    pushl $0x61
+    jmp apic_common
+    .align 16
+    pushl $0x62
+    jmp apic_common
+    .align 16
+    pushl $0x63
+    jmp apic_common
+    .align 16
+    pushl $0x64
+    jmp apic_common
+    .align 16
+    pushl $0x65
+    jmp apic_common
+    .align 16
+    pushl $0x66
+    jmp apic_common
+    .align 16
+    pushl $0x67
+    jmp apic_common
+    .align 16
+    pushl $0x68
+    jmp apic_common
+    .align 16
+    pushl $0x69
+    jmp apic_common
+    .align 16
+    pushl $0x6A
+    jmp apic_common
+    .align 16
+    pushl $0x6B
+    jmp apic_common
+    .align 16
+    pushl $0x6C
+    jmp apic_common
+    .align 16
+    pushl $0x6D
+    jmp apic_common
+    .align 16
+    pushl $0x6E
+    jmp apic_common
+    .align 16
+    pushl $0x6F
+    jmp apic_common
+    .align 16
+    pushl $0x70
+    jmp apic_common
+    .align 16
+    pushl $0x71
+    jmp apic_common
+    .align 16
+    pushl $0x72
+    jmp apic_common
+    .align 16
+    pushl $0x73
+    jmp apic_common
+    .align 16
+    pushl $0x74
+    jmp apic_common
+    .align 16
+    pushl $0x75
+    jmp apic_common
+    .align 16
+    pushl $0x76
+    jmp apic_common
+    .align 16
+    pushl $0x77
+    jmp apic_common
+    .align 16
+    pushl $0x78
+    jmp apic_common
+    .align 16
+    pushl $0x79
+    jmp apic_common
+    .align 16
+    pushl $0x7A
+    jmp apic_common
+    .align 16
+    pushl $0x7B
+    jmp apic_common
+    .align 16
+    pushl $0x7C
+    jmp apic_common
+    .align 16
+    pushl $0x7D
+    jmp apic_common
+    .align 16
+    pushl $0x7E
+    jmp apic_common
+    .align 16
+    pushl $0x7F
+    jmp apic_common
+    .align 16
+    pushl $0x80
+    jmp apic_common
+    .align 16
+    pushl $0x81
+    jmp apic_common
+    .align 16
+    pushl $0x82
+    jmp apic_common
+    .align 16
+    pushl $0x83
+    jmp apic_common
+    .align 16
+    pushl $0x84
+    jmp apic_common
+    .align 16
+    pushl $0x85
+    jmp apic_common
+    .align 16
+    pushl $0x86
+    jmp apic_common
+    .align 16
+    pushl $0x87
+    jmp apic_common
+    .align 16
+    pushl $0x88
+    jmp apic_common
+    .align 16
+    pushl $0x89
+    jmp apic_common
+    .align 16
+    pushl $0x8A
+    jmp apic_common
+    .align 16
+    pushl $0x8B
+    jmp apic_common
+    .align 16
+    pushl $0x8C
+    jmp apic_common
+    .align 16
+    pushl $0x8D
+    jmp apic_common
+    .align 16
+    pushl $0x8E
+    jmp apic_common
+    .align 16
+    pushl $0x8F
     jmp apic_common
 
 .align 16

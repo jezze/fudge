@@ -10,8 +10,10 @@
 #include <modules/apic/apic.h>
 
 #define ROUTINES                        256
-#define SHARED                          4
-#define OVERRIDES                       16
+#define SHARED                          8
+#define ISAIRQS                         16
+#define PINS                            0x80
+#define ISRSIZE                         16
 #define MSR_APIC                        0x1B
 #define MSR_APIC_X2APIC                 (1 << 10)
 #define MSR_APIC_ENABLE                 (1 << 11)
@@ -20,7 +22,8 @@
 #define IOAPIC_ACTIVELOW                (1 << 13)
 #define IOAPIC_LEVEL                    (1 << 15)
 #define IOAPIC_MASK                     (1 << 16)
-#define MSIBASE                         0x10
+#define IOAPIC_VERSION                  0x01
+#define MSIBASE                         0x80
 #define MSIS                            16
 #define LAPICS                          256
 
@@ -29,12 +32,12 @@ static struct {unsigned int detected; unsigned int address; unsigned int gsibase
 static struct gdt_pointer *gdt = (struct gdt_pointer *)ARCH_GDT_BASE;
 static struct idt_pointer *idt = (struct idt_pointer *)ARCH_IDT_BASE;
 static void (*routines[ROUTINES][SHARED])(unsigned int gsi);
-static unsigned int overrides[OVERRIDES];
+static unsigned int overrides[PINS];
 static unsigned int mmio;
 static unsigned int x2apic;
 static unsigned long ioapicbase;
-static unsigned int redirections[OVERRIDES];
-static unsigned int modes[OVERRIDES];
+static unsigned int redirections[PINS];
+static unsigned int modes[PINS];
 static struct spinlock spinlock;
 
 static unsigned int hasroutines(unsigned int irq)
@@ -115,6 +118,15 @@ static void removeroutine(unsigned int irq, void (*routine)(unsigned int irq))
 
 }
 
+static unsigned int readio(unsigned long base, unsigned int offset)
+{
+
+    *(volatile unsigned int *)(base) = offset;
+
+    return *(volatile unsigned int *)(base + 0x10);
+
+}
+
 static void writeio(unsigned long base, unsigned int offset, unsigned int value)
 {
 
@@ -128,7 +140,7 @@ static void updatepin(unsigned int pin)
 
     unsigned int value = redirections[pin];
 
-    if (overrides[pin] < OVERRIDES)
+    if (overrides[pin] < PINS)
         value |= modes[overrides[pin]];
 
     if (!hasroutines(overrides[pin]))
@@ -145,7 +157,7 @@ static void updateirq(unsigned int irq)
 
     unsigned int pin;
 
-    for (pin = 0; pin < OVERRIDES; pin++)
+    for (pin = 0; pin < PINS; pin++)
     {
 
         if (redirections[pin] && overrides[pin] == irq)
@@ -179,18 +191,19 @@ void apic_setupisrs(void)
                 if (ioapic->gsibase == 0)
                 {
 
+                    unsigned int pins;
                     unsigned int pin;
 
-                    idt_setdescriptor(idt, 0x61, (void (*)(void))((unsigned long)apic_isr + 8 * 0x01), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x62, (void (*)(void))((unsigned long)apic_isr + 8 * 0x02), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x63, (void (*)(void))((unsigned long)apic_isr + 8 * 0x03), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x64, (void (*)(void))((unsigned long)apic_isr + 8 * 0x04), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x68, (void (*)(void))((unsigned long)apic_isr + 8 * 0x08), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x6A, (void (*)(void))((unsigned long)apic_isr + 8 * 0x0A), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x6B, (void (*)(void))((unsigned long)apic_isr + 8 * 0x0B), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x6C, (void (*)(void))((unsigned long)apic_isr + 8 * 0x0C), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x6E, (void (*)(void))((unsigned long)apic_isr + 8 * 0x0E), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
-                    idt_setdescriptor(idt, 0x6F, (void (*)(void))((unsigned long)apic_isr + 8 * 0x0F), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x61, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x01), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x62, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x02), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x63, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x03), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x64, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x04), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x68, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x08), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x6A, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x0A), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x6B, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x0B), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x6C, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x0C), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x6E, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x0E), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                    idt_setdescriptor(idt, 0x6F, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * 0x0F), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
                     ioapicbase = ioapic->address;
                     redirections[0x01] = 0x61;
                     redirections[0x02] = 0x62;
@@ -203,7 +216,23 @@ void apic_setupisrs(void)
                     redirections[0x0E] = 0x6E;
                     redirections[0x0F] = 0x6F;
 
-                    for (pin = 0; pin < OVERRIDES; pin++)
+                    pins = ((readio(ioapicbase, IOAPIC_VERSION) >> 16) & 0xFF) + 1;
+
+                    if (pins > PINS)
+                        pins = PINS;
+
+                    for (pin = ISAIRQS; pin < pins; pin++)
+                    {
+
+                        idt_setdescriptor(idt, 0x60 + pin, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * pin), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+
+                        redirections[pin] = (0x60 + pin) | IOAPIC_LEVEL | IOAPIC_ACTIVELOW;
+
+                        writeio(ioapicbase, 0x11 + pin * 2, 0);
+
+                    }
+
+                    for (pin = 0; pin < PINS; pin++)
                     {
 
                         if (redirections[pin])
@@ -277,7 +306,7 @@ static void detect(void)
 
                 struct acpi_madt_ioapic_iso *override = (struct acpi_madt_ioapic_iso *)entry;
 
-                if (override->gsi < 16)
+                if (override->gsi < ISAIRQS)
                     overrides[override->gsi] = override->irq;
 
             }
@@ -436,7 +465,7 @@ unsigned int apic_getid(void)
 unsigned short apic_interrupt(struct cpu_general *general, unsigned long index, struct cpu_interrupt *interrupt)
 {
 
-    unsigned int gsi = (index < OVERRIDES) ? overrides[index] : index;
+    unsigned int gsi = (index < PINS) ? overrides[index] : index;
 
     if (gsi < ROUTINES)
         callroutines(gsi);
@@ -459,7 +488,7 @@ unsigned short apic_interruptnone(struct cpu_general *general, struct cpu_interr
 unsigned int apic_setlevel(unsigned int irq, unsigned int activelow)
 {
 
-    if (irq >= OVERRIDES)
+    if (irq >= PINS)
         return 0;
 
     modes[irq] = IOAPIC_LEVEL | ((activelow) ? IOAPIC_ACTIVELOW : 0);
@@ -496,7 +525,7 @@ unsigned int apic_setmsiroutine(void (*routine)(unsigned int irq))
             if (!hasroutines(irq))
             {
 
-                idt_setdescriptor(idt, 0x60 + irq, (void (*)(void))((unsigned long)apic_isr + 8 * irq), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                idt_setdescriptor(idt, 0x60 + irq, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * irq), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
 
                 addroutine(irq, routine);
 
@@ -595,7 +624,7 @@ void module_init(void)
 
         cpuid_getdata(CPUID_FEATURES0, &data);
 
-        for (i = 0; i < OVERRIDES; i++)
+        for (i = 0; i < PINS; i++)
             overrides[i] = i;
 
         if ((data.edx & CPUID_FEATURES01_APIC))
