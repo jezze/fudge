@@ -317,7 +317,6 @@ static struct device *finddevice(struct controller *controller, unsigned int slo
 
 }
 
-/* slots count from one on each controller, so an id names the device by where it is kept */
 static unsigned int getid(struct device *device, unsigned int interface)
 {
 
@@ -576,7 +575,6 @@ static void deliver(void)
 
 }
 
-/* controllers may share a line, and clearing what is not set does nothing, so each interrupt serves them all */
 static void handleirq(unsigned int irq)
 {
 
@@ -1242,7 +1240,6 @@ static void hotplug(void)
 
 }
 
-/* a controller that is powered down reads all ones, so stay inside what is mapped */
 static unsigned int nextcapability(unsigned long base, unsigned int offset)
 {
 
@@ -1397,7 +1394,6 @@ static void enableinterrupts(struct controller *controller)
 
         }
 
-        /* one routine serves every controller, so a line they share gets it once */
         if (&controllers[i] == controller)
         {
 
@@ -1635,7 +1631,6 @@ void usb_unlisten(unsigned int id)
 
 }
 
-/* a Thunderbolt controller (Tiger Lake's 0d.0) has only the USB 3 lanes of its Type-C ports, and their USB 2 wires, every keyboard and mouse, are on the chipset's, so drive them all */
 static void bus_setup(void)
 {
 
@@ -1673,7 +1668,6 @@ static void bus_setup(void)
 
     }
 
-    /* the routine serves every controller, so none may interrupt before all are enumerated by polling */
     for (i = 0; i < ncontrollers; i++)
         enableinterrupts(&controllers[i]);
 
