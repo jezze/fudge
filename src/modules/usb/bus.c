@@ -13,7 +13,7 @@
 #define RINGSIZE                        (PAGESIZE / sizeof (struct trb))
 #define CONTROLLERS                     2
 #define DEVICES                         8
-#define SCRATCHPADS                     16
+#define SCRATCHPADS                     72
 #define INTERFACES                      3
 #define DEVICEPAGES                     (7 + BULKPAGES + INTERFACES)
 #define REPORTSIZE                      512
@@ -24,8 +24,8 @@
 #define CONFIGURATIONSIZE               256
 #define CLASS_VENDOR                    0xFF
 #define PROTOCOL_VENDOR                 0xFF
-#define CONTROLLERPAGES                 (4 + SCRATCHPADS)
-#define PAGES                           (CONTROLLERS * CONTROLLERPAGES + DEVICES * DEVICEPAGES)
+#define CONTROLLERPAGES                 (CONTROLLERS * 4 + SCRATCHPADS)
+#define PAGES                           (CONTROLLERPAGES + DEVICES * DEVICEPAGES)
 #define LIMIT_POLL                      1000000
 #define MMIOSIZE                        0x10000
 #define CAP_LENGTH                      0x00
@@ -212,6 +212,7 @@ static unsigned char memory[(PAGES + 1) * PAGESIZE];
 static unsigned char *pages;
 static struct controller controllers[CONTROLLERS];
 static unsigned int ncontrollers;
+static unsigned int controllerpages;
 static struct device devices[DEVICES];
 static unsigned int hotplugging;
 
@@ -1076,7 +1077,7 @@ static struct device *enumerateport(struct controller *controller, unsigned int 
         {
 
             struct device *device = &devices[index];
-            unsigned int page = CONTROLLERS * CONTROLLERPAGES + index * DEVICEPAGES;
+            unsigned int page = CONTROLLERPAGES + index * DEVICEPAGES;
 
             if (device->slot)
                 continue;
@@ -1286,6 +1287,8 @@ static unsigned int start(struct controller *controller)
     unsigned int slots = hcsparams1 & 0xFF;
     unsigned long op = mmio + (read32(mmio + CAP_LENGTH) & 0xFF);
     unsigned long rt = mmio + (read32(mmio + CAP_RTSOFF) & ~0x1F);
+    volatile unsigned int *erst;
+    unsigned int i;
 
     controller->op = op;
     controller->rt = rt;
@@ -1293,75 +1296,91 @@ static unsigned int start(struct controller *controller)
     controller->ports = hcsparams1 >> 24;
     controller->contextsize = (read32(mmio + CAP_HCCPARAMS1) & CAP_HCCPARAMS1_CSZ) ? 64 : 32;
 
-    if (scratchpads <= SCRATCHPADS)
+    if (controller->firstpage + 4 + scratchpads > CONTROLLERPAGES)
     {
 
-        volatile unsigned int *erst;
-        unsigned int i;
+        unsigned int left = CONTROLLERPAGES - controller->firstpage - 4;
 
-        takeownership(controller);
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "usb: controller needs %u scratchpad pages, %u left", &scratchpads, &left);
 
-        write32(op + OP_USBCMD, read32(op + OP_USBCMD) & ~OP_USBCMD_RS);
-
-        for (i = 0; i < LIMIT_POLL && !(read32(op + OP_USBSTS) & OP_USBSTS_HCH); i++);
-
-        write32(op + OP_USBCMD, OP_USBCMD_HCRST);
-
-        for (i = 0; i < LIMIT_POLL && (read32(op + OP_USBCMD) & OP_USBCMD_HCRST); i++);
-        for (i = 0; i < LIMIT_POLL && (read32(op + OP_USBSTS) & OP_USBSTS_CNR); i++);
-
-        if (i == LIMIT_POLL)
-            return 0;
-
-        if (slots > DEVICES)
-            slots = DEVICES;
-
-        controller->dcbaa = getpage(controller->firstpage + 0);
-
-        initring(&controller->command, getpage(controller->firstpage + 1));
-        initring(&controller->event, getpage(controller->firstpage + 2));
-
-        erst = getpage(controller->firstpage + 3);
-        erst[0] = (unsigned long)controller->event.trbs;
-        erst[1] = gethigh((void *)controller->event.trbs);
-        erst[2] = RINGSIZE;
-
-        if (scratchpads)
-        {
-
-            volatile unsigned int *array = (volatile unsigned int *)((unsigned char *)erst + PAGESIZE / 2);
-
-            for (i = 0; i < scratchpads; i++)
-            {
-
-                void *page = getpage(controller->firstpage + 4 + i);
-
-                array[i * 2] = (unsigned long)page;
-                array[i * 2 + 1] = gethigh(page);
-
-            }
-
-            controller->dcbaa[0] = (unsigned long)array;
-            controller->dcbaa[1] = gethigh((void *)array);
-
-        }
-
-        write32(op + OP_CONFIG, slots);
-        write64(op + OP_DCBAAP, (void *)controller->dcbaa, 0);
-        write64(op + OP_CRCR, (void *)controller->command.trbs, 1);
-        write32(rt + IR_ERSTSZ, 1);
-        write64(rt + IR_ERDP, (void *)controller->event.trbs, 0);
-        write64(rt + IR_ERSTBA, (void *)erst, 0);
-        write32(rt + IR_IMOD, 0);
-        write32(op + OP_USBCMD, OP_USBCMD_RS);
-
-        for (i = 0; i < LIMIT_POLL && (read32(op + OP_USBSTS) & OP_USBSTS_HCH); i++);
-
-        return i < LIMIT_POLL;
+        return 0;
 
     }
 
-    return 0;
+    takeownership(controller);
+
+    write32(op + OP_USBCMD, read32(op + OP_USBCMD) & ~OP_USBCMD_RS);
+
+    for (i = 0; i < LIMIT_POLL && !(read32(op + OP_USBSTS) & OP_USBSTS_HCH); i++);
+
+    write32(op + OP_USBCMD, OP_USBCMD_HCRST);
+
+    for (i = 0; i < LIMIT_POLL && (read32(op + OP_USBCMD) & OP_USBCMD_HCRST); i++);
+    for (i = 0; i < LIMIT_POLL && (read32(op + OP_USBSTS) & OP_USBSTS_CNR); i++);
+
+    if (i == LIMIT_POLL)
+    {
+
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "usb: controller did not come out of reset");
+
+        return 0;
+
+    }
+
+    if (slots > DEVICES)
+        slots = DEVICES;
+
+    controller->dcbaa = getpage(controller->firstpage + 0);
+
+    initring(&controller->command, getpage(controller->firstpage + 1));
+    initring(&controller->event, getpage(controller->firstpage + 2));
+
+    erst = getpage(controller->firstpage + 3);
+    erst[0] = (unsigned long)controller->event.trbs;
+    erst[1] = gethigh((void *)controller->event.trbs);
+    erst[2] = RINGSIZE;
+
+    if (scratchpads)
+    {
+
+        volatile unsigned int *array = (volatile unsigned int *)((unsigned char *)erst + PAGESIZE / 2);
+
+        for (i = 0; i < scratchpads; i++)
+        {
+
+            void *page = getpage(controller->firstpage + 4 + i);
+
+            array[i * 2] = (unsigned long)page;
+            array[i * 2 + 1] = gethigh(page);
+
+        }
+
+        controller->dcbaa[0] = (unsigned long)array;
+        controller->dcbaa[1] = gethigh((void *)array);
+
+    }
+
+    write32(op + OP_CONFIG, slots);
+    write64(op + OP_DCBAAP, (void *)controller->dcbaa, 0);
+    write64(op + OP_CRCR, (void *)controller->command.trbs, 1);
+    write32(rt + IR_ERSTSZ, 1);
+    write64(rt + IR_ERDP, (void *)controller->event.trbs, 0);
+    write64(rt + IR_ERSTBA, (void *)erst, 0);
+    write32(rt + IR_IMOD, 0);
+    write32(op + OP_USBCMD, OP_USBCMD_RS);
+
+    for (i = 0; i < LIMIT_POLL && (read32(op + OP_USBSTS) & OP_USBSTS_HCH); i++);
+
+    if (i == LIMIT_POLL)
+    {
+
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "usb: controller did not start");
+
+        return 0;
+
+    }
+
+    return 4 + scratchpads;
 
 }
 
@@ -1635,6 +1654,7 @@ static void bus_setup(void)
 {
 
     unsigned int id = 0;
+    unsigned int used;
     unsigned int i;
 
     pages = (unsigned char *)(((unsigned long)memory + PAGESIZE - 1) & ~(PAGESIZE - 1UL));
@@ -1651,7 +1671,7 @@ static void bus_setup(void)
 
         controller->pciid = id;
         controller->mmio = getmmio(id);
-        controller->firstpage = ncontrollers * CONTROLLERPAGES;
+        controller->firstpage = controllerpages;
 
         if (!controller->mmio)
             continue;
@@ -1659,9 +1679,12 @@ static void bus_setup(void)
         arch_kmap(controller->mmio, controller->mmio, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
         pci_setmaster(id);
 
-        if (!start(controller))
+        used = start(controller);
+
+        if (!used)
             continue;
 
+        controllerpages += used;
         ncontrollers++;
 
         enumerate(controller);
