@@ -56,6 +56,7 @@
 #define TOUCH_AREAHEIGHT    5
 #define TOUCH_AREAS         3
 #define TOUCH_CONTACTS      5
+#define TOUCH_STALETICKS    60
 #define LINEBUFFER          3840
 #define BUTTON_LEFT         1
 #define BUTTON_RIGHT        2
@@ -168,6 +169,7 @@ struct touchcontact
     unsigned int pressed;
     unsigned int downtime;
     unsigned int travel;
+    unsigned int seen;
     int lastx;
     int lasty;
 
@@ -4513,6 +4515,31 @@ static unsigned int findcontact(unsigned int id, unsigned int active)
 
 }
 
+/* the kernel drops notifications a full mailbox cannot take, a lift among them, and a touchpad reports every finger it still has, so one not heard from in a while is gone */
+static void expirecontacts(unsigned int time)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < TOUCH_CONTACTS; i++)
+    {
+
+        struct touchcontact *slot = &touch.contacts[i];
+
+        if (slot->active && time - slot->seen > TOUCH_STALETICKS)
+        {
+
+            slot->active = 0;
+
+            if (touch.pointer == i)
+                touch.pointer = TOUCH_CONTACTS;
+
+        }
+
+    }
+
+}
+
 static unsigned int gettravel(int dx, int dy)
 {
 
@@ -4605,6 +4632,9 @@ static void ontouchcontact(struct message *message)
         flushtouch();
 
     touch.time = contact->time;
+
+    expirecontacts(contact->time);
+
     zone = gettoucharea(input, contact);
     index = findcontact(contact->id, 1);
 
@@ -4652,6 +4682,7 @@ static void ontouchcontact(struct message *message)
     {
 
         slot = &touch.contacts[index];
+        slot->seen = contact->time;
         dx = (int)contact->x - slot->lastx;
         dy = (int)contact->y - slot->lasty;
         slot->lastx = contact->x;
