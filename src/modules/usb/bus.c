@@ -11,6 +11,7 @@
 
 #define PAGESIZE                        0x1000
 #define RINGSIZE                        (PAGESIZE / sizeof (struct trb))
+#define CONTROLLERS                     2
 #define DEVICES                         8
 #define SCRATCHPADS                     16
 #define INTERFACES                      3
@@ -23,8 +24,10 @@
 #define CONFIGURATIONSIZE               256
 #define CLASS_VENDOR                    0xFF
 #define PROTOCOL_VENDOR                 0xFF
-#define PAGES                           (4 + SCRATCHPADS + DEVICES * DEVICEPAGES)
+#define CONTROLLERPAGES                 (4 + SCRATCHPADS)
+#define PAGES                           (CONTROLLERS * CONTROLLERPAGES + DEVICES * DEVICEPAGES)
 #define LIMIT_POLL                      1000000
+#define MMIOSIZE                        0x10000
 #define CAP_LENGTH                      0x00
 #define CAP_HCSPARAMS1                  0x04
 #define CAP_HCSPARAMS2                  0x08
@@ -141,6 +144,7 @@ struct interface
 struct device
 {
 
+    struct controller *controller;
     unsigned int slot;
     unsigned int port;
     unsigned int speed;
@@ -180,27 +184,36 @@ struct result
 
 };
 
+struct controller
+{
+
+    unsigned int pciid;
+    unsigned int irq;
+    unsigned int msi;
+    unsigned int firstpage;
+    unsigned long mmio;
+    unsigned long op;
+    unsigned long rt;
+    unsigned long db;
+    unsigned int contextsize;
+    unsigned int ports;
+    volatile unsigned int *dcbaa;
+    struct trbring command;
+    struct trbring event;
+    struct result commandresult;
+    struct result transferresult;
+    unsigned char portchanges[256];
+
+};
+
 static struct base_bus bus;
 static struct spinlock spinlock;
 static unsigned char memory[(PAGES + 1) * PAGESIZE];
 static unsigned char *pages;
-static unsigned long mmio;
-static unsigned long op;
-static unsigned long rt;
-static unsigned long db;
-static unsigned int contextsize;
-static unsigned int ports;
-static volatile unsigned int *dcbaa;
-static struct trbring command;
-static struct trbring event;
-static struct result commandresult;
-static struct result transferresult;
+static struct controller controllers[CONTROLLERS];
+static unsigned int ncontrollers;
 static struct device devices[DEVICES];
-static unsigned char portchanges[256];
 static unsigned int hotplugging;
-static unsigned int pciid;
-static unsigned int irq;
-static unsigned int msi;
 
 static unsigned int gethigh(void *address)
 {
@@ -280,14 +293,14 @@ static void enqueue(struct trbring *ring, unsigned int parameter0, unsigned int 
 
 }
 
-static void ringdoorbell(unsigned int slot, unsigned int target)
+static void ringdoorbell(struct controller *controller, unsigned int slot, unsigned int target)
 {
 
-    write32(db + slot * 4, target);
+    write32(controller->db + slot * 4, target);
 
 }
 
-static struct device *finddevice(unsigned int slot)
+static struct device *finddevice(struct controller *controller, unsigned int slot)
 {
 
     unsigned int i;
@@ -295,12 +308,20 @@ static struct device *finddevice(unsigned int slot)
     for (i = 0; i < DEVICES; i++)
     {
 
-        if (devices[i].slot && devices[i].slot == slot)
+        if (devices[i].slot && devices[i].controller == controller && devices[i].slot == slot)
             return &devices[i];
 
     }
 
     return 0;
+
+}
+
+/* slots count from one on each controller, so an id names the device by where it is kept */
+static unsigned int getid(struct device *device, unsigned int interface)
+{
+
+    return (device - devices + 1) * 4 + interface;
 
 }
 
@@ -318,7 +339,7 @@ static void queueinterrupt(struct device *device, unsigned int index)
     unsigned char *buffer = getreportbuffer(device, index);
 
     enqueue(&interface->interrupt, (unsigned long)buffer, gethigh(buffer), interface->endpointsize, TRB_TYPE(TRB_NORMAL) | TRB_IOC | TRB_ISP);
-    ringdoorbell(device->slot, interface->endpoint);
+    ringdoorbell(device->controller, device->slot, interface->endpoint);
 
 }
 
@@ -329,18 +350,18 @@ static void queuereceive(struct device *device, unsigned int index)
 
     enqueue(&device->bulkinring, (unsigned long)buffer, gethigh(buffer), RECEIVESIZE, TRB_TYPE(TRB_NORMAL) | TRB_CHAIN);
     enqueue(&device->bulkinring, index, 0, 0, TRB_TYPE(TRB_EVENTDATA) | TRB_IOC);
-    ringdoorbell(device->slot, device->bulkin);
+    ringdoorbell(device->controller, device->slot, device->bulkin);
 
 }
 
-static void handletransfer(volatile struct trb *trb)
+static void handletransfer(struct controller *controller, volatile struct trb *trb)
 {
 
     unsigned int slot = trb->control >> 24;
     unsigned int endpoint = (trb->control >> 16) & 0x1F;
     unsigned int code = trb->status >> 24;
     unsigned int remaining = trb->status & 0xFFFFFF;
-    struct device *device = finddevice(slot);
+    struct device *device = finddevice(controller, slot);
     unsigned int i;
 
     if (device && device->receiving && endpoint == device->bulkin)
@@ -388,64 +409,61 @@ static void handletransfer(volatile struct trb *trb)
 
     }
 
-    {
-
-        transferresult.code = code;
-        transferresult.slot = slot;
-        transferresult.length = remaining;
-        transferresult.ed = trb->control & TRB_ED;
-        transferresult.done = 1;
-
-    }
+    controller->transferresult.code = code;
+    controller->transferresult.slot = slot;
+    controller->transferresult.length = remaining;
+    controller->transferresult.ed = trb->control & TRB_ED;
+    controller->transferresult.done = 1;
 
 }
 
-static void handlecommand(volatile struct trb *trb)
+static void handlecommand(struct controller *controller, volatile struct trb *trb)
 {
 
-    commandresult.code = trb->status >> 24;
-    commandresult.slot = trb->control >> 24;
-    commandresult.done = 1;
+    controller->commandresult.code = trb->status >> 24;
+    controller->commandresult.slot = trb->control >> 24;
+    controller->commandresult.done = 1;
 
 }
 
-static void process(void)
+static void process(struct controller *controller)
 {
 
+    struct trbring *event = &controller->event;
     unsigned int handled = 0;
 
-    while ((event.trbs[event.index].control & TRB_CYCLE) == event.cycle)
+    while ((event->trbs[event->index].control & TRB_CYCLE) == event->cycle)
     {
 
-        volatile struct trb *trb = &event.trbs[event.index];
+        volatile struct trb *trb = &event->trbs[event->index];
 
         switch (TRB_GETTYPE(trb->control))
         {
 
         case TRB_TRANSFEREVENT:
-            handletransfer(trb);
+            handletransfer(controller, trb);
 
             break;
 
         case TRB_COMMANDEVENT:
-            handlecommand(trb);
+            handlecommand(controller, trb);
 
             break;
 
         case TRB_PORTEVENT:
-            portchanges[trb->parameter0 >> 24] = 1;
+            controller->portchanges[trb->parameter0 >> 24] = 1;
 
             break;
 
         }
 
-        event.index++;
+        event->index++;
 
-        if (event.index == RINGSIZE)
+        if (event->index == RINGSIZE)
         {
 
-            event.index = 0;
-            event.cycle ^= 1;
+            event->index = 0;
+            event->cycle ^= 1;
 
         }
 
@@ -454,7 +472,7 @@ static void process(void)
     }
 
     if (handled)
-        write64(rt + IR_ERDP, (void *)&event.trbs[event.index], IR_ERDP_EHB);
+        write64(controller->rt + IR_ERDP, (void *)&event->trbs[event->index], IR_ERDP_EHB);
 
 }
 
@@ -537,7 +555,7 @@ static void deliver(void)
 
                 callback = interface->callback;
                 count = interface->reportcount;
-                id = device->slot * 4 + k;
+                id = getid(device, k);
 
                 buffer_copy(report, interface->report, count);
 
@@ -558,15 +576,25 @@ static void deliver(void)
 
 }
 
+/* controllers may share a line, and clearing what is not set does nothing, so each interrupt serves them all */
 static void handleirq(unsigned int irq)
 {
 
     unsigned int run;
+    unsigned int i;
 
     spinlock_acquire(&spinlock);
-    write32(op + OP_USBSTS, OP_USBSTS_EINT);
-    write32(rt + IR_IMAN, read32(rt + IR_IMAN) | IR_IMAN_IP);
-    process();
+
+    for (i = 0; i < ncontrollers; i++)
+    {
+
+        struct controller *controller = &controllers[i];
+
+        write32(controller->op + OP_USBSTS, OP_USBSTS_EINT);
+        write32(controller->rt + IR_IMAN, read32(controller->rt + IR_IMAN) | IR_IMAN_IP);
+        process(controller);
+
+    }
 
     run = !hotplugging;
     hotplugging = 1;
@@ -586,7 +614,7 @@ static void handleirq(unsigned int irq)
 
 }
 
-static unsigned int waitresult(struct result *result)
+static unsigned int waitresult(struct controller *controller, struct result *result)
 {
 
     unsigned int i;
@@ -594,7 +622,7 @@ static unsigned int waitresult(struct result *result)
     for (i = 0; i < LIMIT_POLL; i++)
     {
 
-        process();
+        process(controller);
 
         if (result->done)
             return 1;
@@ -605,15 +633,15 @@ static unsigned int waitresult(struct result *result)
 
 }
 
-static unsigned int runcommand(void *parameter, unsigned int control)
+static unsigned int runcommand(struct controller *controller, void *parameter, unsigned int control)
 {
 
-    commandresult.done = 0;
+    controller->commandresult.done = 0;
 
-    enqueue(&command, (unsigned long)parameter, gethigh(parameter), 0, control);
-    ringdoorbell(0, 0);
+    enqueue(&controller->command, (unsigned long)parameter, gethigh(parameter), 0, control);
+    ringdoorbell(controller, 0, 0);
 
-    return waitresult(&commandresult) && commandresult.code == COMPLETION_SUCCESS;
+    return waitresult(controller, &controller->commandresult) && controller->commandresult.code == COMPLETION_SUCCESS;
 
 }
 
@@ -623,12 +651,13 @@ static unsigned int runcontrol(struct device *device, unsigned char type, unsign
     if (length <= PAGESIZE / 2)
     {
 
+        struct result *result = &device->controller->transferresult;
         unsigned int in = type & USB_REQUEST_IN;
 
         if (data && !in)
             buffer_copy(device->buffer, data, length);
 
-        transferresult.done = 0;
+        result->done = 0;
 
         enqueue(&device->control, type | (request << 8) | ((unsigned int)value << 16), index | ((unsigned int)length << 16), 8, TRB_TYPE(TRB_SETUP) | TRB_IDT | ((length) ? ((in) ? (3 << 16) : (2 << 16)) : 0));
 
@@ -636,9 +665,9 @@ static unsigned int runcontrol(struct device *device, unsigned char type, unsign
             enqueue(&device->control, (unsigned long)device->buffer, gethigh(device->buffer), length, TRB_TYPE(TRB_DATA) | ((in) ? TRB_DIR_IN : 0));
 
         enqueue(&device->control, 0, 0, 0, TRB_TYPE(TRB_STATUS) | TRB_IOC | ((length && in) ? 0 : TRB_DIR_IN));
-        ringdoorbell(device->slot, 1);
+        ringdoorbell(device->controller, device->slot, 1);
 
-        if (!waitresult(&transferresult) || transferresult.code != COMPLETION_SUCCESS)
+        if (!waitresult(device->controller, result) || result->code != COMPLETION_SUCCESS)
             return 0;
 
         if (data && in)
@@ -655,7 +684,7 @@ static unsigned int runcontrol(struct device *device, unsigned char type, unsign
 static volatile unsigned int *getinputcontext(struct device *device, unsigned int index)
 {
 
-    return (volatile unsigned int *)(device->input + index * contextsize);
+    return (volatile unsigned int *)(device->input + index * device->controller->contextsize);
 
 }
 
@@ -694,10 +723,10 @@ static unsigned int addressdevice(struct device *device)
     ep0[3] = gethigh((void *)device->control.trbs);
     ep0[4] = 8;
 
-    dcbaa[device->slot * 2] = (unsigned long)device->output;
-    dcbaa[device->slot * 2 + 1] = gethigh(device->output);
+    device->controller->dcbaa[device->slot * 2] = (unsigned long)device->output;
+    device->controller->dcbaa[device->slot * 2 + 1] = gethigh(device->output);
 
-    return runcommand(device->input, TRB_TYPE(TRB_ADDRESSDEVICE) | (device->slot << 24));
+    return runcommand(device->controller, device->input, TRB_TYPE(TRB_ADDRESSDEVICE) | (device->slot << 24));
 
 }
 
@@ -712,7 +741,7 @@ static unsigned int updatemaxpacket(struct device *device, unsigned int maxpacke
     control[1] = (1 << 1);
     ep0[1] = (3 << 1) | (EP_CONTROL << 3) | (maxpacket << 16);
 
-    return runcommand(device->input, TRB_TYPE(TRB_EVALUATECONTEXT) | (device->slot << 24));
+    return runcommand(device->controller, device->input, TRB_TYPE(TRB_EVALUATECONTEXT) | (device->slot << 24));
 
 }
 
@@ -880,7 +909,7 @@ static unsigned int configureendpoints(struct device *device)
 
     slot[0] = (slot[0] & ~(0x1F << 27)) | (last << 27);
 
-    return runcommand(device->input, TRB_TYPE(TRB_CONFIGUREENDPOINT) | (device->slot << 24));
+    return runcommand(device->controller, device->input, TRB_TYPE(TRB_CONFIGUREENDPOINT) | (device->slot << 24));
 
 }
 
@@ -982,10 +1011,10 @@ static unsigned int setupdevice(struct device *device)
 
 }
 
-static unsigned int resetport(unsigned int port)
+static unsigned int resetport(struct controller *controller, unsigned int port)
 {
 
-    unsigned long portsc = op + OP_PORTSC + (port - 1) * 0x10;
+    unsigned long portsc = controller->op + OP_PORTSC + (port - 1) * 0x10;
 
     if (!(read32(portsc) & PORTSC_CCS))
         return 0;
@@ -1007,17 +1036,17 @@ static unsigned int resetport(unsigned int port)
 
 }
 
-static void disableslot(unsigned int slot)
+static void disableslot(struct controller *controller, unsigned int slot)
 {
 
-    runcommand(0, TRB_TYPE(TRB_DISABLESLOT) | (slot << 24));
+    runcommand(controller, 0, TRB_TYPE(TRB_DISABLESLOT) | (slot << 24));
 
-    dcbaa[slot * 2] = 0;
-    dcbaa[slot * 2 + 1] = 0;
+    controller->dcbaa[slot * 2] = 0;
+    controller->dcbaa[slot * 2 + 1] = 0;
 
 }
 
-static struct device *findport(unsigned int port)
+static struct device *findport(struct controller *controller, unsigned int port)
 {
 
     unsigned int i;
@@ -1025,7 +1054,7 @@ static struct device *findport(unsigned int port)
     for (i = 0; i < DEVICES; i++)
     {
 
-        if (devices[i].slot && devices[i].port == port)
+        if (devices[i].slot && devices[i].controller == controller && devices[i].port == port)
             return &devices[i];
 
     }
@@ -1034,10 +1063,10 @@ static struct device *findport(unsigned int port)
 
 }
 
-static struct device *enumerateport(unsigned int port)
+static struct device *enumerateport(struct controller *controller, unsigned int port)
 {
 
-    unsigned int speed = resetport(port);
+    unsigned int speed = resetport(controller, port);
 
     if (speed)
     {
@@ -1049,16 +1078,17 @@ static struct device *enumerateport(unsigned int port)
         {
 
             struct device *device = &devices[index];
-            unsigned int page = 4 + SCRATCHPADS + index * DEVICEPAGES;
+            unsigned int page = CONTROLLERS * CONTROLLERPAGES + index * DEVICEPAGES;
 
             if (device->slot)
                 continue;
 
-            if (!runcommand(0, TRB_TYPE(TRB_ENABLESLOT)))
+            if (!runcommand(controller, 0, TRB_TYPE(TRB_ENABLESLOT)))
                 return 0;
 
             buffer_clear(device, sizeof (struct device));
 
+            device->controller = controller;
             device->port = port;
             device->speed = speed;
             device->maxpacket = getdefaultpacket(speed);
@@ -1078,12 +1108,12 @@ static struct device *enumerateport(unsigned int port)
             for (i = 0; i < INTERFACES; i++)
                 initring(&device->interfaces[i].interrupt, getpage(page + 6 + BULKPAGES + i));
 
-            device->slot = commandresult.slot;
+            device->slot = controller->commandresult.slot;
 
             if (setupdevice(device))
                 return device;
 
-            disableslot(device->slot);
+            disableslot(controller, device->slot);
 
             device->slot = 0;
 
@@ -1097,67 +1127,51 @@ static struct device *enumerateport(unsigned int port)
 
 }
 
-static void enumerate(void)
+static void enumerate(struct controller *controller)
 {
 
     unsigned int port;
 
-    for (port = 1; port <= ports; port++)
-        enumerateport(port);
+    for (port = 1; port <= controller->ports; port++)
+        enumerateport(controller, port);
 
 }
 
-static void hotplug(void)
+static void hotplugport(struct controller *controller, unsigned int port)
 {
 
-    unsigned int port;
+    unsigned long portsc = controller->op + OP_PORTSC + (port - 1) * 0x10;
+    struct device *device;
+    unsigned int slot = 0;
+    unsigned int i;
 
-    for (port = 1; port <= ports && port < 256; port++)
+    spinlock_acquire(&spinlock);
+
+    if (controller->portchanges[port])
     {
 
-        unsigned long portsc = op + OP_PORTSC + (port - 1) * 0x10;
-        struct device *device;
-        unsigned int slot = 0;
-        unsigned int i;
+        controller->portchanges[port] = 0;
+        device = findport(controller, port);
 
-        spinlock_acquire(&spinlock);
-
-        if (portchanges[port])
+        if (device && !(read32(portsc) & PORTSC_CCS))
         {
 
-            portchanges[port] = 0;
-            device = findport(port);
+            slot = device->slot;
 
-            if (device && !(read32(portsc) & PORTSC_CCS))
-            {
+            for (i = 0; i < device->ninterfaces; i++)
+                device->interfaces[i].callback = 0;
 
+        }
+
+        else if (!device && (read32(portsc) & PORTSC_CCS))
+        {
+
+            device = enumerateport(controller, port);
+
+            if (device)
                 slot = device->slot;
 
-                for (i = 0; i < device->ninterfaces; i++)
-                    device->interfaces[i].callback = 0;
-
-            }
-
-            else if (!device && (read32(portsc) & PORTSC_CCS))
-            {
-
-                device = enumerateport(port);
-
-                if (device)
-                    slot = device->slot;
-
-                device = 0;
-
-            }
-
-            else
-            {
-
-                device = 0;
-
-            }
-
-            write32(portsc, (read32(portsc) & PORTSC_NEUTRAL) | PORTSC_CHANGES);
+            device = 0;
 
         }
 
@@ -1168,50 +1182,86 @@ static void hotplug(void)
 
         }
 
+        write32(portsc, (read32(portsc) & PORTSC_NEUTRAL) | PORTSC_CHANGES);
+
+    }
+
+    else
+    {
+
+        device = 0;
+
+    }
+
+    spinlock_release(&spinlock);
+
+    if (!slot)
+        return;
+
+    if (device)
+    {
+
+        for (i = 0; i < device->ninterfaces; i++)
+            base_detachdevice(USB_BUS, getid(device, i));
+
+        spinlock_acquire(&spinlock);
+        disableslot(controller, slot);
+
+        device->slot = 0;
+
         spinlock_release(&spinlock);
 
-        if (!slot)
-            continue;
+    }
 
-        if (device)
-        {
+    else
+    {
 
-            for (i = 0; i < device->ninterfaces; i++)
-                base_detachdevice(USB_BUS, slot * 4 + i);
+        device = finddevice(controller, slot);
 
-            spinlock_acquire(&spinlock);
-            disableslot(slot);
-
-            device->slot = 0;
-
-            spinlock_release(&spinlock);
-
-        }
-
-        else
-        {
-
-            device = finddevice(slot);
-
-            for (i = 0; device && i < device->ninterfaces; i++)
-                base_attachdevice(USB_BUS, slot * 4 + i);
-
-        }
+        for (i = 0; device && i < device->ninterfaces; i++)
+            base_attachdevice(USB_BUS, getid(device, i));
 
     }
 
 }
 
-static void takeownership(void)
+static void hotplug(void)
 {
 
-    unsigned int offset = (read32(mmio + CAP_HCCPARAMS1) >> 16) << 2;
     unsigned int i;
 
-    while (offset)
+    for (i = 0; i < ncontrollers; i++)
     {
 
-        unsigned long capability = mmio + offset;
+        unsigned int port;
+
+        for (port = 1; port <= controllers[i].ports && port < 256; port++)
+            hotplugport(&controllers[i], port);
+
+    }
+
+}
+
+/* a controller that is powered down reads all ones, so stay inside what is mapped */
+static unsigned int nextcapability(unsigned long base, unsigned int offset)
+{
+
+    unsigned int next = (offset) ? offset + (((read32(base + offset) >> 8) & 0xFF) << 2) : (read32(base + CAP_HCCPARAMS1) >> 16) << 2;
+
+    return (next > offset && next < MMIOSIZE) ? next : 0;
+
+}
+
+static void takeownership(struct controller *controller)
+{
+
+    unsigned int offset;
+    unsigned int i;
+
+    for (offset = nextcapability(controller->mmio, 0); offset; offset = nextcapability(controller->mmio, offset))
+    {
+
+        unsigned long capability = controller->mmio + offset;
         unsigned int value = read32(capability);
 
         if ((value & 0xFF) == EXTCAP_LEGACY)
@@ -1225,25 +1275,26 @@ static void takeownership(void)
 
         }
 
-        offset = ((value >> 8) & 0xFF) ? offset + (((value >> 8) & 0xFF) << 2) : 0;
-
     }
 
 }
 
-static unsigned int start(void)
+static unsigned int start(struct controller *controller)
 {
 
+    unsigned long mmio = controller->mmio;
     unsigned int hcsparams1 = read32(mmio + CAP_HCSPARAMS1);
     unsigned int hcsparams2 = read32(mmio + CAP_HCSPARAMS2);
     unsigned int scratchpads = (((hcsparams2 >> 21) & 0x1F) << 5) | ((hcsparams2 >> 27) & 0x1F);
     unsigned int slots = hcsparams1 & 0xFF;
+    unsigned long op = mmio + (read32(mmio + CAP_LENGTH) & 0xFF);
+    unsigned long rt = mmio + (read32(mmio + CAP_RTSOFF) & ~0x1F);
 
-    op = mmio + (read32(mmio + CAP_LENGTH) & 0xFF);
-    rt = mmio + (read32(mmio + CAP_RTSOFF) & ~0x1F);
-    db = mmio + (read32(mmio + CAP_DBOFF) & ~0x3);
-    ports = hcsparams1 >> 24;
-    contextsize = (read32(mmio + CAP_HCCPARAMS1) & CAP_HCCPARAMS1_CSZ) ? 64 : 32;
+    controller->op = op;
+    controller->rt = rt;
+    controller->db = mmio + (read32(mmio + CAP_DBOFF) & ~0x3);
+    controller->ports = hcsparams1 >> 24;
+    controller->contextsize = (read32(mmio + CAP_HCCPARAMS1) & CAP_HCCPARAMS1_CSZ) ? 64 : 32;
 
     if (scratchpads <= SCRATCHPADS)
     {
@@ -1251,7 +1302,7 @@ static unsigned int start(void)
         volatile unsigned int *erst;
         unsigned int i;
 
-        takeownership();
+        takeownership(controller);
 
         write32(op + OP_USBCMD, read32(op + OP_USBCMD) & ~OP_USBCMD_RS);
 
@@ -1268,14 +1319,14 @@ static unsigned int start(void)
         if (slots > DEVICES)
             slots = DEVICES;
 
-        dcbaa = getpage(0);
+        controller->dcbaa = getpage(controller->firstpage + 0);
 
-        initring(&command, getpage(1));
-        initring(&event, getpage(2));
+        initring(&controller->command, getpage(controller->firstpage + 1));
+        initring(&controller->event, getpage(controller->firstpage + 2));
 
-        erst = getpage(3);
-        erst[0] = (unsigned long)event.trbs;
-        erst[1] = gethigh((void *)event.trbs);
+        erst = getpage(controller->firstpage + 3);
+        erst[0] = (unsigned long)controller->event.trbs;
+        erst[1] = gethigh((void *)controller->event.trbs);
         erst[2] = RINGSIZE;
 
         if (scratchpads)
@@ -1286,23 +1337,23 @@ static unsigned int start(void)
             for (i = 0; i < scratchpads; i++)
             {
 
-                void *page = getpage(4 + i);
+                void *page = getpage(controller->firstpage + 4 + i);
 
                 array[i * 2] = (unsigned long)page;
                 array[i * 2 + 1] = gethigh(page);
 
             }
 
-            dcbaa[0] = (unsigned long)array;
-            dcbaa[1] = gethigh((void *)array);
+            controller->dcbaa[0] = (unsigned long)array;
+            controller->dcbaa[1] = gethigh((void *)array);
 
         }
 
         write32(op + OP_CONFIG, slots);
-        write64(op + OP_DCBAAP, (void *)dcbaa, 0);
-        write64(op + OP_CRCR, (void *)command.trbs, 1);
+        write64(op + OP_DCBAAP, (void *)controller->dcbaa, 0);
+        write64(op + OP_CRCR, (void *)controller->command.trbs, 1);
         write32(rt + IR_ERSTSZ, 1);
-        write64(rt + IR_ERDP, (void *)event.trbs, 0);
+        write64(rt + IR_ERDP, (void *)controller->event.trbs, 0);
         write64(rt + IR_ERSTBA, (void *)erst, 0);
         write32(rt + IR_IMOD, 0);
         write32(op + OP_USBCMD, OP_USBCMD_RS);
@@ -1317,56 +1368,67 @@ static unsigned int start(void)
 
 }
 
-static void enableinterrupts(void)
+static void enableinterrupts(struct controller *controller)
 {
 
-    msi = apic_setmsiroutine(handleirq);
+    controller->msi = apic_setmsiroutine(handleirq);
 
-    if (msi && !pci_setmsix(pciid, 0, apic_getmsiaddress(), apic_getmsidata(msi)) && !pci_setmsi(pciid, apic_getmsiaddress(), apic_getmsidata(msi)))
+    if (controller->msi && !pci_setmsix(controller->pciid, 0, apic_getmsiaddress(), apic_getmsidata(controller->msi)) && !pci_setmsi(controller->pciid, apic_getmsiaddress(), apic_getmsidata(controller->msi)))
     {
 
-        apic_unsetroutine(msi, handleirq);
+        apic_unsetroutine(controller->msi, handleirq);
 
-        msi = 0;
+        controller->msi = 0;
 
     }
 
-    if (!msi)
+    if (!controller->msi)
     {
 
-        irq = pci_getirq(pciid);
+        unsigned int i;
 
-        pic_setroutine(irq, handleirq);
-        apic_setroutine(irq, handleirq);
+        controller->irq = pci_getirq(controller->pciid);
+
+        for (i = 0; &controllers[i] != controller; i++)
+        {
+
+            if (!controllers[i].msi && controllers[i].irq == controller->irq)
+                break;
+
+        }
+
+        /* one routine serves every controller, so a line they share gets it once */
+        if (&controllers[i] == controller)
+        {
+
+            pic_setroutine(controller->irq, handleirq);
+            apic_setroutine(controller->irq, handleirq);
+
+        }
 
     }
 
-    write32(rt + IR_IMAN, IR_IMAN_IP | IR_IMAN_IE);
-    write32(op + OP_USBCMD, read32(op + OP_USBCMD) | OP_USBCMD_INTE);
+    write32(controller->rt + IR_IMAN, IR_IMAN_IP | IR_IMAN_IE);
+    write32(controller->op + OP_USBCMD, read32(controller->op + OP_USBCMD) | OP_USBCMD_INTE);
 
 }
 
-static unsigned int findcontroller(void)
+static unsigned long getmmio(unsigned int id)
 {
 
-    unsigned int id = 0;
+    if (sizeof (unsigned long) == 4 && (pci_ind(id, PCI_CONFIG_BAR0) & 0x06) == 0x04 && pci_ind(id, PCI_CONFIG_BAR1))
+        return 0;
 
-    while ((id = pci_next(id)))
-    {
-
-        if (pci_inb(id, PCI_CONFIG_CLASS) == PCI_CLASS_SERIAL && pci_inb(id, PCI_CONFIG_SUBCLASS) == PCI_CLASS_SERIAL_USB && pci_inb(id, PCI_CONFIG_INTERFACE) == 0x30)
-            return id;
-
-    }
-
-    return 0;
+    return pci_getbar(id, 0);
 
 }
 
 static struct device *getdevice(unsigned int id)
 {
 
-    return finddevice(id / 4);
+    unsigned int index = id / 4 - 1;
+
+    return (id >= 4 && index < DEVICES && devices[index].slot) ? &devices[index] : 0;
 
 }
 
@@ -1467,6 +1529,7 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
     if (device && count <= BULKPAGES * PAGESIZE)
     {
 
+        struct result *result = &device->controller->transferresult;
         struct trbring *ring;
         unsigned int dci;
         unsigned int offset;
@@ -1483,7 +1546,7 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
         if (!in)
             buffer_copy(device->bulkbuffer, data, count);
 
-        transferresult.done = 0;
+        result->done = 0;
 
         for (offset = 0; offset < count || !count; offset += PAGESIZE)
         {
@@ -1500,12 +1563,12 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
 
         enqueue(ring, 0, 0, 0, TRB_TYPE(TRB_EVENTDATA) | TRB_IOC);
 
-        ringdoorbell(device->slot, dci);
+        ringdoorbell(device->controller, device->slot, dci);
 
-        if (waitresult(&transferresult) && transferresult.ed && (transferresult.code == COMPLETION_SUCCESS || transferresult.code == COMPLETION_SHORTPACKET))
+        if (waitresult(device->controller, result) && result->ed && (result->code == COMPLETION_SUCCESS || result->code == COMPLETION_SHORTPACKET))
         {
 
-            status = (transferresult.length > count) ? count : transferresult.length;
+            status = (result->length > count) ? count : result->length;
 
             if (in)
                 buffer_copy(data, device->bulkbuffer, status);
@@ -1572,32 +1635,47 @@ void usb_unlisten(unsigned int id)
 
 }
 
+/* a Thunderbolt controller (Tiger Lake's 0d.0) has only the USB 3 lanes of its Type-C ports, and their USB 2 wires, every keyboard and mouse, are on the chipset's, so drive them all */
 static void bus_setup(void)
 {
 
-    pciid = findcontroller();
-
-    if (!pciid)
-        return;
-
-    if (sizeof (unsigned long) == 4 && (pci_ind(pciid, PCI_CONFIG_BAR0) & 0x06) == 0x04 && pci_ind(pciid, PCI_CONFIG_BAR1))
-        return;
-
-    mmio = pci_getbar(pciid, 0);
-
-    if (!mmio)
-        return;
+    unsigned int id = 0;
+    unsigned int i;
 
     pages = (unsigned char *)(((unsigned long)memory + PAGESIZE - 1) & ~(PAGESIZE - 1UL));
 
-    arch_kmap(mmio, mmio, 0x10000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-    pci_setmaster(pciid);
+    while ((id = pci_next(id)) && ncontrollers < CONTROLLERS)
+    {
 
-    if (!start())
-        return;
+        struct controller *controller = &controllers[ncontrollers];
 
-    enumerate();
-    enableinterrupts();
+        if (pci_inb(id, PCI_CONFIG_CLASS) != PCI_CLASS_SERIAL || pci_inb(id, PCI_CONFIG_SUBCLASS) != PCI_CLASS_SERIAL_USB || pci_inb(id, PCI_CONFIG_INTERFACE) != 0x30)
+            continue;
+
+        buffer_clear(controller, sizeof (struct controller));
+
+        controller->pciid = id;
+        controller->mmio = getmmio(id);
+        controller->firstpage = ncontrollers * CONTROLLERPAGES;
+
+        if (!controller->mmio)
+            continue;
+
+        arch_kmap(controller->mmio, controller->mmio, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+        pci_setmaster(id);
+
+        if (!start(controller))
+            continue;
+
+        ncontrollers++;
+
+        enumerate(controller);
+
+    }
+
+    /* the routine serves every controller, so none may interrupt before all are enumerated by polling */
+    for (i = 0; i < ncontrollers; i++)
+        enableinterrupts(&controllers[i]);
 
 }
 
@@ -1614,7 +1692,7 @@ static unsigned int bus_next(unsigned int id)
         for (k = 0; devices[i].slot && k < devices[i].ninterfaces; k++)
         {
 
-            unsigned int current = devices[i].slot * 4 + k;
+            unsigned int current = getid(&devices[i], k);
 
             if (current > id && (!next || current < next))
                 next = current;
