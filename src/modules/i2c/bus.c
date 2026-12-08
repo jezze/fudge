@@ -129,6 +129,15 @@ struct pkglength
 
 };
 
+struct amlinteger
+{
+
+    unsigned int found;
+    unsigned int value;
+    unsigned int bytes;
+
+};
+
 struct timing
 {
 
@@ -541,6 +550,148 @@ static struct scan getscan(struct acpi_sdth *header)
     scan.length = header->length - sizeof (struct acpi_sdth);
 
     return scan;
+
+}
+
+static struct amlinteger getinteger(struct scan *scan, unsigned int offset)
+{
+
+    struct amlinteger integer;
+
+    integer.found = 1;
+
+    switch (getbyte(scan, offset))
+    {
+
+    case AML_ZERO:
+        integer.value = 0;
+        integer.bytes = 1;
+
+        break;
+
+    case AML_ONE:
+        integer.value = 1;
+        integer.bytes = 1;
+
+        break;
+
+    case AML_BYTEPREFIX:
+        integer.value = getbyte(scan, offset + 1);
+        integer.bytes = 2;
+
+        break;
+
+    case AML_WORDPREFIX:
+        integer.value = getword(scan, offset + 1);
+        integer.bytes = 3;
+
+        break;
+
+    case AML_DWORDPREFIX:
+        integer.value = getdword(scan, offset + 1);
+        integer.bytes = 5;
+
+        break;
+
+    default:
+        integer.found = 0;
+        integer.value = 0;
+        integer.bytes = 0;
+
+        break;
+
+    }
+
+    return integer;
+
+}
+
+static unsigned int findroute(struct scan *scan, unsigned int address, unsigned int pin)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < scan->length; i++)
+    {
+
+        struct pkglength pkglength;
+        struct amlinteger integer;
+        unsigned int offset;
+
+        if (getbyte(scan, i) != AML_PACKAGE)
+            continue;
+
+        pkglength = getpkglength(scan, i + 1);
+        offset = i + 1 + pkglength.bytes;
+
+        if (getbyte(scan, offset) != 4)
+            continue;
+
+        integer = getinteger(scan, offset + 1);
+
+        if (!integer.found || integer.value != address)
+            continue;
+
+        offset += 1 + integer.bytes;
+        integer = getinteger(scan, offset);
+
+        if (!integer.found || integer.value != pin)
+            continue;
+
+        offset += integer.bytes;
+        integer = getinteger(scan, offset);
+
+        if (!integer.found || integer.value)
+            continue;
+
+        offset += integer.bytes;
+        integer = getinteger(scan, offset);
+
+        if (integer.found && integer.value)
+            return integer.value;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int findgsi(unsigned int id)
+{
+
+    struct acpi_sdth *dsdt = acpi_findheader("DSDT", 0);
+    unsigned int pin = pci_inb(id, PCI_CONFIG_PIN);
+    unsigned int address = (((id >> 11) & 0x1F) << 16) | 0xFFFF;
+    unsigned int gsi = 0;
+    unsigned int i;
+
+    if (((id >> 16) & 0xFF) || !pin || pin > 4)
+        return 0;
+
+    if (dsdt)
+    {
+
+        struct scan scan = getscan(dsdt);
+
+        gsi = findroute(&scan, address, pin - 1);
+
+    }
+
+    for (i = 0; !gsi && i < TABLES; i++)
+    {
+
+        struct acpi_sdth *ssdt = acpi_findheader("SSDT", i);
+        struct scan scan;
+
+        if (!ssdt)
+            break;
+
+        scan = getscan(ssdt);
+        gsi = findroute(&scan, address, pin - 1);
+
+    }
+
+    return gsi;
 
 }
 
@@ -1343,6 +1494,9 @@ static void enableinterrupts(struct controller *controller)
         controller->irq = pci_getirq(controller->pciid);
 
         if (!controller->irq || controller->irq == 0xFF)
+            controller->irq = findgsi(controller->pciid);
+
+        if (!controller->irq)
         {
 
             debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i2c: controller has no interrupt line");
@@ -1438,7 +1592,7 @@ unsigned int i2c_starttransfer(struct i2c_transfer *transfer, void (*done)(struc
 
     struct controller *controller = findcontroller(transfer->id);
 
-    if (!controller)
+    if (!controller || (!controller->msi && !controller->irq))
         return 0;
 
     spinlock_acquire(&controller->lock);
