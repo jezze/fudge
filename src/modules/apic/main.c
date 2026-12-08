@@ -14,6 +14,8 @@
 #define ISAIRQS                         16
 #define PINS                            0x80
 #define ISRSIZE                         16
+#define VECTORBASE                      0x60
+#define VECTORSYSCALL                   0x80
 #define MSR_APIC                        0x1B
 #define MSR_APIC_X2APIC                 (1 << 10)
 #define MSR_APIC_ENABLE                 (1 << 11)
@@ -39,6 +41,13 @@ static unsigned long ioapicbase;
 static unsigned int redirections[PINS];
 static unsigned int modes[PINS];
 static struct spinlock spinlock;
+
+static unsigned int getvector(unsigned int index)
+{
+
+    return (VECTORBASE + index < VECTORSYSCALL) ? VECTORBASE + index : VECTORBASE + index + 1;
+
+}
 
 static unsigned int hasroutines(unsigned int irq)
 {
@@ -224,9 +233,9 @@ void apic_setupisrs(void)
                     for (pin = ISAIRQS; pin < pins; pin++)
                     {
 
-                        idt_setdescriptor(idt, 0x60 + pin, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * pin), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                        idt_setdescriptor(idt, getvector(pin), (void (*)(void))((unsigned long)apic_isr + ISRSIZE * pin), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
 
-                        redirections[pin] = (0x60 + pin) | IOAPIC_LEVEL | IOAPIC_ACTIVELOW;
+                        redirections[pin] = getvector(pin) | IOAPIC_LEVEL | IOAPIC_ACTIVELOW;
 
                         writeio(ioapicbase, 0x11 + pin * 2, 0);
 
@@ -525,7 +534,7 @@ unsigned int apic_setmsiroutine(void (*routine)(unsigned int irq))
             if (!hasroutines(irq))
             {
 
-                idt_setdescriptor(idt, 0x60 + irq, (void (*)(void))((unsigned long)apic_isr + ISRSIZE * irq), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
+                idt_setdescriptor(idt, getvector(irq), (void (*)(void))((unsigned long)apic_isr + ISRSIZE * irq), gdt_getselector(gdt, ARCH_KCODE), IDT_FLAG_PRESENT | IDT_FLAG_TYPEINT);
 
                 addroutine(irq, routine);
 
@@ -551,7 +560,7 @@ unsigned int apic_getmsiaddress(void)
 unsigned int apic_getmsidata(unsigned int irq)
 {
 
-    return 0x60 + irq;
+    return getvector(irq);
 
 }
 
