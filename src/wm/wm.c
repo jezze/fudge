@@ -56,7 +56,6 @@
 #define TOUCH_AREAHEIGHT    5
 #define TOUCH_AREAS         3
 #define TOUCH_CONTACTS      5
-#define TOUCH_STALETICKS    60
 #define LINEBUFFER          3840
 #define BUTTON_LEFT         1
 #define BUTTON_RIGHT        2
@@ -169,9 +168,21 @@ struct touchcontact
     unsigned int pressed;
     unsigned int downtime;
     unsigned int travel;
-    unsigned int seen;
     int lastx;
     int lasty;
+
+};
+
+struct touchevent
+{
+
+    unsigned int x;
+    unsigned int y;
+    unsigned int xmax;
+    unsigned int ymax;
+    unsigned int id;
+    unsigned int tip;
+    unsigned int time;
 
 };
 
@@ -4515,31 +4526,6 @@ static unsigned int findcontact(unsigned int id, unsigned int active)
 
 }
 
-/* the kernel drops notifications a full mailbox cannot take, a lift among them, and a touchpad reports every finger it still has, so one not heard from in a while is gone */
-static void expirecontacts(unsigned int time)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < TOUCH_CONTACTS; i++)
-    {
-
-        struct touchcontact *slot = &touch.contacts[i];
-
-        if (slot->active && time - slot->seen > TOUCH_STALETICKS)
-        {
-
-            slot->active = 0;
-
-            if (touch.pointer == i)
-                touch.pointer = TOUCH_CONTACTS;
-
-        }
-
-    }
-
-}
-
 static unsigned int gettravel(int dx, int dy)
 {
 
@@ -4547,7 +4533,7 @@ static unsigned int gettravel(int dx, int dy)
 
 }
 
-static unsigned int istap(struct message_touchcontact *contact, unsigned int downtime, unsigned int travel)
+static unsigned int istap(struct touchevent *contact, unsigned int downtime, unsigned int travel)
 {
 
     return contact->time - downtime <= TOUCH_TAPTICKS && travel <= contact->xmax / TOUCH_TAPTRAVEL;
@@ -4572,7 +4558,7 @@ static unsigned int countfingers(void)
 
 }
 
-static unsigned int gettoucharea(struct input *input, struct message_touchcontact *contact)
+static unsigned int gettoucharea(struct input *input, struct touchevent *contact)
 {
 
     if (!input || !contact->xmax || contact->y < contact->ymax - contact->ymax / TOUCH_AREAHEIGHT)
@@ -4611,29 +4597,14 @@ static void endtap(unsigned int time, unsigned int fingers)
 
 }
 
-static void ontouchcontact(struct message *message)
+static void handlecontact(struct input *input, struct touchevent *contact)
 {
 
-    struct message_touchcontact *contact = message_validate(MESSAGE_TYPE_TOUCHCONTACT, message->data, message->length);
-    struct input *input = findinput(message->source);
     struct touchcontact *slot;
     unsigned int index;
     unsigned int zone;
     int dx = 0;
     int dy = 0;
-
-    if (!contact)
-        return;
-
-    touch.speed = (input) ? input->speed : MOUSE_NORMAL;
-    touch.source = message->source;
-
-    if (contact->time != touch.time)
-        flushtouch();
-
-    touch.time = contact->time;
-
-    expirecontacts(contact->time);
 
     zone = gettoucharea(input, contact);
     index = findcontact(contact->id, 1);
@@ -4660,29 +4631,10 @@ static void ontouchcontact(struct message *message)
 
     }
 
-    if (contact->tip && contact->count == 1)
-    {
-
-        unsigned int i;
-
-        for (i = 0; i < TOUCH_CONTACTS; i++)
-        {
-
-            if (i != index)
-                touch.contacts[i].active = 0;
-
-        }
-
-        if (touch.pointer != index)
-            touch.pointer = TOUCH_CONTACTS;
-
-    }
-
     if (index < TOUCH_CONTACTS)
     {
 
         slot = &touch.contacts[index];
-        slot->seen = contact->time;
         dx = (int)contact->x - slot->lastx;
         dy = (int)contact->y - slot->lasty;
         slot->lastx = contact->x;
@@ -4692,40 +4644,6 @@ static void ontouchcontact(struct message *message)
 
         if (slot->area && !zone && !touch.button)
             slot->area = 0;
-
-    }
-
-    if (contact->button != touch.button)
-    {
-
-        flushtouch();
-
-        if (contact->button)
-        {
-
-            unsigned int i;
-
-            touch.pressed = getpressed();
-
-            for (i = 0; i < TOUCH_CONTACTS; i++)
-                touch.contacts[i].pressed = 1;
-
-            state.mousebuttonsource = touch.source;
-
-            pressbutton(touch.pressed);
-
-        }
-
-        else
-        {
-
-            releasebutton(touch.pressed);
-
-        }
-
-        touch.button = contact->button;
-
-        redraw(1);
 
     }
 
@@ -4836,6 +4754,120 @@ static void ontouchcontact(struct message *message)
 
     if (istap(contact, touch.downtime, touch.travel) && !slot->pressed && !touch.button)
         endtap(contact->time, touch.fingers);
+
+}
+
+static void handlebutton(unsigned int button)
+{
+
+    flushtouch();
+
+    if (button)
+    {
+
+        unsigned int i;
+
+        touch.pressed = getpressed();
+
+        for (i = 0; i < TOUCH_CONTACTS; i++)
+            touch.contacts[i].pressed = 1;
+
+        state.mousebuttonsource = touch.source;
+
+        pressbutton(touch.pressed);
+
+    }
+
+    else
+    {
+
+        releasebutton(touch.pressed);
+
+    }
+
+    touch.button = button;
+
+    redraw(1);
+
+}
+
+static struct touchevent gettouchevent(struct message_touchframe *frame, unsigned int id, unsigned int tip, unsigned int x, unsigned int y)
+{
+
+    struct touchevent event;
+
+    event.x = x;
+    event.y = y;
+    event.xmax = frame->xmax;
+    event.ymax = frame->ymax;
+    event.id = id;
+    event.tip = tip;
+    event.time = frame->time;
+
+    return event;
+
+}
+
+/* a frame holds every finger on the surface: one the wm knows that is missing has lifted, so a frame lost on the way is made up for by the next */
+static void ontouchframe(struct message *message)
+{
+
+    struct message_touchframe *frame = message_validate(MESSAGE_TYPE_TOUCHFRAME, message->data, message->length);
+    struct input *input = findinput(message->source);
+    unsigned int count;
+    unsigned int i;
+    unsigned int j;
+
+    if (!frame)
+        return;
+
+    count = util_min(frame->count, MESSAGE_TOUCHPOINTS);
+    touch.speed = (input) ? input->speed : MOUSE_NORMAL;
+    touch.source = message->source;
+
+    if (frame->time != touch.time)
+        flushtouch();
+
+    touch.time = frame->time;
+
+    for (i = 0; i < TOUCH_CONTACTS; i++)
+    {
+
+        struct touchcontact *slot = &touch.contacts[i];
+
+        if (!slot->active)
+            continue;
+
+        for (j = 0; j < count; j++)
+        {
+
+            if (frame->points[j].id == slot->id)
+                break;
+
+        }
+
+        if (j == count)
+        {
+
+            struct touchevent event = gettouchevent(frame, slot->id, 0, slot->lastx, slot->lasty);
+
+            handlecontact(input, &event);
+
+        }
+
+    }
+
+    for (i = 0; i < count; i++)
+    {
+
+        struct touchevent event = gettouchevent(frame, frame->points[i].id, 1, frame->points[i].x, frame->points[i].y);
+
+        handlecontact(input, &event);
+
+    }
+
+    if (frame->button != touch.button)
+        handlebutton(frame->button);
 
 }
 
@@ -5072,7 +5104,7 @@ static void bindinput(unsigned int on)
     channel_bind(MESSAGE_TYPE_KEYRELEASE, (on) ? onkeyrelease : 0);
     channel_bind(MESSAGE_TYPE_MOUSEMOVE, (on) ? onmousemove : 0);
     channel_bind(MESSAGE_TYPE_MOUSEPOSITION, (on) ? onmouseposition : 0);
-    channel_bind(MESSAGE_TYPE_TOUCHCONTACT, (on) ? ontouchcontact : 0);
+    channel_bind(MESSAGE_TYPE_TOUCHFRAME, (on) ? ontouchframe : 0);
     channel_bind(MESSAGE_TYPE_MOUSEPRESS, (on) ? onmousepress : 0);
     channel_bind(MESSAGE_TYPE_MOUSESCROLL, (on) ? onmousescroll : 0);
     channel_bind(MESSAGE_TYPE_MOUSERELEASE, (on) ? onmouserelease : 0);

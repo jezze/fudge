@@ -149,8 +149,11 @@ struct parser
 static struct base_driver driver;
 static struct mouse_interface mouseinterface;
 static struct touch_interface touchinterface;
-static unsigned int contacts;
 static unsigned int remaining;
+static struct message_touchframe building;
+static struct message_touchframe ready;
+static struct message_touchframe sent;
+static unsigned int framepending;
 static struct i2c_transfer transfer;
 static unsigned int unread;
 static struct {int x; int y; int wheel;} motion;
@@ -715,18 +718,85 @@ static unsigned short scaleposition(unsigned int value, unsigned int max)
 
 }
 
+static unsigned int hastouchpoint(struct message_touchframe *frame, unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < frame->count; i++)
+    {
+
+        if (frame->points[i].id == id)
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int isframechanged(void)
+{
+
+    unsigned int i;
+
+    if (ready.count != sent.count || ready.button != sent.button)
+        return 1;
+
+    for (i = 0; i < ready.count; i++)
+    {
+
+        if (!hastouchpoint(&sent, ready.points[i].id))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static void flushframe(void)
+{
+
+    if (!framepending)
+        return;
+
+    touch_notifyframe(&touchinterface, &ready);
+    buffer_copy(&sent, &ready, sizeof (struct message_touchframe));
+
+    framepending = 0;
+
+}
+
+/* a finger landing or lifting or the button goes out at once, so a tap shorter than a tick is seen; motion goes out at most once a tick, like the mouse's */
+static void completeframe(void)
+{
+
+    building.xmax = hidpad.xmax;
+    building.ymax = hidpad.ymax;
+    building.time = ticks;
+
+    buffer_copy(&ready, &building, sizeof (struct message_touchframe));
+
+    framepending = 1;
+
+    if (isframechanged())
+        flushframe();
+
+}
+
+/* a frame is every finger the surface has, spread over as many reports as the first one's contact count asks for; a finger lifting is reported once more without its tip and is left out */
 static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
 {
 
     unsigned int count = (hidpad.contactcount.found) ? getunsigned(transfer, start, &hidpad.contactcount, 0) : 0;
-    unsigned int button = (hidpad.button.found) ? getunsigned(transfer, start, &hidpad.button, 0) & 1 : 0;
     unsigned int n;
     unsigned int i;
 
-    if (count)
+    if (count || !remaining)
     {
 
-        contacts = count;
+        building.count = 0;
         remaining = count;
 
     }
@@ -742,14 +812,25 @@ static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
     {
 
         struct hidfinger *finger = &hidpad.fingers[i];
-        unsigned int tip = getunsigned(transfer, start, &finger->tip, 0) & 1;
-        unsigned int id = (finger->contactid.found) ? getunsigned(transfer, start, &finger->contactid, 0) & 0xFF : 0;
-        unsigned int x = getunsigned(transfer, start, &finger->x, 0);
-        unsigned int y = getunsigned(transfer, start, &finger->y, 0);
 
-        touch_notifycontact(&touchinterface, id, tip, x, y, hidpad.xmax, hidpad.ymax, contacts, button, ticks);
+        if ((getunsigned(transfer, start, &finger->tip, 0) & 1) && building.count < MESSAGE_TOUCHPOINTS)
+        {
+
+            struct message_touchpoint *point = &building.points[building.count];
+
+            point->id = (finger->contactid.found) ? getunsigned(transfer, start, &finger->contactid, 0) & 0xFF : 0;
+            point->x = getunsigned(transfer, start, &finger->x, 0);
+            point->y = getunsigned(transfer, start, &finger->y, 0);
+            building.count++;
+
+        }
 
     }
+
+    building.button = (hidpad.button.found) ? getunsigned(transfer, start, &hidpad.button, 0) & 1 : 0;
+
+    if (!remaining)
+        completeframe();
 
 }
 
@@ -841,6 +922,7 @@ static void handleirq(unsigned int irq)
     spinlock_acquire(&spinlock);
     poll(unread);
     flushmotion();
+    flushframe();
     spinlock_release(&spinlock);
 
     ticks++;

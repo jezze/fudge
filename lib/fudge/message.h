@@ -1,6 +1,7 @@
 #define MESSAGE_SIZE                    PAGE_SIZE
 #define MESSAGE_SLOTS                   16
 #define MESSAGE_CONTROLSIZE             256
+#define MESSAGE_TOUCHPOINTS             5
 #define MESSAGE_PATHSIZE                240
 #define MESSAGE_TEXTSIZE                240
 #define MESSAGE_IDSIZE                  32
@@ -64,7 +65,7 @@
 #define MESSAGE_TYPE_TIMEREXPIRE        0x37
 #define MESSAGE_TYPE_TIMERINFO          0x38
 #define MESSAGE_TYPE_MOUSEPOSITION      0x39
-#define MESSAGE_TYPE_TOUCHCONTACT       0x3A
+#define MESSAGE_TYPE_TOUCHFRAME         0x3A
 #define MESSAGE_TYPE_POWEROFF           0x3B
 #define MESSAGE_TYPE_REBOOT             0x3C
 #define MESSAGE_TYPE_BATTERYINFO        0x3D
@@ -226,18 +227,24 @@ struct message_mouseposition
 
 };
 
-struct message_touchcontact
+struct message_touchpoint
 {
 
     unsigned short x;
     unsigned short y;
+    unsigned char id;
+
+};
+
+struct message_touchframe
+{
+
     unsigned short xmax;
     unsigned short ymax;
-    unsigned char id;
-    unsigned char tip;
+    unsigned int time;
     unsigned char count;
     unsigned char button;
-    unsigned int time;
+    struct message_touchpoint points[MESSAGE_TOUCHPOINTS];
 
 };
 

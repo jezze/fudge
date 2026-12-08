@@ -29,22 +29,11 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
 }
 
-void touch_notifycontact(struct touch_interface *interface, unsigned int id, unsigned int tip, unsigned int x, unsigned int y, unsigned int xmax, unsigned int ymax, unsigned int count, unsigned int button, unsigned int time)
+/* every finger still on the surface, so a frame the kernel drops for a full mailbox is made up for by the next */
+void touch_notifyframe(struct touch_interface *interface, struct message_touchframe *frame)
 {
 
-    struct message_touchcontact touchcontact;
-
-    touchcontact.x = x;
-    touchcontact.y = y;
-    touchcontact.xmax = xmax;
-    touchcontact.ymax = ymax;
-    touchcontact.id = id;
-    touchcontact.tip = tip;
-    touchcontact.count = count;
-    touchcontact.button = button;
-    touchcontact.time = time;
-
-    kernel_notify(&interface->resource, MESSAGE_TYPE_TOUCHCONTACT, sizeof (struct message_touchcontact), &touchcontact);
+    kernel_notify(&interface->resource, MESSAGE_TYPE_TOUCHFRAME, sizeof (struct message_touchframe), frame);
 
 }
 

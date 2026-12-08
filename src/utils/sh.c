@@ -315,7 +315,7 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"keyrelease", MESSAGE_TYPE_KEYRELEASE},
     {"mousemove", MESSAGE_TYPE_MOUSEMOVE},
     {"mouseposition", MESSAGE_TYPE_MOUSEPOSITION},
-    {"touchcontact", MESSAGE_TYPE_TOUCHCONTACT},
+    {"touchframe", MESSAGE_TYPE_TOUCHFRAME},
     {"mousescroll", MESSAGE_TYPE_MOUSESCROLL},
     {"mousepress", MESSAGE_TYPE_MOUSEPRESS},
     {"mouserelease", MESSAGE_TYPE_MOUSERELEASE},
