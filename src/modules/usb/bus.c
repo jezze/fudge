@@ -27,6 +27,8 @@
 #define CONTROLLERPAGES                 (CONTROLLERS * 4 + SCRATCHPADS)
 #define PAGES                           (CONTROLLERPAGES + DEVICES * DEVICEPAGES)
 #define LIMIT_POLL                      1000000
+#define TIMERIRQ                        0
+#define DEBOUNCETICKS                   6
 #define MMIOSIZE                        0x10000
 #define CAP_LENGTH                      0x00
 #define CAP_HCSPARAMS1                  0x04
@@ -203,6 +205,7 @@ struct controller
     struct result commandresult;
     struct result transferresult;
     unsigned char portchanges[256];
+    unsigned int porttimes[256];
 
 };
 
@@ -215,6 +218,7 @@ static unsigned int ncontrollers;
 static unsigned int controllerpages;
 static struct device devices[DEVICES];
 static unsigned int hotplugging;
+static unsigned int ticks;
 
 static unsigned int gethigh(void *address)
 {
@@ -452,6 +456,7 @@ static void process(struct controller *controller)
 
         case TRB_PORTEVENT:
             controller->portchanges[trb->parameter0 >> 24] = 1;
+            controller->porttimes[trb->parameter0 >> 24] = ticks;
 
             break;
 
@@ -576,10 +581,33 @@ static void deliver(void)
 
 }
 
-static void handleirq(unsigned int irq)
+static void runhotplug(void)
 {
 
     unsigned int run;
+
+    spinlock_acquire(&spinlock);
+
+    run = !hotplugging;
+    hotplugging = 1;
+
+    spinlock_release(&spinlock);
+
+    if (!run)
+        return;
+
+    hotplug();
+    spinlock_acquire(&spinlock);
+
+    hotplugging = 0;
+
+    spinlock_release(&spinlock);
+
+}
+
+static void handleirq(unsigned int irq)
+{
+
     unsigned int i;
 
     spinlock_acquire(&spinlock);
@@ -595,21 +623,21 @@ static void handleirq(unsigned int irq)
 
     }
 
-    run = !hotplugging;
-    hotplugging = 1;
-
     spinlock_release(&spinlock);
     deliver();
+    runhotplug();
 
-    if (!run)
-        return;
+}
 
-    hotplug();
+static void handletick(unsigned int irq)
+{
+
     spinlock_acquire(&spinlock);
 
-    hotplugging = 0;
+    ticks++;
 
     spinlock_release(&spinlock);
+    runhotplug();
 
 }
 
@@ -1016,7 +1044,13 @@ static unsigned int resetport(struct controller *controller, unsigned int port)
     unsigned long portsc = controller->op + OP_PORTSC + (port - 1) * 0x10;
 
     if (!(read32(portsc) & PORTSC_CCS))
+    {
+
+        write32(portsc, (read32(portsc) & PORTSC_NEUTRAL) | PORTSC_CHANGES);
+
         return 0;
+
+    }
 
     if (!(read32(portsc) & PORTSC_PED))
     {
@@ -1149,8 +1183,18 @@ static void hotplugport(struct controller *controller, unsigned int port)
     if (controller->portchanges[port])
     {
 
-        controller->portchanges[port] = 0;
         device = findport(controller, port);
+
+        if (!device && (read32(portsc) & PORTSC_CCS) && ticks - controller->porttimes[port] < DEBOUNCETICKS)
+        {
+
+            spinlock_release(&spinlock);
+
+            return;
+
+        }
+
+        controller->portchanges[port] = 0;
 
         if (device && !(read32(portsc) & PORTSC_CCS))
         {
@@ -1693,6 +1737,14 @@ static void bus_setup(void)
 
     for (i = 0; i < ncontrollers; i++)
         enableinterrupts(&controllers[i]);
+
+    if (ncontrollers)
+    {
+
+        pic_setroutine(TIMERIRQ, handletick);
+        apic_setroutine(TIMERIRQ, handletick);
+
+    }
 
 }
 
