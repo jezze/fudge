@@ -69,6 +69,7 @@
 #define REG_RXTL                        0x38
 #define REG_TXTL                        0x3C
 #define REG_CLRINTR                     0x40
+#define REG_CLRSTOPDET                  0x60
 #define REG_ENABLE                      0x6C
 #define REG_ENABLE_ENABLE               (1 << 0)
 #define REG_ENABLE_ABORT                (1 << 1)
@@ -78,6 +79,7 @@
 #define REG_SDAHOLD                     0x7C
 #define REG_SDAHOLD_RXSHIFT             16
 #define REG_TXABRTSOURCE                0x80
+#define REG_TXFLR                       0x74
 #define REG_ENABLESTATUS                0x9C
 #define REG_COMPPARAM1                  0xF4
 #define REG_COMPTYPE                    0xFC
@@ -1445,10 +1447,17 @@ static void service(struct controller *controller)
     if (status & REG_INTR_STOPDET)
     {
 
+        read32(controller, REG_CLRSTOPDET);
         drain(controller, transfer);
-        finish(controller, transfer, controller->sent == transfer->outcount && controller->received == transfer->incount);
 
-        return;
+        if (controller->sent == transfer->outcount && controller->received == transfer->incount && !read32(controller, REG_TXFLR))
+        {
+
+            finish(controller, transfer, 1);
+
+            return;
+
+        }
 
     }
 
@@ -1614,8 +1623,8 @@ unsigned int i2c_starttransfer(struct i2c_transfer *transfer, void (*done)(struc
     transfer->abort = 0;
 
     write32(controller, REG_TAR, clients[transfer->id - 1].address);
-    read32(controller, REG_CLRINTR);
     write32(controller, REG_ENABLE, 1);
+    read32(controller, REG_CLRINTR);
     fill(controller, transfer);
     spinlock_release(&controller->lock);
 
