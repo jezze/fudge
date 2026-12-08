@@ -10,9 +10,8 @@
 
 #define HIDREGISTERS                    2
 #define TIMEOUT                         1000000
-#define POLLTIMEOUT                     50000
 #define DRAINS                          4
-#define RETRIES                         2
+#define READTICKS                       6
 #define RESETDELAY                      200000
 #define TIMERIRQ                        0
 #define USAGES                          16
@@ -155,7 +154,9 @@ static struct message_touchframe ready;
 static struct message_touchframe sent;
 static unsigned int framepending;
 static struct i2c_transfer transfer;
-static unsigned int unread;
+static unsigned int reading;
+static unsigned int readstart;
+static unsigned int drains;
 static struct {int x; int y; int wheel;} motion;
 static struct hid hid;
 static struct hidmouse hidmouse;
@@ -261,19 +262,6 @@ static unsigned int readreportdescriptor(struct i2c_transfer *transfer)
     transfer->incount = hid.reportlength;
     transfer->abort = 0;
     transfer->timeout = TIMEOUT;
-
-    return i2c_runtransfer(transfer);
-
-}
-
-static unsigned int readinput(struct i2c_transfer *transfer)
-{
-
-    transfer->id = hid.id;
-    transfer->outcount = 0;
-    transfer->incount = readlength;
-    transfer->abort = 0;
-    transfer->timeout = POLLTIMEOUT;
 
     return i2c_runtransfer(transfer);
 
@@ -861,86 +849,102 @@ static void handlescreenreport(struct i2c_transfer *transfer, unsigned int start
 
 }
 
-static unsigned int poll(unsigned int force)
+static void ondone(struct i2c_transfer *transfer, unsigned int ok);
+
+static void startread(void)
 {
 
-    unsigned int start = (hidmouse.usesids) ? 3 : 2;
-    unsigned int count = 0;
-    unsigned int i;
+    if (reading)
+        return;
 
-    for (i = 0; i < DRAINS && ((force && !i) || ispadasserted()); i++)
+    transfer.id = hid.id;
+    transfer.outcount = 0;
+    transfer.incount = readlength;
+
+    if (i2c_starttransfer(&transfer, ondone))
     {
 
-        unsigned int tries;
-        unsigned int ok = 0;
-
-        for (tries = 0; tries <= RETRIES && !ok; tries++)
-        {
-
-            ok = readinput(&transfer);
-
-            if (!ok && !transfer.abort)
-                break;
-
-        }
-
-        unread = !ok;
-
-        if (!ok || getinword(&transfer, 0) < start + 1)
-            break;
-
-        if ((padmode || screenmode) && transfer.in[2] == hidpad.reportid)
-        {
-
-            if (padmode)
-                handlepadreport(&transfer, start);
-            else
-                handlescreenreport(&transfer, start);
-
-            count++;
-
-            continue;
-
-        }
-
-        if (padmode || screenmode || (hidmouse.usesids && transfer.in[2] != hidmouse.reportid))
-            continue;
-
-        handlereport(&transfer, start);
-
-        count++;
+        reading = 1;
+        readstart = ticks;
 
     }
 
-    return count;
+}
+
+static void ondone(struct i2c_transfer *transfer, unsigned int ok)
+{
+
+    unsigned int start = (hidmouse.usesids) ? 3 : 2;
+    unsigned int found = ok && getinword(transfer, 0) >= start + 1;
+
+    spinlock_acquire(&spinlock);
+
+    reading = 0;
+
+    if (found && (padmode || screenmode) && transfer->in[2] == hidpad.reportid)
+    {
+
+        if (padmode)
+            handlepadreport(transfer, start);
+        else
+            handlescreenreport(transfer, start);
+
+    }
+
+    else if (found && !padmode && !screenmode && (!hidmouse.usesids || transfer->in[2] == hidmouse.reportid))
+    {
+
+        handlereport(transfer, start);
+
+    }
+
+    drains++;
+
+    if (found && drains < DRAINS && ispadasserted())
+        startread();
+
+    spinlock_release(&spinlock);
 
 }
 
 static void handleirq(unsigned int irq)
 {
 
+    unsigned int expired;
+
     spinlock_acquire(&spinlock);
-    poll(unread);
+
+    ticks++;
+    drains = 0;
+    expired = reading && ticks - readstart > READTICKS;
+
+    spinlock_release(&spinlock);
+
+    if (expired)
+        i2c_expiretransfer(&transfer);
+
+    spinlock_acquire(&spinlock);
+
+    if (ispadasserted())
+        startread();
+
     flushmotion();
     flushframe();
     spinlock_release(&spinlock);
-
-    ticks++;
 
 }
 
 static unsigned int handlepad(void)
 {
 
-    unsigned int found;
-
     spinlock_acquire(&spinlock);
 
-    found = poll(1);
+    drains = 0;
 
+    startread();
     spinlock_release(&spinlock);
 
-    return found;
+    return 1;
 
 }
 
@@ -1104,6 +1108,7 @@ static void driver_detach(unsigned int id)
 
         pic_unsetroutine(TIMERIRQ, handleirq);
         apic_unsetroutine(TIMERIRQ, handleirq);
+        i2c_expiretransfer(&transfer);
         if (padmode)
             touch_unregisterinterface(&touchinterface);
         else

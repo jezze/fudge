@@ -29,4 +29,6 @@ unsigned int i2c_gethidregister(unsigned int id);
 struct i2c_pad i2c_getpad(unsigned int id);
 unsigned int i2c_ishid(unsigned int id);
 unsigned int i2c_runtransfer(struct i2c_transfer *transfer);
+unsigned int i2c_starttransfer(struct i2c_transfer *transfer, void (*done)(struct i2c_transfer *transfer, unsigned int ok));
+void i2c_expiretransfer(struct i2c_transfer *transfer);
 void i2c_wait(unsigned int id, unsigned int count);

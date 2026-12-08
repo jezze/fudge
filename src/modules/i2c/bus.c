@@ -5,6 +5,8 @@
 #include <modules/bus.h>
 #include <modules/acpi/acpi.h>
 #include <modules/pci/pci.h>
+#include <modules/pic/pic.h>
+#include <modules/apic/apic.h>
 #include <modules/cpuid/cpuid.h>
 #include "i2c.h"
 
@@ -55,7 +57,12 @@
 #define REG_SSLCNT                      0x18
 #define REG_FSHCNT                      0x1C
 #define REG_FSLCNT                      0x20
+#define REG_INTRSTAT                    0x2C
 #define REG_INTRMASK                    0x30
+#define REG_INTR_RXFULL                 (1 << 2)
+#define REG_INTR_TXEMPTY                (1 << 4)
+#define REG_INTR_TXABRT                 (1 << 6)
+#define REG_INTR_STOPDET                (1 << 9)
 #define REG_RAWINTRSTAT                 0x34
 #define REG_RAWINTRSTAT_TXABRT          (1 << 6)
 #define REG_RAWINTRSTAT_STOPDET         (1 << 9)
@@ -72,6 +79,7 @@
 #define REG_SDAHOLD_RXSHIFT             16
 #define REG_TXABRTSOURCE                0x80
 #define REG_ENABLESTATUS                0x9C
+#define REG_COMPPARAM1                  0xF4
 #define REG_COMPTYPE                    0xFC
 #define COMPTYPE_DESIGNWARE             0x44570140
 #define CLOCKKHZ                        120000
@@ -173,6 +181,15 @@ struct controller
     unsigned long mmio;
     struct mode mode;
     struct spinlock lock;
+    unsigned int pciid;
+    unsigned int irq;
+    unsigned int msi;
+    unsigned int fifo;
+    struct i2c_transfer *active;
+    void (*done)(struct i2c_transfer *transfer, unsigned int ok);
+    unsigned int sent;
+    unsigned int asked;
+    unsigned int received;
 
 };
 
@@ -1146,6 +1163,205 @@ static unsigned int runtransfer(struct controller *controller, unsigned int addr
 
 }
 
+static void drain(struct controller *controller, struct i2c_transfer *transfer)
+{
+
+    while (controller->received < transfer->incount && (read32(controller, REG_STATUS) & REG_STATUS_RFNE))
+    {
+
+        transfer->in[controller->received] = read32(controller, REG_DATACMD);
+        controller->received++;
+
+    }
+
+}
+
+static void fill(struct controller *controller, struct i2c_transfer *transfer)
+{
+
+    unsigned int mask = REG_INTR_TXABRT | REG_INTR_STOPDET;
+
+    while (read32(controller, REG_STATUS) & REG_STATUS_TFNF)
+    {
+
+        if (controller->sent < transfer->outcount)
+        {
+
+            unsigned int command = transfer->out[controller->sent];
+
+            if (controller->sent + 1 == transfer->outcount && !transfer->incount)
+                command |= REG_DATACMD_STOP;
+
+            write32(controller, REG_DATACMD, command);
+
+            controller->sent++;
+
+        }
+
+        else if (controller->asked < transfer->incount && controller->asked - controller->received < controller->fifo)
+        {
+
+            unsigned int command = REG_DATACMD_READ;
+
+            if (!controller->asked && transfer->outcount)
+                command |= REG_DATACMD_RESTART;
+
+            if (controller->asked + 1 == transfer->incount)
+                command |= REG_DATACMD_STOP;
+
+            write32(controller, REG_DATACMD, command);
+
+            controller->asked++;
+
+        }
+
+        else
+        {
+
+            break;
+
+        }
+
+    }
+
+    if (controller->asked > controller->received)
+        mask |= REG_INTR_RXFULL;
+
+    if (controller->sent < transfer->outcount || (controller->asked < transfer->incount && controller->asked - controller->received < controller->fifo))
+        mask |= REG_INTR_TXEMPTY;
+
+    write32(controller, REG_INTRMASK, mask);
+
+}
+
+static void finish(struct controller *controller, struct i2c_transfer *transfer, unsigned int ok)
+{
+
+    void (*done)(struct i2c_transfer *transfer, unsigned int ok) = controller->done;
+
+    write32(controller, REG_INTRMASK, 0);
+    read32(controller, REG_CLRINTR);
+    disable(controller);
+
+    controller->active = 0;
+
+    spinlock_release(&controller->lock);
+    done(transfer, ok);
+
+}
+
+static void service(struct controller *controller)
+{
+
+    struct i2c_transfer *transfer;
+    unsigned int status;
+
+    spinlock_acquire(&controller->lock);
+
+    status = read32(controller, REG_INTRSTAT);
+    transfer = controller->active;
+
+    if (!transfer)
+    {
+
+        if (status)
+        {
+
+            write32(controller, REG_INTRMASK, 0);
+            read32(controller, REG_CLRINTR);
+
+        }
+
+        spinlock_release(&controller->lock);
+
+        return;
+
+    }
+
+    if (status & REG_INTR_TXABRT)
+    {
+
+        transfer->abort = read32(controller, REG_TXABRTSOURCE);
+
+        finish(controller, transfer, 0);
+
+        return;
+
+    }
+
+    drain(controller, transfer);
+
+    if (status & REG_INTR_STOPDET)
+    {
+
+        drain(controller, transfer);
+        finish(controller, transfer, controller->sent == transfer->outcount && controller->received == transfer->incount);
+
+        return;
+
+    }
+
+    fill(controller, transfer);
+    spinlock_release(&controller->lock);
+
+}
+
+static void handleirq(unsigned int irq)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CONTROLLERS; i++)
+    {
+
+        if (controllers[i].mmio)
+            service(&controllers[i]);
+
+    }
+
+}
+
+static void enableinterrupts(struct controller *controller)
+{
+
+    controller->msi = apic_setmsiroutine(handleirq);
+
+    if (controller->msi && !pci_setmsix(controller->pciid, 0, apic_getmsiaddress(), apic_getmsidata(controller->msi)) && !pci_setmsi(controller->pciid, apic_getmsiaddress(), apic_getmsidata(controller->msi)))
+    {
+
+        apic_unsetroutine(controller->msi, handleirq);
+
+        controller->msi = 0;
+
+    }
+
+    if (!controller->msi)
+    {
+
+        unsigned int i;
+
+        controller->irq = pci_getirq(controller->pciid);
+
+        for (i = 0; &controllers[i] != controller; i++)
+        {
+
+            if (controllers[i].mmio && !controllers[i].msi && controllers[i].irq == controller->irq)
+                break;
+
+        }
+
+        if (&controllers[i] == controller)
+        {
+
+            pic_setroutine(controller->irq, handleirq);
+            apic_setroutine(controller->irq, handleirq);
+
+        }
+
+    }
+
+}
+
 unsigned int i2c_getaddress(unsigned int id)
 {
 
@@ -1200,11 +1416,74 @@ unsigned int i2c_runtransfer(struct i2c_transfer *transfer)
 
     spinlock_acquire(&controller->lock);
 
-    ok = runtransfer(controller, clients[transfer->id - 1].address, transfer);
+    ok = !controller->active && runtransfer(controller, clients[transfer->id - 1].address, transfer);
 
     spinlock_release(&controller->lock);
 
     return ok;
+
+}
+
+unsigned int i2c_starttransfer(struct i2c_transfer *transfer, void (*done)(struct i2c_transfer *transfer, unsigned int ok))
+{
+
+    struct controller *controller = findcontroller(transfer->id);
+
+    if (!controller)
+        return 0;
+
+    spinlock_acquire(&controller->lock);
+
+    if (controller->active || !disable(controller))
+    {
+
+        spinlock_release(&controller->lock);
+
+        return 0;
+
+    }
+
+    controller->active = transfer;
+    controller->done = done;
+    controller->sent = 0;
+    controller->asked = 0;
+    controller->received = 0;
+    transfer->abort = 0;
+
+    write32(controller, REG_TAR, clients[transfer->id - 1].address);
+    read32(controller, REG_CLRINTR);
+    write32(controller, REG_ENABLE, 1);
+    fill(controller, transfer);
+    spinlock_release(&controller->lock);
+
+    return 1;
+
+}
+
+void i2c_expiretransfer(struct i2c_transfer *transfer)
+{
+
+    struct controller *controller = findcontroller(transfer->id);
+
+    if (!controller)
+        return;
+
+    spinlock_acquire(&controller->lock);
+
+    if (controller->active == transfer)
+    {
+
+        stoptransfer(controller);
+        finish(controller, transfer, 0);
+
+    }
+
+    else
+    {
+
+        spinlock_release(&controller->lock);
+
+    }
 
 }
 
@@ -1310,6 +1589,7 @@ static void reset(unsigned int id)
 
     poweron(id);
 
+    controller->pciid = id;
     controller->mmio = mapregisters(address, index);
 
     write32(controller, LPSS_RESETS, 0);
@@ -1327,6 +1607,11 @@ static void reset(unsigned int id)
         return;
 
     }
+
+    controller->fifo = ((read32(controller, REG_COMPPARAM1) >> 8) & 0xFF) + 1;
+
+    if (controller->fifo < RXFIFO)
+        controller->fifo = RXFIFO;
 
     choosemode(controller, index, getspeed(index));
 
@@ -1397,6 +1682,14 @@ static void bus_setup(void)
 
         if (!runtransfer(controller, clients[i].address, &check))
             debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i2c: device 0x%H2u on controller %u does not answer, abort 0x%H8u", &clients[i].address, &clients[i].controller, &check.abort);
+
+    }
+
+    for (i = 0; i < CONTROLLERS; i++)
+    {
+
+        if (controllers[i].mmio)
+            enableinterrupts(&controllers[i]);
 
     }
 
