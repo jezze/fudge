@@ -53,7 +53,17 @@ static unsigned long createtable(unsigned long directory, unsigned long mmap)
 static unsigned int maptables(unsigned long directory, unsigned long mmap, unsigned long vaddress, unsigned int flags)
 {
 
-    if (!mmu_gettable(directory, vaddress))
+    unsigned long entry = mmu_gettable(directory, vaddress);
+
+    if (entry && !(entry & MMU_TFLAG_LARGEPAGE) && (entry & mmu_tflags(flags)) != mmu_tflags(flags))
+    {
+
+        mmu_settable(directory, vaddress, entry, entry | mmu_tflags(flags));
+        cpu_setcr3(cpu_getcr3());
+
+    }
+
+    if (!entry)
     {
 
         unsigned long taddress = createtable(directory, mmap);

@@ -58,7 +58,17 @@ static unsigned int maptables(unsigned long directory, unsigned long mmap, unsig
     for (i = MMU_LEVELS - 1; i >= level; i--)
     {
 
-        if (!mmu_gettable(directory, vaddress, i))
+        unsigned long entry = mmu_gettable(directory, vaddress, i);
+
+        if (entry && i <= 1 && !(entry & MMU_TFLAG_LARGEPAGE) && (entry & mmu_tflags(flags)) != mmu_tflags(flags))
+        {
+
+            mmu_settable(directory, vaddress, i, entry, entry | mmu_tflags(flags));
+            cpu_setcr3(cpu_getcr3());
+
+        }
+
+        if (!entry)
         {
 
             unsigned long taddress = createtable(directory, mmap);
