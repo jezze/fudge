@@ -965,6 +965,7 @@ static void textrender(struct blit_display *display, struct widget *widget, stru
 
         widget->textrow = 0;
         widget->textoffset = 0;
+        widget->textcached = 0;
 
     }
 
