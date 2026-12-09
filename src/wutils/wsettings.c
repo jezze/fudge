@@ -15,6 +15,8 @@
 #define NUM_DEVICES                     8
 #define DEVICE_SIZE                     32
 #define ROW_COST                        7
+#define NUM_CHOSEN                      8
+#define NUM_UNITS                       8
 
 struct target
 {
@@ -34,6 +36,14 @@ struct records
     unsigned int count;
     unsigned int elements[NUM_DEVICES];
     char names[NUM_DEVICES][DEVICE_SIZE];
+
+};
+
+struct chosen
+{
+
+    unsigned int field;
+    char name[DEVICE_SIZE];
 
 };
 
@@ -63,6 +73,8 @@ struct config
     unsigned int loaded;
     unsigned int changed;
     unsigned int selected[NUM_NODES];
+    struct chosen chosen[NUM_CHOSEN];
+    unsigned int nchosen;
 
 };
 
@@ -116,6 +128,8 @@ static char sidedata[INPUT_SIZE];
 static struct mq_node sidenodes[NUM_NODES];
 static struct mq_document side;
 static unsigned int sideelement = MQ_NONE;
+static unsigned int units[NUM_UNITS];
+static unsigned int nunits;
 
 static void setdocument(struct mq_document *document, char *data, struct mq_node *nodes)
 {
@@ -611,12 +625,7 @@ static unsigned int createrecord(struct target target, char *value)
 
     count += cstring_write_fmt(element, INSERT_SIZE, count, " }");
 
-    if (!append(array.node, element, count))
-        return 0;
-
-    config->selected[target.create] = countchildren(file, resolve(0, target.create).node) - 1;
-
-    return 1;
+    return append(array.node, element, count);
 
 }
 
@@ -1227,6 +1236,62 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
 
 }
 
+static char *getchosen(unsigned int field)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < config->nchosen; i++)
+    {
+
+        if (config->chosen[i].field == field)
+            return config->chosen[i].name;
+
+    }
+
+    return "";
+
+}
+
+static void setchosen(unsigned int field, struct line_value name)
+{
+
+    unsigned int i;
+
+    if (name.length >= DEVICE_SIZE)
+        return;
+
+    for (i = 0; i < config->nchosen && config->chosen[i].field != field; i++);
+
+    if (i == NUM_CHOSEN)
+        return;
+
+    if (i == config->nchosen)
+        config->nchosen++;
+
+    config->chosen[i].field = field;
+
+    cstring_write_fmt(config->chosen[i].name, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+}
+
+static unsigned int findchosen(struct records *records, char *name)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < records->count; i++)
+    {
+
+        if (cstring_match(records->names[i], name))
+            return i;
+
+    }
+
+    return 0;
+
+}
+
 static struct mq_text getrecordlabel(unsigned int element, struct mq_text key)
 {
 
@@ -1396,10 +1461,7 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
 
     findrecords(&records, field, array);
 
-    if (config->selected[field] >= records.count)
-        config->selected[field] = 0;
-
-    index = config->selected[field];
+    index = findchosen(&records, getchosen(field));
 
     if (take(budget, ROW_COST))
     {
@@ -1411,7 +1473,13 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
         addchooser(id, (label.length) ? label : mq_maketext("Device"), "record", records.count, (records.count) ? mq_maketext(records.names[index]) : mq_maketext("None found"));
 
         for (i = 0; i < records.count; i++)
-            addchoice(id, i, mq_maketext(records.names[i]));
+        {
+
+            reserve();
+
+            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ c%s \"%s\" label \"%s\"\n", id, records.names[i], records.names[i]);
+
+        }
 
     }
 
@@ -1653,6 +1721,79 @@ static void addareas(unsigned int index)
 
 }
 
+static void linkunit(struct mq_text name)
+{
+
+    char text[DEVICE_SIZE];
+    unsigned int channel;
+    unsigned int i;
+
+    if (!name.length || name.length >= DEVICE_SIZE)
+        return;
+
+    cstring_write_fmt(text, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+    channel = channel_lookup(text);
+
+    if (!channel)
+        return;
+
+    for (i = 0; i < nunits; i++)
+    {
+
+        if (units[i] == channel)
+            return;
+
+    }
+
+    if (nunits < NUM_UNITS && channel_send(channel, MESSAGE_TYPE_LINK, 0, 0))
+        units[nunits++] = channel;
+
+}
+
+static void linkfields(unsigned int fields)
+{
+
+    unsigned int field;
+
+    if (fields == MQ_NONE)
+        return;
+
+    for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    {
+
+        if (istype(field, "records"))
+            linkunit(getattribute(field, "discover"));
+
+        linkfields(getlist(field, "fields"));
+
+    }
+
+}
+
+static void linkunits(void)
+{
+
+    unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
+    unsigned int entry;
+
+    for (entry = sections + 1; entry < schema.nodes[sections].next; entry = schema.nodes[entry].next)
+        linkfields(getlist(entry, "fields"));
+
+}
+
+static void unlinkunits(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nunits; i++)
+        channel_send(units[i], MESSAGE_TYPE_UNLINK, 0, 0);
+
+    nunits = 0;
+
+}
+
 static struct opened openschema(char *path)
 {
 
@@ -1706,6 +1847,8 @@ static struct opened openschema(char *path)
     cstring_write_fmt(config->path, PATH_SIZE, 0, "%w\\0", path, &length);
     buffer_clear(config->selected, sizeof (config->selected));
 
+    config->nchosen = 0;
+
     if (!loadschema())
     {
 
@@ -1730,6 +1873,7 @@ static struct opened openschema(char *path)
     opened.file = nfiles++;
 
     addareas(opened.file);
+    linkunits();
 
     return opened;
 
@@ -1953,8 +2097,17 @@ static void onmain(struct message *message)
 
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        unlinkunits();
 
     }
+
+}
+
+static void onchange(struct message *message)
+{
+
+    if (wm)
+        render("");
 
 }
 
@@ -2052,7 +2205,19 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
 
     }
 
-    else if (line_iskind(data, length, "record") || line_iskind(data, length, "group"))
+    else if (line_iskind(data, length, "record"))
+    {
+
+        unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
+
+        if (field < NUM_NODES)
+            setchosen(field, key);
+
+        render("");
+
+    }
+
+    else if (line_iskind(data, length, "group"))
     {
 
         unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
@@ -2120,6 +2285,7 @@ void init(void)
     setdocument(&schema, schemadata, schemanodes);
     setdocument(&side, sidedata, sidenodes);
 
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

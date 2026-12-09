@@ -140,17 +140,6 @@ static unsigned int readentry(char *path, char *device, char *key, char *out, un
 
 }
 
-unsigned int system_leasename(char *out, unsigned int size, char *device)
-{
-
-    unsigned int length = cstring_length(device);
-    unsigned int slash = buffer_findbyte(device, length, '/');
-    unsigned int rest = (slash < length) ? length - slash - 1 : 0;
-
-    return cstring_write_fmt(out, size, 0, "lease-%w%w\\0", device, &slash, device + slash + 1, &rest);
-
-}
-
 static char *networkpath(void)
 {
 
@@ -170,16 +159,7 @@ char *system_address(char *device, char *value, char *key, char *out, unsigned i
         out[0] = '\0';
 
         if (readentry(networkpath(), device, key, out, size) == ENTRY_DYNAMIC)
-        {
-
-            char name[SYSTEM_LEASENAMESIZE];
-            char lease[CONFIG_PATHSIZE];
-
-            system_leasename(name, SYSTEM_LEASENAMESIZE, device);
-            cstring_write_fmt(lease, CONFIG_PATHSIZE, 0, "%s%s.mq\\0", CONFIG_STATEPATH, name);
-            readentry(lease, device, key, out, size);
-
-        }
+            readentry(CONFIG_STATEPATH "lease.mq", device, key, out, size);
 
         return out;
 

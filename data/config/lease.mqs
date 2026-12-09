@@ -1,0 +1,21 @@
+{
+  sections [
+    {
+      label "Lease"
+      fields [
+        {
+          path "networks"
+          type "records"
+          key "device"
+          discover "ethernet"
+          fields [
+            { path "address" label "Address" type "label" }
+            { path "gateway" label "Gateway" type "label" }
+            { path "netmask" label "Netmask" type "label" }
+            { path "dns" label "DNS" type "label" }
+          ]
+        }
+      ]
+    }
+  ]
+}

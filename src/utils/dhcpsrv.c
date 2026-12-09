@@ -224,12 +224,12 @@ static unsigned int writeaddress(char *data, unsigned int size, unsigned int cou
 
 }
 
-static unsigned int writelease(char *data, unsigned int size, char *name, char *device, struct lease *lease)
+static unsigned int writelease(char *data, unsigned int size, char *device, struct lease *lease)
 {
 
     unsigned int count = 0;
 
-    count += cstring_write_fmt(data, size, count, "{\n  %s {\n    networks [\n      {\n        device \"%s\"\n        type \"dynamic\"\n", name, device);
+    count += cstring_write_fmt(data, size, count, "{\n  lease {\n    networks [\n      {\n        device \"%s\"\n        type \"dynamic\"\n", device);
     count += writeaddress(data, size, count, "address", lease->address);
     count += writeaddress(data, size, count, "gateway", lease->gateway);
     count += writeaddress(data, size, count, "netmask", lease->netmask);
@@ -286,15 +286,12 @@ static void onmain(struct message *message)
         {
 
             unsigned int config = channel_lookup(config_getstring("config-service"));
-            char name[SYSTEM_LEASENAMESIZE];
             char data[512];
 
-            system_leasename(name, SYSTEM_LEASENAMESIZE, device);
-
-            if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, name, device, &lease), data))
+            if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
                 channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
             else
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not store lease: %s\n", name);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not store lease: %s\n", device);
 
         }
 
