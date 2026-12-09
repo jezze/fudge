@@ -40,6 +40,11 @@
           ]
         }
         {
+          path "homepage"
+          label "Home page"
+          default "about:home"
+        }
+        {
           path "useragent"
           label "User agent"
           default "Mozilla/5.0 (fudge)"

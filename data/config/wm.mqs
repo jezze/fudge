@@ -41,6 +41,19 @@
           ]
         }
         {
+          path "size"
+          label "Interface size"
+          type "choice"
+          default "auto"
+          options [
+            { value "auto" label "Automatic" }
+            { value "1" label "Small" }
+            { value "2" label "Medium" }
+            { value "3" label "Large" }
+            { value "4" label "Extra large" }
+          ]
+        }
+        {
           path "cursor"
           label "Cursor size"
           type "choice"

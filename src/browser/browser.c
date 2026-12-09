@@ -2384,6 +2384,16 @@ static void metarefresh(void)
 
 }
 
+static char *gethome(void)
+{
+
+    char *home = config_getstring("homepage");
+    unsigned int length = cstring_length(home);
+
+    return (length && length < URLSIZE) ? home : "about:home";
+
+}
+
 static void navigate(char *url, unsigned int push, struct request *request)
 {
 
@@ -2400,7 +2410,7 @@ static void navigate(char *url, unsigned int push, struct request *request)
     copystring(target, URLSIZE, url + start, cstring_length(url + start));
 
     if (!target[0])
-        copystring(target, URLSIZE, "about:home", 10);
+        copystring(target, URLSIZE, gethome(), cstring_length(gethome()));
 
     if (!findscheme(target) && !findservice(target))
     {
@@ -2604,7 +2614,7 @@ static void onmain(struct message *message)
 
             readconfig();
 
-            navigate((url[0]) ? url : "about:home", 1, &get);
+            navigate((url[0]) ? url : gethome(), 1, &get);
 
             if (config)
                 channel_send(config, MESSAGE_TYPE_LINK, cstring_length("browser"), "browser");

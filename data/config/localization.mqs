@@ -30,6 +30,16 @@
             { value "PST" label "Pacific Time (PST)" }
           ]
         }
+        {
+          path "clock"
+          label "Clock"
+          type "choice"
+          default "12"
+          options [
+            { value "12" label "12-hour" }
+            { value "24" label "24-hour" }
+          ]
+        }
       ]
     }
   ]

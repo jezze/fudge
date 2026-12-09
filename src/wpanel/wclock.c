@@ -6,6 +6,7 @@
 static unsigned int wm;
 static unsigned int clock;
 static unsigned int timer;
+static unsigned int config;
 
 static void settimer(unsigned int id, unsigned int ms)
 {
@@ -20,20 +21,62 @@ static void settimer(unsigned int id, unsigned int ms)
 
 }
 
-static void showclock(void)
+static unsigned int drawclock(void)
 {
 
     struct message_clockinfo clockinfo;
+    struct time_date date;
+    unsigned int now;
 
-    if (channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
+    if (!channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
+        return 0;
+
+    now = time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);
+    date = time_fromunix(now + time_offset(config_getstring("localization.timezone"), now));
+
+    if (cstring_match(config_getstring("localization.clock"), "24"))
     {
 
-        unsigned char hours = (clockinfo.hours % 12) ? clockinfo.hours % 12 : 12;
-
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2c:%2c %s\"\n", &hours, &clockinfo.minutes, (clockinfo.hours < 12) ? "AM" : "PM");
-        settimer(TIMER_CLOCK, (60 - ((clockinfo.seconds < 59) ? clockinfo.seconds : 59)) * 1000);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2u:%2u\"\n", &date.hours, &date.minutes);
 
     }
+
+    else
+    {
+
+        unsigned int hours = (date.hours % 12) ? date.hours % 12 : 12;
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2u:%2u %s\"\n", &hours, &date.minutes, (date.hours < 12) ? "AM" : "PM");
+
+    }
+
+    return 60 - ((date.seconds < 59) ? date.seconds : 59);
+
+}
+
+static void showclock(void)
+{
+
+    unsigned int seconds = drawclock();
+
+    if (seconds)
+        settimer(TIMER_CLOCK, seconds * 1000);
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    if (wm)
+        drawclock();
+
+}
+
+static void onchange(struct message *message)
+{
+
+    if (message->source == config)
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
 
 }
 
@@ -43,13 +86,27 @@ static void onmain(struct message *message)
     wm = channel_lookup(config_getstring("wm-service"));
     clock = channel_lookup(config_getstring("clock-service"));
     timer = channel_lookup(config_getstring("timer-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
     if (wm && clock && timer)
     {
 
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"clock-panel\" in \"panel-clock\" padding \"3\"\n+ text id \"clock\" in \"clock-panel\" label \"--:-- --\"\n");
         showclock();
+
+        if (config)
+        {
+
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wclock localization"), "wclock localization");
+            channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+
+        }
+
         channel_hold();
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
         settimer(TIMER_CLOCK, 0);
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
@@ -70,6 +127,8 @@ static void ontimerexpire(struct message *message)
 void init(void)
 {
 
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 

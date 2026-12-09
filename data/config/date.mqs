@@ -1,5 +1,6 @@
 {
   defaults {
     clock-service "clock/0"
+    config-service "config"
   }
 }

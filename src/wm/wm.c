@@ -242,6 +242,7 @@ struct state
     unsigned int active;
     unsigned int opaque;
     unsigned int cursorscale;
+    unsigned int fontfactor;
     struct blit_image cursors[BLIT_MOUSES];
     struct blit_image icons[BLIT_ICONS];
     struct widget *draggedthumb;
@@ -5176,6 +5177,26 @@ static void refreshvideos(void)
 
 }
 
+static void applyfonts(unsigned int height)
+{
+
+    unsigned int size = readnumber(config_getstring("size"), 10, 0);
+    unsigned int factor = (size >= 1 && size <= FONTS) ? size - 1 : util_min(height / FONT_STEPHEIGHT, FONTS - 1);
+    unsigned int lineheight = FONT_LINEHEIGHT + factor * FONT_LINESTEP;
+
+    if (factor == state.fontfactor)
+        return;
+
+    state.fontfactor = factor;
+
+    pool_loadfont(0, fontn[factor]);
+    pool_setfont(0, lineheight);
+    pool_loadfont(1, fontb[factor]);
+    pool_setfont(1, lineheight);
+    render_setunit(factor + 1);
+
+}
+
 static void reconfigure(void)
 {
 
@@ -5188,6 +5209,9 @@ static void reconfigure(void)
     loadcursors();
     applyinputs();
 
+    if (state.video[0].blit.framebuffer)
+        applyfonts(state.video[0].blit.region.size.h);
+
     if (channel)
         applyconfig(&videoconf, channel);
 
@@ -5197,8 +5221,6 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
 {
 
     struct util_region area;
-    unsigned int factor;
-    unsigned int lineheight;
 
     if (index == VIDEOS || videoinfo->width > LINEBUFFER)
         return;
@@ -5219,16 +5241,9 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
 
     }
 
-    factor = util_min(videoinfo->height / FONT_STEPHEIGHT, FONTS - 1);
-    lineheight = FONT_LINEHEIGHT + factor * FONT_LINESTEP;
-
     setupvideo(0, videoinfo);
     arrangevideos();
-    pool_loadfont(0, fontn[factor]);
-    pool_setfont(0, lineheight);
-    pool_loadfont(1, fontb[factor]);
-    pool_setfont(1, lineheight);
-    render_setunit(factor + 1);
+    applyfonts(videoinfo->height);
 
     state.active = 0;
     state.mouseposition.x = videoinfo->width / 4;
@@ -5640,6 +5655,7 @@ void init(void)
     keys_init(&state.keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     keys_init(&state.plainkeys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     state.cursorscale = 100;
+    state.fontfactor = FONTS;
     pool_setup();
     setupwidgets();
     render_init();
