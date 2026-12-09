@@ -2684,11 +2684,11 @@ static void notifychange(struct widget *widget)
 
 }
 
-static void edittextbox(struct widget *widget, unsigned int id)
+static unsigned int edittextbox(struct widget *widget, unsigned int id)
 {
 
     struct widget *text = pool_gettextat(widget, widget->cursor);
-    unsigned int printable = state.keys.code.length && state.keys.code.value[0] >= 0x20 && state.keys.code.value[0] != 0x7F;
+    unsigned int printable = !(state.keys.mod & KEYS_MOD_CTRL) && state.keys.code.length && state.keys.code.value[0] >= 0x20 && state.keys.code.value[0] != 0x7F;
     char *data = (char *)state.keys.code.value;
     unsigned int count = (printable) ? state.keys.code.length : 0;
     unsigned int previous = util_min(widget->cursor, pool_gettextlength(widget));
@@ -2700,7 +2700,7 @@ static void edittextbox(struct widget *widget, unsigned int id)
     unsigned int end;
 
     if (!text)
-        return;
+        return 0;
 
     if (id == KEYS_KEY_ENTER)
     {
@@ -2711,12 +2711,12 @@ static void edittextbox(struct widget *widget, unsigned int id)
             copytexts(widget);
             sendevent(widget, widget->attributes.onenter, "", textbuffer);
 
-            return;
+            return 1;
 
         }
 
         if (!widget_isscrollable(widget))
-            return;
+            return 0;
 
         data = "\n";
         count = 1;
@@ -2778,7 +2778,10 @@ static void edittextbox(struct widget *widget, unsigned int id)
         break;
 
     default:
-        if (count && inserttext(widget, cursor, data, count) == count)
+        if (!count)
+            return 0;
+
+        if (inserttext(widget, cursor, data, count) == count)
         {
 
             cursor += count;
@@ -2802,6 +2805,8 @@ static void edittextbox(struct widget *widget, unsigned int id)
         notifychange(widget);
 
     damageall(widget);
+
+    return 1;
 
 }
 
@@ -3922,7 +3927,13 @@ static void onkeypress(struct message *message)
             else if (selecteditem && id == KEYS_KEY_CURSORDOWN)
                 moveselection(selecteditem, 1);
             else if (focused && widget_iseditable(focused))
-                edittextbox(focused, id);
+            {
+
+                if (!edittextbox(focused, id))
+                    sendkeypress(keypress->scancode);
+
+            }
+
             else if (focused && focused->type == WIDGET_TYPE_BOX && (state.keys.mod & KEYS_MOD_SHIFT) && ismarkkey(id))
                 extendmark(focused, id);
             else

@@ -2551,6 +2551,28 @@ static void readconfig(void)
 
 }
 
+static void focusaddress(unsigned int markall)
+{
+
+    channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, "addressbox");
+
+    if (markall)
+    {
+
+        struct {struct message_wmselect wmselect; char id[MESSAGE_IDSIZE];} message;
+
+        buffer_clear(&message, sizeof (message));
+        buffer_copy(message.id, "addressbox", 10);
+
+        message.wmselect.anchor = 0;
+        message.wmselect.end = cstring_length(typed);
+
+        channel_send(wm, MESSAGE_TYPE_WMSELECT, sizeof (message), &message);
+
+    }
+
+}
+
 static void onmain(struct message *message)
 {
 
@@ -2576,6 +2598,7 @@ static void onmain(struct message *message)
 
             loadfonts();
             channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
+            focusaddress(0);
 
             config = channel_lookup(config_getstring("config-service"));
 
@@ -2653,6 +2676,16 @@ static unsigned int readnumber(char *line, unsigned int length, char *key)
     struct line_value value = line_getvalue(line, length, key);
 
     return cstring_read_value(value.start, value.length, 10);
+
+}
+
+static void onwmkeypress(struct message *message)
+{
+
+    struct message_wmkeypress *wmkeypress = message_validate(MESSAGE_TYPE_WMKEYPRESS, message->data, message->length);
+
+    if (wmkeypress && wmkeypress->id == KEYS_KEY_L && (wmkeypress->keymod & KEYS_MOD_CTRL))
+        focusaddress(1);
 
 }
 
@@ -2781,6 +2814,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
+    channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
 
 }
 
