@@ -589,7 +589,7 @@ static void onmain(struct message *message)
             channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Open\"\n= browse display \"none\"\n= openas display \"block\"\n");
 
         sendvolumes(wm);
-        changepath(wm, "initrd:");
+        changepath(wm, config_getstring("path"));
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
