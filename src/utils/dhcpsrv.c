@@ -4,6 +4,9 @@
 #include <socket.h>
 
 #define PARAMETERS                      3
+#define REQUESTSIZE                     512
+#define RECEIVESIZE                     4096
+#define RESEND                          2000
 
 struct lease
 {
@@ -31,13 +34,6 @@ static void settimeout(unsigned int timer, unsigned int ms)
     timerrequest.repeat = 0;
 
     channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest);
-
-}
-
-static void ontimerexpire(struct message *message)
-{
-
-    channel_close();
 
 }
 
@@ -183,35 +179,66 @@ static unsigned int parsemessage(struct lease *lease, unsigned char *data, unsig
 
 }
 
+static unsigned int receive(unsigned int ethernet, struct lease *lease, struct message *message, unsigned char *buffer, unsigned int count)
+{
+
+    struct socket *remote;
+
+    socket_init(&server);
+
+    remote = socket_accept_udp(&local, &server, 1, message->length, message->data);
+
+    if (!remote)
+        return 0;
+
+    count = socket_handle_udp(ethernet, &local, remote, &broadcast, message->length, message->data, count, buffer);
+
+    return (count) ? parsemessage(lease, buffer, count) : 0;
+
+}
+
 static unsigned int exchange(unsigned int ethernet, unsigned int timer, unsigned char type, struct lease *lease)
 {
 
-    unsigned char buffer[4096];
-    unsigned int count;
+    unsigned char request[REQUESTSIZE];
+    unsigned char buffer[RECEIVESIZE];
+    unsigned int length = buildmessage(request, REQUESTSIZE, type, lease);
+    unsigned int timeout = config_getdecimal("timeout");
+    unsigned int waited = 0;
+    struct message *message;
+
+    socket_send_udp(ethernet, &local, &broadcast, &broadcast, length, request);
 
     if (timer)
-        settimeout(timer, config_getdecimal("timeout"));
+        settimeout(timer, RESEND);
 
-    socket_send_udp(ethernet, &local, &broadcast, &broadcast, buildmessage(buffer, 4096, type, lease), buffer);
-
-    do
+    while ((message = channel_poll(0, 0)))
     {
 
-        socket_init(&server);
-
-        count = socket_receive(ethernet, &local, &server, 1, &broadcast, buffer, 4096);
-
-        if (count)
+        if (message->type == MESSAGE_TYPE_TIMEREXPIRE)
         {
 
-            unsigned int reply = parsemessage(lease, buffer, count);
+            waited += RESEND;
+
+            if (waited >= timeout)
+                return 0;
+
+            socket_send_udp(ethernet, &local, &broadcast, &broadcast, length, request);
+            settimeout(timer, RESEND);
+
+        }
+
+        else if (message->source == ethernet && message->type == MESSAGE_TYPE_DATA)
+        {
+
+            unsigned int reply = receive(ethernet, lease, message, buffer, RECEIVESIZE);
 
             if (reply)
                 return reply;
 
         }
 
-    } while (count);
+    }
 
     return 0;
 
@@ -320,7 +347,6 @@ void init(void)
     socket_init(&server);
     socket_init(&broadcast);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 
 }
 
