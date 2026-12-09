@@ -127,6 +127,9 @@ static char newdevice[DEVICE_SIZE];
 static char sidedata[INPUT_SIZE];
 static struct mq_node sidenodes[NUM_NODES];
 static struct mq_document side;
+static char diskdata[INPUT_SIZE];
+static struct mq_node disknodes[NUM_NODES];
+static struct mq_document disk;
 static unsigned int sideelement = MQ_NONE;
 static unsigned int units[NUM_UNITS];
 static unsigned int nunits;
@@ -1236,7 +1239,7 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
 
 }
 
-static char *getchosen(unsigned int field)
+static unsigned int findslot(unsigned int field)
 {
 
     unsigned int i;
@@ -1245,25 +1248,29 @@ static char *getchosen(unsigned int field)
     {
 
         if (config->chosen[i].field == field)
-            return config->chosen[i].name;
+            return i;
 
     }
 
-    return "";
+    return config->nchosen;
+
+}
+
+static char *getchosen(unsigned int field)
+{
+
+    unsigned int i = findslot(field);
+
+    return (i < config->nchosen) ? config->chosen[i].name : "";
 
 }
 
 static void setchosen(unsigned int field, struct line_value name)
 {
 
-    unsigned int i;
+    unsigned int i = findslot(field);
 
-    if (name.length >= DEVICE_SIZE)
-        return;
-
-    for (i = 0; i < config->nchosen && config->chosen[i].field != field; i++);
-
-    if (i == NUM_CHOSEN)
+    if (name.length >= DEVICE_SIZE || i == NUM_CHOSEN)
         return;
 
     if (i == config->nchosen)
@@ -2103,11 +2110,151 @@ static void onmain(struct message *message)
 
 }
 
+static struct mq_text getkeyvalue(struct mq_document *document, unsigned int element, struct mq_text key)
+{
+
+    unsigned int id = mq_findchild(document, element, key);
+
+    return (mq_istyped(document, id, MQ_NODE_SCALAR)) ? mq_gettext(document, id) : mq_maketext("");
+
+}
+
+static unsigned int findsaved(unsigned int array, struct mq_text key, struct mq_text value)
+{
+
+    unsigned int element;
+
+    if (!value.length || !mq_istyped(&disk, array, MQ_NODE_ARRAY))
+        return MQ_NONE;
+
+    for (element = array + 1; element < disk.nodes[array].next; element = disk.nodes[element].next)
+    {
+
+        if (mq_matchtext(getkeyvalue(&disk, element, key), value))
+            return element;
+
+    }
+
+    return MQ_NONE;
+
+}
+
+static unsigned int ispresent(struct mq_text device)
+{
+
+    char name[DEVICE_SIZE];
+
+    if (!device.length || device.length >= DEVICE_SIZE)
+        return 1;
+
+    cstring_write_fmt(name, DEVICE_SIZE, 0, "%w\\0", device.start, &device.length);
+
+    return channel_lookup(name) != 0;
+
+}
+
+static void prunerecords(unsigned int field)
+{
+
+    struct mq_text path = getattribute(field, "path");
+    struct mq_text key = getattribute(field, "key");
+    unsigned int index = 0;
+    unsigned int element;
+
+    while (config->loaded && (element = mq_getchild(file, findpath(file, 0, path), index)) != MQ_NONE)
+    {
+
+        struct mq_text device = getkeyvalue(file, element, key);
+        unsigned int saved = findsaved(findpath(&disk, 0, path), key, device);
+        unsigned int start = file->nodes[element].start;
+        unsigned int length = file->nodes[element].length;
+
+        if (ispresent(device))
+        {
+
+            index++;
+
+        }
+
+        else if (saved != MQ_NONE)
+        {
+
+            struct mq_text raw = mq_getraw(&disk, saved);
+
+            index++;
+
+            if (raw.length != length || !buffer_match(file->data + start, raw.start, length))
+                splice(start, length, raw.start, raw.length);
+
+        }
+
+        else
+        {
+
+            unsigned int array = file->nodes[element].parent;
+            unsigned int previous = (index) ? mq_getchild(file, array, index - 1) : MQ_NONE;
+            unsigned int gap = (previous != MQ_NONE) ? file->nodes[previous].start + file->nodes[previous].length : file->nodes[array].start + 1;
+
+            splice(gap, start + length - gap, "", 0);
+
+        }
+
+    }
+
+}
+
+static void prunefile(void)
+{
+
+    unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
+    unsigned int entry;
+
+    if (load(&disk, config->path))
+        disk.nnodes = 0;
+
+    for (entry = sections + 1; sections != MQ_NONE && entry < schema.nodes[sections].next; entry = schema.nodes[entry].next)
+    {
+
+        unsigned int fields = getlist(entry, "fields");
+        unsigned int field;
+
+        for (field = fields + 1; fields != MQ_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
+        {
+
+            if (istype(field, "records"))
+                prunerecords(field);
+
+        }
+
+    }
+
+}
+
 static void onchange(struct message *message)
 {
 
+    unsigned int i;
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        if (!files[i].loaded)
+            continue;
+
+        config = &files[i];
+        file = &config->document;
+        schemaowner = (loadschema()) ? i : NUM_FILES;
+
+        if (schemaowner == i)
+            prunefile();
+
+    }
+
+    if (nareas)
+        setarea(area);
+
     if (wm)
-        render("");
+        render((nfiles && !config->loaded) ? "Edit broke the file, not saving" : "");
 
 }
 
@@ -2284,6 +2431,7 @@ void init(void)
 
     setdocument(&schema, schemadata, schemanodes);
     setdocument(&side, sidedata, sidenodes);
+    setdocument(&disk, diskdata, disknodes);
 
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

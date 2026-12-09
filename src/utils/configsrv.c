@@ -3,6 +3,7 @@
 
 #define NUM_LINKS                       32
 #define NUM_WATCHES                     16
+#define NUM_UNITS                       8
 #define REQUESTS                        8
 #define NAMESSIZE                       128
 #define DOCUMENTNODES                   1024
@@ -38,6 +39,8 @@ static struct link links[NUM_LINKS];
 static unsigned int nlinks;
 static struct watch watches[NUM_WATCHES];
 static unsigned int nwatches;
+static unsigned int units[NUM_UNITS];
+static unsigned int nunits;
 static struct request requests[REQUESTS];
 static unsigned int firstrequest;
 static unsigned int nrequests;
@@ -309,11 +312,32 @@ static unsigned int splice(unsigned int offset, unsigned int removed, struct mq_
 
 }
 
+static unsigned int linkunit(unsigned int unit)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nunits; i++)
+    {
+
+        if (units[i] == unit)
+            return 1;
+
+    }
+
+    if (nunits == NUM_UNITS || !channel_send(unit, MESSAGE_TYPE_LINK, 0, 0))
+        return 0;
+
+    units[nunits++] = unit;
+
+    return 1;
+
+}
+
 static void addwatch(struct mq_text discover, struct mq_text section)
 {
 
     char name[DEVICESIZE];
-    unsigned int linked = 0;
     unsigned int unit;
     unsigned int i;
 
@@ -333,12 +357,9 @@ static void addwatch(struct mq_text discover, struct mq_text section)
         if (watches[i].unit == unit && mq_matchtext(mq_maketext(watches[i].section), section))
             return;
 
-        if (watches[i].unit == unit)
-            linked = 1;
-
     }
 
-    if (!linked && !channel_send(unit, MESSAGE_TYPE_LINK, 0, 0))
+    if (!linkunit(unit))
         return;
 
     watches[nwatches].unit = unit;
@@ -349,23 +370,15 @@ static void addwatch(struct mq_text discover, struct mq_text section)
 
 }
 
-static void unlinkwatches(void)
+static void unlinkunits(void)
 {
 
     unsigned int i;
 
-    for (i = 0; i < nwatches; i++)
-    {
+    for (i = 0; i < nunits; i++)
+        channel_send(units[i], MESSAGE_TYPE_UNLINK, 0, 0);
 
-        unsigned int j;
-
-        for (j = 0; j < i && watches[j].unit != watches[i].unit; j++);
-
-        if (j == i)
-            channel_send(watches[i].unit, MESSAGE_TYPE_UNLINK, 0, 0);
-
-    }
-
+    nunits = 0;
     nwatches = 0;
 
 }
@@ -756,7 +769,7 @@ static void onmain(struct message *message)
     }
 
     channel_hold();
-    unlinkwatches();
+    unlinkunits();
 
 }
 
