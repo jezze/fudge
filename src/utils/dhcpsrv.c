@@ -229,7 +229,7 @@ static unsigned int writelease(char *data, unsigned int size, char *device, stru
 
     unsigned int count = 0;
 
-    count += cstring_write_fmt(data, size, count, "{\n  lease {\n    networks [\n      {\n        device \"%s\"\n        type \"dynamic\"\n", device);
+    count += cstring_write_fmt(data, size, count, "{\n  network {\n    networks [\n      {\n        device \"%s\"\n        type \"dynamic\"\n", device);
     count += writeaddress(data, size, count, "address", lease->address);
     count += writeaddress(data, size, count, "gateway", lease->gateway);
     count += writeaddress(data, size, count, "netmask", lease->netmask);

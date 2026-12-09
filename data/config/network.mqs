@@ -8,7 +8,6 @@
           type "records"
           key "device"
           discover "ethernet"
-          from { path "mem:config-lease.mq" when "type=dynamic" }
           label "Device"
           fields [
             {

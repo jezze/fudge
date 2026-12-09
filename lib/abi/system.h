@@ -1,6 +1,3 @@
-#define ENTRY_NONE                      0
-#define ENTRY_STATIC                    1
-#define ENTRY_DYNAMIC                   2
 
 unsigned int system_run(unsigned int target, char *fmt, ...);
 unsigned int system_runv(unsigned int target, char *fmt, void **args);

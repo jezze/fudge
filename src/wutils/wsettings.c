@@ -77,6 +77,7 @@ struct config
     struct chosen chosen[NUM_CHOSEN];
     unsigned int nchosen;
     unsigned int scoped;
+    unsigned int unapplied;
     char key[ID_SIZE];
 
 };
@@ -127,12 +128,10 @@ static unsigned int isopening;
 static char pending[LABEL_SIZE];
 static unsigned int newrecord = MQ_NONE;
 static char newdevice[DEVICE_SIZE];
-static char sidedata[INPUT_SIZE];
-static struct mq_node sidenodes[NUM_NODES];
-static struct mq_document side;
 static struct mq_node replynodes[NUM_NODES];
-static unsigned int sideelement = MQ_NONE;
 static unsigned int units[NUM_UNITS];
+static unsigned char dropped[NUM_NODES];
+static char savedata[INPUT_SIZE];
 static unsigned int nunits;
 
 static void setdocument(struct mq_document *document, char *data, struct mq_node *nodes)
@@ -211,33 +210,6 @@ static struct mq_text getattribute(unsigned int field, char *key)
     unsigned int id = mq_findchild(&schema, field, mq_maketext(key));
 
     return (mq_istyped(&schema, id, MQ_NODE_SCALAR)) ? mq_gettext(&schema, id) : mq_maketext("");
-
-}
-
-static unsigned int findpath(struct mq_document *document, unsigned int context, struct mq_text path)
-{
-
-    while (path.length && context != MQ_NONE)
-    {
-
-        struct mq_text key = path;
-
-        key.length = buffer_findbyte(path.start, path.length, '.');
-        context = mq_findchild(document, context, key);
-        path.start += key.length;
-        path.length -= key.length;
-
-        if (path.length)
-        {
-
-            path.start++;
-            path.length--;
-
-        }
-
-    }
-
-    return context;
 
 }
 
@@ -745,16 +717,6 @@ static struct mq_text getvalue(struct target target)
         value = mq_gettext(file, target.node);
     else
         value = getattribute(target.field, "default");
-
-    if (!target.enabled && sideelement != MQ_NONE)
-    {
-
-        unsigned int node = mq_findchild(&side, sideelement, lastsegment(getattribute(target.field, "path")));
-
-        if (mq_istyped(&side, node, MQ_NODE_SCALAR))
-            value = mq_gettext(&side, node);
-
-    }
 
     if (value.length > VALUE_SIZE)
         value.length = VALUE_SIZE;
@@ -1355,98 +1317,6 @@ static void findrecords(struct records *records, unsigned int field, unsigned in
 
 }
 
-static unsigned int writeplain(char *buffer, unsigned int size, unsigned int offset, struct mq_text text)
-{
-
-    unsigned int count = 0;
-
-    while (text.length)
-    {
-
-        unsigned int colon = buffer_findbyte(text.start, text.length, ':');
-        unsigned int slash = buffer_findbyte(text.start, text.length, '/');
-        unsigned int length = (colon < slash) ? colon : slash;
-
-        count += buffer_write(buffer, size, text.start, length, offset + count);
-
-        if (length == text.length)
-            break;
-
-        text.start += length + 1;
-        text.length -= length + 1;
-
-    }
-
-    return count;
-
-}
-
-static void loadside(unsigned int field, unsigned int element, struct mq_text name)
-{
-
-    unsigned int from = mq_findchild(&schema, field, mq_maketext("from"));
-    struct mq_text path = getattribute(from, "path");
-    struct mq_text key = getattribute(field, "key");
-    char sidepath[PATH_SIZE];
-    unsigned int count = 0;
-    unsigned int array;
-    unsigned int child;
-
-    sideelement = MQ_NONE;
-
-    if (!mq_istyped(&schema, from, MQ_NODE_OBJECT) || !path.length || !checkwhen(element, getattribute(from, "when"), getlist(field, "fields")))
-        return;
-
-    while (path.length)
-    {
-
-        unsigned int open = buffer_findbyte(path.start, path.length, '{');
-        unsigned int close;
-
-        count += buffer_write(sidepath, PATH_SIZE - 1, path.start, open, count);
-
-        if (open == path.length)
-            break;
-
-        close = open + buffer_findbyte(path.start + open, path.length - open, '}');
-        count += writeplain(sidepath, PATH_SIZE - 1, count, name);
-
-        if (close == path.length)
-            break;
-
-        path.start += close + 1;
-        path.length -= close + 1;
-
-    }
-
-    sidepath[count] = '\0';
-
-    if (load(&side, sidepath))
-        return;
-
-    array = findpath(&side, 0, getattribute(field, "path"));
-
-    if (!mq_istyped(&side, array, MQ_NODE_ARRAY))
-        return;
-
-    for (child = array + 1; child < side.nodes[array].next; child = side.nodes[child].next)
-    {
-
-        unsigned int node = mq_findchild(&side, child, key);
-
-        if (mq_istyped(&side, node, MQ_NODE_SCALAR) && mq_matchtext(mq_gettext(&side, node), name))
-        {
-
-            sideelement = child;
-
-            return;
-
-        }
-
-    }
-
-}
-
 static void renderrecords(struct budget *budget, unsigned int field, unsigned int array)
 {
 
@@ -1490,11 +1360,9 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
 
     }
 
-    loadside(field, records.elements[index], mq_maketext(records.names[index]));
     renderfields(budget, getlist(field, "fields"), records.elements[index]);
 
     newrecord = MQ_NONE;
-    sideelement = MQ_NONE;
 
 }
 
@@ -1612,7 +1480,7 @@ static unsigned int hasapply(void)
     for (i = 0; i < nfiles; i++)
     {
 
-        if (canapply(&files[i]))
+        if (canapply(&files[i]) && files[i].unapplied)
             return 1;
 
     }
@@ -1858,7 +1726,6 @@ static void follow(struct config *entry)
     if (!mq_matchtext(name, mq_maketext(entry->key)))
         querycount += cstring_write_fmt(query, LINK_SIZE, querycount, " %s", entry->key);
 
-    channel_send(target, MESSAGE_TYPE_UNLINK, 0, 0);
     channel_send(target, MESSAGE_TYPE_LINK, count, names);
     channel_send(target, MESSAGE_TYPE_QUERYREQUEST, querycount, query);
 
@@ -1920,6 +1787,7 @@ static struct opened openschema(char *path)
     config = &files[nfiles];
     file = &config->document;
     config->changed = 0;
+    config->unapplied = 0;
     config->loaded = 0;
     schemaowner = nfiles;
 
@@ -1991,19 +1859,21 @@ static void publish(unsigned int source)
     for (i = 0; i < nfiles; i++)
     {
 
-        if (!canapply(&files[i]))
+        if (!canapply(&files[i]) || !files[i].unapplied)
             continue;
 
         config = &files[i];
         file = &config->document;
-        failed += !senddocument(target);
+
+        if (senddocument(target))
+            config->unapplied = 0;
+        else
+            failed++;
 
     }
 
     setarea(area);
-
-    if (failed)
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Could not apply\"\n");
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= apply mode \"%s\"\n= status label \"%s\"\n", (hasapply()) ? "normal" : "disabled", (failed) ? "Could not apply" : "Applied");
 
 }
 
@@ -2103,11 +1973,12 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
     {
 
         config->changed = 1;
+        config->unapplied = 1;
 
         if (redraw || target.node == MQ_NONE)
             render("");
         else
-            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= status label \"\"\n");
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= apply mode \"%s\"\n= status label \"\"\n", (hasapply()) ? "normal" : "disabled");
 
     }
 
@@ -2127,6 +1998,79 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
 
 }
 
+static void dropfields(unsigned int fields, unsigned int context)
+{
+
+    unsigned int field;
+
+    if (fields == MQ_NONE)
+        return;
+
+    for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    {
+
+        struct target target = resolve(context, field);
+
+        if (istype(field, "records") && mq_istyped(file, target.node, MQ_NODE_ARRAY))
+        {
+
+            unsigned int element;
+
+            for (element = target.node + 1; element < file->nodes[target.node].next; element = file->nodes[element].next)
+                dropfields(getlist(field, "fields"), element);
+
+        }
+
+        else if (getattribute(field, "when").length && !isenabled(context, field) && mq_istyped(file, target.node, MQ_NODE_SCALAR))
+        {
+
+            dropped[target.node] = 1;
+
+        }
+
+    }
+
+}
+
+static unsigned int writesaved(void)
+{
+
+    unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
+    unsigned int cursor = 0;
+    unsigned int count = 0;
+    unsigned int entry;
+    unsigned int id;
+
+    buffer_clear(dropped, NUM_NODES);
+
+    for (entry = sections + 1; sections != MQ_NONE && entry < schema.nodes[sections].next; entry = schema.nodes[entry].next)
+        dropfields(getlist(entry, "fields"), 0);
+
+    for (id = 0; id < file->nnodes; id++)
+    {
+
+        unsigned int start = file->nodes[id].key;
+
+        if (!dropped[id])
+            continue;
+
+        while (start > cursor && (file->data[start - 1] == ' ' || file->data[start - 1] == '\t'))
+            start--;
+
+        if (start > cursor && file->data[start - 1] == '\n')
+            start--;
+
+        count += buffer_write(savedata, INPUT_SIZE, file->data + cursor, start - cursor, count);
+        cursor = file->nodes[id].start + file->nodes[id].length;
+
+    }
+
+    count += buffer_write(savedata, INPUT_SIZE, file->data + cursor, file->count - cursor, count);
+
+    return count;
+
+}
+
 static void save(unsigned int source)
 {
 
@@ -2139,12 +2083,19 @@ static void save(unsigned int source)
         if (!files[i].changed)
             continue;
 
-        if (files[i].loaded && savefile(files[i].path, files[i].document.data, files[i].document.count))
-            files[i].changed = 0;
+        config = &files[i];
+        file = &config->document;
+        schemaowner = (config->loaded && loadschema()) ? i : NUM_FILES;
+
+        if (schemaowner == i && savefile(config->path, savedata, writesaved()))
+            config->changed = 0;
         else
             failed++;
 
     }
+
+    if (nareas)
+        setarea(area);
 
     channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"%s\"\n= status label \"%s\"\n", (failed) ? "normal" : "disabled", (failed) ? "Could not save every file" : "Saved");
 
@@ -2226,6 +2177,7 @@ static void onconfig(struct message *message)
 
         files[index].document.count = text.length;
         files[index].loaded = mq_parse(&files[index].document);
+        files[index].unapplied = 0;
 
     }
 
@@ -2418,7 +2370,6 @@ void init(void)
         setdocument(&files[i].document, files[i].data, files[i].nodes);
 
     setdocument(&schema, schemadata, schemanodes);
-    setdocument(&side, sidedata, sidenodes);
 
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);

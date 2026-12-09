@@ -131,64 +131,47 @@ static struct mq_text getscalar(struct mq_document *document, unsigned int paren
 
 }
 
-static unsigned int readentry(unsigned int config, char *section, char *device, char *key, char *out, unsigned int size)
+char *system_address(char *device, char *value, char *key, char *out, unsigned int size)
 {
 
+    unsigned int config = channel_lookup(config_getstring("config-service"));
     struct mq_document document;
     struct message *message;
     unsigned int networks;
     unsigned int entry;
+
+    if (cstring_length(value))
+        return value;
+
+    out[0] = '\0';
+
+    if (!config)
+        return out;
 
     document.data = addressdata;
     document.count = 0;
     document.nodes = addressnodes;
     document.maxnodes = ADDRESSNODES;
 
-    channel_send(config, MESSAGE_TYPE_QUERYREQUEST, cstring_length(section), section);
+    channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 7, "network");
 
     while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
         document.count = buffer_write(addressdata, MESSAGE_SIZE, message->data, message->length, 0);
 
     if (!document.count || !mq_parse(&document))
-        return ENTRY_NONE;
+        return out;
 
-    networks = mq_findchild(&document, mq_findchild(&document, 0, mq_maketext(section)), mq_maketext("networks"));
+    networks = mq_findchild(&document, mq_findchild(&document, 0, mq_maketext("network")), mq_maketext("networks"));
 
-    if (!mq_istyped(&document, networks, MQ_NODE_ARRAY))
-        return ENTRY_NONE;
-
-    for (entry = networks + 1; entry < document.nodes[networks].next; entry = document.nodes[entry].next)
+    for (entry = networks + 1; mq_istyped(&document, networks, MQ_NODE_ARRAY) && entry < document.nodes[networks].next; entry = document.nodes[entry].next)
     {
 
-        struct mq_text value = getscalar(&document, entry, key);
+        struct mq_text found = getscalar(&document, entry, key);
 
-        if (!mq_matchtext(getscalar(&document, entry, "device"), mq_maketext(device)))
-            continue;
-
-        if (value.length < size)
-            cstring_write_fmt(out, size, 0, "%w\\0", value.start, &value.length);
-
-        return (mq_matchtext(getscalar(&document, entry, "type"), mq_maketext("dynamic"))) ? ENTRY_DYNAMIC : ENTRY_STATIC;
+        if (mq_matchtext(getscalar(&document, entry, "device"), mq_maketext(device)) && found.length < size)
+            cstring_write_fmt(out, size, 0, "%w\\0", found.start, &found.length);
 
     }
-
-    return ENTRY_NONE;
-
-}
-
-char *system_address(char *device, char *value, char *key, char *out, unsigned int size)
-{
-
-    unsigned int config;
-
-    if (cstring_length(value))
-        return value;
-
-    out[0] = '\0';
-    config = channel_lookup(config_getstring("config-service"));
-
-    if (config && readentry(config, "network", device, key, out, size) == ENTRY_DYNAMIC)
-        readentry(config, "lease", device, key, out, size);
 
     return out;
 

@@ -90,26 +90,27 @@ static unsigned int findlink(unsigned int target)
 
 }
 
+static unsigned int clearstate(unsigned int target, char *path)
+{
+
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
+
+    return (parent && (!id || fs_remove(target, parent, id))) ? parent : 0;
+
+}
+
 static void forget(struct link *link)
 {
 
     unsigned int length = buffer_findbyte(link->names, cstring_length(link->names), ' ');
     char path[PATHSIZE];
-    unsigned int target;
-    unsigned int parent;
-    unsigned int id;
 
     if (!length)
         return;
 
     cstring_write_fmt(path, PATHSIZE, 0, "%s%w-%u.mq\\0", CONFIG_STATEPATH, link->names, &length, &link->target);
-
-    target = fs_auth(path);
-    parent = (target) ? fs_walkparent(target, path) : 0;
-    id = (parent) ? fs_walk(target, 0, path) : 0;
-
-    if (id)
-        fs_remove(target, parent, id);
+    clearstate(fs_auth(path), path);
 
 }
 
@@ -268,20 +269,17 @@ static void writestate(struct mq_text key, struct mq_text value)
     char path[PATHSIZE];
     unsigned int target;
     unsigned int parent;
-    unsigned int id;
 
     writepath(path, CONFIG_STATEPATH, key, ".mq");
 
     target = fs_auth(path);
-    parent = (target) ? fs_walkparent(target, path) : 0;
-    id = (parent) ? fs_walk(target, 0, path) : 0;
+    parent = clearstate(target, path);
 
-    if (parent && (!id || fs_remove(target, parent, id)))
+    if (parent)
     {
 
         char *name = path + fs_dirlength(path);
-
-        id = fs_create(target, parent, name, cstring_length(name));
+        unsigned int id = fs_create(target, parent, name, cstring_length(name));
 
         if (id)
             fs_write_all(target, id, value.start, value.length, 0);
@@ -507,7 +505,7 @@ static unsigned int storesection(struct mq_text key, struct mq_text value)
     if (loaddocument(&schema, config_getstring("path"), key, ".mqs"))
     {
 
-        unsigned int merging = loaddocument(&state, CONFIG_STATEPATH, key, ".mq");
+        unsigned int merging = loaddocument(&state, CONFIG_STATEPATH, key, ".mq") || loaddocument(&state, config_getstring("path"), key, ".mq");
 
         while ((field = nextrecords(field)) != MQ_NONE)
         {
@@ -769,12 +767,10 @@ static void onqueryrequest(struct message *message)
 static void onlink(struct message *message)
 {
 
+    unsigned int index = findlink(message->source);
     struct link *link;
 
-    if (findlink(message->source) < nlinks)
-        return;
-
-    if (nlinks == NUM_LINKS || message->length >= NAMESSIZE)
+    if ((index == nlinks && nlinks == NUM_LINKS) || message->length >= NAMESSIZE)
     {
 
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not link to service: %s\n", config_getstring("service"));
@@ -783,7 +779,10 @@ static void onlink(struct message *message)
 
     }
 
-    link = &links[nlinks++];
+    if (index == nlinks)
+        nlinks++;
+
+    link = &links[index];
     link->target = message->source;
 
     cstring_write_fmt(link->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
