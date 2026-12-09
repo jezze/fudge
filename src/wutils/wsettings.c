@@ -642,6 +642,19 @@ static unsigned int exists(char *path)
 
 }
 
+static unsigned int loadstate(char *schemapath)
+{
+
+    char *name = schemapath + fs_dirlength(schemapath);
+    unsigned int length = cstring_length(name) - 4;
+    char path[PATH_SIZE];
+
+    cstring_write_fmt(path, PATH_SIZE, 0, "%s%w.mq\\0", CONFIG_STATEPATH, name, &length);
+
+    return exists(path) && !load(file, path);
+
+}
+
 static unsigned int loadschema(void)
 {
 
@@ -1703,7 +1716,9 @@ static struct opened openschema(char *path)
 
     }
 
-    if (exists(config->path))
+    if (loadstate(path))
+        opened.error = 0;
+    else if (exists(config->path))
         opened.error = load(file, config->path);
     else
         startempty();

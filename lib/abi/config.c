@@ -48,6 +48,17 @@ static unsigned int readfile(char *program, char *suffix, char *buffer)
 
 }
 
+static unsigned int readstate(char *program, char *buffer)
+{
+
+    char path[CONFIG_PATHSIZE];
+
+    cstring_write_fmt(path, CONFIG_PATHSIZE, 0, "%s%s.mq\\0", CONFIG_STATEPATH, program + fs_dirlength(program));
+
+    return fs_read_path(path, buffer, CONFIG_DATASIZE);
+
+}
+
 static unsigned int writepair(char *out, unsigned int count, struct mq_document *document, unsigned int id)
 {
 
@@ -342,7 +353,10 @@ unsigned int config_load(unsigned int target, char *program)
 
     channel_send(target, MESSAGE_TYPE_CONFIG, text.length, text.start);
 
-    count = readfile(program, ".mq", saveddata);
+    count = readstate(program, saveddata);
+
+    if (!count)
+        count = readfile(program, ".mq", saveddata);
 
     if (count && count < CONFIG_DATASIZE)
         channel_send(target, MESSAGE_TYPE_CONFIG, count, saveddata);

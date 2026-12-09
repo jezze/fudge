@@ -6,6 +6,7 @@
 #define NAMESSIZE                       128
 #define DOCUMENTNODES                   1024
 #define PATHSIZE                        128
+#define STATENAMESIZE                   21
 
 struct link
 {
@@ -136,6 +137,60 @@ static void senddocument(struct mq_document *document, unsigned int source)
 
 }
 
+static void writepath(char *path, char *prefix, struct mq_text key)
+{
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s%w.mq\\0", prefix, key.start, &key.length);
+
+}
+
+static void savestate(struct mq_text key, struct mq_text value)
+{
+
+    char path[PATHSIZE];
+    unsigned int target;
+    unsigned int parent;
+    unsigned int id;
+
+    if (key.length > STATENAMESIZE)
+        return;
+
+    writepath(path, CONFIG_STATEPATH, key);
+
+    target = fs_auth(path);
+    parent = (target) ? fs_walkparent(target, path) : 0;
+    id = (parent) ? fs_walk(target, 0, path) : 0;
+
+    if (parent && (!id || fs_remove(target, parent, id)))
+    {
+
+        char *name = path + fs_dirlength(path);
+
+        id = fs_create(target, parent, name, cstring_length(name));
+
+        if (id)
+            fs_write_all(target, id, value.start, value.length, 0);
+
+    }
+
+}
+
+static void savestates(struct mq_document *document)
+{
+
+    unsigned int child;
+    unsigned int i;
+
+    for (i = 0; (child = mq_getchild(document, 0, i)) != MQ_NONE; i++)
+    {
+
+        if (mq_istyped(document, child, MQ_NODE_OBJECT))
+            savestate(mq_getkey(document, child), mq_getraw(document, child));
+
+    }
+
+}
+
 static void sendothers(struct message *message)
 {
 
@@ -165,7 +220,12 @@ static void onconfig(struct message *message)
     document.maxnodes = DOCUMENTNODES;
 
     if (mq_parse(&document) && mq_istyped(&document, 0, MQ_NODE_OBJECT))
+    {
+
+        savestates(&document);
         senddocument(&document, message->source);
+
+    }
 
     sendothers(message);
 
@@ -178,18 +238,27 @@ static void sendconfig(unsigned int target, char *name, unsigned int namelength)
     struct mq_document document;
     struct mq_text key;
 
-    cstring_write_fmt(path, PATHSIZE, 0, "%s%w.mq\\0", config_getstring("path"), name, &namelength);
+    key.start = name;
+    key.length = namelength;
+
+    writepath(path, CONFIG_STATEPATH, key);
 
     document.data = filedata;
     document.count = fs_read_path(path, filedata, MESSAGE_SIZE);
     document.nodes = filenodes;
     document.maxnodes = DOCUMENTNODES;
 
+    if (!document.count)
+    {
+
+        writepath(path, config_getstring("path"), key);
+
+        document.count = fs_read_path(path, filedata, MESSAGE_SIZE);
+
+    }
+
     if (document.count >= MESSAGE_SIZE || !mq_parse(&document) || !mq_istyped(&document, 0, MQ_NODE_OBJECT))
         return;
-
-    key.start = name;
-    key.length = namelength;
 
     sendpart(target, 0, key, mq_getraw(&document, 0));
 

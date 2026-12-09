@@ -1,6 +1,7 @@
 {
   defaults {
     clock-service "clock/0"
+    config-service "config"
     ethernet-service "ethernet/0"
     type ""
     timer-service "timer/0"

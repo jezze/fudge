@@ -140,14 +140,24 @@ static unsigned int readentry(char *path, char *device, char *key, char *out, un
 
 }
 
-unsigned int system_leasepath(char *out, unsigned int size, char *device)
+unsigned int system_leasename(char *out, unsigned int size, char *device)
 {
 
     unsigned int length = cstring_length(device);
     unsigned int slash = buffer_findbyte(device, length, '/');
     unsigned int rest = (slash < length) ? length - slash - 1 : 0;
 
-    return cstring_write_fmt(out, size, 0, "mem:lease-%w%w.mq\\0", device, &slash, device + slash + 1, &rest);
+    return cstring_write_fmt(out, size, 0, "lease-%w%w\\0", device, &slash, device + slash + 1, &rest);
+
+}
+
+static char *networkpath(void)
+{
+
+    char *state = CONFIG_STATEPATH "network.mq";
+    unsigned int target = fs_auth(state);
+
+    return (target && fs_walk(target, 0, state)) ? state : "initrd:data/config/network.mq";
 
 }
 
@@ -159,12 +169,14 @@ char *system_address(char *device, char *value, char *key, char *out, unsigned i
 
         out[0] = '\0';
 
-        if (readentry("initrd:data/config/network.mq", device, key, out, size) == ENTRY_DYNAMIC)
+        if (readentry(networkpath(), device, key, out, size) == ENTRY_DYNAMIC)
         {
 
-            char lease[SYSTEM_LEASEPATHSIZE];
+            char name[SYSTEM_LEASENAMESIZE];
+            char lease[CONFIG_PATHSIZE];
 
-            system_leasepath(lease, SYSTEM_LEASEPATHSIZE, device);
+            system_leasename(name, SYSTEM_LEASENAMESIZE, device);
+            cstring_write_fmt(lease, CONFIG_PATHSIZE, 0, "%s%s.mq\\0", CONFIG_STATEPATH, name);
             readentry(lease, device, key, out, size);
 
         }

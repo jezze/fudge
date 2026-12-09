@@ -220,45 +220,23 @@ static unsigned int exchange(unsigned int ethernet, unsigned int timer, unsigned
 static unsigned int writeaddress(char *data, unsigned int size, unsigned int count, char *key, unsigned char address[IPV4_ADDRSIZE])
 {
 
-    return cstring_write_fmt(data, size, count, "      %s \"%c.%c.%c.%c\"\n", key, &address[0], &address[1], &address[2], &address[3]);
+    return cstring_write_fmt(data, size, count, "        %s \"%c.%c.%c.%c\"\n", key, &address[0], &address[1], &address[2], &address[3]);
 
 }
 
-static unsigned int writelease(char *data, unsigned int size, char *device, struct lease *lease)
+static unsigned int writelease(char *data, unsigned int size, char *name, char *device, struct lease *lease)
 {
 
     unsigned int count = 0;
 
-    count += cstring_write_fmt(data, size, count, "{\n  networks [\n    {\n      device \"%s\"\n      type \"dynamic\"\n", device);
+    count += cstring_write_fmt(data, size, count, "{\n  %s {\n    networks [\n      {\n        device \"%s\"\n        type \"dynamic\"\n", name, device);
     count += writeaddress(data, size, count, "address", lease->address);
     count += writeaddress(data, size, count, "gateway", lease->gateway);
     count += writeaddress(data, size, count, "netmask", lease->netmask);
     count += writeaddress(data, size, count, "dns", lease->dns);
-    count += cstring_write_fmt(data, size, count, "    }\n  ]\n}\n");
+    count += cstring_write_fmt(data, size, count, "      }\n    ]\n  }\n}\n");
 
     return count;
-
-}
-
-static unsigned int savefile(char *path, char *data, unsigned int count)
-{
-
-    unsigned int target = fs_auth(path);
-    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
-    unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
-
-    if (parent && (!id || fs_remove(target, parent, id)))
-    {
-
-        char *name = path + fs_dirlength(path);
-
-        id = fs_create(target, parent, name, cstring_length(name));
-
-        return id && fs_write_all(target, id, data, count, 0) == count;
-
-    }
-
-    return 0;
 
 }
 
@@ -307,15 +285,16 @@ static void onmain(struct message *message)
         if (reply == DHCP_ACK)
         {
 
+            unsigned int config = channel_lookup(config_getstring("config-service"));
+            char name[SYSTEM_LEASENAMESIZE];
             char data[512];
-            char path[SYSTEM_LEASEPATHSIZE];
 
-            system_leasepath(path, SYSTEM_LEASEPATHSIZE, device);
+            system_leasename(name, SYSTEM_LEASENAMESIZE, device);
 
-            if (savefile(path, data, writelease(data, 512, device, &lease)))
+            if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, name, device, &lease), data))
                 channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
             else
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not save lease: %s\n", path);
+                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not store lease: %s\n", name);
 
         }
 
