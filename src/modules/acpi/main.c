@@ -33,6 +33,7 @@
 #define AML_QWORDPREFIX                 0x0E
 #define AML_SPACE_MEMORY                0x00
 #define AML_NAME                        0x08
+#define AML_METHOD                      0x14
 #define AML_PACKAGE                     0x12
 #define AML_ZERO                        0x00
 #define AML_ONE                         0x01
@@ -672,6 +673,61 @@ struct acpi_field acpi_readfield(char *name)
     }
 
     return field;
+
+}
+
+struct acpi_field acpi_readname(char *name)
+{
+
+    struct acpi_field field;
+    struct integer integer;
+    struct aml aml;
+
+    aml.data = (unsigned char *)name;
+    aml.length = 4;
+    integer = findnamedinteger(&aml, 0);
+    field.found = integer.found;
+    field.value = integer.value;
+
+    return field;
+
+}
+
+unsigned int acpi_hasmethod(char *name)
+{
+
+    unsigned int t;
+
+    for (t = 0; t < TABLES; t++)
+    {
+
+        struct acpi_sdth *header = gettable(t);
+        struct aml aml;
+        unsigned int i;
+
+        if (!header)
+            continue;
+
+        aml = getaml(header);
+
+        for (i = 0; i + 1 < aml.length; i++)
+        {
+
+            if (getbyte(&aml, i) == AML_METHOD)
+            {
+
+                struct pkglength pkglength = getpkglength(&aml, i + 1);
+
+                if (matchname(&aml, i + 1 + pkglength.bytes, name))
+                    return 1;
+
+            }
+
+        }
+
+    }
+
+    return 0;
 
 }
 

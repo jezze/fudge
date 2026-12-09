@@ -633,13 +633,6 @@ static char clamp(int value)
 
 }
 
-static unsigned int ispadasserted(void)
-{
-
-    return !pad.dw0 || gpio_islow(&pad);
-
-}
-
 static void notifymove(int x, int y)
 {
 
@@ -900,7 +893,9 @@ static void ondone(struct i2c_transfer *transfer, unsigned int ok)
 
     drains++;
 
-    if (found && drains < DRAINS && ispadasserted())
+    if (padinterrupt)
+        gpio_unmaskinterrupt(&pad);
+    else if (found && drains < DRAINS)
         startread();
 
     spinlock_release(&spinlock);
@@ -925,8 +920,10 @@ static void handleirq(unsigned int irq)
 
     spinlock_acquire(&spinlock);
 
-    if (ispadasserted())
+    if (!padinterrupt)
         startread();
+    else if (!reading)
+        gpio_unmaskinterrupt(&pad);
 
     flushmotion();
     flushframe();
@@ -938,9 +935,7 @@ static unsigned int handlepad(void)
 {
 
     spinlock_acquire(&spinlock);
-
-    drains = 0;
-
+    gpio_maskinterrupt(&pad);
     startread();
     spinlock_release(&spinlock);
 

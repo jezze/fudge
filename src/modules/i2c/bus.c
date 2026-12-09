@@ -4,6 +4,7 @@
 #include <arch.h>
 #include <modules/bus.h>
 #include <modules/acpi/acpi.h>
+#include <modules/io/io.h>
 #include <modules/pci/pci.h>
 #include <modules/pic/pic.h>
 #include <modules/apic/apic.h>
@@ -38,6 +39,10 @@
 #define CPUID_EXTENDED                  0x80000000
 #define CPUID_ADDRESSSIZE               0x80000008
 #define ADDRESSBITS_DEFAULT             36
+#define DELL_SMICALL                    0x08
+#define DELL_SMITRIGGER                 0xE0
+#define DELL_TOUCHPADOWNER              0x00002081
+#define DELL_SMIBUFFERSIZE              8
 #define LPSS_RESETS                     0x204
 #define LPSS_RESETS_DONE                0x07
 #define LPSS_REMAPLOW                   0x240
@@ -69,18 +74,15 @@
 #define REG_RXTL                        0x38
 #define REG_TXTL                        0x3C
 #define REG_CLRINTR                     0x40
-#define REG_CLRSTOPDET                  0x60
 #define REG_ENABLE                      0x6C
 #define REG_ENABLE_ENABLE               (1 << 0)
 #define REG_ENABLE_ABORT                (1 << 1)
 #define REG_STATUS                      0x70
 #define REG_STATUS_TFNF                 (1 << 1)
 #define REG_STATUS_RFNE                 (1 << 3)
-#define REG_STATUS_MSTACTIVITY          (1 << 5)
 #define REG_SDAHOLD                     0x7C
 #define REG_SDAHOLD_RXSHIFT             16
 #define REG_TXABRTSOURCE                0x80
-#define REG_TXFLR                       0x74
 #define REG_ENABLESTATUS                0x9C
 #define REG_COMPPARAM1                  0xF4
 #define REG_COMPTYPE                    0xFC
@@ -1448,17 +1450,9 @@ static void service(struct controller *controller)
     if (status & REG_INTR_STOPDET)
     {
 
-        read32(controller, REG_CLRSTOPDET);
+        finish(controller, transfer, controller->sent == transfer->outcount && controller->received == transfer->incount);
 
-        if (!read32(controller, REG_TXFLR) && !(read32(controller, REG_STATUS) & REG_STATUS_MSTACTIVITY))
-        {
-
-            drain(controller, transfer);
-            finish(controller, transfer, controller->sent == transfer->outcount && controller->received == transfer->incount);
-
-            return;
-
-        }
+        return;
 
     }
 
@@ -1818,11 +1812,31 @@ static unsigned int getfirstcontroller(void)
 
 }
 
+static void releasetouchpad(void)
+{
+
+    struct acpi_field buffer = acpi_readname("SMBA");
+    struct acpi_field port = acpi_readname("PSMI");
+
+    if (!acpi_hasmethod("EDPE") || !buffer.found || !buffer.value || !port.found || !port.value)
+        return;
+
+    arch_kmap(buffer.value, buffer.value, DELL_SMIBUFFERSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+
+    *(volatile unsigned int *)(unsigned long)buffer.value = DELL_SMICALL;
+    *(volatile unsigned int *)(unsigned long)(buffer.value + 4) = DELL_TOUCHPADOWNER;
+
+    io_outb(port.value, DELL_SMITRIGGER);
+
+}
+
 static void bus_setup(void)
 {
 
     unsigned int id = 0;
     unsigned int i;
+
+    releasetouchpad();
 
     while ((id = pci_next(id)))
     {

@@ -17,14 +17,12 @@
 #define GROUPSTGLLP                     18
 #define GROUPSTGLH                      19
 #define PADBAR                          0x0C
-#define DW0_RXSTATE                     (1 << 1)
 #define DW0_TXDIS                       (1 << 8)
 #define DW0_RXDIS                       (1 << 9)
 #define DW0_PMODE                       (7 << 10)
 #define DW0_ROUTES                      (0xF << 17)
 #define DW0_RXINV                       (1 << 23)
 #define DW0_RXEVCFG                     (3 << 25)
-#define DW0_RXEVCFG_EDGE                (1 << 25)
 
 struct group
 {
@@ -88,6 +86,7 @@ static struct chip *chip;
 static unsigned long sbreg;
 static unsigned int irq;
 static unsigned int spurious;
+static struct spinlock spinlock;
 
 static unsigned int readpad(unsigned long address)
 {
@@ -143,11 +142,12 @@ static void handleirq(unsigned int irq)
 
         struct interrupt *interrupt = &interrupts[i];
         unsigned long is = interrupt->pad.community + chip->gpiis + interrupt->pad.reg * 4;
+        unsigned long ie = interrupt->pad.community + chip->gpiie + interrupt->pad.reg * 4;
 
         if (!interrupt->routine)
             continue;
 
-        if (readpad(is) & (1 << interrupt->pad.bit))
+        if (readpad(is) & readpad(ie) & (1 << interrupt->pad.bit))
         {
 
             writepad(is, 1 << interrupt->pad.bit);
@@ -284,10 +284,27 @@ struct gpio_pad gpio_findpad(unsigned int group, unsigned int pad)
 
 }
 
-unsigned int gpio_islow(struct gpio_pad *pad)
+void gpio_maskinterrupt(struct gpio_pad *pad)
 {
 
-    return !(readpad(pad->dw0) & DW0_RXSTATE);
+    unsigned long ie = pad->community + chip->gpiie + pad->reg * 4;
+
+    spinlock_acquire(&spinlock);
+    writepad(ie, readpad(ie) & ~(1 << pad->bit));
+    spinlock_release(&spinlock);
+
+}
+
+void gpio_unmaskinterrupt(struct gpio_pad *pad)
+{
+
+    unsigned long is = pad->community + chip->gpiis + pad->reg * 4;
+    unsigned long ie = pad->community + chip->gpiie + pad->reg * 4;
+
+    spinlock_acquire(&spinlock);
+    writepad(is, 1 << pad->bit);
+    writepad(ie, readpad(ie) | (1 << pad->bit));
+    spinlock_release(&spinlock);
 
 }
 
@@ -320,7 +337,7 @@ unsigned int gpio_setinterrupt(struct gpio_pad *pad, unsigned int (*routine)(voi
         return 0;
 
     dw0 &= ~(DW0_ROUTES | DW0_RXEVCFG);
-    dw0 |= DW0_RXINV | DW0_RXEVCFG_EDGE;
+    dw0 |= DW0_RXINV;
 
     writepad(pad->dw0, dw0);
     writepad(owner, readpad(owner) | (1 << pad->bit));
