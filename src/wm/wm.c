@@ -253,6 +253,7 @@ struct state
     unsigned int reconfigure;
     unsigned int rescan;
     unsigned int videounit;
+    unsigned int config;
     unsigned int videochanged;
     struct linked videolinks;
 
@@ -4127,6 +4128,7 @@ static void onmain(struct message *message)
     unsigned int config = channel_lookup(config_getstring("config-service"));
 
     state.owner = message->source;
+    state.config = config;
 
     loadconfig(config);
     loadcursors();
@@ -5292,7 +5294,9 @@ static void onchange(struct message *message)
 
     unsigned int index = findvideo(message->source);
 
-    if (message->source == state.videounit)
+    if (message->source == state.config)
+        channel_send(state.config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+    else if (message->source == state.videounit)
         state.reconfigure = 1;
     else if (index < VIDEOS)
         state.videochanged |= 1u << index;

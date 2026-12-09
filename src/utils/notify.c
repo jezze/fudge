@@ -2,6 +2,7 @@
 #include <abi.h>
 
 static unsigned int output;
+static unsigned int config;
 
 static void onconfig(struct message *message)
 {
@@ -20,10 +21,18 @@ static void onconfig(struct message *message)
 
 }
 
+static void onchange(struct message *message)
+{
+
+    if (message->source == config)
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, message->length, message->data);
+
+}
+
 static void onmain(struct message *message)
 {
 
-    unsigned int config = channel_lookup(config_getstring("config-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
     if (!config)
     {
@@ -45,6 +54,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 

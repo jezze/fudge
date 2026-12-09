@@ -2660,6 +2660,14 @@ static void onconfig(struct message *message)
 
 }
 
+static void onchange(struct message *message)
+{
+
+    if (message->source == config)
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+
+}
+
 static void onpath(struct message *message)
 {
 
@@ -2810,6 +2818,7 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);

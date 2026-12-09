@@ -524,6 +524,14 @@ static void onconfig(struct message *message)
 
 }
 
+static void onchange(struct message *message)
+{
+
+    if (message->source == config)
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+
+}
+
 /* the mixer takes 48000 Hz; the game is told the rate in desired */
 int SDL_OpenAudio(SDL_AudioSpec *desired, SDL_AudioSpec *obtained)
 {
@@ -883,6 +891,7 @@ void init(void)
 {
 
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);

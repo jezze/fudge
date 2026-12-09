@@ -101,6 +101,7 @@ static struct pace pace;
 static struct devices devices;
 static struct devices configured;
 static unsigned int hz;
+static unsigned int config;
 
 static struct client *getclient(unsigned int source)
 {
@@ -684,6 +685,14 @@ static void onconfig(struct message *message)
 
 }
 
+static void onchange(struct message *message)
+{
+
+    if (message->source == config)
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+
+}
+
 static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 {
 
@@ -767,7 +776,7 @@ static void onwalkrequest(struct message *message)
 
 }
 
-static void loadconfig(unsigned int config)
+static void loadconfig(void)
 {
 
     struct message *message;
@@ -783,11 +792,12 @@ static void onmain(struct message *message)
 {
 
     unsigned int timer = channel_lookup(config_getstring("timer-service"));
-    unsigned int config = channel_lookup(config_getstring("config-service"));
     struct message_timerinfo timerinfo;
 
+    config = channel_lookup(config_getstring("config-service"));
+
     if (config)
-        loadconfig(config);
+        loadconfig();
 
     readconfig();
     adddefaults();
@@ -841,6 +851,7 @@ void init(void)
     for (i = 0; i < CLIENTS; i++)
         ring_init(&clients[i].ring, RINGSIZE, buffers[i]);
 
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);

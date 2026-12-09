@@ -23,6 +23,7 @@ struct request
 {
 
     unsigned int source;
+    unsigned int own;
     char names[NAMESSIZE];
 
 };
@@ -127,7 +128,7 @@ static unsigned int sendpart(unsigned int target, unsigned int own, struct mq_te
 
 }
 
-static void sendsection(struct mq_text key, struct mq_text value, unsigned int source)
+static void notify(struct mq_text key)
 {
 
     unsigned int i = nlinks;
@@ -135,14 +136,10 @@ static void sendsection(struct mq_text key, struct mq_text value, unsigned int s
     while (i--)
     {
 
-        unsigned int index;
-
-        if (links[i].target == source || !links[i].names[0])
+        if (links[i].names[0] && !findname(links[i].names, key))
             continue;
 
-        index = findname(links[i].names, key);
-
-        if (index && !sendpart(links[i].target, index == 1, key, value))
+        if (!channel_send(links[i].target, MESSAGE_TYPE_CHANGE, key.length, key.start))
             removelink(i);
 
     }
@@ -413,19 +410,19 @@ static void mergerecords(unsigned int field)
 
 }
 
-static struct mq_text storesection(struct mq_text key, struct mq_text value)
+static void storesection(struct mq_text key, struct mq_text value)
 {
 
     unsigned int field = MQ_NONE;
     struct mq_text text;
 
     if (key.length > STATENAMESIZE)
-        return value;
+        return;
 
     out.count = buffer_write(out.data, MESSAGE_SIZE, value.start, value.length, 0);
 
     if (!mq_parse(&out))
-        return value;
+        return;
 
     if (loaddocument(&schema, config_getstring("path"), key, ".mqs"))
     {
@@ -451,8 +448,7 @@ static struct mq_text storesection(struct mq_text key, struct mq_text value)
     text.length = out.count;
 
     writestate(key, text);
-
-    return text;
+    notify(key);
 
 }
 
@@ -548,28 +544,8 @@ static void prunesection(struct mq_text key)
     if (changed && out.nnodes)
     {
 
-        struct mq_text text = mq_getraw(&out, 0);
-
-        writestate(key, text);
-        sendsection(key, text, 0);
-
-    }
-
-}
-
-static void sendothers(struct message *message)
-{
-
-    unsigned int i = nlinks;
-
-    while (i--)
-    {
-
-        if (links[i].names[0] || links[i].target == message->source)
-            continue;
-
-        if (!channel_send(links[i].target, MESSAGE_TYPE_CONFIG, message->length, message->data))
-            removelink(i);
+        writestate(key, mq_getraw(&out, 0));
+        notify(key);
 
     }
 
@@ -594,16 +570,12 @@ static void onconfig(struct message *message)
         for (i = 0; (child = mq_getchild(&document, 0, i)) != MQ_NONE; i++)
         {
 
-            struct mq_text key = mq_getkey(&document, child);
-
             if (mq_istyped(&document, child, MQ_NODE_OBJECT))
-                sendsection(key, storesection(key, mq_getraw(&document, child)), message->source);
+                storesection(mq_getkey(&document, child), mq_getraw(&document, child));
 
         }
 
     }
-
-    sendothers(message);
 
 }
 
@@ -622,7 +594,7 @@ static void onchange(struct message *message)
 
 }
 
-static void sendconfig(unsigned int target, char *name, unsigned int namelength)
+static void sendconfig(unsigned int target, char *name, unsigned int namelength, unsigned int own)
 {
 
     char path[PATHSIZE];
@@ -651,7 +623,7 @@ static void sendconfig(unsigned int target, char *name, unsigned int namelength)
     if (document.count >= MESSAGE_SIZE || !mq_parse(&document) || !mq_istyped(&document, 0, MQ_NODE_OBJECT))
         return;
 
-    sendpart(target, 0, key, mq_getraw(&document, 0));
+    sendpart(target, own, key, mq_getraw(&document, 0));
 
 }
 
@@ -667,7 +639,7 @@ static void serve(struct request *request)
         unsigned int count = buffer_findbyte(request->names + offset, length - offset, ' ');
 
         if (count)
-            sendconfig(request->source, request->names + offset, count);
+            sendconfig(request->source, request->names + offset, count, request->own && !offset);
 
         offset += count + 1;
 
@@ -693,10 +665,13 @@ static void onqueryrequest(struct message *message)
 
     request = &requests[(firstrequest + nrequests) % REQUESTS];
     request->source = message->source;
+    request->own = !message->length;
 
-    buffer_write(request->names, NAMESSIZE, message->data, message->length, 0);
+    if (request->own)
+        cstring_write_fmt(request->names, NAMESSIZE, 0, "%s\\0", (findlink(message->source) < nlinks) ? links[findlink(message->source)].names : "");
+    else
+        cstring_write_fmt(request->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
 
-    request->names[message->length] = '\0';
     nrequests++;
 
     if (serving)
