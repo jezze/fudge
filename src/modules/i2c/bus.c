@@ -76,6 +76,7 @@
 #define REG_STATUS                      0x70
 #define REG_STATUS_TFNF                 (1 << 1)
 #define REG_STATUS_RFNE                 (1 << 3)
+#define REG_STATUS_MSTACTIVITY          (1 << 5)
 #define REG_SDAHOLD                     0x7C
 #define REG_SDAHOLD_RXSHIFT             16
 #define REG_TXABRTSOURCE                0x80
@@ -1448,12 +1449,12 @@ static void service(struct controller *controller)
     {
 
         read32(controller, REG_CLRSTOPDET);
-        drain(controller, transfer);
 
-        if (controller->sent == transfer->outcount && controller->received == transfer->incount && !read32(controller, REG_TXFLR))
+        if (!read32(controller, REG_TXFLR) && !(read32(controller, REG_STATUS) & REG_STATUS_MSTACTIVITY))
         {
 
-            finish(controller, transfer, 1);
+            drain(controller, transfer);
+            finish(controller, transfer, controller->sent == transfer->outcount && controller->received == transfer->incount);
 
             return;
 
