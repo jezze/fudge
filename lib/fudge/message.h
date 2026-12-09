@@ -93,6 +93,7 @@
 #define MESSAGE_TYPE_WMUNGRAB           0x54
 #define MESSAGE_TYPE_WMKEYPRESS         0x55
 #define MESSAGE_TYPE_WMKEYRELEASE       0x56
+#define MESSAGE_TYPE_WMFOCUS            0x57
 #define MESSAGE_TYPE_WMRENDERFILE       0x5C
 #define MESSAGE_TYPE_WMFLUSH            0x5D
 #define MESSAGE_TYPE_WMEVENT            0x5E

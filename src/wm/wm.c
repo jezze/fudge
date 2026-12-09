@@ -5218,6 +5218,25 @@ static void onwmselect(struct message *message)
 
 }
 
+static void onwmfocus(struct message *message)
+{
+
+    struct widget *widget = getaddressed(message, 0);
+
+    if (!widget || widget->type == WIDGET_TYPE_WINDOW || !widget_isinteractive(widget) || !widget_isshown(widget))
+        return;
+
+    if (!state.focusedwindow || state.focusedwindow->source != message->source)
+        return;
+
+    if (widget != state.focusedwidget)
+        setfocus(widget);
+
+    showwidget(widget);
+    redraw(0);
+
+}
+
 static void onwmread(struct message *message)
 {
 
@@ -5441,6 +5460,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_WMGRAB, onwmgrab);
     channel_bind(MESSAGE_TYPE_WMREAD, onwmread);
     channel_bind(MESSAGE_TYPE_WMCURSOR, onwmcursor);
+    channel_bind(MESSAGE_TYPE_WMFOCUS, onwmfocus);
     channel_bind(MESSAGE_TYPE_WMSELECT, onwmselect);
     channel_bind(MESSAGE_TYPE_DATA, onwmrenderdata);
     channel_bind(MESSAGE_TYPE_WMRENDERFILE, onwmrenderfile);
