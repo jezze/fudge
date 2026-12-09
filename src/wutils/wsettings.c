@@ -76,6 +76,8 @@ struct config
     unsigned int selected[NUM_NODES];
     struct chosen chosen[NUM_CHOSEN];
     unsigned int nchosen;
+    unsigned int scoped;
+    char key[ID_SIZE];
 
 };
 
@@ -1595,6 +1597,30 @@ static unsigned int haschanges(void)
 
 }
 
+static unsigned int canapply(struct config *entry)
+{
+
+    return entry->loaded && (!entry->scoped || config_getdecimal("instance"));
+
+}
+
+static unsigned int hasapply(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        if (canapply(&files[i]))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
 static void render(char *status)
 {
 
@@ -1619,7 +1645,7 @@ static void render(char *status)
     if (nfiles)
         outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Settings (%s)\"\n", config->path + fs_dirlength(config->path));
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (budget.full && !status[0]) ? "List cut short, too many entries" : status);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= apply mode \"%s\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (hasapply()) ? "normal" : "disabled", (budget.full && !status[0]) ? "List cut short, too many entries" : status);
 
     flush();
 
@@ -1799,30 +1825,42 @@ static struct mq_text getname(struct config *entry)
 
 }
 
+static void writekey(struct config *entry)
+{
+
+    struct mq_text name = getname(entry);
+    unsigned int instance = config_getdecimal("instance");
+
+    if (entry->scoped && instance)
+        cstring_write_fmt(entry->key, ID_SIZE, 0, "%w-%u\\0", name.start, &name.length, &instance);
+    else
+        cstring_write_fmt(entry->key, ID_SIZE, 0, "%w\\0", name.start, &name.length);
+
+}
+
 static void follow(struct config *entry)
 {
 
     unsigned int target = channel_lookup(config_getstring("config-service"));
     struct mq_text name = getname(entry);
     char names[LINK_SIZE];
+    char query[LINK_SIZE];
     unsigned int count = cstring_write_fmt(names, LINK_SIZE, 0, "wsettings");
+    unsigned int querycount = cstring_write_fmt(query, LINK_SIZE, 0, "%w", name.start, &name.length);
     unsigned int i;
 
     if (!target)
         return;
 
     for (i = 0; i < nfiles; i++)
-    {
+        count += cstring_write_fmt(names, LINK_SIZE, count, " %s", files[i].key);
 
-        struct mq_text other = getname(&files[i]);
-
-        count += cstring_write_fmt(names, LINK_SIZE, count, " %w", other.start, &other.length);
-
-    }
+    if (!mq_matchtext(name, mq_maketext(entry->key)))
+        querycount += cstring_write_fmt(query, LINK_SIZE, querycount, " %s", entry->key);
 
     channel_send(target, MESSAGE_TYPE_UNLINK, 0, 0);
     channel_send(target, MESSAGE_TYPE_LINK, count, names);
-    channel_send(target, MESSAGE_TYPE_QUERYREQUEST, name.length, name.start);
+    channel_send(target, MESSAGE_TYPE_QUERYREQUEST, querycount, query);
 
 }
 
@@ -1901,6 +1939,10 @@ static struct opened openschema(char *path)
 
     }
 
+    config->scoped = mq_matchtext(getattribute(0, "scope"), mq_maketext("instance"));
+
+    writekey(config);
+
     if (!channel_lookup(config_getstring("config-service")) && exists(config->path))
         opened.error = load(file, config->path);
     else
@@ -1923,9 +1965,8 @@ static struct opened openschema(char *path)
 static unsigned int senddocument(unsigned int target)
 {
 
-    struct mq_text name = getname(config);
     char data[MESSAGE_SIZE];
-    unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name.start, &name.length, file->data, &file->count);
+    unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%s %w\n}\n", config->key, file->data, &file->count);
 
     return count < MESSAGE_SIZE && channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
 
@@ -1950,7 +1991,7 @@ static void publish(unsigned int source)
     for (i = 0; i < nfiles; i++)
     {
 
-        if (!files[i].loaded)
+        if (!canapply(&files[i]))
             continue;
 
         config = &files[i];
@@ -2146,7 +2187,7 @@ static unsigned int findfile(struct mq_text name)
     for (i = 0; i < nfiles; i++)
     {
 
-        if (mq_matchtext(getname(&files[i]), name))
+        if (mq_matchtext(getname(&files[i]), name) || mq_matchtext(mq_maketext(files[i].key), name))
             return i;
 
     }

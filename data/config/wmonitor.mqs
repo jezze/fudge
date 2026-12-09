@@ -1,4 +1,5 @@
 {
+  scope "instance"
   defaults {
     cores "sysinfo:cores.mq"
     memory "sysinfo:memory.mq"

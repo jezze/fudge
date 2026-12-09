@@ -1629,6 +1629,7 @@ static void opensettings(struct widget *window)
         if (settings)
         {
 
+            channel_send_fmt(settings, MESSAGE_TYPE_CONFIG, "{ instance \"%u\" }", &window->source);
             channel_sendpath(settings, path);
             channel_send(settings, MESSAGE_TYPE_MAIN, 0, 0);
             channel_send(settings, MESSAGE_TYPE_TERM, 0, 0);

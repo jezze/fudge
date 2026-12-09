@@ -1,4 +1,5 @@
 {
+  scope "instance"
   defaults {
     width "1024"
     height "768"

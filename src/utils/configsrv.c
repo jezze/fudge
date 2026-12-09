@@ -29,6 +29,14 @@ struct request
 
 };
 
+struct instance
+{
+
+    struct mq_text base;
+    unsigned int id;
+
+};
+
 struct watch
 {
 
@@ -82,8 +90,33 @@ static unsigned int findlink(unsigned int target)
 
 }
 
+static void forget(struct link *link)
+{
+
+    unsigned int length = buffer_findbyte(link->names, cstring_length(link->names), ' ');
+    char path[PATHSIZE];
+    unsigned int target;
+    unsigned int parent;
+    unsigned int id;
+
+    if (!length)
+        return;
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s%w-%u.mq\\0", CONFIG_STATEPATH, link->names, &length, &link->target);
+
+    target = fs_auth(path);
+    parent = (target) ? fs_walkparent(target, path) : 0;
+    id = (parent) ? fs_walk(target, 0, path) : 0;
+
+    if (id)
+        fs_remove(target, parent, id);
+
+}
+
 static void removelink(unsigned int index)
 {
+
+    forget(&links[index]);
 
     nlinks--;
 
@@ -130,15 +163,60 @@ static unsigned int sendpart(unsigned int target, unsigned int own, struct mq_te
 
 }
 
+static struct instance getinstance(struct mq_text key)
+{
+
+    struct instance instance;
+    unsigned int offset = 0;
+    unsigned int dash = key.length;
+    unsigned int next;
+    char digits[DEVICESIZE];
+
+    instance.base = key;
+    instance.id = 0;
+
+    for (next = buffer_findbyte(key.start, key.length, '-'); next < key.length; next = offset + buffer_findbyte(key.start + offset, key.length - offset, '-'))
+    {
+
+        dash = next;
+        offset = next + 1;
+
+    }
+
+    if (dash == key.length || key.length - dash - 1 >= DEVICESIZE)
+        return instance;
+
+    instance.id = cstring_read_value(key.start + dash + 1, key.length - dash - 1, 10);
+
+    if (cstring_write_fmt(digits, DEVICESIZE, 0, "%u", &instance.id) != key.length - dash - 1 || !buffer_match(digits, key.start + dash + 1, key.length - dash - 1))
+        instance.id = 0;
+    else
+        instance.base.length = dash;
+
+    return instance;
+
+}
+
+static unsigned int islinked(struct link *link, struct mq_text key, struct instance *instance)
+{
+
+    if (!link->names[0] || findname(link->names, key))
+        return 1;
+
+    return instance->id && instance->id == link->target && findname(link->names, instance->base) == 1;
+
+}
+
 static void notify(struct mq_text key)
 {
 
+    struct instance instance = getinstance(key);
     unsigned int i = nlinks;
 
     while (i--)
     {
 
-        if (i >= nlinks || (links[i].names[0] && !findname(links[i].names, key)))
+        if (i >= nlinks || !islinked(&links[i], key, &instance))
             continue;
 
         if (!channel_send(links[i].target, MESSAGE_TYPE_CHANGE, key.length, key.start))
@@ -602,7 +680,15 @@ static void onchange(struct message *message)
 static void sendconfig(unsigned int target, struct mq_text key, unsigned int own)
 {
 
-    if (loaddocument(&served, CONFIG_STATEPATH, key, ".mq") || loaddocument(&served, config_getstring("path"), key, ".mq"))
+    char name[NAMESSIZE];
+    struct mq_text instance;
+
+    instance.start = name;
+    instance.length = cstring_write_fmt(name, NAMESSIZE, 0, "%w-%u", key.start, &key.length, &target);
+
+    if (own && loaddocument(&served, CONFIG_STATEPATH, instance, ".mq"))
+        sendpart(target, own, key, mq_getraw(&served, 0));
+    else if (loaddocument(&served, CONFIG_STATEPATH, key, ".mq") || loaddocument(&served, config_getstring("path"), key, ".mq"))
         sendpart(target, own, key, mq_getraw(&served, 0));
 
 }
