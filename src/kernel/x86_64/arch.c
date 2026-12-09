@@ -58,17 +58,7 @@ static unsigned int maptables(unsigned long directory, unsigned long mmap, unsig
     for (i = MMU_LEVELS - 1; i >= level; i--)
     {
 
-        unsigned long entry = mmu_gettable(directory, vaddress, i);
-
-        if (entry && i <= 1 && !(entry & MMU_TFLAG_LARGEPAGE) && (entry & mmu_tflags(flags)) != mmu_tflags(flags))
-        {
-
-            mmu_settable(directory, vaddress, i, entry, entry | mmu_tflags(flags));
-            cpu_setcr3(cpu_getcr3());
-
-        }
-
-        if (!entry)
+        if (!mmu_gettable(directory, vaddress, i))
         {
 
             unsigned long taddress = createtable(directory, mmap);
@@ -76,7 +66,7 @@ static unsigned int maptables(unsigned long directory, unsigned long mmap, unsig
             if (!taddress)
                 return 0;
 
-            mmu_settable(directory, vaddress, i, taddress, (i > 1) ? MMU_TFLAG_PRESENT | MMU_TFLAG_WRITEABLE | MMU_TFLAG_USERMODE : mmu_tflags(flags));
+            mmu_settable(directory, vaddress, i, taddress, MMU_TFLAG_PRESENT | MMU_TFLAG_WRITEABLE | MMU_TFLAG_USERMODE);
 
         }
 
@@ -390,10 +380,44 @@ unsigned int arch_getcounter(void)
 
 }
 
+static unsigned int checkpages(unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags)
+{
+
+    unsigned long offset = vaddress & (MMU_PAGESIZE - 1);
+    unsigned int i;
+
+    for (i = 0; i < offset + size; i += MMU_PAGESIZE)
+    {
+
+        unsigned long page = vaddress - offset + i;
+        unsigned long table = mmu_gettable(ARCH_MMU_KERNELBASE, page, 1);
+        unsigned long entry = (table & MMU_TFLAG_PRESENT) && !(table & MMU_TFLAG_LARGEPAGE) ? mmu_getpage(ARCH_MMU_KERNELBASE, page) : 0;
+        unsigned int high = page >> 32;
+        unsigned int low = page;
+
+        if (table & MMU_TFLAG_LARGEPAGE)
+        {
+
+            debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "kmap 0x%H8u%H8u is inside a large page, not mapped", &high, &low);
+
+            return 0;
+
+        }
+
+        if ((entry & MMU_PFLAG_PRESENT) && ((entry & MMU_ADDRESSMASK) != ((paddress - offset + i) & MMU_ADDRESSMASK) || (entry & MMU_PAGEMASK & ~(MMU_PFLAG_ACCESSED | MMU_PFLAG_DIRTY)) != mmu_pflags(flags)))
+            debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "kmap 0x%H8u%H8u is already mapped differently", &high, &low);
+
+    }
+
+    return 1;
+
+}
+
 void arch_kmap(unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags)
 {
 
-    mapentry(ARCH_MMU_KERNELBASE, ARCH_MMAP_BASE, mmap_allocate((struct mmap_header *)ARCH_MMAP_BASE, MMAP_TYPE_NORMAL, paddress, vaddress, size, flags));
+    if (checkpages(paddress, vaddress, size, flags))
+        mapentry(ARCH_MMU_KERNELBASE, ARCH_MMAP_BASE, mmap_allocate((struct mmap_header *)ARCH_MMAP_BASE, MMAP_TYPE_NORMAL, paddress, vaddress, size, flags));
 
 }
 

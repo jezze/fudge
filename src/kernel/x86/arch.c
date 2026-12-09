@@ -53,17 +53,7 @@ static unsigned long createtable(unsigned long directory, unsigned long mmap)
 static unsigned int maptables(unsigned long directory, unsigned long mmap, unsigned long vaddress, unsigned int flags)
 {
 
-    unsigned long entry = mmu_gettable(directory, vaddress);
-
-    if (entry && !(entry & MMU_TFLAG_LARGEPAGE) && (entry & mmu_tflags(flags)) != mmu_tflags(flags))
-    {
-
-        mmu_settable(directory, vaddress, entry, entry | mmu_tflags(flags));
-        cpu_setcr3(cpu_getcr3());
-
-    }
-
-    if (!entry)
+    if (!mmu_gettable(directory, vaddress))
     {
 
         unsigned long taddress = createtable(directory, mmap);
@@ -71,7 +61,7 @@ static unsigned int maptables(unsigned long directory, unsigned long mmap, unsig
         if (!taddress)
             return 0;
 
-        mmu_settable(directory, vaddress, taddress, mmu_tflags(flags));
+        mmu_settable(directory, vaddress, taddress, MMU_TFLAG_PRESENT | MMU_TFLAG_WRITEABLE | MMU_TFLAG_USERMODE);
 
     }
 
@@ -362,9 +352,29 @@ unsigned int arch_getcounter(void)
 
 }
 
+static void checkpages(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags)
+{
+
+    unsigned int offset = vaddress & (MMU_PAGESIZE - 1);
+    unsigned int i;
+
+    for (i = 0; i < offset + size; i += MMU_PAGESIZE)
+    {
+
+        unsigned int page = vaddress - offset + i;
+        unsigned int entry = (mmu_gettable(ARCH_MMU_KERNELBASE, page) & MMU_TFLAG_PRESENT) ? mmu_getpage(ARCH_MMU_KERNELBASE, page) : 0;
+
+        if ((entry & MMU_PFLAG_PRESENT) && ((entry & ~MMU_PAGEMASK) != ((paddress - offset + i) & ~MMU_PAGEMASK) || (entry & MMU_PAGEMASK & ~(MMU_PFLAG_ACCESSED | MMU_PFLAG_DIRTY)) != mmu_pflags(flags)))
+            debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "kmap 0x%H8u is already mapped differently", &page);
+
+    }
+
+}
+
 void arch_kmap(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags)
 {
 
+    checkpages(paddress, vaddress, size, flags);
     mapentry(ARCH_MMU_KERNELBASE, ARCH_MMAP_BASE, mmap_allocate((struct mmap_header *)ARCH_MMAP_BASE, MMAP_TYPE_NORMAL, paddress, vaddress, size, flags));
 
 }
