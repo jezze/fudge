@@ -10,6 +10,7 @@
 #define PATHSIZE                        128
 #define STATENAMESIZE                   21
 #define DEVICESIZE                      32
+#define NUM_SECTIONS                    16
 
 struct link
 {
@@ -47,8 +48,9 @@ static unsigned int firstrequest;
 static unsigned int nrequests;
 static unsigned int serving;
 static struct mq_node documentnodes[DOCUMENTNODES];
-static char filedata[MESSAGE_SIZE];
-static struct mq_node filenodes[DOCUMENTNODES];
+static char serveddata[MESSAGE_SIZE];
+static struct mq_node servednodes[DOCUMENTNODES];
+static struct mq_document served;
 static char schemadata[MESSAGE_SIZE];
 static struct mq_node schemanodes[DOCUMENTNODES];
 static struct mq_document schema;
@@ -136,7 +138,7 @@ static void notify(struct mq_text key)
     while (i--)
     {
 
-        if (links[i].names[0] && !findname(links[i].names, key))
+        if (i >= nlinks || (links[i].names[0] && !findname(links[i].names, key)))
             continue;
 
         if (!channel_send(links[i].target, MESSAGE_TYPE_CHANGE, key.length, key.start))
@@ -410,19 +412,19 @@ static void mergerecords(unsigned int field)
 
 }
 
-static void storesection(struct mq_text key, struct mq_text value)
+static unsigned int storesection(struct mq_text key, struct mq_text value)
 {
 
     unsigned int field = MQ_NONE;
     struct mq_text text;
 
     if (key.length > STATENAMESIZE)
-        return;
+        return 0;
 
     out.count = buffer_write(out.data, MESSAGE_SIZE, value.start, value.length, 0);
 
     if (!mq_parse(&out))
-        return;
+        return 0;
 
     if (loaddocument(&schema, config_getstring("path"), key, ".mqs"))
     {
@@ -448,7 +450,8 @@ static void storesection(struct mq_text key, struct mq_text value)
     text.length = out.count;
 
     writestate(key, text);
-    notify(key);
+
+    return 1;
 
 }
 
@@ -554,28 +557,30 @@ static void prunesection(struct mq_text key)
 static void onconfig(struct message *message)
 {
 
+    struct mq_text keys[NUM_SECTIONS];
     struct mq_document document;
+    unsigned int nkeys = 0;
+    unsigned int child;
+    unsigned int i;
 
     document.data = message->data;
     document.count = message->length;
     document.nodes = documentnodes;
     document.maxnodes = DOCUMENTNODES;
 
-    if (mq_parse(&document) && mq_istyped(&document, 0, MQ_NODE_OBJECT))
+    if (!mq_parse(&document) || !mq_istyped(&document, 0, MQ_NODE_OBJECT))
+        return;
+
+    for (i = 0; (child = mq_getchild(&document, 0, i)) != MQ_NONE && nkeys < NUM_SECTIONS; i++)
     {
 
-        unsigned int child;
-        unsigned int i;
-
-        for (i = 0; (child = mq_getchild(&document, 0, i)) != MQ_NONE; i++)
-        {
-
-            if (mq_istyped(&document, child, MQ_NODE_OBJECT))
-                storesection(mq_getkey(&document, child), mq_getraw(&document, child));
-
-        }
+        if (mq_istyped(&document, child, MQ_NODE_OBJECT) && storesection(mq_getkey(&document, child), mq_getraw(&document, child)))
+            keys[nkeys++] = mq_getkey(&document, child);
 
     }
+
+    for (i = 0; i < nkeys; i++)
+        notify(keys[i]);
 
 }
 
@@ -594,36 +599,11 @@ static void onchange(struct message *message)
 
 }
 
-static void sendconfig(unsigned int target, char *name, unsigned int namelength, unsigned int own)
+static void sendconfig(unsigned int target, struct mq_text key, unsigned int own)
 {
 
-    char path[PATHSIZE];
-    struct mq_document document;
-    struct mq_text key;
-
-    key.start = name;
-    key.length = namelength;
-
-    writepath(path, CONFIG_STATEPATH, key, ".mq");
-
-    document.data = filedata;
-    document.count = fs_read_path(path, filedata, MESSAGE_SIZE);
-    document.nodes = filenodes;
-    document.maxnodes = DOCUMENTNODES;
-
-    if (!document.count)
-    {
-
-        writepath(path, config_getstring("path"), key, ".mq");
-
-        document.count = fs_read_path(path, filedata, MESSAGE_SIZE);
-
-    }
-
-    if (document.count >= MESSAGE_SIZE || !mq_parse(&document) || !mq_istyped(&document, 0, MQ_NODE_OBJECT))
-        return;
-
-    sendpart(target, own, key, mq_getraw(&document, 0));
+    if (loaddocument(&served, CONFIG_STATEPATH, key, ".mq") || loaddocument(&served, config_getstring("path"), key, ".mq"))
+        sendpart(target, own, key, mq_getraw(&served, 0));
 
 }
 
@@ -636,12 +616,15 @@ static void serve(struct request *request)
     while (offset < length)
     {
 
-        unsigned int count = buffer_findbyte(request->names + offset, length - offset, ' ');
+        struct mq_text key;
 
-        if (count)
-            sendconfig(request->source, request->names + offset, count, request->own && !offset);
+        key.start = request->names + offset;
+        key.length = buffer_findbyte(key.start, length - offset, ' ');
 
-        offset += count + 1;
+        if (key.length)
+            sendconfig(request->source, key, request->own && !offset);
+
+        offset += key.length + 1;
 
     }
 
@@ -755,6 +738,7 @@ void init(void)
     setdocument(&state, statedata, statenodes);
     setdocument(&disk, diskdata, disknodes);
     setdocument(&out, outdata, outnodes);
+    setdocument(&served, serveddata, servednodes);
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_LINK, onlink);

@@ -78,8 +78,7 @@
 #define MOUSE_MOVEMAX       127
 #define MOUSE_POSITIONMAX   65535
 #define SCROLL_PAGEMIN      16
-#define CONFIG_SECTIONS     "video keyboard mouse touch wm-bindings"
-#define CONFIG_LINKS        "wm " CONFIG_SECTIONS
+#define CONFIG_LINKS        "wm video keyboard mouse touch wm-bindings"
 #define BINDINGS_LIST       "wm-bindings.binding"
 
 struct listing
@@ -1088,7 +1087,8 @@ static void loadconfig(unsigned int config)
     if (config)
     {
 
-        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, CONFIG_SECTIONS);
+        channel_send(config, MESSAGE_TYPE_LINK, cstring_length(CONFIG_LINKS), CONFIG_LINKS);
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
 
         while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
             config_store(message->data, message->length);
@@ -4143,12 +4143,12 @@ static void onmain(struct message *message)
 
         channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
         return;
 
     }
-
-    if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, cstring_length(CONFIG_LINKS), CONFIG_LINKS);
 
     applyinputs();
     linkunits(MESSAGE_TYPE_LINK);

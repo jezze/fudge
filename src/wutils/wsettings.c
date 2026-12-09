@@ -15,6 +15,7 @@
 #define NUM_DEVICES                     8
 #define DEVICE_SIZE                     32
 #define ROW_COST                        7
+#define LINK_SIZE                       128
 #define NUM_CHOSEN                      8
 #define NUM_UNITS                       8
 
@@ -127,9 +128,7 @@ static char newdevice[DEVICE_SIZE];
 static char sidedata[INPUT_SIZE];
 static struct mq_node sidenodes[NUM_NODES];
 static struct mq_document side;
-static char diskdata[INPUT_SIZE];
-static struct mq_node disknodes[NUM_NODES];
-static struct mq_document disk;
+static struct mq_node replynodes[NUM_NODES];
 static unsigned int sideelement = MQ_NONE;
 static unsigned int units[NUM_UNITS];
 static unsigned int nunits;
@@ -651,19 +650,6 @@ static unsigned int exists(char *path)
     unsigned int target = fs_auth(path);
 
     return target && fs_walk(target, 0, path);
-
-}
-
-static unsigned int loadstate(char *schemapath)
-{
-
-    char *name = schemapath + fs_dirlength(schemapath);
-    unsigned int length = cstring_length(name) - 4;
-    char path[PATH_SIZE];
-
-    cstring_write_fmt(path, PATH_SIZE, 0, "%s%w.mq\\0", CONFIG_STATEPATH, name, &length);
-
-    return exists(path) && !load(file, path);
 
 }
 
@@ -1801,6 +1787,55 @@ static void unlinkunits(void)
 
 }
 
+static struct mq_text getname(struct config *entry)
+{
+
+    struct mq_text name;
+
+    name.start = entry->schemapath + fs_dirlength(entry->schemapath);
+    name.length = cstring_length(name.start) - 4;
+
+    return name;
+
+}
+
+static void follow(struct config *entry)
+{
+
+    unsigned int target = channel_lookup(config_getstring("config-service"));
+    struct mq_text name = getname(entry);
+    char names[LINK_SIZE];
+    unsigned int count = cstring_write_fmt(names, LINK_SIZE, 0, "wsettings");
+    unsigned int i;
+
+    if (!target)
+        return;
+
+    for (i = 0; i < nfiles; i++)
+    {
+
+        struct mq_text other = getname(&files[i]);
+
+        count += cstring_write_fmt(names, LINK_SIZE, count, " %w", other.start, &other.length);
+
+    }
+
+    channel_send(target, MESSAGE_TYPE_UNLINK, 0, 0);
+    channel_send(target, MESSAGE_TYPE_LINK, count, names);
+    channel_send(target, MESSAGE_TYPE_QUERYREQUEST, name.length, name.start);
+
+}
+
+static void unfollow(void)
+{
+
+    unsigned int target = channel_lookup(config_getstring("config-service"));
+
+    if (target)
+        channel_send(target, MESSAGE_TYPE_UNLINK, 0, 0);
+
+}
+
 static struct opened openschema(char *path)
 {
 
@@ -1866,9 +1901,7 @@ static struct opened openschema(char *path)
 
     }
 
-    if (loadstate(path))
-        opened.error = 0;
-    else if (exists(config->path))
+    if (exists(config->path))
         opened.error = load(file, config->path);
     else
         startempty();
@@ -1881,6 +1914,7 @@ static struct opened openschema(char *path)
 
     addareas(opened.file);
     linkunits();
+    follow(config);
 
     return opened;
 
@@ -1889,10 +1923,9 @@ static struct opened openschema(char *path)
 static unsigned int senddocument(unsigned int target)
 {
 
-    char *name = config->schemapath + fs_dirlength(config->schemapath);
-    unsigned int namelength = cstring_length(name) - 4;
+    struct mq_text name = getname(config);
     char data[MESSAGE_SIZE];
-    unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name, &namelength, file->data, &file->count);
+    unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name.start, &name.length, file->data, &file->count);
 
     return count < MESSAGE_SIZE && channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
 
@@ -2099,132 +2132,13 @@ static void onmain(struct message *message)
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
         unlinkunits();
+        unfollow();
 
     }
 
 }
 
-static struct mq_text getkeyvalue(struct mq_document *document, unsigned int element, struct mq_text key)
-{
-
-    unsigned int id = mq_findchild(document, element, key);
-
-    return (mq_istyped(document, id, MQ_NODE_SCALAR)) ? mq_gettext(document, id) : mq_maketext("");
-
-}
-
-static unsigned int findsaved(unsigned int array, struct mq_text key, struct mq_text value)
-{
-
-    unsigned int element;
-
-    if (!value.length || !mq_istyped(&disk, array, MQ_NODE_ARRAY))
-        return MQ_NONE;
-
-    for (element = array + 1; element < disk.nodes[array].next; element = disk.nodes[element].next)
-    {
-
-        if (mq_matchtext(getkeyvalue(&disk, element, key), value))
-            return element;
-
-    }
-
-    return MQ_NONE;
-
-}
-
-static unsigned int ispresent(struct mq_text device)
-{
-
-    char name[DEVICE_SIZE];
-
-    if (!device.length || device.length >= DEVICE_SIZE)
-        return 1;
-
-    cstring_write_fmt(name, DEVICE_SIZE, 0, "%w\\0", device.start, &device.length);
-
-    return channel_lookup(name) != 0;
-
-}
-
-static void prunerecords(unsigned int field)
-{
-
-    struct mq_text path = getattribute(field, "path");
-    struct mq_text key = getattribute(field, "key");
-    unsigned int index = 0;
-    unsigned int element;
-
-    while (config->loaded && (element = mq_getchild(file, findpath(file, 0, path), index)) != MQ_NONE)
-    {
-
-        struct mq_text device = getkeyvalue(file, element, key);
-        unsigned int saved = findsaved(findpath(&disk, 0, path), key, device);
-        unsigned int start = file->nodes[element].start;
-        unsigned int length = file->nodes[element].length;
-
-        if (ispresent(device))
-        {
-
-            index++;
-
-        }
-
-        else if (saved != MQ_NONE)
-        {
-
-            struct mq_text raw = mq_getraw(&disk, saved);
-
-            index++;
-
-            if (raw.length != length || !buffer_match(file->data + start, raw.start, length))
-                splice(start, length, raw.start, raw.length);
-
-        }
-
-        else
-        {
-
-            unsigned int array = file->nodes[element].parent;
-            unsigned int previous = (index) ? mq_getchild(file, array, index - 1) : MQ_NONE;
-            unsigned int gap = (previous != MQ_NONE) ? file->nodes[previous].start + file->nodes[previous].length : file->nodes[array].start + 1;
-
-            splice(gap, start + length - gap, "", 0);
-
-        }
-
-    }
-
-}
-
-static void prunefile(void)
-{
-
-    unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
-    unsigned int entry;
-
-    if (load(&disk, config->path))
-        disk.nnodes = 0;
-
-    for (entry = sections + 1; sections != MQ_NONE && entry < schema.nodes[sections].next; entry = schema.nodes[entry].next)
-    {
-
-        unsigned int fields = getlist(entry, "fields");
-        unsigned int field;
-
-        for (field = fields + 1; fields != MQ_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
-        {
-
-            if (istype(field, "records"))
-                prunerecords(field);
-
-        }
-
-    }
-
-}
-
-static void onchange(struct message *message)
+static unsigned int findfile(struct mq_text name)
 {
 
     unsigned int i;
@@ -2232,23 +2146,62 @@ static void onchange(struct message *message)
     for (i = 0; i < nfiles; i++)
     {
 
-        if (!files[i].loaded)
-            continue;
-
-        config = &files[i];
-        file = &config->document;
-        schemaowner = (loadschema()) ? i : NUM_FILES;
-
-        if (schemaowner == i)
-            prunefile();
+        if (mq_matchtext(getname(&files[i]), name))
+            return i;
 
     }
 
-    if (nareas)
-        setarea(area);
+    return nfiles;
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    struct mq_document reply;
+    unsigned int child;
+    unsigned int i;
+
+    if (!message->source || message->source != channel_lookup(config_getstring("config-service")))
+        return;
+
+    setdocument(&reply, message->data, replynodes);
+
+    reply.count = message->length;
+
+    if (!mq_parse(&reply) || !mq_istyped(&reply, 0, MQ_NODE_OBJECT))
+        return;
+
+    for (i = 0; (child = mq_getchild(&reply, 0, i)) != MQ_NONE; i++)
+    {
+
+        unsigned int index = findfile(mq_getkey(&reply, child));
+        struct mq_text text = mq_getraw(&reply, child);
+
+        if (index == nfiles || !mq_istyped(&reply, child, MQ_NODE_OBJECT) || text.length >= INPUT_SIZE)
+            continue;
+
+        buffer_copy(files[index].data, text.start, text.length);
+
+        files[index].document.count = text.length;
+        files[index].loaded = mq_parse(&files[index].document);
+
+    }
 
     if (wm)
         render((nfiles && !config->loaded) ? "Edit broke the file, not saving" : "");
+
+}
+
+static void onchange(struct message *message)
+{
+
+    unsigned int target = channel_lookup(config_getstring("config-service"));
+
+    if (target && message->source == target)
+        channel_send(target, MESSAGE_TYPE_QUERYREQUEST, message->length, message->data);
+    else if (wm)
+        render("");
 
 }
 
@@ -2425,9 +2378,9 @@ void init(void)
 
     setdocument(&schema, schemadata, schemanodes);
     setdocument(&side, sidedata, sidenodes);
-    setdocument(&disk, diskdata, disknodes);
 
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
