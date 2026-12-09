@@ -1886,18 +1886,13 @@ static struct opened openschema(char *path)
 
 }
 
-static unsigned int senddocument(unsigned int target, unsigned int wrap)
+static unsigned int senddocument(unsigned int target)
 {
 
     char *name = config->schemapath + fs_dirlength(config->schemapath);
     unsigned int namelength = cstring_length(name) - 4;
     char data[MESSAGE_SIZE];
-    unsigned int count;
-
-    if (!wrap)
-        return channel_send(target, MESSAGE_TYPE_CONFIG, file->count, file->data);
-
-    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name, &namelength, file->data, &file->count);
+    unsigned int count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{\n%w %w\n}\n", name, &namelength, file->data, &file->count);
 
     return count < MESSAGE_SIZE && channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
 
@@ -1906,8 +1901,7 @@ static unsigned int senddocument(unsigned int target, unsigned int wrap)
 static void publish(unsigned int source)
 {
 
-    unsigned int instance = config_getdecimal("instance");
-    unsigned int target = (instance) ? instance : channel_lookup(config_getstring("config-service"));
+    unsigned int target = channel_lookup(config_getstring("config-service"));
     unsigned int failed = 0;
     unsigned int i;
 
@@ -1928,7 +1922,7 @@ static void publish(unsigned int source)
 
         config = &files[i];
         file = &config->document;
-        failed += !senddocument(target, !instance);
+        failed += !senddocument(target);
 
     }
 
