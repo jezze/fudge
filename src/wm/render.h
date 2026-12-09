@@ -2,8 +2,8 @@
 #define RENDER_DIRECTION_HORIZONTAL     1
 #define RENDER_DIRECTION_VERTICAL       2
 #define RENDER_WINDOWBUTTON_TITLE       0
-#define RENDER_WINDOWBUTTON_MENU        1
-#define RENDER_WINDOWBUTTON_MINIMIZE    2
+#define RENDER_WINDOWBUTTON_MAXIMIZE    1
+#define RENDER_WINDOWBUTTON_MENU        2
 #define RENDER_WINDOWBUTTON_CLOSE       3
 
 struct util_size render_getwindowminsize(struct widget *widget, struct util_size *limit);

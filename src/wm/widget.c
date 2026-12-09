@@ -481,6 +481,7 @@ void widget_init(struct widget *widget, unsigned int source, unsigned int type)
     widget->serial = 0;
     widget->scrollmax = 0;
     widget->thumb = util_region(0, 0, 0, 0);
+    widget->restore = util_region(0, 0, 0, 0);
     widget->position = util_position(0, 0);
     widget->size = util_size(0, 0);
     widget->scroll = util_position(0, 0);

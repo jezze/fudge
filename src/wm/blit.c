@@ -339,10 +339,10 @@ void blit_iconhamburger(struct blit_display *display, struct util_region *region
 
 }
 
-void blit_iconminimize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+void blit_iconmaximize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    bliticon(display, &icons[BLIT_ICON_MINIMIZE], region, line, x0, x2, color);
+    bliticon(display, &icons[BLIT_ICON_MAXIMIZE], region, line, x0, x2, color);
 
 }
 

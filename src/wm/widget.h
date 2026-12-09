@@ -82,6 +82,7 @@ struct widget
     unsigned int serial;
     int scrollmax;
     struct util_region thumb;
+    struct util_region restore;
     struct util_position position;
     struct util_size size;
     struct util_position scroll;

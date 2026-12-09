@@ -1235,33 +1235,35 @@ struct util_size render_getwindowminsize(struct widget *widget, struct util_size
 struct util_region render_getwindowbutton(struct widget *widget, unsigned int button)
 {
 
+    unsigned int menu = (widget->settings) ? CONFIG_WINDOW_BUTTON_WIDTH : 0;
+
     switch (button)
     {
 
-    case RENDER_WINDOWBUTTON_MENU:
+    case RENDER_WINDOWBUTTON_MAXIMIZE:
         return util_region(widget->placement.position.x, widget->placement.position.y, CONFIG_WINDOW_BUTTON_WIDTH, CONFIG_WINDOW_BUTTON_HEIGHT);
 
-    case RENDER_WINDOWBUTTON_MINIMIZE:
-        return util_region(widget->placement.position.x + CONFIG_WINDOW_BUTTON_WIDTH, widget->placement.position.y, CONFIG_WINDOW_BUTTON_WIDTH, CONFIG_WINDOW_BUTTON_HEIGHT);
+    case RENDER_WINDOWBUTTON_MENU:
+        return util_region(widget->placement.position.x + widget->placement.size.w - CONFIG_WINDOW_BUTTON_WIDTH - menu, widget->placement.position.y, menu, CONFIG_WINDOW_BUTTON_HEIGHT);
 
     case RENDER_WINDOWBUTTON_CLOSE:
         return util_region(widget->placement.position.x + widget->placement.size.w - CONFIG_WINDOW_BUTTON_WIDTH, widget->placement.position.y, CONFIG_WINDOW_BUTTON_WIDTH, CONFIG_WINDOW_BUTTON_HEIGHT);
 
     }
 
-    return util_region(widget->placement.position.x + CONFIG_WINDOW_BUTTON_WIDTH * 2, widget->placement.position.y, widget->placement.size.w - CONFIG_WINDOW_BUTTON_WIDTH * 3, CONFIG_WINDOW_BUTTON_HEIGHT);
+    return util_region(widget->placement.position.x + CONFIG_WINDOW_BUTTON_WIDTH, widget->placement.position.y, widget->placement.size.w - CONFIG_WINDOW_BUTTON_WIDTH * 2 - menu, CONFIG_WINDOW_BUTTON_HEIGHT);
 
 }
 
 static void renderwindow(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    struct util_region rhamburger = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MENU);
-    struct util_region rminimize = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MINIMIZE);
+    struct util_region rmaximize = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MAXIMIZE);
     struct util_region rtitle = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_TITLE);
+    struct util_region rhamburger = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MENU);
     struct util_region rclose = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_CLOSE);
+    unsigned int onmaximize = util_region_intersects(&rmaximize, mouse.x, mouse.y);
     unsigned int onhamburger = util_region_intersects(&rhamburger, mouse.x, mouse.y);
-    unsigned int onminimize = util_region_intersects(&rminimize, mouse.x, mouse.y);
     unsigned int onclose = util_region_intersects(&rclose, mouse.x, mouse.y);
     unsigned int frame = cmap_get(CMAP_TEXTLINK);
     unsigned int inset = cmap_get(CMAP_INSET);
@@ -1271,17 +1273,21 @@ static void renderwindow(struct blit_display *display, struct widget *widget, in
     int tx0 = util_max(x0, rtitle.position.x);
     int tx2 = util_min(x2, rtitle.position.x + (int)rtitle.size.w);
 
-    blit_frame(display, &rhamburger, line, x0, x2, frame, inset, body);
-    blit_frame(display, &rminimize, line, x0, x2, frame, inset, body);
+    blit_frame(display, &rmaximize, line, x0, x2, frame, inset, body);
     blit_frame(display, &rtitle, line, x0, x2, frame, inset, body);
     blit_frame(display, &rclose, line, x0, x2, frame, inset, body);
+
+    if (widget->settings)
+        blit_frame(display, &rhamburger, line, x0, x2, frame, inset, body);
 
     if (tx0 < tx2)
         textrender(display, widget, &rtitle, hover, tx0, tx2, 0, &zerosize, 0, line);
 
-    blit_iconhamburger(display, &rhamburger, line, x0, x2, (onhamburger) ? hover : normal);
-    blit_iconminimize(display, &rminimize, line, x0, x2, (onminimize) ? hover : normal);
+    blit_iconmaximize(display, &rmaximize, line, x0, x2, (onmaximize) ? hover : normal);
     blit_iconx(display, &rclose, line, x0, x2, (onclose) ? hover : normal);
+
+    if (widget->settings)
+        blit_iconhamburger(display, &rhamburger, line, x0, x2, (onhamburger) ? hover : normal);
 
 }
 
@@ -1311,7 +1317,7 @@ void render_setmouse(int x, int y, unsigned int type)
             if (widget->type != WIDGET_TYPE_WINDOW)
                 continue;
 
-            for (button = RENDER_WINDOWBUTTON_MENU; button <= RENDER_WINDOWBUTTON_CLOSE; button++)
+            for (button = RENDER_WINDOWBUTTON_MAXIMIZE; button <= RENDER_WINDOWBUTTON_CLOSE; button++)
             {
 
                 struct util_region region = render_getwindowbutton(widget, button);

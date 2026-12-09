@@ -48,6 +48,8 @@
 #define CONFIGPATHSIZE      128
 #define THEMESIZE           0x2000
 #define THEMENODES          256
+#define SCHEMASIZE          0x2000
+#define SCHEMANODES         512
 #define KEYMAP_DEFAULT      "initrd:data/keys/en_US.mq"
 #define TOUCH_PADCOUNTS     1600
 #define TOUCH_WHEELCOUNTS   24
@@ -610,7 +612,7 @@ static void loadicons(void)
     loadicon(BLIT_ICON_DIRECTORY, "directory");
     loadicon(BLIT_ICON_FILE, "file");
     loadicon(BLIT_ICON_HAMBURGER, "hamburger");
-    loadicon(BLIT_ICON_MINIMIZE, "minimize");
+    loadicon(BLIT_ICON_MAXIMIZE, "maximize");
     loadicon(BLIT_ICON_POWER, "power");
     loadicon(BLIT_ICON_SETTINGS, "settings");
     loadicon(BLIT_ICON_X, "x");
@@ -1345,7 +1347,7 @@ static unsigned int getmousetypeof(struct widget *widget, int x, int y)
             break;
 
         case WIDGET_TYPE_WINDOW:
-            for (button = RENDER_WINDOWBUTTON_MENU; button <= RENDER_WINDOWBUTTON_CLOSE; button++)
+            for (button = RENDER_WINDOWBUTTON_MAXIMIZE; button <= RENDER_WINDOWBUTTON_CLOSE; button++)
             {
 
                 struct util_region region = render_getwindowbutton(widget, button);
@@ -1618,23 +1620,15 @@ static void launch(char *command)
 static void opensettings(struct widget *window)
 {
 
-    char *path = strpool_getstring(window->settings);
-    unsigned int target = fs_auth(path);
+    unsigned int settings = config_spawn(config_getstring("settings"));
 
-    if (target && fs_walk(target, 0, path))
+    if (settings)
     {
 
-        unsigned int settings = config_spawn(config_getstring("settings"));
-
-        if (settings)
-        {
-
-            channel_send_fmt(settings, MESSAGE_TYPE_CONFIG, "{ instance \"%u\" }", &window->source);
-            channel_sendpath(settings, path);
-            channel_send(settings, MESSAGE_TYPE_MAIN, 0, 0);
-            channel_send(settings, MESSAGE_TYPE_TERM, 0, 0);
-
-        }
+        channel_send_fmt(settings, MESSAGE_TYPE_CONFIG, "{ instance \"%u\" }", &window->source);
+        channel_sendpath(settings, strpool_getstring(window->settings));
+        channel_send(settings, MESSAGE_TYPE_MAIN, 0, 0);
+        channel_send(settings, MESSAGE_TYPE_TERM, 0, 0);
 
     }
 
@@ -2536,19 +2530,28 @@ static void movetovideo(unsigned int video)
 
 }
 
-static void tilevideo(unsigned int video)
+static struct util_region getdesktop(unsigned int video)
 {
 
     struct util_region region = state.video[video].blit.region;
     struct widget *menu = (video) ? 0 : pool_getwidgetbyid(0, "menu");
     int top = (menu) ? menu->placement.position.y + (int)menu->placement.size.h : region.position.y;
-    unsigned int w = region.size.w / 2;
+
+    return util_region(region.position.x, top, region.size.w, util_max(region.position.y + (int)region.size.h - top, 0));
+
+}
+
+static void tilevideo(unsigned int video)
+{
+
+    struct util_region desktop = getdesktop(video);
+    unsigned int w = desktop.size.w / 2;
+    unsigned int h = desktop.size.h;
     struct widget *first = getadjacentwindow(state.windows + 1, -1, video);
 
     if (first)
     {
 
-        unsigned int h = util_max(region.position.y + (int)region.size.h - top, 0);
         struct widget *widget;
         unsigned int count = 0;
         unsigned int i = 0;
@@ -2556,10 +2559,33 @@ static void tilevideo(unsigned int video)
         for (widget = getadjacentwindow(first->serial, -1, video); widget; widget = getadjacentwindow(widget->serial, -1, video))
             count++;
 
-        placewindow(first, region.position.x, top, w, h);
+        placewindow(first, desktop.position.x, desktop.position.y, w, h);
 
         for (widget = getadjacentwindow(first->serial, -1, video); widget; widget = getadjacentwindow(widget->serial, -1, video), i++)
-            placewindow(widget, region.position.x + w, top + h * i / count, region.size.w - w, h * (i + 1) / count - h * i / count);
+            placewindow(widget, desktop.position.x + w, desktop.position.y + h * i / count, desktop.size.w - w, h * (i + 1) / count - h * i / count);
+
+    }
+
+}
+
+static void maximizewindow(struct widget *window)
+{
+
+    struct util_region desktop = getdesktop(getvideoof(window));
+
+    if (window->restore.size.w && window->position.x == desktop.position.x && window->position.y == desktop.position.y && window->size.w == desktop.size.w && window->size.h == desktop.size.h)
+    {
+
+        placewindow(window, window->restore.position.x, window->restore.position.y, window->restore.size.w, window->restore.size.h);
+
+    }
+
+    else
+    {
+
+        window->restore = util_region(window->position.x, window->position.y, window->size.w, window->size.h);
+
+        placewindow(window, desktop.position.x, desktop.position.y, desktop.size.w, desktop.size.h);
 
     }
 
@@ -3086,13 +3112,16 @@ static void clickwidget(struct widget *widget)
         if (state.mousebuttonleft)
         {
 
-            struct util_region rclose = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_CLOSE);
+            struct util_region rmaximize = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MAXIMIZE);
             struct util_region rmenu = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_MENU);
+            struct util_region rclose = render_getwindowbutton(widget, RENDER_WINDOWBUTTON_CLOSE);
 
             if (util_region_intersects(&rclose, state.mouseposition.x, state.mouseposition.y))
                 closewindow(widget);
             else if (widget->settings && util_region_intersects(&rmenu, state.mouseposition.x, state.mouseposition.y))
                 opensettings(widget);
+            else if (util_region_intersects(&rmaximize, state.mouseposition.x, state.mouseposition.y))
+                maximizewindow(widget);
 
         }
 
@@ -5458,6 +5487,22 @@ static void parsefile(unsigned int source, char *path)
 
 }
 
+static unsigned int hassettings(char *path)
+{
+
+    static char data[SCHEMASIZE];
+    static struct mq_node nodes[SCHEMANODES];
+    struct mq_document document;
+
+    document.data = data;
+    document.count = fs_read_path(path, data, SCHEMASIZE);
+    document.nodes = nodes;
+    document.maxnodes = SCHEMANODES;
+
+    return document.count && document.count < SCHEMASIZE && mq_parse(&document) && mq_istyped(&document, mq_find(&document, "sections"), MQ_NODE_ARRAY);
+
+}
+
 static void setsettings(unsigned int source, char *data, unsigned int count)
 {
 
@@ -5480,13 +5525,16 @@ static void setsettings(unsigned int source, char *data, unsigned int count)
 
     cstring_write_fmt(path, REFERENCESIZE, 0, "%wdata/config/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
 
+    if (!hassettings(path))
+        path[0] = '\0';
+
     while ((current = pool_nextsource(current, source)))
     {
 
         struct widget *widget = current->data;
 
         if (widget->type == WIDGET_TYPE_WINDOW)
-            widget->settings = strpool_updatestring(widget->settings, path);
+            widget->settings = strpool_updatestring(widget->settings, (path[0]) ? path : 0);
 
     }
 

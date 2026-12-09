@@ -4,7 +4,7 @@
 #define BLIT_MOUSES                     3
 #define BLIT_ICON_ARROWDOWN             0
 #define BLIT_ICON_HAMBURGER             1
-#define BLIT_ICON_MINIMIZE              2
+#define BLIT_ICON_MAXIMIZE              2
 #define BLIT_ICON_X                     3
 #define BLIT_ICON_ARROWLEFT             4
 #define BLIT_ICON_ARROWRIGHT            5
@@ -44,7 +44,7 @@ void blit_icondirectory(struct blit_display *display, struct util_region *region
 void blit_iconfile(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
-void blit_iconminimize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconmaximize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconpower(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconsettings(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconx(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
