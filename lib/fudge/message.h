@@ -109,6 +109,7 @@
 #define MESSAGE_TYPE_COREISOLATE        0x68
 #define MESSAGE_TYPE_CORERESTORE        0x69
 #define MESSAGE_TYPE_VOLUMEINFO         0x6A
+#define MESSAGE_TYPE_CHANGE             0x6B
 #define PIPE_ROUTES                     10
 
 struct message

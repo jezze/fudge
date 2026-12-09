@@ -99,6 +99,7 @@ void keyboard_registerinterface(struct keyboard_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -106,6 +107,7 @@ void keyboard_unregisterinterface(struct keyboard_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 

@@ -848,7 +848,13 @@ static void handleirq(unsigned int irq)
         writereg(I915_SHOTPLUG_CTL_DDI, readreg(I915_SHOTPLUG_CTL_DDI));
 
         if (status & (1u << (I915_SDEISR_COMBO + hdmi.port)))
+        {
+
             hdmi.changed = 1;
+
+            video_notifychange(&secondinterface);
+
+        }
 
     }
 

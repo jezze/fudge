@@ -13,7 +13,7 @@
 #define TOKEN_OUTPUT                    8
 #define TOKEN_APPEND                    9
 #define TOKEN_DUP                       10
-#define NUM_EVENTS                      74
+#define NUM_EVENTS                      75
 
 static struct job job;
 static char script[SCRIPTSIZE];
@@ -370,7 +370,8 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"wmfocus", MESSAGE_TYPE_WMFOCUS},
     {"wmcopy", MESSAGE_TYPE_WMCOPY},
     {"wmcut", MESSAGE_TYPE_WMCUT},
-    {"wmpaste", MESSAGE_TYPE_WMPASTE}
+    {"wmpaste", MESSAGE_TYPE_WMPASTE},
+    {"change", MESSAGE_TYPE_CHANGE}
 };
 
 static unsigned int findevent(char *word)

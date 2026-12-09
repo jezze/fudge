@@ -9,6 +9,7 @@ struct unit
 
 };
 
+void unit_notify(struct unit *unit);
 void unit_register(struct unit *unit);
 void unit_unregister(struct unit *unit);
 void unit_init(struct unit *unit, unsigned int type, char *name);

@@ -189,6 +189,12 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
         switch (event)
         {
 
+        case MESSAGE_TYPE_LINK:
+            return kernel_linknode(resource, source);
+
+        case MESSAGE_TYPE_UNLINK:
+            return kernel_unlinknode(resource, source);
+
         case MESSAGE_TYPE_INFO:
             return oninfo(interface, source);
 
@@ -212,10 +218,18 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
 }
 
+void video_notifychange(struct video_interface *interface)
+{
+
+    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+
+}
+
 void video_registerinterface(struct video_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -223,6 +237,7 @@ void video_unregisterinterface(struct video_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 

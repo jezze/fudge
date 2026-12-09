@@ -251,11 +251,17 @@ struct state
     char theme[REFERENCESIZE];
     char background[REFERENCESIZE];
     unsigned int reconfigure;
+    unsigned int rescan;
+    unsigned int videounit;
+    unsigned int videochanged;
+    struct linked videolinks;
 
 };
 
 static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo);
 static void reconfigure(void);
+static void rescan(void);
+static void refreshvideos(void);
 
 static struct state state;
 static struct touch touch;
@@ -869,6 +875,30 @@ static void adddefaultinputs(unsigned int type, char *kind)
 
 }
 
+static void linkunits(unsigned int event)
+{
+
+    unsigned int keyboard = channel_lookup("keyboard");
+    unsigned int mouse = channel_lookup("mouse");
+    unsigned int touch = channel_lookup("touch");
+    unsigned int video = channel_lookup("video");
+
+    if (keyboard)
+        channel_send(keyboard, event, 0, 0);
+
+    if (mouse)
+        channel_send(mouse, event, 0, 0);
+
+    if (touch)
+        channel_send(touch, event, 0, 0);
+
+    if (video)
+        channel_send(video, event, 0, 0);
+
+    state.videounit = (event == MESSAGE_TYPE_LINK) ? video : 0;
+
+}
+
 static void adddefaults(void)
 {
 
@@ -1104,6 +1134,33 @@ static struct input *findinput(unsigned int source)
 
 }
 
+static void synclinks(struct linked *current, struct linked *wanted)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < current->count; i++)
+    {
+
+        if (!islinked(wanted, current->targets[i]))
+            channel_send(current->targets[i], MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    for (i = 0; i < wanted->count; i++)
+    {
+
+        if (!islinked(current, wanted->targets[i]))
+            channel_send(wanted->targets[i], MESSAGE_TYPE_LINK, 0, 0);
+
+    }
+
+    buffer_copy(current->targets, wanted->targets, wanted->count * sizeof (unsigned int));
+
+    current->count = wanted->count;
+
+}
+
 static void applyinputs(void)
 {
 
@@ -1124,25 +1181,27 @@ static void applyinputs(void)
 
     }
 
-    for (i = 0; i < state.linked.count; i++)
+    synclinks(&state.linked, &linked);
+
+}
+
+static void linkvideos(unsigned int on)
+{
+
+    struct linked linked;
+    unsigned int i;
+
+    linked.count = 0;
+
+    for (i = 0; on && i < VIDEOS; i++)
     {
 
-        if (!islinked(&linked, state.linked.targets[i]))
-            channel_send(state.linked.targets[i], MESSAGE_TYPE_UNLINK, 0, 0);
+        if (state.video[i].channel && !islinked(&linked, state.video[i].channel))
+            linked.targets[linked.count++] = state.video[i].channel;
 
     }
 
-    for (i = 0; i < linked.count; i++)
-    {
-
-        if (!islinked(&state.linked, linked.targets[i]))
-            channel_send(linked.targets[i], MESSAGE_TYPE_LINK, 0, 0);
-
-    }
-
-    buffer_copy(state.linked.targets, linked.targets, linked.count * sizeof (unsigned int));
-
-    state.linked.count = linked.count;
+    synclinks(&state.videolinks, &linked);
 
 }
 
@@ -4091,8 +4150,10 @@ static void onmain(struct message *message)
         channel_send(config, MESSAGE_TYPE_LINK, cstring_length(CONFIG_LINKS), CONFIG_LINKS);
 
     applyinputs();
+    linkunits(MESSAGE_TYPE_LINK);
     configurevideo(state.video[0].channel);
     setupvideos();
+    linkvideos(1);
 
     draw();
 
@@ -4105,9 +4166,18 @@ static void onmain(struct message *message)
         if (state.reconfigure)
             reconfigure();
 
+        if (state.rescan)
+            rescan();
+
+        if (state.videochanged)
+            refreshvideos();
+
         draw();
 
     }
+
+    linkvideos(0);
+    linkunits(MESSAGE_TYPE_UNLINK);
 
     state.inputs.count = 0;
 
@@ -5010,6 +5080,7 @@ static void applyconfig(struct message_videoconf *videoconf, unsigned int channe
 
     }
 
+    linkvideos(1);
     arrangevideos();
 
     if (state.video[0].channel != channel || videoconf->width != state.video[0].videoconf.width || videoconf->height != state.video[0].videoconf.height || videoconf->bpp != state.video[0].videoconf.bpp)
@@ -5024,6 +5095,51 @@ static void applyconfig(struct message_videoconf *videoconf, unsigned int channe
 
         damagescreen();
         redraw(1);
+
+    }
+
+}
+
+static void rescan(void)
+{
+
+    state.rescan = 0;
+
+    adddefaults();
+    applyinputs();
+
+}
+
+static void refreshvideos(void)
+{
+
+    unsigned int changed = state.videochanged;
+    unsigned int i;
+
+    state.videochanged = 0;
+
+    for (i = 0; i < VIDEOS; i++)
+    {
+
+        unsigned int channel = state.video[i].channel;
+
+        if (!(changed & (1u << i)) || !channel)
+            continue;
+
+        if (i)
+        {
+
+            channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[i].videoconf);
+            requestvideoinfo(channel);
+
+        }
+
+        else
+        {
+
+            configurevideo(channel);
+
+        }
 
     }
 
@@ -5169,6 +5285,20 @@ static void onconfig(struct message *message)
 {
 
     state.reconfigure = 1;
+
+}
+
+static void onchange(struct message *message)
+{
+
+    unsigned int index = findvideo(message->source);
+
+    if (message->source == state.videounit)
+        state.reconfigure = 1;
+    else if (index < VIDEOS)
+        state.videochanged |= 1u << index;
+    else
+        state.rescan = 1;
 
 }
 
@@ -5467,6 +5597,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);
     channel_bind(MESSAGE_TYPE_WALKREQUEST, onwalkrequest);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_WMFLUSH, onwmflush);
     channel_bind(MESSAGE_TYPE_WMGRAB, onwmgrab);
     channel_bind(MESSAGE_TYPE_WMREAD, onwmread);

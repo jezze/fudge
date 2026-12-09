@@ -41,6 +41,7 @@ void touch_registerinterface(struct touch_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -48,6 +49,7 @@ void touch_unregisterinterface(struct touch_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 
