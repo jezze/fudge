@@ -1,5 +1,6 @@
 {
   defaults {
+    config-service "config"
     clock-service "clock/0"
     ethernet-service "ethernet/0"
     local-address ""

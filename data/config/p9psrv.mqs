@@ -1,5 +1,6 @@
 {
   defaults {
+    config-service "config"
     service "9p"
     clock-service "clock/0"
     ethernet-service "ethernet/0"

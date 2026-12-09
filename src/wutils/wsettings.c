@@ -1901,7 +1901,7 @@ static struct opened openschema(char *path)
 
     }
 
-    if (exists(config->path))
+    if (!channel_lookup(config_getstring("config-service")) && exists(config->path))
         opened.error = load(file, config->path);
     else
         startempty();
