@@ -599,7 +599,7 @@ static void loadcursors(void)
 static void loadicon(unsigned int type, char *name)
 {
 
-    loadimage(&state.icons[type], "icon", name, 50, "FFFFFFFF");
+    loadimage(&state.icons[type], "icon", name, 5, "FFFFFFFF");
     blit_seticon(type, &state.icons[type]);
 
 }

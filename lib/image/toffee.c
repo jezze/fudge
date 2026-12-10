@@ -321,7 +321,7 @@ static void addcrossing(struct toffee_line *scan, int x)
 static int scale(int value, unsigned int size, unsigned int grid)
 {
 
-    return value * (int)size * TOFFEE_SUBPIXELS / (int)grid;
+    return (value * (int)size * TOFFEE_SUBPIXELS + (int)grid / 2) / (int)grid;
 
 }
 
@@ -352,7 +352,7 @@ static void crossedge(struct toffee *toffee, struct toffee_line *scan, struct to
         return;
 
     dx = xb - xa;
-    offset = (unsigned int)(sy - ya) * (unsigned int)((dx < 0) ? -dx : dx) / (unsigned int)(yb - ya);
+    offset = ((unsigned int)(sy - ya) * (unsigned int)((dx < 0) ? -dx : dx) + (unsigned int)(yb - ya) / 2) / (unsigned int)(yb - ya);
 
     addcrossing(scan, (dx < 0) ? xa - (int)offset : xa + (int)offset);
 
@@ -389,7 +389,7 @@ void toffee_scanline(struct toffee *toffee, struct toffee_line *scan, unsigned i
         struct toffee_span *span = &scan->spans[scan->count];
 
         span->x0 = (scan->crossings[i] + TOFFEE_SUBPIXELS / 2 - 1) / TOFFEE_SUBPIXELS;
-        span->x2 = (scan->crossings[i + 1] + TOFFEE_SUBPIXELS / 2 - 1) / TOFFEE_SUBPIXELS;
+        span->x2 = (scan->crossings[i + 1] + TOFFEE_SUBPIXELS / 2) / TOFFEE_SUBPIXELS;
 
         if (span->x2 > (int)width)
             span->x2 = width;
