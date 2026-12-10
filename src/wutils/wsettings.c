@@ -1980,6 +1980,24 @@ static struct target gettarget(struct line_value id)
 
 }
 
+static void focusinserted(struct target target)
+{
+
+    struct name name;
+
+    if (target.parent == MQ_NONE)
+        return;
+
+    target.node = mq_findchild(file, target.parent, lastsegment(getattribute(target.field, "path")));
+
+    if (target.node == MQ_NONE)
+        return;
+
+    writename(&name, target);
+    channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, name.id);
+
+}
+
 static void edit(unsigned int source, struct target target, char *value, unsigned int redraw)
 {
 
@@ -1993,6 +2011,9 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
             render("");
         else
             channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= apply mode \"%s\"\n= status label \"\"\n", (hasapply()) ? "normal" : "disabled");
+
+        if (!redraw && target.node == MQ_NONE)
+            focusinserted(target);
 
     }
 

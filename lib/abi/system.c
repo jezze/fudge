@@ -168,7 +168,7 @@ char *system_address(char *device, char *value, char *key, char *out, unsigned i
 
         struct mq_text found = getscalar(&document, entry, key);
 
-        if (mq_matchtext(getscalar(&document, entry, "device"), mq_maketext(device)) && found.length < size)
+        if (mq_matchtext(getscalar(&document, entry, "device"), mq_maketext(device)) && !mq_matchtext(getscalar(&document, entry, "type"), mq_maketext("off")) && found.length < size)
             cstring_write_fmt(out, size, 0, "%w\\0", found.start, &found.length);
 
     }
