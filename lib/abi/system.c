@@ -109,6 +109,11 @@ unsigned int system_feedv(void *input, unsigned int inputcount, void *output, un
 
                 break;
 
+            case MESSAGE_TYPE_NOTIFY:
+                channel_forward(channel_lookup("log"), MESSAGE_TYPE_NOTIFY, message);
+
+                break;
+
             case MESSAGE_TYPE_STATUS:
                 return total;
 

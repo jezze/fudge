@@ -38,6 +38,7 @@ struct value
 
 static char data[INPUT_SIZE];
 static unsigned int datacount;
+static unsigned int emptyfilters;
 
 static void next(struct parser *ps)
 {
@@ -640,8 +641,10 @@ static unsigned int walk_filter(struct parser *ps, struct parser *path)
 
                 if (piece.type != PIECE_INDEX)
                     count += walk(&element, &rest);
-                else if (matches++ == piece.index)
+                else if (matches == piece.index)
                     return walk(&element, &after);
+
+                matches++;
 
             }
 
@@ -649,6 +652,9 @@ static unsigned int walk_filter(struct parser *ps, struct parser *path)
             skip_separators(ps);
 
         }
+
+        if (piece.type == PIECE_INDEX || !matches)
+            emptyfilters++;
 
         return count;
 
@@ -737,13 +743,14 @@ static void parse(unsigned int source, char *input, char *query)
     skip_separators(&doc);
 
     check = doc;
+    emptyfilters = 0;
 
     skip_value(&check);
     skip_separators(&check);
 
     if (check.failed || check.pos[0])
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not parse document\n");
-    else if (!walk(&doc, &path))
+    else if (!walk(&doc, &path) && !emptyfilters)
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Key not found: %s\n", query);
 
 }
