@@ -44,9 +44,9 @@ void io_error(unsigned int line, char *message, char *text, unsigned int length)
         text = "";
 
     if (line)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%s:%u: %s%w\n", inpath, &line, message, text, &length);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s:%u: %s%w\n", inpath, &line, message, text, &length);
     else
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%s: %s%w\n", inpath, message, text, &length);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s: %s%w\n", inpath, message, text, &length);
 
 }
 
@@ -135,7 +135,7 @@ static void onterm(struct message *message)
     if (paths != 2)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Usage: asm [-arch x86|x86_64] <input> <output>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: asm [-arch x86|x86_64] <input> <output>\n");
 
         return;
 
@@ -144,7 +144,7 @@ static void onterm(struct message *message)
     if (!arch)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported architecture: %s\n", config_getstring("arch"));
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported architecture: %s\n", config_getstring("arch"));
 
         return;
 
@@ -155,7 +155,7 @@ static void onterm(struct message *message)
     if (!infile.id)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File not found: %s\n", inpath);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", inpath);
 
         return;
 
@@ -166,7 +166,7 @@ static void onterm(struct message *message)
     if (!outfile.id)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", outpath);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", outpath);
 
         return;
 

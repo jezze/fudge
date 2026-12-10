@@ -22,7 +22,7 @@ static void store(unsigned int source, void *data, unsigned int count)
 
             id = 0;
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be written\n");
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written\n");
 
         }
 
@@ -40,10 +40,13 @@ static void ondata(struct message *message)
 static void onrecord(struct message *message)
 {
 
-    if (message->type == MESSAGE_TYPE_ERROR)
+    if (message->type == MESSAGE_TYPE_NOTIFY)
     {
 
-        store(message->source, message->data, message->length);
+        struct message_notify *notify = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
+
+        if (notify)
+            store(message->source, notify->text, cstring_length(notify->text));
 
     }
 
@@ -75,7 +78,7 @@ static void onmain(struct message *message)
 
     case MESSAGE_TYPE_MAIN:
     case MESSAGE_TYPE_PATH:
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Event can not be recorded\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Event can not be recorded\n");
 
         break;
 
@@ -105,7 +108,7 @@ static void onpath(struct message *message)
     {
 
         if (!id)
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -118,7 +121,7 @@ static void onpath(struct message *message)
 
         id = 0;
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -141,7 +144,7 @@ static void onpath(struct message *message)
 
         id = 0;
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", path);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
 
         return;
 
@@ -150,7 +153,7 @@ static void onpath(struct message *message)
     id = (cstring_length(name)) ? fs_create(target, parent, name, cstring_length(name)) : 0;
 
     if (!id)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", path);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
 }
 

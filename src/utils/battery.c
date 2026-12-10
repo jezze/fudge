@@ -69,7 +69,7 @@ static void onmain(struct message *message)
     else
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", config_getstring("battery-service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", config_getstring("battery-service"));
 
     }
 

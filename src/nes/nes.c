@@ -554,7 +554,7 @@ static unsigned int load(unsigned int source, char *path)
     if (!id || !fs_stat(target, id, &record))
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return 0;
 
@@ -567,7 +567,7 @@ static unsigned int load(unsigned int source, char *path)
     if (!data.rom || fs_read_full(target, id, data.rom, record.size, 0) != record.size)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not read: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not read: %s\n", path);
 
         return 0;
 
@@ -578,7 +578,7 @@ static unsigned int load(unsigned int source, char *path)
 
         unsigned int mapper = emulator.mapper.mapper_num;
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a supported NES ROM (mapper %u): %s\n", &mapper, path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported NES ROM (mapper %u): %s\n", &mapper, path);
 
         return 0;
 
@@ -603,7 +603,7 @@ static void onpath(struct message *message)
     if (!keyboard || !timer || !video)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not find the keyboard, timer or video service\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
 
         return;
 
@@ -612,7 +612,7 @@ static void onpath(struct message *message)
     if (!port_init())
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
 
         return;
 

@@ -37,7 +37,7 @@ static void onmain(struct message *message)
     if (!config)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Config service not found: %s\n", config_getstring("config-service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Config service not found: %s\n", config_getstring("config-service"));
 
         return;
 

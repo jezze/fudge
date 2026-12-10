@@ -66,7 +66,7 @@ static void opensocket(unsigned int source, struct url *url, char address[32])
     if (!count)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Request too large for %s\n", url->host);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Request too large for %s\n", url->host);
 
         return;
 
@@ -119,7 +119,7 @@ static void sendrequest(unsigned int source)
         else if (system_resolve(url.host, address, 32))
             opensocket(source, &url, address);
         else
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not resolve: %s\n", url.host);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not resolve: %s\n", url.host);
 
     }
 

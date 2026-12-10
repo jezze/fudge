@@ -766,12 +766,12 @@ static void connect(unsigned int source)
     connected = remote.info.tcp.state == TCP_STATE_ESTABLISHED;
 
     if (!connected)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not connect\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not connect\n");
 
     if (connected && !attach())
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not attach to the 9P server\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not attach to the 9P server\n");
 
         connected = 0;
 
@@ -790,7 +790,7 @@ static void onmain(struct message *message)
     if (!ethernet)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", config_getstring("ethernet-service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", config_getstring("ethernet-service"));
         channel_close();
 
         return;
@@ -813,7 +813,7 @@ static void onmain(struct message *message)
         else
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
         }
 

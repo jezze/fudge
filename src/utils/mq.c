@@ -742,9 +742,9 @@ static void parse(unsigned int source, char *input, char *query)
     skip_separators(&check);
 
     if (check.failed || check.pos[0])
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not parse document\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not parse document\n");
     else if (!walk(&doc, &path))
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Key not found: %s\n", query);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Key not found: %s\n", query);
 
 }
 
@@ -788,7 +788,7 @@ static void onpath(struct message *message)
         else
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
 
         }
 
@@ -797,7 +797,7 @@ static void onpath(struct message *message)
     else
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", message->data);
 
     }
 
@@ -809,7 +809,7 @@ static void onterm(struct message *message)
     if (datacount == INPUT_SIZE)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Input too large\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Input too large\n");
 
     }
 

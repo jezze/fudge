@@ -136,7 +136,7 @@ static unsigned int updateundefined(unsigned int source)
 
                 mapdata[i + width + 1] = 'U';
 
-                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %w\n", symbol, &namelength);
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unresolved symbol: %w\n", symbol, &namelength);
 
                 unresolved++;
 
@@ -461,7 +461,7 @@ static unsigned int findunresolved32(unsigned int source, unsigned int target, u
                 if (!symbol.shindex && !findsymbol(mapdata, mapcount, cstring_length(strings + symbol.name), strings + symbol.name, "TA"))
                 {
 
-                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -530,7 +530,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                     if (!relocateriscv(write, target, id, relocation.info & 0xFF, address + relocation.addend, place, dataheader->offset + relocation.offset))
                     {
 
-                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -569,7 +569,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                     if (offset + 0x02000000 >= 0x04000000)
                     {
 
-                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Branch out of range: %s\n", strings + symbol.name);
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Branch out of range: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -583,7 +583,7 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
                     break;
 
                 default:
-                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -684,7 +684,7 @@ static unsigned int findunresolved64(unsigned int source, unsigned int target, u
                 if (!symbol.shindex && !findsymbol(mapdata, mapcount, cstring_length(strings + symbol.name), strings + symbol.name, "TA"))
                 {
 
-                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unresolved symbol: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -748,7 +748,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                     if (status != RELOCATE_OK)
                     {
 
-                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, (status == RELOCATE_RANGE) ? "Branch out of range: %s\n" : "Unsupported relocation: %s\n", strings + symbol.name);
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, (status == RELOCATE_RANGE) ? "Branch out of range: %s\n" : "Unsupported relocation: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -764,7 +764,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                     if (!relocateriscv(write, target, id, relocation.type, value, base + dataheader->offset + relocation.offset, dataheader->offset + relocation.offset))
                     {
 
-                        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                         unresolved++;
 
@@ -799,7 +799,7 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
                     break;
 
                 default:
-                    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported relocation: %s\n", strings + symbol.name);
 
                     unresolved++;
 
@@ -914,7 +914,7 @@ static void link(unsigned int source, char *path, unsigned int target, unsigned 
     if (!address)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not map module: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not map module: %s\n", path);
 
         return;
 
@@ -925,7 +925,7 @@ static void link(unsigned int source, char *path, unsigned int target, unsigned 
     if (mapcount && countsymbols('L'))
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Already loaded: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Already loaded: %s\n", path);
 
     }
 
@@ -962,7 +962,7 @@ static void load(unsigned int source, char *path)
     if (!id)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -974,7 +974,7 @@ static void load(unsigned int source, char *path)
     if (header.identify[ELF_IDENTITY_CLASS] != ((sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32))
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported module format: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported module format: %s\n", path);
 
         return;
 
@@ -990,7 +990,7 @@ static void load(unsigned int source, char *path)
     if (!copyid || !copymapid)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Could not copy module: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not copy module: %s\n", path);
 
         return;
 

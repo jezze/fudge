@@ -58,8 +58,8 @@ unsigned int system_runv(unsigned int target, char *fmt, void **args)
             switch (message->type)
             {
 
-            case MESSAGE_TYPE_ERROR:
             case MESSAGE_TYPE_DATA:
+            case MESSAGE_TYPE_NOTIFY:
                 channel_forward(target, message->type, message);
 
                 break;

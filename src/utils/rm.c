@@ -22,14 +22,14 @@ static void onpath(struct message *message)
         {
 
             if (!fs_remove(target, fs_walkparent(target, path), id))
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File could not be removed: %s\n", path);
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be removed: %s\n", path);
 
         }
 
         else
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         }
 

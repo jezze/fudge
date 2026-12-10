@@ -7,9 +7,9 @@ static void onmain(struct message *message)
     unsigned int power = channel_lookup(config_getstring("power-service"));
 
     if (!power)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", config_getstring("power-service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", config_getstring("power-service"));
     else if (!channel_send(power, MESSAGE_TYPE_REBOOT, 0, 0))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not reboot: %s\n", config_getstring("power-service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not reboot: %s\n", config_getstring("power-service"));
 
 }
 

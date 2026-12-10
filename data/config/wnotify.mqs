@@ -1,0 +1,9 @@
+{
+  defaults {
+    wm-service "wm"
+    log-service "log"
+    timer-service "timer/0"
+    level "2"
+    timeout "8"
+  }
+}

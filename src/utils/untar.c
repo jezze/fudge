@@ -110,7 +110,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
     if (!safename(name) || !base[0])
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsafe name skipped: %s\n", name);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsafe name skipped: %s\n", name);
 
         return;
 
@@ -129,7 +129,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
         if (!parent)
         {
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", parentpath);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", parentpath);
 
             return;
 
@@ -145,7 +145,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
         if (isdirectory(target, id) || !fs_remove(target, parent, id))
         {
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be replaced: %s\n", name);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", name);
 
             return;
 
@@ -158,7 +158,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
     if (!id)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", name);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", name);
 
         return;
 
@@ -167,7 +167,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
     if (!copyfile(starget, sid, offset, size, target, id))
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be written: %s\n", name);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);
 
         return;
 
@@ -193,7 +193,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
         if (size - offset < TAR_BLOCK_SIZE || fs_read_full(starget, sid, &header, TAR_BLOCK_SIZE, offset) != TAR_BLOCK_SIZE)
         {
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive);
 
             return;
 
@@ -207,7 +207,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
         if (!tar_validate(&header) || fsize > size - offset - TAR_BLOCK_SIZE)
         {
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Archive is damaged: %s\n", archive);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive);
 
             return;
 
@@ -218,7 +218,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
         if (skipnext)
         {
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Long name not supported, skipped: %s\n", name);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Long name not supported, skipped: %s\n", name);
 
             skipnext = 0;
 
@@ -248,7 +248,7 @@ static void untar(unsigned int source, unsigned int starget, unsigned int sid, u
                 break;
 
             default:
-                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Unsupported entry skipped: %s\n", name);
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported entry skipped: %s\n", name);
 
                 break;
 
@@ -286,7 +286,7 @@ static void onterm(struct message *message)
     if (paths < 1 || paths > 2)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: untar <archive> [<directory>]\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: untar <archive> [<directory>]\n");
 
         return;
 
@@ -295,7 +295,7 @@ static void onterm(struct message *message)
     if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "File not found: %s\n", archive);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive);
 
         return;
 
@@ -307,7 +307,7 @@ static void onterm(struct message *message)
     if (!did || !isdirectory(dtarget, did))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
 
         return;
 

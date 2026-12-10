@@ -4,6 +4,7 @@
 #define INPUTSIZE                       128
 #define LINESIZE                        (INPUTSIZE * 2)
 #define PROMPTSIZE                      (LINESIZE + 32)
+#define LEVELS                          5
 
 static char inputdata1[INPUTSIZE];
 static struct ring input1;
@@ -16,6 +17,7 @@ static unsigned int newline = 1;
 static unsigned int escaped;
 static struct keys keys;
 static unsigned int console;
+static char *levels[LEVELS] = {"", "[CRIT] ", "[ERROR] ", "[WARN] ", "[INFO] "};
 
 static void print(void *buffer, unsigned int count)
 {
@@ -637,15 +639,18 @@ static void onstatus(struct message *message)
 
 }
 
-static void onerror(struct message *message)
+static void onnotify(struct message *message)
 {
 
-    struct message_error *error = message_validate(MESSAGE_TYPE_ERROR, message->data, message->length);
+    struct message_notify *notify = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
 
-    print("[ERROR] ", 8);
+    if (notify)
+    {
 
-    if (error)
-        printoutput(error->text, cstring_length(error->text));
+        print(levels[notify->level], cstring_length(levels[notify->level]));
+        printoutput(notify->text, cstring_length(notify->text));
+
+    }
 
 }
 
@@ -685,8 +690,8 @@ void init(void)
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
-    channel_bind(MESSAGE_TYPE_ERROR, onerror);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
+    channel_bind(MESSAGE_TYPE_NOTIFY, onnotify);
     channel_bind(MESSAGE_TYPE_STATUS, onstatus);
 
 }

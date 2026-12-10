@@ -51,7 +51,7 @@ static void onpath(struct message *message)
     mapcount = (id) ? fs_read_path(mapname, mapdata, 4096) : 0;
 
     if (!mapcount || !marksymbols('L', 'X'))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not loaded: %s\n", path);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not loaded: %s\n", path);
     else if (call_unload(target, id) == MESSAGE_OK)
         fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
 

@@ -22,6 +22,7 @@
 + item id "hosts-item" in "hosts" padding "4" onclick "run"
 + text in "hosts-item" label "{label}"
 + layout id "menu-space" in "menu" span "1"
++ layout id "panel-notify" in "menu" flow "horizontal"
 + layout id "panel-clock" in "menu" flow "horizontal"
 + layout id "panel-settings" in "menu" flow "horizontal"
 + layout id "panel-quit" in "menu" flow "horizontal"

@@ -440,7 +440,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!fileid)
     {
 
-        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -449,7 +449,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!open(type, &header))
     {
 
-        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Not an image: %s\n", path);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Not an image: %s\n", path);
 
         return;
 
@@ -460,7 +460,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!id || !fit(target, id))
     {
 
-        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Image does not fit: %s\n", to);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image does not fit: %s\n", to);
 
         return;
 
@@ -471,7 +471,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!pixels)
     {
 
-        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "File could not be mapped: %s\n", to);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "File could not be mapped: %s\n", to);
 
         return;
 
@@ -480,7 +480,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (decode(type, &header))
         channel_send_fmt(reply, MESSAGE_TYPE_DATA, "width \"%u\" height \"%u\"\n", &width, &height);
     else
-        channel_send_fmt(reply, MESSAGE_TYPE_ERROR, "Image could not be decoded: %s\n", path);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image could not be decoded: %s\n", path);
 
     fs_munmap(target, id);
 
@@ -502,7 +502,7 @@ static void onterm(struct message *message)
 {
 
     if (paths != 2)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: mapimage [-width <n>] [-height <n>] [-scale <percent>] [-palette <colors>] <image> <file>\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: mapimage [-width <n>] [-height <n>] [-scale <percent>] [-palette <colors>] <image> <file>\n");
 
 }
 

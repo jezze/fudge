@@ -33,6 +33,7 @@ static void notify(unsigned int source, unsigned int level, unsigned int count, 
 
     struct {struct message_loginfo loginfo; char data[MESSAGE_SIZE - sizeof (struct message_loginfo)];} message;
 
+    message.loginfo.source = source;
     message.loginfo.level = level;
     message.loginfo.count = buffer_write(message.data, sizeof (message.data), data, count, 0);
 
@@ -45,6 +46,20 @@ static void debuginterface_write(unsigned int level, unsigned int count, char *s
 {
 
     notify(0, level, count, string);
+
+}
+
+static unsigned int onnotify(unsigned int source, unsigned int count, void *data)
+{
+
+    struct message_notify *message = message_validate(MESSAGE_TYPE_NOTIFY, data, count);
+
+    if (!message)
+        return MESSAGE_FAILED;
+
+    notify(source, message->level, cstring_length(message->text), message->text);
+
+    return MESSAGE_OK;
 
 }
 
@@ -61,14 +76,12 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
         return kernel_unlinknode(&server, source);
 
     case MESSAGE_TYPE_DATA:
-        notify(source, DEBUG_INFO, count, data);
+        notify(source, MESSAGE_NOTIFY_OUTPUT, count, data);
 
         return MESSAGE_OK;
 
-    case MESSAGE_TYPE_ERROR:
-        notify(source, DEBUG_ERROR, buffer_findbyte(data, count, '\0'), data);
-
-        return MESSAGE_OK;
+    case MESSAGE_TYPE_NOTIFY:
+        return onnotify(source, count, data);
 
     }
 

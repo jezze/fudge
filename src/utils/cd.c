@@ -15,7 +15,7 @@ static void onpath(struct message *message)
         if (id && fs_stat(target, id, &record) && record.type != RECORD_TYPE_DIRECTORY)
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Not a directory: %s\n", message->data);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a directory: %s\n", message->data);
 
         }
 
@@ -33,7 +33,7 @@ static void onpath(struct message *message)
         else
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Directory not found: %s\n", message->data);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", message->data);
 
         }
 
@@ -42,7 +42,7 @@ static void onpath(struct message *message)
     else
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", message->data);
 
     }
 

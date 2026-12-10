@@ -9,6 +9,7 @@
 #define STATE_NORMAL                    0
 #define STATE_ESCAPE                    1
 #define STATE_CSI                       2
+#define LEVELS                          5
 
 struct position
 {
@@ -58,6 +59,7 @@ struct output
 static struct terminal term;
 static unsigned int shell;
 static unsigned int wm;
+static char *levels[LEVELS] = {"", "[CRIT] ", "[ERROR] ", "[WARN] ", "[INFO] "};
 
 static void sendconsole(void *data, unsigned int count)
 {
@@ -922,15 +924,18 @@ static void ondata(struct message *message)
 
 }
 
-static void onerror(struct message *message)
+static void onnotify(struct message *message)
 {
 
-    struct message_error *error = message_validate(MESSAGE_TYPE_ERROR, message->data, message->length);
+    struct message_notify *notify = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
 
-    feed(&term, "[ERROR] ", 8);
+    if (notify)
+    {
 
-    if (error)
-        feed(&term, error->text, cstring_length(error->text));
+        feed(&term, levels[notify->level], cstring_length(levels[notify->level]));
+        feed(&term, notify->text, cstring_length(notify->text));
+
+    }
 
 }
 
@@ -1135,7 +1140,7 @@ void init(void)
 
     setup(&term);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
-    channel_bind(MESSAGE_TYPE_ERROR, onerror);
+    channel_bind(MESSAGE_TYPE_NOTIFY, onnotify);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_STATUS, onstatus);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);

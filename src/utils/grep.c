@@ -74,7 +74,7 @@ static void onmain(struct message *message)
     if (hasregexp && (cstring_length(value) >= PATTERNSIZE || !cstring_write_fmt(pattern, PATTERNSIZE, 0, "%s\\0", value) || !regexp_compile(&regexp, pattern, 0)))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Invalid regexp: %s\n", value);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Invalid regexp: %s\n", value);
         channel_close();
 
     }

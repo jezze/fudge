@@ -242,7 +242,7 @@ void exit(int status)
     port_destroy();
 
     if (status && source)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%s", port_lasterror());
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s", port_lasterror());
 
     channel_exit();
     call_despawn();
@@ -324,7 +324,7 @@ static void onmain(struct message *message)
     if (!timer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not find the timer service\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the timer service\n");
         channel_close();
 
         return;
@@ -334,7 +334,7 @@ static void onmain(struct message *message)
     if (!port_init(config_getstring("data")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
         channel_close();
 
         return;

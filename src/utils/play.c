@@ -6,7 +6,10 @@ static unsigned int event;
 static void senddata(unsigned int source, struct message *message)
 {
 
-    channel_forward(source, event, message);
+    if (event == MESSAGE_TYPE_NOTIFY)
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%w", message->data, &message->length);
+    else
+        channel_forward(source, event, message);
 
 }
 
@@ -21,7 +24,7 @@ static void onpath(struct message *message)
 
     event = config_getdecimal("event");
 
-    if (!event || event == MESSAGE_TYPE_DATA || event == MESSAGE_TYPE_ERROR)
+    if (!event || event == MESSAGE_TYPE_DATA || event == MESSAGE_TYPE_NOTIFY)
     {
 
         event = (event) ? event : MESSAGE_TYPE_DATA;
@@ -38,7 +41,7 @@ static void onpath(struct message *message)
     if (!id)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
 
         return;
 

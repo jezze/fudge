@@ -96,6 +96,7 @@ src/utils/write
 src/wm/wm
 src/wpanel/walfi
 src/wpanel/wclock
+src/wpanel/wnotify
 src/wutils/wabout
 src/wutils/wcalc
 src/wutils/wdisk

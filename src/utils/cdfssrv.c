@@ -633,7 +633,7 @@ static void onmain(struct message *message)
             if (!channel_announce(config_getstring("service")))
             {
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
                 return;
 

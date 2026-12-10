@@ -346,14 +346,14 @@ static void onmain(struct message *message)
             if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
                 channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
             else
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not store lease: %s\n", device);
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
 
         }
 
         else
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No lease for %s\n", device);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
 
         }
 
@@ -362,7 +362,7 @@ static void onmain(struct message *message)
     else
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Ethernet service not found: %s\n", device);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Ethernet service not found: %s\n", device);
 
     }
 

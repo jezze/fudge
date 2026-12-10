@@ -178,12 +178,12 @@ static void setpipe(struct job *job, unsigned int index, struct message_pipe *pi
 
         struct job_route *route = &command->routes[i];
 
-        addroute(pipe, route->event, route->to, (route->stage) ? job->commands[route->stage - 1].target : ((route->to == MESSAGE_TYPE_ERROR) ? job->output : sink(job, route->to, next)));
+        addroute(pipe, route->event, route->to, (route->stage) ? job->commands[route->stage - 1].target : ((route->to == MESSAGE_TYPE_NOTIFY) ? job->output : sink(job, route->to, next)));
 
     }
 
     addroute(pipe, MESSAGE_TYPE_DATA, MESSAGE_TYPE_DATA, sink(job, MESSAGE_TYPE_DATA, next));
-    addroute(pipe, MESSAGE_TYPE_ERROR, MESSAGE_TYPE_ERROR, job->output);
+    addroute(pipe, MESSAGE_TYPE_NOTIFY, MESSAGE_TYPE_NOTIFY, job->output);
 
     term = findroute(pipe, MESSAGE_TYPE_TERM);
 
@@ -331,7 +331,7 @@ void job_kill(struct job *job, unsigned int target)
         if (command->target && call_kill(command->target) != MESSAGE_OK)
         {
 
-            channel_send_fmt(target, MESSAGE_TYPE_ERROR, "Killed: %s\n", command->program);
+            channel_notify(target, MESSAGE_NOTIFY_ERROR, "Killed: %s\n", command->program);
 
             command->target = 0;
 

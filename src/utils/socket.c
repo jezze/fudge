@@ -87,7 +87,7 @@ static void requesttls(unsigned int ethernet, struct message *message)
     error = tls_request(&connection, message->length, message->data);
 
     if (error)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "TLS error %u\n", &error);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "TLS error %u\n", &error);
 
 }
 
@@ -117,7 +117,7 @@ static void onqueryrequest(struct message *message)
         if (cstring_match(optmode, "tls") && !tls_loadanchors(message->source, config_getstring("certificates")))
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No certificates in %s\n", config_getstring("certificates"));
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No certificates in %s\n", config_getstring("certificates"));
             channel_close();
 
             return;

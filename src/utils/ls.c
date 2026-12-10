@@ -15,7 +15,7 @@ static void list(unsigned int source, char *path)
     if (!id)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return;
 

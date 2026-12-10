@@ -227,7 +227,7 @@ unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned
     if (!target)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Service not found: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path);
 
         return 0;
 
@@ -236,7 +236,7 @@ unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned
     if (!id)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return 0;
 
@@ -245,7 +245,7 @@ unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned
     if (fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a file: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a file: %s\n", path);
 
         return 0;
 

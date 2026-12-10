@@ -12,7 +12,7 @@ static void touch(unsigned int source, char *path)
     if (!target)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return;
 
@@ -28,14 +28,14 @@ static void touch(unsigned int source, char *path)
         if (!parent)
         {
 
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", path);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
             return;
 
         }
 
         if (!cstring_length(name) || !fs_create(target, parent, name, cstring_length(name)))
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "File could not be created: %s\n", path);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
     }
 
@@ -54,7 +54,7 @@ static void onterm(struct message *message)
 {
 
     if (!paths)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Usage: touch <path>\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: touch <path>\n");
 
 }
 

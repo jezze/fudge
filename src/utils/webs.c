@@ -179,7 +179,7 @@ static void onmain(struct message *message)
         else
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No answer from the gateway\n");
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No answer from the gateway\n");
 
         }
 

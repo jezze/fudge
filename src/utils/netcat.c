@@ -114,7 +114,7 @@ static void onmain(struct message *message)
         else
         {
 
-            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "No answer from the gateway\n");
+            channel_notify(output, MESSAGE_NOTIFY_ERROR, "No answer from the gateway\n");
 
         }
 

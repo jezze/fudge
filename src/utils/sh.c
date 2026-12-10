@@ -302,7 +302,7 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"interrupt", MESSAGE_TYPE_INTERRUPT},
     {"path", MESSAGE_TYPE_PATH},
     {"data", MESSAGE_TYPE_DATA},
-    {"error", MESSAGE_TYPE_ERROR},
+    {"notify", MESSAGE_TYPE_NOTIFY},
     {"status", MESSAGE_TYPE_STATUS},
     {"link", MESSAGE_TYPE_LINK},
     {"unlink", MESSAGE_TYPE_UNLINK},
@@ -742,7 +742,7 @@ static void run(char *pwd)
         if (!parseline(&job, script, scriptcount, &offset))
         {
 
-            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "%s\n", job.error);
+            channel_notify(output, MESSAGE_NOTIFY_ERROR, "%s\n", job.error);
 
             return;
 
@@ -754,7 +754,7 @@ static void run(char *pwd)
         if (!job_spawn(&job, BINPATH))
         {
 
-            channel_send_fmt(output, MESSAGE_TYPE_ERROR, "%s\n", job.error);
+            channel_notify(output, MESSAGE_NOTIFY_ERROR, "%s\n", job.error);
             job_abort(&job);
 
             continue;
@@ -839,11 +839,11 @@ static void ondata(struct message *message)
 
 }
 
-static void onerror(struct message *message)
+static void onnotify(struct message *message)
 {
 
     if (job_exist(&job, message->source))
-        channel_forward(output, MESSAGE_TYPE_ERROR, message);
+        channel_forward(output, MESSAGE_TYPE_NOTIFY, message);
 
 }
 
@@ -919,8 +919,8 @@ void init(void)
 
     channel_bind(MESSAGE_TYPE_CONSOLEDATA, onconsoledata);
     channel_bind(MESSAGE_TYPE_DATA, ondata);
-    channel_bind(MESSAGE_TYPE_ERROR, onerror);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
+    channel_bind(MESSAGE_TYPE_NOTIFY, onnotify);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_STATUS, onstatus);
     channel_bind(MESSAGE_TYPE_TERM, onterm);

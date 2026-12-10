@@ -58,8 +58,17 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
     case MESSAGE_TYPE_PATH:
         return checksize(data, count, sizeof (struct message_path));
 
-    case MESSAGE_TYPE_ERROR:
-        return checksize(data, count, sizeof (struct message_error));
+    case MESSAGE_TYPE_NOTIFY:
+        if (count == sizeof (struct message_notify))
+        {
+
+            struct message_notify *notify = data;
+
+            return (notify->level >= MESSAGE_NOTIFY_CRITICAL && notify->level <= MESSAGE_NOTIFY_INFO && buffer_findbyte(notify->text, MESSAGE_TEXTSIZE, '\0') < MESSAGE_TEXTSIZE) ? data : 0;
+
+        }
+
+        return 0;
 
     case MESSAGE_TYPE_WMFLUSH:
     case MESSAGE_TYPE_WMREAD:

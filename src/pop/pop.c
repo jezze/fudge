@@ -848,7 +848,7 @@ static void onmain(struct message *message)
     if (!keyboard || !timer || !video)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not find the keyboard, timer or video service\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
         channel_close();
 
         return;
@@ -858,7 +858,7 @@ static void onmain(struct message *message)
     if (!port_init(config_getstring("data")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "No mem: file could be mapped\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
         channel_close();
 
         return;

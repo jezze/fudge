@@ -208,11 +208,14 @@ static unsigned int isrequest(unsigned int event)
 static void refuse(struct message *message)
 {
 
-    struct message_error error;
+    struct message_notify notify;
 
-    buffer_clear(&error, sizeof (struct message_error));
-    cstring_write(error.text, MESSAGE_TEXTSIZE, "Request not supported", 0);
-    deliver(0, message->source, MESSAGE_TYPE_ERROR, sizeof (struct message_error), &error, 0);
+    buffer_clear(&notify, sizeof (struct message_notify));
+    cstring_write(notify.text, MESSAGE_TEXTSIZE, "Request not supported", 0);
+
+    notify.level = MESSAGE_NOTIFY_ERROR;
+
+    deliver(0, message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &notify, 0);
 
 }
 
@@ -233,13 +236,30 @@ static void dispatch(struct message *message)
 
 }
 
+static unsigned int notify(unsigned int target, unsigned int level, unsigned int count, void *text)
+{
+
+    struct message_notify message;
+
+    if (count >= MESSAGE_TEXTSIZE)
+        return channel_toolong();
+
+    buffer_clear(&message, sizeof (struct message_notify));
+    buffer_copy(message.text, text, count);
+
+    message.level = level;
+
+    return channel_send(target, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &message);
+
+}
+
 unsigned int channel_toolong(void)
 {
 
-    char *error = "Control message too long\n";
+    char *text = "Control message too long\n";
 
     if (owner)
-        channel_send(owner, MESSAGE_TYPE_ERROR, cstring_length(error), error);
+        notify(owner, MESSAGE_NOTIFY_ERROR, cstring_length(text), text);
 
     return 0;
 
@@ -279,23 +299,15 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_send(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
-    struct message_error error;
-
-    if (event == MESSAGE_TYPE_ERROR)
+    if (event == MESSAGE_TYPE_NOTIFY)
     {
 
-        unsigned int length = buffer_findbyte(data, count, '\0');
+        struct message_notify *message = message_validate(MESSAGE_TYPE_NOTIFY, data, count);
 
-        if (length >= MESSAGE_TEXTSIZE)
-            return channel_toolong();
+        if (!message)
+            return 0;
 
-        buffer_clear(&error, sizeof (struct message_error));
-        buffer_copy(error.text, data, length);
-
-        count = sizeof (struct message_error);
-        data = &error;
-
-        if (exitcode == MESSAGE_STATUS_OK)
+        if (message->level <= MESSAGE_NOTIFY_ERROR && exitcode == MESSAGE_STATUS_OK)
             exitcode = MESSAGE_STATUS_ERROR;
 
     }
@@ -368,6 +380,15 @@ unsigned int channel_send_fmtv(unsigned int target, unsigned int event, char *fm
     char buffer[MESSAGE_SIZE];
 
     return channel_send(target, event, cstring_write_fmtv(buffer, MESSAGE_SIZE, 0, fmt, args), buffer);
+
+}
+
+unsigned int channel_notifyv(unsigned int target, unsigned int level, char *fmt, void **args)
+{
+
+    char buffer[MESSAGE_SIZE];
+
+    return notify(target, level, cstring_write_fmtv(buffer, MESSAGE_SIZE, 0, fmt, args), buffer);
 
 }
 
@@ -581,11 +602,14 @@ void channel_abort(void)
     if (owner)
     {
 
-        struct message_error error;
+        struct message_notify message;
 
-        buffer_clear(&error, sizeof (struct message_error));
-        buffer_copy(error.text, "Process aborted\n", 16);
-        abortplace(routetarget(owner, MESSAGE_TYPE_ERROR), routeevent(owner, MESSAGE_TYPE_ERROR), sizeof (struct message_error), &error);
+        buffer_clear(&message, sizeof (struct message_notify));
+        buffer_copy(message.text, "Process aborted\n", 16);
+
+        message.level = MESSAGE_NOTIFY_ERROR;
+
+        abortplace(routetarget(owner, MESSAGE_TYPE_NOTIFY), routeevent(owner, MESSAGE_TYPE_NOTIFY), sizeof (struct message_notify), &message);
 
     }
 

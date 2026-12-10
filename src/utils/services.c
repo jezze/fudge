@@ -13,7 +13,7 @@ static void onmain(struct message *message)
     if (!id)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Service not found: namesrv\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: namesrv\n");
 
         return;
 

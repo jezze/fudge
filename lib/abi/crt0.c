@@ -8,7 +8,7 @@ static unsigned int started;
 void panic(unsigned int source, char *file, unsigned int line)
 {
 
-    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Process panic! File %s on line %u\n", file, &line);
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Process panic! File %s on line %u\n", file, &line);
     channel_exit();
     call_despawn();
 

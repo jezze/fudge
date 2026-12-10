@@ -1,14 +1,15 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define LEVELS                          5
+#define LEVELS                          6
 
 static char *levels[LEVELS] = {
     "NULL",
     "CRIT",
     "ERRO",
     "WARN",
-    "INFO"
+    "INFO",
+    "DATA"
 };
 
 static unsigned int output;

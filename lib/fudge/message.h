@@ -25,12 +25,17 @@
 #define MESSAGE_STATUS_ERROR            0x01
 #define MESSAGE_STATUS_ABORTED          0x02
 #define MESSAGE_STATUS_EXIT             0x03
+#define MESSAGE_NOTIFY_CRITICAL         0x01
+#define MESSAGE_NOTIFY_ERROR            0x02
+#define MESSAGE_NOTIFY_WARNING          0x03
+#define MESSAGE_NOTIFY_INFO             0x04
+#define MESSAGE_NOTIFY_OUTPUT           0x05
 #define MESSAGE_TYPE_MAIN               0x01
 #define MESSAGE_TYPE_TERM               0x02
 #define MESSAGE_TYPE_INTERRUPT          0x03
 #define MESSAGE_TYPE_PATH               0x05
 #define MESSAGE_TYPE_DATA               0x06
-#define MESSAGE_TYPE_ERROR              0x07
+#define MESSAGE_TYPE_NOTIFY             0x07
 #define MESSAGE_TYPE_STATUS             0x08
 #define MESSAGE_TYPE_LINK               0x09
 #define MESSAGE_TYPE_UNLINK             0x0A
@@ -155,9 +160,10 @@ struct message_consoledata
 
 };
 
-struct message_error
+struct message_notify
 {
 
+    unsigned int level;
     char text[MESSAGE_TEXTSIZE];
 
 };
@@ -190,6 +196,7 @@ struct message_status
 struct message_loginfo
 {
 
+    unsigned int source;
     unsigned int level;
     unsigned int count;
 

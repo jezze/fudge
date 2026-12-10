@@ -382,7 +382,7 @@ static void play(unsigned int source, struct wav *wav, unsigned int target, unsi
     if (!passthrough)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "No 16-bit format from audio service: %s\n", config_getstring("audio-service"));
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "No 16-bit format from audio service: %s\n", config_getstring("audio-service"));
 
         return;
 
@@ -422,7 +422,7 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
     if (fs_read_full(target, id, &riff, sizeof (struct riff), 0) != sizeof (struct riff) || !buffer_match(riff.id, "RIFF", 4) || !buffer_match(riff.format, "WAVE", 4))
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a WAV file: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a WAV file: %s\n", path);
 
         return;
 
@@ -442,7 +442,7 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
         {
 
             if (!found || !checkwav(&wav))
-                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Not a supported WAV file: %s\n", path);
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported WAV file: %s\n", path);
             else
                 play(source, &wav, target, id, offset, (size > 0xFFFFFFFF - offset) ? 0xFFFFFFFF : offset + size);
 
@@ -454,7 +454,7 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
 
     }
 
-    channel_send_fmt(source, MESSAGE_TYPE_ERROR, "No sound data in: %s\n", path);
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "No sound data in: %s\n", path);
 
 }
 
@@ -464,7 +464,7 @@ static unsigned int lookup(unsigned int source)
     audio = channel_lookup(config_getstring("audio-service"));
 
     if (!audio)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "Audio service not found: %s\n", config_getstring("audio-service"));
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Audio service not found: %s\n", config_getstring("audio-service"));
 
     return audio;
 
@@ -519,7 +519,7 @@ static void onpath(struct message *message)
     if (!id)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Path not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
 
         return;
 

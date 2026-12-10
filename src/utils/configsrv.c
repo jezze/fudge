@@ -724,7 +724,7 @@ static void onqueryrequest(struct message *message)
     if (nrequests == REQUESTS || message->length >= NAMESSIZE)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not take request on service: %s\n", config_getstring("service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not take request on service: %s\n", config_getstring("service"));
 
         return;
 
@@ -773,7 +773,7 @@ static void onlink(struct message *message)
     if ((index == nlinks && nlinks == NUM_LINKS) || message->length >= NAMESSIZE)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not link to service: %s\n", config_getstring("service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not link to service: %s\n", config_getstring("service"));
 
         return;
 
@@ -805,7 +805,7 @@ static void onmain(struct message *message)
     if (!channel_announce(config_getstring("service")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
         return;
 

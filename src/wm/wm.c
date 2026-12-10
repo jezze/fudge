@@ -568,7 +568,7 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
         image->pixels = fs_mmap(target, id, 0);
 
     if (!image->pixels)
-        channel_send_fmt(state.owner, MESSAGE_TYPE_ERROR, "Could not load image: initrd:data/toffee/%s.tof\n", name);
+        channel_notify(state.owner, MESSAGE_NOTIFY_ERROR, "Could not load image: initrd:data/toffee/%s.tof\n", name);
 
 }
 
@@ -4172,7 +4172,7 @@ static void onmain(struct message *message)
     if (!channel_announce(config_getstring("service")))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
         if (config)
             channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
