@@ -77,6 +77,7 @@
 #define FONT_STEPHEIGHT     320
 #define FONT_LINEHEIGHT     12
 #define FONT_LINESTEP       4
+#define ICON_MINSIZE        12
 #define MOUSE_MOVEMAX       127
 #define MOUSE_POSITIONMAX   65535
 #define SCROLL_PAGEMIN      16
@@ -5197,7 +5198,7 @@ static void applyfonts(unsigned int height)
     pool_loadfont(1, fontb[factor]);
     pool_setfont(1, lineheight);
     render_setunit(factor + 1);
-    loadicons(lineheight);
+    loadicons(util_max(lineheight / 2, ICON_MINSIZE));
 
 }
 
