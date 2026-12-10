@@ -146,6 +146,25 @@ static void mountgpt(unsigned int source, unsigned int target, unsigned int ipar
 
 }
 
+static unsigned int waitdevice(char *service, char *path)
+{
+
+    unsigned int unit = channel_lookup(service);
+    unsigned int target;
+
+    if (!unit)
+        return channel_lookup(path);
+
+    channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+
+    while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
+
+    channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    return target;
+
+}
+
 static void mount(unsigned int source, char *service, unsigned int index, unsigned int ipartition, char *name)
 {
 
@@ -154,7 +173,7 @@ static void mount(unsigned int source, char *service, unsigned int index, unsign
 
     cstring_write_fmt(path, SERVICE_PATHSIZE, 0, "%s/%u\\0", service, &index);
 
-    target = channel_lookup(path);
+    target = waitdevice(service, path);
 
     if (!target)
         return;

@@ -7,6 +7,7 @@
 #define REQUESTSIZE                     512
 #define RECEIVESIZE                     4096
 #define RESEND                          2000
+#define UNITSIZE                        64
 
 struct lease
 {
@@ -267,16 +268,43 @@ static unsigned int writelease(char *data, unsigned int size, char *device, stru
 
 }
 
+static unsigned int waitdevice(char *path)
+{
+
+    char name[UNITSIZE];
+    unsigned int length = buffer_findbyte(path, cstring_length(path), '/');
+    unsigned int unit;
+    unsigned int target;
+
+    cstring_write_fmt(name, UNITSIZE, 0, "%w\\0", path, &length);
+
+    unit = channel_lookup(name);
+
+    if (!unit)
+        return channel_lookup(path);
+
+    channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+
+    while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
+
+    channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    return target;
+
+}
+
 static void onmain(struct message *message)
 {
 
     char *device = config_getstring("ethernet-service");
-    unsigned int ethernet = channel_lookup(device);
     unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    unsigned int ethernet;
     char type[16];
 
     if (!cstring_match(system_address(device, config_getstring("type"), "type", type, 16), "dynamic"))
         return;
+
+    ethernet = waitdevice(device);
 
     if (ethernet)
     {

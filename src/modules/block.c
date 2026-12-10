@@ -221,6 +221,7 @@ void block_registerinterface(struct block_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -228,6 +229,7 @@ void block_unregisterinterface(struct block_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 
