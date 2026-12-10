@@ -37,6 +37,7 @@ RUN apt-get install -y --no-install-recommends \
     libtool-bin \
     make \
     patch \
+    pkgconf \
     python3-dev \
     rsync \
     texinfo \
