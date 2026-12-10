@@ -17,6 +17,7 @@
 #define DESCRIPTOR_CLASSINTERFACE       0x24
 #define FUNCTIONAL_UNION                0x06
 #define FUNCTIONAL_ETHERNET             0x0F
+#define FILTER_PROMISCUOUS              0x01
 #define FILTER_ALLMULTICAST             0x02
 #define FILTER_DIRECTED                 0x04
 #define FILTER_BROADCAST                0x08
@@ -27,6 +28,7 @@
 #define LANGUAGESIZE                    4
 #define MACSIZE                         6
 #define FRAMESIZE                       1514
+#define MINFRAMESIZE                    60
 #define PACKETMULTIPLE                  64
 
 struct functions
@@ -34,6 +36,13 @@ struct functions
 
     unsigned int data;
     unsigned int macstring;
+
+};
+
+struct frame
+{
+
+    unsigned char destination[MACSIZE];
 
 };
 
@@ -179,7 +188,13 @@ static unsigned int readmac(unsigned int id, unsigned int index)
 static void onreceive(unsigned int id, void *data, unsigned int count)
 {
 
-    ethernet_notifydata(&ethernetinterface, data, count);
+    struct frame *frame = data;
+
+    if (count < MACSIZE)
+        return;
+
+    if ((frame->destination[0] & 1) || buffer_match(frame->destination, mac, MACSIZE))
+        ethernet_notifydata(&ethernetinterface, data, count);
 
 }
 
@@ -199,6 +214,15 @@ static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
         return 0;
 
     buffer_copy(txbuffer, buffer, count);
+
+    if (length < MINFRAMESIZE)
+    {
+
+        buffer_clear(txbuffer + length, MINFRAMESIZE - length);
+
+        length = MINFRAMESIZE;
+
+    }
 
     if (length % PACKETMULTIPLE == 0)
         txbuffer[length++] = 0;
@@ -234,7 +258,8 @@ static void driver_reset(unsigned int id)
     if (!usb_control(id, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_INTERFACE, REQUEST_SETINTERFACE, 1, functions.data, 0, 0))
         return;
 
-    usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPACKETFILTER, FILTER_ALLMULTICAST | FILTER_DIRECTED | FILTER_BROADCAST, usb_getinterface(id), 0, 0);
+    if (!usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPACKETFILTER, FILTER_PROMISCUOUS | FILTER_ALLMULTICAST | FILTER_DIRECTED | FILTER_BROADCAST, usb_getinterface(id), 0, 0))
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "usbnetwork: packet filter not set");
 
     ready = 1;
 

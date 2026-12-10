@@ -510,6 +510,8 @@ static void deliverreceives(struct device *device)
         callback = device->receive;
         count = device->receivecount[index];
         id = device->receiveid;
+        device->receivedone[index] = 0;
+        device->receivenext = (index + 1) % RECEIVES;
 
         spinlock_release(&spinlock);
 
@@ -519,14 +521,7 @@ static void deliverreceives(struct device *device)
         spinlock_acquire(&spinlock);
 
         if (device->slot && device->receiving)
-        {
-
-            device->receivedone[index] = 0;
-            device->receivenext = (index + 1) % RECEIVES;
-
             queuereceive(device, index);
-
-        }
 
         spinlock_release(&spinlock);
 
@@ -637,6 +632,7 @@ static void handletick(unsigned int irq)
     ticks++;
 
     spinlock_release(&spinlock);
+    deliver();
     runhotplug();
 
 }

@@ -134,9 +134,14 @@ static unsigned int handlearp(unsigned int target, struct socket *local, struct 
         break;
 
     case ARP_REPLY:
-        buffer_copy(remote->haddress, pdata, ETHERNET_ADDRSIZE);
+        if (buffer_match(pdata + net_load8(header->hlength), remote->paddress, IPV4_ADDRSIZE))
+        {
 
-        remote->resolved = 1;
+            buffer_copy(remote->haddress, pdata, ETHERNET_ADDRSIZE);
+
+            remote->resolved = 1;
+
+        }
 
         break;
 
