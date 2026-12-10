@@ -83,6 +83,8 @@ static void unpack(struct number *number, ulonglong bits, struct format *format)
     {
 
         number->class = (fraction) ? CLASS_NAN : CLASS_INFINITY;
+        number->exponent = 0;
+        number->mantissa = 0;
 
     }
 
