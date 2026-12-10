@@ -14,10 +14,11 @@
               path "type"
               label "Type"
               type "choice"
-              default "static"
+              default "off"
               options [
-                { value "static" label "Static" }
+                { value "off" label "Off" }
                 { value "dynamic" label "Dynamic" }
+                { value "static" label "Static" }
               ]
             }
             {
