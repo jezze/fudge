@@ -25,21 +25,25 @@
               path "address"
               label "Address"
               when "type=static"
+              hide "type=off"
             }
             {
               path "gateway"
               label "Gateway"
               when "type=static"
+              hide "type=off"
             }
             {
               path "netmask"
               label "Netmask"
               when "type=static"
+              hide "type=off"
             }
             {
               path "dns"
               label "DNS"
               when "type=static"
+              hide "type=off"
             }
           ]
         }

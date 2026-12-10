@@ -340,6 +340,15 @@ static unsigned int isenabled(unsigned int context, unsigned int field)
 
 }
 
+static unsigned int ishidden(unsigned int context, unsigned int field)
+{
+
+    struct mq_text hide = getattribute(field, "hide");
+
+    return hide.length && checkwhen(context, hide, schema.nodes[field].parent);
+
+}
+
 static unsigned int isvalid(char *value)
 {
 
@@ -1401,7 +1410,12 @@ static void renderfields(struct budget *budget, unsigned int fields, unsigned in
         return;
 
     for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
-        renderfield(budget, field, context);
+    {
+
+        if (!ishidden(context, field))
+            renderfield(budget, field, context);
+
+    }
 
 }
 
