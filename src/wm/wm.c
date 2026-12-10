@@ -541,7 +541,7 @@ static unsigned int getquotednumber(char *data, unsigned int count, unsigned int
 
 }
 
-static void loadimage(struct blit_image *image, char *directory, char *name, unsigned int scale, char *palette)
+static void loadimage(struct blit_image *image, char *directory, char *name, unsigned int size, unsigned int scale, char *palette)
 {
 
     char path[IMAGEPATHSIZE];
@@ -558,7 +558,7 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     if (image->pixels)
         fs_munmap(target, fs_walk(target, 0, path));
 
-    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -scale %u -palette \"%s\" initrd:data/toffee/%s.tof %s", &scale, palette, name, path);
+    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -width %u -scale %u -palette \"%s\" initrd:data/toffee/%s.tof %s", &size, &scale, palette, name, path);
     image->pixels = 0;
     image->width = getquotednumber(reply, count, 0);
     image->height = getquotednumber(reply, count, 1);
@@ -582,7 +582,7 @@ static void loadcursor(unsigned int type, char *name, int hotx, int hoty)
     char palette[PALETTESIZE];
 
     cstring_write_fmt(palette, PALETTESIZE, 0, "%H8u %H8u %H8u %H8u\\0", &shadow, &body, &dark, &light);
-    loadimage(&state.cursors[type], "cursor", name, state.cursorscale, palette);
+    loadimage(&state.cursors[type], "cursor", name, 0, state.cursorscale, palette);
     blit_setmouse(type, &state.cursors[type], hotx * (int)state.cursorscale / 100, hoty * (int)state.cursorscale / 100);
 
 }
@@ -596,31 +596,31 @@ static void loadcursors(void)
 
 }
 
-static void loadicon(unsigned int type, char *name)
+static void loadicon(unsigned int type, char *name, unsigned int size)
 {
 
-    loadimage(&state.icons[type], "icon", name, 5, "FFFFFFFF");
+    loadimage(&state.icons[type], "icon", name, size, 100, "FFFFFFFF");
     blit_seticon(type, &state.icons[type]);
 
 }
 
-static void loadicons(void)
+static void loadicons(unsigned int size)
 {
 
-    loadicon(BLIT_ICON_ARROWDOWN, "arrowdown");
-    loadicon(BLIT_ICON_ARROWLEFT, "arrowleft");
-    loadicon(BLIT_ICON_ARROWRIGHT, "arrowright");
-    loadicon(BLIT_ICON_CRITICAL, "critical");
-    loadicon(BLIT_ICON_DIRECTORY, "directory");
-    loadicon(BLIT_ICON_ERROR, "error");
-    loadicon(BLIT_ICON_FILE, "file");
-    loadicon(BLIT_ICON_HAMBURGER, "hamburger");
-    loadicon(BLIT_ICON_INFO, "info");
-    loadicon(BLIT_ICON_MAXIMIZE, "maximize");
-    loadicon(BLIT_ICON_POWER, "power");
-    loadicon(BLIT_ICON_SETTINGS, "settings");
-    loadicon(BLIT_ICON_WARNING, "warning");
-    loadicon(BLIT_ICON_X, "x");
+    loadicon(BLIT_ICON_ARROWDOWN, "arrowdown", size);
+    loadicon(BLIT_ICON_ARROWLEFT, "arrowleft", size);
+    loadicon(BLIT_ICON_ARROWRIGHT, "arrowright", size);
+    loadicon(BLIT_ICON_CRITICAL, "critical", size);
+    loadicon(BLIT_ICON_DIRECTORY, "directory", size);
+    loadicon(BLIT_ICON_ERROR, "error", size);
+    loadicon(BLIT_ICON_FILE, "file", size);
+    loadicon(BLIT_ICON_HAMBURGER, "hamburger", size);
+    loadicon(BLIT_ICON_INFO, "info", size);
+    loadicon(BLIT_ICON_MAXIMIZE, "maximize", size);
+    loadicon(BLIT_ICON_POWER, "power", size);
+    loadicon(BLIT_ICON_SETTINGS, "settings", size);
+    loadicon(BLIT_ICON_WARNING, "warning", size);
+    loadicon(BLIT_ICON_X, "x", size);
 
 }
 
@@ -4167,7 +4167,6 @@ static void onmain(struct message *message)
 
     loadconfig(config);
     loadcursors();
-    loadicons();
 
     selectvideos();
 
@@ -5198,6 +5197,7 @@ static void applyfonts(unsigned int height)
     pool_loadfont(1, fontb[factor]);
     pool_setfont(1, lineheight);
     render_setunit(factor + 1);
+    loadicons(lineheight);
 
 }
 
