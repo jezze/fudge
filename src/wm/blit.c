@@ -310,6 +310,13 @@ void blit_iconarrowright(struct blit_display *display, struct util_region *regio
 
 }
 
+void blit_iconcritical(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_CRITICAL], region, line, x0, x2, color);
+
+}
+
 void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
@@ -325,6 +332,13 @@ void blit_icondirectory(struct blit_display *display, struct util_region *region
 
 }
 
+void blit_iconerror(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_ERROR], region, line, x0, x2, color);
+
+}
+
 void blit_iconfile(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
@@ -336,6 +350,13 @@ void blit_iconhamburger(struct blit_display *display, struct util_region *region
 {
 
     bliticon(display, &icons[BLIT_ICON_HAMBURGER], region, line, x0, x2, color);
+
+}
+
+void blit_iconinfo(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_INFO], region, line, x0, x2, color);
 
 }
 
@@ -357,6 +378,13 @@ void blit_iconsettings(struct blit_display *display, struct util_region *region,
 {
 
     bliticon(display, &icons[BLIT_ICON_SETTINGS], region, line, x0, x2, color);
+
+}
+
+void blit_iconwarning(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color)
+{
+
+    bliticon(display, &icons[BLIT_ICON_WARNING], region, line, x0, x2, color);
 
 }
 

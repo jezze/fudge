@@ -1011,14 +1011,22 @@ static void textrender(struct blit_display *display, struct widget *widget, stru
 static void blitsourceicon(struct blit_display *display, char *source, struct util_region *region, int line, int x0, int x2, unsigned int color)
 {
 
-    if (cstring_match(source, "directory"))
+    if (cstring_match(source, "critical"))
+        blit_iconcritical(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "directory"))
         blit_icondirectory(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "error"))
+        blit_iconerror(display, region, line, x0, x2, color);
     else if (cstring_match(source, "file"))
         blit_iconfile(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "info"))
+        blit_iconinfo(display, region, line, x0, x2, color);
     else if (cstring_match(source, "power"))
         blit_iconpower(display, region, line, x0, x2, color);
     else if (cstring_match(source, "settings"))
         blit_iconsettings(display, region, line, x0, x2, color);
+    else if (cstring_match(source, "warning"))
+        blit_iconwarning(display, region, line, x0, x2, color);
 
 }
 

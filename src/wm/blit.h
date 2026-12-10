@@ -12,7 +12,11 @@
 #define BLIT_ICON_FILE                  7
 #define BLIT_ICON_POWER                 8
 #define BLIT_ICON_SETTINGS              9
-#define BLIT_ICONS                      10
+#define BLIT_ICON_CRITICAL              10
+#define BLIT_ICON_ERROR                 11
+#define BLIT_ICON_WARNING               12
+#define BLIT_ICON_INFO                  13
+#define BLIT_ICONS                      14
 
 struct blit_image
 {
@@ -40,13 +44,17 @@ void blit_text(struct blit_display *display, struct text_font *font, char *text,
 void blit_iconarrowdown(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconarrowleft(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconarrowright(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconcritical(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_icondirectory(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconerror(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconfile(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconcursor(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconhamburger(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconinfo(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconmaximize(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconpower(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconsettings(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
+void blit_iconwarning(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 void blit_iconx(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int color);
 struct util_region blit_getmouseregion(unsigned int type, int mx, int my);
 void blit_mouse(struct blit_display *display, unsigned int type, int mx, int my, int line, int x0, int x2);

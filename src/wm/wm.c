@@ -610,12 +610,16 @@ static void loadicons(void)
     loadicon(BLIT_ICON_ARROWDOWN, "arrowdown");
     loadicon(BLIT_ICON_ARROWLEFT, "arrowleft");
     loadicon(BLIT_ICON_ARROWRIGHT, "arrowright");
+    loadicon(BLIT_ICON_CRITICAL, "critical");
     loadicon(BLIT_ICON_DIRECTORY, "directory");
+    loadicon(BLIT_ICON_ERROR, "error");
     loadicon(BLIT_ICON_FILE, "file");
     loadicon(BLIT_ICON_HAMBURGER, "hamburger");
+    loadicon(BLIT_ICON_INFO, "info");
     loadicon(BLIT_ICON_MAXIMIZE, "maximize");
     loadicon(BLIT_ICON_POWER, "power");
     loadicon(BLIT_ICON_SETTINGS, "settings");
+    loadicon(BLIT_ICON_WARNING, "warning");
     loadicon(BLIT_ICON_X, "x");
 
 }

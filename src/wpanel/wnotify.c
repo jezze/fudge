@@ -3,11 +3,14 @@
 
 #define TIMER_HIDE                      0
 #define TEXTSIZE                        80
+#define LEVELS                          6
 
+static char *icons[LEVELS] = {"", "critical", "error", "warning", "info", ""};
 static unsigned int wm;
 static unsigned int timer;
 static char last[TEXTSIZE];
 static unsigned int lastcount;
+static unsigned int lastlevel;
 static unsigned int repeats;
 
 static void settimer(unsigned int id, unsigned int ms)
@@ -25,6 +28,8 @@ static void settimer(unsigned int id, unsigned int ms)
 
 static void show(void)
 {
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify-icon source \"%s\"\n", icons[lastlevel]);
 
     if (repeats > 1)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify label \"%w (%u)\"\n= notify-panel display \"block\"\n", last, &lastcount, &repeats);
@@ -54,7 +59,7 @@ static void onloginfo(struct message *message)
     unsigned int count;
     unsigned int i;
 
-    if (!loginfo || !loginfo->level || loginfo->level > config_getdecimal("level"))
+    if (!loginfo || !loginfo->level || loginfo->level >= LEVELS || loginfo->level > config_getdecimal("level"))
         return;
 
     data = (char *)(loginfo + 1);
@@ -73,7 +78,7 @@ static void onloginfo(struct message *message)
     for (i = 0; i < count; i++)
         text[i] = (data[i] == '"') ? '\'' : ((unsigned char)data[i] < ' ') ? ' ' : data[i];
 
-    if (count == lastcount && buffer_match(text, last, count))
+    if (count == lastcount && loginfo->level == lastlevel && buffer_match(text, last, count))
     {
 
         repeats++;
@@ -86,6 +91,7 @@ static void onloginfo(struct message *message)
         buffer_copy(last, text, count);
 
         lastcount = count;
+        lastlevel = loginfo->level;
         repeats = 1;
 
     }
@@ -105,7 +111,7 @@ static void onmain(struct message *message)
     if (wm && timer && log)
     {
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"notify-panel\" in \"panel-notify\" display \"none\" padding \"3\"\n+ text id \"notify\" in \"notify-panel\" label \"\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ panel id \"notify-panel\" in \"panel-notify\" display \"none\" flow \"horizontal\" padding \"3\" spacing \"2\"\n+ icon id \"notify-icon\" in \"notify-panel\" source \"\"\n+ text id \"notify\" in \"notify-panel\" valign \"middle\" label \"\"\n");
         channel_send(log, MESSAGE_TYPE_LINK, 0, 0);
         channel_hold();
         channel_send(log, MESSAGE_TYPE_UNLINK, 0, 0);
