@@ -48,12 +48,12 @@ RUN rm -rf /var/lib/apt/lists/*
 
 RUN cd /tmp \
     && wget -q http://crosstool-ng.org/download/crosstool-ng/crosstool-ng-${CTNG_VERSION}.tar.bz2 \
-    && tar xjf crosstool-ng-${CTNG_VERSION}.tar.bz2 \
+    && tar xjf crosstool-ng-${CTNG_VERSION}.tar.bz2
 
-RUN cd crosstool-ng-${CTNG_VERSION} \
+RUN cd /tmp/crosstool-ng-${CTNG_VERSION} \
     && ./configure \
     && make \
-    && make install \
+    && make install
 
 RUN cd / && rm -rf /tmp/crosstool-ng-*
 
