@@ -574,17 +574,25 @@ static void load(void)
     dirty = 0;
 
     if (!readblocks(0, scratch, blockinfo.blocksize))
+    {
+
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not read %s/%u\n", config_getstring("block-service"), &disks[disk]);
+
         return;
+
+    }
 
     buffer_copy(&mbr, scratch, sizeof (struct mbr));
 
     if (!mbr_validate(&mbr))
         return;
 
-    if (mbr.partition[0].systemid == 0xEE)
-        table = (loadgpt()) ? TABLE_GPT : TABLE_NONE;
-    else
+    if (mbr.partition[0].systemid != 0xEE)
         table = TABLE_MBR;
+    else if (loadgpt())
+        table = TABLE_GPT;
+    else
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "The GPT on %s/%u is damaged or not supported\n", config_getstring("block-service"), &disks[disk]);
 
 }
 
@@ -965,6 +973,8 @@ static void opendisk(unsigned int wm, unsigned int index)
 
         block = 0;
 
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not open %s\n", name);
+
     }
 
     refresh(wm);
@@ -1172,8 +1182,10 @@ static void removeselected(unsigned int wm)
 static void writetable(unsigned int wm)
 {
 
-    if (table != TABLE_GPT || writegpt())
-        writembr();
+    if ((table != TABLE_GPT || writegpt()) && writembr())
+        channel_notify(0, MESSAGE_NOTIFY_INFO, "Partition table written to %s/%u\n", config_getstring("block-service"), &disks[disk]);
+    else
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not write the partition table to %s/%u\n", config_getstring("block-service"), &disks[disk]);
 
     load();
     refresh(wm);
@@ -1702,12 +1714,14 @@ static void createvolume(unsigned int wm)
     if (!channel_lookup(volumename))
     {
 
-        setstatus(wm, "volume-status", "No filesystem found");
+        setstatus(wm, "volume-status", "");
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "No filesystem found on %s/%u partition %u\n", config_getstring("block-service"), &disks[volumedisk], &partition);
 
         return;
 
     }
 
+    channel_notify(0, MESSAGE_NOTIFY_INFO, "Volume %s created\n", volumename);
     closecreate(wm);
     refreshvolumes(wm);
 

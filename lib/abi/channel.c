@@ -219,6 +219,8 @@ static void refuse(struct message *message)
 
 }
 
+static unsigned int place(unsigned int target, unsigned int event, unsigned int count, void *data);
+
 static void dispatch(struct message *message)
 {
 
@@ -231,6 +233,8 @@ static void dispatch(struct message *message)
         listeners[message->type](message);
     else if (isrequest(message->type))
         refuse(message);
+    else if (message->type == MESSAGE_TYPE_NOTIFY && owner && message->source != owner)
+        place(routetarget(owner, MESSAGE_TYPE_NOTIFY), routeevent(owner, MESSAGE_TYPE_NOTIFY), message->length, message->data);
 
     finish(message);
 
@@ -249,7 +253,7 @@ static unsigned int notify(unsigned int target, unsigned int level, unsigned int
 
     message.level = level;
 
-    return channel_send(target, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &message);
+    return channel_send(resolve(target), MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &message);
 
 }
 

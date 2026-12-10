@@ -144,6 +144,7 @@ static void showfile(void)
             {
 
                 channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 16 KB are shown)\"\n", &chunks);
+                channel_notify(0, MESSAGE_NOTIFY_WARNING, "%s is larger than 16 KB, opened read-only\n", path);
 
                 chunks++;
 
@@ -157,10 +158,7 @@ static void showfile(void)
         else
         {
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" label \"Could not open %s\"\n", &chunks, path);
-
-            chunks++;
-
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not open %s\n", path);
             setbuttons();
 
             return;
@@ -243,6 +241,13 @@ static unsigned int writefile(void)
         }
 
     }
+
+    if (total != count)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save %s, the text is too large\n", path);
+    else if (!saved)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save %s\n", path);
+    else
+        channel_notify(0, MESSAGE_NOTIFY_INFO, "Saved %s\n", path);
 
     return saved;
 
