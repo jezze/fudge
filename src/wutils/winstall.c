@@ -20,7 +20,7 @@ struct archive
     unsigned int offset;
     unsigned int count;
     unsigned int ino;
-    unsigned int failed;
+    char *failed;
 
 };
 
@@ -29,13 +29,6 @@ static unsigned int nvolumes;
 static unsigned int volume;
 static unsigned char archivebuffer[ARCHIVESIZE];
 static unsigned char chunk[CHUNKSIZE];
-
-static void setstate(unsigned int wm, char *state)
-{
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= state label \"%s\"\n", state);
-
-}
 
 static unsigned int createfile(unsigned int target, char *path)
 {
@@ -60,7 +53,7 @@ static void flush(struct archive *archive)
 {
 
     if (archive->count && fs_write_all(archive->target, archive->id, archivebuffer, archive->count, archive->offset) != archive->count)
-        archive->failed = 1;
+        archive->failed = "write failed";
 
     archive->offset += archive->count;
     archive->count = 0;
@@ -130,7 +123,7 @@ static void writefile(struct archive *archive, unsigned int source, unsigned int
         if (!count)
         {
 
-            archive->failed = 1;
+            archive->failed = "read failed";
 
             return;
 
@@ -191,7 +184,7 @@ static void writedirectory(struct archive *archive, unsigned int source, unsigne
 
 }
 
-static unsigned int writeinitrd(char *path)
+static char *writeinitrd(char *path)
 {
 
     unsigned int source = fs_auth("initrd:");
@@ -205,18 +198,21 @@ static unsigned int writeinitrd(char *path)
     archive.ino = 0;
     archive.failed = 0;
 
-    if (!root || !archive.id)
-        return 0;
+    if (!root)
+        return "initrd not found";
+
+    if (!archive.id)
+        return "file could not be created";
 
     writedirectory(&archive, source, root, "initrd");
     writeheader(&archive, 0, 0, "TRAILER!!!");
     flush(&archive);
 
-    return !archive.failed;
+    return archive.failed;
 
 }
 
-static unsigned int copyfile(char *from, char *to)
+static char *copyfile(char *from, char *to)
 {
 
     unsigned int source = fs_auth(from);
@@ -226,20 +222,23 @@ static unsigned int copyfile(char *from, char *to)
     unsigned int offset = 0;
     unsigned int count;
 
+    if (!sourceid)
+        return "kernel not found";
+
     if (!targetid)
-        return 0;
+        return "file could not be created";
 
     while ((count = fs_read(source, sourceid, chunk, CHUNKSIZE, offset)))
     {
 
         if (fs_write_all(target, targetid, chunk, count, offset) != count)
-            return 0;
+            return "write failed";
 
         offset += count;
 
     }
 
-    return offset != 0;
+    return (offset) ? 0 : "kernel is empty";
 
 }
 
@@ -248,32 +247,34 @@ static void install(unsigned int wm)
 
     char kernel[PATHSIZE];
     char initrd[PATHSIZE];
+    char *failed;
 
     cstring_write_fmt(kernel, PATHSIZE, 0, "%s:fudge\\0", volumes[volume]);
     cstring_write_fmt(initrd, PATHSIZE, 0, "%s:fudge.cpio\\0", volumes[volume]);
-    setstate(wm, "Copying kernel");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"disabled\"\n");
 
-    if (!copyfile(config_getstring("kernel"), kernel))
+    failed = copyfile(config_getstring("kernel"), kernel);
+
+    if (failed)
     {
 
-        setstate(wm, "Could not copy the kernel");
-
-        return;
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not install %s (%s)\n", kernel, failed);
 
     }
 
-    setstate(wm, "Writing initrd");
-
-    if (!writeinitrd(initrd))
+    else
     {
 
-        setstate(wm, "Could not write the initrd");
+        failed = writeinitrd(initrd);
 
-        return;
+        if (failed)
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not install %s (%s)\n", initrd, failed);
+        else
+            channel_notify(0, MESSAGE_NOTIFY_INFO, "Installed to %s:\n", volumes[volume]);
 
     }
 
-    setstate(wm, "Done");
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"normal\"\n");
 
 }
 
@@ -333,7 +334,9 @@ static void sendvolumes(unsigned int wm)
     }
 
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"%s\"\n", (nvolumes) ? "normal" : "disabled");
-    setstate(wm, (nvolumes) ? "Ready" : "No mounted volumes");
+
+    if (!nvolumes)
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "No mounted volumes to install to\n");
 
 }
 

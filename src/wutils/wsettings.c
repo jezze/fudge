@@ -126,6 +126,7 @@ static unsigned int selectingfile;
 static unsigned int isselecting;
 static unsigned int isopening;
 static char pending[LABEL_SIZE];
+static unsigned int iscut;
 static unsigned int newrecord = MQ_NONE;
 static char newdevice[DEVICE_SIZE];
 static struct mq_node replynodes[NUM_NODES];
@@ -1503,7 +1504,7 @@ static unsigned int hasapply(void)
 
 }
 
-static void render(char *status)
+static void render(void)
 {
 
     struct budget budget;
@@ -1527,9 +1528,14 @@ static void render(char *status)
     if (nfiles)
         outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= window label \"Settings (%s)\"\n", config->path + fs_dirlength(config->path));
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= apply mode \"%s\"\n= status label \"%s\"\n", (haschanges()) ? "normal" : "disabled", (hasapply()) ? "normal" : "disabled", (budget.full && !status[0]) ? "List cut short, too many entries" : status);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= save mode \"%s\"\n= apply mode \"%s\"\n", (haschanges()) ? "normal" : "disabled", (hasapply()) ? "normal" : "disabled");
 
     flush();
+
+    if (budget.full && !iscut)
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "List cut short, too many entries\n");
+
+    iscut = budget.full;
 
 }
 
@@ -1864,7 +1870,7 @@ static void publish(unsigned int source)
     if (!target)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Config service not found: %s\"\n", config_getstring("config-service"));
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Config service not found: %s\n", config_getstring("config-service"));
 
         return;
 
@@ -1887,7 +1893,12 @@ static void publish(unsigned int source)
     }
 
     setarea(area);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= apply mode \"%s\"\n= status label \"%s\"\n", (hasapply()) ? "normal" : "disabled", (failed) ? "Could not apply" : "Applied");
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= apply mode \"%s\"\n", (hasapply()) ? "normal" : "disabled");
+
+    if (failed)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not apply the settings\n");
+    else
+        channel_notify(0, MESSAGE_NOTIFY_INFO, "Applied\n");
 
 }
 
@@ -2008,9 +2019,9 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
         config->unapplied = 1;
 
         if (redraw || target.node == MQ_NONE)
-            render("");
+            render();
         else
-            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= apply mode \"%s\"\n= status label \"\"\n", (hasapply()) ? "normal" : "disabled");
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= apply mode \"%s\"\n", (hasapply()) ? "normal" : "disabled");
 
         if (!redraw && target.node == MQ_NONE)
             focusinserted(target);
@@ -2020,14 +2031,15 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
     else if (config->loaded)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= status label \"Value not accepted: no quotes allowed\"\n");
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "Value not accepted: no quotes allowed\n");
 
     }
 
     else
     {
 
-        render("Edit broke the file, not saving");
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Edit broke the file, not saving\n");
+        render();
 
     }
 
@@ -2132,7 +2144,12 @@ static void save(unsigned int source)
     if (nareas)
         setarea(area);
 
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"%s\"\n= status label \"%s\"\n", (failed) ? "normal" : "disabled", (failed) ? "Could not save every file" : "Saved");
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"%s\"\n", (failed) ? "normal" : "disabled");
+
+    if (failed)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save every file\n");
+    else
+        channel_notify(0, MESSAGE_NOTIFY_INFO, "Saved\n");
 
 }
 
@@ -2152,7 +2169,12 @@ static void onmain(struct message *message)
             setarea(0);
 
         sendareas();
-        render((pending[0] || nfiles) ? pending : "Open a schema (.mqs) file");
+        render();
+
+        if (pending[0])
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s\n", pending);
+        else if (!nfiles)
+            channel_notify(0, MESSAGE_NOTIFY_INFO, "Open a schema (.mqs) file\n");
 
         pending[0] = '\0';
 
@@ -2216,8 +2238,11 @@ static void onconfig(struct message *message)
 
     }
 
+    if (nfiles && !config->loaded)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Edit broke the file, not saving\n");
+
     if (wm)
-        render((nfiles && !config->loaded) ? "Edit broke the file, not saving" : "");
+        render();
 
 }
 
@@ -2229,7 +2254,7 @@ static void onchange(struct message *message)
     if (target && message->source == target)
         channel_send(target, MESSAGE_TYPE_QUERYREQUEST, message->length, message->data);
     else if (wm)
-        render("");
+        render();
 
 }
 
@@ -2252,7 +2277,9 @@ static void onpath(struct message *message)
 
     opened = openschema(message->data);
 
-    if (opened.error && !pending[0])
+    if (opened.error && wm)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, message->data);
+    else if (opened.error && !pending[0])
         cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, message->data);
 
     if (!wm)
@@ -2263,7 +2290,7 @@ static void onpath(struct message *message)
 
         setarea((isopening) ? findarea(opened.file) : area);
         sendareas();
-        render((opened.error) ? pending : "");
+        render();
 
     }
 
@@ -2273,11 +2300,10 @@ static void onpath(struct message *message)
         if (nareas)
             setarea(area);
 
-        render(pending);
+        render();
 
     }
 
-    pending[0] = '\0';
     isopening = 0;
 
 }
@@ -2335,7 +2361,7 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
         if (field < NUM_NODES)
             setchosen(field, key);
 
-        render("");
+        render();
 
     }
 
@@ -2347,7 +2373,7 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
         if (field < NUM_NODES)
             config->selected[field] = cstring_read_value(key.start, key.length, 10);
 
-        render("");
+        render();
 
     }
 
@@ -2355,7 +2381,7 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
     {
 
         setarea(cstring_read_value(key.start, key.length, 10));
-        render("");
+        render();
 
     }
 

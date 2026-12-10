@@ -8,4 +8,3 @@
 + button in "bottom" label "Open" onclick "open"
 + button id "save" in "bottom" mode "disabled" label "Save" onclick "save"
 + button id "apply" in "bottom" mode "disabled" label "Apply" onclick "apply"
-+ text id "status" in "bottom" valign "middle" label ""

@@ -32,6 +32,9 @@ static void createmem(void)
 
     }
 
+    if (!memid)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not create a mem: file for the image\n");
+
 }
 
 static void showimage(void)

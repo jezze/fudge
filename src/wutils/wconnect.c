@@ -3,6 +3,7 @@
 
 #define URLSIZE                         256
 #define RESPONSESIZE                    0x8000
+#define STATUSSIZE                      128
 
 static char url[URLSIZE] = "http://";
 static char response[RESPONSESIZE];
@@ -61,13 +62,6 @@ static void seturl(char *s)
 
 }
 
-static void showstatus(unsigned int wm, char *text)
-{
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"%s\"\n", text);
-
-}
-
 static void open(unsigned int wm)
 {
 
@@ -79,7 +73,7 @@ static void open(unsigned int wm)
     if (!isvalid(url, cstring_length(url)))
     {
 
-        showstatus(wm, "The address can not contain quotes");
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "The address can not contain quotes\n");
 
         return;
 
@@ -90,13 +84,13 @@ static void open(unsigned int wm)
     if (!parsed.host || !cstring_length(parsed.host))
     {
 
-        showstatus(wm, "Enter an address to open");
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "Enter an address to open\n");
 
         return;
 
     }
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"Connecting to %s...\"\n", parsed.host);
+    channel_notify(0, MESSAGE_NOTIFY_INFO, "Connecting to %s\n", parsed.host);
 
     count = system_feed(0, 0, response, RESPONSESIZE, "webc -url \"%s\"", url);
 
@@ -116,17 +110,13 @@ static void open(unsigned int wm)
 
             }
 
-            else if (isvalid(response, length))
-            {
-
-                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"%w\"\n", response, &length);
-
-            }
-
             else
             {
 
-                showstatus(wm, "The server answered with an error");
+                if (length > STATUSSIZE)
+                    length = STATUSSIZE;
+
+                channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s answered: %w\n", parsed.host, response, &length);
 
             }
 
@@ -136,7 +126,7 @@ static void open(unsigned int wm)
 
     }
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"Could not load from %s\"\n", parsed.host);
+    channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not load from %s\n", parsed.host);
 
 }
 
