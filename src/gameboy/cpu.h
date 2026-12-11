@@ -5,6 +5,22 @@
 #define VRAM_SIZE                       0x2000
 #define HRAM_SIZE                       0x0100
 #define OAM_SIZE                        0x00A0
+#define RTC_SIZE                        5
+#define RTC_SEC                         0
+#define RTC_MIN                         1
+#define RTC_HOUR                        2
+#define RTC_YDAY                        3
+#define RTC_HIGH                        4
+#define TAC_RATE                        0x03
+#define TAC_ENABLE                      0x04
+#define JOYPAD_A                        0x01
+#define JOYPAD_B                        0x02
+#define JOYPAD_SELECT                   0x04
+#define JOYPAD_START                    0x08
+#define JOYPAD_RIGHT                    0x10
+#define JOYPAD_LEFT                     0x20
+#define JOYPAD_UP                       0x40
+#define JOYPAD_DOWN                     0x80
 
 struct tm
 {
@@ -25,6 +41,16 @@ enum gb_init_error_e
 
 };
 
+enum lcd_mode_e
+{
+
+    LCD_HBLANK = 0,
+    LCD_VBLANK = 1,
+    LCD_SEARCH_OAM = 2,
+    LCD_TRANSFER = 3
+
+};
+
 enum gb_error_e
 {
 
@@ -36,113 +62,27 @@ enum gb_error_e
 
 };
 
+struct cpu_flags_s
+{
+
+    unsigned int z : 1;
+    unsigned int n : 1;
+    unsigned int h : 1;
+    unsigned int c : 1;
+
+};
+
 struct cpu_registers_s
 {
 
-    union
-    {
-
-        struct
-        {
-
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-            unsigned char a;
-#endif
-
-            union
-            {
-
-                struct
-                {
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-                    unsigned char z : 1;
-                    unsigned char n : 1;
-                    unsigned char h : 1;
-                    unsigned char c : 1;
-                    unsigned char unused : 4;
-#else
-                    unsigned char unused : 4;
-                    unsigned char c : 1;
-                    unsigned char h : 1;
-                    unsigned char n : 1;
-                    unsigned char z : 1;
-#endif
-                } f_bits;
-
-                unsigned char f;
-
-            };
-
-#if __BYTE_ORDER__ != __ORDER_BIG_ENDIAN__
-            unsigned char a;
-#endif
-
-        };
-
-        unsigned short af;
-
-    };
-
-    union
-    {
-
-        struct
-        {
-
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-            unsigned char b;
-            unsigned char c;
-#else
-            unsigned char c;
-            unsigned char b;
-#endif
-
-        };
-
-        unsigned short bc;
-
-    };
-
-    union
-    {
-
-        struct
-        {
-
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-            unsigned char d;
-            unsigned char e;
-#else
-            unsigned char e;
-            unsigned char d;
-#endif
-
-        };
-
-        unsigned short de;
-
-    };
-
-    union
-    {
-
-        struct
-        {
-
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-            unsigned char h;
-            unsigned char l;
-#else
-            unsigned char l;
-            unsigned char h;
-#endif
-
-        };
-
-        unsigned short hl;
-
-    };
-
+    unsigned char a;
+    struct cpu_flags_s f_bits;
+    unsigned char b;
+    unsigned char c;
+    unsigned char d;
+    unsigned char e;
+    unsigned char h;
+    unsigned char l;
     unsigned short sp;
     unsigned short pc;
 
@@ -152,27 +92,7 @@ struct gb_registers_s
 {
 
     unsigned char TIMA, TMA, DIV;
-    union
-    {
-
-        struct
-        {
-
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-            unsigned char unused : 5;
-            unsigned char tac_enable : 1;
-            unsigned char tac_rate : 2;
-#else
-            unsigned char tac_rate : 2;
-            unsigned char tac_enable : 1;
-            unsigned char unused : 5;
-#endif
-        };
-
-        unsigned char TAC;
-
-    };
-
+    unsigned char TAC;
     unsigned char LCDC;
     unsigned char STAT;
     unsigned char SCY;
@@ -212,25 +132,11 @@ struct gb_s
     void (*gb_error)(struct gb_s*, const enum gb_error_e, const unsigned short val);
     unsigned char (*gb_serial_transfer)(struct gb_s*, const unsigned char);
 
-    struct
-    {
-
-        unsigned int gb_halt : 1;
-        unsigned int gb_ime : 1;
-        unsigned int gb_bios_enable : 1;
-        unsigned int gb_frame : 1;
-
-        enum
-        {
-
-            LCD_HBLANK = 0,
-            LCD_VBLANK = 1,
-            LCD_SEARCH_OAM = 2,
-            LCD_TRANSFER = 3
-
-        } lcd_mode : 2;
-
-    };
+    unsigned int gb_halt : 1;
+    unsigned int gb_ime : 1;
+    unsigned int gb_bios_enable : 1;
+    unsigned int gb_frame : 1;
+    unsigned int lcd_mode : 2;
 
     unsigned char mbc;
     unsigned char cart_ram;
@@ -241,23 +147,7 @@ struct gb_s
     unsigned char enable_cart_ram;
     unsigned char cart_mode_select;
 
-    union
-    {
-
-        struct
-        {
-
-            unsigned char sec;
-            unsigned char min;
-            unsigned char hour;
-            unsigned char yday;
-            unsigned char high;
-
-        } rtc_bits;
-
-        unsigned char cart_rtc[5];
-
-    };
+    unsigned char cart_rtc[RTC_SIZE];
 
     struct cpu_registers_s cpu_reg;
     struct gb_registers_s gb_reg;
@@ -284,38 +174,7 @@ struct gb_s
 
         unsigned int interlace : 1;
         unsigned int frame_skip : 1;
-
-        union
-        {
-
-            struct
-            {
-
-#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-                unsigned int down : 1;
-                unsigned int up : 1;
-                unsigned int left : 1;
-                unsigned int right : 1;
-                unsigned int start : 1;
-                unsigned int select : 1;
-                unsigned int b : 1;
-                unsigned int a : 1;
-#else
-                unsigned int a : 1;
-                unsigned int b : 1;
-                unsigned int select : 1;
-                unsigned int start : 1;
-                unsigned int right : 1;
-                unsigned int left : 1;
-                unsigned int up : 1;
-                unsigned int down : 1;
-#endif
-
-            } joypad_bits;
-
-            unsigned char joypad;
-
-        };
+        unsigned char joypad;
 
     } direct;
 

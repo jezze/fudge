@@ -93,11 +93,11 @@
 #define ADDR_NULL   ((uint32_t)-1)
 
 #define GETSET(name, off) \
-static inline uint32_t get_ ## name(br_ssl_session_cache_lru *cc, uint32_t x) \
+static __inline__ uint32_t get_ ## name(br_ssl_session_cache_lru *cc, uint32_t x) \
 { \
 	return br_dec32be(cc->store + x + (off)); \
 } \
-static inline void set_ ## name(br_ssl_session_cache_lru *cc, \
+static __inline__ void set_ ## name(br_ssl_session_cache_lru *cc, \
 	uint32_t x, uint32_t val) \
 { \
 	br_enc32be(cc->store + x + (off), val); \
@@ -234,7 +234,7 @@ find_replacement_node(br_ssl_session_cache_lru *cc, uint32_t x, uint32_t *al)
  * Set the link at address 'alx' to point to node 'x'. If 'alx' is
  * ADDR_NULL, then this sets the tree root to 'x'.
  */
-static inline void
+static __inline__ void
 set_link(br_ssl_session_cache_lru *cc, uint32_t alx, uint32_t x)
 {
 	if (alx == ADDR_NULL) {

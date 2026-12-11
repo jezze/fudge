@@ -298,10 +298,9 @@ O:=\
     $(DIR_LIB)/ssl/src/x509/x509_minimal.o \
     $(DIR_LIB)/ssl/src/x509/x509_minimal_full.o \
 
-SSL_FLAGS:=-std=c99 -I$(DIR_LIB)/ssl/port -I$(DIR_LIB)/ssl/inc
+SSL_FLAGS:=-I$(DIR_LIB)/ssl/port -I$(DIR_LIB)/ssl/inc
 
-$(DIR_LIB)/ssl/%.o: PP_FLAGS:=$(filter-out -std=c89 -pedantic, $(PP_FLAGS)) $(SSL_FLAGS) -I$(DIR_LIB)/ssl/src
-$(DIR_LIB)/ssl/%.o: CC_FLAGS:=$(filter-out -std=c89 -pedantic, $(CC_FLAGS)) -std=c99
-$(DIR_LIB)/ssl/port/string.o: CC_FLAGS:=$(filter-out -std=c89 -pedantic, $(CC_FLAGS)) -std=c99 -fno-builtin -fno-tree-loop-distribute-patterns
+$(DIR_LIB)/ssl/%.o: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS) -I$(DIR_LIB)/ssl/src
+$(DIR_LIB)/ssl/port/string.o: CC_FLAGS:=$(CC_FLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
 
 include $(DIR_MK)/lib.mk

@@ -213,9 +213,9 @@ br_aes_ct64_ortho(uint64_t *q)
 		(y) = ((a & (uint64_t)ch) >> (s)) | (b & (uint64_t)ch); \
 	} while (0)
 
-#define SWAP2(x, y)    SWAPN(0x5555555555555555, 0xAAAAAAAAAAAAAAAA,  1, x, y)
-#define SWAP4(x, y)    SWAPN(0x3333333333333333, 0xCCCCCCCCCCCCCCCC,  2, x, y)
-#define SWAP8(x, y)    SWAPN(0x0F0F0F0F0F0F0F0F, 0xF0F0F0F0F0F0F0F0,  4, x, y)
+#define SWAP2(x, y)    SWAPN(BR_U64(0x55555555, 0x55555555), BR_U64(0xAAAAAAAA, 0xAAAAAAAA),  1, x, y)
+#define SWAP4(x, y)    SWAPN(BR_U64(0x33333333, 0x33333333), BR_U64(0xCCCCCCCC, 0xCCCCCCCC),  2, x, y)
+#define SWAP8(x, y)    SWAPN(BR_U64(0x0F0F0F0F, 0x0F0F0F0F), BR_U64(0xF0F0F0F0, 0xF0F0F0F0),  4, x, y)
 
 	SWAP2(q[0], q[1]);
 	SWAP2(q[2], q[3]);
@@ -247,18 +247,18 @@ br_aes_ct64_interleave_in(uint64_t *q0, uint64_t *q1, const uint32_t *w)
 	x1 |= (x1 << 16);
 	x2 |= (x2 << 16);
 	x3 |= (x3 << 16);
-	x0 &= (uint64_t)0x0000FFFF0000FFFF;
-	x1 &= (uint64_t)0x0000FFFF0000FFFF;
-	x2 &= (uint64_t)0x0000FFFF0000FFFF;
-	x3 &= (uint64_t)0x0000FFFF0000FFFF;
+	x0 &= BR_U64(0x0000FFFF, 0x0000FFFF);
+	x1 &= BR_U64(0x0000FFFF, 0x0000FFFF);
+	x2 &= BR_U64(0x0000FFFF, 0x0000FFFF);
+	x3 &= BR_U64(0x0000FFFF, 0x0000FFFF);
 	x0 |= (x0 << 8);
 	x1 |= (x1 << 8);
 	x2 |= (x2 << 8);
 	x3 |= (x3 << 8);
-	x0 &= (uint64_t)0x00FF00FF00FF00FF;
-	x1 &= (uint64_t)0x00FF00FF00FF00FF;
-	x2 &= (uint64_t)0x00FF00FF00FF00FF;
-	x3 &= (uint64_t)0x00FF00FF00FF00FF;
+	x0 &= BR_U64(0x00FF00FF, 0x00FF00FF);
+	x1 &= BR_U64(0x00FF00FF, 0x00FF00FF);
+	x2 &= BR_U64(0x00FF00FF, 0x00FF00FF);
+	x3 &= BR_U64(0x00FF00FF, 0x00FF00FF);
 	*q0 = x0 | (x2 << 8);
 	*q1 = x1 | (x3 << 8);
 }
@@ -269,18 +269,18 @@ br_aes_ct64_interleave_out(uint32_t *w, uint64_t q0, uint64_t q1)
 {
 	uint64_t x0, x1, x2, x3;
 
-	x0 = q0 & (uint64_t)0x00FF00FF00FF00FF;
-	x1 = q1 & (uint64_t)0x00FF00FF00FF00FF;
-	x2 = (q0 >> 8) & (uint64_t)0x00FF00FF00FF00FF;
-	x3 = (q1 >> 8) & (uint64_t)0x00FF00FF00FF00FF;
+	x0 = q0 & BR_U64(0x00FF00FF, 0x00FF00FF);
+	x1 = q1 & BR_U64(0x00FF00FF, 0x00FF00FF);
+	x2 = (q0 >> 8) & BR_U64(0x00FF00FF, 0x00FF00FF);
+	x3 = (q1 >> 8) & BR_U64(0x00FF00FF, 0x00FF00FF);
 	x0 |= (x0 >> 8);
 	x1 |= (x1 >> 8);
 	x2 |= (x2 >> 8);
 	x3 |= (x3 >> 8);
-	x0 &= (uint64_t)0x0000FFFF0000FFFF;
-	x1 &= (uint64_t)0x0000FFFF0000FFFF;
-	x2 &= (uint64_t)0x0000FFFF0000FFFF;
-	x3 &= (uint64_t)0x0000FFFF0000FFFF;
+	x0 &= BR_U64(0x0000FFFF, 0x0000FFFF);
+	x1 &= BR_U64(0x0000FFFF, 0x0000FFFF);
+	x2 &= BR_U64(0x0000FFFF, 0x0000FFFF);
+	x3 &= BR_U64(0x0000FFFF, 0x0000FFFF);
 	w[0] = (uint32_t)x0 | (uint32_t)(x0 >> 16);
 	w[1] = (uint32_t)x1 | (uint32_t)(x1 >> 16);
 	w[2] = (uint32_t)x2 | (uint32_t)(x2 >> 16);
@@ -358,15 +358,15 @@ br_aes_ct64_keysched(uint64_t *comp_skey, const void *key, size_t key_len)
 		q[7] = q[4];
 		br_aes_ct64_ortho(q);
 		comp_skey[j + 0] =
-			  (q[0] & (uint64_t)0x1111111111111111)
-			| (q[1] & (uint64_t)0x2222222222222222)
-			| (q[2] & (uint64_t)0x4444444444444444)
-			| (q[3] & (uint64_t)0x8888888888888888);
+			  (q[0] & BR_U64(0x11111111, 0x11111111))
+			| (q[1] & BR_U64(0x22222222, 0x22222222))
+			| (q[2] & BR_U64(0x44444444, 0x44444444))
+			| (q[3] & BR_U64(0x88888888, 0x88888888));
 		comp_skey[j + 1] =
-			  (q[4] & (uint64_t)0x1111111111111111)
-			| (q[5] & (uint64_t)0x2222222222222222)
-			| (q[6] & (uint64_t)0x4444444444444444)
-			| (q[7] & (uint64_t)0x8888888888888888);
+			  (q[4] & BR_U64(0x11111111, 0x11111111))
+			| (q[5] & BR_U64(0x22222222, 0x22222222))
+			| (q[6] & BR_U64(0x44444444, 0x44444444))
+			| (q[7] & BR_U64(0x88888888, 0x88888888));
 	}
 	return num_rounds;
 }
@@ -383,10 +383,10 @@ br_aes_ct64_skey_expand(uint64_t *skey,
 		uint64_t x0, x1, x2, x3;
 
 		x0 = x1 = x2 = x3 = comp_skey[u];
-		x0 &= (uint64_t)0x1111111111111111;
-		x1 &= (uint64_t)0x2222222222222222;
-		x2 &= (uint64_t)0x4444444444444444;
-		x3 &= (uint64_t)0x8888888888888888;
+		x0 &= BR_U64(0x11111111, 0x11111111);
+		x1 &= BR_U64(0x22222222, 0x22222222);
+		x2 &= BR_U64(0x44444444, 0x44444444);
+		x3 &= BR_U64(0x88888888, 0x88888888);
 		x1 >>= 1;
 		x2 >>= 2;
 		x3 >>= 3;

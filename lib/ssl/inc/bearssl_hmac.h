@@ -93,7 +93,7 @@ void br_hmac_key_init(br_hmac_key_context *kc,
  * \param kc   HMAC key context.
  * \return  the hash function implementation.
  */
-static inline const br_hash_class *br_hmac_key_get_digest(
+static __inline__ const br_hash_class *br_hmac_key_get_digest(
 	const br_hmac_key_context *kc)
 {
 	return kc->dig_vtable;
@@ -151,7 +151,7 @@ void br_hmac_init(br_hmac_context *ctx,
  * \param ctx   the (already initialised) HMAC computation context.
  * \return  the HMAC actual output size.
  */
-static inline size_t
+static __inline__ size_t
 br_hmac_size(br_hmac_context *ctx)
 {
 	return ctx->out_len;
@@ -166,7 +166,7 @@ br_hmac_size(br_hmac_context *ctx)
  * \param hc   HMAC context.
  * \return  the hash function implementation.
  */
-static inline const br_hash_class *br_hmac_get_digest(
+static __inline__ const br_hash_class *br_hmac_get_digest(
 	const br_hmac_context *hc)
 {
 	return hc->dig.vtable;

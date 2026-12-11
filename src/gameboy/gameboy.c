@@ -108,52 +108,57 @@ static void flush(void)
 static void setbutton(unsigned int id, unsigned int pressed)
 {
 
-    unsigned int bit = !pressed;
+    unsigned char mask = 0;
 
     switch (id)
     {
 
     case KEYS_KEY_CURSORUP:
-        gb.direct.joypad_bits.up = bit;
+        mask = JOYPAD_UP;
 
         break;
 
     case KEYS_KEY_CURSORLEFT:
-        gb.direct.joypad_bits.left = bit;
+        mask = JOYPAD_LEFT;
 
         break;
 
     case KEYS_KEY_CURSORRIGHT:
-        gb.direct.joypad_bits.right = bit;
+        mask = JOYPAD_RIGHT;
 
         break;
 
     case KEYS_KEY_CURSORDOWN:
-        gb.direct.joypad_bits.down = bit;
+        mask = JOYPAD_DOWN;
 
         break;
 
     case KEYS_KEY_ENTER:
-        gb.direct.joypad_bits.start = bit;
+        mask = JOYPAD_START;
 
         break;
 
     case KEYS_KEY_BACKSPACE:
-        gb.direct.joypad_bits.select = bit;
+        mask = JOYPAD_SELECT;
 
         break;
 
     case KEYS_KEY_Z:
-        gb.direct.joypad_bits.a = bit;
+        mask = JOYPAD_A;
 
         break;
 
     case KEYS_KEY_X:
-        gb.direct.joypad_bits.b = bit;
+        mask = JOYPAD_B;
 
         break;
 
     }
+
+    if (pressed)
+        gb.direct.joypad &= ~mask;
+    else
+        gb.direct.joypad |= mask;
 
 }
 

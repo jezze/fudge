@@ -140,7 +140,7 @@ le13_to_le8(unsigned char *dst, size_t len, const uint32_t *src)
  * value is the resulting carry. The source (w) and destination (d)
  * arrays may be identical, but shall not overlap partially.
  */
-static inline uint32_t
+static __inline__ uint32_t
 norm13(uint32_t *d, const uint32_t *w, size_t len)
 {
 	size_t u;
@@ -395,7 +395,7 @@ mul20(uint32_t *d, const uint32_t *a, const uint32_t *b)
 #undef CPR
 }
 
-static inline void
+static __inline__ void
 square20(uint32_t *d, const uint32_t *a)
 {
 	mul20(d, a, a);

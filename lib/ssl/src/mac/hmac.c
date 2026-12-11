@@ -24,7 +24,7 @@
 
 #include "inner.h"
 
-static inline size_t
+static __inline__ size_t
 block_size(const br_hash_class *dig)
 {
 	unsigned ls;

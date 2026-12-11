@@ -35,7 +35,7 @@
 /*
  * Test CPU support for PCLMULQDQ.
  */
-static inline int
+static __inline__ int
 pclmul_supported(void)
 {
 	/*
@@ -123,14 +123,14 @@ BR_TARGETS_X86_UP
  */
 #if BR_CLANG
 BR_TARGET("sse2")
-static inline __m128i
+static __inline__ __m128i
 pclmulqdq00(__m128i x, __m128i y)
 {
 	__asm__ ("pclmulqdq $0x00, %1, %0" : "+x" (x) : "x" (y));
 	return x;
 }
 BR_TARGET("sse2")
-static inline __m128i
+static __inline__ __m128i
 pclmulqdq11(__m128i x, __m128i y)
 {
 	__asm__ ("pclmulqdq $0x11, %1, %0" : "+x" (x) : "x" (y));

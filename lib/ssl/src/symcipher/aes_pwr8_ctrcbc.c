@@ -821,7 +821,7 @@ br_aes_pwr8_ctrcbc_decrypt(const br_aes_pwr8_ctrcbc_keys *ctx,
 	}
 }
 
-static inline void
+static __inline__ void
 incr_ctr(void *dst, const void *src)
 {
 	uint64_t hi, lo;

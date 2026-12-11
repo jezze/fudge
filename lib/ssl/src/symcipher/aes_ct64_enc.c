@@ -24,7 +24,7 @@
 
 #include "inner.h"
 
-static inline void
+static __inline__ void
 add_round_key(uint64_t *q, const uint64_t *sk)
 {
 	q[0] ^= sk[0];
@@ -37,7 +37,7 @@ add_round_key(uint64_t *q, const uint64_t *sk)
 	q[7] ^= sk[7];
 }
 
-static inline void
+static __inline__ void
 shift_rows(uint64_t *q)
 {
 	int i;
@@ -46,23 +46,23 @@ shift_rows(uint64_t *q)
 		uint64_t x;
 
 		x = q[i];
-		q[i] = (x & (uint64_t)0x000000000000FFFF)
-			| ((x & (uint64_t)0x00000000FFF00000) >> 4)
-			| ((x & (uint64_t)0x00000000000F0000) << 12)
-			| ((x & (uint64_t)0x0000FF0000000000) >> 8)
-			| ((x & (uint64_t)0x000000FF00000000) << 8)
-			| ((x & (uint64_t)0xF000000000000000) >> 12)
-			| ((x & (uint64_t)0x0FFF000000000000) << 4);
+		q[i] = (x & BR_U64(0x00000000, 0x0000FFFF))
+			| ((x & BR_U64(0x00000000, 0xFFF00000)) >> 4)
+			| ((x & BR_U64(0x00000000, 0x000F0000)) << 12)
+			| ((x & BR_U64(0x0000FF00, 0x00000000)) >> 8)
+			| ((x & BR_U64(0x000000FF, 0x00000000)) << 8)
+			| ((x & BR_U64(0xF0000000, 0x00000000)) >> 12)
+			| ((x & BR_U64(0x0FFF0000, 0x00000000)) << 4);
 	}
 }
 
-static inline uint64_t
+static __inline__ uint64_t
 rotr32(uint64_t x)
 {
 	return (x << 32) | (x >> 32);
 }
 
-static inline void
+static __inline__ void
 mix_columns(uint64_t *q)
 {
 	uint64_t q0, q1, q2, q3, q4, q5, q6, q7;

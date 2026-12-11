@@ -113,7 +113,7 @@
  * structure sizes and alignment requirements, but callers SHALL NOT
  * access individual fields directly. For fields that are supposed to
  * be read from or written to, the API defines accessor functions (the
- * simplest of these accessor functions are defined as `static inline`
+ * simplest of these accessor functions are defined as `static __inline__`
  * functions, and the C compiler will optimise them away).
  *
  *

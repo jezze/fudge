@@ -103,7 +103,7 @@ inv_shift_rows(unsigned *state)
 	state[15] = tmp;
 }
 
-static inline unsigned
+static __inline__ unsigned
 gf256red(unsigned x)
 {
 	unsigned y;

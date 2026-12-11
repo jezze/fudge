@@ -67,7 +67,7 @@
 		(l) = (uint32_t)mul32tmp; \
 	} while (0)
 
-static inline void
+static __inline__ void
 bmul(uint32_t *hi, uint32_t *lo, uint32_t x, uint32_t y)
 {
 	uint32_t x0, x1, x2, x3;
@@ -161,7 +161,7 @@ bmul(uint32_t *hi, uint32_t *lo, uint32_t x, uint32_t y)
  * Simple multiplication in GF(2)[X], using 16 integer multiplications.
  */
 
-static inline void
+static __inline__ void
 bmul(uint32_t *hi, uint32_t *lo, uint32_t x, uint32_t y)
 {
 	uint32_t x0, x1, x2, x3;
@@ -181,10 +181,10 @@ bmul(uint32_t *hi, uint32_t *lo, uint32_t x, uint32_t y)
 	z1 = MUL(x0, y1) ^ MUL(x1, y0) ^ MUL(x2, y3) ^ MUL(x3, y2);
 	z2 = MUL(x0, y2) ^ MUL(x1, y1) ^ MUL(x2, y0) ^ MUL(x3, y3);
 	z3 = MUL(x0, y3) ^ MUL(x1, y2) ^ MUL(x2, y1) ^ MUL(x3, y0);
-	z0 &= (uint64_t)0x1111111111111111;
-	z1 &= (uint64_t)0x2222222222222222;
-	z2 &= (uint64_t)0x4444444444444444;
-	z3 &= (uint64_t)0x8888888888888888;
+	z0 &= BR_U64(0x11111111, 0x11111111);
+	z1 &= BR_U64(0x22222222, 0x22222222);
+	z2 &= BR_U64(0x44444444, 0x44444444);
+	z3 &= BR_U64(0x88888888, 0x88888888);
 	z = z0 | z1 | z2 | z3;
 	*lo = (uint32_t)z;
 	*hi = (uint32_t)(z >> 32);
