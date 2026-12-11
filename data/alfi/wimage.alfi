@@ -4,3 +4,7 @@
 + media id "image" in "frame"
 + layout id "bottom" in "base" flow "horizontal" spacing "2"
 + button in "bottom" label "Open" onclick "open"
++ button id "save" in "bottom" mode "disabled" label "Save" onclick "save"
++ button id "saveas" in "bottom" mode "disabled" label "Save As" onclick "saveas"
++ button id "rotateleft" in "bottom" mode "disabled" label "Rotate Left" onclick "rotateleft"
++ button id "rotateright" in "bottom" mode "disabled" label "Rotate Right" onclick "rotateright"

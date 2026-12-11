@@ -4,4 +4,4 @@
 + layout id "bottom" in "base" flow "horizontal" spacing "2"
 + button in "bottom" label "Open" onclick "open"
 + button id "save" in "bottom" mode "disabled" label "Save" onclick "save"
-+ button id "saveas" in "bottom" label "Save As..." onclick "saveas"
++ button id "saveas" in "bottom" label "Save As" onclick "saveas"
