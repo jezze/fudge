@@ -149,7 +149,7 @@ static void gb_cart_ram_write(struct gb_s *gb, const unsigned int addr, const un
 static unsigned int getsavesize(struct gb_s *gb)
 {
 
-    unsigned int ram_sizes[] = { 0x00, 0x800, 0x2000, 0x8000, 0x20000 };
+    static const unsigned int ram_sizes[] = { 0x00, 0x800, 0x2000, 0x8000, 0x20000 };
     unsigned char ram_size = gb->gb_rom_read(gb, 0x0149);
 
     return ram_sizes[ram_size];
