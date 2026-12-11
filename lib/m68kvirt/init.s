@@ -1,6 +1,6 @@
 .set STACK_SIZE,                        0x4000
 
-.section .text.boot
+.section .text
 
 # qemu enters in supervisor mode with the MMU off; the bootinfo it leaves after the kernel is not used
 .global _start

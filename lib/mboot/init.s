@@ -14,7 +14,7 @@
 .set MBOOT_FRAMEBUFFER_HEIGHT,          1080
 .set MBOOT_FRAMEBUFFER_DEPTH,           32
 
-.section .text.boot
+.section .text
 
 .int MBOOT_MAGIC
 .int MBOOT_FLAGS
@@ -28,8 +28,6 @@
 .int MBOOT_FRAMEBUFFER_WIDTH
 .int MBOOT_FRAMEBUFFER_HEIGHT
 .int MBOOT_FRAMEBUFFER_DEPTH
-
-.section .text
 
 .global _start
 _start:

@@ -1,6 +1,6 @@
 .set STACK_SIZE,                        0x4000
 
-.section .text.boot
+.section .text
 
 .global _start
 _start:

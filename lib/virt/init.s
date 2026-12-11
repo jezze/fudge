@@ -1,6 +1,6 @@
 .set STACK_SIZE,                        0x4000
 
-.section .text.boot
+.section .text
 
 # OpenSBI enters in supervisor mode with a0 = hart id and a1 = device tree
 .global _start

@@ -14,7 +14,7 @@
 .set MBOOT_LENGTH,                      64
 .set MBOOT_CHECKSUM,                    0x100000000 - (MBOOT_MAGIC + MBOOT_ARCH_I386 + MBOOT_LENGTH)
 
-.section .text.boot
+.section .text
 
 .align 8
 .global _start

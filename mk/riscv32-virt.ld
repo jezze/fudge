@@ -7,7 +7,7 @@ SECTIONS
 
     .text : ALIGN(4096)
     {
-        *(.text.boot)
+        *init.o(.text)
         *(.text)
     }
 

@@ -1,6 +1,6 @@
 .set STACK_SIZE,                        0x4000
 
-.section .text.boot
+.section .text
 
 # fudgeboot enters in supervisor mode with the MMU, caches and interrupts off, the ramdisk's address in a0 and its size in d0
 .global _start

@@ -12,7 +12,7 @@
 .set BOOT_FLAGS,                        0x03
 .set BOOT_LARGEFLAGS,                   0x83
 
-.section .text.boot
+.section .text
 
 .align 8
 .global _start

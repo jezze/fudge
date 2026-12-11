@@ -5,7 +5,7 @@
 .set BLOCK_DEVICE,                      0x00000401
 .set BLOCK_NORMAL,                      0x40000705
 
-.section .text.boot
+.section .text
 
 # Entered in EL1 (QEMU) or EL2 (firmware, QEMU with virtualization=on), which drops to EL1
 .global _start
