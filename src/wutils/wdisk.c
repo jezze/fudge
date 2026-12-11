@@ -60,20 +60,6 @@ struct chs
 
 };
 
-struct typename
-{
-
-    char text[TYPENAMESIZE];
-
-};
-
-struct name
-{
-
-    char text[NAMESIZE];
-
-};
-
 struct digits
 {
 
@@ -85,13 +71,6 @@ struct disklabel
 {
 
     char text[DISKLABELSIZE];
-
-};
-
-struct partitiontext
-{
-
-    char text[PARTITIONTEXTSIZE];
 
 };
 
@@ -275,23 +254,21 @@ static unsigned int getslots(void)
 
 }
 
-static struct span getspan(unsigned int index)
+static void getspan(struct span *span, unsigned int index)
 {
 
-    struct span span;
-
-    span.used = 0;
-    span.start = 0;
-    span.count = 0;
+    span->used = 0;
+    span->start = 0;
+    span->count = 0;
 
     if (table == TABLE_MBR)
     {
 
         struct mbr_partition *partition = &mbr.partition[index];
 
-        span.used = partition->systemid != 0;
-        span.start = mbr_read32(partition->sectorlba);
-        span.count = mbr_read32(partition->sectortotal);
+        span->used = partition->systemid != 0;
+        span->start = mbr_read32(partition->sectorlba);
+        span->count = mbr_read32(partition->sectortotal);
 
     }
 
@@ -302,13 +279,11 @@ static struct span getspan(unsigned int index)
         unsigned int first = gpt_read32(entry->firstlba);
         unsigned int last = gpt_read32(entry->lastlba);
 
-        span.used = gpt_isused(entry);
-        span.start = first;
-        span.count = (last >= first) ? last - first + 1 : 0;
+        span->used = gpt_isused(entry);
+        span->start = first;
+        span->count = (last >= first) ? last - first + 1 : 0;
 
     }
-
-    return span;
 
 }
 
@@ -319,39 +294,38 @@ static unsigned int getspanend(struct span *span)
 
 }
 
-static struct span getusable(void)
+static void getusable(struct span *span)
 {
 
-    struct span span;
-
-    span.used = 1;
-    span.start = 1;
-    span.count = blockinfo.blockcount - 1;
+    span->used = 1;
+    span->start = 1;
+    span->count = blockinfo.blockcount - 1;
 
     if (table == TABLE_GPT)
     {
 
-        span.start = gpt_read32(header.firstlba);
-        span.count = gpt_read32(header.lastlba) - span.start + 1;
+        span->start = gpt_read32(header.firstlba);
+        span->count = gpt_read32(header.lastlba) - span->start + 1;
 
     }
 
-    return span;
-
 }
 
-static struct span findspace(unsigned int count)
+static void findspace(struct span *best, unsigned int count)
 {
 
-    struct span usable = getusable();
     unsigned int align = getblockspermib();
-    unsigned int position = usable.start;
-    unsigned int end = getspanend(&usable);
-    struct span best;
+    struct span usable;
+    unsigned int position;
+    unsigned int end;
 
-    best.used = 0;
-    best.start = 0;
-    best.count = 0;
+    getusable(&usable);
+
+    position = usable.start;
+    end = getspanend(&usable);
+    best->used = 0;
+    best->start = 0;
+    best->count = 0;
 
     while (position < end)
     {
@@ -364,8 +338,12 @@ static struct span findspace(unsigned int count)
         for (i = 0; i < getslots(); i++)
         {
 
-            struct span span = getspan(i);
-            unsigned int spanend = getspanend(&span);
+            struct span span;
+            unsigned int spanend;
+
+            getspan(&span, i);
+
+            spanend = getspanend(&span);
 
             if (!span.used || !span.count)
                 continue;
@@ -399,20 +377,20 @@ static struct span findspace(unsigned int count)
             if (count && size >= count)
             {
 
-                best.used = 1;
-                best.start = start;
-                best.count = count;
+                best->used = 1;
+                best->start = start;
+                best->count = count;
 
-                return best;
+                return;
 
             }
 
-            if (!count && size > best.count)
+            if (!count && size > best->count)
             {
 
-                best.used = 1;
-                best.start = start;
-                best.count = size;
+                best->used = 1;
+                best->start = start;
+                best->count = size;
 
             }
 
@@ -421,8 +399,6 @@ static struct span findspace(unsigned int count)
         position = next;
 
     }
-
-    return best;
 
 }
 
@@ -434,7 +410,9 @@ static unsigned int findslot(void)
     for (i = 0; i < getslots(); i++)
     {
 
-        struct span span = getspan(i);
+        struct span span;
+
+        getspan(&span, i);
 
         if (!span.used)
             break;
@@ -445,31 +423,28 @@ static unsigned int findslot(void)
 
 }
 
-static struct chs getchs(unsigned int lba)
+static void getchs(struct chs *chs, unsigned int lba)
 {
 
     unsigned int cylinder = lba / (255 * 63);
-    struct chs chs;
 
     if (cylinder > 1023)
     {
 
-        chs.head = 0xFE;
-        chs.sector = 0xFF;
-        chs.cylinder = 0xFF;
+        chs->head = 0xFE;
+        chs->sector = 0xFF;
+        chs->cylinder = 0xFF;
 
     }
 
     else
     {
 
-        chs.head = (lba / 63) % 255;
-        chs.sector = (lba % 63 + 1) | ((cylinder >> 2) & 0xC0);
-        chs.cylinder = cylinder;
+        chs->head = (lba / 63) % 255;
+        chs->sector = (lba % 63 + 1) | ((cylinder >> 2) & 0xC0);
+        chs->cylinder = cylinder;
 
     }
-
-    return chs;
 
 }
 
@@ -601,13 +576,15 @@ static unsigned int newgpt(void)
     unsigned int tableblocks = GPT_TABLESIZE / blockinfo.blocksize;
     unsigned int last = blockinfo.blockcount - 1;
     struct mbr_partition *protective = &mbr.partition[0];
-    struct chs start = getchs(1);
-    struct chs end = getchs(last);
+    struct chs start;
+    struct chs end;
 
     if (blockinfo.blockcount < 2 * tableblocks + 2 * getblockspermib())
         return 0;
 
     newmbr();
+    getchs(&start, 1);
+    getchs(&end, last);
 
     protective->headbase = start.head;
     protective->sectorbase = start.sector;
@@ -686,9 +663,11 @@ static void setmbrpartition(unsigned int index, struct span *span)
 {
 
     struct mbr_partition *partition = &mbr.partition[index];
-    struct chs start = getchs(span->start);
-    struct chs end = getchs(span->start + span->count - 1);
+    struct chs start;
+    struct chs end;
 
+    getchs(&start, span->start);
+    getchs(&end, span->start + span->count - 1);
     buffer_clear(partition, sizeof (struct mbr_partition));
 
     partition->headbase = start.head;
@@ -732,13 +711,12 @@ static void clearslot(unsigned int index)
 
 }
 
-static struct typename gettypename(unsigned int index)
+static void gettypename(char *text, unsigned int index)
 {
 
-    struct typename name;
     unsigned int i;
 
-    name.text[0] = '\0';
+    text[0] = '\0';
 
     if (table == TABLE_MBR)
     {
@@ -751,15 +729,15 @@ static struct typename gettypename(unsigned int index)
             if (partition->systemid == types[i].mbrid)
             {
 
-                cstring_write_fmt(name.text, TYPENAMESIZE, 0, "%s\\0", types[i].label);
+                cstring_write_fmt(text, TYPENAMESIZE, 0, "%s\\0", types[i].label);
 
-                return name;
+                return;
 
             }
 
         }
 
-        cstring_write_fmt(name.text, TYPENAMESIZE, 0, "Type 0x%H2c\\0", &partition->systemid);
+        cstring_write_fmt(text, TYPENAMESIZE, 0, "Type 0x%H2c\\0", &partition->systemid);
 
     }
 
@@ -774,26 +752,23 @@ static struct typename gettypename(unsigned int index)
             if (buffer_match(entry->type, types[i].guid, GUIDSIZE))
             {
 
-                cstring_write_fmt(name.text, TYPENAMESIZE, 0, "%s\\0", types[i].label);
+                cstring_write_fmt(text, TYPENAMESIZE, 0, "%s\\0", types[i].label);
 
-                return name;
+                return;
 
             }
 
         }
 
-        cstring_write_fmt(name.text, TYPENAMESIZE, 0, "Type %H2c%H2c%H2c%H2c\\0", &entry->type[3], &entry->type[2], &entry->type[1], &entry->type[0]);
+        cstring_write_fmt(text, TYPENAMESIZE, 0, "Type %H2c%H2c%H2c%H2c\\0", &entry->type[3], &entry->type[2], &entry->type[1], &entry->type[0]);
 
     }
 
-    return name;
-
 }
 
-static struct name getname(unsigned int index)
+static void getname(char *text, unsigned int index)
 {
 
-    struct name name;
     unsigned int i = 0;
 
     if (table == TABLE_GPT)
@@ -806,15 +781,13 @@ static struct name getname(unsigned int index)
 
             unsigned char low = entry->name[i * 2];
 
-            name.text[i] = (entry->name[i * 2 + 1] || low < 0x20 || low > 0x7E || low == '"') ? '?' : low;
+            text[i] = (entry->name[i * 2 + 1] || low < 0x20 || low > 0x7E || low == '"') ? '?' : low;
 
         }
 
     }
 
-    name.text[i] = '\0';
-
-    return name;
+    text[i] = '\0';
 
 }
 
@@ -845,9 +818,13 @@ static void refresh(unsigned int wm)
 
     char *tablename = (!table && mbr_validate(&mbr) && mbr.partition[0].systemid == 0xEE) ? "Damaged GPT" : tablenames[table];
     unsigned int mib = blockinfo.blockcount / getblockspermib();
-    struct span largest = findspace(0);
-    unsigned int available = largest.count / getblockspermib();
+    struct span largest;
+    unsigned int available;
     unsigned int i;
+
+    findspace(&largest, 0);
+
+    available = largest.count / getblockspermib();
 
     buffer_clear(selected, GPT_ENTRIES);
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- partitions\n");
@@ -855,21 +832,26 @@ static void refresh(unsigned int wm)
     for (i = 0; i < getslots(); i++)
     {
 
-        struct span span = getspan(i);
+        struct span span;
+
+        getspan(&span, i);
 
         if (span.used)
         {
 
-            struct typename typename = gettypename(i);
-            struct name name = getname(i);
+            char typename[TYPENAMESIZE];
+            char name[NAMESIZE];
             unsigned int number = i + 1;
             unsigned int last = (span.count) ? span.start + span.count - 1 : span.start;
             unsigned int size = span.count / getblockspermib();
 
-            if (cstring_match(name.text, typename.text))
-                name.text[0] = '\0';
+            gettypename(typename, i);
+            getname(name, i);
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" blocks \"%u-%u\" size \"%u\"\n", &i, &number, typename.text, name.text, &span.start, &last, &size);
+            if (cstring_match(name, typename))
+                name[0] = '\0';
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" blocks \"%u-%u\" size \"%u\"\n", &i, &number, typename, name, &span.start, &last, &size);
 
         }
 
@@ -1121,7 +1103,7 @@ static void add(unsigned int wm)
 
     }
 
-    span = findspace(mib * getblockspermib());
+    findspace(&span, mib * getblockspermib());
 
     if (!span.used)
     {
@@ -1228,34 +1210,31 @@ static unsigned int readdevice(struct device *device, unsigned int lba, unsigned
 
 }
 
-static struct device opendevice(char *name)
+static void opendevice(struct device *device, char *name)
 {
 
     struct message_blockinfo info;
-    struct device device;
 
-    device.target = channel_lookup(name);
-    device.blocksize = 0;
-    device.blockcount = 0;
-    device.sectors = 0;
+    device->target = channel_lookup(name);
+    device->blocksize = 0;
+    device->blockcount = 0;
+    device->sectors = 0;
 
-    if (device.target && channel_request(device.target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0)
+    if (device->target && channel_request(device->target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0)
     {
 
-        device.blocksize = info.blocksize;
-        device.blockcount = info.blockcount;
-        device.sectors = info.blocksize / MESSAGE_SECTORSIZE;
+        device->blocksize = info.blocksize;
+        device->blockcount = info.blockcount;
+        device->sectors = info.blocksize / MESSAGE_SECTORSIZE;
 
     }
 
     else
     {
 
-        device.target = 0;
+        device->target = 0;
 
     }
-
-    return device;
 
 }
 
@@ -1356,15 +1335,14 @@ static void loadpartitions(struct partitions *partitions)
 
 }
 
-static struct partitiontext getpartitiontext(char *blockservice, unsigned int partsector)
+static void getpartitiontext(char *text, char *blockservice, unsigned int partsector)
 {
 
-    struct partitiontext partition;
     struct partitions partitions;
     unsigned int number = 0;
     unsigned int i;
 
-    partitions.device = opendevice(blockservice);
+    opendevice(&partitions.device, blockservice);
 
     loadpartitions(&partitions);
 
@@ -1377,29 +1355,23 @@ static struct partitiontext getpartitiontext(char *blockservice, unsigned int pa
     }
 
     if (number)
-        cstring_write_fmt(partition.text, PARTITIONTEXTSIZE, 0, "%u\\0", &number);
+        cstring_write_fmt(text, PARTITIONTEXTSIZE, 0, "%u\\0", &number);
     else if (partsector)
-        cstring_write_fmt(partition.text, PARTITIONTEXTSIZE, 0, "Sector %u\\0", &partsector);
+        cstring_write_fmt(text, PARTITIONTEXTSIZE, 0, "Sector %u\\0", &partsector);
     else
-        cstring_write_fmt(partition.text, PARTITIONTEXTSIZE, 0, "Whole disk\\0");
-
-    return partition;
+        cstring_write_fmt(text, PARTITIONTEXTSIZE, 0, "Whole disk\\0");
 
 }
 
-static struct message_volumeinfo getvolumeinfo(unsigned int target)
+static void getvolumeinfo(struct message_volumeinfo *info, unsigned int target)
 {
 
-    struct message_volumeinfo info;
-
-    buffer_clear(&info, sizeof (struct message_volumeinfo));
+    buffer_clear(info, sizeof (struct message_volumeinfo));
 
     if (target)
-        channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VOLUMEINFO, sizeof (struct message_volumeinfo), &info);
+        channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VOLUMEINFO, sizeof (struct message_volumeinfo), info);
 
-    info.blockservice[MESSAGE_IDSIZE - 1] = '\0';
-
-    return info;
+    info->blockservice[MESSAGE_IDSIZE - 1] = '\0';
 
 }
 
@@ -1421,18 +1393,18 @@ static void addvolume(unsigned int wm, struct record *record)
 
     struct volume *volume = &volumes[nvolumes];
     struct message_volumeinfo info;
-    struct partitiontext partition;
+    char partition[PARTITIONTEXTSIZE];
     unsigned int i;
 
     buffer_clear(volume, sizeof (struct volume));
     buffer_copy(volume->name, record->name, record->length);
 
-    info = getvolumeinfo(channel_lookup(volume->name));
+    getvolumeinfo(&info, channel_lookup(volume->name));
 
     if (!info.blockservice[0])
         return;
 
-    partition = getpartitiontext(info.blockservice, info.partsector);
+    getpartitiontext(partition, info.blockservice, info.partsector);
 
     for (i = 0; volume->name[i]; i++)
     {
@@ -1450,7 +1422,7 @@ static void addvolume(unsigned int wm, struct record *record)
 
     }
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumes %u name \"%s\" block \"%s\" partition \"%s\"\n", &nvolumes, volume->name, info.blockservice, partition.text);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumes %u name \"%s\" block \"%s\" partition \"%s\"\n", &nvolumes, volume->name, info.blockservice, partition);
 
     nvolumes++;
 
@@ -1501,7 +1473,9 @@ static void removevolumes(unsigned int wm)
     {
 
         unsigned int target = (volumes[i].selected) ? channel_lookup(volumes[i].name) : 0;
-        struct message_volumeinfo info = getvolumeinfo(target);
+        struct message_volumeinfo info;
+
+        getvolumeinfo(&info, target);
 
         if (info.blockservice[0])
         {
@@ -1552,7 +1526,7 @@ static void loadvolumeparts(unsigned int wm)
 
     cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", config_getstring("block-service"), &disks[volumedisk]);
 
-    volumeparts.device = opendevice(name);
+    opendevice(&volumeparts.device, name);
 
     loadpartitions(&volumeparts);
 
