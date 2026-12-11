@@ -60,13 +60,6 @@ struct chs
 
 };
 
-struct guid
-{
-
-    unsigned char bytes[GUIDSIZE];
-
-};
-
 struct typename
 {
 
@@ -481,19 +474,13 @@ static struct chs getchs(unsigned int lba)
 
 }
 
-static struct guid makeguid(void)
+static void writeguid(unsigned char *guid)
 {
 
-    struct guid guid;
-    unsigned int i;
-
-    for (i = 0; i < GUIDSIZE; i += 4)
-        gpt_write32(guid.bytes + i, mtwist_rand(&mtwist));
-
-    guid.bytes[7] = (guid.bytes[7] & 0x0F) | 0x40;
-    guid.bytes[8] = (guid.bytes[8] & 0x3F) | 0x80;
-
-    return guid;
+    gpt_write32(guid, mtwist_rand(&mtwist));
+    gpt_write32(guid + 4, (mtwist_rand(&mtwist) & 0x0FFFFFFF) | 0x40000000);
+    gpt_write32(guid + 8, (mtwist_rand(&mtwist) & 0xFFFFFF3F) | 0x80);
+    gpt_write32(guid + 12, mtwist_rand(&mtwist));
 
 }
 
@@ -617,7 +604,6 @@ static unsigned int newgpt(void)
     struct mbr_partition *protective = &mbr.partition[0];
     struct chs start = getchs(1);
     struct chs end = getchs(last);
-    struct guid guid = makeguid();
 
     if (blockinfo.blockcount < 2 * tableblocks + 2 * getblockspermib())
         return 0;
@@ -642,7 +628,7 @@ static unsigned int newgpt(void)
     gpt_write32(header.backuplba, last);
     gpt_write32(header.firstlba, 2 + tableblocks);
     gpt_write32(header.lastlba, last - 1 - tableblocks);
-    buffer_copy(header.guid, guid.bytes, GUIDSIZE);
+    writeguid(header.guid);
     gpt_write32(header.entrylba, 2);
     gpt_write32(header.entrycount, GPT_ENTRIES);
     gpt_write32(header.entrysize, GPT_ENTRYSIZE);
@@ -723,12 +709,11 @@ static void setgptentry(unsigned int index, struct span *span)
 {
 
     struct gpt_entry *entry = getentry(index);
-    struct guid guid = makeguid();
     unsigned int i;
 
     buffer_clear(entry, gpt_read32(header.entrysize));
     buffer_copy(entry->type, types[type].guid, GUIDSIZE);
-    buffer_copy(entry->guid, guid.bytes, GUIDSIZE);
+    writeguid(entry->guid);
     gpt_write32(entry->firstlba, span->start);
     gpt_write32(entry->lastlba, span->start + span->count - 1);
 
@@ -1534,10 +1519,8 @@ static void removevolumes(unsigned int wm)
 
 }
 
-static struct partitiontext getvolumepartlabel(unsigned int index)
+static void writevolumepartlabel(char *label, unsigned int index)
 {
-
-    struct partitiontext label;
 
     if (index < volumeparts.count)
     {
@@ -1547,20 +1530,18 @@ static struct partitiontext getvolumepartlabel(unsigned int index)
         unsigned int mib = entry->count / (MIB / volumeparts.device.blocksize);
 
         if (entry->start)
-            cstring_write_fmt(label.text, PARTITIONTEXTSIZE, 0, "%u (%u MiB)\\0", &number, &mib);
+            cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "%u (%u MiB)\\0", &number, &mib);
         else
-            cstring_write_fmt(label.text, PARTITIONTEXTSIZE, 0, "Whole disk (%u MiB)\\0", &mib);
+            cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "Whole disk (%u MiB)\\0", &mib);
 
     }
 
     else
     {
 
-        cstring_write_fmt(label.text, PARTITIONTEXTSIZE, 0, "No partitions\\0");
+        cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "No partitions\\0");
 
     }
-
-    return label;
 
 }
 
@@ -1586,9 +1567,10 @@ static void loadvolumeparts(unsigned int wm)
     for (i = 0; i < volumeparts.count; i++)
     {
 
-        struct partitiontext label = getvolumepartlabel(i);
+        char label[PARTITIONTEXTSIZE];
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumeparts %u label \"%s\"\n", &i, label.text);
+        writevolumepartlabel(label, i);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumeparts %u label \"%s\"\n", &i, label);
 
     }
 
@@ -1599,7 +1581,7 @@ static void opencreate(unsigned int wm)
 
     char dialog[DIALOGSIZE];
     unsigned int count = 0;
-    struct partitiontext label;
+    char label[PARTITIONTEXTSIZE];
 
     if (creating)
         return;
@@ -1611,13 +1593,13 @@ static void opencreate(unsigned int wm)
     if (ndisks)
         loadvolumeparts(wm);
 
-    label = getvolumepartlabel(0);
+    writevolumepartlabel(label, 0);
 
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"volume-window\" label \"New Volume\" onclose \"volumecancel\"\n+ panel id \"volume-base\" in \"volume-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumedisk-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumedisk-label\" in \"volumedisk-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumedisk-label\" valign \"middle\" label \"Disk\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumedisk-value\" in \"volumedisk-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"volumedisk\" in \"volumedisk-value\" span \"1\" data \"disks\" onclick \"volumedisk\" label \"%s\"\n", (ndisks) ? disklabels[volumedisk].text : "No disks");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumepart-label\" in \"volumepart-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumepart-label\" valign \"middle\" label \"Partition\"\n");
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-value\" in \"volumepart-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"volumepartition\" in \"volumepart-value\" span \"1\" data \"volumeparts\" onclick \"volumepartition\" label \"%s\"\n", label.text);
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumepart-value\" in \"volumepart-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ cycle id \"volumepartition\" in \"volumepart-value\" span \"1\" data \"volumeparts\" onclick \"volumepartition\" label \"%s\"\n", label);
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumename-row\" in \"volume-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"volumename-label\" in \"volumename-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"volumename-label\" valign \"middle\" label \"Name\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volumename-value\" in \"volumename-row\" flow \"horizontal-stretch\" spacing \"2\" span \"2\"\n+ box id \"volumenamebox\" in \"volumename-value\" mode \"edit\" padding \"3\" flow \"stretch\" span \"1\" onchange \"volumename\" onenter \"createvolume\"\n+ text id \"volumename\" in \"volumenamebox\"\n");
     count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"volume-space\" in \"volume-base\" span \"1\"\n+ layout id \"volume-bottom2\" in \"volume-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"volume-create\" in \"volume-bottom2\" label \"Create\" onclick \"createvolume\"\n+ text id \"volume-status\" in \"volume-bottom2\" valign \"middle\"\n");
@@ -1966,15 +1948,15 @@ static void onwmevent(struct message *message)
             if (creating && index < ndisks && index != volumedisk)
             {
 
-                struct partitiontext label;
+                char label[PARTITIONTEXTSIZE];
 
                 volumedisk = index;
 
                 loadvolumeparts(message->source);
 
-                label = getvolumepartlabel(0);
+                writevolumepartlabel(label, 0);
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= volumepartition label \"%s\"\n", label.text);
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "= volumepartition label \"%s\"\n", label);
 
             }
 

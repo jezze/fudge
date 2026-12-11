@@ -561,26 +561,26 @@ static unsigned int append(unsigned int array, char *element, unsigned int lengt
 
 }
 
-static unsigned int createrecord(struct target target, char *value)
+static unsigned int createrecord(struct target *target, char *value)
 {
 
     char element[INSERT_SIZE];
-    struct target array = resolve(0, target.create);
-    struct mq_text key = getattribute(target.create, "key");
-    unsigned int fields = getlist(target.create, "fields");
+    struct target array = resolve(0, target->create);
+    struct mq_text key = getattribute(target->create, "key");
+    unsigned int fields = getlist(target->create, "fields");
     unsigned int count = 0;
     unsigned int field;
 
-    if (target.create == MQ_NONE || !isvalid(value) || !isvalid(target.device) || !key.length)
+    if (target->create == MQ_NONE || !isvalid(value) || !isvalid(target->device) || !key.length)
         return 0;
 
     if (array.node == MQ_NONE)
     {
 
-        if (!insert(array.parent, lastsegment(getattribute(target.create, "path")), "[]", 1))
+        if (!insert(array.parent, lastsegment(getattribute(target->create, "path")), "[]", 1))
             return 0;
 
-        array = resolve(0, target.create);
+        array = resolve(0, target->create);
 
     }
 
@@ -588,7 +588,7 @@ static unsigned int createrecord(struct target target, char *value)
         return 0;
 
     count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w ", key.start, &key.length);
-    count += writevalue(element, count, target.device);
+    count += writevalue(element, count, target->device);
 
     for (field = fields + 1; fields != MQ_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
     {
@@ -597,7 +597,7 @@ static unsigned int createrecord(struct target target, char *value)
         struct mq_text fallback = getattribute(field, "default");
         char text[VALUE_SIZE + 1];
 
-        if (field != target.field && (!fallback.length || fallback.length > VALUE_SIZE))
+        if (field != target->field && (!fallback.length || fallback.length > VALUE_SIZE))
             continue;
 
         if (buffer_findbyte(path.start, path.length, '.') < path.length)
@@ -605,7 +605,7 @@ static unsigned int createrecord(struct target target, char *value)
 
         cstring_write_fmt(text, VALUE_SIZE + 1, 0, "%w\\0", fallback.start, &fallback.length);
         count += cstring_write_fmt(element, INSERT_SIZE, count, " %w ", path.start, &path.length);
-        count += writevalue(element, count, (field == target.field) ? value : text);
+        count += writevalue(element, count, (field == target->field) ? value : text);
 
     }
 
@@ -615,14 +615,14 @@ static unsigned int createrecord(struct target target, char *value)
 
 }
 
-static unsigned int apply(struct target target, char *value)
+static unsigned int apply(struct target *target, char *value)
 {
 
-    if (target.node != MQ_NONE)
-        return change(target.node, value);
+    if (target->node != MQ_NONE)
+        return change(target->node, value);
 
-    if (target.parent != MQ_NONE)
-        return insert(target.parent, lastsegment(getattribute(target.field, "path")), value, 0);
+    if (target->parent != MQ_NONE)
+        return insert(target->parent, lastsegment(getattribute(target->field, "path")), value, 0);
 
     return createrecord(target, value);
 
@@ -692,41 +692,41 @@ static unsigned int take(struct budget *budget, unsigned int cost)
 
 }
 
-static void writename(struct name *name, struct target target)
+static void writename(struct name *name, struct target *target)
 {
 
-    if (target.node != MQ_NONE)
+    if (target->node != MQ_NONE)
     {
 
-        cstring_write_fmt(name->id, ID_SIZE, 0, "n%u\\0", &target.node);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "n%u\\0", &target->node);
 
     }
 
-    else if (target.parent != MQ_NONE)
+    else if (target->parent != MQ_NONE)
     {
 
-        cstring_write_fmt(name->id, ID_SIZE, 0, "m%u-%u\\0", &target.parent, &target.field);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "m%u-%u\\0", &target->parent, &target->field);
 
     }
 
     else
     {
 
-        cstring_write_fmt(name->id, ID_SIZE, 0, "d%u-%u-%s\\0", &target.create, &target.field, target.device);
+        cstring_write_fmt(name->id, ID_SIZE, 0, "d%u-%u-%s\\0", &target->create, &target->field, target->device);
 
     }
 
 }
 
-static struct mq_text getvalue(struct target target)
+static struct mq_text getvalue(struct target *target)
 {
 
     struct mq_text value;
 
-    if (mq_istyped(file, target.node, MQ_NODE_SCALAR))
-        value = mq_gettext(file, target.node);
+    if (mq_istyped(file, target->node, MQ_NODE_SCALAR))
+        value = mq_gettext(file, target->node);
     else
-        value = getattribute(target.field, "default");
+        value = getattribute(target->field, "default");
 
     if (value.length > VALUE_SIZE)
         value.length = VALUE_SIZE;
@@ -735,16 +735,16 @@ static struct mq_text getvalue(struct target target)
 
 }
 
-static unsigned int iseditable(struct target target)
+static unsigned int iseditable(struct target *target)
 {
 
-    if (!target.enabled)
+    if (!target->enabled)
         return 0;
 
-    if (target.node == MQ_NONE)
-        return target.parent != MQ_NONE || target.create != MQ_NONE;
+    if (target->node == MQ_NONE)
+        return target->parent != MQ_NONE || target->create != MQ_NONE;
 
-    return mq_istyped(file, target.node, MQ_NODE_SCALAR) && mq_gettext(file, target.node).length <= VALUE_SIZE;
+    return mq_istyped(file, target->node, MQ_NODE_SCALAR) && mq_gettext(file, target->node).length <= VALUE_SIZE;
 
 }
 
@@ -773,7 +773,7 @@ static void addtext(char *parent, struct mq_text text, char *weight)
 
 }
 
-static void addbox(char *parent, struct target target, char *event)
+static void addbox(char *parent, struct target *target, char *event)
 {
 
     struct name name;
@@ -787,7 +787,7 @@ static void addbox(char *parent, struct target target, char *event)
 
 }
 
-static void addselect(char *parent, struct target target)
+static void addselect(char *parent, struct target *target)
 {
 
     struct name name;
@@ -872,10 +872,10 @@ static void addvideomodes(struct name *name, struct target *target)
 
 }
 
-static void addcycle(char *parent, struct target target)
+static void addcycle(char *parent, struct target *target)
 {
 
-    unsigned int options = getlist(target.field, "options");
+    unsigned int options = getlist(target->field, "options");
     struct name name;
     struct mq_text label = getchoicelabel(options, getvalue(target));
     unsigned int option;
@@ -898,24 +898,24 @@ static void addcycle(char *parent, struct target target)
 
     }
 
-    if (mq_matchtext(getattribute(target.field, "source"), mq_maketext("videomodes")))
-        addvideomodes(&name, &target);
+    if (mq_matchtext(getattribute(target->field, "source"), mq_maketext("videomodes")))
+        addvideomodes(&name, target);
 
 }
 
-static void addcell(char *parent, struct target target, unsigned int enabled)
+static void addcell(char *parent, struct target *target, unsigned int enabled)
 {
 
-    target.enabled = enabled;
+    target->enabled = enabled;
 
-    if (istype(target.field, "choice"))
+    if (istype(target->field, "choice"))
     {
 
         addcycle(parent, target);
 
     }
 
-    else if (istype(target.field, "path"))
+    else if (istype(target->field, "path"))
     {
 
         addbox(parent, target, "change");
@@ -923,7 +923,7 @@ static void addcell(char *parent, struct target target, unsigned int enabled)
 
     }
 
-    else if (istype(target.field, "label"))
+    else if (istype(target->field, "label"))
     {
 
         addtext(parent, getvalue(target), "normal");
@@ -974,7 +974,7 @@ static void rendervalue(struct budget *budget, unsigned int field, unsigned int 
         cstring_write_fmt(value, ID_SIZE, 0, "f%u-value\\0", &field);
         beginrow(id);
         addlabel(id, getattribute(field, "label"));
-        addcell(value, target, isenabled(context, field));
+        addcell(value, &target, isenabled(context, field));
 
     }
 
@@ -1149,7 +1149,9 @@ static void addrow(unsigned int element, unsigned int columns)
     if (istype(column, "label"))
     {
 
-        addlabel(id, getvalue(resolve(element, column)));
+        struct target target = resolve(element, column);
+
+        addlabel(id, getvalue(&target));
         cstring_write_fmt(cells, ID_SIZE, 0, "r%u-value\\0", &element);
 
         column = schema.nodes[column].next;
@@ -1164,7 +1166,13 @@ static void addrow(unsigned int element, unsigned int columns)
     }
 
     for (; column < schema.nodes[columns].next; column = schema.nodes[column].next)
-        addcell(cells, resolve(element, column), isenabled(element, column));
+    {
+
+        struct target target = resolve(element, column);
+
+        addcell(cells, &target, isenabled(element, column));
+
+    }
 
 }
 
@@ -1991,25 +1999,26 @@ static struct target gettarget(struct line_value id)
 
 }
 
-static void focusinserted(struct target target)
+static void focusinserted(struct target *target)
 {
 
-    struct name name;
+    char id[ID_SIZE];
+    unsigned int node;
 
-    if (target.parent == MQ_NONE)
+    if (target->parent == MQ_NONE)
         return;
 
-    target.node = mq_findchild(file, target.parent, lastsegment(getattribute(target.field, "path")));
+    node = mq_findchild(file, target->parent, lastsegment(getattribute(target->field, "path")));
 
-    if (target.node == MQ_NONE)
+    if (node == MQ_NONE)
         return;
 
-    writename(&name, target);
-    channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, name.id);
+    cstring_write_fmt(id, ID_SIZE, 0, "n%u\\0", &node);
+    channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, id);
 
 }
 
-static void edit(unsigned int source, struct target target, char *value, unsigned int redraw)
+static void edit(unsigned int source, struct target *target, char *value, unsigned int redraw)
 {
 
     if (apply(target, value))
@@ -2018,12 +2027,12 @@ static void edit(unsigned int source, struct target target, char *value, unsigne
         config->changed = 1;
         config->unapplied = 1;
 
-        if (redraw || target.node == MQ_NONE)
+        if (redraw || target->node == MQ_NONE)
             render();
         else
             channel_send_fmt(source, MESSAGE_TYPE_DATA, "= save mode \"normal\"\n= apply mode \"%s\"\n", (hasapply()) ? "normal" : "disabled");
 
-        if (!redraw && target.node == MQ_NONE)
+        if (!redraw && target->node == MQ_NONE)
             focusinserted(target);
 
     }
@@ -2269,7 +2278,7 @@ static void onpath(struct message *message)
         isselecting = 0;
 
         if (nfiles && selectingfile == areas[area].file)
-            edit(wm, selecting, message->data, 1);
+            edit(wm, &selecting, message->data, 1);
 
         return;
 
@@ -2334,7 +2343,9 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
     if (line_iskind(data, length, "change"))
     {
 
-        edit(source, gettarget(id), text, 0);
+        struct target target = gettarget(id);
+
+        edit(source, &target, text, 0);
 
     }
 
@@ -2346,8 +2357,10 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
         if (key.length <= VALUE_SIZE)
         {
 
+            struct target target = gettarget(id);
+
             cstring_write_fmt(value, VALUE_SIZE + 1, 0, "%w\\0", key.start, &key.length);
-            edit(source, gettarget(id), value, 1);
+            edit(source, &target, value, 1);
 
         }
 

@@ -11096,9 +11096,14 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
         if (m[1] != 0 || m[2] != 0)
         {
 
-            double width[6] = {0, 0, 0, 0, 0, 0};
+            double width[6];
 
             width[0] = canvasnumber(js, context, "lineWidth") * scale;
+            width[1] = 0;
+            width[2] = 0;
+            width[3] = 0;
+            width[4] = 0;
+            width[5] = 0;
 
             recordcanvas(js, node, JS_CANVAS_BEGINPATH, 0, 0);
             recordpoint(js, context, JS_CANVAS_MOVETO, v[0], v[1]);
@@ -11236,9 +11241,14 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
     case CANVAS_STROKE:
         {
 
-            double width[6] = {0, 0, 0, 0, 0, 0};
+            double width[6];
 
             width[0] = canvasnumber(js, context, "lineWidth") * scale;
+            width[1] = 0;
+            width[2] = 0;
+            width[3] = 0;
+            width[4] = 0;
+            width[5] = 0;
 
             recordcanvas(js, node, JS_CANVAS_STROKE, canvascolor(js, context, "strokeStyle"), width);
 

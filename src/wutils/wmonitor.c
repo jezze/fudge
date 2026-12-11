@@ -19,7 +19,6 @@
 #define MIB                             0x100000
 #define SERVICENAMESIZE                 64
 #define SPEEDSIZE                       32
-#define SIZESIZE                        32
 #define GRAPHWIDTH                      240
 #define GRAPHHEIGHT                     64
 #define GRAPHSIZE                       (GRAPHWIDTH * GRAPHHEIGHT * 4)
@@ -70,13 +69,6 @@ struct tasksample
     struct sample usage;
     unsigned int seen;
     unsigned int present;
-
-};
-
-struct tasksize
-{
-
-    char text[SIZESIZE];
 
 };
 
@@ -635,19 +627,16 @@ static void refreshdisk(void)
 
 }
 
-static struct tasksize writesize(unsigned int kib)
+static void writesize(unsigned int kib)
 {
 
-    struct tasksize size;
     unsigned int whole = kib / 1024;
     unsigned int tenth = (kib % 1024) * 10 / 1024;
 
     if (whole)
-        cstring_write_fmt(size.text, SIZESIZE, 0, "%u.%u MiB\\0", &whole, &tenth);
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "%u.%u MiB", &whole, &tenth);
     else
-        cstring_write_fmt(size.text, SIZESIZE, 0, "%u KiB\\0", &kib);
-
-    return size;
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "%u KiB", &kib);
 
 }
 
@@ -656,8 +645,6 @@ static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, un
 
     struct tasksample *sample = &tasksamples[id];
     unsigned int usage = measure(&sample->usage, busy, counter - busy);
-    struct tasksize own = writesize(memory);
-    struct tasksize shared = writesize(mapped);
 
     if (!sample->seen)
         usage = 0;
@@ -667,7 +654,11 @@ static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, un
 
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" memory \"%s (%s mapped)\"\n", &key, &id, &usage, own.text, shared.text);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" memory \"", &key, &id, &usage);
+    writesize(memory);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, " (");
+    writesize(mapped);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, " mapped)\"\n");
 
 }
 
