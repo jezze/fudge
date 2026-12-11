@@ -12,7 +12,6 @@
 struct pagerow
 {
 
-    unsigned int free;
     struct page_info info;
     unsigned int next;
     struct message message;
@@ -45,9 +44,6 @@ static void *getdata(unsigned int page)
 static void release(unsigned int page)
 {
 
-    if (rows[page].free)
-        debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Page released twice");
-
     if (rows[page].info.origin)
         charged[rows[page].info.origin]--;
 
@@ -57,7 +53,6 @@ static void release(unsigned int page)
     rows[page].info.source = 0;
     rows[page].info.queued = 0;
     rows[page].next = freehead;
-    rows[page].free = 1;
     freehead = page;
     nfree++;
 
@@ -117,10 +112,6 @@ unsigned int page_alloc(unsigned int itask)
     if (page)
     {
 
-        if (!rows[page].free || rows[page].info.owner)
-            debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Page taken from the pool is in use");
-
-        rows[page].free = 0;
         freehead = rows[page].next;
         nfree--;
         charged[itask]++;

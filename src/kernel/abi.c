@@ -223,10 +223,9 @@ static unsigned int announce(unsigned int itask, void *stack)
 static unsigned int pagealloc(unsigned int itask, void *stack)
 {
 
-    struct {void *caller; unsigned int flags;} *args = stack;
     unsigned int page = page_alloc(itask);
 
-    if (!page && (args->flags & PAGE_FLAG_BLOCK))
+    if (!page)
         kernel_signal(itask, TASK_SIGNAL_BLOCK);
 
     return page;

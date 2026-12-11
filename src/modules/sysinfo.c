@@ -15,7 +15,6 @@ static struct record rootrecords[ROOTRECORDS];
 static struct spinlock spinlock;
 static char output[OUTPUTSIZE];
 static unsigned char response[MESSAGE_SIZE];
-static unsigned int asking;
 static unsigned int outputcount;
 static unsigned int outputid;
 static unsigned int outputsource;
@@ -314,7 +313,7 @@ static unsigned int writepages(void)
 {
 
     unsigned int c = 0;
-    unsigned int free = page_getfree() + ((asking) ? 1 : 0);
+    unsigned int free = page_getfree();
     unsigned int count = PAGE_COUNT;
     unsigned int limit = PAGE_TASKLIMIT;
     unsigned int page;
@@ -330,7 +329,7 @@ static unsigned int writepages(void)
 
         struct page_info *info = page_getinfo(page);
 
-        if (info->owner && page != asking)
+        if (info->owner)
             c += cstring_write_fmt(output, OUTPUTSIZE, c, "    { page \"%u\" owner \"%u\" origin \"%u\" queued \"%u\" count \"%u\" source \"%u\" }\n", &page, &info->owner, &info->origin, &info->queued, &info->count, &info->source);
 
     }
@@ -543,9 +542,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         spinlock_acquire(&spinlock);
 
-        asking = request->page;
         total = read(source, request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, borrowed);
-        asking = 0;
 
         spinlock_release(&spinlock);
 

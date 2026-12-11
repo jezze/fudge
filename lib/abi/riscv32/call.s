@@ -43,7 +43,6 @@ call_load:
 .global call_pagealloc
 call_pagealloc:
     addi sp, sp, -CALL_FRAME
-    sw a0, 4(sp)
     callindex CALL_INDEX_PAGEALLOC
 
 .global call_pagefree

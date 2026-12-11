@@ -35,7 +35,7 @@ void *page_alloc(void)
 
     unsigned int page;
 
-    while (!(page = call_pagealloc(PAGE_FLAG_BLOCK)));
+    while (!(page = call_pagealloc()));
 
     return page_address(page);
 

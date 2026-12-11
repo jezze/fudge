@@ -146,7 +146,6 @@ static unsigned int disk;
 static unsigned int block;
 static struct message_blockinfo blockinfo;
 static char *blockbuffer;
-static unsigned char scratch[PAGE_SIZE];
 static unsigned int table;
 static struct mbr mbr;
 static struct gpt_header header;
@@ -510,10 +509,10 @@ static unsigned int loadgpt(void)
     unsigned int entrycount;
     unsigned int i;
 
-    if (!readblocks(1, scratch, blockinfo.blocksize))
+    if (!transfer(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, 1, blockinfo.blocksize))
         return 0;
 
-    buffer_copy(&header, scratch, sizeof (struct gpt_header));
+    buffer_copy(&header, blockbuffer, sizeof (struct gpt_header));
 
     if (!gpt_validate(&header) || gpt_read32(header.headersize) != GPT_HEADERSIZE || gpt_read32(header.headercrc) != getheadercrc(&header))
         return 0;
@@ -560,7 +559,7 @@ static void load(void)
     table = TABLE_NONE;
     dirty = 0;
 
-    if (!readblocks(0, scratch, blockinfo.blocksize))
+    if (!transfer(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, 0, blockinfo.blocksize))
     {
 
         channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not read %s/%u\n", config_getstring("block-service"), &disks[disk]);
@@ -569,7 +568,7 @@ static void load(void)
 
     }
 
-    buffer_copy(&mbr, scratch, sizeof (struct mbr));
+    buffer_copy(&mbr, blockbuffer, sizeof (struct mbr));
 
     if (!mbr_validate(&mbr))
         return;
@@ -646,10 +645,10 @@ static unsigned int writeheader(struct gpt_header *gpt)
 
     gpt_write32(gpt->entrycrc, getentrycrc());
     gpt_write32(gpt->headercrc, getheadercrc(gpt));
-    buffer_clear(scratch, blockinfo.blocksize);
-    buffer_copy(scratch, gpt, sizeof (struct gpt_header));
+    buffer_clear(blockbuffer, blockinfo.blocksize);
+    buffer_copy(blockbuffer, gpt, sizeof (struct gpt_header));
 
-    return writeblocks(gpt_read32(gpt->currentlba), scratch, blockinfo.blocksize);
+    return transfer(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, gpt_read32(gpt->currentlba), blockinfo.blocksize);
 
 }
 
@@ -674,12 +673,12 @@ static unsigned int writegpt(void)
 static unsigned int writembr(void)
 {
 
-    if (!readblocks(0, scratch, blockinfo.blocksize))
+    if (!transfer(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, 0, blockinfo.blocksize))
         return 0;
 
-    buffer_copy(scratch, &mbr, sizeof (struct mbr));
+    buffer_copy(blockbuffer, &mbr, sizeof (struct mbr));
 
-    return writeblocks(0, scratch, blockinfo.blocksize);
+    return transfer(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, 0, blockinfo.blocksize);
 
 }
 
