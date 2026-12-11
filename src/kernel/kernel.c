@@ -410,6 +410,26 @@ unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int
 
 }
 
+unsigned int kernel_placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
+{
+
+    struct mailbox *mailbox = pool_getnodemailbox(target);
+    void *borrowed;
+    unsigned int status;
+
+    if (mailbox)
+        return page_send(itask, page, mailbox, event, count, source);
+
+    borrowed = page_borrow(source, page);
+    status = (borrowed) ? kernel_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
+
+    if (status == MESSAGE_OK)
+        page_free(itask, page);
+
+    return status;
+
+}
+
 unsigned int kernel_announce(unsigned int inode, char *name)
 {
 

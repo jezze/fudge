@@ -149,19 +149,6 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
-static unsigned int lend(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
-{
-
-    void *borrowed = page_borrow(source, page);
-    unsigned int status = (borrowed) ? kernel_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
-
-    if (status == MESSAGE_OK)
-        page_free(itask, page);
-
-    return status;
-
-}
-
 static unsigned int place(unsigned int itask, void *stack)
 {
 
@@ -176,14 +163,14 @@ static unsigned int place(unsigned int itask, void *stack)
         if (mailbox)
         {
 
-            struct mailbox *target = pool_getnodemailbox(args->target);
+            struct mailbox *targetbox = pool_getnodemailbox(args->target);
             unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
             if (status == MESSAGE_OK)
             {
 
                 if (args->page)
-                    status = (target) ? page_send(itask, args->page, target, args->event, args->count, inode) : lend(itask, inode, args->target, args->event, args->count, args->page);
+                    status = kernel_placepage(itask, inode, args->target, args->event, args->count, args->page);
                 else
                     status = kernel_place(inode, args->target, args->event, args->count, args->data);
 
@@ -195,7 +182,7 @@ static unsigned int place(unsigned int itask, void *stack)
             if (status == MESSAGE_RETRY)
                 kernel_signal(itask, TASK_SIGNAL_YIELD);
 
-            return (target || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
+            return (targetbox || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 
         }
 
