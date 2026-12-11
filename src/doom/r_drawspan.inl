@@ -28,9 +28,9 @@
  *
  *-----------------------------------------------------------------------------*/
 
-//
-// R_DrawSpan
-//
+
+/* R_DrawSpan */
+
 
 #if (R_DRAWSPAN_PIPELINE_BITS == 8)
 #define SCREENTYPE byte
@@ -51,7 +51,7 @@
 #endif
 
 #if (R_DRAWSPAN_PIPELINE & RDC_DITHERZ)  
-  #define GETDEPTHMAP(col) dither_colormaps[filter_getDitheredPixelLevel(x1, y, fracz)][(col)]
+  #define GETDEPTHMAP(col) (filter_getDitheredPixelLevel(x1, y, fracz) ? dither_colormap1 : dither_colormap0)[(col)]
 #else
   #define GETDEPTHMAP(col) colormap[(col)]
 #endif
@@ -79,8 +79,8 @@
 static void R_DRAWSPAN_FUNCNAME(draw_span_vars_t *dsvars)
 {
 #if (R_DRAWSPAN_PIPELINE & (RDC_ROUNDED|RDC_BILINEAR))
-  // drop back to point filtering if we're minifying
-  // 49152 = FRACUNIT * 0.75
+  /* drop back to point filtering if we're minifying */
+  /* 49152 = FRACUNIT * 0.75 */
   if ((D_abs(dsvars->xstep) > drawvars.mag_threshold)
       || (D_abs(dsvars->ystep) > drawvars.mag_threshold))
   {
@@ -104,12 +104,13 @@ static void R_DRAWSPAN_FUNCNAME(draw_span_vars_t *dsvars)
 #endif
 #if (R_DRAWSPAN_PIPELINE & RDC_DITHERZ)
   const int fracz = (dsvars->z >> 12) & 255;
-  const byte *dither_colormaps[2] = { dsvars->colormap, dsvars->nextcolormap };
+  const byte *dither_colormap0 = dsvars->colormap;
+  const byte *dither_colormap1 = dsvars->nextcolormap;
 #endif
 
   while (count) {
 #if ((R_DRAWSPAN_PIPELINE_BITS != 8) && (R_DRAWSPAN_PIPELINE & RDC_BILINEAR))
-    // truecolor bilinear filtered
+    /* truecolor bilinear filtered */
     *dest++ = GETCOL(0);
     xfrac += xstep;
     yfrac += ystep;
@@ -127,7 +128,7 @@ static void R_DRAWSPAN_FUNCNAME(draw_span_vars_t *dsvars)
   #endif
 #else
   #if (R_DRAWSPAN_PIPELINE & RDC_BILINEAR)
-    // 8 bit bilinear
+    /* 8 bit bilinear */
     const fixed_t xtemp = ((xfrac >> 16) + (filter_getDitheredPixelLevel(x1, y, ((xfrac>>8)&0xff)))) & 63;
     const fixed_t ytemp = ((yfrac >> 10) + 64*(filter_getDitheredPixelLevel(x1, y, ((yfrac>>8)&0xff)))) & 4032;
   #else

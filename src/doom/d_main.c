@@ -1177,27 +1177,46 @@ static void DoLooseFiles(void)
     const char *ext;
     char ***list;
     int *count;
-  } looses[] = {
-    {".wad", &wads, &wadcount},
-    {".lmp", &lmps, &lmpcount},
-    {".deh", &dehs, &dehcount},
-    {".bex", &dehs, &dehcount},
-    /* assume wad if no extension or length of the extention is not equal to 3 */
-    /* must be last entrie */
-    {"",     &wads, &wadcount},
-    {0}
-  };
+  } looses[6];
 
   struct {
     const char *cmdparam;
     char ***list;
     int *count;
-  } params[] = {
-    {"-file"    , &wads, &wadcount},
-    {"-deh"     , &dehs, &dehcount},
-    {"-playdemo", &lmps, &lmpcount},
-    {0}
-  };
+  } params[4];
+
+  looses[0].ext = ".wad";
+  looses[0].list = &wads;
+  looses[0].count = &wadcount;
+  looses[1].ext = ".lmp";
+  looses[1].list = &lmps;
+  looses[1].count = &lmpcount;
+  looses[2].ext = ".deh";
+  looses[2].list = &dehs;
+  looses[2].count = &dehcount;
+  looses[3].ext = ".bex";
+  looses[3].list = &dehs;
+  looses[3].count = &dehcount;
+  /* assume wad if no extension or length of the extention is not equal to 3 */
+  /* must be last entrie */
+  looses[4].ext = "";
+  looses[4].list = &wads;
+  looses[4].count = &wadcount;
+  looses[5].ext = NULL;
+  looses[5].list = NULL;
+  looses[5].count = NULL;
+  params[0].cmdparam = "-file";
+  params[0].list = &wads;
+  params[0].count = &wadcount;
+  params[1].cmdparam = "-deh";
+  params[1].list = &dehs;
+  params[1].count = &dehcount;
+  params[2].cmdparam = "-playdemo";
+  params[2].list = &lmps;
+  params[2].count = &lmpcount;
+  params[3].cmdparam = NULL;
+  params[3].list = NULL;
+  params[3].count = NULL;
 
   wads = malloc(myargc * sizeof(*wads));
   lmps = malloc(myargc * sizeof(*lmps));

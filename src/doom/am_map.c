@@ -1856,7 +1856,7 @@ static void AM_drawMarks(void)
 /* Passed the color to draw the pixel with */
 /* Returns nothing */
 
-/* CPhipps - made static inline, and use the general pixel plotter function */
+/* CPhipps - made static, and use the general pixel plotter function */
 
 static void AM_drawCrosshair(int color)
 {

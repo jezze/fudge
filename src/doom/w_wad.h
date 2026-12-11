@@ -125,7 +125,7 @@ typedef struct
 } lumpinfo_t;
 
 /* e6y: lump flags */
-#define LUMP_STATIC 0x00000001 /* assigned gltexture should be static */
+#define LUMP_STATIC 0x00000001 /* assigned gltexture should be static __inline__ */
 #define LUMP_CM2RGB 0x00000002 /* for fake colormap for hires patches */
 #define LUMP_PRBOOM 0x00000004 /* from internal resource */
 
@@ -140,7 +140,7 @@ int     (W_FindNumFromName)(const char *name, int ns, int lump);
 int     W_CheckNumForNameInternal(const char *name);
 int     W_ListNumFromName(const char *name, int lump);
 #define W_CheckNumForName(name) (W_CheckNumForName)(name, ns_global)
-static inline
+static __inline__
 int     (W_CheckNumForName)(const char *name, int ns)
         { return (W_FindNumFromName)(name, ns, -1); }
 int     W_GetNumForName (const char* name);

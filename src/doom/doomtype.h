@@ -59,10 +59,8 @@ typedef unsigned char byte;
 /* cph - Wrapper for the long long type, as Win32 used a different name.
  * Except I don't know what to test as it's compiler specific
  * Proff - I fixed it */
-typedef signed long long int_64_t;
-typedef unsigned long long uint_64_t;
-/* define compiled-specific long-long contstant notation here */
-#define LONGLONG(num)   (uint_64_t)num ## ll
+__extension__ typedef signed long long int_64_t;
+__extension__ typedef unsigned long long uint_64_t;
 
 #ifdef __GNUC__
 #define CONSTFUNC __attribute__((const))
@@ -83,7 +81,7 @@ typedef unsigned long long uint_64_t;
 
 #define C_DECL
 
-  #define INLINE inline        /* use standard inline */
+  #define INLINE __inline__
 
 /* CPhipps - use limits.h instead of depreciated values.h */
 #include "port.h"

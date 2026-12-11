@@ -638,7 +638,7 @@ int PUREFUNC R_SafeTextureNumForName(const char *name, int snum)
 /* to avoid using alloca(), and to improve performance. */
 /* cph - new wad lump handling, calls cache functions but acquires no locks */
 
-static inline void precache_lump(int l)
+static __inline__ void precache_lump(int l)
 {
   W_CacheLumpNum(l); W_UnlockLumpNum(l);
 }

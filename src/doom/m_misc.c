@@ -74,8 +74,8 @@
 #include "i_capture.h"
 
 /* cph - disk icon not implemented */
-static inline void I_BeginRead(void) {}
-static inline void I_EndRead(void) {}
+static __inline__ void I_BeginRead(void) {}
+static __inline__ void I_EndRead(void) {}
 
 /*
  * M_WriteFile

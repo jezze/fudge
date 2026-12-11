@@ -326,7 +326,7 @@ static void G_SaveRestoreGameOptions(int save);
 /* or reads it from the demo buffer. */
 /* If recording a demo, write it out */
 
-static inline signed char fudgef(signed char b)
+static __inline__ signed char fudgef(signed char b)
 {
 /*e6y
   static int c;
@@ -336,7 +336,7 @@ static inline signed char fudgef(signed char b)
   return b;
 }
 
-static inline signed short fudgea(signed short b)
+static __inline__ signed short fudgea(signed short b)
 {
 /*e6y
   if (!b || !demo_compatibility || !longtics) return b;

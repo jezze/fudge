@@ -67,7 +67,7 @@ typedef int fixed_t;
 /* btw, GCC generates code without nonsenses */
 
 #if 0
-inline static CONSTFUNC fixed_t D_abs(fixed_t x)
+static __inline__ CONSTFUNC fixed_t D_abs(fixed_t x)
 {
   fixed_t _t = (x),_s;
   _s = _t >> (8*sizeof _t-1);
@@ -85,7 +85,7 @@ inline static CONSTFUNC fixed_t D_abs(fixed_t x)
 /* CPhipps - made __inline__ to inline, as specified in the gcc docs
  * Also made const */
 
-inline static CONSTFUNC fixed_t FixedMul(fixed_t a, fixed_t b)
+static __inline__ CONSTFUNC fixed_t FixedMul(fixed_t a, fixed_t b)
 {
   return (fixed_t)((int_64_t) a*b >> FRACBITS);
 }
@@ -105,7 +105,7 @@ static CONSTFUNC fixed_t FixedDiv(fixed_t a, fixed_t b)
  * (notice that the C standard for % does not guarantee this)
  */
 
-inline static CONSTFUNC fixed_t FixedMod(fixed_t a, fixed_t b)
+static __inline__ CONSTFUNC fixed_t FixedMod(fixed_t a, fixed_t b)
 {
   if (b & (b-1)) {
     fixed_t r = a % b;

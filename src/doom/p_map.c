@@ -2108,14 +2108,14 @@ void P_FreeSecNodeList(void)
   NULL_BLOCK_MEMORY_ALLOC_ZONE(secnodezone);
 }
 
-inline static msecnode_t* P_GetSecnode(void)
+static __inline__ msecnode_t* P_GetSecnode(void)
 {
   return (msecnode_t*)Z_BMalloc(&secnodezone);
 }
 
 /* P_PutSecnode() returns a node to the freelist. */
 
-inline static void P_PutSecnode(msecnode_t* node)
+static __inline__ void P_PutSecnode(msecnode_t* node)
 {
   Z_BFree(&secnodezone, node);
 }

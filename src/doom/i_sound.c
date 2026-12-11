@@ -167,7 +167,7 @@ void I_UpdateSound(void)
 
     }
 
-    due = (unsigned long long)(now - started + AHEADMS) * rate / 1000;
+    due = (uint64_t)(now - started + AHEADMS) * rate / 1000;
 
     if (due > sentframes + rate * (AHEADMS + LATEMS) / 1000)
         sentframes = due - rate * AHEADMS / 1000;

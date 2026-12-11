@@ -214,19 +214,19 @@
 
 /* these are greater than an int. That's why the flags below are now uint_64_t */
 
-#define MF_TOUCHY          LONGLONG(0x0000000100000000)
-#define MF_BOUNCES         LONGLONG(0x0000000200000000)
-#define MF_FRIEND          LONGLONG(0x0000000400000000)
+#define MF_TOUCHY          ((uint_64_t)1 << 32)
+#define MF_BOUNCES         ((uint_64_t)1 << 33)
+#define MF_FRIEND          ((uint_64_t)1 << 34)
 
-#define MF_RESSURECTED     LONGLONG(0x0000001000000000)
-#define MF_NO_DEPTH_TEST   LONGLONG(0x0000002000000000)
-#define MF_FOREGROUND      LONGLONG(0x0000004000000000)
-#define MF_PLAYERSPRITE    LONGLONG(0x0000008000000000)
+#define MF_RESSURECTED     ((uint_64_t)1 << 36)
+#define MF_NO_DEPTH_TEST   ((uint_64_t)1 << 37)
+#define MF_FOREGROUND      ((uint_64_t)1 << 38)
+#define MF_PLAYERSPRITE    ((uint_64_t)1 << 39)
 
 /* This actor not targetted when it hurts something else */
-#define MF_NOTARGET        LONGLONG(0x0000010000000000)
+#define MF_NOTARGET        ((uint_64_t)1 << 40)
 /* fly mode is active */
-#define MF_FLY             LONGLONG(0x0000020000000000)
+#define MF_FLY             ((uint_64_t)1 << 41)
 
 #define ALIVE(thing) ((thing->health > 0) && ((thing->flags & (MF_COUNTKILL | MF_CORPSE | MF_RESSURECTED)) == MF_COUNTKILL))
 

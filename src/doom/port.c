@@ -75,8 +75,8 @@ struct spec
 struct division
 {
 
-    unsigned long long quotient;
-    unsigned long long remainder;
+    uint64_t quotient;
+    uint64_t remainder;
 
 };
 
@@ -1138,7 +1138,7 @@ off_t lseek(int fd, off_t offset, int whence)
 
 }
 
-static struct division divide(unsigned long long n, unsigned long long d)
+static struct division divide(uint64_t n, uint64_t d)
 {
 
     struct division division;
@@ -1174,7 +1174,7 @@ static struct division divide(unsigned long long n, unsigned long long d)
         {
 
             division.remainder -= d;
-            division.quotient |= 1ULL << (i - 1);
+            division.quotient |= (uint64_t)1 << (i - 1);
 
         }
 
@@ -1203,7 +1203,7 @@ static void pad(struct output *output, char c, int count)
 }
 
 /* the digits of a value, last first; a precision of zero prints nothing for zero */
-static unsigned int digits(char *out, unsigned long long value, unsigned int base, unsigned int upper, int precision)
+static unsigned int digits(char *out, uint64_t value, unsigned int base, unsigned int upper, int precision)
 {
 
     const char *set = (upper) ? "0123456789ABCDEF" : "0123456789abcdef";
@@ -1265,7 +1265,7 @@ static char *sign(struct spec *spec, unsigned int negative)
 
 }
 
-static void putinteger(struct output *output, struct spec *spec, unsigned long long value, unsigned int negative, unsigned int base, unsigned int upper)
+static void putinteger(struct output *output, struct spec *spec, uint64_t value, unsigned int negative, unsigned int base, unsigned int upper)
 {
 
     char number[NUMBERSIZE];
@@ -1287,9 +1287,9 @@ static void putfloat(struct output *output, struct spec *spec, double value)
     char number[NUMBERSIZE * 2];
     int precision = (spec->precision < 0) ? 6 : spec->precision;
     unsigned int negative = value < 0;
-    unsigned long long scale = 1;
-    unsigned long long whole;
-    unsigned long long fraction;
+    uint64_t scale = 1;
+    uint64_t whole;
+    uint64_t fraction;
     unsigned int count = 0;
     int i;
 
@@ -1302,8 +1302,8 @@ static void putfloat(struct output *output, struct spec *spec, double value)
     if (negative)
         value = -value;
 
-    whole = (unsigned long long)value;
-    fraction = (unsigned long long)((value - whole) * scale + 0.5);
+    whole = (uint64_t)value;
+    fraction = (uint64_t)((value - whole) * scale + 0.5);
 
     if (fraction >= scale)
     {
@@ -1454,9 +1454,9 @@ int vsnprintf(char *out, size_t count, const char *fmt, va_list args)
         case 'i':
             {
 
-                long long value = (length > 1) ? va_arg(args, long long) : (length) ? va_arg(args, long) : va_arg(args, int);
+                int64_t value = (length > 1) ? va_arg(args, int64_t) : (length) ? va_arg(args, long) : va_arg(args, int);
 
-                putinteger(&output, &spec, (value < 0) ? -(unsigned long long)value : (unsigned long long)value, value < 0, 10, 0);
+                putinteger(&output, &spec, (value < 0) ? -(uint64_t)value : (uint64_t)value, value < 0, 10, 0);
 
             }
 
@@ -1468,7 +1468,7 @@ int vsnprintf(char *out, size_t count, const char *fmt, va_list args)
         case 'o':
             {
 
-                unsigned long long value = (length > 1) ? va_arg(args, unsigned long long) : (length) ? va_arg(args, unsigned long) : va_arg(args, unsigned int);
+                uint64_t value = (length > 1) ? va_arg(args, uint64_t) : (length) ? va_arg(args, unsigned long) : va_arg(args, unsigned int);
                 unsigned int base = (fmt[i] == 'u') ? 10 : (fmt[i] == 'o') ? 8 : 16;
 
                 putinteger(&output, &spec, value, 0, base, fmt[i] == 'X');
@@ -2057,7 +2057,7 @@ double fabs(double x)
 double floor(double x)
 {
 
-    double whole = (double)(long long)x;
+    double whole = (double)(int64_t)x;
 
     return (whole > x) ? whole - 1 : whole;
 
@@ -2168,67 +2168,67 @@ double pow(double x, double y)
 
 #if !defined(__i386__) && !defined(__x86_64__)
 /* conversions between 64-bit integers and doubles, which 32-bit FPUs without them leave to these: the two halves each convert exactly */
-double __floatundidf(unsigned long long n)
+double __floatundidf(uint64_t n)
 {
 
     return (double)(unsigned int)(n >> 32) * 4294967296.0 + (double)(unsigned int)n;
 
 }
 
-double __floatdidf(long long n)
+double __floatdidf(int64_t n)
 {
 
-    return (n < 0) ? -__floatundidf(-(unsigned long long)n) : __floatundidf(n);
+    return (n < 0) ? -__floatundidf(-(uint64_t)n) : __floatundidf(n);
 
 }
 
-unsigned long long __fixunsdfdi(double x)
+uint64_t __fixunsdfdi(double x)
 {
 
     unsigned int high = (unsigned int)(x / 4294967296.0);
     unsigned int low = (unsigned int)(x - (double)high * 4294967296.0);
 
-    return ((unsigned long long)high << 32) | low;
+    return ((uint64_t)high << 32) | low;
 
 }
 
-long long __fixdfdi(double x)
+int64_t __fixdfdi(double x)
 {
 
-    return (x < 0) ? -(long long)__fixunsdfdi(-x) : (long long)__fixunsdfdi(x);
+    return (x < 0) ? -(int64_t)__fixunsdfdi(-x) : (int64_t)__fixunsdfdi(x);
 
 }
 #endif
 
-unsigned long long __udivdi3(unsigned long long n, unsigned long long d)
+uint64_t __udivdi3(uint64_t n, uint64_t d)
 {
 
     return divide(n, d).quotient;
 
 }
 
-unsigned long long __umoddi3(unsigned long long n, unsigned long long d)
+uint64_t __umoddi3(uint64_t n, uint64_t d)
 {
 
     return divide(n, d).remainder;
 
 }
 
-long long __divdi3(long long n, long long d)
+int64_t __divdi3(int64_t n, int64_t d)
 {
 
-    unsigned long long quotient = divide((n < 0) ? -(unsigned long long)n : (unsigned long long)n, (d < 0) ? -(unsigned long long)d : (unsigned long long)d).quotient;
+    uint64_t quotient = divide((n < 0) ? -(uint64_t)n : (uint64_t)n, (d < 0) ? -(uint64_t)d : (uint64_t)d).quotient;
 
-    return ((n < 0) != (d < 0)) ? -(long long)quotient : (long long)quotient;
+    return ((n < 0) != (d < 0)) ? -(int64_t)quotient : (int64_t)quotient;
 
 }
 
-long long __moddi3(long long n, long long d)
+int64_t __moddi3(int64_t n, int64_t d)
 {
 
-    unsigned long long remainder = divide((n < 0) ? -(unsigned long long)n : (unsigned long long)n, (d < 0) ? -(unsigned long long)d : (unsigned long long)d).remainder;
+    uint64_t remainder = divide((n < 0) ? -(uint64_t)n : (uint64_t)n, (d < 0) ? -(uint64_t)d : (uint64_t)d).remainder;
 
-    return (n < 0) ? -(long long)remainder : (long long)remainder;
+    return (n < 0) ? -(int64_t)remainder : (int64_t)remainder;
 
 }
 

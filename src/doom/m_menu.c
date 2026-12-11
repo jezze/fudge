@@ -264,7 +264,7 @@ int  M_StringWidth(const char *string);
 int  M_StringHeight(const char *string);
 void M_DrawTitle(int x, int y, const char *patch, int cm,
                  const char *alttext, int altcm);
-void M_StartMessage(const char *string,void *routine,dboolean input);
+void M_StartMessage(const char *string,void (*routine)(int),dboolean input);
 void M_StopMessage(void);
 void M_ClearMenus (void);
 
@@ -5749,7 +5749,7 @@ void M_Ticker (void)
 /* Message Routines */
 
 
-void M_StartMessage (const char* string,void* routine,dboolean input)
+void M_StartMessage(const char* string,void (*routine)(int),dboolean input)
 {
   messageLastMenuActive = menuactive;
   messageToPrint = 1;

@@ -71,7 +71,7 @@ int dump_things;
 int alternative_kills_counter;
 int demo_playvoice;
 
-inline void write2bytes(FILE *file, unsigned short data)
+void write2bytes(FILE *file, unsigned short data)
 {
 	int i;
 	for (i = 0; i < 2; ++i) {
@@ -79,7 +79,7 @@ inline void write2bytes(FILE *file, unsigned short data)
 	}
 }
 
-inline void write4bytes(FILE *file, unsigned int data)
+void write4bytes(FILE *file, unsigned int data)
 {
 	int i;
 	for (i = 0; i < 4; ++i) {

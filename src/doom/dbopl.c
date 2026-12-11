@@ -110,8 +110,8 @@
 #error Too many envelope bits
 #endif
 
-static inline void Operator__SetState(Operator *self, Bit8u s );
-static inline Bit32u Chip__ForwardNoise(Chip *self);
+static __inline__ void Operator__SetState(Operator *self, Bit8u s );
+static __inline__ Bit32u Chip__ForwardNoise(Chip *self);
 
 /* C++'s template<> sure is useful sometimes. */
 
@@ -248,7 +248,7 @@ static void EnvelopeSelect( Bit8u val, Bit8u *index, Bit8u *shift ) {
 /*
   Generate the different waveforms out of the sine/exponetial table using handlers
 */
-static inline Bits MakeVolume( Bitu wave, Bitu volume ) {
+static __inline__ Bits MakeVolume( Bitu wave, Bitu volume ) {
   Bitu total = wave + volume;
   Bitu index = total & 0xff;
   Bitu sig = ExpTable[ index ];
@@ -321,7 +321,7 @@ static const WaveHandler WaveHandlerTable[8] = {
 */
 
 /*We zero out when rate == 0 */
-static inline void Operator__UpdateAttack(Operator *self, const Chip* chip ) {
+static __inline__ void Operator__UpdateAttack(Operator *self, const Chip* chip ) {
   Bit8u rate = self->reg60 >> 4;
   if ( rate ) {
     Bit8u val = (rate << 2) + self->ksr;
@@ -332,7 +332,7 @@ static inline void Operator__UpdateAttack(Operator *self, const Chip* chip ) {
     self->rateZero |= (1 << ATTACK);
   }
 }
-static inline void Operator__UpdateDecay(Operator *self, const Chip* chip ) {
+static __inline__ void Operator__UpdateDecay(Operator *self, const Chip* chip ) {
   Bit8u rate = self->reg60 & 0xf;
   if ( rate ) {
     Bit8u val = (rate << 2) + self->ksr;
@@ -343,7 +343,7 @@ static inline void Operator__UpdateDecay(Operator *self, const Chip* chip ) {
     self->rateZero |= (1 << DECAY);
   }
 }
-static inline void Operator__UpdateRelease(Operator *self, const Chip* chip ) {
+static __inline__ void Operator__UpdateRelease(Operator *self, const Chip* chip ) {
   Bit8u rate = self->reg80 & 0xf;
   if ( rate ) {
     Bit8u val = (rate << 2) + self->ksr;
@@ -361,7 +361,7 @@ static inline void Operator__UpdateRelease(Operator *self, const Chip* chip ) {
   }
 }
 
-static inline void Operator__UpdateAttenuation(Operator *self) {
+static __inline__ void Operator__UpdateAttenuation(Operator *self) {
   Bit8u kslBase = (Bit8u)((self->chanData >> SHIFT_KSLBASE) & 0xff);
   Bit32u tl = self->reg40 & 0x3f;
   Bit8u kslShift = KslShiftTable[ self->reg40 >> 6 ];
@@ -408,7 +408,7 @@ static void Operator__UpdateRates(Operator *self, const Chip* chip ) {
   Operator__UpdateRelease( self, chip );
 }
 
-static inline Bit32s Operator__RateForward(Operator *self, Bit32u add ) {
+static __inline__ Bit32s Operator__RateForward(Operator *self, Bit32u add ) {
   Bit32s ret;
   self->rateIndex += add;
   /*Bit32s*/ ret = self->rateIndex >> RATE_SH;
@@ -486,12 +486,12 @@ static const VolumeHandler VolumeHandlerTable[5] = {
         &Operator__TemplateVolumeATTACK,
 };
 
-static inline Bitu Operator__ForwardVolume(Operator *self) {
+static __inline__ Bitu Operator__ForwardVolume(Operator *self) {
   return self->currentLevel + (self->volHandler)(self);
 }
 
 
-static inline Bitu Operator__ForwardWave(Operator *self) {
+static __inline__ Bitu Operator__ForwardWave(Operator *self) {
   self->waveIndex += self->waveCurrent;
   return self->waveIndex >> WAVE_SH;
 }
@@ -570,12 +570,12 @@ static void Operator__WriteE0(Operator *self, const Chip* chip, Bit8u val ) {
 #endif
 }
 
-static inline void Operator__SetState(Operator *self, Bit8u s ) {
+static __inline__ void Operator__SetState(Operator *self, Bit8u s ) {
   self->state = s;
   self->volHandler = VolumeHandlerTable[ s ];
 }
 
-static inline int Operator__Silent(Operator *self) {
+static __inline__ int Operator__Silent(Operator *self) {
   if ( !ENV_SILENT( self->totalLevel + self->volume ) )
     return FALSE;
   if ( !(self->rateZero & ( 1 << self->state ) ) )
@@ -583,7 +583,7 @@ static inline int Operator__Silent(Operator *self) {
   return TRUE;
 }
 
-static inline void Operator__Prepare(Operator *self, const Chip* chip )  {
+static __inline__ void Operator__Prepare(Operator *self, const Chip* chip )  {
   self->currentLevel = self->totalLevel + (chip->tremoloValue & self->tremoloMask);
   self->waveCurrent = self->waveAdd;
   if ( self->vibStrength >> chip->vibratoShift ) {
@@ -619,7 +619,7 @@ static void Operator__KeyOff(Operator *self, Bit8u mask ) {
   }
 }
 
-static inline Bits Operator__GetWave(Operator *self, Bitu index, Bitu vol ) {
+static __inline__ Bits Operator__GetWave(Operator *self, Bitu index, Bitu vol ) {
 #if( DBOPL_WAVE == WAVE_HANDLER )
   return self->waveHandler( index, vol << ( 3 - ENV_EXTRA ) );
 #elif( DBOPL_WAVE == WAVE_TABLEMUL )
@@ -636,7 +636,7 @@ static inline Bits Operator__GetWave(Operator *self, Bitu index, Bitu vol ) {
 #endif
 }
 
-static inline Bits Operator__GetSample(Operator *self, Bits modulation ) {
+static __inline__ Bits Operator__GetSample(Operator *self, Bits modulation ) {
   Bitu vol = Operator__ForwardVolume(self);
   if ( ENV_SILENT( vol ) ) {
     /*Simply forward the wave */
@@ -687,9 +687,9 @@ static void Channel__Channel(Channel *self) {
   self->feedback = 31;
   self->fourMask = 0;
   self->synthHandler = Channel__BlockTemplate_sm2FM;
-};
+}
 
-static inline Operator* Channel__Op( Channel *self, Bitu index ) {
+static __inline__ Operator* Channel__Op( Channel *self, Bitu index ) {
         return &( ( self + (index >> 1) )->op[ index & 1 ]);
 }
 
@@ -845,9 +845,9 @@ static void Channel__ResetC0(Channel *self, const Chip* chip ) {
   Bit8u val = self->regC0;
   self->regC0 ^= 0xff;
   Channel__WriteC0( self, chip, val );
-};
+}
 
-static inline void Channel__GeneratePercussion(Channel *self, Chip* chip,
+static __inline__ void Channel__GeneratePercussion(Channel *self, Chip* chip,
                                                Bit32s* output, int opl3Mode ) {
   Bit32u noiseBit, c2, c5, phaseBit, hhVol, sdVol, tcVol;
   Bit32s sample;
@@ -1063,7 +1063,7 @@ void Chip__Chip(Chip *self) {
   self->opl3Active = 0;
 }
 
-static inline Bit32u Chip__ForwardNoise(Chip *self) {
+static __inline__ Bit32u Chip__ForwardNoise(Chip *self) {
   Bitu count;
   self->noiseCounter += self->noiseAdd;
   count = self->noiseCounter >> LFO_SH;
@@ -1076,7 +1076,7 @@ static inline Bit32u Chip__ForwardNoise(Chip *self) {
   return self->noiseValue;
 }
 
-static inline Bit32u Chip__ForwardLFO(Chip *self, Bit32u samples ) {
+static __inline__ Bit32u Chip__ForwardLFO(Chip *self, Bit32u samples ) {
   Bit32u todo, count;
   /*Current vibrato value, runs 4x slower than tremolo */
   self->vibratoSign = ( VibratoTable[ self->vibratoIndex >> 2] ) >> 7;

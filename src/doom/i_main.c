@@ -30,12 +30,12 @@ int (*I_GetTime)(void);
 static void (*exits[EXITS])(void);
 static unsigned int nexits;
 static int has_exited;
-static long long scale = 1 << 24;
+static int64_t scale = 1 << 24;
 static unsigned int source;
 static unsigned int timer;
 static unsigned int timerhz = 60;
-static unsigned long long tscbase;
-static unsigned long long tscperms;
+static uint64_t tscbase;
+static uint64_t tscperms;
 static unsigned int msbase;
 static unsigned int closed;
 static char *arguments[ARGUMENTS];
@@ -45,7 +45,7 @@ static unsigned int valuesoffset;
 static int gettimescaled(void)
 {
 
-    return (int)((long long)I_GetTime_RealTime() * scale >> 24);
+    return (int)((int64_t)I_GetTime_RealTime() * scale >> 24);
 
 }
 
@@ -71,7 +71,7 @@ static void settime(void)
     else if (realtic_clock_rate != 100)
     {
 
-        scale = ((long long)realtic_clock_rate << 24) / 100;
+        scale = ((int64_t)realtic_clock_rate << 24) / 100;
         I_GetTime = gettimescaled;
 
     }
@@ -126,12 +126,12 @@ static unsigned int getcounter(void)
 unsigned int I_GetTimerMs(void)
 {
 
-    return (unsigned long long)getcounter() * 1000 / timerhz;
+    return (uint64_t)getcounter() * 1000 / timerhz;
 
 }
 
 /* 0 where there is no time stamp counter, so the clock stays the timer's */
-static unsigned long long readtsc(void)
+static uint64_t readtsc(void)
 {
 
 #if defined(__i386__) || defined(__x86_64__)
@@ -140,7 +140,7 @@ static unsigned long long readtsc(void)
 
     __asm__ __volatile__ ("rdtsc" : "=a" (low), "=d" (high));
 
-    return ((unsigned long long)high << 32) | low;
+    return ((uint64_t)high << 32) | low;
 #else
     return 0;
 #endif
@@ -164,9 +164,9 @@ static void calibrate(void)
 {
 
     unsigned int counter0 = waitedge();
-    unsigned long long tsc0 = readtsc();
+    uint64_t tsc0 = readtsc();
     unsigned int counter1;
-    unsigned long long tsc1;
+    uint64_t tsc1;
 
     I_uSleep((unsigned long)CALIBRATETICKS * 1000000 / timerhz);
 
@@ -177,8 +177,8 @@ static void calibrate(void)
     {
 
         tscbase = tsc0;
-        msbase = (unsigned long long)counter0 * 1000 / timerhz;
-        tscperms = (tsc1 - tsc0) * timerhz / ((unsigned long long)(counter1 - counter0) * 1000);
+        msbase = (uint64_t)counter0 * 1000 / timerhz;
+        tscperms = (tsc1 - tsc0) * timerhz / ((uint64_t)(counter1 - counter0) * 1000);
 
     }
 

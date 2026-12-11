@@ -684,7 +684,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
 /* CPhipps - some simple, useful wrappers for that function, for drawing patches from wads */
 
 /* CPhipps - GNU C only suppresses generating a copy of a function if it is */
-/* static inline; other compilers have different behaviour. */
+/* static; other compilers have different behaviour. */
 /* This inline is _only_ for the function below */
 
 static void FUNC_V_DrawNumPatch(int x, int y, int scrn, int lump,

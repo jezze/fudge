@@ -58,7 +58,7 @@
   #define GETCOL8_DEPTH(col) GETCOL8_MAPPED(col)
 #else
   #if (R_DRAWCOLUMN_PIPELINE & RDC_DITHERZ)  
-    #define GETCOL8_DEPTH(col) (dither_colormaps[filter_getDitheredPixelLevel(x, y, fracz)][GETCOL8_MAPPED(col)])
+    #define GETCOL8_DEPTH(col) ((filter_getDitheredPixelLevel(x, y, fracz) ? dither_colormap1 : dither_colormap0)[GETCOL8_MAPPED(col)])
   #else
     #define GETCOL8_DEPTH(col) colormap[GETCOL8_MAPPED(col)]
   #endif
@@ -112,7 +112,7 @@
 static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 {
   int              count;
-  SCREENTYPE       *dest;            // killough
+  SCREENTYPE       *dest;            /* killough */
   fixed_t          frac;
   const fixed_t    fracstep = dcvars->iscale;
 #if ((R_DRAWCOLUMN_PIPELINE & RDC_BILINEAR) && (R_DRAWCOLUMN_PIPELINE_BITS != 8))
@@ -121,7 +121,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
   const fixed_t    slope_texu = dcvars->texu;
 #endif
 
-  // drop back to point filtering if we're minifying
+  /* drop back to point filtering if we're minifying */
 #if (R_DRAWCOLUMN_PIPELINE & (RDC_BILINEAR|RDC_ROUNDED))
   if (dcvars->iscale > drawvars.mag_threshold) {
     R_GetDrawColumnFunc(R_DRAWCOLUMN_PIPELINE_TYPE,
@@ -132,29 +132,29 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #endif
 
 #if (R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)
-  // Adjust borders. Low...
+  /* Adjust borders. Low... */
   if (!dcvars->yl)
     dcvars->yl = 1;
 
-  // .. and high.
+  /* .. and high. */
   if (dcvars->yh == viewheight-1)
     dcvars->yh = viewheight - 2;
 #endif
 
-  // leban 1/17/99:
-  // removed the + 1 here, adjusted the if test, and added an increment
-  // later.  this helps a compiler pipeline a bit better.  the x86
-  // assembler also does this.
+  /* leban 1/17/99: */
+  /* removed the + 1 here, adjusted the if test, and added an increment */
+  /* later.  this helps a compiler pipeline a bit better.  the x86 */
+  /* assembler also does this. */
 
   count = dcvars->yh - dcvars->yl;
 
-  // leban 1/17/99:
-  // this case isn't executed too often.  depending on how many instructions
-  // there are between here and the second if test below, this case could
-  // be moved down and might save instructions overall.  since there are
-  // probably different wads that favor one way or the other, i'll leave
-  // this alone for now.
-  if (count < 0)    // Zero length, column does not exceed a pixel.
+  /* leban 1/17/99: */
+  /* this case isn't executed too often.  depending on how many instructions */
+  /* there are between here and the second if test below, this case could */
+  /* be moved down and might save instructions overall.  since there are */
+  /* probably different wads that favor one way or the other, i'll leave */
+  /* this alone for now. */
+  if (count < 0)    /* Zero length, column does not exceed a pixel. */
     return;
 
 #ifdef RANGECHECK
@@ -164,7 +164,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
     I_Error("R_DrawColumn: %i to %i at %i", dcvars->yl, dcvars->yh, dcvars->x);
 #endif
 
-  // Determine scaling, which is the only mapping to be done.
+  /* Determine scaling, which is the only mapping to be done. */
   #if (R_DRAWCOLUMN_PIPELINE & RDC_BILINEAR)
     frac = dcvars->texturemid - (FRACUNIT>>1) + (dcvars->yl-centery)*fracstep;
   #else
@@ -175,19 +175,19 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
   #endif
 
   if (dcvars->drawingmasked && dcvars->edgetype == RDRAW_MASKEDCOLUMNEDGE_SLOPED) {
-    // slope the top and bottom column edge based on the fractional u coordinate
-    // and dcvars->edgeslope, which were set in R_DrawMaskedColumn
-    // in r_things.c
+    /* slope the top and bottom column edge based on the fractional u coordinate */
+    /* and dcvars->edgeslope, which were set in R_DrawMaskedColumn */
+    /* in r_things.c */
     if (dcvars->yl != 0) {
       if (dcvars->edgeslope & RDRAW_EDGESLOPE_TOP_UP) {
-        // [/#]
+        /* [/#] */
         int shift = ((0xffff-(slope_texu & 0xffff))/dcvars->iscale);
         dcvars->yl += shift;
         count -= shift;
         frac += 0xffff-(slope_texu & 0xffff);
       }
       else if (dcvars->edgeslope & RDRAW_EDGESLOPE_TOP_DOWN) {
-        // [#\]
+        /* [#\] */
         int shift = ((slope_texu & 0xffff)/dcvars->iscale);
         dcvars->yl += shift;
         count -= shift;
@@ -196,13 +196,13 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
     }
     if (dcvars->yh != viewheight-1) {
       if (dcvars->edgeslope & RDRAW_EDGESLOPE_BOT_UP) {
-        // [#/]
+        /* [#/] */
         int shift = ((0xffff-(slope_texu & 0xffff))/dcvars->iscale);
         dcvars->yh -= shift;
         count -= shift;
       }
       else if (dcvars->edgeslope & RDRAW_EDGESLOPE_BOT_DOWN) {
-        // [\#]
+        /* [\#] */
         int shift = ((slope_texu & 0xffff)/dcvars->iscale);
         dcvars->yh -= shift;
         count -= shift;
@@ -211,10 +211,10 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
     if (count <= 0) return;  
   }
 
-  // Framebuffer destination address.
-   // SoM: MAGIC
+  /* Framebuffer destination address. */
+   /* SoM: MAGIC */
    {
-      // haleyjd: reordered predicates
+      /* haleyjd: reordered predicates */
       if(temp_x == 4 ||
          (temp_x && (temptype != COLTYPE || temp_x + startx != dcvars->x)))
          R_FlushColumns();
@@ -228,7 +228,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #if (R_DRAWCOLUMN_PIPELINE & RDC_TRANSLUCENT)
          temptranmap = tranmap;
 #elif (R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)
-         tempfuzzmap = fullcolormap; // SoM 7-28-04: Fix the fuzz problem.
+         tempfuzzmap = fullcolormap; /* SoM 7-28-04: Fix the fuzz problem. */
 #endif
          R_FlushWholeColumns = R_FLUSHWHOLE_FUNCNAME;
          R_FlushHTColumns    = R_FLUSHHEADTAIL_FUNCNAME;
@@ -248,7 +248,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
       temp_x += 1;
    }
 
-// do nothing else when drawin fuzz columns
+/* do nothing else when drawin fuzz columns */
 #if (!(R_DRAWCOLUMN_PIPELINE & RDC_FUZZ))
   {
     const byte          *source = dcvars->source;
@@ -260,12 +260,14 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #endif
 #if (R_DRAWCOLUMN_PIPELINE & RDC_DITHERZ)
     const int fracz = (dcvars->z >> 6) & 255;
-    const byte *dither_colormaps[2] = { dcvars->colormap, dcvars->nextcolormap };
+    const byte *dither_colormap0 = dcvars->colormap;
+    const byte *dither_colormap1 = dcvars->nextcolormap;
 #endif
 #if (R_DRAWCOLUMN_PIPELINE & RDC_BILINEAR)
   #if (R_DRAWCOLUMN_PIPELINE_BITS == 8)
     const int yl = dcvars->yl;
-    const byte *dither_sources[2] = { dcvars->source, dcvars->nextsource };
+    const byte *dither_source0 = dcvars->source;
+    const byte *dither_source1 = dcvars->nextsource;
     const unsigned int filter_fracu = (dcvars->source == dcvars->nextsource) ? 0 : (dcvars->texu>>8) & 0xff;
   #else
     const byte          *nextsource = dcvars->nextsource;
@@ -280,11 +282,11 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 
     count++;
 
-    // Inner loop that does the actual texture mapping,
-    //  e.g. a DDA-lile scaling.
-    // This is as fast as it gets.       (Yeah, right!!! -- killough)
-    //
-    // killough 2/1/98: more performance tuning
+    /* Inner loop that does the actual texture mapping, */
+    /*  e.g. a DDA-lile scaling. */
+    /* This is as fast as it gets.       (Yeah, right!!! -- killough) */
+
+    /* killough 2/1/98: more performance tuning */
 
     if (dcvars->texheight == 128) {
       #define FIXEDT_128MASK ((127<<FRACBITS)|0xffff)
@@ -303,10 +305,10 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
         frac += fracstep;
       }
     } else {
-      unsigned heightmask = dcvars->texheight-1; // CPhipps - specify type
-      if (! (dcvars->texheight & heightmask) ) { // power of 2 -- killough
+      unsigned heightmask = dcvars->texheight-1; /* CPhipps - specify type */
+      if (! (dcvars->texheight & heightmask) ) { /* power of 2 -- killough */
         fixed_t fixedt_heightmask = (heightmask<<FRACBITS)|0xffff;
-        while ((count-=2)>=0) { // texture height is a power of 2 -- killough
+        while ((count-=2)>=0) { /* texture height is a power of 2 -- killough */
           *dest = GETDESTCOLOR(GETCOL(frac & fixedt_heightmask, (frac+FRACUNIT) & fixedt_heightmask));
           INCY(y);
           dest += 4;
@@ -340,10 +342,10 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
 #define INCFRAC(f) if ((f += fracstep) >= (int)heightmask) f -= heightmask;
 
         while (count--) {
-          // Re-map color indices from wall texture column
-          //  using a lighting/special effects LUT.
+          /* Re-map color indices from wall texture column */
+          /*  using a lighting/special effects LUT. */
 
-          // heightmask is the Tutti-Frutti fix -- killough
+          /* heightmask is the Tutti-Frutti fix -- killough */
 
           *dest = GETDESTCOLOR(GETCOL(frac, nextfrac));
           INCY(y);
@@ -356,7 +358,7 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
       }
     }
   }
-#endif // (!(R_DRAWCOLUMN_PIPELINE & RDC_FUZZ))
+#endif /* (!(R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)) */
 }
 
 #undef GETDESTCOLOR32

@@ -89,13 +89,13 @@
   #endif
 #endif
 
-//
-// R_FlushWholeOpaque
-//
-// Flushes the entire columns in the buffer, one at a time.
-// This is used when a quad flush isn't possible.
-// Opaque version -- no remapping whatsoever.
-//
+
+/* R_FlushWholeOpaque */
+
+/* Flushes the entire columns in the buffer, one at a time. */
+/* This is used when a quad flush isn't possible. */
+/* Opaque version -- no remapping whatsoever. */
+
 static void R_FLUSHWHOLE_FUNCNAME(void)
 {
    SCREENTYPE *source;
@@ -114,10 +114,10 @@ static void R_FLUSHWHOLE_FUNCNAME(void)
 #if (R_DRAWCOLUMN_PIPELINE & RDC_TRANSLUCENT)
          *dest = GETDESTCOLOR(*dest, *source);
 #elif (R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)
-         // SoM 7-28-04: Fix the fuzz problem.
+         /* SoM 7-28-04: Fix the fuzz problem. */
          *dest = GETDESTCOLOR(dest[fuzzoffset[fuzzpos]]);
          
-         // Clamp table lookup index.
+         /* Clamp table lookup index. */
          if(++fuzzpos == FUZZTABLE) 
             fuzzpos = 0;
 #else
@@ -130,13 +130,13 @@ static void R_FLUSHWHOLE_FUNCNAME(void)
    }
 }
 
-//
-// R_FlushHTOpaque
-//
-// Flushes the head and tail of columns in the buffer in
-// preparation for a quad flush.
-// Opaque version -- no remapping whatsoever.
-//
+
+/* R_FlushHTOpaque */
+
+/* Flushes the head and tail of columns in the buffer in */
+/* preparation for a quad flush. */
+/* Opaque version -- no remapping whatsoever. */
+
 static void R_FLUSHHEADTAIL_FUNCNAME(void)
 {
    SCREENTYPE *source;
@@ -149,7 +149,7 @@ static void R_FLUSHHEADTAIL_FUNCNAME(void)
       yl = tempyl[colnum];
       yh = tempyh[colnum];
       
-      // flush column head
+      /* flush column head */
       if(yl < commontop)
       {
          source = &TEMPBUF[colnum + (yl << 2)];
@@ -159,13 +159,13 @@ static void R_FLUSHHEADTAIL_FUNCNAME(void)
          while(--count >= 0)
          {
 #if (R_DRAWCOLUMN_PIPELINE & RDC_TRANSLUCENT)
-            // haleyjd 09/11/04: use temptranmap here
+            /* haleyjd 09/11/04: use temptranmap here */
             *dest = GETDESTCOLOR(*dest, *source);
 #elif (R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)
-            // SoM 7-28-04: Fix the fuzz problem.
+            /* SoM 7-28-04: Fix the fuzz problem. */
             *dest = GETDESTCOLOR(dest[fuzzoffset[fuzzpos]]);
             
-            // Clamp table lookup index.
+            /* Clamp table lookup index. */
             if(++fuzzpos == FUZZTABLE) 
                fuzzpos = 0;
 #else
@@ -177,7 +177,7 @@ static void R_FLUSHHEADTAIL_FUNCNAME(void)
          }
       }
       
-      // flush column tail
+      /* flush column tail */
       if(yh > commonbot)
       {
          source = &TEMPBUF[colnum + ((commonbot + 1) << 2)];
@@ -187,13 +187,13 @@ static void R_FLUSHHEADTAIL_FUNCNAME(void)
          while(--count >= 0)
          {
 #if (R_DRAWCOLUMN_PIPELINE & RDC_TRANSLUCENT)
-            // haleyjd 09/11/04: use temptranmap here
+            /* haleyjd 09/11/04: use temptranmap here */
             *dest = GETDESTCOLOR(*dest, *source);
 #elif (R_DRAWCOLUMN_PIPELINE & RDC_FUZZ)
-            // SoM 7-28-04: Fix the fuzz problem.
+            /* SoM 7-28-04: Fix the fuzz problem. */
             *dest = GETDESTCOLOR(dest[fuzzoffset[fuzzpos]]);
             
-            // Clamp table lookup index.
+            /* Clamp table lookup index. */
             if(++fuzzpos == FUZZTABLE) 
                fuzzpos = 0;
 #else

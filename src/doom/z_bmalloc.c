@@ -41,15 +41,17 @@
 typedef struct bmalpool_s {
   struct bmalpool_s *nextpool;
   size_t             blocks;
-  byte               used[0];
 } bmalpool_t;
 
-inline static void* getelem(bmalpool_t *p, size_t size, size_t n)
+/* The used markers, one per block, follow the struct. */
+#define POOL_USED(p) ((byte*)((p) + 1))
+
+static __inline__ void* getelem(bmalpool_t *p, size_t size, size_t n)
 {
   return (((byte*)p) + sizeof(bmalpool_t) + sizeof(byte)*(p->blocks) + size*n);
 }
 
-inline static PUREFUNC int iselem(const bmalpool_t *pool, size_t size, const void* p)
+static __inline__ PUREFUNC int iselem(const bmalpool_t *pool, size_t size, const void* p)
 {
   /* CPhipps - need portable # of bytes between pointers */
   int dif = (const char*)p - (const char*)pool;
@@ -67,14 +69,14 @@ void* Z_BMalloc(struct block_memory_alloc_s *pzone)
 {
   register bmalpool_t **pool = (bmalpool_t **)&(pzone->firstpool);
   while (*pool != NULL) {
-    byte *p = memchr((*pool)->used, unused_block, (*pool)->blocks); /* Scan for unused marker */
+    byte *p = memchr(POOL_USED(*pool), unused_block, (*pool)->blocks); /* Scan for unused marker */
     if (p) {
-      int n = p - (*pool)->used;
+      int n = p - POOL_USED(*pool);
 #ifdef SIMPLECHECKS
       if ((n<0) || ((size_t)n>=(*pool)->blocks))
   I_Error("Z_BMalloc: memchr returned pointer outside of array");
 #endif
-      (*pool)->used[n] = used_block;
+      POOL_USED(*pool)[n] = used_block;
       return getelem(*pool, pzone->size, n);
     } else
       pool = &((*pool)->nextpool);
@@ -90,7 +92,7 @@ void* Z_BMalloc(struct block_memory_alloc_s *pzone)
     newpool->nextpool = NULL; /* NULL = (void*)0 so this is redundant */
 
     /* Return element 0 from this pool to satisfy the request */
-    newpool->used[0] = used_block;
+    POOL_USED(newpool)[0] = used_block;
     newpool->blocks = pzone->perpool;
     return getelem(newpool, pzone->size, 0);
   }
@@ -104,11 +106,11 @@ void Z_BFree(struct block_memory_alloc_s *pzone, void* p)
     int n = iselem(*pool, pzone->size, p);
     if (n >= 0) {
 #ifdef SIMPLECHECKS
-      if ((*pool)->used[n] == unused_block)
+      if (POOL_USED(*pool)[n] == unused_block)
   I_Error("Z_BFree: Refree in zone %s", pzone->desc);
 #endif
-      (*pool)->used[n] = unused_block;
-      if (memchr(((*pool)->used), used_block, (*pool)->blocks) == NULL) {
+      POOL_USED(*pool)[n] = unused_block;
+      if (memchr((POOL_USED(*pool)), used_block, (*pool)->blocks) == NULL) {
   /* Block is all unused, can be freed */
   bmalpool_t *oldpool = *pool;
   *pool = (*pool)->nextpool;

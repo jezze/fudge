@@ -57,7 +57,7 @@ void R_FilterInit(void);
 /* Choose current column or next column to the right based on dither of the */
 /* fractional texture U coord */
 #define filter_getDitheredForColumn(x, y, texV, nextRowTexV) \
-  dither_sources[(filter_getDitheredPixelLevel(x, y, filter_fracu))][FILTER_GETV(x,y,texV,nextRowTexV)]
+  (filter_getDitheredPixelLevel(x, y, filter_fracu) ? dither_source1 : dither_source0)[FILTER_GETV(x,y,texV,nextRowTexV)]
 
 #define filter_getRoundedForColumn(texV, nextRowTexV) \
   filter_getScale2xQuadColors( \
