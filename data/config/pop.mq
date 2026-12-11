@@ -1,4 +1,8 @@
 {
+  fixes "off"
+  minutes "60"
+  hitpoints "3"
+  flash "on"
   enabled "on"
   volume "100"
   music "on"
@@ -9,8 +13,4 @@
   key-jump-left "home"
   key-jump-right "pageup"
   key-action "rshift"
-  flash "on"
-  fixes "off"
-  minutes "60"
-  hitpoints "3"
 }

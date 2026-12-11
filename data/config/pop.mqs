@@ -14,6 +14,59 @@
   }
   sections [
     {
+      label "Gameplay"
+      fields [
+        {
+          path "fixes"
+          label "Bug fixes"
+          type "choice"
+          default "off"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
+          ]
+        }
+        {
+          path "minutes"
+          label "Minutes to play"
+          default "60"
+        }
+        {
+          path "hitpoints"
+          label "Starting hit points"
+          type "choice"
+          default "3"
+          options [
+            { value "1" label "1" }
+            { value "2" label "2" }
+            { value "3" label "3" }
+            { value "4" label "4" }
+            { value "5" label "5" }
+            { value "6" label "6" }
+            { value "7" label "7" }
+            { value "8" label "8" }
+            { value "9" label "9" }
+            { value "10" label "10" }
+          ]
+        }
+      ]
+    }
+    {
+      label "Display"
+      fields [
+        {
+          path "flash"
+          label "Flashes"
+          type "choice"
+          default "on"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
+          ]
+        }
+      ]
+    }
+    {
       label "Sound"
       fields [
         {
@@ -94,59 +147,6 @@
           path "key-action"
           label "Action (Shift)"
           default "rshift"
-        }
-      ]
-    }
-    {
-      label "Display"
-      fields [
-        {
-          path "flash"
-          label "Flashes"
-          type "choice"
-          default "on"
-          options [
-            { value "on" label "On" }
-            { value "off" label "Off" }
-          ]
-        }
-      ]
-    }
-    {
-      label "Gameplay"
-      fields [
-        {
-          path "fixes"
-          label "Bug fixes"
-          type "choice"
-          default "off"
-          options [
-            { value "on" label "On" }
-            { value "off" label "Off" }
-          ]
-        }
-        {
-          path "minutes"
-          label "Minutes to play"
-          default "60"
-        }
-        {
-          path "hitpoints"
-          label "Starting hit points"
-          type "choice"
-          default "3"
-          options [
-            { value "1" label "1" }
-            { value "2" label "2" }
-            { value "3" label "3" }
-            { value "4" label "4" }
-            { value "5" label "5" }
-            { value "6" label "6" }
-            { value "7" label "7" }
-            { value "8" label "8" }
-            { value "9" label "9" }
-            { value "10" label "10" }
-          ]
         }
       ]
     }
