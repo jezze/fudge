@@ -1,9 +1,9 @@
 include $(DIR_SRC)/asm/rules.mk
 include $(DIR_SRC)/browser/rules.mk
-ifneq ($(filter i386-unknown-elf x86_64-unknown-elf,$(TARGET)),)
+ifneq ($(filter x86 x86_64,$(ARCH)),)
 include $(DIR_SRC)/demo/rules.mk
 endif
-ifneq ($(filter i386-unknown-elf x86_64-unknown-elf riscv32-unknown-elf riscv64-unknown-elf m68k-unknown-elf arm-unknown-eabi,$(TARGET)),)
+ifneq ($(filter x86 x86_64 riscv32 riscv64 m68k arm,$(ARCH)),)
 include $(DIR_SRC)/doom/rules.mk
 endif
 include $(DIR_SRC)/gameboy/rules.mk
