@@ -73,7 +73,6 @@ void load_title_images(int bgcolor);
 void show_copyprot(int where);
 void show_loading(void);
 void show_quotes(void);
-void show_splash(void);
 #ifdef USE_QUICKSAVE
 void check_quick_op(void);
 void restore_room_after_quick_load(void);

@@ -698,15 +698,6 @@ byte is_validate_mode;
 dword curr_tick = 0;
 #endif /* USE_REPLAY */
 
-#ifdef __PSP__
-byte start_fullscreen = 1;
-word pop_window_width = 480;
-word pop_window_height = 272;
-#else
-byte start_fullscreen = 0;
-word pop_window_width = 640;
-word pop_window_height = 400;
-#endif
 byte use_custom_levelset = 0;
 char levelset_name[POP_MAX_PATH];
 char mod_data_path[POP_MAX_PATH];
@@ -716,25 +707,10 @@ bool skip_normal_data_files;
 byte use_fixes_and_enhancements = 0;
 byte enable_copyprot = 0;
 byte enable_music = 1;
-byte enable_fade = 1;
 byte enable_flash = 1;
-byte enable_text = 1;
-byte enable_info_screen = 1;
-byte enable_controller_rumble = 0;
-byte joystick_only_horizontal = 0;
-int joystick_threshold = 8000;
-char gamecontrollerdb_file[POP_MAX_PATH] = "";
 byte enable_quicksave = 1;
 byte enable_quicksave_penalty = 1;
 byte enable_replay = 1;
-#ifdef __PSP__
-byte use_hardware_acceleration = 1;
-#else
-byte use_hardware_acceleration = 2;
-#endif
-byte use_correct_aspect_ratio = 0;
-byte use_integer_scaling = 0;
-byte scaling_type = 0;
 #ifdef USE_LIGHTING
 byte enable_lighting = 0;
 image_type* lighting_mask;

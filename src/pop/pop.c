@@ -821,6 +821,13 @@ static void showwindow(void)
 
 }
 
+char *glue_getoption(const char *name)
+{
+
+    return config_getstring((char *)name);
+
+}
+
 void glue_exit(int status)
 {
 

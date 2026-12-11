@@ -171,7 +171,6 @@ void init_game_main() {
 	load_all_sounds();
 
 	hof_read();
-	show_splash(); /* added */
 	start_game();
 }
 
@@ -2285,70 +2284,6 @@ void show_quotes() {
 		start_timer(timer_0, 0x384);
 	}
 	need_quotes = 0;
-}
-
-const rect_type splash_text_1_rect = {0, 0, 50, 320};
-const rect_type splash_text_2_rect = {50, 0, 200, 320};
-
-const char* splash_text_1 = "SDLPoP " SDLPOP_VERSION;
-const char* splash_text_2 =
-		"In-game, Esc opens a settings/quicksave menu.\n"
-		"\n"
-#ifdef USE_REPLAY
-		"To record replays, press Ctrl+Tab in-game.\n"
-		"To view replays, press Tab on the title screen.\n"
-		"\n"
-#endif
-		"Edit SDLPoP.ini to customize SDLPoP.\n"
-		"Mods also work with SDLPoP.\n"
-		"\n"
-		"For more information, read README.md.\n"
-		"Questions? Visit https://forum.princed.org\n"
-		"\n"
-		"Press any key to continue...";
-
-void show_splash() {
-	int key;
-	if (!enable_info_screen || start_level >= 0) return;
-	current_target_surface = onscreen_surface_;
-	draw_rect(&screen_rect, color_0_black);
-	show_text_with_color(&splash_text_1_rect, halign_center, valign_middle, splash_text_1, color_15_brightwhite);
-	show_text_with_color(&splash_text_2_rect, halign_center, valign_top, splash_text_2, color_7_lightgray);
-
-#ifdef USE_TEXT /* Don't wait for a keypress if there is no text for the user to read. */
-	key = 0;
-	do {
-		int i;
-		bool joy_input;
-		idle();
-		key = key_test_quit();
-
-		joy_input = 0;
-		for (i = 0; i < JOYINPUT_NUM; i++) {
-			if (joy_button_states[i] & KEYSTATE_HELD) {
-				joy_input = 1;
-				break;
-			}
-		}
-		if (joy_input) {
-			int i;
-			for (i = 0; i < JOYINPUT_NUM; i++) {
-				joy_button_states[i] = 0;
-			}
-			key_states[SDL_SCANCODE_LSHIFT] |= KEYSTATE_HELD; /* close the splash screen using the gamepad */
-		}
-		
-		delay_ticks(1);
-
-	} while(key == 0 && !(key_states[SDL_SCANCODE_LSHIFT] & KEYSTATE_HELD || key_states[SDL_SCANCODE_RSHIFT] & KEYSTATE_HELD));
-
-	if ((key & WITH_CTRL) || (enable_quicksave && key == SDL_SCANCODE_F9) || (enable_replay && key == SDL_SCANCODE_TAB)) {
-		extern int last_key_scancode; /* defined in seg009.c */
-		last_key_scancode = key; /* can immediately do Ctrl+L, etc from the splash screen */
-	}
-	key_states[SDL_SCANCODE_LSHIFT] &= ~KEYSTATE_HELD; /* don't immediately start the game if Shift was pressed! */
-	key_states[SDL_SCANCODE_RSHIFT] &= ~KEYSTATE_HELD;
-#endif
 }
 
 /* fudge: nothing is written, saves and the hall of fame stay in memory */

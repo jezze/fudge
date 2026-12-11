@@ -1,4 +1,16 @@
 {
   enabled "on"
   volume "100"
+  music "on"
+  key-left "left"
+  key-right "right"
+  key-up "up"
+  key-down "down"
+  key-jump-left "home"
+  key-jump-right "pageup"
+  key-action "rshift"
+  flash "on"
+  fixes "off"
+  minutes "60"
+  hitpoints "3"
 }

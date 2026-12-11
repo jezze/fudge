@@ -603,15 +603,6 @@ extern byte is_validate_mode;
 extern dword curr_tick;
 #endif /* USE_REPLAY */
 
-#ifdef __PSP__
-extern byte start_fullscreen;
-extern word pop_window_width;
-extern word pop_window_height;
-#else
-extern byte start_fullscreen;
-extern word pop_window_width;
-extern word pop_window_height;
-#endif
 extern byte use_custom_levelset;
 extern char levelset_name[POP_MAX_PATH];
 extern char mod_data_path[POP_MAX_PATH];
@@ -621,25 +612,10 @@ extern bool skip_normal_data_files;
 extern byte use_fixes_and_enhancements;
 extern byte enable_copyprot;
 extern byte enable_music;
-extern byte enable_fade;
 extern byte enable_flash;
-extern byte enable_text;
-extern byte enable_info_screen;
-extern byte enable_controller_rumble;
-extern byte joystick_only_horizontal;
-extern int joystick_threshold;
-extern char gamecontrollerdb_file[POP_MAX_PATH];
 extern byte enable_quicksave;
 extern byte enable_quicksave_penalty;
 extern byte enable_replay;
-#ifdef __PSP__
-extern byte use_hardware_acceleration;
-#else
-extern byte use_hardware_acceleration;
-#endif
-extern byte use_correct_aspect_ratio;
-extern byte use_integer_scaling;
-extern byte scaling_type;
 #ifdef USE_LIGHTING
 extern byte enable_lighting;
 extern image_type* lighting_mask;
