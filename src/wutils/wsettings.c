@@ -2185,8 +2185,6 @@ static void onmain(struct message *message)
 
         if (pending[0])
             channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s\n", pending);
-        else if (!nfiles)
-            channel_notify(0, MESSAGE_NOTIFY_INFO, "Open a schema (.mqs) file\n");
 
         pending[0] = '\0';
 

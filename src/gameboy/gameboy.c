@@ -59,37 +59,6 @@ static unsigned int getsavesize(struct gb_s *gb)
 
 }
 
-static char *getromname(struct gb_s* gb, char title_str[16])
-{
-
-    unsigned int title_loc = 0x134;
-    unsigned int title_end = 0x143;
-    char *title_start = title_str;
-
-    for (; title_loc <= title_end; title_loc++)
-    {
-
-        char title_char = gb->gb_rom_read(gb, title_loc);
-
-        if (title_char >= ' ' && title_char <= '_')
-        {
-
-            *title_str = title_char;
-            title_str++;
-
-        }
-
-        else
-            break;
-
-    }
-
-    *title_str = '\0';
-
-    return title_start;
-
-}
-
 static void gb_error(struct gb_s *gb, const enum gb_error_e gb_err, const unsigned short val)
 {
 
@@ -375,10 +344,8 @@ static void onwmkeyrelease(struct message *message)
 
 }
 
-static void load(unsigned int source, unsigned int target, unsigned int id)
+static void load(unsigned int target, unsigned int id)
 {
-
-    char romname[16];
 
     fs_read_full(target, id, rom, 0x80000, 0);
     gb_init(&gb, &gb_rom_read, &gb_cart_ram_read, &gb_cart_ram_write, &gb_error);
@@ -386,8 +353,6 @@ static void load(unsigned int source, unsigned int target, unsigned int id)
 
     if (getsavesize(&gb))
         fs_read_full(target, id, cart_ram, getsavesize(&gb), 0x80000);
-
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "ROM: %s\n", getromname(&gb, romname));
 
 }
 
@@ -483,7 +448,7 @@ static void onpath(struct message *message)
         return;
 
     setupaudio();
-    load(message->source, target, id);
+    load(target, id);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
