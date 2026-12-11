@@ -1275,24 +1275,22 @@ static unsigned int isaddressgroup(struct line *line)
 
 }
 
-static struct operand invalid(struct operand op)
+static unsigned int invalid(struct operand *op)
 {
 
-    op.kind = OP_NONE;
+    op->kind = OP_NONE;
 
-    return op;
+    return op->kind;
 
 }
 
-static struct operand parseoperand(struct line *line)
+static unsigned int parseoperand(struct operand *op, struct line *line)
 {
 
-    struct operand op;
-
-    buffer_clear(&op, sizeof (struct operand));
+    buffer_clear(op, sizeof (struct operand));
 
     if (line_accept(line, '*'))
-        op.indirect = 1;
+        op->indirect = 1;
 
     line_skipspace(line);
 
@@ -1301,11 +1299,11 @@ static struct operand parseoperand(struct line *line)
 
         line->offset++;
 
-        op.kind = OP_IMM;
-        op.expr = expr_parse(line);
-        op.hasexpr = 1;
+        op->kind = OP_IMM;
+        op->expr = expr_parse(line);
+        op->hasexpr = 1;
 
-        return op;
+        return op->kind;
 
     }
 
@@ -1320,31 +1318,31 @@ static struct operand parseoperand(struct line *line)
         if (regclass(reg) == RC_SREG && line_accept(line, ':'))
         {
 
-            op.segment = regnum(reg) + 1;
+            op->segment = regnum(reg) + 1;
 
         }
 
         else
         {
 
-            op.kind = OP_REG;
-            op.reg = reg;
+            op->kind = OP_REG;
+            op->reg = reg;
 
-            return op;
+            return op->kind;
 
         }
 
     }
 
-    op.kind = OP_MEM;
+    op->kind = OP_MEM;
 
     line_skipspace(line);
 
     if (!(line_peek(line) == '(' && isaddressgroup(line)))
     {
 
-        op.expr = expr_parse(line);
-        op.hasexpr = 1;
+        op->expr = expr_parse(line);
+        op->hasexpr = 1;
 
     }
 
@@ -1360,9 +1358,9 @@ static struct operand parseoperand(struct line *line)
         if (line_peek(line) == '%')
         {
 
-            op.base = parseregister(line);
+            op->base = parseregister(line);
 
-            if (!op.base)
+            if (!op->base)
                 return invalid(op);
 
         }
@@ -1375,23 +1373,23 @@ static struct operand parseoperand(struct line *line)
             if (line_peek(line) == '%')
             {
 
-                op.index = parseregister(line);
+                op->index = parseregister(line);
 
-                if (!op.index)
+                if (!op->index)
                     return invalid(op);
 
             }
 
-            op.scale = 1;
+            op->scale = 1;
 
             if (line_accept(line, ','))
             {
 
                 struct expr scale = expr_parseconstant(line);
 
-                op.scale = scale.value.low;
+                op->scale = scale.value.low;
 
-                if (op.scale != 1 && op.scale != 2 && op.scale != 4 && op.scale != 8)
+                if (op->scale != 1 && op->scale != 2 && op->scale != 4 && op->scale != 8)
                 {
 
                     core_error("Invalid scale factor");
@@ -1415,7 +1413,7 @@ static struct operand parseoperand(struct line *line)
 
     }
 
-    if (!op.hasexpr && !op.base && !op.index)
+    if (!op->hasexpr && !op->base && !op->index)
     {
 
         core_error("Invalid memory operand");
@@ -1424,7 +1422,7 @@ static struct operand parseoperand(struct line *line)
 
     }
 
-    return op;
+    return op->kind;
 
 }
 
@@ -2934,9 +2932,7 @@ static void assemble(struct line *line, struct token name)
 
             }
 
-            instruction.ops[instruction.nops] = parseoperand(line);
-
-            if (instruction.ops[instruction.nops].kind == OP_NONE)
+            if (parseoperand(&instruction.ops[instruction.nops], line) == OP_NONE)
                 return;
 
             instruction.nops++;

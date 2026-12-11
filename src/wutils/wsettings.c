@@ -249,36 +249,35 @@ static struct mq_text lastsegment(struct mq_text path)
 
 }
 
-static struct target resolve(unsigned int context, unsigned int field)
+static void resolve(struct target *target, unsigned int context, unsigned int field)
 {
 
     struct mq_text path = getattribute(field, "path");
-    struct target target;
 
-    target.node = context;
-    target.parent = MQ_NONE;
-    target.field = field;
-    target.enabled = 1;
-    target.create = MQ_NONE;
-    target.device[0] = '\0';
+    target->node = context;
+    target->parent = MQ_NONE;
+    target->field = field;
+    target->enabled = 1;
+    target->create = MQ_NONE;
+    target->device[0] = '\0';
 
     if (context == MQ_NONE && newrecord != MQ_NONE)
     {
 
-        target.create = newrecord;
+        target->create = newrecord;
 
-        cstring_write_fmt(target.device, DEVICE_SIZE, 0, "%s\\0", newdevice);
+        cstring_write_fmt(target->device, DEVICE_SIZE, 0, "%s\\0", newdevice);
 
     }
 
-    while (path.length && target.node != MQ_NONE)
+    while (path.length && target->node != MQ_NONE)
     {
 
         struct mq_text key = path;
 
         key.length = buffer_findbyte(path.start, path.length, '.');
-        target.parent = target.node;
-        target.node = mq_findchild(file, target.parent, key);
+        target->parent = target->node;
+        target->node = mq_findchild(file, target->parent, key);
         path.start += key.length;
         path.length -= key.length;
 
@@ -293,9 +292,7 @@ static struct target resolve(unsigned int context, unsigned int field)
     }
 
     if (path.length)
-        target.parent = MQ_NONE;
-
-    return target;
+        target->parent = MQ_NONE;
 
 }
 
@@ -565,7 +562,7 @@ static unsigned int createrecord(struct target *target, char *value)
 {
 
     char element[INSERT_SIZE];
-    struct target array = resolve(0, target->create);
+    struct target array;
     struct mq_text key = getattribute(target->create, "key");
     unsigned int fields = getlist(target->create, "fields");
     unsigned int count = 0;
@@ -574,13 +571,15 @@ static unsigned int createrecord(struct target *target, char *value)
     if (target->create == MQ_NONE || !isvalid(value) || !isvalid(target->device) || !key.length)
         return 0;
 
+    resolve(&array, 0, target->create);
+
     if (array.node == MQ_NONE)
     {
 
         if (!insert(array.parent, lastsegment(getattribute(target->create, "path")), "[]", 1))
             return 0;
 
-        array = resolve(0, target->create);
+        resolve(&array, 0, target->create);
 
     }
 
@@ -966,10 +965,11 @@ static void rendervalue(struct budget *budget, unsigned int field, unsigned int 
     if (take(budget, ROW_COST))
     {
 
-        struct target target = resolve(context, field);
+        struct target target;
         char id[ID_SIZE];
         char value[ID_SIZE];
 
+        resolve(&target, context, field);
         cstring_write_fmt(id, ID_SIZE, 0, "f%u\\0", &field);
         cstring_write_fmt(value, ID_SIZE, 0, "f%u-value\\0", &field);
         beginrow(id);
@@ -1149,8 +1149,9 @@ static void addrow(unsigned int element, unsigned int columns)
     if (istype(column, "label"))
     {
 
-        struct target target = resolve(element, column);
+        struct target target;
 
+        resolve(&target, element, column);
         addlabel(id, getvalue(&target));
         cstring_write_fmt(cells, ID_SIZE, 0, "r%u-value\\0", &element);
 
@@ -1168,8 +1169,9 @@ static void addrow(unsigned int element, unsigned int columns)
     for (; column < schema.nodes[columns].next; column = schema.nodes[column].next)
     {
 
-        struct target target = resolve(element, column);
+        struct target target;
 
+        resolve(&target, element, column);
         addcell(cells, &target, isenabled(element, column));
 
     }
@@ -1390,7 +1392,9 @@ static void renderfield(struct budget *budget, unsigned int field, unsigned int 
     if (istype(field, "table") || istype(field, "records"))
     {
 
-        struct target target = resolve(context, field);
+        struct target target;
+
+        resolve(&target, context, field);
 
         if (istype(field, "records"))
             renderrecords(budget, field, target.node);
@@ -1940,18 +1944,17 @@ static unsigned int readpart(struct mq_text *text)
 
 }
 
-static struct target gettarget(struct line_value id)
+static void gettarget(struct target *target, struct line_value id)
 {
 
-    struct target target;
     struct mq_text name;
 
-    target.node = MQ_NONE;
-    target.parent = MQ_NONE;
-    target.field = MQ_NONE;
-    target.enabled = 1;
-    target.create = MQ_NONE;
-    target.device[0] = '\0';
+    target->node = MQ_NONE;
+    target->parent = MQ_NONE;
+    target->field = MQ_NONE;
+    target->enabled = 1;
+    target->create = MQ_NONE;
+    target->device[0] = '\0';
     name.start = id.start;
     name.length = id.length;
 
@@ -1964,7 +1967,7 @@ static struct target gettarget(struct line_value id)
     }
 
     if (name.length < 2)
-        return target;
+        return;
 
     name.start++;
     name.length--;
@@ -1972,30 +1975,28 @@ static struct target gettarget(struct line_value id)
     if (buffer_match(name.start - 1, "n", 1))
     {
 
-        target.node = readpart(&name);
+        target->node = readpart(&name);
 
     }
 
     else if (buffer_match(name.start - 1, "m", 1))
     {
 
-        target.parent = readpart(&name);
-        target.field = readpart(&name);
+        target->parent = readpart(&name);
+        target->field = readpart(&name);
 
     }
 
     else if (buffer_match(name.start - 1, "d", 1))
     {
 
-        target.create = readpart(&name);
-        target.field = readpart(&name);
+        target->create = readpart(&name);
+        target->field = readpart(&name);
 
         if (name.length < DEVICE_SIZE)
-            cstring_write_fmt(target.device, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+            cstring_write_fmt(target->device, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
 
     }
-
-    return target;
 
 }
 
@@ -2065,7 +2066,9 @@ static void dropfields(unsigned int fields, unsigned int context)
     for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
     {
 
-        struct target target = resolve(context, field);
+        struct target target;
+
+        resolve(&target, context, field);
 
         if (istype(field, "records") && mq_istyped(file, target.node, MQ_NODE_ARRAY))
         {
@@ -2343,8 +2346,9 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
     if (line_iskind(data, length, "change"))
     {
 
-        struct target target = gettarget(id);
+        struct target target;
 
+        gettarget(&target, id);
         edit(source, &target, text, 0);
 
     }
@@ -2357,8 +2361,9 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
         if (key.length <= VALUE_SIZE)
         {
 
-            struct target target = gettarget(id);
+            struct target target;
 
+            gettarget(&target, id);
             cstring_write_fmt(value, VALUE_SIZE + 1, 0, "%w\\0", key.start, &key.length);
             edit(source, &target, value, 1);
 
@@ -2401,7 +2406,7 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
     else if (line_iskind(data, length, "select"))
     {
 
-        selecting = gettarget(id);
+        gettarget(&selecting, id);
         selectingfile = areas[area].file;
         isselecting = 1;
 
