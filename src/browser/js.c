@@ -1050,7 +1050,7 @@ static void throwerror(struct js_engine *js, unsigned int kind, char *message)
         struct js_value error = newerror(js, kind, message);
 
         js->throwing = 1;
-        js->thrown = (error.number) ? error : stringvalue(js, message);
+        js->thrown = (error.number) ? copyvalue(&error) : stringvalue(js, message);
 
     }
 
@@ -6793,7 +6793,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             putproperty(js, prototype.number, internstring(js, "constructor"), target);
             putproperty(js, target->number, name, &prototype);
 
-            return prototype;
+            return copyvalue(&prototype);
 
         }
 
@@ -7745,7 +7745,7 @@ static struct js_value listof(struct js_engine *js, struct js_value *source)
             pusharray(js, &pair, &key);
             pusharray(js, &pair, &item);
 
-            item = pair;
+            item = copyvalue(&pair);
 
         }
 
@@ -7768,7 +7768,7 @@ static struct js_value callback(struct js_engine *js, struct js_value *function,
     if (extra)
         each.arguments[each.count++] = copyvalue(extra);
 
-    each.arguments[each.count++] = item;
+    each.arguments[each.count++] = copyvalue(&item);
     each.arguments[each.count++] = value(JS_NUMBER, index);
 
     each.arguments[each.count++] = copyvalue(array);
@@ -9515,7 +9515,7 @@ static struct js_value awaitvalue(struct js_engine *js, struct js_value *operand
     result = copyvalue(&promise->result);
 
     if (promise->state == PROMISE_FULFILLED)
-        return result;
+        return copyvalue(&result);
 
     js->throwing = 1;
 
@@ -10755,7 +10755,7 @@ static struct js_value paramsobject(struct js_engine *js, struct js_value *param
 static struct js_value newparams(struct js_engine *js, struct call *call, unsigned int form)
 {
 
-    struct js_value params = (call->self.type == JS_OBJECT) ? call->self : value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+    struct js_value params = (call->self.type == JS_OBJECT) ? copyvalue(&call->self) : value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
     struct js_value *source = &call->arguments[0];
     struct js_value entries;
     unsigned int i;
@@ -11311,18 +11311,17 @@ static struct js_value callcanvas(struct js_engine *js, unsigned int method, str
             {
 
                 unsigned int top = lengthof(js, &stack) - 5;
-                struct js_value item;
+                struct js_value matrix = itemat(js, &stack, top);
+                struct js_value fill = itemat(js, &stack, top + 1);
+                struct js_value stroke = itemat(js, &stack, top + 2);
+                struct js_value line = itemat(js, &stack, top + 3);
+                struct js_value alpha = itemat(js, &stack, top + 4);
 
-                item = itemat(js, &stack, top);
-                putproperty(js, context->number, internstring(js, "@@matrix"), &item);
-                item = itemat(js, &stack, top + 1);
-                putproperty(js, context->number, internstring(js, "fillStyle"), &item);
-                item = itemat(js, &stack, top + 2);
-                putproperty(js, context->number, internstring(js, "strokeStyle"), &item);
-                item = itemat(js, &stack, top + 3);
-                putproperty(js, context->number, internstring(js, "lineWidth"), &item);
-                item = itemat(js, &stack, top + 4);
-                putproperty(js, context->number, internstring(js, "globalAlpha"), &item);
+                putproperty(js, context->number, internstring(js, "@@matrix"), &matrix);
+                putproperty(js, context->number, internstring(js, "fillStyle"), &fill);
+                putproperty(js, context->number, internstring(js, "strokeStyle"), &stroke);
+                putproperty(js, context->number, internstring(js, "lineWidth"), &line);
+                putproperty(js, context->number, internstring(js, "globalAlpha"), &alpha);
 
                 js->objects[stack.number].data = top;
 
@@ -11596,7 +11595,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call);
 static struct js_value callarraylike(struct js_engine *js, struct call *call, unsigned int native)
 {
 
-    struct js_value original = call->self;
+    struct js_value original = copyvalue(&call->self);
     struct js_value length = getproperty(js, &original, internstring(js, "length"));
     struct js_value copy = newarray(js);
     int count = (int)tonumber(js, &length);
@@ -11735,7 +11734,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value item = (self->type == JS_OBJECT) ? getproperty(js, self, internstring(js, getstring(js, tostring(js, first)))) : undefined();
 
-            return (item.type == JS_OBJECT && js->objects[item.number].kind == KIND_ELEMENT) ? item : value(JS_NULL, 0);
+            return (item.type == JS_OBJECT && js->objects[item.number].kind == KIND_ELEMENT) ? copyvalue(&item) : value(JS_NULL, 0);
 
         }
 
@@ -11911,7 +11910,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_OBJECT:
-        return (first->type == JS_OBJECT) ? call->arguments[0] : value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+        return (first->type == JS_OBJECT) ? copyvalue(&call->arguments[0]) : value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
 
     case NATIVE_KEYS:
     case NATIVE_VALUES:
@@ -12237,7 +12236,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             putproperty(js, step.number, internstring(js, "value"), &item);
             putproperty(js, step.number, internstring(js, "done"), &done);
 
-            return step;
+            return copyvalue(&step);
 
         }
 
@@ -12475,7 +12474,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             putproperty(js, descriptor.number, internstring(js, "enumerable"), &yes);
             putproperty(js, descriptor.number, internstring(js, "configurable"), &yes);
 
-            return descriptor;
+            return copyvalue(&descriptor);
 
         }
 
@@ -12862,7 +12861,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         {
 
             unsigned int length = lengthof(js, self);
-            struct js_value total = (call->count >= 2) ? call->arguments[1] : itemat(js, self, 0);
+            struct js_value total = (call->count >= 2) ? copyvalue(&call->arguments[1]) : itemat(js, self, 0);
 
             if (!isfunction(js, first))
             {
@@ -12884,7 +12883,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         {
 
             unsigned int length = lengthof(js, self);
-            struct js_value total = (call->count >= 2) ? call->arguments[1] : itemat(js, self, length - 1);
+            struct js_value total = (call->count >= 2) ? copyvalue(&call->arguments[1]) : itemat(js, self, length - 1);
 
             if (!isfunction(js, first))
             {
@@ -13074,14 +13073,12 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 struct js_value position = getproperty(js, first, internstring(js, "lastIndex"));
                 struct js_value match = regexmatch(js, self, first, NATIVE_EXEC);
-                struct js_value after;
+                struct js_value after = getproperty(js, first, internstring(js, "lastIndex"));
 
                 if (match.type != JS_OBJECT)
                     break;
 
                 pusharray(js, &result, &match);
-
-                after = getproperty(js, first, internstring(js, "lastIndex"));
 
                 if (tonumber(js, &after) <= tonumber(js, &position))
                 {
@@ -13243,7 +13240,13 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             js->scratchbusy = 1;
 
             for (i = 0; i < length; i++)
-                js->scratch[i] = itemat(js, self, (native->data == NATIVE_REVERSE) ? length - 1 - i : i);
+            {
+
+                struct js_value item = itemat(js, self, (native->data == NATIVE_REVERSE) ? length - 1 - i : i);
+
+                js->scratch[i] = copyvalue(&item);
+
+            }
 
             for (width = 1; width < length && native->data == NATIVE_SORT && !js->throwing; width *= 2)
             {
@@ -13263,16 +13266,16 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
                     {
 
                         if (right >= end || (left < middle && !js->throwing && compare(js, first, &js->scratch[left], &js->scratch[right]) <= 0))
-                            js->scratch[length + out++] = js->scratch[left++];
+                            js->scratch[length + out++] = copyvalue(&js->scratch[left++]);
                         else
-                            js->scratch[length + out++] = js->scratch[right++];
+                            js->scratch[length + out++] = copyvalue(&js->scratch[right++]);
 
                     }
 
                 }
 
                 for (i = 0; i < length; i++)
-                    js->scratch[i] = js->scratch[length + i];
+                    js->scratch[i] = copyvalue(&js->scratch[length + i]);
 
             }
 
@@ -13397,10 +13400,16 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             removed = (removed < 0) ? 0 : (start + removed > (int)length) ? (int)length - start : removed;
 
             for (i = 0; i < (unsigned int)start; i++)
-                js->scratch[count++] = itemat(js, self, i);
+            {
+
+                struct js_value item = itemat(js, self, i);
+
+                js->scratch[count++] = copyvalue(&item);
+
+            }
 
             for (i = 0; i < added; i++)
-                js->scratch[count++] = call->arguments[skip + i];
+                js->scratch[count++] = copyvalue(&call->arguments[skip + i]);
 
             for (i = start; i < (unsigned int)(start + removed); i++)
             {
@@ -13412,7 +13421,13 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             }
 
             for (i = start + removed; i < length; i++)
-                js->scratch[count++] = itemat(js, self, i);
+            {
+
+                struct js_value item = itemat(js, self, i);
+
+                js->scratch[count++] = copyvalue(&item);
+
+            }
 
             for (i = 0; i < count; i++)
                 setitem(js, self, i, &js->scratch[i]);
@@ -13510,7 +13525,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             }
 
-            return collection;
+            return copyvalue(&collection);
 
         }
 
@@ -13621,7 +13636,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                     }
 
-                    return result;
+                    return copyvalue(&result);
 
                 }
 
@@ -13641,7 +13656,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             {
 
                 for (i = 1; i < call->count; i++)
-                    inner.arguments[inner.count++] = call->arguments[i];
+                    inner.arguments[inner.count++] = copyvalue(&call->arguments[i]);
 
             }
 
@@ -13675,7 +13690,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             putproperty(js, bound.number, internstring(js, "this"), first);
             putproperty(js, bound.number, internstring(js, "arguments"), &arguments);
 
-            return bound;
+            return copyvalue(&bound);
 
         }
 
@@ -14856,7 +14871,7 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
     struct js_node *node;
     struct completion completion;
     struct js_value result;
-    struct js_value target = (js->constructing) ? call->function : undefined();
+    struct js_value target = (js->constructing) ? copyvalue(&call->function) : undefined();
     unsigned int scope;
     unsigned int parameter;
     unsigned int i = 0;
@@ -14892,7 +14907,7 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
             bound.arguments[bound.count++] = getproperty(js, &boundarguments, numberstring(js, i));
 
         for (i = 0; i < call->count && bound.count < ARGUMENTS; i++)
-            bound.arguments[bound.count++] = call->arguments[i];
+            bound.arguments[bound.count++] = copyvalue(&call->arguments[i]);
 
         return callfunction(js, &bound);
 
@@ -14976,7 +14991,7 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
             initcall(&parent, &constructor, &call->self);
 
             for (i = 0; i < call->count; i++)
-                parent.arguments[i] = call->arguments[i];
+                parent.arguments[i] = copyvalue(&call->arguments[i]);
 
             parent.count = call->count;
 
@@ -15415,7 +15430,7 @@ static struct js_value construct(struct js_engine *js, struct call *call)
     js->constructing = 1;
     result = callfunction(js, call);
 
-    return (result.type == JS_OBJECT) ? result : call->self;
+    return (result.type == JS_OBJECT) ? copyvalue(&result) : copyvalue(&call->self);
 
 }
 
@@ -15469,7 +15484,13 @@ static unsigned int preparecall(struct js_engine *js, struct js_node *node, unsi
         call->function = evaluate(js, node->a, scope);
 
         if (callee->type == NODE_NAME && cstring_match(getstring(js, callee->value), "super"))
-            call->self = lookup(js, scope, internstring(js, "this"));
+        {
+
+            struct js_value self = lookup(js, scope, internstring(js, "this"));
+
+            call->self = copyvalue(&self);
+
+        }
 
     }
 
