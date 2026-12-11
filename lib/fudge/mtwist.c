@@ -70,31 +70,6 @@ void mtwist_seed1(struct mtwist_state *state, unsigned int seed)
 
 }
 
-void mtwist_seed2(struct mtwist_state *state, unsigned int seed)
-{
-
-    int i;
-
-    state->vectors[MTWIST_VECTORS - 1] = seed & 0xFFFFFFFF;
-
-    for (i = MTWIST_VECTORS - 2; i >= 0; i--)
-    {
-
-        unsigned int nextval = state->vectors[i + 1] >> 30;
-
-        nextval ^= state->vectors[i + 1];
-        nextval *= 1812433253;
-        nextval += (MTWIST_VECTORS - 1) - i;
-        state->vectors[i] = nextval & 0xFFFFFFFF;
-
-    }
-
-    state->current = MTWIST_VECTORS;
-
-    refresh(state);
-
-}
-
 unsigned int mtwist_rand(struct mtwist_state *state)
 {
 

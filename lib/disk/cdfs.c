@@ -1,14 +1,5 @@
 #include "cdfs.h"
 
-unsigned int cdfs_read16(void *data)
-{
-
-    unsigned char *bytes = data;
-
-    return (bytes[1] << 8) | bytes[0];
-
-}
-
 unsigned int cdfs_read32(void *data)
 {
 

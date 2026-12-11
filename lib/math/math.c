@@ -103,27 +103,6 @@ unsigned short math_sqrt16(unsigned short value)
 
 }
 
-double math_deg2rad(double angle)
-{
-
-    return angle * (MATH_PI / 180.0);
-
-}
-
-double math_deg2turn(double angle)
-{
-
-    return angle / 360.0;
-
-}
-
-double math_rad2deg(double angle)
-{
-
-    return angle * (180.0 / MATH_PI);
-
-}
-
 double math_rad2turn(double angle)
 {
 
@@ -135,13 +114,6 @@ double math_max(double a, double b)
 {
 
     return a > b ? a : b;
-
-}
-
-double math_min(double a, double b)
-{
-
-    return a < b ? a : b;
 
 }
 
@@ -194,32 +166,6 @@ double math_sqrt(double x)
 
 }
 
-double math_pow(double a, double b)
-{
-
-    double c = 1;
-    unsigned int i;
-
-    for (i = 0; i < b; i++)
-        c *= a;
-
-    return c;
-
-}
-
-double math_fact(double x)
-{
-
-    double ret = 1;
-    unsigned int i;
-
-    for (i = 1; i <= x; i++)
-        ret *= i;
-
-    return ret;
-
-}
-
 double math_sin(double x)
 {
 
@@ -231,13 +177,6 @@ double math_cos(double x)
 {
 
     return math_cos16(math_rad2turn(x) * 32768.0) * Q15;
-
-}
-
-double math_tan(double x)
-{
-
-    return (math_sin(x) / math_cos(x));
 
 }
 

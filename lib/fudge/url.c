@@ -44,30 +44,6 @@ static char *createstring(struct pos *pos, const char *s, const char *e, unsigne
 
 }
 
-static unsigned int copyout(char *buffer, unsigned int buffersize, char *s, unsigned int len, unsigned int offset)
-{
-
-    unsigned int avail = buffersize - offset;
-
-    if (len < avail)
-    {
-
-        char *out = buffer + offset;
-        unsigned int i;
-
-        for (i = 0; i < len; i++)
-            out[i] = s[i];
-
-        out[len] = '\0';
-
-        return len;
-
-    }
-
-    return 0;
-
-}
-
 unsigned int url_parse(struct url *url, void *buffer, unsigned int buffersize, char *s, unsigned int state)
 {
 
@@ -390,81 +366,6 @@ unsigned int url_parse(struct url *url, void *buffer, unsigned int buffersize, c
         return 0;
 
     return 1;
-
-}
-
-unsigned int url_tostring(struct url *url, char *buffer, unsigned int buffersize)
-{
-
-    unsigned int offset = 0;
-
-    if (url->scheme)
-    {
-
-        offset += copyout(buffer, buffersize, url->scheme, cstring_length(url->scheme), offset);
-        offset += copyout(buffer, buffersize, ":", 1, offset);
-
-    }
-
-    if (url->authority)
-    {
-
-        offset += copyout(buffer, buffersize, "//", 2, offset);
-
-        if (url->userinfo)
-        {
-
-            offset += copyout(buffer, buffersize, url->userinfo, cstring_length(url->userinfo), offset);
-            offset += copyout(buffer, buffersize, "@", 1, offset);
-
-        }
-
-        if (url->host)
-        {
-
-            offset += copyout(buffer, buffersize, url->host, cstring_length(url->host), offset);
-
-        }
-
-        if (url->port)
-        {
-
-            offset += copyout(buffer, buffersize, ":", 1, offset);
-            offset += copyout(buffer, buffersize, url->port, cstring_length(url->port), offset);
-
-        }
-
-    }
-
-    if (url->path)
-    {
-
-        if (url->authority)
-            offset += copyout(buffer, buffersize, "/", 1, offset);
-
-        offset += copyout(buffer, buffersize, url->path, cstring_length(url->path), offset);
-
-    }
-
-    if (url->query)
-    {
-
-        offset += copyout(buffer, buffersize, "?", 1, offset);
-        offset += copyout(buffer, buffersize, url->query, cstring_length(url->query), offset);
-
-    }
-
-    if (url->fragment)
-    {
-
-        offset += copyout(buffer, buffersize, "#", 1, offset);
-        offset += copyout(buffer, buffersize, url->fragment, cstring_length(url->fragment), offset);
-
-    }
-
-    buffer[offset] = '\0';
-
-    return offset;
 
 }
 

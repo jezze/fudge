@@ -22,20 +22,6 @@ struct matrix3x3 matrix3x3_create(double x0, double y0, double z0, double x1, do
 
 }
 
-struct matrix3x3 matrix3x3_zero(void)
-{
-
-    return matrix3x3_create(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-
-}
-
-struct matrix3x3 matrix3x3_identity(void)
-{
-
-    return matrix3x3_create(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
-
-}
-
 struct matrix3x3 matrix3x3_getrotationx(double s, double c)
 {
 

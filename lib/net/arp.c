@@ -9,13 +9,6 @@ unsigned short arp_hlen(struct arp_header *header)
 
 }
 
-unsigned short arp_len(struct arp_header *header)
-{
-
-    return sizeof (struct arp_header) + net_load8(header->hlength) * 2 + net_load8(header->plength) * 2;
-
-}
-
 struct arp_header *arp_putheader(void *buffer, unsigned short htype, unsigned char hlength, unsigned short ptype, unsigned char plength, unsigned short operation)
 {
 

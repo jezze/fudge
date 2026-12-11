@@ -46,13 +46,17 @@ static unsigned int kill(unsigned int itask, void *stack)
 
 }
 
-static void callmodule(struct binary_format *format, unsigned long address, char *name)
+static unsigned int callmodule(unsigned int target, unsigned int id, char *name)
 {
 
-    void (*call)(void) = (void (*)(void))(format->findsymbol(address, cstring_length(name), name));
+    unsigned long address = memsrv_locate(target, id);
+    struct binary_format *format = (address) ? binary_findformat(address) : 0;
+    void (*call)(void) = (format) ? (void (*)(void))(format->findsymbol(address, cstring_length(name), name)) : 0;
 
     if (call)
         call();
+
+    return format != 0;
 
 }
 
@@ -60,24 +64,9 @@ static unsigned int load(unsigned int itask, void *stack)
 {
 
     struct {void *caller; unsigned int target; unsigned int id;} *args = stack;
-    unsigned long address = memsrv_locate(args->target, args->id);
 
-    if (address)
-    {
-
-        struct binary_format *format = binary_findformat(address);
-
-        if (format)
-        {
-
-            callmodule(format, address, "module_init");
-            callmodule(format, address, "module_register");
-
-            return MESSAGE_OK;
-
-        }
-
-    }
+    if (callmodule(args->target, args->id, "module_init") && callmodule(args->target, args->id, "module_register"))
+        return MESSAGE_OK;
 
     debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "load failed");
 
@@ -89,23 +78,9 @@ static unsigned int unload(unsigned int itask, void *stack)
 {
 
     struct {void *caller; unsigned int target; unsigned int id;} *args = stack;
-    unsigned long address = memsrv_locate(args->target, args->id);
 
-    if (address)
-    {
-
-        struct binary_format *format = binary_findformat(address);
-
-        if (format)
-        {
-
-            callmodule(format, address, "module_unregister");
-
-            return MESSAGE_OK;
-
-        }
-
-    }
+    if (callmodule(args->target, args->id, "module_unregister"))
+        return MESSAGE_OK;
 
     debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "unload failed");
 

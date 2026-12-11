@@ -148,35 +148,10 @@ struct list_item *list_pickhead(struct list *list)
 
 }
 
-struct list_item *list_picktail(struct list *list)
-{
-
-    struct list_item *item;
-
-    spinlock_acquire(&list->spinlock);
-
-    item = list->tail;
-
-    if (item)
-        list_remove_unsafe(list, item);
-
-    spinlock_release(&list->spinlock);
-
-    return item;
-
-}
-
 struct list_item *list_next_unsafe(struct list *list, struct list_item *current)
 {
 
     return (current) ? current->next : list->head;
-
-}
-
-struct list_item *list_prev_unsafe(struct list *list, struct list_item *current)
-{
-
-    return (current) ? current->prev : list->tail;
 
 }
 

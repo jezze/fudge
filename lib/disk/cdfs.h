@@ -44,6 +44,5 @@ struct cdfs_descriptor
 
 };
 
-unsigned int cdfs_read16(void *data);
 unsigned int cdfs_read32(void *data);
 unsigned int cdfs_validate(struct cdfs_descriptor *descriptor);

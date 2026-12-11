@@ -181,29 +181,6 @@ static unsigned int testdevice(unsigned int id)
 
 }
 
-unsigned int ps2_checkdata(unsigned int id)
-{
-
-    unsigned char status = io_inb(REG_STATUS);
-
-    if ((status & REG_STATUS_TIMEOUT))
-        return 0;
-
-    if ((status & REG_STATUS_PARITY))
-        return 0;
-
-    switch (id)
-    {
-
-        case PS2_MOUSE:
-            return (status & REG_STATUS_AUX);
-
-    }
-
-    return 1;
-
-}
-
 unsigned char ps2_getdata(void)
 {
 
@@ -253,24 +230,10 @@ void ps2_enableinterrupt(unsigned int id)
 
 }
 
-void ps2_disableinterrupt(unsigned int id)
-{
-
-    wconfig(rconfig() & ~devices[id].interrupt);
-
-}
-
 void ps2_enabletranslation(unsigned int id)
 {
 
     wconfig(rconfig() | devices[id].translation);
-
-}
-
-void ps2_disabletranslation(unsigned int id)
-{
-
-    wconfig(rconfig() & ~devices[id].translation);
 
 }
 
@@ -302,14 +265,6 @@ void ps2_enablescanning(unsigned int id)
 {
 
     setdevicedata(id, REG_COMMAND_DEVENABLESCAN);
-    polldata();
-
-}
-
-void ps2_disablescanning(unsigned int id)
-{
-
-    setdevicedata(id, REG_COMMAND_DEVDISABLESCAN);
     polldata();
 
 }

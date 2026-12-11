@@ -14,7 +14,7 @@
 #define ID_CAPABILITIES_DMA             (1 << 8)
 
 static unsigned int device;
-static void *blockbuffer;
+static char *blockbuffer;
 static unsigned int active;
 static unsigned int dma;
 static unsigned short identity[256];
@@ -94,7 +94,7 @@ static void progress(void)
             if (!(status & STATUS_DRQ))
                 break;
 
-            ide_rblock(device, (char *)blockbuffer + session->offset);
+            ide_rblock(device, blockbuffer + session->offset);
 
             session->offset += BLOCKSIZE;
 
@@ -110,7 +110,7 @@ static void progress(void)
                 if (!(status & STATUS_DRQ))
                     break;
 
-                ide_wblock(device, (char *)blockbuffer + session->offset);
+                ide_wblock(device, blockbuffer + session->offset);
 
                 session->offset += BLOCKSIZE;
 

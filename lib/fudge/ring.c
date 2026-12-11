@@ -115,16 +115,6 @@ unsigned int ring_read(struct ring *ring, void *buffer, unsigned int count)
 
 }
 
-unsigned int ring_read_all(struct ring *ring, void *buffer, unsigned int count)
-{
-
-    if (count > ring_count(ring))
-        return 0;
-
-    return ring_read(ring, buffer, count);
-
-}
-
 unsigned int ring_read_reverse(struct ring *ring, void *buffer, unsigned int count)
 {
 
@@ -152,16 +142,6 @@ unsigned int ring_read_reverse(struct ring *ring, void *buffer, unsigned int cou
 
 }
 
-unsigned int ring_read_allreverse(struct ring *ring, void *buffer, unsigned int count)
-{
-
-    if (count > ring_avail(ring))
-        return 0;
-
-    return ring_read_reverse(ring, buffer, count);
-
-}
-
 unsigned int ring_readcopy(struct ring *ring, void *buffer, unsigned int count)
 {
 
@@ -173,16 +153,6 @@ unsigned int ring_readcopy(struct ring *ring, void *buffer, unsigned int count)
     ring->tail = tail;
 
     return total;
-
-}
-
-unsigned int ring_readcopy_all(struct ring *ring, void *buffer, unsigned int count)
-{
-
-    if (count > ring_count(ring))
-        return 0;
-
-    return ring_readcopy(ring, buffer, count);
 
 }
 
@@ -213,16 +183,6 @@ unsigned int ring_write(struct ring *ring, void *buffer, unsigned int count)
 
 }
 
-unsigned int ring_write_all(struct ring *ring, void *buffer, unsigned int count)
-{
-
-    if (count > ring_avail(ring))
-        return 0;
-
-    return ring_write(ring, buffer, count);
-
-}
-
 unsigned int ring_write_reverse(struct ring *ring, void *buffer, unsigned int count)
 {
 
@@ -247,16 +207,6 @@ unsigned int ring_write_reverse(struct ring *ring, void *buffer, unsigned int co
     }
 
     return 0;
-
-}
-
-unsigned int ring_write_allreverse(struct ring *ring, void *buffer, unsigned int count)
-{
-
-    if (count > ring_avail(ring))
-        return 0;
-
-    return ring_write_reverse(ring, buffer, count);
 
 }
 
@@ -315,34 +265,6 @@ unsigned int ring_overmove(struct ring *to, struct ring *from)
 
 }
 
-unsigned int ring_copy(struct ring *to, struct ring *from)
-{
-
-    unsigned int head = from->head;
-    unsigned int tail = from->tail;
-    unsigned int total = ring_move(to, from);
-
-    from->head = head;
-    from->tail = tail;
-
-    return total;
-
-}
-
-unsigned int ring_overcopy(struct ring *to, struct ring *from)
-{
-
-    unsigned int head = from->head;
-    unsigned int tail = from->tail;
-    unsigned int total = ring_overmove(to, from);
-
-    from->head = head;
-    from->tail = tail;
-
-    return total;
-
-}
-
 unsigned int ring_each(struct ring *ring, char value)
 {
 
@@ -360,42 +282,6 @@ unsigned int ring_each(struct ring *ring, char value)
     }
 
     return 0;
-
-}
-
-unsigned int ring_find(struct ring *ring, char value)
-{
-
-    unsigned int s = ring->tail;
-    unsigned int c;
-
-    for (c = 0; s != ring->head; c++)
-    {
-
-        if (ring->buffer[mask(ring, s++)] == value)
-            return c;
-
-    }
-
-    return s == ring->head ? c : 0;
-
-}
-
-unsigned int ring_find_reverse(struct ring *ring, char value)
-{
-
-    unsigned int s = ring->head;
-    unsigned int c;
-
-    for (c = 0; s != ring->tail; c++)
-    {
-
-        if (ring->buffer[mask(ring, --s)] == value)
-            return c;
-
-    }
-
-    return s == ring->tail ? c : 0;
 
 }
 

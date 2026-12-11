@@ -359,7 +359,7 @@ static void simpleread(struct ext2_node *node, unsigned int id)
 
 }
 
-static void simplewrite(struct ext2_node *node, unsigned int id)
+static void simplewrite(struct ext2_node *node, unsigned int id, unsigned int fresh)
 {
 
     unsigned int igroup = (id - 1) / sb.nodeCountGroup;
@@ -367,19 +367,7 @@ static void simplewrite(struct ext2_node *node, unsigned int id)
     struct ext2_blockgroup bg;
 
     readblockgroup(&bg, igroup);
-    writenode(node, bg.blockTableAddress, inode, id, 0);
-
-}
-
-static void simplecreate(struct ext2_node *node, unsigned int id)
-{
-
-    unsigned int igroup = (id - 1) / sb.nodeCountGroup;
-    unsigned int inode = (id - 1) % sb.nodeCountGroup;
-    struct ext2_blockgroup bg;
-
-    readblockgroup(&bg, igroup);
-    writenode(node, bg.blockTableAddress, inode, id, 1);
+    writenode(node, bg.blockTableAddress, inode, id, fresh);
 
 }
 
@@ -1626,7 +1614,7 @@ static unsigned int writefile(struct ext2_node *node, unsigned int roffset, unsi
     }
 
     if (changed)
-        simplewrite(node, rid);
+        simplewrite(node, rid, 0);
 
     return total;
 
@@ -1744,12 +1732,12 @@ static void oncreaterequest(struct message *message)
                     node.type = 0x81A4;
                     node.hardCount = 1;
 
-                    simplecreate(&node, id);
+                    simplewrite(&node, id, 1);
 
                     if (addentry(&parent, request->parent, id, request->count, 1, (char *)(request + 1)))
                     {
 
-                        simplewrite(&parent, request->parent);
+                        simplewrite(&parent, request->parent, 0);
 
                         response.id = id;
 
@@ -1759,7 +1747,7 @@ static void oncreaterequest(struct message *message)
                     {
 
                         buffer_clear(&node, sizeof (struct ext2_node));
-                        simplewrite(&node, id);
+                        simplewrite(&node, id, 0);
                         freenode(id, 0);
 
                     }
@@ -1976,7 +1964,7 @@ static unsigned int removenode(unsigned int parentid, unsigned int id)
 
         parent.hardCount--;
 
-        simplewrite(&parent, parentid);
+        simplewrite(&parent, parentid, 0);
 
     }
 
@@ -1985,7 +1973,7 @@ static unsigned int removenode(unsigned int parentid, unsigned int id)
 
         node.hardCount--;
 
-        simplewrite(&node, id);
+        simplewrite(&node, id, 0);
 
         return 1;
 
@@ -2027,7 +2015,7 @@ static unsigned int removenode(unsigned int parentid, unsigned int id)
         freeattributes(node.extendedAttributes);
 
     buffer_clear(&node, sizeof (struct ext2_node));
-    simplewrite(&node, id);
+    simplewrite(&node, id, 0);
     freenode(id, directory);
 
     return 1;

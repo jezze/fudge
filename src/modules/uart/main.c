@@ -128,23 +128,6 @@ static unsigned int waittransmit(void)
 
 }
 
-unsigned char uart_get(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < TIMEOUT; i++)
-    {
-
-        if (io_inb(io + REG_LSR) & REG_LSR_READY)
-            return io_inb(io);
-
-    }
-
-    return 0;
-
-}
-
 void uart_put(unsigned char c)
 {
 
@@ -167,13 +150,6 @@ static void handleirq(unsigned int irq)
 
 }
 
-static void print(char c)
-{
-
-    uart_put(c);
-
-}
-
 static unsigned int consoleinterface_send(void *buffer, unsigned int count)
 {
 
@@ -181,7 +157,7 @@ static unsigned int consoleinterface_send(void *buffer, unsigned int count)
     unsigned int i;
 
     for (i = 0; i < count; i++)
-        print(b[i]);
+        uart_put(b[i]);
 
     return count;
 

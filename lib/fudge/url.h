@@ -25,4 +25,3 @@ struct url
 };
 
 unsigned int url_parse(struct url *url, void *buffer, unsigned int buffersize, char *s, unsigned int state);
-unsigned int url_tostring(struct url *url, char *buffer, unsigned int buffersize);

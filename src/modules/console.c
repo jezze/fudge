@@ -110,13 +110,6 @@ void console_cursorhome(struct console_interface *interface)
 
 }
 
-void console_cursorend(struct console_interface *interface)
-{
-
-    interface->cursor += interface->width - (interface->cursor % interface->width) - 1;
-
-}
-
 void console_registerinterface(struct console_interface *interface)
 {
 

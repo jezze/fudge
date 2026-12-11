@@ -25,7 +25,7 @@ static struct spinlock spinlock;
 static unsigned short identity[256];
 static unsigned char sector[BLOCKSIZE];
 static unsigned int device;
-static void *blockbuffer;
+static char *blockbuffer;
 static unsigned int active;
 static unsigned int skip;
 static unsigned int dma;
@@ -49,7 +49,7 @@ static void receive(struct block_session *session)
     if (take > session->count - session->offset)
         take = session->count - session->offset;
 
-    buffer_copy((char *)blockbuffer + session->offset, sector + from, take);
+    buffer_copy(blockbuffer + session->offset, sector + from, take);
 
     skip -= from;
     session->offset += take;

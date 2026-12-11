@@ -86,60 +86,21 @@ static unsigned int getchannel(unsigned int id)
 static unsigned short getcontrol(unsigned int id)
 {
 
-    switch (id)
-    {
-
-    case IDE_PM:
-    case IDE_PS:
-        return pcontrol;
-
-    case IDE_SM:
-    case IDE_SS:
-        return scontrol;
-
-    }
-
-    return 0;
+    return (getchannel(id)) ? scontrol : pcontrol;
 
 }
 
 static unsigned short getdata(unsigned int id)
 {
 
-    switch (id)
-    {
-
-    case IDE_PM:
-    case IDE_PS:
-        return pdata;
-
-    case IDE_SM:
-    case IDE_SS:
-        return sdata;
-
-    }
-
-    return 0;
+    return (getchannel(id)) ? sdata : pdata;
 
 }
 
 static unsigned short getmaster(unsigned int id)
 {
 
-    switch (id)
-    {
-
-    case IDE_PM:
-    case IDE_PS:
-        return pmaster;
-
-    case IDE_SM:
-    case IDE_SS:
-        return smaster;
-
-    }
-
-    return 0;
+    return (getchannel(id)) ? smaster : pmaster;
 
 }
 
@@ -149,37 +110,6 @@ static unsigned int *getprd(unsigned int id)
     unsigned int *tables = (unsigned int *)(((unsigned long)prdmemory + 15) & ~15UL);
 
     return tables + getchannel(id) * PRDS * 2;
-
-}
-
-static void setpio28(unsigned int id, unsigned int sector, unsigned int count, unsigned char command)
-{
-
-    unsigned short data = getdata(id);
-    unsigned short control = getcontrol(id);
-    unsigned int select = 0xE0 | ((sector >> 24) & 0x0F);
-
-    switch (id)
-    {
-
-    case IDE_PS:
-    case IDE_SS:
-        select |= 0x10;
-
-        break;
-
-    }
-
-    io_outb(data + REG_SELECT, select);
-    io_inb(control);
-    io_inb(control);
-    io_inb(control);
-    io_inb(control);
-    io_outb(data + REG_COUNT, count);
-    io_outb(data + REG_LBA0, sector);
-    io_outb(data + REG_LBA1, sector >> 8);
-    io_outb(data + REG_LBA2, sector >> 16);
-    io_outb(data + REG_COMMAND, command);
 
 }
 
@@ -308,20 +238,7 @@ unsigned int ide_identifypacket(unsigned int id, void *buffer)
 unsigned short ide_getirq(unsigned int id)
 {
 
-    switch (id)
-    {
-
-    case IDE_PM:
-    case IDE_PS:
-        return IRQ_PRIMARY;
-
-    case IDE_SM:
-    case IDE_SS:
-        return IRQ_SECONDARY;
-
-    }
-
-    return 0;
+    return (getchannel(id)) ? IRQ_SECONDARY : IRQ_PRIMARY;
 
 }
 
@@ -572,20 +489,6 @@ void ide_wdma48(unsigned int id, unsigned int count, unsigned int sector)
 {
 
     setpio48(id, sector, count, REG_COMMAND_DMA48WRITE);
-
-}
-
-void ide_rpio28(unsigned int id, unsigned int count, unsigned int sector)
-{
-
-    setpio28(id, sector, count, REG_COMMAND_PIO28READ);
-
-}
-
-void ide_wpio28(unsigned int id, unsigned int count, unsigned int sector)
-{
-
-    setpio28(id, sector, count, REG_COMMAND_PIO28WRITE);
 
 }
 

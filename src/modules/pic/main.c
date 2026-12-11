@@ -42,16 +42,6 @@ static void setmask(unsigned short port, unsigned char mask)
 
 }
 
-static unsigned short getirqreg(unsigned char reg)
-{
-
-    io_outb(REG_COMMAND0, reg);
-    io_outb(REG_COMMAND1, reg);
-
-    return (io_inb(REG_COMMAND1) << 8) | io_inb(REG_COMMAND0);
-
-}
-
 static unsigned char getstatus(unsigned short port, unsigned char type)
 {
 
@@ -72,20 +62,6 @@ static void disableline(unsigned short port, unsigned char line)
 {
 
     io_outb(port, io_inb(port) | (1 << (line % 8)));
-
-}
-
-unsigned short pic_getirr(void)
-{
-
-    return getirqreg(REG_COMMAND_IRR);
-
-}
-
-unsigned short pic_getisr(void)
-{
-
-    return getirqreg(REG_COMMAND_ISR);
 
 }
 

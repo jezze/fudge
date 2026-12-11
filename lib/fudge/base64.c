@@ -3,69 +3,6 @@
 static unsigned char base64_table[65] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-unsigned int base64_encode(unsigned char *src, unsigned int len, unsigned char *out)
-{
-
-    unsigned char *in = src;
-    unsigned char *end = src + len;
-    unsigned char *pos = out;
-    int line_len = 0;
-
-    while (end - in >= 3)
-    {
-
-        *pos++ = base64_table[in[0] >> 2];
-        *pos++ = base64_table[((in[0] & 0x03) << 4) | (in[1] >> 4)];
-        *pos++ = base64_table[((in[1] & 0x0f) << 2) | (in[2] >> 6)];
-        *pos++ = base64_table[in[2] & 0x3f];
-        in += 3;
-        line_len += 4;
-
-        if (line_len >= 72)
-        {
-
-            *pos++ = '\n';
-            line_len = 0;
-
-        }
-
-    }
-
-    if (end - in)
-    {
-
-        *pos++ = base64_table[in[0] >> 2];
-
-        if (end - in == 1)
-        {
-
-            *pos++ = base64_table[(in[0] & 0x03) << 4];
-            *pos++ = '=';
-
-        }
-
-        else
-        {
-
-            *pos++ = base64_table[((in[0] & 0x03) << 4) | (in[1] >> 4)];
-            *pos++ = base64_table[(in[1] & 0x0f) << 2];
-
-        }
-
-        *pos++ = '=';
-        line_len += 4;
-
-    }
-
-    if (line_len)
-        *pos++ = '\n';
-
-    *pos = '\0';
-
-    return pos - out;
-
-}
-
 unsigned int base64_decode(unsigned char *src, unsigned int len, unsigned char *out)
 {
 

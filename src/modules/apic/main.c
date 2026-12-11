@@ -457,13 +457,6 @@ unsigned int apic_checklapic(unsigned int id)
 
 }
 
-unsigned int apic_checkioapic(unsigned int id)
-{
-
-    return ioapics[id].detected;
-
-}
-
 unsigned int apic_getid(void)
 {
 
