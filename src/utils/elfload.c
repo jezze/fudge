@@ -905,6 +905,58 @@ static unsigned int copyfile(unsigned int target, unsigned int id, char *name)
 
 }
 
+static unsigned int allocatebss(unsigned int target, unsigned int id, struct elf64_header *header)
+{
+
+    struct record record;
+    unsigned int size;
+    unsigned int i;
+
+    if (!fs_stat(target, id, &record))
+        return 0;
+
+    size = record.size;
+
+    buffer_clear(chunk, CHUNKSIZE);
+
+    for (i = 0; i < header->shcount; i++)
+    {
+
+        struct elf64_sectionheader sectionheader;
+        unsigned int offset;
+
+        fs_read_full(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize);
+
+        if (sectionheader.type != ELF_SECTION_TYPE_NOBITS || !sectionheader.size)
+            continue;
+
+        if (sectionheader.align > 1)
+            size = (size + sectionheader.align - 1) & ~(sectionheader.align - 1);
+
+        sectionheader.type = ELF_SECTION_TYPE_PROGBITS;
+        sectionheader.offset = size;
+
+        for (offset = 0; offset < sectionheader.size; offset += CHUNKSIZE)
+        {
+
+            unsigned int count = (sectionheader.size - offset < CHUNKSIZE) ? sectionheader.size - offset : CHUNKSIZE;
+
+            if (fs_write_all(target, id, chunk, count, size + offset) != count)
+                return 0;
+
+        }
+
+        if (fs_write_all(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize) != header->shsize)
+            return 0;
+
+        size += sectionheader.size;
+
+    }
+
+    return 1;
+
+}
+
 static void link(unsigned int source, char *path, unsigned int target, unsigned int id, struct elf64_header *header, char *mapname)
 {
 
@@ -987,7 +1039,7 @@ static void load(unsigned int source, char *path)
     copyid = copyfile(target, id, copyname);
     copymapid = copyfile(target, fs_walk(target, 0, mapname), copymapname);
 
-    if (!copyid || !copymapid)
+    if (!copyid || !copymapid || !allocatebss(fs_auth(copyname), copyid, &header))
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not copy module: %s\n", path);
