@@ -20,6 +20,7 @@ O:=\
     $(DIR_SRC)/pop/seg008.o \
     $(DIR_SRC)/pop/seg009.o \
     $(DIR_SRC)/pop/seqtbl.o \
+    $(DIR_SRC)/pop/$(ARCH)/setjmp.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

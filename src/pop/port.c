@@ -726,13 +726,6 @@ unsigned int time(void *unused)
 
 }
 
-void longjmp(jmp_buf buffer, int value)
-{
-
-    __builtin_longjmp(buffer, 1);
-
-}
-
 void exit(int status)
 {
 

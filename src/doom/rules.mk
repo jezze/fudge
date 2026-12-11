@@ -92,7 +92,7 @@ L:=\
     $(DIR_LIB)/abi/abi.a \
     $(DIR_LIB)/fudge/fudge.a \
 
-DOOM_WARNINGS:=-Wno-misleading-indentation -Wno-pointer-sign -Wno-switch -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-value -Wno-unused-function -Wno-stringop-overflow -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-missing-braces -Wno-format
+DOOM_WARNINGS:=-Wno-misleading-indentation -Wno-pointer-sign -Wno-switch -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-value -Wno-unused-function -Wno-stringop-overflow -Wno-missing-braces -Wno-format
 
 $(DIR_SRC)/doom/%.o: PP_FLAGS:=$(PP_FLAGS) -DHAVE_CONFIG_H
 $(DIR_SRC)/doom/%.o: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS)) $(CC_FLAGS_FPU) -fcommon -fno-short-enums $(DOOM_WARNINGS)

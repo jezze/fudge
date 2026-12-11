@@ -10,7 +10,7 @@ typedef __SIZE_TYPE__ size_t;
 typedef __INTPTR_TYPE__ intptr_t;
 typedef __UINTPTR_TYPE__ uintptr_t;
 typedef struct port_file FILE;
-typedef void *jmp_buf[5];
+typedef void *jmp_buf[14];
 typedef unsigned char bool;
 
 #define true                            1
@@ -22,8 +22,6 @@ typedef unsigned char bool;
 #define SEEK_SET                        0
 #define SEEK_CUR                        1
 #define SEEK_END                        2
-#define alloca(size)                    __builtin_alloca(size)
-#define setjmp(buffer)                  __builtin_setjmp(buffer)
 
 void *memcpy(void *out, const void *in, size_t count);
 void *memmove(void *out, const void *in, size_t count);
@@ -52,6 +50,7 @@ int fclose(FILE *file);
 int remove(const char *path);
 unsigned int time(void *unused);
 void exit(int status) __attribute__((noreturn));
+int setjmp(jmp_buf buffer);
 void longjmp(jmp_buf buffer, int value) __attribute__((noreturn));
 int port_exists(const char *path);
 int port_isdirectory(const char *path);
