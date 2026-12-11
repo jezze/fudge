@@ -564,7 +564,7 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
         mmap_allocate(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
         if (loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadbinary(header, base, id))
-            task_register(task, mmap, format->findentry(base), KERNEL_VSTACK);
+            task_load(task, mmap, format->findentry(base), KERNEL_VSTACK);
 
         inode = (task->thread.ip) ? kernel_getchannelinode(itask, 0) : 0;
 

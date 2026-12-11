@@ -174,20 +174,22 @@ static unsigned int createtask(unsigned long base, unsigned int id)
     if (ntask)
     {
 
-        struct mmap_header *header = (struct mmap_header *)(unsigned long)(ARCH_MMAP_BASE + MMAP_SIZE * ntask);
-        unsigned int inode = kernel_loadtask(ntask, base, id, ARCH_MMAP_BASE + MMAP_SIZE * ntask);
+        unsigned long mmap = ARCH_MMAP_BASE + MMAP_SIZE * ntask;
+        unsigned long directory = ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * ntask;
+        struct mmap_header *header = (struct mmap_header *)mmap;
+        unsigned int inode = kernel_loadtask(ntask, base, id, mmap);
 
         if (inode)
         {
 
             unsigned int i;
 
-            buffer_clear((void *)(unsigned long)(ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * ntask), MMU_TABLESIZE);
+            buffer_clear((void *)directory, MMU_TABLESIZE);
 
             for (i = 0; i < MMU_ENTRIES; i++)
-                copytable(ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * ntask, i * MMU_PAGESIZE * MMU_ENTRIES);
+                copytable(directory, i * MMU_PAGESIZE * MMU_ENTRIES);
 
-            mapentry(ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * ntask, ARCH_MMAP_BASE + MMAP_SIZE * ntask, mmap_allocate(header, MMAP_TYPE_NORMAL, ARCH_MMAP_BASE + MMAP_SIZE * ntask, KERNEL_VMMAP, MMAP_SIZE, MMAP_FLAG_WRITEABLE));
+            mapentry(directory, mmap, mmap_allocate(header, MMAP_TYPE_NORMAL, mmap, KERNEL_VMMAP, MMAP_SIZE, MMAP_FLAG_WRITEABLE));
             resettask(ntask);
             kernel_starttask(ntask);
 

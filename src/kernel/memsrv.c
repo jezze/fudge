@@ -419,46 +419,7 @@ static unsigned int readrecords(struct record *records, unsigned int count, unsi
 
 }
 
-static unsigned int create(unsigned int parent, char *name, unsigned int length)
-{
-
-    if (parent == ROOT && length && length <= MEMSRV_NAMESIZE && buffer_findbyte(name, length, '/') >= length && !walk(ROOT, name, length))
-    {
-
-        unsigned int i;
-
-        for (i = 0; i < MEMSRV_FILES; i++)
-        {
-
-            struct file *file = &files[i];
-
-            if (!file->used)
-            {
-
-                file->used = 1;
-                file->linked = 1;
-                file->pinned = 0;
-                file->growsdown = 0;
-                file->ntasks = 0;
-                file->size = 0;
-                file->cachepage = NONE;
-                file->length = length;
-
-                buffer_copy(file->name, name, length);
-
-                return getid(file);
-
-            }
-
-        }
-
-    }
-
-    return 0;
-
-}
-
-static unsigned int createanon(unsigned int size, unsigned int growsdown)
+static struct file *pickfile(unsigned int growsdown)
 {
 
     unsigned int i;
@@ -475,25 +436,63 @@ static unsigned int createanon(unsigned int size, unsigned int growsdown)
             file->linked = 0;
             file->pinned = 0;
             file->growsdown = growsdown;
-            file->ntasks = 1;
+            file->ntasks = 0;
             file->size = 0;
             file->cachepage = NONE;
             file->length = 0;
 
-            if (grow(file, size))
-                return getid(file);
-
-            file->ntasks = 0;
-
-            release(file);
-
-            return 0;
+            return file;
 
         }
 
     }
 
     return 0;
+
+}
+
+static unsigned int create(unsigned int parent, char *name, unsigned int length)
+{
+
+    struct file *file;
+
+    if (parent != ROOT || !length || length > MEMSRV_NAMESIZE || buffer_findbyte(name, length, '/') < length || walk(ROOT, name, length))
+        return 0;
+
+    file = pickfile(0);
+
+    if (!file)
+        return 0;
+
+    file->linked = 1;
+    file->length = length;
+
+    buffer_copy(file->name, name, length);
+
+    return getid(file);
+
+}
+
+static unsigned int createanon(unsigned int size, unsigned int growsdown)
+{
+
+    struct file *file = pickfile(growsdown);
+
+    if (!file)
+        return 0;
+
+    if (!grow(file, size))
+    {
+
+        release(file);
+
+        return 0;
+
+    }
+
+    file->ntasks = 1;
+
+    return getid(file);
 
 }
 

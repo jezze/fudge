@@ -44,6 +44,6 @@ struct task
 };
 
 void task_signal(struct task *task, unsigned int signal);
-void task_register(struct task *task, unsigned long mmap, unsigned long ip, unsigned long sp);
+void task_load(struct task *task, unsigned long mmap, unsigned long ip, unsigned long sp);
 void task_reset(struct task *task);
 void task_init(struct task *task);

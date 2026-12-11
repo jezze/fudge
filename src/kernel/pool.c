@@ -79,6 +79,13 @@ static unsigned int encodetaskrow(struct taskrow *taskrow)
 
 }
 
+static struct list *getfreemailboxes(unsigned int imailbox)
+{
+
+    return (imailbox < POOL_TASKS) ? &freemailboxes : &freereplyboxes;
+
+}
+
 static void failwaiting(unsigned int inode)
 {
 
@@ -188,7 +195,7 @@ unsigned int pool_picknode(struct resource *resource)
 
         noderow->resource = resource;
 
-        return encodenoderow(item->data);
+        return encodenoderow(noderow);
 
     }
 
@@ -223,6 +230,17 @@ void pool_unlink(struct list_item *item)
 
 }
 
+static unsigned int renewnode(struct noderow *noderow)
+{
+
+    failwaiting(encodenoderow(noderow));
+
+    noderow->generation++;
+
+    return encodenoderow(noderow);
+
+}
+
 static void unpicknode(unsigned int inode)
 {
 
@@ -231,10 +249,7 @@ static void unpicknode(unsigned int inode)
     if (noderow)
     {
 
-        failwaiting(inode);
-
-        noderow->generation++;
-
+        renewnode(noderow);
         list_add(&freenodes, &noderow->item);
 
     }
@@ -308,7 +323,7 @@ void pool_unpickmailbox(unsigned int imailbox)
     struct mailboxrow *mailboxrow = getmailboxrow(imailbox);
 
     if (mailboxrow)
-        list_add((imailbox < POOL_TASKS) ? &freemailboxes : &freereplyboxes, &mailboxrow->item);
+        list_add(getfreemailboxes(imailbox), &mailboxrow->item);
 
 }
 
@@ -317,18 +332,7 @@ unsigned int pool_renewnode(unsigned int inode)
 
     struct noderow *noderow = getnoderow(inode);
 
-    if (noderow)
-    {
-
-        failwaiting(inode);
-
-        noderow->generation++;
-
-        return encodenoderow(noderow);
-
-    }
-
-    return 0;
+    return (noderow) ? renewnode(noderow) : 0;
 
 }
 
@@ -415,7 +419,7 @@ void pool_setup(void)
 
         mailbox_init(&mailboxrow->mailbox, &mailboxboxes[slot], &mailboxitems[slot], slots);
         list_inititem(&mailboxrow->item, mailboxrow);
-        list_add((i < POOL_TASKS) ? &freemailboxes : &freereplyboxes, &mailboxrow->item);
+        list_add(getfreemailboxes(i), &mailboxrow->item);
 
         slot += slots;
 
