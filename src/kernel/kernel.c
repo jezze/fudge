@@ -492,31 +492,6 @@ void kernel_notify(struct resource *resource, unsigned int event, unsigned int c
 
 }
 
-static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, unsigned int id)
-{
-
-    unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
-    unsigned int span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
-
-    entry->type = MMAP_TYPE_MEM;
-    entry->paddress = memsrv_create(span, 0);
-    entry->vaddress -= head;
-    entry->size = span;
-
-    if (entry->paddress)
-    {
-
-        if (id)
-            return memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset) == entry->fsize;
-        else
-            return memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head) == entry->fsize;
-
-    }
-
-    return 0;
-
-}
-
 static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
 {
 
@@ -526,9 +501,33 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
     {
 
         struct mmap_entry *entry = &header->entries[i];
+        unsigned int head;
+        unsigned int span;
+        unsigned int count;
 
-        if (entry->type == MMAP_TYPE_BINARY && !loadsegment(entry, base, id))
-            return 0;
+        if (entry->type == MMAP_TYPE_BINARY)
+        {
+
+            head = entry->vaddress % MEMSRV_PAGESIZE;
+            span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
+
+            entry->type = MMAP_TYPE_MEM;
+            entry->paddress = memsrv_create(span, 0);
+            entry->vaddress -= head;
+            entry->size = span;
+
+            if (!entry->paddress)
+                return 0;
+
+            if (id)
+                count = memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset);
+            else
+                count = memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
+
+            if (count != entry->fsize)
+                return 0;
+
+        }
 
     }
 
