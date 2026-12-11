@@ -41,5 +41,8 @@ mboot_init:
     call mboot_setup
     hlt
 
-.comm stack, STACK_SIZE
+.section .bss
+
+stack:
+.skip STACK_SIZE
 

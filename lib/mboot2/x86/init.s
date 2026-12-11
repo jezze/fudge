@@ -11,6 +11,8 @@
 .set MBOOT_FRAMEBUFFER_WIDTH,           1024
 .set MBOOT_FRAMEBUFFER_HEIGHT,          768
 .set MBOOT_FRAMEBUFFER_DEPTH,           32
+.set MBOOT_LENGTH,                      64
+.set MBOOT_CHECKSUM,                    0x100000000 - (MBOOT_MAGIC + MBOOT_ARCH_I386 + MBOOT_LENGTH)
 
 .section .text.boot
 
@@ -20,11 +22,10 @@ _start:
     jmp mboot_entry
 
 .align 8
-mboot_start:
 .int MBOOT_MAGIC
 .int MBOOT_ARCH_I386
-.int mboot_end - mboot_start
-.int 0x100000000 - (MBOOT_MAGIC + MBOOT_ARCH_I386 + (mboot_end - mboot_start))
+.int MBOOT_LENGTH
+.int MBOOT_CHECKSUM
 
 .align 8
 .short MBOOT_TAG_CONSOLE
@@ -44,7 +45,6 @@ mboot_start:
 .short MBOOT_TAG_END
 .short MBOOT_REQUIRED
 .int 8
-mboot_end:
 
 .align 8
 mboot_entry:
@@ -54,5 +54,8 @@ mboot_entry:
     call mboot_setup
     hlt
 
-.comm stack, STACK_SIZE
+.section .bss
+
+stack:
+.skip STACK_SIZE
 
