@@ -152,7 +152,7 @@ static unsigned int ndisks;
 static unsigned int disk;
 static unsigned int block;
 static struct message_blockinfo blockinfo;
-static unsigned long blockbuffer;
+static char *blockbuffer;
 static unsigned char scratch[PAGE_SIZE];
 static unsigned int table;
 static struct mbr mbr;
@@ -194,7 +194,7 @@ static unsigned int transfer(unsigned int event, unsigned int reply, unsigned in
 
     request.sector = lba * (blockinfo.blocksize / MESSAGE_SECTORSIZE);
     request.count = count;
-    request.page = page_number((void *)blockbuffer);
+    request.page = page_number(blockbuffer);
 
     return reachable(lba, count / blockinfo.blocksize) && channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response) && response.count == count;
 
@@ -213,7 +213,7 @@ static unsigned int readblocks(unsigned int lba, unsigned char *data, unsigned i
         if (!transfer(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, lba + offset / blockinfo.blocksize, chunk))
             return 0;
 
-        buffer_copy(data + offset, (void *)blockbuffer, chunk);
+        buffer_copy(data + offset, blockbuffer, chunk);
 
     }
 
@@ -231,7 +231,7 @@ static unsigned int writeblocks(unsigned int lba, unsigned char *data, unsigned 
 
         unsigned int chunk = (count - offset < PAGE_SIZE) ? count - offset : PAGE_SIZE;
 
-        buffer_copy((void *)blockbuffer, data + offset, chunk);
+        buffer_copy(blockbuffer, data + offset, chunk);
 
         if (!transfer(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, lba + offset / blockinfo.blocksize, chunk))
             return 0;
@@ -1238,7 +1238,7 @@ static unsigned int readdevice(struct device *device, unsigned int lba, unsigned
 
     request.sector = lba * device->sectors;
     request.count = count;
-    request.page = page_number((void *)blockbuffer);
+    request.page = page_number(blockbuffer);
 
     return channel_request(device->target, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response) && response.count == count;
 
@@ -1317,7 +1317,7 @@ static void readgptpartitions(struct partitions *partitions)
     if (!readdevice(device, 1, device->blocksize))
         return;
 
-    buffer_copy(&gpt, (void *)blockbuffer, sizeof (struct gpt_header));
+    buffer_copy(&gpt, blockbuffer, sizeof (struct gpt_header));
 
     if (!gpt_validate(&gpt) || gpt_read32(gpt.entrylba + 4))
         return;
@@ -1360,7 +1360,7 @@ static void loadpartitions(struct partitions *partitions)
     if (!partitions->device.target || !readdevice(&partitions->device, 0, partitions->device.blocksize))
         return;
 
-    buffer_copy(&disktable, (void *)blockbuffer, sizeof (struct mbr));
+    buffer_copy(&disktable, blockbuffer, sizeof (struct mbr));
 
     if (!mbr_validate(&disktable))
         return;
@@ -2036,7 +2036,7 @@ static void onwmevent(struct message *message)
 void init(void)
 {
 
-    blockbuffer = (unsigned long)page_alloc();
+    blockbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
 

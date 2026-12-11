@@ -7,7 +7,7 @@
 #define UNITSIZE                        260
 
 static struct message_blockinfo blockinfo;
-static unsigned long blockbuffer;
+static char *blockbuffer;
 static unsigned int block;
 static unsigned int partsector;
 static unsigned int sectorsize;
@@ -36,7 +36,7 @@ static void sendblockrequest(unsigned int event, unsigned int reply, unsigned in
 
     request.sector = partsector + sector * (sectorsize / MESSAGE_SECTORSIZE);
     request.count = count * sectorsize;
-    request.page = page_number((void *)blockbuffer);
+    request.page = page_number(blockbuffer);
 
     channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response);
 
@@ -47,7 +47,7 @@ static void *readsectors(unsigned int sector, unsigned int count)
 
     sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, sector, count);
 
-    return (void *)blockbuffer;
+    return blockbuffer;
 
 }
 
@@ -253,7 +253,7 @@ static unsigned int allocate(void)
 
             setcluster(cluster, FAT_CLUSTER_MASK);
             addfree(0, 1);
-            buffer_clear((void *)blockbuffer, (clustersize < PAGE_SIZE) ? clustersize : PAGE_SIZE);
+            buffer_clear(blockbuffer, (clustersize < PAGE_SIZE) ? clustersize : PAGE_SIZE);
 
             for (i = 0; i < clustersize / sectorsize; i += chunk)
                 writesectors(clustersector(cluster) + i, (clustersize / sectorsize - i < chunk) ? clustersize / sectorsize - i : chunk);
@@ -1246,9 +1246,9 @@ static unsigned int writerange(unsigned int first, unsigned int offset, unsigned
             readsectors(sector, sectors);
 
         if (buffer)
-            buffer_copy((char *)blockbuffer + skip, (char *)buffer + total, length);
+            buffer_copy(blockbuffer + skip, (char *)buffer + total, length);
         else
-            buffer_clear((char *)blockbuffer + skip, length);
+            buffer_clear(blockbuffer + skip, length);
 
         writesectors(sector, sectors);
 
@@ -1527,7 +1527,7 @@ static void onwriterequest(struct message *message)
     void *data = (request) ? page_address(request->page) : 0;
     struct message_writeresponse response;
 
-    response.count = (data) ? writefile(request->id, request->offset, request->count, data) : 0;
+    response.count = (data) ? writefile(request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, data) : 0;
 
     channel_send(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
@@ -1616,7 +1616,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    blockbuffer = (unsigned long)page_alloc();
+    blockbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_CREATEREQUEST, oncreaterequest);

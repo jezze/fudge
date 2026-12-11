@@ -42,7 +42,7 @@ struct span
 };
 
 static struct message_blockinfo blockinfo;
-static unsigned long blockbuffer;
+static char *blockbuffer;
 static unsigned int block;
 static unsigned int partsector;
 static unsigned int root;
@@ -59,7 +59,7 @@ static unsigned int sendblockrequest(unsigned int sector, unsigned int count)
 
     request.sector = partsector + sector * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE);
     request.count = count;
-    request.page = page_number((void *)blockbuffer);
+    request.page = page_number(blockbuffer);
 
     return (channel_request(block, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response)) ? response.count : 0;
 
@@ -74,7 +74,7 @@ static unsigned int readsector(unsigned int sector)
         if (sendblockrequest(sector, CDFS_SECTORSIZE) != CDFS_SECTORSIZE)
             return 0;
 
-        buffer_copy(cache, (void *)blockbuffer, CDFS_SECTORSIZE);
+        buffer_copy(cache, blockbuffer, CDFS_SECTORSIZE);
 
         cached = sector + 1;
 
@@ -460,7 +460,7 @@ static unsigned int readfile(struct node *node, unsigned int offset, unsigned in
         struct span span = getspan(node, offset, count, capacity);
 
         if (sendblockrequest(span.sector, span.sectors * CDFS_SECTORSIZE) == span.sectors * CDFS_SECTORSIZE)
-            return buffer_write(data, capacity, (char *)blockbuffer + offset % CDFS_SECTORSIZE, span.count, 0);
+            return buffer_write(data, capacity, blockbuffer + offset % CDFS_SECTORSIZE, span.count, 0);
 
     }
 
@@ -650,7 +650,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    blockbuffer = (unsigned long)page_alloc();
+    blockbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);

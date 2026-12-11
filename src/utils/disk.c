@@ -3,7 +3,7 @@
 #include <disk.h>
 
 static struct message_blockinfo blockinfo;
-static unsigned long blockbuffer;
+static char *blockbuffer;
 
 static void printpartition(unsigned int source, struct mbr_partition *partition)
 {
@@ -36,7 +36,7 @@ static unsigned int readblock(unsigned int block, unsigned int lba)
 
     request.sector = lba * (blockinfo.blocksize / MESSAGE_SECTORSIZE);
     request.count = blockinfo.blocksize;
-    request.page = page_number((void *)blockbuffer);
+    request.page = page_number(blockbuffer);
 
     return channel_request(block, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response) && response.count == request.count;
 
@@ -80,7 +80,7 @@ static void printgpt(unsigned int source, unsigned int block)
         unsigned int entrycount;
         unsigned int i;
 
-        buffer_copy(&header, (void *)blockbuffer, sizeof (struct gpt_header));
+        buffer_copy(&header, blockbuffer, sizeof (struct gpt_header));
 
         if (!gpt_validate(&header))
             return;
@@ -160,7 +160,7 @@ static void onmain(struct message *message)
         if (readblock(block, 0))
         {
 
-            buffer_copy(&mbr, (void *)blockbuffer, sizeof (struct mbr));
+            buffer_copy(&mbr, blockbuffer, sizeof (struct mbr));
 
             if (mbr_validate(&mbr))
             {
@@ -185,7 +185,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    blockbuffer = (unsigned long)page_alloc();
+    blockbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }

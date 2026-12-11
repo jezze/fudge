@@ -56,10 +56,10 @@ static unsigned int oninfo(struct block_interface *interface, unsigned int sourc
 
 }
 
-static unsigned int onblockreadrequest(struct block_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int onblockrequest(struct block_interface *interface, unsigned int source, unsigned int event, unsigned int type, unsigned int count, void *data)
 {
 
-    struct message_blockrequest *request = message_validate(MESSAGE_TYPE_BLOCKREADREQUEST, data, count);
+    struct message_blockrequest *request = message_validate(event, data, count);
 
     if (interface->startsession && request)
     {
@@ -75,52 +75,7 @@ static unsigned int onblockreadrequest(struct block_interface *interface, unsign
 
             unsigned int status;
 
-            session->type = BLOCK_TYPE_READ;
-            session->source = source;
-            session->buffer = (unsigned long)borrowed;
-            session->sector = request->sector;
-            session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-            session->offset = 0;
-
-            account(interface, 0);
-
-            status = interface->startsession(session);
-
-            if (status != MESSAGE_OK)
-                session->source = 0;
-
-            return status;
-
-        }
-
-        return MESSAGE_RETRY;
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
-static unsigned int onblockwriterequest(struct block_interface *interface, unsigned int source, unsigned int count, void *data)
-{
-
-    struct message_blockrequest *request = message_validate(MESSAGE_TYPE_BLOCKWRITEREQUEST, data, count);
-
-    if (interface->startsession && request)
-    {
-
-        struct block_session *session = &interface->sessions[0];
-        void *borrowed = page_borrow(source, request->page);
-
-        if (!borrowed)
-            return MESSAGE_FAILED;
-
-        if (!session->source)
-        {
-
-            unsigned int status;
-
-            session->type = BLOCK_TYPE_WRITE;
+            session->type = type;
             session->source = source;
             session->buffer = (unsigned long)borrowed;
             session->sector = request->sector;
@@ -163,10 +118,10 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
             return oninfo(interface, source);
 
         case MESSAGE_TYPE_BLOCKREADREQUEST:
-            return onblockreadrequest(interface, source, count, data);
+            return onblockrequest(interface, source, event, BLOCK_TYPE_READ, count, data);
 
         case MESSAGE_TYPE_BLOCKWRITEREQUEST:
-            return onblockwriterequest(interface, source, count, data);
+            return onblockrequest(interface, source, event, BLOCK_TYPE_WRITE, count, data);
 
         }
 

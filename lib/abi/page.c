@@ -41,13 +41,6 @@ void *page_alloc(void)
 
 }
 
-void *page_tryalloc(void)
-{
-
-    return page_address(call_pagealloc(0));
-
-}
-
 unsigned int page_free(void *data)
 {
 

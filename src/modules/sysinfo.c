@@ -535,22 +535,21 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
     if (request)
     {
 
-        void *borrowed;
+        void *borrowed = page_borrow(source, request->page);
         unsigned int total;
+
+        if (!borrowed)
+            return MESSAGE_FAILED;
 
         spinlock_acquire(&spinlock);
 
         asking = request->page;
-        total = read(source, request->id, request->offset, (request->count < MESSAGE_SIZE) ? request->count : MESSAGE_SIZE, response);
+        total = read(source, request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, borrowed);
         asking = 0;
-        borrowed = page_borrow(source, request->page);
-
-        if (borrowed)
-            buffer_copy(borrowed, response, total);
 
         spinlock_release(&spinlock);
 
-        return (borrowed) ? page_answer(source, request->page, total, server.inode) : MESSAGE_FAILED;
+        return page_answer(source, request->page, total, server.inode);
 
     }
 

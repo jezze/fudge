@@ -886,7 +886,7 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
         struct file *file = getfile(request->id);
         void *borrowed = page_borrow(source, request->page);
 
-        response.count = (file && borrowed) ? writedata(file, borrowed, request->count, request->offset) : 0;
+        response.count = (file && borrowed) ? writedata(file, borrowed, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, request->offset) : 0;
 
         return kernel_place(server.inode, source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 

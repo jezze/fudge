@@ -394,7 +394,7 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
             {
 
             case 0x8000:
-                response.count = write(request->id, borrowed, request->count, request->offset);
+                response.count = write(request->id, borrowed, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, request->offset);
 
                 break;
 

@@ -3,7 +3,7 @@
 #include <disk.h>
 
 static struct message_blockinfo blockinfo;
-static unsigned long blockbuffer;
+static char *blockbuffer;
 
 static unsigned int block;
 static unsigned int partsector;
@@ -73,7 +73,7 @@ static void updatecache(unsigned int sector, unsigned int count)
             continue;
 
         if (slot->sector >= sector && slot->sector + slotsectors <= sector + sectors)
-            buffer_copy(slot->data, (char *)blockbuffer + (slot->sector - sector) * MESSAGE_SECTORSIZE, slot->count);
+            buffer_copy(slot->data, blockbuffer + (slot->sector - sector) * MESSAGE_SECTORSIZE, slot->count);
         else
             slot->count = 0;
 
@@ -96,7 +96,7 @@ static unsigned int sendblockrequest(unsigned int event, unsigned int reply, uns
 
     request.sector = partsector + getdisksector(sector, blocksize);
     request.count = count;
-    request.page = page_number((void *)blockbuffer);
+    request.page = page_number(blockbuffer);
 
     return (channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response)) ? response.count : 0;
 
@@ -143,12 +143,12 @@ static char *readmeta(unsigned int sector)
     }
 
     if (sendblockreadrequest(blocksize, sector, blocksize) != blocksize || blocksize > EXT2_MAXBLOCKSIZE)
-        return (char *)blockbuffer;
+        return blockbuffer;
 
     slot = &cache[cachenext];
     cachenext = (cachenext + 1) % CACHESLOTS;
 
-    buffer_copy(slot->data, (void *)blockbuffer, blocksize);
+    buffer_copy(slot->data, blockbuffer, blocksize);
 
     slot->sector = first;
     slot->count = blocksize;
@@ -161,12 +161,12 @@ static void readsuperblock(void)
 {
 
     sendblockreadrequest(1024, 1, 1024);
-    buffer_copy(&sb, (void *)blockbuffer, sizeof (struct ext2_superblock));
+    buffer_copy(&sb, blockbuffer, sizeof (struct ext2_superblock));
     ext2_convertsuperblock(&sb);
 
     blocksize = (1024 << sb.blockSize);
     descsize = (sb.requiredFeatures & EXT2_INCOMPAT_64BIT) ? sb.descSize : 32;
-    csumseed = (sb.requiredFeatures & EXT2_INCOMPAT_CSUMSEED) ? ext2_read32((char *)blockbuffer + EXT2_SUPERBLOCK_SEED) : ext2_crc32c(0xFFFFFFFF, sb.system, 16);
+    csumseed = (sb.requiredFeatures & EXT2_INCOMPAT_CSUMSEED) ? ext2_read32(blockbuffer + EXT2_SUPERBLOCK_SEED) : ext2_crc32c(0xFFFFFFFF, sb.system, 16);
 
 }
 
@@ -204,11 +204,11 @@ static void writesuperblock(void)
 {
 
     sendblockreadrequest(1024, 1, 1024);
-    buffer_copy((void *)blockbuffer, &sb, sizeof (struct ext2_superblock));
+    buffer_copy(blockbuffer, &sb, sizeof (struct ext2_superblock));
     ext2_convertsuperblock((struct ext2_superblock *)blockbuffer);
 
     if (hasmetadatachecksums())
-        ext2_write32((char *)blockbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, (void *)blockbuffer, EXT2_SUPERBLOCK_CHECKSUM));
+        ext2_write32(blockbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, blockbuffer, EXT2_SUPERBLOCK_CHECKSUM));
 
     sendblockwriterequest(1024, 1, 1024);
 
@@ -233,7 +233,7 @@ static void writeblockgroup(struct ext2_blockgroup *bg, unsigned int index)
     unsigned int slots = blocksize / descsize;
     unsigned int sector = sb.superblockIndex + 1 + index / slots;
     unsigned int offset = (index % slots) * descsize;
-    char *descriptor = (char *)blockbuffer + offset;
+    char *descriptor = blockbuffer + offset;
     struct ext2_blockgroup raw;
 
     buffer_copy(&raw, bg, sizeof (struct ext2_blockgroup));
@@ -323,7 +323,7 @@ static void writenode(struct ext2_node *node, unsigned int start, unsigned int i
 
     unsigned int slots = blocksize / sb.nodeSize;
     unsigned int sector = start + index / slots;
-    char *raw = (char *)blockbuffer + (index % slots) * sb.nodeSize;
+    char *raw = blockbuffer + (index % slots) * sb.nodeSize;
 
     sendblockreadrequest(blocksize, sector, blocksize);
 
@@ -888,8 +888,8 @@ static unsigned int allocextent(struct ext2_node *node, unsigned int index, unsi
     if (leaf.block)
     {
 
-        buffer_copy((void *)blockbuffer, data, blocksize);
-        setextentchecksum((char *)blockbuffer, node, id);
+        buffer_copy(blockbuffer, data, blocksize);
+        setextentchecksum(blockbuffer, node, id);
         sendblockwriterequest(blocksize, leaf.block, blocksize);
 
     }
@@ -1006,7 +1006,7 @@ static unsigned int alloctable(struct ext2_node *node, unsigned int igroup)
     if (block)
     {
 
-        buffer_clear((void *)blockbuffer, blocksize);
+        buffer_clear(blockbuffer, blocksize);
         sendblockwriterequest(blocksize, block, blocksize);
 
         node->sectorCount += blocksize / 512;
@@ -1195,7 +1195,7 @@ static struct ext2_entry *getentry(struct ext2_node *node, unsigned int offset)
     if (sector)
     {
 
-        struct ext2_entry *entry = (struct ext2_entry *)((char *)blockbuffer + (offset % blocksize));
+        struct ext2_entry *entry = (struct ext2_entry *)(blockbuffer + (offset % blocksize));
 
         sendblockreadrequest(blocksize, sector, blocksize);
 
@@ -1293,14 +1293,14 @@ static unsigned int spliceentry(struct ext2_node *node, unsigned int parentid, u
         used = ext2_read32(&entry->node) ? entrysize(entry->length) : 0;
         size = ext2_read16(&entry->size) - used;
 
-        if (size >= realsize && !(hasmetadatachecksums() && istail(entry)) && hastail((char *)blockbuffer))
+        if (size >= realsize && !(hasmetadatachecksums() && istail(entry)) && hastail(blockbuffer))
         {
 
             if (used)
                 ext2_write16(&entry->size, used);
 
             writeentry((struct ext2_entry *)((char *)entry + used), id, size, length, type, name);
-            setentrychecksum((char *)blockbuffer, node, parentid);
+            setentrychecksum(blockbuffer, node, parentid);
             sendblockwriterequest(blocksize, sector, blocksize);
 
             return 1;
@@ -1323,7 +1323,7 @@ static unsigned int growentry(struct ext2_node *node, unsigned int parentid, uns
     if (sector)
     {
 
-        char *block = (char *)blockbuffer;
+        char *block = blockbuffer;
 
         buffer_clear(block, EXT2_MAXBLOCKSIZE);
 
@@ -1374,7 +1374,7 @@ static unsigned int removeentry(struct ext2_node *parent, unsigned int parentid,
     {
 
         unsigned int sector = getsector(parent, offset);
-        char *block = (char *)blockbuffer;
+        char *block = blockbuffer;
         unsigned int position = 0;
         unsigned int previous = blocksize;
 
@@ -1533,7 +1533,7 @@ static unsigned int readfile(struct ext2_node *node, unsigned int roffset, unsig
 
             sendblockreadrequest(span.blocks * blocksize, span.sector, blocksize);
 
-            return buffer_write(data, capacity, (char *)blockbuffer + roffset % blocksize, span.count, 0);
+            return buffer_write(data, capacity, blockbuffer + roffset % blocksize, span.count, 0);
 
         }
 
@@ -1561,7 +1561,7 @@ static void cleartail(struct ext2_node *node, unsigned int roffset)
         count = roffset - node->sizeLow;
 
     sendblockreadrequest(blocksize, sector, blocksize);
-    buffer_clear((char *)blockbuffer + blockoffset, count);
+    buffer_clear(blockbuffer + blockoffset, count);
     sendblockwriterequest(blocksize, sector, blocksize);
 
 }
@@ -1606,11 +1606,11 @@ static unsigned int writefile(struct ext2_node *node, unsigned int roffset, unsi
             if (!sector)
                 break;
 
-            buffer_clear((void *)blockbuffer, blocksize);
+            buffer_clear(blockbuffer, blocksize);
 
         }
 
-        buffer_copy((char *)blockbuffer + blockoffset, (char *)data + total, count);
+        buffer_copy(blockbuffer + blockoffset, (char *)data + total, count);
         sendblockwriterequest(blocksize, sector, blocksize);
 
         total += count;
@@ -1817,7 +1817,7 @@ static void freeindirect(unsigned int block, unsigned int depth)
     unsigned int i;
 
     sendblockreadrequest(blocksize, block, blocksize);
-    buffer_copy(table, (void *)blockbuffer, blocksize);
+    buffer_copy(table, blockbuffer, blocksize);
 
     for (i = 0; i < blocksize / 4; i++)
     {
@@ -1861,7 +1861,7 @@ static void freeextents(struct ext2_extentheader *header, unsigned int size, uns
             if (ext2_read16(&entry->leafHigh) || sendblockreadrequest(blocksize, leaf, blocksize) != blocksize)
                 continue;
 
-            buffer_copy(data, (void *)blockbuffer, blocksize);
+            buffer_copy(data, blockbuffer, blocksize);
             freeextents((struct ext2_extentheader *)data, blocksize, level + 1);
             freeblock(leaf);
 
@@ -1911,8 +1911,8 @@ static void freeattributes(unsigned int block)
 
     }
 
-    buffer_copy((void *)blockbuffer, data, blocksize);
-    ext2_write32((char *)blockbuffer + EXT2_ATTRIBUTE_REFCOUNT, refcount - 1);
+    buffer_copy(blockbuffer, data, blocksize);
+    ext2_write32(blockbuffer + EXT2_ATTRIBUTE_REFCOUNT, refcount - 1);
 
     if (hasmetadatachecksums())
     {
@@ -1921,8 +1921,8 @@ static void freeattributes(unsigned int block)
 
         ext2_write32(number, block);
         ext2_write32(number + 4, 0);
-        ext2_write32((char *)blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, 0);
-        ext2_write32((char *)blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, ext2_crc32c(ext2_crc32c(csumseed, number, 8), (void *)blockbuffer, blocksize));
+        ext2_write32(blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, 0);
+        ext2_write32(blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, ext2_crc32c(ext2_crc32c(csumseed, number, 8), blockbuffer, blocksize));
 
     }
 
@@ -2084,18 +2084,20 @@ static void onwriterequest(struct message *message)
     if (data && mode == EXT2_MOUNT_WRITE)
     {
 
+        unsigned int count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
+
         simpleread(&node, request->id);
 
         switch (node.type & 0xF000)
         {
 
         case 0x4000:
-            response.count = writedirectory(&node, request->offset, request->count, request->id, data);
+            response.count = writedirectory(&node, request->offset, count, request->id, data);
 
             break;
 
         case 0x8000:
-            response.count = writefile(&node, request->offset, request->count, request->id, data);
+            response.count = writefile(&node, request->offset, count, request->id, data);
 
             break;
 
@@ -2169,7 +2171,7 @@ static void onmain(struct message *message)
 void init(void)
 {
 
-    blockbuffer = (unsigned long)page_alloc();
+    blockbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_CREATEREQUEST, oncreaterequest);
