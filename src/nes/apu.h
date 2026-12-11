@@ -9,12 +9,12 @@ struct Emulator;
 enum {
     TIMER_HIGH = 0x7,
     PULSE_SHIFT = 0x7,
-    PULSE_PERIOD = 0b01110000,
+    PULSE_PERIOD = 0x70
 };
 
 typedef struct {
-    long long period;
-    long long counter;
+    int64_t period;
+    int64_t counter;
     uint32_t step;
     uint32_t limit;
     uint32_t from;

@@ -44,11 +44,13 @@ static void set_bus_mc_acc(Mapper * mapper, uint16_t addr);
 
 
 int load_MMC3(Mapper *mapper) {
+    MMC3_t *mmc3;
+    int i;
     mapper->read_PRG = read_PRG;
     mapper->write_PRG = write_PRG;
     mapper->read_CHR = read_CHR;
     mapper->set_bus = set_bus;
-    MMC3_t *mmc3 = calloc(1, sizeof(MMC3_t));
+    mmc3 = calloc(1, sizeof(MMC3_t));
     mapper->extension = mmc3;
     mmc3->PRG_clamp = next_power_of_2(mapper->PRG_banks * 2);
     mmc3->PRG_clamp = mmc3->PRG_clamp > 0 ? mmc3->PRG_clamp - 1: 0;
@@ -60,7 +62,7 @@ int load_MMC3(Mapper *mapper) {
 
     mmc3->PRG_bank_ptrs[0] = mmc3->PRG_bank_ptrs[1] = mapper->PRG_ROM;
 
-    for(int i = 0; i < 8; i++)
+    for(i = 0; i < 8; i++)
         mmc3->CHR_bank_ptrs[i] = mapper->CHR_ROM;
     mmc3->CHR_bank_ptrs[1] = mmc3->CHR_bank_ptrs[0] + 0x400;
     mmc3->CHR_bank_ptrs[3] = mmc3->CHR_bank_ptrs[0] + 0x400;
@@ -72,8 +74,6 @@ int load_MMC3(Mapper *mapper) {
         mapper->set_bus = set_bus_mc_acc;
     } else if (mapper->submapper == 4) {
         mmc3->alt_clocking = 1;
-    } else if (mapper->submapper == 5) {
-        LOG(WARN, "T9552 de-scrambling required");
     }
     return 0;
 }
@@ -123,19 +123,19 @@ static void on_filtered_a12(Mapper* mapper) {
 
 static uint8_t read_ROM_MMC6(Mapper *mapper, uint16_t address) {
     if (address < 0x6000) {
-        LOG(DEBUG, "Attempted to read from unavailable expansion ROM");
         return mapper->emulator->mem.bus;
     }
     if (address < 0x8000) {
+        MMC3_t *mmc3;
+        uint16_t ram_addr;
         if (mapper->PRG_RAM == NULL) {
-            LOG(DEBUG, "Attempted to read from non existent PRG RAM");
             return mapper->emulator->mem.bus;
         }
-        MMC3_t *mmc3 = mapper->extension;
+        mmc3 = mapper->extension;
         if ((mmc3->RAM_protect & 0xA0) == 0)
             return mapper->emulator->mem.bus;
 
-        uint16_t ram_addr = address - 0x6000 & mapper->PRG_RAM_clamp;
+        ram_addr = (address - 0x6000) & mapper->PRG_RAM_clamp;
         if (ram_addr < 0x7200) {
             if (mmc3->RAM_protect & BIT_5)
                 return mapper->PRG_RAM[ram_addr];
@@ -152,17 +152,17 @@ static uint8_t read_ROM_MMC6(Mapper *mapper, uint16_t address) {
 
 static void write_ROM_MMC6(Mapper *mapper, uint16_t address, uint8_t value) {
     if (address < 0x6000) {
-        LOG(DEBUG, "Attempted to write to unavailable expansion ROM");
         return;
     }
 
     if (address < 0x8000) {
+        MMC3_t *mmc3;
+        uint16_t ram_addr;
         if (mapper->PRG_RAM == NULL) {
-            LOG(DEBUG, "Attempted to write to non existent PRG RAM");
             return;
         }
-        MMC3_t *mmc3 = mapper->extension;
-        uint16_t ram_addr = address - 0x6000 & mapper->PRG_RAM_clamp;
+        mmc3 = mapper->extension;
+        ram_addr = (address - 0x6000) & mapper->PRG_RAM_clamp;
         if (ram_addr < 0x7200) {
             if ((mmc3->RAM_protect & 0x30) == 0x30)
                 mapper->PRG_RAM[ram_addr] = value;
@@ -193,7 +193,6 @@ uint8_t read_PRG(Mapper *mapper, uint16_t addr) {
         case 0xE000:
             return *(mmc3->PRG_bank_ptrs[3] + (addr - 0xE000));
         default:
-            LOG(ERROR, "PRG Read (0x%04x) out of bounds", addr);
             return 0;
     }
 }
@@ -239,7 +238,6 @@ void write_PRG(Mapper *mapper, uint16_t addr, uint8_t val) {
             mmc3->IRQ_enabled = 1;
             break;
         default:
-            LOG(ERROR, "PRG Write (0x%04x) out of bounds", addr);
             break;
     }
 }
@@ -271,11 +269,13 @@ void write_bank_data(Mapper *mapper, uint8_t val) {
 }
 
 uint8_t read_CHR(Mapper *mapper, uint16_t addr) {
+    MMC3_t *mmc3;
+    uint8_t ptr_index;
     if(!mapper->CHR_banks) {
         return mapper->CHR_ROM[addr];
     }
-    MMC3_t *mmc3 = mapper->extension;
-    uint8_t ptr_index = (addr & 0x1C00) / 0x400;
+    mmc3 = mapper->extension;
+    ptr_index = (addr & 0x1C00) / 0x400;
     addr = addr - (addr & 0x1C00);
     if(mmc3->CHR_inversion) {
         ptr_index = (ptr_index + 4) % 8;

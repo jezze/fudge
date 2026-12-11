@@ -116,9 +116,10 @@ static void clock_length_counter(LengthCounter* counter);
 
 
 void init_APU(struct Emulator *emulator) {
+    APU *apu;
     memset(&emulator->apu, 0, sizeof(APU));
     compute_mixer_LUT();
-    APU *apu = &emulator->apu;
+    apu = &emulator->apu;
     apu->emulator = emulator;
     apu->cycles = 0;
     apu->sequencer = 0;
@@ -264,9 +265,10 @@ void quarter_frame(APU *apu) {
 }
 
 void half_frame(APU *apu) {
+    Triangle *triangle;
     length_sweep_pulse(&apu->pulse1);
     length_sweep_pulse(&apu->pulse2);
-    Triangle *triangle = &apu->triangle;
+    triangle = &apu->triangle;
     clock_length_counter(&triangle->l);
 
     clock_length_counter(&apu->noise.l);
@@ -276,6 +278,7 @@ void half_frame(APU *apu) {
 
 uint16_t get_sample(APU *apu) {
     uint8_t pulse_out = 0, tnd_out = 0;
+    uint32_t amp;
 
     if (apu->pulse1.enabled && apu->pulse1.l.counter && !apu->pulse1.mute)
         pulse_out += (apu->pulse1.const_volume ? apu->pulse1.envelope.period : apu->pulse1.envelope.step) * (duty[apu->
@@ -293,7 +296,7 @@ uint16_t get_sample(APU *apu) {
 
     tnd_out += apu->dmc.counter;
 
-    uint32_t amp = pulse_LUT[pulse_out] + tnd_LUT[tnd_out];
+    amp = pulse_LUT[pulse_out] + tnd_LUT[tnd_out];
 
     return amp > SAMPLE_MAX ? SAMPLE_MAX : amp;
 }
@@ -368,7 +371,7 @@ void set_pulse_ctrl(Pulse *pulse, uint8_t value) {
 }
 
 void set_pulse_timer(Pulse *pulse, uint8_t value) {
-    pulse->t.period = pulse->t.period & ~0xff | value;
+    pulse->t.period = (pulse->t.period & ~0xff) | value;
     update_target_period(pulse);
 }
 
@@ -383,7 +386,7 @@ void set_pulse_sweep(Pulse *pulse, uint8_t value) {
 }
 
 void set_pulse_length_counter(Pulse *pulse, uint8_t value) {
-    pulse->t.period = pulse->t.period & 0xff | (value & 0x7) << 8;
+    pulse->t.period = (pulse->t.period & 0xff) | ((value & 0x7) << 8);
     pulse->t.step = 0;
     if (pulse->enabled)
         pulse->l.new_counter = length_counter_lookup[value >> 3];
@@ -397,11 +400,11 @@ void set_tri_counter(Triangle *triangle, uint8_t value) {
 }
 
 void set_tri_timer_low(Triangle *triangle, uint8_t value) {
-    triangle->sequencer.period = triangle->sequencer.period & ~0xff | value;
+    triangle->sequencer.period = (triangle->sequencer.period & ~0xff) | value;
 }
 
 void set_tri_length(Triangle *triangle, uint8_t value) {
-    triangle->sequencer.period = triangle->sequencer.period & 0xff | (value & 0x7) << 8;
+    triangle->sequencer.period = (triangle->sequencer.period & 0xff) | ((value & 0x7) << 8);
     triangle->linear_reload_flag = 1;
     if (triangle->enabled)
         triangle->l.new_counter = length_counter_lookup[value >> 3];
@@ -529,11 +532,12 @@ void clock_dmc(APU* apu) {
 }
 
 static void compute_mixer_LUT() {
+    uint32_t i;
     pulse_LUT[0] = 0;
-    for (uint32_t i = 1; i < PULSE_LUT_SIZE; i++)
+    for (i = 1; i < PULSE_LUT_SIZE; i++)
         pulse_LUT[i] = (SAMPLE_MAX * 9552 / 100 * i + (8128 + 100 * i) / 2) / (8128 + 100 * i);
     tnd_LUT[0] = 0;
-    for (uint32_t i = 1; i < TND_LUT_SIZE; i++)
+    for (i = 1; i < TND_LUT_SIZE; i++)
         tnd_LUT[i] = (SAMPLE_MAX * 16367 / 100 * i + (24329 + 100 * i) / 2) / (24329 + 100 * i);
 }
 

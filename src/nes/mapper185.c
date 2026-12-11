@@ -34,6 +34,5 @@ static uint8_t read_CHR(Mapper *mapper, uint16_t address) {
 }
 
 static void write_CHR(Mapper *mapper, uint16_t address, uint8_t value) {
-    LOG(DEBUG, "Attempted to write to CHR-ROM");
 }
 

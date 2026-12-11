@@ -40,13 +40,13 @@ void reset(Mapper *mapper) {
 }
 
 static void write_ROM(Mapper *mapper, uint16_t address, uint8_t value) {
+    reg_t *reg;
     if (address < 0x6000) {
-        LOG(DEBUG, "Attempted to write to unavailable expansion ROM");
         return;
     }
 
     if (address < 0x8000) {
-        reg_t *reg = mapper->extension;
+        reg = mapper->extension;
         reg->CHR &= 0x7;
         reg->CHR |= (value & 0xf0) >> 1;
         reg->PRG &= 0x1;
@@ -55,7 +55,7 @@ static void write_ROM(Mapper *mapper, uint16_t address, uint8_t value) {
         return;
     }
 
-    reg_t *reg = mapper->extension;
+    reg = mapper->extension;
     reg->CHR &= ~0x7;
     reg->CHR |= (value & 0x70) >> 4;
     reg->PRG &= ~0x1;

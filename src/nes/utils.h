@@ -4,8 +4,6 @@
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
 #define MIN(x, y) (((x) < (y)) ? (x) : (y))
 
-#define LOG(...) ((void)0)
-
 enum {
     BIT_7 = 1<<7,
     BIT_6 = 1<<6,

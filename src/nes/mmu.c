@@ -75,7 +75,7 @@ void write_mem(Memory* mem, uint16_t address, uint8_t value){
                 break;
             case JOY1:
                 mem->strobe = value & 1;
-                mem->bus = (old & 0xf0) | value & 0xf;
+                mem->bus = (old & 0xf0) | (value & 0xf);
                 break;
             case APU_P1_CTRL:
                 set_pulse_ctrl(&apu->pulse1, value);

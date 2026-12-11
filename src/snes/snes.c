@@ -71,28 +71,31 @@ void snes_reset(Snes* snes, bool hard) {
 }
 
 void snes_runFrame(Snes* snes) {
+  uint32_t frame;
   while(snes->inVblank) {
     cpu_runOpcode(snes->cpu);
   }
-  uint32_t frame = snes->frames;
+  frame = snes->frames;
   while(!snes->inVblank && frame == snes->frames) {
     cpu_runOpcode(snes->cpu);
   }
 }
 
 void snes_runCycles(Snes* snes, int cycles) {
+  int i;
   if(snes->hPos + cycles >= 536 && snes->hPos < 536) {
     cycles += 40;
   }
-  for(int i = 0; i < cycles; i += 2) {
+  for(i = 0; i < cycles; i += 2) {
     snes_runCycle(snes);
   }
 }
 
 void snes_syncCycles(Snes* snes, bool start, int syncCycles) {
   if(start) {
+    int count;
     snes->syncCycle = snes->cycles;
-    int count = syncCycles - ((uint32_t) snes->cycles % syncCycles);
+    count = syncCycles - ((uint32_t) snes->cycles % syncCycles);
     snes_runCycles(snes, count);
   } else {
     int count = syncCycles - ((uint32_t) (snes->cycles - snes->syncCycle) % syncCycles);
@@ -103,6 +106,7 @@ void snes_syncCycles(Snes* snes, bool start, int syncCycles) {
 static void snes_runCycle(Snes* snes) {
   snes->cycles += 2;
   if ((snes->hPos & 2) == 0) {
+    bool condition;
     if (snes->hvTimer > 0) {
       snes->hvTimer -= 2;
       if (snes->hvTimer == 0) {
@@ -110,7 +114,7 @@ static void snes_runCycle(Snes* snes) {
         cpu_setIrq(snes->cpu, true);
       }
     }
-    const bool condition = (
+    condition = (
       (snes->vIrqEnabled || snes->hIrqEnabled) &&
       (snes->vPos == snes->vTimer || !snes->vIrqEnabled) &&
       (snes->hPos == snes->hTimer || !snes->hIrqEnabled)
@@ -142,6 +146,7 @@ static void snes_runCycle(Snes* snes) {
       case 1360:
       case 1364:
       case 1368: {
+        bool startingVblank;
         snes->nextHoriEvent = 16;
 
         snes->hPos = 0;
@@ -160,7 +165,7 @@ static void snes_runCycle(Snes* snes) {
           }
         }
 
-        bool startingVblank = false;
+        startingVblank = false;
         if(snes->vPos == 0) {
           snes->inVblank = false;
           snes->inNmi = false;
@@ -195,12 +200,13 @@ static void snes_catchupApu(Snes* snes) {
 }
 
 static void snes_doAutoJoypad(Snes* snes) {
+  int i;
   memset(snes->portAutoRead, 0, sizeof(snes->portAutoRead));
   input_latch(snes->input1, true);
   input_latch(snes->input2, true);
   input_latch(snes->input1, false);
   input_latch(snes->input2, false);
-  for(int i = 0; i < 16; i++) {
+  for(i = 0; i < 16; i++) {
     uint8_t val = input_read(snes->input1);
     snes->portAutoRead[0] |= ((val & 1) << (15 - i));
     snes->portAutoRead[2] |= (((val >> 1) & 1) << (15 - i));
@@ -315,8 +321,8 @@ static void snes_writeReg(Snes* snes, uint16_t adr, uint8_t val) {
     case 0x4200: {
       snes->autoJoyRead = val & 0x1;
       if(!snes->autoJoyRead) snes->autoJoyTimer = 0;
-      snes->hIrqEnabled = val & 0x10;
-      snes->vIrqEnabled = val & 0x20;
+      snes->hIrqEnabled = (val & 0x10) != 0;
+      snes->vIrqEnabled = (val & 0x20) != 0;
       if(!snes->hIrqEnabled && !snes->vIrqEnabled) {
         snes->inIrq = false;
         cpu_setIrq(snes->cpu, false);
@@ -324,7 +330,7 @@ static void snes_writeReg(Snes* snes, uint16_t adr, uint8_t val) {
       if(!snes->nmiEnabled && (val & 0x80) && snes->inNmi) {
         cpu_nmi(snes->cpu);
       }
-      snes->nmiEnabled = val & 0x80;
+      snes->nmiEnabled = (val & 0x80) != 0;
 	  snes->cpu->intDelay = true;
 	  break;
     }
@@ -332,7 +338,7 @@ static void snes_writeReg(Snes* snes, uint16_t adr, uint8_t val) {
       if(!(val & 0x80) && snes->ppuLatch) {
         ppu_latchHV(snes->ppu);
       }
-      snes->ppuLatch = val & 0x80;
+      snes->ppuLatch = (val & 0x80) != 0;
       break;
     }
     case 0x4202: {
@@ -425,8 +431,9 @@ static uint8_t snes_rread(Snes* snes, uint32_t adr) {
 }
 
 void snes_write(Snes* snes, uint32_t adr, uint8_t val) {
+  uint8_t bank;
   snes->openBus = val;
-  uint8_t bank = adr >> 16;
+  bank = adr >> 16;
   adr &= 0xffff;
   if(bank == 0x7e || bank == 0x7f) {
     snes->ram[((bank & 1) << 16) | adr] = val;
@@ -476,11 +483,12 @@ void snes_cpuIdle(void* mem, bool waiting) {
 }
 
 uint8_t snes_cpuRead(void* mem, uint32_t adr) {
+  uint8_t rv;
   Snes* snes = (Snes*) mem;
   const int cycles = snes_getAccessTime(snes, adr) - 4;
   dma_handleDma(snes->dma, cycles + 4);
   snes_runCycles(snes, cycles);
-  uint8_t rv = snes_read(snes, adr);
+  rv = snes_read(snes, adr);
   snes_runCycles(snes, 4);
   return rv;
 }

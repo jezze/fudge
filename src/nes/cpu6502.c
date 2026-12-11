@@ -124,8 +124,8 @@ static void tick_dma(c6502* ctx, DMA* dma, uint16_t bus_addr) {
                         dma->buffer = read_mem(ctx->memory, internal_addr);
                         if (effective_addr != internal_addr) {
                             uint8_t extern_val = read_mem(ctx->memory, effective_addr);
-                            ctx->memory->bus = dma->buffer & 0x1f | extern_val & 0xe0;
-                            dma->buffer = extern_val & 0xe0 | ((dma->buffer & 0x1f) & (extern_val & 0x1f));
+                            ctx->memory->bus = (dma->buffer & 0x1f) | (extern_val & 0xe0);
+                            dma->buffer = (extern_val & 0xe0) | ((dma->buffer & 0x1f) & (extern_val & 0x1f));
                         }
                         break;
                     default:
@@ -201,18 +201,15 @@ static void write(c6502* ctx, uint16_t address, uint8_t value) {
 
 uint8_t run_cpu_subroutine(c6502* ctx, uint16_t address) {
     if (ctx->mode & CPU_SR_ANY) {
-        LOG(TRACE, "Unable to start subroutine $%4x, pending subroutine %x",address, ctx->sub_address);
         return CPU_SR;
     }
     ctx->sub_address = address;
     set_cpu_mode(ctx, ctx->mode | CPU_SR);
-    LOG(TRACE, "Running subroutine: $%4x",ctx->sub_address);
     return 0;
 }
 
 void set_cpu_mode(c6502* ctx, CPUMode mode) {
     ctx->mode = mode;
-    LOG(TRACE, "CPU mode: %d",mode);
 }
 
 static void interrupt_(c6502* ctx){
@@ -242,18 +239,16 @@ static void interrupt_(c6502* ctx){
             ctx->interrupt &= ~NMI;
         }
     } else {
-        LOG(ERROR, "No interrupt set");
         return;
     }
 
-    push(ctx, ctx->sr & ~BIT_4 | BIT_5 | (set_brk ? BIT_4 : 0));
+    push(ctx, (ctx->sr & ~BIT_4) | BIT_5 | (set_brk ? BIT_4 : 0));
     ctx->sr |= INTERRUPT;
     ctx->pc = read_abs_address(ctx, addr);
     if (addr == NMI_ADDRESS && ctx->NMI_hook != NULL) {
         push_address_(ctx, ctx->sub_address);
         ctx->NMI_hook(ctx, 0);
         ctx->sr_started = 0;
-        LOG(TRACE, "NMI wrapper at $%4x", ctx->sub_address);
         set_cpu_mode(ctx, ctx->mode | CPU_NMI_SR);
     }
 }
@@ -264,7 +259,6 @@ static void rti(c6502* ctx) {
     ctx->sr |= pop(ctx) & ~(BIT_4 | BIT_5);
     ctx->pc = pop_address(ctx);
     if (ctx->mode & CPU_ISR) {
-        LOG(TRACE, "ISR completed");
         set_cpu_mode(ctx, ctx->mode & ~CPU_ISR);
     }
 }
@@ -274,7 +268,6 @@ static void rti_(c6502* ctx) {
     ctx->sr |= pop_(ctx) & ~(BIT_4 | BIT_5);
     ctx->pc = pop_address_(ctx);
     if (ctx->mode & CPU_ISR) {
-        LOG(TRACE, "ISR completed");
         set_cpu_mode(ctx, ctx->mode & ~CPU_ISR);
     }
 }
@@ -328,6 +321,8 @@ static void poll_interrupt(c6502* ctx) {
 
 
 void execute(c6502* ctx){
+    uint8_t opcode;
+    uint16_t address;
 
     if (!ctx->mode) {
         read(ctx, 0x0000);
@@ -341,7 +336,6 @@ void execute(c6502* ctx){
     }
 
     if(ctx->polled_interrupt) {
-        LOG(TRACE, "Starting ISR: $%2x", ctx->polled_interrupt);
         read(ctx, ctx->pc);
         read(ctx, ctx->pc + 1);
         interrupt_(ctx);
@@ -354,11 +348,11 @@ void execute(c6502* ctx){
         return;
     }
     ctx->state &= ~DMA_OCCURRED;
-    uint8_t opcode = read(ctx, ctx->pc++);
+    opcode = read(ctx, ctx->pc++);
     ctx->instruction = &instructionLookup[opcode];
     ctx->address = get_address(ctx);
 
-    uint16_t address = ctx->address;
+    address = ctx->address;
 
     switch (ctx->instruction->opcode) {
 
@@ -454,8 +448,9 @@ void execute(c6502* ctx){
             set_ZN(ctx, ctx->ac);
             break;
         case BIT: {
+            uint8_t opr;
             poll_interrupt(ctx);
-            uint8_t opr = read(ctx, address);
+            opr = read(ctx, address);
             ctx->sr &= ~(NEGATIVE | OVERFLW | ZERO);
             ctx->sr |= (!(opr & ctx->ac) ? ZERO: 0);
             ctx->sr |= (opr & (NEGATIVE | OVERFLW));
@@ -463,9 +458,11 @@ void execute(c6502* ctx){
         }
 
         case ADC: {
+            uint8_t opr;
+            uint16_t sum;
             poll_interrupt(ctx);
-            uint8_t opr = read(ctx, address);
-            uint16_t sum = ctx->ac + opr + ((ctx->sr & CARRY) != 0);
+            opr = read(ctx, address);
+            sum = ctx->ac + opr + ((ctx->sr & CARRY) != 0);
             ctx->sr &= ~(CARRY | OVERFLW | NEGATIVE | ZERO);
             ctx->sr |= (sum & 0xFF00 ? CARRY: 0);
             ctx->sr |= ((ctx->ac ^ sum) & (opr ^ sum) & 0x80) ? OVERFLW: 0;
@@ -474,9 +471,11 @@ void execute(c6502* ctx){
             break;
         }
         case SBC: {
+            uint8_t opr;
+            uint16_t diff;
             poll_interrupt(ctx);
-            uint8_t opr = read(ctx, address);
-            uint16_t diff = ctx->ac - opr - ((ctx->sr & CARRY) == 0);
+            opr = read(ctx, address);
+            diff = ctx->ac - opr - ((ctx->sr & CARRY) == 0);
             ctx->sr &= ~(CARRY | OVERFLW | NEGATIVE | ZERO);
             ctx->sr |= (!(diff & 0xFF00)) ? CARRY : 0;
             ctx->sr |= ((ctx->ac ^ diff) & (~opr ^ diff) & 0x80) ? OVERFLW: 0;
@@ -485,25 +484,29 @@ void execute(c6502* ctx){
             break;
         }
         case CMP: {
+            uint8_t opr;
+            uint16_t diff;
             poll_interrupt(ctx);
-            uint8_t opr = read(ctx, address);
-            uint16_t diff = ctx->ac - opr;
+            opr = read(ctx, address);
+            diff = ctx->ac - opr;
             ctx->sr &= ~(CARRY | NEGATIVE | ZERO);
             ctx->sr |= !(diff & 0xFF00) ? CARRY: 0;
             fast_set_ZN(ctx, diff);
             break;
         }
         case CPX: {
+            uint16_t diff;
             poll_interrupt(ctx);
-            uint16_t diff = ctx->x - read(ctx, address);
+            diff = ctx->x - read(ctx, address);
             ctx->sr &= ~(CARRY | NEGATIVE | ZERO);
             ctx->sr |= !(diff & 0x100) ? CARRY: 0;
             fast_set_ZN(ctx, diff);
             break;
         }
         case CPY: {
+            uint16_t diff;
             poll_interrupt(ctx);
-            uint16_t diff = ctx->y - read(ctx, address);
+            diff = ctx->y - read(ctx, address);
             ctx->sr &= ~(CARRY | NEGATIVE | ZERO);
             ctx->sr |= !(diff & 0xFF00) ? CARRY: 0;
             fast_set_ZN(ctx, diff);
@@ -606,13 +609,11 @@ void execute(c6502* ctx){
                 ctx->memory->bus = ctx->pc >> 8;
                 if (ctx->mode & CPU_NMI_SR) {
                     if (ctx->NMI_hook != NULL) ctx->NMI_hook(ctx, 1);
-                    LOG(TRACE, "NMI wrapper at $%4x ended", ctx->sub_address);
                     ctx->sub_address = pop_address_(ctx);
                     set_cpu_mode(ctx, ctx->mode & ~CPU_NMI_SR);
                     if (!(ctx->mode & CPU_SR)) ctx->sr_started = 0;
                     rti_(ctx);
                 }else {
-                    LOG(TRACE, "Exiting subroutine $%4x", ctx->sub_address);
                     set_cpu_mode(ctx, ctx->mode & ~CPU_SR);
                     ctx->sr_started = 0;
                 }
@@ -620,15 +621,16 @@ void execute(c6502* ctx){
             break;
 
         case BCC:case BCS:case BEQ:case BMI:case BNE:case BPL:case BVC:case BVS: {
+            int8_t offset;
             poll_interrupt(ctx);
-            int8_t offset = (int8_t)read(ctx, ctx->pc++);
+            offset = (int8_t)read(ctx, ctx->pc++);
             if(is_branch_taken(ctx)) {
                 read(ctx, ctx->pc);
                 if (has_page_break(ctx->pc + offset, ctx->pc)) {
                     uint8_t first_poll = ctx->polled_interrupt;
                     poll_interrupt(ctx);
                     ctx->polled_interrupt |= first_poll;
-                    read(ctx, ctx->pc & 0xff00 | (ctx->pc & 0xff) + offset & 0xff);
+                    read(ctx, (ctx->pc & 0xff00) | (((ctx->pc & 0xff) + offset) & 0xff));
                 }
                 ctx->pc += offset;
             }
@@ -692,9 +694,11 @@ void execute(c6502* ctx){
             set_ZN(ctx, ctx->ac);
             break;
         case ARR: {
+            uint8_t val;
+            uint8_t rotated;
             poll_interrupt(ctx);
-            uint8_t val = ctx->ac & read(ctx, address);
-            uint8_t rotated = val >> 1;
+            val = ctx->ac & read(ctx, address);
+            rotated = val >> 1;
             rotated |= (ctx->sr & CARRY) << 7;
             ctx->sr &= ~(CARRY | ZERO | NEGATIVE | OVERFLW);
             ctx->sr |= (rotated & BIT_6) ? CARRY: 0;
@@ -704,10 +708,12 @@ void execute(c6502* ctx){
             break;
         }
         case AXS: {
+            uint8_t opr;
+            uint16_t diff;
             poll_interrupt(ctx);
-            uint8_t opr = read(ctx, address);
+            opr = read(ctx, address);
             ctx->x = ctx->x & ctx->ac;
-            uint16_t diff = ctx->x - opr;
+            diff = ctx->x - opr;
             ctx->sr &= ~(CARRY | NEGATIVE | ZERO);
             ctx->sr |= (!(diff & 0xFF00)) ? CARRY : 0;
             ctx->x = diff;
@@ -726,22 +732,24 @@ void execute(c6502* ctx){
             break;
         }
         case DCP: {
+            uint16_t diff;
             uint8_t m = read(ctx, address);
             write(ctx, address, m--);
             write(ctx, address, m);
             poll_interrupt(ctx);
-            uint16_t diff = ctx->ac - m;
+            diff = ctx->ac - m;
             ctx->sr &= ~(CARRY | NEGATIVE | ZERO);
             ctx->sr |= !(diff & 0xFF00) ? CARRY: 0;
             fast_set_ZN(ctx, diff);
             break;
         }
         case ISB: {
+            uint16_t diff;
             uint8_t m = read(ctx, address);
             write(ctx, address, m++);
             poll_interrupt(ctx);
             write(ctx, address, m);
-            uint16_t diff = ctx->ac - m - ((ctx->sr & CARRY) == 0);
+            diff = ctx->ac - m - ((ctx->sr & CARRY) == 0);
             ctx->sr &= ~(CARRY | OVERFLW | NEGATIVE | ZERO);
             ctx->sr |= (!(diff & 0xFF00)) ? CARRY : 0;
             ctx->sr |= ((ctx->ac ^ diff) & (~m ^ diff) & 0x80) ? OVERFLW: 0;
@@ -760,12 +768,13 @@ void execute(c6502* ctx){
             break;
         }
         case RRA: {
+            uint16_t sum;
             uint8_t m = read(ctx, address);
             write(ctx, address, m);
             poll_interrupt(ctx);
             m = rot_r(ctx, m);
             write(ctx, address, m);
-            uint16_t sum = ctx->ac + m + ((ctx->sr & CARRY) != 0);
+            sum = ctx->ac + m + ((ctx->sr & CARRY) != 0);
             ctx->sr &= ~(CARRY | OVERFLW | NEGATIVE | ZERO);
             ctx->sr |= (sum & 0xFF00 ? CARRY : 0);
             ctx->sr |= ((ctx->ac ^ sum) & (m ^ sum) & 0x80) ? OVERFLW : 0;
@@ -818,14 +827,16 @@ void execute(c6502* ctx){
             write(ctx, address, val);
             break;
         }
-        case SHS:
+        case SHS: {
+            uint8_t val;
             ctx->sp = ctx->ac & ctx->x;
-            const uint8_t val = ctx->state & DMA_OCCURRED ? ctx->x & ctx->ac: ctx->x & ctx->ac & ((ctx->raw_address >> 8) + 1);
+            val = ctx->state & DMA_OCCURRED ? ctx->x & ctx->ac: ctx->x & ctx->ac & ((ctx->raw_address >> 8) + 1);
             if (has_page_break(ctx->raw_address, address))
                 address = (address & 0xff) | (val << 8);
             poll_interrupt(ctx);
             write(ctx, address, val);
             break;
+        }
         case LAS:
             poll_interrupt(ctx);
             ctx->ac = ctx->x = ctx->sp = read(ctx, address) & ctx->sp;
@@ -914,7 +925,7 @@ static uint16_t get_address(c6502* ctx){
             ctx->pc += 2;
             lo = read(ctx, addr);
             poll_interrupt(ctx);
-            hi = read(ctx, (addr & 0xFF00) | (addr + 1) & 0xFF);
+            hi = read(ctx, (addr & 0xFF00) | ((addr + 1) & 0xFF));
             return (hi << 8) | lo;
         case IDX_IND:
             addr = read(ctx, ctx->pc++);

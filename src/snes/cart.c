@@ -121,10 +121,11 @@ static uint8_t cart_readHirom(Cart* cart, uint8_t bank, uint16_t adr) {
 }
 
 static uint8_t cart_readExHirom(Cart* cart, uint8_t bank, uint16_t adr) {
+  bool secondHalf;
   if((bank & 0x7f) < 0x40 && adr >= 0x6000 && adr < 0x8000 && cart->ramSize > 0) {
     return cart->ram[(((bank & 0x3f) << 13) | (adr & 0x1fff)) & (cart->ramSize - 1)];
   }
-  bool secondHalf = bank < 0x80;
+  secondHalf = bank < 0x80;
   bank &= 0x7f;
   if(adr >= 0x8000 || bank >= 0x40) {
     return cart->rom[(((bank & 0x3f) << 16) | (secondHalf ? 0x400000 : 0) | adr) & (cart->romSize - 1)];

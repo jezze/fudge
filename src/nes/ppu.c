@@ -147,7 +147,7 @@ uint8_t read_vram(PPU* ppu, uint16_t address){
     }
 
     if(address < 0x4000) {
-        uint8_t val = ppu->palette[(address - 0x3F00) % 0x20] & 0x3f | (ppu->latch & 0xc0);
+        uint8_t val = (ppu->palette[(address - 0x3F00) % 0x20] & 0x3f) | (ppu->latch & 0xc0);
         if (ppu->mask & 0x1)
             return val & 0xf0;
         return val;
@@ -228,8 +228,9 @@ static void inc_vert_v(PPU* ppu) {
         ppu->v += 0x1000;
     }
     else{
+        uint16_t coarse_y;
         ppu->v &= ~FINE_Y;
-        uint16_t coarse_y = (ppu->v & COARSE_Y) >> 5;
+        coarse_y = (ppu->v & COARSE_Y) >> 5;
         if(coarse_y == 29){
             coarse_y = 0;
             ppu->v ^= 0x800;
@@ -258,16 +259,20 @@ static void inc_sec_oam_addr(PPU* ppu) {
 }
 
 static uint8_t get_bg_pixel(PPU *ppu) {
+    const PictureUnit* pu;
+    uint16_t bit_mux;
+    uint8_t pattern;
+    uint8_t palette;
     if (!(ppu->mask & SHOW_BG))
         return 0;
 
     if(!(ppu->mask & SHOW_BG_8) && ppu->dots <= 8)
         return 0;
 
-    const PictureUnit* pu = &ppu->p_unit;
-    const uint16_t bit_mux = 0x8000 >> ppu->x;
-    const uint8_t pattern = (pu->pattern_LSB & bit_mux ? 1 : 0) | (pu->pattern_MSB & bit_mux ? 0b10 : 0);
-    const uint8_t palette = (pu->attr_LSB & bit_mux ? 1 : 0) | (pu->attr_MSB & bit_mux ? 0b10 : 0);
+    pu = &ppu->p_unit;
+    bit_mux = 0x8000 >> ppu->x;
+    pattern = (pu->pattern_LSB & bit_mux ? 1 : 0) | (pu->pattern_MSB & bit_mux ? 0x2 : 0);
+    palette = (pu->attr_LSB & bit_mux ? 1 : 0) | (pu->attr_MSB & bit_mux ? 0x2 : 0);
 
     if (!pattern)
         return 0;
@@ -276,18 +281,19 @@ static uint8_t get_bg_pixel(PPU *ppu) {
 }
 
 static uint8_t get_sprite_pixel(PPU* ppu) {
+    int i;
     uint8_t pattern = 0;
     SpriteUnit* priority_unit = NULL;
-    for (int i = 0; i < 8; i++) {
+    for (i = 0; i < 8; i++) {
         SpriteUnit* unit = &ppu->sprite_units[i];
         if (unit->halted || unit->x == 0) {
             uint8_t pattern_bits = 0;
             if (unit->attr & FLIP_HORIZONTAL) {
-                pattern_bits = unit->pattern_LSB & 1 | (unit->pattern_MSB & 1) << 1;
+                pattern_bits = (unit->pattern_LSB & 1) | ((unit->pattern_MSB & 1) << 1);
                 unit->pattern_LSB >>= 1;
                 unit->pattern_MSB >>= 1;
             } else {
-                pattern_bits = unit->pattern_LSB >> 7 | (unit->pattern_MSB >> 7) << 1;
+                pattern_bits = (unit->pattern_LSB >> 7) | ((unit->pattern_MSB >> 7) << 1);
                 unit->pattern_LSB <<= 1;
                 unit->pattern_MSB <<= 1;
             }
@@ -307,7 +313,7 @@ static uint8_t get_sprite_pixel(PPU* ppu) {
     if (priority_unit == NULL)
         return 0;
 
-    return 0x10 | (priority_unit->attr & 3) << 2 | pattern | priority_unit->attr & BIT_5 | (priority_unit->attr & BIT_2 ? BIT_6 : 0);
+    return 0x10 | ((priority_unit->attr & 3) << 2) | pattern | (priority_unit->attr & BIT_5) | (priority_unit->attr & BIT_2 ? BIT_6 : 0);
 }
 
 static uint8_t get_pixel(PPU* ppu) {
@@ -315,13 +321,13 @@ static uint8_t get_pixel(PPU* ppu) {
     uint8_t bg_pixel = get_bg_pixel(ppu);
 
     switch ((bg_pixel > 0) << 1 | (sprite_pixel > 0)) {
-        case 0b00:
+        case 0x0:
             return 0;
-        case 0b01:
+        case 0x1:
             return sprite_pixel & 0x1f;
-        case 0b10:
+        case 0x2:
             return bg_pixel;
-        case 0b11:
+        case 0x3:
             if (sprite_pixel & BIT_6 && ppu->dots < 256)
                 ppu->status |= SPRITE_0_HIT;
 
@@ -364,7 +370,7 @@ static void evaluate_sprites(PPU* ppu) {
             if (ppu->oam_address >= 256) {
                 su->state = OAM_EOF;
                 su->buffer = read_masked_oam(ppu);
-                ppu->oam_address = ppu->oam_address + 4 & 0xfc;
+                ppu->oam_address = (ppu->oam_address + 4) & 0xfc;
                 break;
             }
             su->buffer = read_masked_oam(ppu);
@@ -382,7 +388,7 @@ static void evaluate_sprites(PPU* ppu) {
                         su->has_sprite_zero = 1;
                 } else {
                     su->state = READ_OAM_Y;
-                    ppu->oam_address = ppu->oam_address + 4 & 0xfffc;
+                    ppu->oam_address = (ppu->oam_address + 4) & 0xfffc;
                 }
             } else {
                 if (is_y_in_range(ppu, su->buffer)) {
@@ -405,7 +411,7 @@ static void evaluate_sprites(PPU* ppu) {
             if (ppu->oam_address >= 256) {
                 su->state = OAM_EOF;
                 su->buffer = read_masked_oam(ppu);
-                ppu->oam_address = ppu->oam_address + 4 & 0xfc;
+                ppu->oam_address = (ppu->oam_address + 4) & 0xfc;
                 break;
             }
 
@@ -433,7 +439,7 @@ static void evaluate_sprites(PPU* ppu) {
         case OAM_EOF:
             if(ppu->dots & 1){
                 su->buffer = read_masked_oam(ppu);
-                ppu->oam_address = ppu->oam_address + 4 & 0xfc;
+                ppu->oam_address = (ppu->oam_address + 4) & 0xfc;
             } else {
                 su->buffer = ppu->OAM_cache[ppu->sec_oam_address & 0x1f];
             }
@@ -464,7 +470,7 @@ static void fetch_frame(PPU* ppu) {
 
     switch (phase) {
         case NT_ADDR:
-            ppu->bus = 0x2000 | ppu->v & 0xFFF;
+            ppu->bus = 0x2000 | (ppu->v & 0xFFF);
             if (ppu->dots == 257) {
                 ppu->v &= ~HORIZONTAL_BITS;
                 ppu->v |= ppu->t & HORIZONTAL_BITS;
@@ -476,7 +482,7 @@ static void fetch_frame(PPU* ppu) {
             }
             break;
         case NT_READ:
-            ppu->bus = ppu->bus & 0xff00 | read_vram(ppu, ppu->bus);
+            ppu->bus = (ppu->bus & 0xff00) | read_vram(ppu, ppu->bus);
             pu->NT = ppu->bus & 0xff;
             if (sprite_prefetch) {
                 ppu->sprite_buffer.tile = ppu->sprite_eval_unit.buffer = ppu->OAM_cache[ppu->sec_oam_address & 0x1f];
@@ -485,23 +491,25 @@ static void fetch_frame(PPU* ppu) {
             break;
         case AT_ADDR:
             if (sprite_prefetch || pre_render)
-                ppu->bus = 0x2000 | ppu->v & 0xFFF;
+                ppu->bus = 0x2000 | (ppu->v & 0xFFF);
             else
-                ppu->bus = 0x23C0 | ppu->v & 0x0C00 | ppu->v >> 4 & 0x38 | ppu->v >> 2 & 0x07;
+                ppu->bus = 0x23C0 | (ppu->v & 0x0C00) | ((ppu->v >> 4) & 0x38) | ((ppu->v >> 2) & 0x07);
             if (sprite_prefetch) {
+                SpriteUnit* unit;
                 ppu->sprite_buffer.attr = ppu->sprite_eval_unit.buffer = ppu->OAM_cache[ppu->sec_oam_address & 0x1f];
                 inc_sec_oam_addr(ppu);
-                SpriteUnit* unit = ppu->sprite_units + ((ppu->dots - 257) >> 3);
+                unit = ppu->sprite_units + ((ppu->dots - 257) >> 3);
                 unit->attr = ppu->sprite_buffer.attr | (ppu->dots == 259 && ppu->sprite_eval_unit.has_sprite_zero ? BIT_2 : 0);
             }
             break;
         case AT_READ:
-            ppu->bus = ppu->bus & 0xff00 | read_vram(ppu, ppu->bus);
+            ppu->bus = (ppu->bus & 0xff00) | read_vram(ppu, ppu->bus);
             pu->AT = ppu->bus & 0xFF;
-            pu->AT >>= ppu->v >> 4 & 4 | ppu->v & 2;
+            pu->AT >>= ((ppu->v >> 4) & 4) | (ppu->v & 2);
             if (sprite_prefetch) {
+                SpriteUnit* unit;
                 ppu->sprite_buffer.x = ppu->sprite_eval_unit.buffer = ppu->OAM_cache[ppu->sec_oam_address & 0x1f];
-                SpriteUnit* unit = ppu->sprite_units + ((ppu->dots - 257) >> 3);
+                unit = ppu->sprite_units + ((ppu->dots - 257) >> 3);
                 unit->x = ppu->sprite_buffer.x;
                 unit->halted = 1;
             }
@@ -520,12 +528,12 @@ static void fetch_frame(PPU* ppu) {
                     ppu->bus = ((ppu->ctrl & SPRITE_TABLE ? 0x1000: 0) | (ppu->sprite_buffer.tile << 4)) + (offset & 0x7);
                 }
             } else {
-                ppu->bus = pu->NT << 4 | ppu->v >> 12 & 0x7 | (ppu->ctrl & BG_TABLE) << 8;
+                ppu->bus = (pu->NT << 4) | ((ppu->v >> 12) & 0x7) | ((ppu->ctrl & BG_TABLE) << 8);
             }
             ppu->last_addr = ppu->bus;
             break;
         case BG_LSB_READ:
-            ppu->bus = ppu->bus & 0xff00 | read_vram(ppu, ppu->bus);
+            ppu->bus = (ppu->bus & 0xff00) | read_vram(ppu, ppu->bus);
             if (sprite_prefetch) {
                 uint8_t sprite_index = (ppu->dots - 257) >> 3;
                 SpriteUnit* unit = ppu->sprite_units + sprite_index;
@@ -538,7 +546,7 @@ static void fetch_frame(PPU* ppu) {
             ppu->bus = ppu->last_addr + 8;
             break;
         case BG_MSB_READ:
-            ppu->bus = ppu->bus & 0xff00 | read_vram(ppu, ppu->bus);
+            ppu->bus = (ppu->bus & 0xff00) | read_vram(ppu, ppu->bus);
             if (sprite_prefetch) {
                 uint8_t sprite_index = (ppu->dots - 257) >> 3;
                 SpriteUnit* unit = ppu->sprite_units + sprite_index;
@@ -563,10 +571,10 @@ static void fetch_frame(PPU* ppu) {
                 inc_hori_v(ppu);
             }
 
-            pu->pattern_LSB = pu->pattern_LSB & 0xff00 | pu->BG_LSB;
-            pu->pattern_MSB = pu->pattern_MSB & 0xff00 | pu->BG_MSB;
-            pu->attr_LSB = pu->attr_LSB & 0xff00 | (pu->AT & 0b01 ? 0xff : 0) ;
-            pu->attr_MSB = pu->attr_MSB & 0xff00 | (pu->AT & 0b10 ? 0xff : 0) ;
+            pu->pattern_LSB = (pu->pattern_LSB & 0xff00) | pu->BG_LSB;
+            pu->pattern_MSB = (pu->pattern_MSB & 0xff00) | pu->BG_MSB;
+            pu->attr_LSB = (pu->attr_LSB & 0xff00) | (pu->AT & 0x1 ? 0xff : 0);
+            pu->attr_MSB = (pu->attr_MSB & 0xff00) | (pu->AT & 0x2 ? 0xff : 0);
 
             break;
         default:
@@ -606,6 +614,7 @@ void execute_ppu(PPU* ppu) {
     }
 
     if (ppu->scanlines < VISIBLE_SCANLINES || ppu->scanlines == ppu->pre_render) {
+        int i;
         if (ppu->corrupt_oam_row && ppu->render_status) {
             ppu->corrupt_oam_row &= 0x1f;
             memcpy(ppu->OAM + (ppu->corrupt_oam_row << 3), ppu->OAM, 8);
@@ -614,7 +623,7 @@ void execute_ppu(PPU* ppu) {
         }
         if (ppu->dots == 0) {
             if (ppu->scanlines <= VISIBLE_SCANLINES && ppu->render_status) {
-                ppu->bus = ppu->p_unit.NT << 4 | ppu->v >> 12 & 0x7 | (ppu->ctrl & BG_TABLE) << 8;
+                ppu->bus = (ppu->p_unit.NT << 4) | ((ppu->v >> 12) & 0x7) | ((ppu->ctrl & BG_TABLE) << 8);
                 ppu->mapper->set_bus(ppu->mapper, ppu->bus);
             }
         } else {
@@ -636,7 +645,7 @@ void execute_ppu(PPU* ppu) {
                 fetch_frame(ppu);
         }
 
-        for (int i = 0; i < 8; i++) {
+        for (i = 0; i < 8; i++) {
             SpriteUnit* unit = ppu->sprite_units + i;
             if (!unit->halted && unit->x) {
                 if (--unit->x == 0) unit->halted = 1;
@@ -644,7 +653,8 @@ void execute_ppu(PPU* ppu) {
         }
 
         if (ppu->shift_start_delay && --ppu->shift_start_delay == 0) {
-            for (int i = 0; i < 8; i++) {
+            int i;
+            for (i = 0; i < 8; i++) {
                ppu->sprite_units[i].halted = 0;
             }
         }
@@ -689,7 +699,7 @@ void execute_ppu(PPU* ppu) {
                 break;
             case 1:
                 write_vram(ppu, ppu->bus, ppu->write_val);
-                ppu->bus = ppu->bus & 0xff00 | ppu->write_val;
+                ppu->bus = (ppu->bus & 0xff00) | ppu->write_val;
                 break;
             default:
                 break;
@@ -699,7 +709,7 @@ void execute_ppu(PPU* ppu) {
     ppu->p_unit.has_set_addr = 0;
 
     if (ppu->scanlines == 240 && ppu->dots == 0 && ppu->render_status) {
-        ppu->bus = ppu->p_unit.NT << 4 | ppu->v >> 12 & 0x7 | (ppu->ctrl & BG_TABLE) << 8;
+        ppu->bus = (ppu->p_unit.NT << 4) | ((ppu->v >> 12) & 0x7) | ((ppu->ctrl & BG_TABLE) << 8);
         ppu->mapper->set_bus(ppu->mapper, ppu->bus);
     }
 

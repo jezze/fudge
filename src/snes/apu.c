@@ -29,8 +29,9 @@ static uint8_t ipl_lfsr(uint32_t posTo, int32_t arrayPos) {
 }
 
 static void ipl_create() {
+  int i;
   uint8_t prev = 0;
-  for (int i = 0; i < 0x40; i++) {
+  for (i = 0; i < 0x40; i++) {
     prev = (prev - iplDeltas[i]) & 0xff;
     bootRom[i] = ipl_lfsr(prev, i);
     prev = iplDeltas[i];
@@ -47,6 +48,7 @@ Apu* apu_init(Snes* snes) {
 }
 
 void apu_reset(Apu* apu) {
+  int i;
   spc_reset(apu->spc, true);
   dsp_reset(apu->dsp);
   memset(apu->ram, 0, sizeof(apu->ram));
@@ -56,7 +58,7 @@ void apu_reset(Apu* apu) {
   memset(&apu->sync, 0, sizeof(apu->sync));
   memset(apu->inPorts, 0, sizeof(apu->inPorts));
   memset(apu->outPorts, 0, sizeof(apu->outPorts));
-  for(int i = 0; i < 3; i++) {
+  for(i = 0; i < 3; i++) {
     apu->timer[i].cycles = 0;
     apu->timer[i].divider = 0;
     apu->timer[i].target = 0;
@@ -74,11 +76,12 @@ void apu_runCycles(Apu* apu) {
 }
 
 static void apu_cycle(Apu* apu) {
+  int i;
   if((apu->cycles & 0x1f) == 0) {
     dsp_cycle(apu->dsp);
   }
 
-  for(int i = 0; i < 3; i++) {
+  for(i = 0; i < 3; i++) {
     if(apu->timer[i].cycles == 0) {
       apu->timer[i].cycles = i == 2 ? 16 : 128;
       if(apu->timer[i].enabled) {
@@ -139,12 +142,13 @@ void apu_write(Apu* apu, uint16_t adr, uint8_t val) {
       break;
     }
     case 0xf1: {
-      for(int i = 0; i < 3; i++) {
+      int i;
+      for(i = 0; i < 3; i++) {
         if(!apu->timer[i].enabled && (val & (1 << i))) {
           apu->timer[i].divider = 0;
           apu->timer[i].counter = 0;
         }
-        apu->timer[i].enabled = val & (1 << i);
+        apu->timer[i].enabled = (val & (1 << i)) != 0;
       }
       if(val & 0x10) {
         apu->inPorts[0] = 0;
@@ -154,7 +158,7 @@ void apu_write(Apu* apu, uint16_t adr, uint8_t val) {
         apu->inPorts[2] = 0;
         apu->inPorts[3] = 0;
       }
-      apu->romReadable = val & 0x80;
+      apu->romReadable = (val & 0x80) != 0;
       break;
     }
     case 0xf2: {

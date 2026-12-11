@@ -159,13 +159,13 @@ static uint8_t cpu_getFlags(Cpu* cpu) {
 }
 
 static void cpu_setFlags(Cpu* cpu, uint8_t val) {
-  cpu->n = val & 0x80;
-  cpu->v = val & 0x40;
-  cpu->mf = val & 0x20;
-  cpu->xf = val & 0x10;
-  cpu->d = val & 8;
-  cpu->i = val & 4;
-  cpu->z = val & 2;
+  cpu->n = (val & 0x80) != 0;
+  cpu->v = (val & 0x40) != 0;
+  cpu->mf = (val & 0x20) != 0;
+  cpu->xf = (val & 0x10) != 0;
+  cpu->d = (val & 8) != 0;
+  cpu->i = (val & 4) != 0;
+  cpu->z = (val & 2) != 0;
   cpu->c = val & 1;
   if(cpu->e) {
     cpu->mf = true;
@@ -181,16 +181,17 @@ static void cpu_setFlags(Cpu* cpu, uint8_t val) {
 static void cpu_setZN(Cpu* cpu, uint16_t value, bool byte) {
   if(byte) {
     cpu->z = (value & 0xff) == 0;
-    cpu->n = value & 0x80;
+    cpu->n = (value & 0x80) != 0;
   } else {
     cpu->z = value == 0;
-    cpu->n = value & 0x8000;
+    cpu->n = (value & 0x8000) != 0;
   }
 }
 
 static void cpu_doBranch(Cpu* cpu, bool check) {
+  uint8_t value;
   if(!check) cpu_checkInt(cpu);
-  uint8_t value = cpu_readOpcode(cpu);
+  value = cpu_readOpcode(cpu);
   if(check) {
     cpu_checkInt(cpu);
     cpu_idle(cpu);
@@ -300,44 +301,49 @@ static uint32_t cpu_adrDpy(Cpu* cpu, uint32_t* low) {
 }
 
 static uint32_t cpu_adrIdp(Cpu* cpu, uint32_t* low) {
+  uint16_t pointer;
   uint8_t adr = cpu_readOpcode(cpu);
   if(cpu->dp & 0xff) cpu_idle(cpu);
-  uint16_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
+  pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   *low = (cpu->db << 16) + pointer;
   return ((cpu->db << 16) + pointer + 1) & 0xffffff;
 }
 
 static uint32_t cpu_adrIdx(Cpu* cpu, uint32_t* low) {
+  uint16_t pointer;
   uint8_t adr = cpu_readOpcode(cpu);
   if(cpu->dp & 0xff) cpu_idle(cpu);
   cpu_idle(cpu);
-  uint16_t pointer = cpu_readWord(cpu, (cpu->dp + adr + cpu->x) & 0xffff, (cpu->dp + adr + cpu->x + 1) & 0xffff, false);
+  pointer = cpu_readWord(cpu, (cpu->dp + adr + cpu->x) & 0xffff, (cpu->dp + adr + cpu->x + 1) & 0xffff, false);
   *low = (cpu->db << 16) + pointer;
   return ((cpu->db << 16) + pointer + 1) & 0xffffff;
 }
 
 static uint32_t cpu_adrIdy(Cpu* cpu, uint32_t* low, bool write) {
+  uint16_t pointer;
   uint8_t adr = cpu_readOpcode(cpu);
   if(cpu->dp & 0xff) cpu_idle(cpu);
-  uint16_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
+  pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   if(write || !cpu->xf || ((pointer >> 8) != ((pointer + cpu->y) >> 8))) cpu_idle(cpu);
   *low = ((cpu->db << 16) + pointer + cpu->y) & 0xffffff;
   return ((cpu->db << 16) + pointer + cpu->y + 1) & 0xffffff;
 }
 
 static uint32_t cpu_adrIdl(Cpu* cpu, uint32_t* low) {
+  uint32_t pointer;
   uint8_t adr = cpu_readOpcode(cpu);
   if(cpu->dp & 0xff) cpu_idle(cpu);
-  uint32_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
+  pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   pointer |= cpu_read(cpu, (cpu->dp + adr + 2) & 0xffff) << 16;
   *low = pointer;
   return (pointer + 1) & 0xffffff;
 }
 
 static uint32_t cpu_adrIly(Cpu* cpu, uint32_t* low) {
+  uint32_t pointer;
   uint8_t adr = cpu_readOpcode(cpu);
   if(cpu->dp & 0xff) cpu_idle(cpu);
-  uint32_t pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
+  pointer = cpu_readWord(cpu, (cpu->dp + adr) & 0xffff, (cpu->dp + adr + 1) & 0xffff, false);
   pointer |= cpu_read(cpu, (cpu->dp + adr + 2) & 0xffff) << 16;
   *low = (pointer + cpu->y) & 0xffffff;
   return (pointer + cpu->y + 1) & 0xffffff;
@@ -351,9 +357,10 @@ static uint32_t cpu_adrSr(Cpu* cpu, uint32_t* low) {
 }
 
 static uint32_t cpu_adrIsy(Cpu* cpu, uint32_t* low) {
+  uint16_t pointer;
   uint8_t adr = cpu_readOpcode(cpu);
   cpu_idle(cpu);
-  uint16_t pointer = cpu_readWord(cpu, (cpu->sp + adr) & 0xffff, (cpu->sp + adr + 1) & 0xffff, false);
+  pointer = cpu_readWord(cpu, (cpu->sp + adr) & 0xffff, (cpu->sp + adr + 1) & 0xffff, false);
   cpu_idle(cpu);
   *low = ((cpu->db << 16) + pointer + cpu->y) & 0xffffff;
   return ((cpu->db << 16) + pointer + cpu->y + 1) & 0xffffff;
@@ -395,8 +402,9 @@ static uint32_t cpu_adrAlx(Cpu* cpu, uint32_t* low) {
 
 static void cpu_and(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
+    uint8_t value;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low);
+    value = cpu_read(cpu, low);
     cpu->a = (cpu->a & 0xff00) | ((cpu->a & value) & 0xff);
   } else {
     uint16_t value = cpu_readWord(cpu, low, high, true);
@@ -407,8 +415,9 @@ static void cpu_and(Cpu* cpu, uint32_t low, uint32_t high) {
 
 static void cpu_ora(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
+    uint8_t value;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low);
+    value = cpu_read(cpu, low);
     cpu->a = (cpu->a & 0xff00) | ((cpu->a | value) & 0xff);
   } else {
     uint16_t value = cpu_readWord(cpu, low, high, true);
@@ -419,8 +428,9 @@ static void cpu_ora(Cpu* cpu, uint32_t low, uint32_t high) {
 
 static void cpu_eor(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
+    uint8_t value;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low);
+    value = cpu_read(cpu, low);
     cpu->a = (cpu->a & 0xff00) | ((cpu->a ^ value) & 0xff);
   } else {
     uint16_t value = cpu_readWord(cpu, low, high, true);
@@ -431,9 +441,11 @@ static void cpu_eor(Cpu* cpu, uint32_t low, uint32_t high) {
 
 static void cpu_adc(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
+    uint8_t value;
+    int result;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low);
-    int result = 0;
+    value = cpu_read(cpu, low);
+    result = 0;
     if(cpu->d) {
       result = (cpu->a & 0xf) + (value & 0xf) + cpu->c;
       if(result > 0x9) result = ((result + 0x6) & 0xf) + 0x10;
@@ -469,9 +481,11 @@ static void cpu_adc(Cpu* cpu, uint32_t low, uint32_t high) {
 
 static void cpu_sbc(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
+    uint8_t value;
+    int result;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low) ^ 0xff;
-    int result = 0;
+    value = cpu_read(cpu, low) ^ 0xff;
+    result = 0;
     if(cpu->d) {
       result = (cpu->a & 0xf) + (value & 0xf) + cpu->c;
       if(result < 0x10) result = (result - 0x6) & ((result - 0x6 < 0) ? 0xf : 0x1f);
@@ -508,8 +522,9 @@ static void cpu_sbc(Cpu* cpu, uint32_t low, uint32_t high) {
 static void cpu_cmp(Cpu* cpu, uint32_t low, uint32_t high) {
   int result = 0;
   if(cpu->mf) {
+    uint8_t value;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low) ^ 0xff;
+    value = cpu_read(cpu, low) ^ 0xff;
     result = (cpu->a & 0xff) + value + 1;
     cpu->c = result > 0xff;
   } else {
@@ -523,8 +538,9 @@ static void cpu_cmp(Cpu* cpu, uint32_t low, uint32_t high) {
 static void cpu_cpx(Cpu* cpu, uint32_t low, uint32_t high) {
   int result = 0;
   if(cpu->xf) {
+    uint8_t value;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low) ^ 0xff;
+    value = cpu_read(cpu, low) ^ 0xff;
     result = (cpu->x & 0xff) + value + 1;
     cpu->c = result > 0xff;
   } else {
@@ -538,8 +554,9 @@ static void cpu_cpx(Cpu* cpu, uint32_t low, uint32_t high) {
 static void cpu_cpy(Cpu* cpu, uint32_t low, uint32_t high) {
   int result = 0;
   if(cpu->xf) {
+    uint8_t value;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low) ^ 0xff;
+    value = cpu_read(cpu, low) ^ 0xff;
     result = (cpu->y & 0xff) + value + 1;
     cpu->c = result > 0xff;
   } else {
@@ -552,18 +569,20 @@ static void cpu_cpy(Cpu* cpu, uint32_t low, uint32_t high) {
 
 static void cpu_bit(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
+    uint8_t value;
+    uint8_t result;
     cpu_checkInt(cpu);
-    uint8_t value = cpu_read(cpu, low);
-    uint8_t result = (cpu->a & 0xff) & value;
+    value = cpu_read(cpu, low);
+    result = (cpu->a & 0xff) & value;
     cpu->z = result == 0;
-    cpu->n = value & 0x80;
-    cpu->v = value & 0x40;
+    cpu->n = (value & 0x80) != 0;
+    cpu->v = (value & 0x40) != 0;
   } else {
     uint16_t value = cpu_readWord(cpu, low, high, true);
     uint16_t result = cpu->a & value;
     cpu->z = result == 0;
-    cpu->n = value & 0x8000;
-    cpu->v = value & 0x4000;
+    cpu->n = (value & 0x8000) != 0;
+    cpu->v = (value & 0x4000) != 0;
   }
 }
 
@@ -659,13 +678,13 @@ static void cpu_rol(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
     result = (cpu_read(cpu, low) << 1) | cpu->c;
     cpu_idle(cpu);
-    cpu->c = result & 0x100;
+    cpu->c = (result & 0x100) != 0;
     cpu_checkInt(cpu);
     cpu_write(cpu, low, result);
   } else {
     result = (cpu_readWord(cpu, low, high, false) << 1) | cpu->c;
     cpu_idle(cpu);
-    cpu->c = result & 0x10000;
+    cpu->c = (result & 0x10000) != 0;
     cpu_writeWord(cpu, low, high, result, true, true);
   }
   cpu_setZN(cpu, result, cpu->mf);
@@ -695,13 +714,13 @@ static void cpu_asl(Cpu* cpu, uint32_t low, uint32_t high) {
   if(cpu->mf) {
     result = cpu_read(cpu, low) << 1;
     cpu_idle(cpu);
-    cpu->c = result & 0x100;
+    cpu->c = (result & 0x100) != 0;
     cpu_checkInt(cpu);
     cpu_write(cpu, low, result);
   } else {
     result = cpu_readWord(cpu, low, high, false) << 1;
     cpu_idle(cpu);
-    cpu->c = result & 0x10000;
+    cpu->c = (result & 0x10000) != 0;
     cpu_writeWord(cpu, low, high, result, true, true);
   }
   cpu_setZN(cpu, result, cpu->mf);
@@ -844,10 +863,10 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
     case 0x0a: {
       cpu_adrImp(cpu);
       if(cpu->mf) {
-        cpu->c = cpu->a & 0x80;
+        cpu->c = (cpu->a & 0x80) != 0;
         cpu->a = (cpu->a & 0xff00) | ((cpu->a << 1) & 0xff);
       } else {
-        cpu->c = cpu->a & 0x8000;
+        cpu->c = (cpu->a & 0x8000) != 0;
         cpu->a <<= 1;
       }
       cpu_setZN(cpu, cpu->a, cpu->mf);
@@ -992,10 +1011,11 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       break;
     }
     case 0x22: {
+      uint8_t newK;
       uint16_t value = cpu_readOpcodeWord(cpu, false);
       cpu_pushByte(cpu, cpu->k);
       cpu_idle(cpu);
-      uint8_t newK = cpu_readOpcode(cpu);
+      newK = cpu_readOpcode(cpu);
       cpu_pushWord(cpu, cpu->pc - 1, true);
       cpu->pc = value;
       cpu->k = newK;
@@ -1045,13 +1065,14 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       break;
     }
     case 0x2a: {
+      int result;
       cpu_adrImp(cpu);
-      int result = (cpu->a << 1) | cpu->c;
+      result = (cpu->a << 1) | cpu->c;
       if(cpu->mf) {
-        cpu->c = result & 0x100;
+        cpu->c = (result & 0x100) != 0;
         cpu->a = (cpu->a & 0xff00) | (result & 0xff);
       } else {
-        cpu->c = result & 0x10000;
+        cpu->c = (result & 0x10000) != 0;
         cpu->a = result;
       }
       cpu_setZN(cpu, cpu->a, cpu->mf);
@@ -1485,8 +1506,9 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       break;
     }
     case 0x6a: {
+      bool carry;
       cpu_adrImp(cpu);
-      bool carry = cpu->a & 1;
+      carry = cpu->a & 1;
       if(cpu->mf) {
         cpu->a = (cpu->a & 0xff00) | ((cpu->a >> 1) & 0x7f) | (cpu->c << 7);
       } else {
@@ -1684,8 +1706,9 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
     }
     case 0x89: {
       if(cpu->mf) {
+        uint8_t result;
         cpu_checkInt(cpu);
-        uint8_t result = (cpu->a & 0xff) & cpu_readOpcode(cpu);
+        result = (cpu->a & 0xff) & cpu_readOpcode(cpu);
         cpu->z = result == 0;
       } else {
         uint16_t result = cpu->a & cpu_readOpcodeWord(cpu, true);
@@ -2415,19 +2438,22 @@ static void cpu_doOpcode(Cpu* cpu, uint8_t opcode) {
       break;
     }
     case 0xfb: {
+      bool temp;
       cpu_adrImp(cpu);
-      bool temp = cpu->c;
+      temp = cpu->c;
       cpu->c = cpu->e;
       cpu->e = temp;
       cpu_setFlags(cpu, cpu_getFlags(cpu));
       break;
     }
     case 0xfc: {
+      uint16_t adr;
+      uint16_t value;
       uint8_t adrl = cpu_readOpcode(cpu);
       cpu_pushWord(cpu, cpu->pc, false);
-      uint16_t adr = adrl | (cpu_readOpcode(cpu) << 8);
+      adr = adrl | (cpu_readOpcode(cpu) << 8);
       cpu_idle(cpu);
-      uint16_t value = cpu_readWord(cpu, (cpu->k << 16) | ((adr + cpu->x) & 0xffff), (cpu->k << 16) | ((adr + cpu->x + 1) & 0xffff), true);
+      value = cpu_readWord(cpu, (cpu->k << 16) | ((adr + cpu->x) & 0xffff), (cpu->k << 16) | ((adr + cpu->x + 1) & 0xffff), true);
       cpu->pc = value;
       break;
     }

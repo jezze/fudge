@@ -1,5 +1,5 @@
-// cx4 simulator for LakeSnes, (c) 2023 dink
-// License: MIT
+/* cx4 simulator for LakeSnes, (c) 2023 dink */
+/* License: MIT */
 
 #include "port.h"
 #include "snes.h"
@@ -270,7 +270,8 @@ static uint32_t resolve_cache_address()
 
 static int find_cache(uint32_t address)
 {
-	for (int i = 0; i < 2; i++) {
+	int i;
+	for (i = 0; i < 2; i++) {
 		if (cx4.prg_cache[i] == address) {
 			return i;
 		}
@@ -280,6 +281,7 @@ static int find_cache(uint32_t address)
 
 static void populate_cache(uint32_t address)
 {
+	int i;
 	cx4.prg_cache_timer = 224;
 
 	if (cx4.prg_cache[cx4.prg_cache_page] == address) return;
@@ -296,7 +298,7 @@ static void populate_cache(uint32_t address)
 
 	cx4.prg_cache[cx4.prg_cache_page] = address;
 
-	for (int i = 0; i < CACHE_PAGE; i++) {
+	for (i = 0; i < CACHE_PAGE; i++) {
 		uint16_t lo = snes_read(cx4.snes, address++);
 		cx4.prg[cx4.prg_cache_page][i] = lo | (snes_read(cx4.snes, address++) << 8);
 	}
@@ -382,6 +384,7 @@ static uint32_t get_waitstate(uint32_t address)
 
 static void do_dma()
 {
+	int i;
 	uint32_t dest = cx4.dma_dest;
 	uint32_t source = cx4.dma_source;
 
@@ -389,7 +392,7 @@ static void do_dma()
 	uint32_t source_cyc = get_waitstate(source);
 #if DEBUG_DMA
 #endif
-	for (int i = 0; i < cx4.dma_length; i++) {
+	for (i = 0; i < cx4.dma_length; i++) {
 		snes_write(cx4.snes, dest++, snes_read(cx4.snes, source++));
 	}
 
@@ -574,7 +577,7 @@ static void set_sfr(uint8_t address, uint32_t data)
 {
 	switch (address & 0x7f) {
 		case 0x01: cx4.multiplier = (cx4.multiplier & 0x000000ffffff) | ((uint64_t)data << 24); break;
-		case 0x02: cx4.multiplier = (cx4.multiplier & 0xffffff000000) | ((uint64_t)data <<  0); break;
+		case 0x02: cx4.multiplier = (cx4.multiplier & ((uint64_t)0xffffff << 24)) | ((uint64_t)data <<  0); break;
 		case 0x03: cx4.bus_data = data; break;
 		case 0x08: cx4.rom_data = data; break;
 		case 0x0c: cx4.ram_data = data; break;
@@ -781,7 +784,7 @@ static void run_insn()
 
 		case 0x9800:
 		case 0x9c00:
-			cx4.multiplier = ((int64_t)signextend(get_immed(), 24) * signextend(cx4.A, 24)) & 0xffffffffffff;
+			cx4.multiplier = ((int64_t)signextend(get_immed(), 24) * signextend(cx4.A, 24)) & (((uint64_t)1 << 48) - 1);
 			break;
 
 		case 0xa000:
@@ -860,7 +863,7 @@ static void tally_cycles()
 	cx4.sync_to = (cx4.snes->palTiming) ? snes_sync(cx4.snes, &cx4.sync, 12500, 13299) : snes_sync(cx4.snes, &cx4.sync, 125000, 134013);
 }
 
-static inline uint64_t cycles_left()
+static uint64_t cycles_left()
 {
 	return cx4.sync_to - cx4.cycles;
 }

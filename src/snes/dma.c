@@ -32,7 +32,8 @@ Dma* dma_init(Snes* snes) {
 }
 
 void dma_reset(Dma* dma) {
-  for(int i = 0; i < 8; i++) {
+  int i;
+  for(i = 0; i < 8; i++) {
     dma->channel[i].bAdr = 0xff;
     dma->channel[i].aAdr = 0xffff;
     dma->channel[i].aBank = 0xff;
@@ -114,11 +115,11 @@ void dma_write(Dma* dma, uint16_t adr, uint8_t val) {
   switch(adr & 0xf) {
     case 0x0: {
       dma->channel[c].mode = val & 0x7;
-      dma->channel[c].fixed = val & 0x8;
-      dma->channel[c].decrement = val & 0x10;
-      dma->channel[c].unusedBit = val & 0x20;
-      dma->channel[c].indirect = val & 0x40;
-      dma->channel[c].fromB = val & 0x80;
+      dma->channel[c].fixed = (val & 0x8) != 0;
+      dma->channel[c].decrement = (val & 0x10) != 0;
+      dma->channel[c].unusedBit = (val & 0x20) != 0;
+      dma->channel[c].indirect = (val & 0x40) != 0;
+      dma->channel[c].fromB = (val & 0x80) != 0;
       break;
     }
     case 0x1: {
@@ -179,13 +180,15 @@ static void dma_waitCycle(Dma* dma) {
 }
 
 static void dma_doDma(Dma* dma, int cpuCycles) {
+  int i;
   dma->snes->cpu->intDelay = true;
   snes_syncCycles(dma->snes, true, 8);
   dma_waitCycle(dma);
-  for(int i = 0; i < 8; i++) {
+  for(i = 0; i < 8; i++) {
+    int offIndex;
     if(!dma->channel[i].dmaActive) continue;
     dma_waitCycle(dma);
-    int offIndex = 0;
+    offIndex = 0;
     while(dma->channel[i].dmaActive) {
       dma_waitCycle(dma);
       dma_transferByte(
@@ -206,9 +209,11 @@ static void dma_doDma(Dma* dma, int cpuCycles) {
 }
 
 static void dma_initHdma(Dma* dma, bool doSync, int cpuCycles) {
+  bool hdmaEnabled;
+  int i;
   dma->hdmaInitRequested = false;
-  bool hdmaEnabled = false;
-  for(int i = 0; i < 8; i++) {
+  hdmaEnabled = false;
+  for(i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive) hdmaEnabled = true;
     dma->channel[i].doTransfer = false;
     dma->channel[i].terminated = false;
@@ -217,7 +222,7 @@ static void dma_initHdma(Dma* dma, bool doSync, int cpuCycles) {
   dma->snes->cpu->intDelay = true;
   if(doSync) snes_syncCycles(dma->snes, true, 8);
   snes_runCycles(dma->snes, 8);
-  for(int i = 0; i < 8; i++) {
+  for(i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive) {
       dma->channel[i].dmaActive = false;
       snes_runCycles(dma->snes, 8);
@@ -237,10 +242,13 @@ static void dma_initHdma(Dma* dma, bool doSync, int cpuCycles) {
 }
 
 static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
+  bool hdmaActive;
+  int lastActive;
+  int i;
   dma->hdmaRunRequested = false;
-  bool hdmaActive = false;
-  int lastActive = 0;
-  for(int i = 0; i < 8; i++) {
+  hdmaActive = false;
+  lastActive = 0;
+  for(i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive) {
       hdmaActive = true;
       if(!dma->channel[i].terminated) lastActive = i;
@@ -250,11 +258,12 @@ static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
   dma->snes->cpu->intDelay = true;
   if(doSync) snes_syncCycles(dma->snes, true, 8);
   snes_runCycles(dma->snes, 8);
-  for(int i = 0; i < 8; i++) {
+  for(i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive) dma->channel[i].dmaActive = false;
     if(dma->channel[i].hdmaActive && !dma->channel[i].terminated) {
       if(dma->channel[i].doTransfer) {
-        for(int j = 0; j < transferLength[dma->channel[i].mode]; j++) {
+        int j;
+        for(j = 0; j < transferLength[dma->channel[i].mode]; j++) {
           snes_runCycles(dma->snes, 8);
           if(dma->channel[i].indirect) {
             dma_transferByte(
@@ -271,12 +280,13 @@ static void dma_doHdma(Dma* dma, bool doSync, int cpuCycles) {
       }
     }
   }
-  for(int i = 0; i < 8; i++) {
+  for(i = 0; i < 8; i++) {
     if(dma->channel[i].hdmaActive && !dma->channel[i].terminated) {
+      uint8_t newRepCount;
       dma->channel[i].repCount--;
-      dma->channel[i].doTransfer = dma->channel[i].repCount & 0x80;
+      dma->channel[i].doTransfer = (dma->channel[i].repCount & 0x80) != 0;
       snes_runCycles(dma->snes, 8);
-      uint8_t newRepCount = snes_read(dma->snes, (dma->channel[i].aBank << 16) | dma->channel[i].tableAdr);
+      newRepCount = snes_read(dma->snes, (dma->channel[i].aBank << 16) | dma->channel[i].tableAdr);
       if((dma->channel[i].repCount & 0x7f) == 0) {
         dma->channel[i].repCount = newRepCount;
         dma->channel[i].tableAdr++;
@@ -328,11 +338,12 @@ void dma_handleDma(Dma* dma, int cpuCycles) {
 }
 
 void dma_startDma(Dma* dma, uint8_t val, bool hdma) {
-  for(int i = 0; i < 8; i++) {
+  int i;
+  for(i = 0; i < 8; i++) {
     if(hdma) {
-      dma->channel[i].hdmaActive = val & (1 << i);
+      dma->channel[i].hdmaActive = (val & (1 << i)) != 0;
     } else {
-      dma->channel[i].dmaActive = val & (1 << i);
+      dma->channel[i].dmaActive = (val & (1 << i)) != 0;
     }
   }
   if(!hdma) {

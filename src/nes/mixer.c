@@ -12,6 +12,8 @@ void init_mixer(Emulator* emulator, uint32_t frequency) {
 }
 
 void sample(Mixer* mixer) {
+    int32_t in;
+    int32_t out;
     mixer->sum += get_sample(mixer->apu);
     mixer->count++;
     mixer->phase += mixer->step;
@@ -19,8 +21,8 @@ void sample(Mixer* mixer) {
         return;
     mixer->phase -= mixer->period;
 
-    int32_t in = mixer->sum / mixer->count;
-    int32_t out = in - mixer->last_in + (int32_t)(((int64_t)mixer->last_out * HPF_POLE) >> 15);
+    in = mixer->sum / mixer->count;
+    out = in - mixer->last_in + (int32_t)(((int64_t)mixer->last_out * HPF_POLE) >> 15);
     mixer->last_in = in;
     mixer->last_out = out;
     mixer->sum = 0;

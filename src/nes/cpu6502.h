@@ -105,7 +105,7 @@ typedef enum {
     SRE,
 
     SKB,
-    IGN,
+    IGN
 
 } Opcode;
 
@@ -124,7 +124,7 @@ typedef enum{
     ABS_Y,
     IND,
     IND_IDX,
-    IDX_IND,
+    IDX_IND
 } AddressMode;
 
 
@@ -164,14 +164,14 @@ typedef enum {
     NMI               = 1 << 0,
     RSI               = 1 << 1,
     BRK_I             = 1 << 2,
-    IRQ               = ~0b111,
+    IRQ               = ~0x7,
     APU_FRAME_IRQ     = 1 << 3,
     APU_DMC_IRQ       = 1 << 4,
     MAPPER_IRQ        = 1 << 5
 } Interrupt;
 
 enum{
-    DMA_OCCURRED      = 1 << 4,
+    DMA_OCCURRED      = 1 << 4
 };
 
 typedef enum {
@@ -181,8 +181,8 @@ typedef enum {
     CPU_SR            = 1 << 2,
     CPU_NMI_SR        = 1 << 3,
     CPU_ISR           = 1 << 4,
-    CPU_EXEC_ANY      = 0b11110,
-    CPU_SR_ANY        = 0b01100,
+    CPU_EXEC_ANY      = 0x1E,
+    CPU_SR_ANY        = 0xC
 } CPUMode;
 
 typedef enum DMA_Phase {
@@ -191,12 +191,12 @@ typedef enum DMA_Phase {
     DMA_DUMMY,
     DMA_ALIGNING,
     DMA_READ,
-    DMA_WRITE,
+    DMA_WRITE
 }DMA_Phase;
 
 typedef enum DMA_type {
     DMA_OAM,
-    DMA_DMC,
+    DMA_DMC
 } DMA_Type;
 
 typedef struct DMA {

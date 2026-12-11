@@ -8,7 +8,7 @@ typedef enum TVSystem {
     NTSC = 0,
     DUAL,
     PAL,
-    DENDY,
+    DENDY
 } TVSystem;
 
 typedef enum {
@@ -18,13 +18,13 @@ typedef enum {
     ONE_SCREEN,
     ONE_SCREEN_LOWER,
     ONE_SCREEN_UPPER,
-    FOUR_SCREEN,
+    FOUR_SCREEN
 } Mirroring;
 
 typedef enum MapperFormat {
     ARCHAIC_INES,
     INES,
-    NES2,
+    NES2
 } MapperFormat;
 
 struct Emulator;

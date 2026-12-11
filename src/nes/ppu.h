@@ -46,7 +46,7 @@ typedef enum PPUPhase {
     BG_LSB_ADDR,
     BG_LSB_READ,
     BG_MSB_ADDR,
-    BG_MSB_READ,
+    BG_MSB_READ
 } PPUPhase;
 
 typedef enum SpriteEvalState {
@@ -54,7 +54,7 @@ typedef enum SpriteEvalState {
     CMP_OAM_Y,
     READ_BYTE,
     WRITE_BYTE,
-    OAM_EOF,
+    OAM_EOF
 } SpriteEvalState;
 
 typedef struct SpriteEvalMachine {

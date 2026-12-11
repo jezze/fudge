@@ -115,19 +115,19 @@ static uint8_t spc_getFlags(Spc* spc) {
 }
 
 static void spc_setFlags(Spc* spc, uint8_t val) {
-  spc->n = val & 0x80;
-  spc->v = val & 0x40;
-  spc->p = val & 0x20;
-  spc->b = val & 0x10;
-  spc->h = val & 8;
-  spc->i = val & 4;
-  spc->z = val & 2;
+  spc->n = (val & 0x80) != 0;
+  spc->v = (val & 0x40) != 0;
+  spc->p = (val & 0x20) != 0;
+  spc->b = (val & 0x10) != 0;
+  spc->h = (val & 8) != 0;
+  spc->i = (val & 4) != 0;
+  spc->z = (val & 2) != 0;
   spc->c = val & 1;
 }
 
 static void spc_setZN(Spc* spc, uint8_t value) {
   spc->z = value == 0;
-  spc->n = value & 0x80;
+  spc->n = (value & 0x80) != 0;
 }
 
 static void spc_doBranch(Spc* spc, uint8_t value, bool check) {
@@ -386,9 +386,11 @@ static void spc_sbc(Spc* spc, uint16_t adr) {
 }
 
 static void spc_sbcm(Spc* spc, uint16_t dst, uint8_t value) {
+  uint8_t applyOn;
+  int result;
   value ^= 0xff;
-  uint8_t applyOn = spc_read(spc, dst);
-  int result = applyOn + value + spc->c;
+  applyOn = spc_read(spc, dst);
+  result = applyOn + value + spc->c;
   spc->v = (applyOn & 0x80) == (value & 0x80) && (value & 0x80) != (result & 0x80);
   spc->h = ((applyOn & 0xf) + (value & 0xf) + spc->c) > 0xf;
   spc->c = result > 0xff;
@@ -418,8 +420,9 @@ static void spc_cmpy(Spc* spc, uint16_t adr) {
 }
 
 static void spc_cmpm(Spc* spc, uint16_t dst, uint8_t value) {
+  int result;
   value ^= 0xff;
-  int result = spc_read(spc, dst) + value + 1;
+  result = spc_read(spc, dst) + value + 1;
   spc->c = result > 0xff;
   spc_idle(spc);
   spc_setZN(spc, result);
@@ -463,7 +466,7 @@ static void spc_movsy(Spc* spc, uint16_t adr) {
 
 static void spc_asl(Spc* spc, uint16_t adr) {
   uint8_t val = spc_read(spc, adr);
-  spc->c = val & 0x80;
+  spc->c = (val & 0x80) != 0;
   val <<= 1;
   spc_write(spc, adr, val);
   spc_setZN(spc, val);
@@ -479,7 +482,7 @@ static void spc_lsr(Spc* spc, uint16_t adr) {
 
 static void spc_rol(Spc* spc, uint16_t adr) {
   uint8_t val = spc_read(spc, adr);
-  bool newC = val & 0x80;
+  bool newC = (val & 0x80) != 0;
   val = (val << 1) | spc->c;
   spc->c = newC;
   spc_write(spc, adr, val);
@@ -529,11 +532,12 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0xd1:
     case 0xe1:
     case 0xf1: {
+      uint16_t adr;
       spc_read(spc, spc->pc);
       spc_idle(spc);
       spc_pushWord(spc, spc->pc);
       spc_idle(spc);
-      uint16_t adr = 0xffde - (2 * (opcode >> 4));
+      adr = 0xffde - (2 * (opcode >> 4));
       spc->pc = spc_readWord(spc, adr, adr + 1);
       break;
     }
@@ -571,7 +575,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     case 0xe3: {
       uint8_t val = spc_read(spc, spc_adrDp(spc));
       spc_idle(spc);
-      spc_doBranch(spc, spc_readOpcode(spc), val & (1 << (opcode >> 5)));
+      spc_doBranch(spc, spc_readOpcode(spc), (val & (1 << (opcode >> 5))) != 0);
       break;
     }
     case 0x13:
@@ -635,10 +639,11 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x0e: {
+      uint8_t result;
       uint16_t adr = spc_adrAbs(spc);
       uint8_t val = spc_read(spc, adr);
       spc_read(spc, adr);
-      uint8_t result = spc->a + (val ^ 0xff) + 1;
+      result = spc->a + (val ^ 0xff) + 1;
       spc_setZN(spc, result);
       spc_write(spc, adr, val | spc->a);
       break;
@@ -697,7 +702,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       value += spc_read(spc, high) << 8;
       spc_write(spc, high, value >> 8);
       spc->z = value == 0;
-      spc->n = value & 0x8000;
+      spc->n = (value & 0x8000) != 0;
       break;
     }
     case 0x1b: {
@@ -706,7 +711,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
     }
     case 0x1c: {
       spc_read(spc, spc->pc);
-      spc->c = spc->a & 0x80;
+      spc->c = (spc->a & 0x80) != 0;
       spc->a <<= 1;
       spc_setZN(spc, spc->a);
       break;
@@ -780,9 +785,10 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x2e: {
+      uint8_t result;
       uint8_t val = spc_read(spc, spc_adrDp(spc)) ^ 0xff;
       spc_idle(spc);
-      uint8_t result = spc->a + val + 1;
+      result = spc->a + val + 1;
       spc_doBranch(spc, spc_readOpcode(spc), result != 0);
       break;
     }
@@ -831,7 +837,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
         case 5:
           spc_write(spc, spc->adr, spc->dat16 >> 8);
           spc->z = spc->dat16 == 0;
-          spc->n = spc->dat16 & 0x8000;
+          spc->n = (spc->dat16 & 0x8000) != 0;
           spc->step = 0;
           break;
       }
@@ -842,8 +848,9 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x3c: {
+      bool newC;
       spc_read(spc, spc->pc);
-      bool newC = spc->a & 0x80;
+      newC = (spc->a & 0x80) != 0;
       spc->a = (spc->a << 1) | spc->c;
       spc->c = newC;
       spc_setZN(spc, spc->a);
@@ -923,10 +930,11 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x4e: {
+      uint8_t result;
       uint16_t adr = spc_adrAbs(spc);
       uint8_t val = spc_read(spc, adr);
       spc_read(spc, adr);
-      uint8_t result = spc->a + (val ^ 0xff) + 1;
+      result = spc->a + (val ^ 0xff) + 1;
       spc_setZN(spc, result);
       spc_write(spc, adr, val & ~spc->a);
       break;
@@ -979,7 +987,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       int result = ya + value + 1;
       spc->c = result > 0xffff;
       spc->z = (result & 0xffff) == 0;
-      spc->n = result & 0x8000;
+      spc->n = (result & 0x8000) != 0;
       break;
     }
     case 0x5b: {
@@ -1108,18 +1116,21 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x7a: {
+      uint16_t value;
+      uint16_t ya;
+      int result;
       uint16_t low = 0;
       uint16_t high = spc_adrDpWord(spc, &low);
       uint8_t vall = spc_read(spc, low);
       spc_idle(spc);
-      uint16_t value = vall | (spc_read(spc, high) << 8);
-      uint16_t ya = spc->a | (spc->y << 8);
-      int result = ya + value;
+      value = vall | (spc_read(spc, high) << 8);
+      ya = spc->a | (spc->y << 8);
+      result = ya + value;
       spc->v = (ya & 0x8000) == (value & 0x8000) && (value & 0x8000) != (result & 0x8000);
       spc->h = ((ya & 0xfff) + (value & 0xfff)) > 0xfff;
       spc->c = result > 0xffff;
       spc->z = (result & 0xffff) == 0;
-      spc->n = result & 0x8000;
+      spc->n = (result & 0x8000) != 0;
       spc->a = result & 0xff;
       spc->y = result >> 8;
       break;
@@ -1129,8 +1140,9 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x7c: {
+      bool newC;
       spc_read(spc, spc->pc);
-      bool newC = spc->a & 1;
+      newC = spc->a & 1;
       spc->a = (spc->a >> 1) | (spc->c << 7);
       spc->c = newC;
       spc_setZN(spc, spc->a);
@@ -1257,18 +1269,21 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x9a: {
+      uint16_t value;
+      uint16_t ya;
+      int result;
       uint16_t low = 0;
       uint16_t high = spc_adrDpWord(spc, &low);
       uint8_t vall = spc_read(spc, low);
       spc_idle(spc);
-      uint16_t value = (vall | (spc_read(spc, high) << 8)) ^ 0xffff;
-      uint16_t ya = spc->a | (spc->y << 8);
-      int result = ya + value + 1;
+      value = (vall | (spc_read(spc, high) << 8)) ^ 0xffff;
+      ya = spc->a | (spc->y << 8);
+      result = ya + value + 1;
       spc->v = (ya & 0x8000) == (value & 0x8000) && (value & 0x8000) != (result & 0x8000);
       spc->h = ((ya & 0xfff) + (value & 0xfff) + 1) > 0xfff;
       spc->c = result > 0xffff;
       spc->z = (result & 0xffff) == 0;
-      spc->n = result & 0x8000;
+      spc->n = (result & 0x8000) != 0;
       spc->a = result & 0xff;
       spc->y = result >> 8;
       break;
@@ -1290,12 +1305,15 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0x9e: {
+      int i;
+      int yva;
+      int x;
       spc_read(spc, spc->pc);
-      for(int i = 0; i < 10; i++) spc_idle(spc);
+      for(i = 0; i < 10; i++) spc_idle(spc);
       spc->h = (spc->x & 0xf) <= (spc->y & 0xf);
-      int yva = (spc->y << 8) | spc->a;
-      int x = spc->x << 9;
-      for(int i = 0; i < 9; i++) {
+      yva = (spc->y << 8) | spc->a;
+      x = spc->x << 9;
+      for(i = 0; i < 9; i++) {
         yva <<= 1;
         yva |= (yva & 0x20000) ? 1 : 0;
         yva &= 0x1ffff;
@@ -1304,7 +1322,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
         yva &= 0x1ffff;
       }
       spc->y = yva >> 9;
-      spc->v = yva & 0x100;
+      spc->v = (yva & 0x100) != 0;
       spc->a = yva & 0xff;
       spc_setZN(spc, spc->a);
       break;
@@ -1430,7 +1448,7 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
           spc->a = spc->dat16 & 0xff;
           spc->y = spc->dat16 >> 8;
           spc->z = spc->dat16 == 0;
-          spc->n = spc->dat16 & 0x8000;
+          spc->n = (spc->dat16 & 0x8000) != 0;
           spc->step = 0;
           break;
       }
@@ -1568,9 +1586,11 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0xcf: {
+      int i;
+      uint16_t result;
       spc_read(spc, spc->pc);
-      for(int i = 0; i < 7; i++) spc_idle(spc);
-      uint16_t result = spc->a * spc->y;
+      for(i = 0; i < 7; i++) spc_idle(spc);
+      result = spc->a * spc->y;
       spc->a = result & 0xff;
       spc->y = result >> 8;
       spc_setZN(spc, spc->y);
@@ -1672,9 +1692,10 @@ static void spc_doOpcode(Spc* spc, uint8_t opcode) {
       break;
     }
     case 0xde: {
+      uint8_t result;
       uint8_t val = spc_read(spc, spc_adrDpx(spc)) ^ 0xff;
       spc_idle(spc);
-      uint8_t result = spc->a + val + 1;
+      result = spc->a + val + 1;
       spc_doBranch(spc, spc_readOpcode(spc), result != 0);
       break;
     }

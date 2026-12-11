@@ -25,7 +25,7 @@ enum {
     REG_RESET = BIT_7,
     CHR_MODE = BIT_4,
     PRG_MODE = 0xC,
-    REG_INIT = 0b100000
+    REG_INIT = 0x20
 };
 
 static uint8_t read_PRG(Mapper *mapper, uint16_t address);
@@ -35,10 +35,11 @@ static void set_PRG_banks(MMC1_t *mmc1, Mapper *mapper);
 static void set_CHR_banks(MMC1_t *mmc1, Mapper *mapper);
 
 int load_MMC1(Mapper *mapper) {
+    MMC1_t *mmc1;
     mapper->read_PRG = read_PRG;
     mapper->write_PRG = write_PRG;
     mapper->read_CHR = read_CHR;
-    MMC1_t *mmc1 = calloc(1, sizeof(MMC1_t));
+    mmc1 = calloc(1, sizeof(MMC1_t));
     mapper->extension = mmc1;
     mmc1->reg = REG_INIT;
     mmc1->PRG_mode = 3;

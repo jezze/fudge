@@ -35,12 +35,18 @@ typedef struct CartHeader {
 static void readHeader(const uint8_t* data, int length, int location, CartHeader* header);
 
 bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
+  CartHeader headers[6];
+  int i;
+  int max;
+  int used;
+  int newLength;
+  uint8_t* newData;
+  int test;
   if(length < 0x8000) {
     return false;
   }
-  CartHeader headers[6];
   memset(headers, 0, sizeof(headers));
-  for(int i = 0; i < 6; i++) {
+  for(i = 0; i < 6; i++) {
     headers[i].score = -50;
   }
   if(length >= 0x8000) readHeader(data, length, 0x7fc0, &headers[0]);
@@ -49,9 +55,9 @@ bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
   if(length >= 0x10200) readHeader(data, length, 0x101c0, &headers[3]);
   if(length >= 0x410000) readHeader(data, length, 0x40ffc0, &headers[4]);
   if(length >= 0x410200) readHeader(data, length, 0x4101c0, &headers[5]);
-  int max = 0;
-  int used = 0;
-  for(int i = 5; i >= 0; i--) {
+  max = 0;
+  used = 0;
+  for(i = 5; i >= 0; i--) {
     if(headers[i].score > max) {
       max = headers[i].score;
       used = i;
@@ -64,17 +70,17 @@ bool snes_loadRom(Snes* snes, const uint8_t* data, int length) {
   if(headers[used].cartType > 4) {
     return false;
   }
-  int newLength = 0x8000;
+  newLength = 0x8000;
   while(true) {
     if(length <= newLength) {
       break;
     }
     newLength *= 2;
   }
-  uint8_t* newData = malloc(newLength);
+  newData = malloc(newLength);
   if(newData == NULL) return false;
   memcpy(newData, data, length);
-  int test = 1;
+  test = 1;
   while(length != newLength) {
     if(length & test) {
       memcpy(newData + length, newData + length - test, test);
@@ -123,7 +129,13 @@ void snes_setSamples(Snes* snes, int16_t* sampleData, int samplesPerFrame) {
 }
 
 static void readHeader(const uint8_t* data, int length, int location, CartHeader* header) {
-  for(int i = 0; i < 21; i++) {
+  int i;
+  int slen;
+  int score;
+  uint16_t resetVector;
+  int opcodeLoc;
+  uint8_t opcode;
+  for(i = 0; i < 21; i++) {
     uint8_t ch = data[location + i];
     if(ch >= 0x20 && ch < 0x7f) {
       header->name[i] = ch;
@@ -132,7 +144,7 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
     }
   }
   header->name[21] = 0;
-  int slen = strlen(header->name);
+  slen = strlen(header->name);
   while (slen > 0 && header->name[slen-1] == ' ') {
 	  header->name[slen-1] = '\0';
 	  slen--;
@@ -151,8 +163,9 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
   header->checksum = (data[location + 0x1f] << 8) + data[location + 0x1e];
   header->headerVersion = 1;
   if(header->maker == 0x33) {
+    int i;
     header->headerVersion = 3;
-    for(int i = 0; i < 2; i++) {
+    for(i = 0; i < 2; i++) {
       uint8_t ch = data[location - 0x10 + i];
       if(ch >= 0x20 && ch < 0x7f) {
         header->makerCode[i] = ch;
@@ -161,7 +174,7 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
       }
     }
     header->makerCode[2] = 0;
-    for(int i = 0; i < 4; i++) {
+    for(i = 0; i < 4; i++) {
       uint8_t ch = data[location - 0xe + i];
       if(ch >= 0x20 && ch < 0x7f) {
         header->gameCode[i] = ch;
@@ -181,17 +194,17 @@ static void readHeader(const uint8_t* data, int length, int location, CartHeader
   header->pal = (header->region >= 0x2 && header->region <= 0xc) || header->region == 0x11;
   header->cartType = location < 0x9000 ? 1 : 2;
   if(location > 0x400000) header->cartType = 3;
-  int score = 0;
+  score = 0;
   score += (header->speed == 2 || header->speed == 3) ? 5 : -4;
   score += (header->type <= 3 || header->type == 5) ? 5 : -2;
   score += (header->coprocessor <= 5 || header->coprocessor >= 0xe) ? 5 : -2;
   score += (header->chips <= 6 || header->chips == 9 || header->chips == 0xa) ? 5 : -2;
   score += (header->region <= 0x14) ? 5 : -2;
   score += (header->checksum + header->checksumComplement == 0xffff) ? 8 : -6;
-  uint16_t resetVector = data[location + 0x3c] | (data[location + 0x3d] << 8);
+  resetVector = data[location + 0x3c] | (data[location + 0x3d] << 8);
   score += (resetVector >= 0x8000) ? 8 : -20;
-  int opcodeLoc = location + 0x40 - 0x8000 + (resetVector & 0x7fff);
-  uint8_t opcode = 0xff;
+  opcodeLoc = location + 0x40 - 0x8000 + (resetVector & 0x7fff);
+  opcode = 0xff;
   if(opcodeLoc < length) {
     opcode = data[opcodeLoc];
   } else {

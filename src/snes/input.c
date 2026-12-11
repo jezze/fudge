@@ -23,8 +23,9 @@ void input_latch(Input* input, bool value) {
 }
 
 uint8_t input_read(Input* input) {
+  uint8_t ret;
   if(input->latchLine) input->latchedState = input->currentState;
-  uint8_t ret = input->latchedState & 1;
+  ret = input->latchedState & 1;
   input->latchedState >>= 1;
   input->latchedState |= 0x8000;
   return ret;

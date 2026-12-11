@@ -11,8 +11,6 @@ int load_CNROM(Mapper *mapper) {
     mapper->write_CHR = write_CHR;
     mapper->CHR_ptrs[0] = mapper->CHR_ROM;
     mapper->CHR_regs[0] = next_power_of_2(mapper->CHR_banks) - 1;
-    if (mapper->submapper == 2)
-        LOG(WARN, "Requires unimplemented AND bus conflicts");
     return 0;
 }
 
@@ -25,6 +23,5 @@ static uint8_t read_CHR(Mapper *mapper, uint16_t address) {
 }
 
 static void write_CHR(Mapper *mapper, uint16_t address, uint8_t value) {
-    LOG(DEBUG, "Attempted to write to CHR-ROM");
 }
 
