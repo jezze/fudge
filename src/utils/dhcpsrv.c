@@ -344,7 +344,7 @@ static void onmain(struct message *message)
             char data[512];
 
             if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
+                channel_notify(message->source, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
             else
                 channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
 

@@ -1,7 +1,7 @@
 {
   defaults {
     log-service "log"
-    level "5"
+    level "4"
     output-service ""
   }
 }

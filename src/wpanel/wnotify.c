@@ -3,9 +3,9 @@
 
 #define TIMER_HIDE                      0
 #define TEXTSIZE                        80
-#define LEVELS                          6
+#define LEVELS                          5
 
-static char *icons[LEVELS] = {"", "critical", "error", "warning", "info", ""};
+static char *icons[LEVELS] = {"", "critical", "error", "warning", "info"};
 static unsigned int wm;
 static unsigned int timer;
 static char last[TEXTSIZE];

@@ -75,11 +75,6 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
     case MESSAGE_TYPE_UNLINK:
         return kernel_unlinknode(&server, source);
 
-    case MESSAGE_TYPE_DATA:
-        notify(source, MESSAGE_NOTIFY_OUTPUT, count, data);
-
-        return MESSAGE_OK;
-
     case MESSAGE_TYPE_NOTIFY:
         return onnotify(source, count, data);
 

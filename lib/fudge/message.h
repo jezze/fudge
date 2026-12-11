@@ -29,7 +29,6 @@
 #define MESSAGE_NOTIFY_ERROR            0x02
 #define MESSAGE_NOTIFY_WARNING          0x03
 #define MESSAGE_NOTIFY_INFO             0x04
-#define MESSAGE_NOTIFY_OUTPUT           0x05
 #define MESSAGE_TYPE_MAIN               0x01
 #define MESSAGE_TYPE_TERM               0x02
 #define MESSAGE_TYPE_INTERRUPT          0x03
