@@ -32,7 +32,7 @@
  *-----------------------------------------------------------------------------
  */
 
-// use config.h if autoconf made one -- josh
+/* use config.h if autoconf made one -- josh */
 #include "config.h"
 #include "port.h"
 
@@ -45,32 +45,32 @@
 #include "w_wad.h"
 #include "lprintf.h"
 
-//e6y
+/*e6y */
 #include "r_demo.h"
 #include "e6y.h"
 
-//
-// GLOBALS
-//
 
-// Location of each lump on disk.
+/* GLOBALS */
+
+
+/* Location of each lump on disk. */
 lumpinfo_t *lumpinfo;
-int        numlumps;         // killough
+int        numlumps;         /* killough */
 
 void ExtractFileBase (const char *path, char *dest)
 {
   const char *src = path + strlen(path) - 1;
   int length;
 
-  // back up until a \ or the start
-  while (src != path && src[-1] != ':' // killough 3/22/98: allow c:filename
+  /* back up until a \ or the start */
+  while (src != path && src[-1] != ':' /* killough 3/22/98: allow c:filename */
          && *(src-1) != '\\'
          && *(src-1) != '/')
   {
     src--;
   }
 
-  // copy up to eight characters
+  /* copy up to eight characters */
   memset(dest,0,8);
   length = 0;
 
@@ -84,10 +84,10 @@ void ExtractFileBase (const char *path, char *dest)
    */
 }
 
-//
-// 1/18/98 killough: adds a default extension to a path
-// Note: Backslashes are treated specially, for MS-DOS.
-//
+
+/* 1/18/98 killough: adds a default extension to a path */
+/* Note: Backslashes are treated specially, for MS-DOS. */
+
 
 char *AddDefaultExtension(char *path, const char *ext)
 {
@@ -101,36 +101,36 @@ char *AddDefaultExtension(char *path, const char *ext)
   return strcat(path,ext);
 }
 
-//
-// LUMP BASED ROUTINES.
-//
 
-//
-// W_AddFile
-// All files are optional, but at least one file must be
-//  found (PWAD, if all required lumps are present).
-// Files with a .wad extension are wadlink files
-//  with multiple lumps.
-// Other files are single lumps with the base filename
-//  for the lump name.
-//
-// Reload hack removed by Lee Killough
-// CPhipps - source is an enum
-//
-// proff - changed using pointer to wadfile_info_t
+/* LUMP BASED ROUTINES. */
+
+
+
+/* W_AddFile */
+/* All files are optional, but at least one file must be */
+/*  found (PWAD, if all required lumps are present). */
+/* Files with a .wad extension are wadlink files */
+/*  with multiple lumps. */
+/* Other files are single lumps with the base filename */
+/*  for the lump name. */
+
+/* Reload hack removed by Lee Killough */
+/* CPhipps - source is an enum */
+
+/* proff - changed using pointer to wadfile_info_t */
 static void W_AddFile(wadfile_info_t *wadfile) 
-// killough 1/31/98: static, const
+/* killough 1/31/98: static, const */
 {
   wadinfo_t   header;
   lumpinfo_t* lump_p;
   unsigned    i;
   int         length;
   int         startlump;
-  filelump_t  *fileinfo, *fileinfo2free=NULL; //killough
+  filelump_t  *fileinfo, *fileinfo2free=NULL; /*killough */
   filelump_t  singleinfo;
   int         flags = 0;
 
-  // open the file and add to directory
+  /* open the file and add to directory */
 
   wadfile->handle = open(wadfile->name,O_RDONLY | O_BINARY);
 
@@ -146,7 +146,7 @@ static void W_AddFile(wadfile_info_t *wadfile)
 
   if (wadfile->handle == -1) 
     {
-      if (  strlen(wadfile->name)<=4 ||      // add error check -- killough
+      if (  strlen(wadfile->name)<=4 ||      /* add error check -- killough */
 	         (strcasecmp(wadfile->name+strlen(wadfile->name)-4 , ".lmp" ) &&
 	          strcasecmp(wadfile->name+strlen(wadfile->name)-4 , ".gwa" ) )
          )
@@ -154,11 +154,11 @@ static void W_AddFile(wadfile_info_t *wadfile)
       return;
     }
 
-  //jff 8/3/98 use logical output routine
+  /*jff 8/3/98 use logical output routine */
   lprintf (LO_INFO," adding %s\n",wadfile->name);
   startlump = numlumps;
 
-  // mark lumps from internal resource
+  /* mark lumps from internal resource */
   if (wadfile->src == source_auto_load)
   {
     int len = strlen(PACKAGE_TARNAME ".wad");
@@ -179,7 +179,7 @@ static void W_AddFile(wadfile_info_t *wadfile)
         )
      )
     {
-      // single lump file
+      /* single lump file */
       fileinfo = &singleinfo;
       singleinfo.filepos = 0;
       singleinfo.size = LittleLong(I_Filelength(wadfile->handle));
@@ -188,7 +188,7 @@ static void W_AddFile(wadfile_info_t *wadfile)
     }
   else
     {
-      // WAD file
+      /* WAD file */
       I_Read(wadfile->handle, &header, sizeof(header));
       if (strncmp(header.identification,"IWAD",4) &&
           strncmp(header.identification,"PWAD",4))
@@ -196,13 +196,13 @@ static void W_AddFile(wadfile_info_t *wadfile)
       header.numlumps = LittleLong(header.numlumps);
       header.infotableofs = LittleLong(header.infotableofs);
       length = header.numlumps*sizeof(filelump_t);
-      fileinfo2free = fileinfo = malloc(length);    // killough
+      fileinfo2free = fileinfo = malloc(length);    /* killough */
       lseek(wadfile->handle, header.infotableofs, SEEK_SET),
       I_Read(wadfile->handle, fileinfo, length);
       numlumps += header.numlumps;
     }
 
-    // Fill in lumpinfo
+    /* Fill in lumpinfo */
     lumpinfo = realloc(lumpinfo, numlumps*sizeof(lumpinfo_t));
 
     lump_p = &lumpinfo[startlump];
@@ -210,43 +210,43 @@ static void W_AddFile(wadfile_info_t *wadfile)
     for (i=startlump ; (int)i<numlumps ; i++,lump_p++, fileinfo++)
       {
         lump_p->flags = flags;
-        lump_p->wadfile = wadfile;                    //  killough 4/25/98
+        lump_p->wadfile = wadfile;                    /*  killough 4/25/98 */
         lump_p->position = LittleLong(fileinfo->filepos);
         lump_p->size = LittleLong(fileinfo->size);
         if (wadfile->src == source_lmp)
         {
-          // Modifications to place command-line-added demo lumps
-          // into a separate "ns_demos" namespace so that they cannot
-          // conflict with other lump names
+          /* Modifications to place command-line-added demo lumps */
+          /* into a separate "ns_demos" namespace so that they cannot */
+          /* conflict with other lump names */
           lump_p->li_namespace = ns_demos;
         }
         else
         {
-          lump_p->li_namespace = ns_global;              // killough 4/17/98
+          lump_p->li_namespace = ns_global;              /* killough 4/17/98 */
         }
         strncpy (lump_p->name, fileinfo->name, 8);
-	lump_p->source = wadfile->src;                    // Ty 08/29/98
+	lump_p->source = wadfile->src;                    /* Ty 08/29/98 */
       }
 
-    free(fileinfo2free);      // killough
+    free(fileinfo2free);      /* killough */
 }
 
-// jff 1/23/98 Create routines to reorder the master directory
-// putting all flats into one marked block, and all sprites into another.
-// This will allow loading of sprites and flats from a PWAD with no
-// other changes to code, particularly fast hashes of the lumps.
-//
-// killough 1/24/98 modified routines to be a little faster and smaller
+/* jff 1/23/98 Create routines to reorder the master directory */
+/* putting all flats into one marked block, and all sprites into another. */
+/* This will allow loading of sprites and flats from a PWAD with no */
+/* other changes to code, particularly fast hashes of the lumps. */
+
+/* killough 1/24/98 modified routines to be a little faster and smaller */
 
 static int IsMarker(const char *marker, const char *name)
 {
   return !strncasecmp(name, marker, 8) ||
-    // doubled first character test for single-character prefixes only
-    // FF_* is valid alias for F_*, but HI_* should not allow HHI_*
+    /* doubled first character test for single-character prefixes only */
+    /* FF_* is valid alias for F_*, but HI_* should not allow HHI_* */
     (marker[1] == '_' && *name == *marker && !strncasecmp(name+1, marker, 7));
 }
 
-// killough 4/17/98: add namespace tags
+/* killough 4/17/98: add namespace tags */
 
 static int W_CoalesceMarkedResource(const char *start_marker,
                                      const char *end_marker, li_namespace_e li_namespace)
@@ -258,67 +258,67 @@ static int W_CoalesceMarkedResource(const char *start_marker,
   lumpinfo_t *lump = lumpinfo;
 
   for (i=numlumps; i--; lump++)
-    if (IsMarker(start_marker, lump->name))       // start marker found
-      { // If this is the first start marker, add start marker to marked lumps
+    if (IsMarker(start_marker, lump->name))       /* start marker found */
+      { /* If this is the first start marker, add start marker to marked lumps */
         if (!num_marked)
           {
             strncpy(marked->name, start_marker, 8);
-            marked->size = 0;  // killough 3/20/98: force size to be 0
-            marked->li_namespace = ns_global;        // killough 4/17/98
+            marked->size = 0;  /* killough 3/20/98: force size to be 0 */
+            marked->li_namespace = ns_global;        /* killough 4/17/98 */
             marked->wadfile = NULL;
             num_marked = 1;
           }
-        is_marked = 1;                            // start marking lumps
+        is_marked = 1;                            /* start marking lumps */
       }
     else
-      if (IsMarker(end_marker, lump->name))       // end marker found
+      if (IsMarker(end_marker, lump->name))       /* end marker found */
         {
-          mark_end = 1;                           // add end marker below
-          is_marked = 0;                          // stop marking lumps
+          mark_end = 1;                           /* add end marker below */
+          is_marked = 0;                          /* stop marking lumps */
         }
       else
         if (is_marked || lump->li_namespace == li_namespace)
           {
-            // if we are marking lumps,
-            // move lump to marked list
-            // sf: check for namespace already set
+            /* if we are marking lumps, */
+            /* move lump to marked list */
+            /* sf: check for namespace already set */
 
-            // sf 26/10/99:
-            // ignore sprite lumps smaller than 8 bytes (the smallest possible)
-            // in size -- this was used by some dmadds wads
-            // as an 'empty' graphics resource
+            /* sf 26/10/99: */
+            /* ignore sprite lumps smaller than 8 bytes (the smallest possible) */
+            /* in size -- this was used by some dmadds wads */
+            /* as an 'empty' graphics resource */
             if(li_namespace != ns_sprites || lump->size > 8)
             {
               marked[num_marked] = *lump;
-              marked[num_marked++].li_namespace = li_namespace;  // killough 4/17/98
+              marked[num_marked++].li_namespace = li_namespace;  /* killough 4/17/98 */
               result++;
             }
           }
         else
-          lumpinfo[num_unmarked++] = *lump;       // else move down THIS list
+          lumpinfo[num_unmarked++] = *lump;       /* else move down THIS list */
 
-  // Append marked list to end of unmarked list
+  /* Append marked list to end of unmarked list */
   memcpy(lumpinfo + num_unmarked, marked, num_marked * sizeof(*marked));
 
-  free(marked);                                   // free marked list
+  free(marked);                                   /* free marked list */
 
-  numlumps = num_unmarked + num_marked;           // new total number of lumps
+  numlumps = num_unmarked + num_marked;           /* new total number of lumps */
 
-  if (mark_end)                                   // add end marker
+  if (mark_end)                                   /* add end marker */
     {
-      lumpinfo[numlumps].size = 0;  // killough 3/20/98: force size to be 0
+      lumpinfo[numlumps].size = 0;  /* killough 3/20/98: force size to be 0 */
       lumpinfo[numlumps].wadfile = NULL;
-      lumpinfo[numlumps].li_namespace = ns_global;   // killough 4/17/98
+      lumpinfo[numlumps].li_namespace = ns_global;   /* killough 4/17/98 */
       strncpy(lumpinfo[numlumps++].name, end_marker, 8);
     }
 
   return result;
 }
 
-// Hash function used for lump names.
-// Must be mod'ed with table size.
-// Can be used for any 8-character names.
-// by Lee Killough
+/* Hash function used for lump names. */
+/* Must be mod'ed with table size. */
+/* Can be used for any 8-character names. */
+/* by Lee Killough */
 
 unsigned W_LumpNameHash(const char *s)
 {
@@ -335,34 +335,34 @@ unsigned W_LumpNameHash(const char *s)
   return hash;
 }
 
-//
-// W_CheckNumForName
-// Returns -1 if name not found.
-//
-// Rewritten by Lee Killough to use hash table for performance. Significantly
-// cuts down on time -- increases Doom performance over 300%. This is the
-// single most important optimization of the original Doom sources, because
-// lump name lookup is used so often, and the original Doom used a sequential
-// search. For large wads with > 1000 lumps this meant an average of over
-// 500 were probed during every search. Now the average is under 2 probes per
-// search. There is no significant benefit to packing the names into longwords
-// with this new hashing algorithm, because the work to do the packing is
-// just as much work as simply doing the string comparisons with the new
-// algorithm, which minimizes the expected number of comparisons to under 2.
-//
-// killough 4/17/98: add namespace parameter to prevent collisions
-// between different resources such as flats, sprites, colormaps
-//
 
-// W_FindNumFromName, an iterative version of W_CheckNumForName
-// returns list of lump numbers for a given name (latest first)
-//
+/* W_CheckNumForName */
+/* Returns -1 if name not found. */
+
+/* Rewritten by Lee Killough to use hash table for performance. Significantly */
+/* cuts down on time -- increases Doom performance over 300%. This is the */
+/* single most important optimization of the original Doom sources, because */
+/* lump name lookup is used so often, and the original Doom used a sequential */
+/* search. For large wads with > 1000 lumps this meant an average of over */
+/* 500 were probed during every search. Now the average is under 2 probes per */
+/* search. There is no significant benefit to packing the names into longwords */
+/* with this new hashing algorithm, because the work to do the packing is */
+/* just as much work as simply doing the string comparisons with the new */
+/* algorithm, which minimizes the expected number of comparisons to under 2. */
+
+/* killough 4/17/98: add namespace parameter to prevent collisions */
+/* between different resources such as flats, sprites, colormaps */
+
+
+/* W_FindNumFromName, an iterative version of W_CheckNumForName */
+/* returns list of lump numbers for a given name (latest first) */
+
 int (W_FindNumFromName)(const char *name, int li_namespace, int i)
 {
-  // Hash function maps the name to one of possibly numlump chains.
-  // It has been tuned so that the average chain length never exceeds 2.
+  /* Hash function maps the name to one of possibly numlump chains. */
+  /* It has been tuned so that the average chain length never exceeds 2. */
 
-  // proff 2001/09/07 - check numlumps==0, this happens when called before WAD loaded
+  /* proff 2001/09/07 - check numlumps==0, this happens when called before WAD loaded */
   if (numlumps == 0)
     i = -1;
   else
@@ -372,53 +372,53 @@ int (W_FindNumFromName)(const char *name, int li_namespace, int i)
     else
       i = lumpinfo[i].next;
 
-  // We search along the chain until end, looking for case-insensitive
-  // matches which also match a namespace tag. Separate hash tables are
-  // not used for each namespace, because the performance benefit is not
-  // worth the overhead, considering namespace collisions are rare in
-  // Doom wads.
+  /* We search along the chain until end, looking for case-insensitive */
+  /* matches which also match a namespace tag. Separate hash tables are */
+  /* not used for each namespace, because the performance benefit is not */
+  /* worth the overhead, considering namespace collisions are rare in */
+  /* Doom wads. */
 
   while (i >= 0 && (strncasecmp(lumpinfo[i].name, name, 8) ||
                     lumpinfo[i].li_namespace != li_namespace))
     i = lumpinfo[i].next;
   }
 
-  // Return the matching lump, or -1 if none found.
+  /* Return the matching lump, or -1 if none found. */
 
   return i;
 }
 
-//
-// killough 1/31/98: Initialize lump hash table
-//
+
+/* killough 1/31/98: Initialize lump hash table */
+
 
 void W_HashLumps(void)
 {
   int i;
 
   for (i=0; i<numlumps; i++)
-    lumpinfo[i].index = -1;                     // mark slots empty
+    lumpinfo[i].index = -1;                     /* mark slots empty */
 
-  // Insert nodes to the beginning of each chain, in first-to-last
-  // lump order, so that the last lump of a given name appears first
-  // in any chain, observing pwad ordering rules. killough
+  /* Insert nodes to the beginning of each chain, in first-to-last */
+  /* lump order, so that the last lump of a given name appears first */
+  /* in any chain, observing pwad ordering rules. killough */
 
   for (i=0; i<numlumps; i++)
-    {                                           // hash function:
+    {                                           /* hash function: */
       int j = W_LumpNameHash(lumpinfo[i].name) % (unsigned) numlumps;
-      lumpinfo[i].next = lumpinfo[j].index;     // Prepend to list
+      lumpinfo[i].next = lumpinfo[j].index;     /* Prepend to list */
       lumpinfo[j].index = i;
     }
 }
 
-// End of lump hashing -- killough 1/31/98
+/* End of lump hashing -- killough 1/31/98 */
 
 
 
-// W_GetNumForName
-// Calls W_CheckNumForName, but bombs out if not found.
-//
-int W_GetNumForName (const char* name)     // killough -- const added
+/* W_GetNumForName */
+/* Calls W_CheckNumForName, but bombs out if not found. */
+
+int W_GetNumForName (const char* name)     /* killough -- const added */
 {
   int i = W_CheckNumForName (name);
   if (i == -1)
@@ -426,10 +426,10 @@ int W_GetNumForName (const char* name)     // killough -- const added
   return i;
 }
 
-// e6y
-// W_SafeGetNumForName
-// Calls W_CheckNumForName, and returns (-1) if any error happens
-// Makes sense for doom.wad v1.2 for skip of some absent sounds
+/* e6y */
+/* W_SafeGetNumForName */
+/* Calls W_CheckNumForName, and returns (-1) if any error happens */
+/* Makes sense for doom.wad v1.2 for skip of some absent sounds */
 int W_SafeGetNumForName(const char *name)
 {
   int i = W_CheckNumForName (name);
@@ -446,9 +446,9 @@ const lumpinfo_t* W_GetLumpInfoByNum(int lump)
   return &lumpinfo[lump];
 }
 
-// W_CheckNumForNameInternal
-// checks only internal resource
-//
+/* W_CheckNumForNameInternal */
+/* checks only internal resource */
+
 int W_CheckNumForNameInternal(const char *name)
 {
   int p;
@@ -462,9 +462,9 @@ int W_CheckNumForNameInternal(const char *name)
   return -1;
 }
 
-// W_ListNumFromName
-// calls W_FindNumFromName and returns the lumps in ascending order
-//
+/* W_ListNumFromName */
+/* calls W_FindNumFromName and returns the lumps in ascending order */
+
 int W_ListNumFromName(const char *name, int lump)
 {
   int i, next;
@@ -476,32 +476,32 @@ int W_ListNumFromName(const char *name, int lump)
   return i;
 }
 
-// W_Init
-// Loads each of the files in the wadfiles array.
-// All files are optional, but at least one file
-//  must be found.
-// Files with a .wad extension are idlink files
-//  with multiple lumps.
-// Other files are single lumps with the base filename
-//  for the lump name.
-// Lump names can appear multiple times.
-// The name searcher looks backwards, so a later file
-//  does override all earlier ones.
-//
-// CPhipps - modified to use the new wadfiles array
-//
+/* W_Init */
+/* Loads each of the files in the wadfiles array. */
+/* All files are optional, but at least one file */
+/*  must be found. */
+/* Files with a .wad extension are idlink files */
+/*  with multiple lumps. */
+/* Other files are single lumps with the base filename */
+/*  for the lump name. */
+/* Lump names can appear multiple times. */
+/* The name searcher looks backwards, so a later file */
+/*  does override all earlier ones. */
+
+/* CPhipps - modified to use the new wadfiles array */
+
 wadfile_info_t *wadfiles=NULL;
 
-size_t numwadfiles = 0; // CPhipps - size of the wadfiles array (dynamic, no limit)
+size_t numwadfiles = 0; /* CPhipps - size of the wadfiles array (dynamic, no limit) */
 
 void W_Init(void)
 {
-  // CPhipps - start with nothing
+  /* CPhipps - start with nothing */
 
   numlumps = 0; lumpinfo = NULL;
 
-  { // CPhipps - new wadfiles array used 
-    // open all the files, load headers, and count lumps
+  { /* CPhipps - new wadfiles array used */
+    /* open all the files, load headers, and count lumps */
     int i;
     for (i=0; (size_t)i<numwadfiles; i++)
       W_AddFile(&wadfiles[i]);
@@ -510,18 +510,18 @@ void W_Init(void)
   if (!numlumps)
     I_Error ("W_Init: No files found");
 
-  //jff 1/23/98
-  // get all the sprites and flats into one marked block each
-  // killough 1/24/98: change interface to use M_START/M_END explicitly
-  // killough 4/17/98: Add namespace tags to each entry
-  // killough 4/4/98: add colormap markers
+  /*jff 1/23/98 */
+  /* get all the sprites and flats into one marked block each */
+  /* killough 1/24/98: change interface to use M_START/M_END explicitly */
+  /* killough 4/17/98: Add namespace tags to each entry */
+  /* killough 4/4/98: add colormap markers */
   W_CoalesceMarkedResource("S_START", "S_END", ns_sprites);
   W_CoalesceMarkedResource("F_START", "F_END", ns_flats);
   W_CoalesceMarkedResource("C_START", "C_END", ns_colormaps);
   W_CoalesceMarkedResource("B_START", "B_END", ns_prboom);
   r_have_internal_hires = ( 0 < W_CoalesceMarkedResource("HI_START", "HI_END", ns_hires));
 
-  // killough 1/31/98: initialize lump hash table
+  /* killough 1/31/98: initialize lump hash table */
   W_HashLumps();
 
   /* cph 2001/07/07 - separated cache setup */
@@ -556,10 +556,10 @@ void W_ReleaseAllWads(void)
   V_FreePlaypal();
 }
 
-//
-// W_LumpLength
-// Returns the buffer size needed to load the given lump.
-//
+
+/* W_LumpLength */
+/* Returns the buffer size needed to load the given lump. */
+
 int W_LumpLength (int lump)
 {
   if (lump >= numlumps)
@@ -567,11 +567,11 @@ int W_LumpLength (int lump)
   return lumpinfo[lump].size;
 }
 
-//
-// W_ReadLump
-// Loads the lump into the given buffer,
-//  which must be >= W_LumpLength().
-//
+
+/* W_ReadLump */
+/* Loads the lump into the given buffer, */
+/*  which must be >= W_LumpLength(). */
+
 
 void W_ReadLump(int lump, void *dest)
 {

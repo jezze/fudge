@@ -32,16 +32,16 @@
  *
  *-----------------------------------------------------------------------------*/
 
-// killough 5/3/98: reformatted
+/* killough 5/3/98: reformatted */
 
 #include "config.h"
 
 #include "doomtype.h"
 #include "sounds.h"
 
-//
-// Information about all the music
-//
+
+/* Information about all the music */
+
 
 musicinfo_t S_music[] = {
   { 0 },
@@ -113,17 +113,17 @@ musicinfo_t S_music[] = {
   { "dm2ttl", 0 },
   { "dm2int", 0 },
 
-  // custom music from MUSINFO lump
+  /* custom music from MUSINFO lump */
   { "musinfo", 0 }
 };
 
 
-//
-// Information about all the sfx
-//
+
+/* Information about all the sfx */
+
 
 sfxinfo_t S_sfx[] = {
-  // S_sfx[0] needs to be a dummy for odd reasons.
+  /* S_sfx[0] needs to be a dummy for odd reasons. */
   { "none", false,  0, 0, -1, -1, 0 },
 
   { "pistol", false, 64, 0, -1, -1, 0 },
@@ -236,7 +236,7 @@ sfxinfo_t S_sfx[] = {
   { "radio", false, 60, 0, -1, -1, 0 },
   
 #ifdef DOGS
-  // killough 11/98: dog sounds
+  /* killough 11/98: dog sounds */
   { "dgsit",  false,   98, 0, -1, -1, 0 },
   { "dgatk",  false,   70, 0, -1, -1, 0 },
   { "dgact",  false,  120, 0, -1, -1, 0 },
@@ -244,7 +244,7 @@ sfxinfo_t S_sfx[] = {
   { "dgpain", false,   96, 0, -1, -1, 0 },
 #endif
 
-  //e6y
+  /*e6y */
   { "secret", false, 60, 0, -1, -1, 0 },
   { "gibdth", false, 60, 0, -1, -1, 0 },
 };

@@ -256,7 +256,7 @@ void TracerAddPlayerStart(int num, int index)
 {
   if (traces_present)
   {
-    //init
+    /*init */
     if (gametic == 0)
     {
       playerstarts_indexes[num].init_index = index;

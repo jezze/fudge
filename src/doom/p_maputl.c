@@ -44,12 +44,12 @@
 #include "lprintf.h"
 #include "g_game.h"
 #include "g_overflow.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-//
-// P_AproxDistance
-// Gives an estimation of distance (not exact)
-//
+
+/* P_AproxDistance */
+/* Gives an estimation of distance (not exact) */
+
 
 fixed_t CONSTFUNC P_AproxDistance(fixed_t dx, fixed_t dy)
 {
@@ -60,11 +60,11 @@ fixed_t CONSTFUNC P_AproxDistance(fixed_t dx, fixed_t dy)
   return dx+dy-(dy>>1);
 }
 
-//
-// P_PointOnLineSide
-// Returns 0 or 1
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_PointOnLineSide */
+/* Returns 0 or 1 */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 int PUREFUNC P_PointOnLineSide(fixed_t x, fixed_t y, const line_t *line)
 {
@@ -75,19 +75,19 @@ int PUREFUNC P_PointOnLineSide(fixed_t x, fixed_t y, const line_t *line)
     FixedMul(line->dy>>FRACBITS, x-line->v1->x);
 }
 
-//
-// P_BoxOnLineSide
-// Considers the line to be infinite
-// Returns side 0 or 1, -1 if box crosses the line.
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_BoxOnLineSide */
+/* Considers the line to be infinite */
+/* Returns side 0 or 1, -1 if box crosses the line. */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 int PUREFUNC P_BoxOnLineSide(const fixed_t *tmbox, const line_t *ld)
 {
   switch (ld->slopetype)
     {
       int p;
-    default: // shut up compiler warnings -- killough
+    default: /* shut up compiler warnings -- killough */
     case ST_HORIZONTAL:
       return
       (tmbox[BOXBOTTOM] > ld->v1->y) == (p = tmbox[BOXTOP] > ld->v1->y) ?
@@ -107,11 +107,11 @@ int PUREFUNC P_BoxOnLineSide(const fixed_t *tmbox, const line_t *ld)
     }
 }
 
-//
-// P_PointOnDivlineSide
-// Returns 0 or 1.
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_PointOnDivlineSide */
+/* Returns 0 or 1. */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 int PUREFUNC P_PointOnDivlineSide(fixed_t x, fixed_t y, const divline_t *line)
 {
@@ -122,9 +122,9 @@ int PUREFUNC P_PointOnDivlineSide(fixed_t x, fixed_t y, const divline_t *line)
     FixedMul(y>>8, line->dx>>8) >= FixedMul(line->dy>>8, x>>8);
 }
 
-//
-// P_MakeDivline
-//
+
+/* P_MakeDivline */
+
 
 void P_MakeDivline(const line_t *li, divline_t *dl)
 {
@@ -134,13 +134,13 @@ void P_MakeDivline(const line_t *li, divline_t *dl)
   dl->dy = li->dy;
 }
 
-//
-// P_InterceptVector
-// Returns the fractional intercept point
-// along the first divline.
-// This is only called by the addthings
-// and addlines traversers.
-//
+
+/* P_InterceptVector */
+/* Returns the fractional intercept point */
+/* along the first divline. */
+/* This is only called by the addthings */
+/* and addlines traversers. */
+
 
 /* cph - this is killough's 4/19/98 version of P_InterceptVector and
  *  P_InterceptVector2 (which were interchangeable). We still use this
@@ -167,27 +167,27 @@ fixed_t PUREFUNC P_InterceptVector(const divline_t *v2, const divline_t *v1)
   }
 }
 
-//
-// P_LineOpening
-// Sets opentop and openbottom to the window
-// through a two sided line.
-// OPTIMIZE: keep this precalculated
-//
+
+/* P_LineOpening */
+/* Sets opentop and openbottom to the window */
+/* through a two sided line. */
+/* OPTIMIZE: keep this precalculated */
+
 
 fixed_t opentop;
 fixed_t openbottom;
 fixed_t openrange;
 fixed_t lowfloor;
 
-// moved front and back outside P-LineOpening and changed    // phares 3/7/98
-// them to these so we can pick up the new friction value
-// in PIT_CheckLine()
-sector_t *openfrontsector; // made global                    // phares
-sector_t *openbacksector;  // made global
+/* moved front and back outside P-LineOpening and changed    // phares 3/7/98 */
+/* them to these so we can pick up the new friction value */
+/* in PIT_CheckLine() */
+sector_t *openfrontsector; /* made global                    // phares */
+sector_t *openbacksector;  /* made global */
 
 void P_LineOpening(const line_t *linedef)
 {
-  if (linedef->sidenum[1] == NO_INDEX)      // single sided line
+  if (linedef->sidenum[1] == NO_INDEX)      /* single sided line */
     {
       openrange = 0;
       return;
@@ -214,17 +214,17 @@ void P_LineOpening(const line_t *linedef)
   openrange = opentop - openbottom;
 }
 
-//
-// THING POSITION SETTING
-//
 
-//
-// P_UnsetThingPosition
-// Unlinks a thing from block map and sectors.
-// On each position change, BLOCKMAP and other
-// lookups maintaining lists ot things inside
-// these structures need to be updated.
-//
+/* THING POSITION SETTING */
+
+
+
+/* P_UnsetThingPosition */
+/* Unlinks a thing from block map and sectors. */
+/* On each position change, BLOCKMAP and other */
+/* lookups maintaining lists ot things inside */
+/* these structures need to be updated. */
+
 
 void P_UnsetThingPosition (mobj_t *thing)
 {
@@ -239,24 +239,24 @@ void P_UnsetThingPosition (mobj_t *thing)
 
       mobj_t **sprev = thing->sprev;
       mobj_t  *snext = thing->snext;
-      if ((*sprev = snext))  // unlink from sector list
+      if ((*sprev = snext))  /* unlink from sector list */
         snext->sprev = sprev;
 
-        // phares 3/14/98
-        //
-        // Save the sector list pointed to by touching_sectorlist.
-        // In P_SetThingPosition, we'll keep any nodes that represent
-        // sectors the Thing still touches. We'll add new ones then, and
-        // delete any nodes for sectors the Thing has vacated. Then we'll
-        // put it back into touching_sectorlist. It's done this way to
-        // avoid a lot of deleting/creating for nodes, when most of the
-        // time you just get back what you deleted anyway.
-        //
-        // If this Thing is being removed entirely, then the calling
-        // routine will clear out the nodes in sector_list.
+        /* phares 3/14/98 */
+
+        /* Save the sector list pointed to by touching_sectorlist. */
+        /* In P_SetThingPosition, we'll keep any nodes that represent */
+        /* sectors the Thing still touches. We'll add new ones then, and */
+        /* delete any nodes for sectors the Thing has vacated. Then we'll */
+        /* put it back into touching_sectorlist. It's done this way to */
+        /* avoid a lot of deleting/creating for nodes, when most of the */
+        /* time you just get back what you deleted anyway. */
+
+        /* If this Thing is being removed entirely, then the calling */
+        /* routine will clear out the nodes in sector_list. */
 
       sector_list = thing->touching_sectorlist;
-      thing->touching_sectorlist = NULL; //to be restored by P_SetThingPosition
+      thing->touching_sectorlist = NULL; /*to be restored by P_SetThingPosition */
     }
 
   if (!(thing->flags & MF_NOBLOCKMAP))
@@ -273,28 +273,28 @@ void P_UnsetThingPosition (mobj_t *thing)
        */
 
       mobj_t *bnext, **bprev = thing->bprev;
-      if (bprev && (*bprev = bnext = thing->bnext))  // unlink from block map
+      if (bprev && (*bprev = bnext = thing->bnext))  /* unlink from block map */
         bnext->bprev = bprev;
     }
 }
 
-//
-// P_SetThingPosition
-// Links a thing into both a block and a subsector
-// based on it's x y.
-// Sets thing->subsector properly
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_SetThingPosition */
+/* Links a thing into both a block and a subsector */
+/* based on it's x y. */
+/* Sets thing->subsector properly */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 void P_SetThingPosition(mobj_t *thing)
-{                                                      // link into subsector
+{                                                      /* link into subsector */
   subsector_t *ss = thing->subsector = R_PointInSubsector(thing->x, thing->y);
   if (!(thing->flags & MF_NOSECTOR))
     {
-      // invisible things don't go into the sector links
+      /* invisible things don't go into the sector links */
 
-      // killough 8/11/98: simpler scheme using pointer-to-pointer prev
-      // pointers, allows head nodes to be treated like everything else
+      /* killough 8/11/98: simpler scheme using pointer-to-pointer prev */
+      /* pointers, allows head nodes to be treated like everything else */
 
       mobj_t **link = &ss->sector->thinglist;
       mobj_t *snext = *link;
@@ -303,34 +303,34 @@ void P_SetThingPosition(mobj_t *thing)
       thing->sprev = link;
       *link = thing;
 
-      // phares 3/16/98
-      //
-      // If sector_list isn't NULL, it has a collection of sector
-      // nodes that were just removed from this Thing.
+      /* phares 3/16/98 */
 
-      // Collect the sectors the object will live in by looking at
-      // the existing sector_list and adding new nodes and deleting
-      // obsolete ones.
+      /* If sector_list isn't NULL, it has a collection of sector */
+      /* nodes that were just removed from this Thing. */
 
-      // When a node is deleted, its sector links (the links starting
-      // at sector_t->touching_thinglist) are broken. When a node is
-      // added, new sector links are created.
+      /* Collect the sectors the object will live in by looking at */
+      /* the existing sector_list and adding new nodes and deleting */
+      /* obsolete ones. */
+
+      /* When a node is deleted, its sector links (the links starting */
+      /* at sector_t->touching_thinglist) are broken. When a node is */
+      /* added, new sector links are created. */
 
       P_CreateSecNodeList(thing,thing->x,thing->y);
-      thing->touching_sectorlist = sector_list; // Attach to Thing's mobj_t
-      sector_list = NULL; // clear for next time
+      thing->touching_sectorlist = sector_list; /* Attach to Thing's mobj_t */
+      sector_list = NULL; /* clear for next time */
     }
 
-  // link into blockmap
+  /* link into blockmap */
   if (!(thing->flags & MF_NOBLOCKMAP))
     {
-      // inert things don't need to be in blockmap
+      /* inert things don't need to be in blockmap */
       int blockx = P_GetSafeBlockX(thing->x - bmaporgx);
       int blocky = P_GetSafeBlockY(thing->y - bmaporgy);
       if (blockx>=0 && blockx < bmapwidth && blocky>=0 && blocky < bmapheight)
         {
-        // killough 8/11/98: simpler scheme using pointer-to-pointer prev
-        // pointers, allows head nodes to be treated like everything else
+        /* killough 8/11/98: simpler scheme using pointer-to-pointer prev */
+        /* pointers, allows head nodes to be treated like everything else */
 
         mobj_t **link = &blocklinks[blocky*bmapwidth+blockx];
         mobj_t *bnext = *link;
@@ -339,48 +339,48 @@ void P_SetThingPosition(mobj_t *thing)
         thing->bprev = link;
         *link = thing;
       }
-      else        // thing is off the map
+      else        /* thing is off the map */
         thing->bnext = NULL, thing->bprev = NULL;
     }
 }
 
-//
-// BLOCK MAP ITERATORS
-// For each line/thing in the given mapblock,
-// call the passed PIT_* function.
-// If the function returns false,
-// exit with false without checking anything else.
-//
 
-//
-// P_BlockLinesIterator
-// The validcount flags are used to avoid checking lines
-// that are marked in multiple mapblocks,
-// so increment validcount before the first call
-// to P_BlockLinesIterator, then make one or more calls
-// to it.
-//
-// killough 5/3/98: reformatted, cleaned up
+/* BLOCK MAP ITERATORS */
+/* For each line/thing in the given mapblock, */
+/* call the passed PIT_* function. */
+/* If the function returns false, */
+/* exit with false without checking anything else. */
+
+
+
+/* P_BlockLinesIterator */
+/* The validcount flags are used to avoid checking lines */
+/* that are marked in multiple mapblocks, */
+/* so increment validcount before the first call */
+/* to P_BlockLinesIterator, then make one or more calls */
+/* to it. */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 dboolean P_BlockLinesIterator(int x, int y, dboolean func(line_t*))
 {
   int        offset;
-  const int  *list;   // killough 3/1/98: for removal of blockmap limit
+  const int  *list;   /* killough 3/1/98: for removal of blockmap limit */
 
   if (x<0 || y<0 || x>=bmapwidth || y>=bmapheight)
     return true;
   offset = y*bmapwidth+x;
   offset = *(blockmap+offset);
-  list = blockmaplump+offset;     // original was reading         // phares
-                                  // delmiting 0 as linedef 0     // phares
+  list = blockmaplump+offset;     /* original was reading         // phares */
+                                  /* delmiting 0 as linedef 0     // phares */
 
-  // killough 1/31/98: for compatibility we need to use the old method.
-  // Most demos go out of sync, and maybe other problems happen, if we
-  // don't consider linedef 0. For safety this should be qualified.
+  /* killough 1/31/98: for compatibility we need to use the old method. */
+  /* Most demos go out of sync, and maybe other problems happen, if we */
+  /* don't consider linedef 0. For safety this should be qualified. */
 
-  if (!demo_compatibility) // killough 2/22/98: demo_compatibility check
-    list++;     // skip 0 starting delimiter                      // phares
-  for ( ; *list != -1 ; list++)                                   // phares
+  if (!demo_compatibility) /* killough 2/22/98: demo_compatibility check */
+    list++;     /* skip 0 starting delimiter                      // phares */
+  for ( ; *list != -1 ; list++)                                   /* phares */
     {
       line_t *ld;
 #ifdef RANGECHECK
@@ -389,18 +389,18 @@ dboolean P_BlockLinesIterator(int x, int y, dboolean func(line_t*))
 #endif
       ld = &lines[*list];
       if (ld->validcount == validcount)
-        continue;       // line has already been checked
+        continue;       /* line has already been checked */
       ld->validcount = validcount;
       if (!func(ld))
         return false;
     }
-  return true;  // everything was checked
+  return true;  /* everything was checked */
 }
 
-//
-// P_BlockThingsIterator
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_BlockThingsIterator */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 dboolean P_BlockThingsIterator(int x, int y, dboolean func(mobj_t*))
 {
@@ -412,14 +412,14 @@ dboolean P_BlockThingsIterator(int x, int y, dboolean func(mobj_t*))
   return true;
 }
 
-//
-// INTERCEPT ROUTINES
-//
 
-// 1/11/98 killough: Intercept limit removed
+/* INTERCEPT ROUTINES */
+
+
+/* 1/11/98 killough: Intercept limit removed */
 intercept_t *intercepts, *intercept_p;
 
-// Check for limit and double size if necessary -- killough
+/* Check for limit and double size if necessary -- killough */
 void check_intercept(void)
 {
   static size_t num_intercepts;
@@ -434,15 +434,15 @@ void check_intercept(void)
 
 divline_t trace;
 
-// PIT_AddLineIntercepts.
-// Looks for lines in the given block
-// that intercept the given trace
-// to add to the intercepts list.
-//
-// A line is crossed if its endpoints
-// are on opposite sides of the trace.
-//
-// killough 5/3/98: reformatted, cleaned up
+/* PIT_AddLineIntercepts. */
+/* Looks for lines in the given block */
+/* that intercept the given trace */
+/* to add to the intercepts list. */
+
+/* A line is crossed if its endpoints */
+/* are on opposite sides of the trace. */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 dboolean PIT_AddLineIntercepts(line_t *ld)
 {
@@ -451,7 +451,7 @@ dboolean PIT_AddLineIntercepts(line_t *ld)
   fixed_t   frac;
   divline_t dl;
 
-  // avoid precision problems with two routines
+  /* avoid precision problems with two routines */
   if (trace.dx >  FRACUNIT*16 || trace.dy >  FRACUNIT*16 ||
       trace.dx < -FRACUNIT*16 || trace.dy < -FRACUNIT*16)
     {
@@ -465,30 +465,30 @@ dboolean PIT_AddLineIntercepts(line_t *ld)
     }
 
   if (s1 == s2)
-    return true;        // line isn't crossed
+    return true;        /* line isn't crossed */
 
-  // hit the line
+  /* hit the line */
   P_MakeDivline(ld, &dl);
   frac = P_InterceptVector(&trace, &dl);
 
   if (frac < 0)
-    return true;        // behind source
+    return true;        /* behind source */
 
-  check_intercept();    // killough
+  check_intercept();    /* killough */
 
   intercept_p->frac = frac;
   intercept_p->isaline = true;
   intercept_p->d.line = ld;
-  InterceptsOverrun(intercept_p - intercepts, intercept_p);//e6y
+  InterceptsOverrun(intercept_p - intercepts, intercept_p);/*e6y */
   intercept_p++;
 
-  return true;  // continue
+  return true;  /* continue */
 }
 
-//
-// PIT_AddThingIntercepts
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* PIT_AddThingIntercepts */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 dboolean PIT_AddThingIntercepts(mobj_t *thing)
 {
@@ -498,7 +498,7 @@ dboolean PIT_AddThingIntercepts(mobj_t *thing)
   divline_t dl;
   fixed_t   frac;
 
-  // check a corner to corner crossection for hit
+  /* check a corner to corner crossection for hit */
   if ((trace.dx ^ trace.dy) > 0)
     {
       x1 = thing->x - thing->radius;
@@ -518,7 +518,7 @@ dboolean PIT_AddThingIntercepts(mobj_t *thing)
   s2 = P_PointOnDivlineSide (x2, y2, &trace);
 
   if (s1 == s2)
-    return true;                // line isn't crossed
+    return true;                /* line isn't crossed */
 
   dl.x = x1;
   dl.y = y1;
@@ -528,25 +528,25 @@ dboolean PIT_AddThingIntercepts(mobj_t *thing)
   frac = P_InterceptVector (&trace, &dl);
 
   if (frac < 0)
-    return true;                // behind source
+    return true;                /* behind source */
 
-  check_intercept();            // killough
+  check_intercept();            /* killough */
 
   intercept_p->frac = frac;
   intercept_p->isaline = false;
   intercept_p->d.thing = thing;
-  InterceptsOverrun(intercept_p - intercepts, intercept_p);//e6y
+  InterceptsOverrun(intercept_p - intercepts, intercept_p);/*e6y */
   intercept_p++;
 
-  return true;          // keep going
+  return true;          /* keep going */
 }
 
-//
-// P_TraverseIntercepts
-// Returns true if the traverser function returns true
-// for all lines.
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_TraverseIntercepts */
+/* Returns true if the traverser function returns true */
+/* for all lines. */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 dboolean P_TraverseIntercepts(traverser_t func, fixed_t maxfrac)
 {
@@ -560,22 +560,22 @@ dboolean P_TraverseIntercepts(traverser_t func, fixed_t maxfrac)
         if (scan->frac < dist)
           dist = (in=scan)->frac;
       if (dist > maxfrac)
-        return true;    // checked everything in range
+        return true;    /* checked everything in range */
       if (!func(in))
-        return false;           // don't bother going farther
+        return false;           /* don't bother going farther */
       in->frac = INT_MAX;
     }
-  return true;                  // everything was traversed
+  return true;                  /* everything was traversed */
 }
 
-//
-// P_PathTraverse
-// Traces a line from x1,y1 to x2,y2,
-// calling the traverser function for each.
-// Returns true if the traverser function returns true
-// for all lines.
-//
-// killough 5/3/98: reformatted, cleaned up
+
+/* P_PathTraverse */
+/* Traces a line from x1,y1 to x2,y2, */
+/* calling the traverser function for each. */
+/* Returns true if the traverser function returns true */
+/* for all lines. */
+
+/* killough 5/3/98: reformatted, cleaned up */
 
 dboolean P_PathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
                        int flags, dboolean trav(intercept_t *))
@@ -594,10 +594,10 @@ dboolean P_PathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
   intercept_p = intercepts;
 
   if (!((x1-bmaporgx)&(MAPBLOCKSIZE-1)))
-    x1 += FRACUNIT;     // don't side exactly on a line
+    x1 += FRACUNIT;     /* don't side exactly on a line */
 
   if (!((y1-bmaporgy)&(MAPBLOCKSIZE-1)))
-    y1 += FRACUNIT;     // don't side exactly on a line
+    y1 += FRACUNIT;     /* don't side exactly on a line */
 
   trace.x = x1;
   trace.y = y1;
@@ -686,9 +686,9 @@ dboolean P_PathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
 
   xintercept = mapx1 + FixedMul(partial, xstep);
 
-  // Step through map blocks.
-  // Count is present to prevent a round off error
-  // from skipping the break.
+  /* Step through map blocks. */
+  /* Count is present to prevent a round off error */
+  /* from skipping the break. */
 
   mapx = xt1;
   mapy = yt1;
@@ -697,11 +697,11 @@ dboolean P_PathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
     {
       if (flags & PT_ADDLINES)
         if (!P_BlockLinesIterator(mapx, mapy,PIT_AddLineIntercepts))
-          return false; // early out
+          return false; /* early out */
 
       if (flags & PT_ADDTHINGS)
         if (!P_BlockThingsIterator(mapx, mapy,PIT_AddThingIntercepts))
-          return false; // early out
+          return false; /* early out */
 
       if (mapx == xt2 && mapy == yt2)
         break;
@@ -719,45 +719,45 @@ dboolean P_PathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
           }
     }
 
-  // go through the sorted list
+  /* go through the sorted list */
   return P_TraverseIntercepts(trav, FRACUNIT);
 }
 
-// MAES: support 512x512 blockmaps.
+/* MAES: support 512x512 blockmaps. */
 int P_GetSafeBlockX(int coord)
 {
   coord >>= MAPBLOCKSHIFT;
 
-  // If x is LE than those special values, interpret as positive.
-  // Otherwise, leave it as it is.
+  /* If x is LE than those special values, interpret as positive. */
+  /* Otherwise, leave it as it is. */
   if (comperr(comperr_blockmap) && coord <= blockmapxneg)
-    return coord & 0x1FF; // Broke width boundary
+    return coord & 0x1FF; /* Broke width boundary */
 
   return coord;
 }
 
-// MAES: support 512x512 blockmaps.
+/* MAES: support 512x512 blockmaps. */
 int P_GetSafeBlockY(int coord)
 {
   coord >>= MAPBLOCKSHIFT;
 
-  // If y is LE than those special values, interpret as positive.
-  // Otherwise, leave it as it is.
+  /* If y is LE than those special values, interpret as positive. */
+  /* Otherwise, leave it as it is. */
   if (comperr(comperr_blockmap) && coord <= blockmapyneg)
-    return coord & 0x1FF; // Broke width boundary
+    return coord & 0x1FF; /* Broke width boundary */
 
   return coord;
 }
 
-// e6y
-//
-// Intercepts memory table.  This is where various variables are located
-// in memory in Vanilla Doom.  When the intercepts table overflows, we
-// need to write to them.
-//
-// Almost all of the values to overwrite are 32-bit integers, except for
-// playerstarts, which is effectively an array of 16-bit integers and
-// must be treated differently.
+/* e6y */
+
+/* Intercepts memory table.  This is where various variables are located */
+/* in memory in Vanilla Doom.  When the intercepts table overflows, we */
+/* need to write to them. */
+
+/* Almost all of the values to overwrite are 32-bit integers, except for */
+/* playerstarts, which is effectively an array of 16-bit integers and */
+/* must be treated differently. */
 
 extern fixed_t bulletslope;
 

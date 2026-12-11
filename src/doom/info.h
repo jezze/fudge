@@ -188,10 +188,10 @@ typedef enum
   SPR_DOGS, /* killough 7/19/98: Marine's best friend :) */
 #endif
 
-  SPR_PLS1, // killough 7/19/98: first  of two plasma fireballs in the beta
-  SPR_PLS2, // killough 7/19/98: second of two plasma fireballs in the beta
-  SPR_BON3, // killough 7/11/98: evil sceptre in beta version
-  SPR_BON4, // killough 7/11/98: unholy bible in beta version
+  SPR_PLS1, /* killough 7/19/98: first  of two plasma fireballs in the beta */
+  SPR_PLS2, /* killough 7/19/98: second of two plasma fireballs in the beta */
+  SPR_BON3, /* killough 7/11/98: evil sceptre in beta version */
+  SPR_BON4, /* killough 7/11/98: unholy bible in beta version */
 
   NUMSPRITES  /* counter of how many there are */
 
@@ -1177,7 +1177,7 @@ typedef enum
   S_DETONATE2,
   S_DETONATE3,
 
-  // always count dog states, even if dogs are disabled
+  /* always count dog states, even if dogs are disabled */
   S_DOGS_STND,      /* killough 7/19/98: Marine's best friend :) */
   S_DOGS_STND2,
   S_DOGS_RUN1,
@@ -1206,13 +1206,13 @@ typedef enum
   S_DOGS_RAISE5,
   S_DOGS_RAISE6,
 
-  // add dummy beta bfg / lost soul frames for dehacked compatibility
-  // fixes bug #1576151 (part 2)
-  S_OLDBFG1,  // killough 7/11/98: the old BFG's 43 firing frames
+  /* add dummy beta bfg / lost soul frames for dehacked compatibility */
+  /* fixes bug #1576151 (part 2) */
+  S_OLDBFG1,  /* killough 7/11/98: the old BFG's 43 firing frames */
   S_OLDBFG42 = S_OLDBFG1+41,
   S_OLDBFG43,
 
-  S_PLS1BALL,      // killough 7/19/98: first plasma fireball in the beta
+  S_PLS1BALL,      /* killough 7/19/98: first plasma fireball in the beta */
   S_PLS1BALL2,
   S_PLS1EXP,
   S_PLS1EXP2,
@@ -1220,15 +1220,15 @@ typedef enum
   S_PLS1EXP4,
   S_PLS1EXP5,
 
-  S_PLS2BALL,     // killough 7/19/98: second plasma fireball in the beta
+  S_PLS2BALL,     /* killough 7/19/98: second plasma fireball in the beta */
   S_PLS2BALL2,
   S_PLS2BALLX1,
   S_PLS2BALLX2,
   S_PLS2BALLX3,
-  S_BON3, // killough 7/11/98: evil sceptre in beta version
-  S_BON4, // killough 7/11/98: unholy bible in beta version
+  S_BON3, /* killough 7/11/98: evil sceptre in beta version */
+  S_BON4, /* killough 7/11/98: unholy bible in beta version */
 
-  // killough 10/98: beta lost souls were different from their modern cousins
+  /* killough 10/98: beta lost souls were different from their modern cousins */
   S_BSKUL_STND,
   S_BSKUL_RUN1,
   S_BSKUL_RUN2,
@@ -1434,10 +1434,10 @@ typedef enum {
   MT_DOGS,    /* killough 7/19/98: Marine's best friend */
 #endif
 
-  MT_PLASMA1, // killough 7/11/98: first  of alternating beta plasma fireballs
-  MT_PLASMA2, // killough 7/11/98: second of alternating beta plasma fireballs
-  MT_SCEPTRE, // killough 7/11/98: evil sceptre in beta version
-  MT_BIBLE,   // killough 7/11/98: unholy bible in beta version
+  MT_PLASMA1, /* killough 7/11/98: first  of alternating beta plasma fireballs */
+  MT_PLASMA2, /* killough 7/11/98: second of alternating beta plasma fireballs */
+  MT_SCEPTRE, /* killough 7/11/98: evil sceptre in beta version */
+  MT_BIBLE,   /* killough 7/11/98: unholy bible in beta version */
 
   MT_MUSICSOURCE, /* MUSINFO lump */
   MT_GIBDTH,
@@ -1457,7 +1457,7 @@ typedef enum {
   MT_STEALTHSHOTGUY,
   MT_STEALTHZOMBIE,
 
-  NUMMOBJTYPES  // Counter of how many there are
+  NUMMOBJTYPES  /* Counter of how many there are */
 } mobjtype_t;
 
 /********************************************************************

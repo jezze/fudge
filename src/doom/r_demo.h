@@ -41,9 +41,9 @@
 #include "d_player.h"
 #include "w_wad.h"
 
-//
-// Smooth playing stuff
-//
+
+/* Smooth playing stuff */
+
 
 #define SMOOTH_PLAYING_MAXFACTOR 16 
 
@@ -55,9 +55,9 @@ void R_SmoothPlaying_Add(int delta);
 angle_t R_SmoothPlaying_Get(player_t *player);
 void R_ResetAfterTeleport(player_t *player);
 
-//
-// DemoEx stuff
-//
+
+/* DemoEx stuff */
+
 
 typedef struct
 {
@@ -125,4 +125,4 @@ int IsDemoContinue(void);
 
 int LoadDemo(const char *name, const byte **buffer, int *length, int *lump);
 
-#endif // __R_DEMO__
+#endif /* __R_DEMO__ */

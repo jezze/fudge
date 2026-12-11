@@ -44,7 +44,7 @@ typedef enum                /* Logical output levels */
   LO_ERROR=8,               /* global masks: cons_output_mask,cons_error_mask. */
   LO_FATAL=16,
   LO_DEBUG=32,
-  LO_ALWAYS=64,
+  LO_ALWAYS=64
 } OutputLevels;
 
 #ifndef __GNUC__

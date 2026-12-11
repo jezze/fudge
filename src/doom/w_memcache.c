@@ -32,7 +32,7 @@
  *-----------------------------------------------------------------------------
  */
 
-// use config.h if autoconf made one -- josh
+/* use config.h if autoconf made one -- josh */
 #include "config.h"
 
 #include "doomstat.h"
@@ -82,7 +82,7 @@ static void W_ReportLocks(void)
  */
 void W_InitCache(void)
 {
-  // set up caching
+  /* set up caching */
   cachelump = calloc(sizeof *cachelump, numlumps);
   if (!cachelump)
     I_Error ("W_Init: Couldn't allocate lumpcache");
@@ -110,7 +110,7 @@ const void *W_CacheLumpNum(int lump)
     I_Error ("W_CacheLumpNum: %i >= numlumps",lump);
 #endif
 
-  if (!cachelump[lump].cache)      // read the lump in
+  if (!cachelump[lump].cache)      /* read the lump in */
     W_ReadLump(lump, Z_Malloc(W_LumpLength(lump), PU_CACHE, &cachelump[lump].cache));
 
   /* cph - if wasn't locked but now is, tell z_zone to hold it */

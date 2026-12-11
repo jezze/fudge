@@ -40,7 +40,7 @@
 #include "i_main.h"
 #include "i_system.h"
 #include "m_argv.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
 int cons_error_mask = -1-LO_INFO; /* all but LO_INFO when redir'd */
 int cons_output_mask = -1;        /* all output enabled */
@@ -91,7 +91,7 @@ void I_Error(const char *error, ...)
   I_SafeExit(-1);
 }
 
-// Attempt to compensate for lack of va_copy
+/* Attempt to compensate for lack of va_copy */
 
 #ifndef va_copy
 # ifdef __va_copy
@@ -101,7 +101,7 @@ void I_Error(const char *error, ...)
 # endif
 #endif
 
-// Wrapper to handle non-standard stdio implementations
+/* Wrapper to handle non-standard stdio implementations */
 
 int doom_vsnprintf(char *buf, size_t max, const char *fmt, va_list va)
 {
@@ -115,9 +115,9 @@ int doom_vsnprintf(char *buf, size_t max, const char *fmt, va_list va)
   rv = vsnprintf(buf, max, fmt, vc);
   va_end(vc);
 
-  if (rv < 0) // Handle an unhelpful return value.
+  if (rv < 0) /* Handle an unhelpful return value. */
   {
-    // write into a scratch buffer that keeps growing until the output fits
+    /* write into a scratch buffer that keeps growing until the output fits */
     static char *backbuffer;
     static size_t backsize = 1024;
 
@@ -141,7 +141,7 @@ int doom_vsnprintf(char *buf, size_t max, const char *fmt, va_list va)
     }
   }
 
-  if (buf && (size_t) rv >= max && buf[max-1]) // ensure null-termination
+  if (buf && (size_t) rv >= max && buf[max-1]) /* ensure null-termination */
     buf[max-1] = '\0';
 
   return rv;

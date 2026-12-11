@@ -54,4 +54,4 @@ inline static void* Z_BCalloc(struct block_memory_alloc_s *pzone)
 
 void Z_BFree(struct block_memory_alloc_s *pzone, void* p);
 
-#endif //__Z_BMALLOC__
+#endif /*__Z_BMALLOC__ */

@@ -72,41 +72,41 @@
 #include "r_main.h"
 #include "r_fps.h"
 #include "d_main.h"
-#include "d_deh.h"  // Ty 04/08/98 - Externalizations
-#include "lprintf.h"  // jff 08/03/98 - declaration of lprintf
+#include "d_deh.h"  /* Ty 04/08/98 - Externalizations */
+#include "lprintf.h"  /* jff 08/03/98 - declaration of lprintf */
 #include "am_map.h"
 
-//e6y
+/*e6y */
 #include "r_demo.h"
 #include "e6y.h"
 
-// NSM
+/* NSM */
 #include "i_capture.h"
 
-void GetFirstMap(int *ep, int *map); // Ty 08/29/98 - add "-warp x" functionality
+void GetFirstMap(int *ep, int *map); /* Ty 08/29/98 - add "-warp x" functionality */
 static void D_PageDrawer(void);
 
-// CPhipps - removed wadfiles[] stuff
+/* CPhipps - removed wadfiles[] stuff */
 
-dboolean devparm;        // started game with -devparm
+dboolean devparm;        /* started game with -devparm */
 
-// jff 1/24/98 add new versions of these variables to remember command line
-dboolean clnomonsters;   // checkparm of -nomonsters
-dboolean clrespawnparm;  // checkparm of -respawn
-dboolean clfastparm;     // checkparm of -fast
-// jff 1/24/98 end definition of command line version of play mode switches
+/* jff 1/24/98 add new versions of these variables to remember command line */
+dboolean clnomonsters;   /* checkparm of -nomonsters */
+dboolean clrespawnparm;  /* checkparm of -respawn */
+dboolean clfastparm;     /* checkparm of -fast */
+/* jff 1/24/98 end definition of command line version of play mode switches */
 
-dboolean nomonsters;     // working -nomonsters
-dboolean respawnparm;    // working -respawn
-dboolean fastparm;       // working -fast
+dboolean nomonsters;     /* working -nomonsters */
+dboolean respawnparm;    /* working -respawn */
+dboolean fastparm;       /* working -fast */
 
-dboolean singletics = false; // debug flag to cancel adaptiveness
+dboolean singletics = false; /* debug flag to cancel adaptiveness */
 
-//jff 1/22/98 parms for disabling music and sound
+/*jff 1/22/98 parms for disabling music and sound */
 dboolean nosfxparm;
 dboolean nomusicparm;
 
-//jff 4/18/98
+/*jff 4/18/98 */
 extern dboolean inhelpscreens;
 extern dboolean BorderNeedRefresh;
 
@@ -119,9 +119,9 @@ int ffmap;
 
 dboolean advancedemo;
 
-char    *basesavegame;             // killough 2/16/98: savegame directory
+char    *basesavegame;             /* killough 2/16/98: savegame directory */
 
-//jff 4/19/98 list of standard IWAD names
+/*jff 4/19/98 list of standard IWAD names */
 const char *const standard_iwads[]=
 {
   "doom2f.wad",
@@ -143,7 +143,7 @@ const char *const standard_iwads[]=
   "bfgdoom2.wad",
   "bfgdoom.wad",
 };
-//e6y static 
+/*e6y static */
 const int nstandard_iwads = sizeof standard_iwads/sizeof*standard_iwads;
 
 /*
@@ -160,24 +160,24 @@ void D_PostEvent(event_t *ev)
   /* cph - suppress all input events at game start
    * FIXME: This is a lousy kludge */
   
-  // e6y
-  // Is this condition needed here?
-  // Moved to I_StartTic()
-  // if (gametic < 3) return;
+  /* e6y */
+  /* Is this condition needed here? */
+  /* Moved to I_StartTic() */
+  /* if (gametic < 3) return; */
 
-  // Allow only sensible keys during skipping
+  /* Allow only sensible keys during skipping */
   if (doSkip)
   {
     if (ev->type == ev_keydown || ev->type == ev_keyup)
     {
       if (ev->data1 == key_quit)
       {
-        // Immediate exit if key_quit is pressed in skip mode
+        /* Immediate exit if key_quit is pressed in skip mode */
         I_SafeExit(0);
       }
       else
       {
-        // key_use is used for seeing the current frame
+        /* key_use is used for seeing the current frame */
         if (ev->data1 != key_use && ev->data1 != key_demo_skip)
         {
           return;
@@ -196,25 +196,25 @@ void D_PostEvent(event_t *ev)
 	G_Responder(ev);
 }
 
-//
-// D_Wipe
-//
-// CPhipps - moved the screen wipe code from D_Display to here
-// The screens to wipe between are already stored, this just does the timing
-// and screen updating
+
+/* D_Wipe */
+
+/* CPhipps - moved the screen wipe code from D_Display to here */
+/* The screens to wipe between are already stored, this just does the timing */
+/* and screen updating */
 
 static void D_Wipe(void)
 {
   dboolean done;
   int wipestart = I_GetTime () - 1;
 
-  if (!render_wipescreen || record_sound || recordisplaying) return;//e6y
+  if (!render_wipescreen || record_sound || recordisplaying) return;/*e6y */
   do
     {
       int nowtime, tics;
       do
         {
-          I_uSleep(5000); // CPhipps - don't thrash cpu in this loop
+          I_uSleep(5000); /* CPhipps - don't thrash cpu in this loop */
           nowtime = I_GetTime();
           tics = nowtime - wipestart;
         }
@@ -222,18 +222,18 @@ static void D_Wipe(void)
       wipestart = nowtime;
       done = wipe_ScreenWipe(tics);
       I_UpdateNoBlit();
-      M_Drawer();                   // menu is drawn even on top of wipes
-      I_FinishUpdate();             // page flip or blit buffer
+      M_Drawer();                   /* menu is drawn even on top of wipes */
+      I_FinishUpdate();             /* page flip or blit buffer */
     }
   while (!done);
 }
 
-//
-// D_Display
-//  draw current display, possibly wiping it from the previous
-//
 
-// wipegamestate can be set to -1 to force a wipe on the next draw
+/* D_Display */
+/*  draw current display, possibly wiping it from the previous */
+
+
+/* wipegamestate can be set to -1 to force a wipe on the next draw */
 gamestate_t    wipegamestate = GS_DEMOSCREEN;
 extern dboolean setsizeneeded;
 extern int     showMessages;
@@ -246,7 +246,7 @@ void D_Display (fixed_t frac)
   dboolean wipe;
   dboolean viewactive = false, isborder = false;
 
-  // e6y
+  /* e6y */
   extern dboolean gamekeydown[];
   if (doSkip)
   {
@@ -259,29 +259,29 @@ void D_Display (fixed_t frac)
   
   if (!doSkip || !gamekeydown[key_use])
 
-  if (nodrawers)                    // for comparative timing / profiling
+  if (nodrawers)                    /* for comparative timing / profiling */
     return;
 
   if (!I_StartDisplay())
     return;
 
-  if (setsizeneeded) {               // change the view size if needed
+  if (setsizeneeded) {               /* change the view size if needed */
     R_ExecuteSetViewSize();
-    oldgamestate = -1;            // force background redraw
+    oldgamestate = -1;            /* force background redraw */
   }
 
-  // save the current screen if about to wipe
+  /* save the current screen if about to wipe */
   if ((wipe = (gamestate != wipegamestate)))
   {
     wipe_StartScreen();
     R_ResetViewInterpolation();
   }
 
-  if (gamestate != GS_LEVEL) { // Not a level
+  if (gamestate != GS_LEVEL) { /* Not a level */
     switch (oldgamestate) {
     case -1:
     case GS_LEVEL:
-      V_SetPalette(0); // cph - use default (basic) palette
+      V_SetPalette(0); /* cph - use default (basic) palette */
     default:
       break;
     }
@@ -299,54 +299,54 @@ void D_Display (fixed_t frac)
     default:
       break;
     }
-  } else if (gametic != basetic) { // In a level
+  } else if (gametic != basetic) { /* In a level */
     dboolean redrawborderstuff;
 
     HU_Erase();
 
-    // Work out if the player view is visible, and if there is a border
+    /* Work out if the player view is visible, and if there is a border */
     viewactive = (!(automapmode & am_active) || (automapmode & am_overlay)) && !inhelpscreens;
     isborder = viewactive ? (viewheight != SCREENHEIGHT) : (!inhelpscreens && (automapmode & am_active));
 
     if (oldgamestate != GS_LEVEL) {
-      R_FillBackScreen ();    // draw the pattern into the back screen
+      R_FillBackScreen ();    /* draw the pattern into the back screen */
       redrawborderstuff = isborder;
     } else {
-      // CPhipps -
-      // If there is a border, and either there was no border last time,
-      // or the border might need refreshing, then redraw it.
+      /* CPhipps - */
+      /* If there is a border, and either there was no border last time, */
+      /* or the border might need refreshing, then redraw it. */
       redrawborderstuff = isborder && (!isborderstate || borderwillneedredraw);
-      // The border may need redrawing next time if the border surrounds the screen,
-      // and there is a menu being displayed
+      /* The border may need redrawing next time if the border surrounds the screen, */
+      /* and there is a menu being displayed */
       borderwillneedredraw = menuactive && isborder && viewactive;
-      // e6y
-      // I should do it because I call R_RenderPlayerView in all cases,
-      // not only if viewactive is true
+      /* e6y */
+      /* I should do it because I call R_RenderPlayerView in all cases, */
+      /* not only if viewactive is true */
       borderwillneedredraw = (borderwillneedredraw) || 
         (((automapmode & am_active) && !(automapmode & am_overlay)));
     }
     if (redrawborderstuff || (V_GetMode() == VID_MODEGL))
       R_DrawViewBorder();
 
-    // e6y
-    // Boom colormaps should be applied for everything in R_RenderPlayerView
+    /* e6y */
+    /* Boom colormaps should be applied for everything in R_RenderPlayerView */
     use_boom_cm=true;
 
     R_InterpolateView(&players[displayplayer], frac);
 
     R_ClearStats();
 
-    // Now do the drawing
+    /* Now do the drawing */
     if (viewactive || map_always_updates)
     {
       R_RenderPlayerView (&players[displayplayer]);
     }
 
-    // IDRATE cheat
+    /* IDRATE cheat */
     R_ShowStats();
 
-    // e6y
-    // but should NOT be applied for automap, statusbar and HUD
+    /* e6y */
+    /* but should NOT be applied for automap, statusbar and HUD */
     use_boom_cm=false;
     frame_fixedcolormap = 0;
 
@@ -372,30 +372,30 @@ void D_Display (fixed_t frac)
   isborderstate      = isborder;
   oldgamestate = wipegamestate = gamestate;
 
-  // draw pause pic
+  /* draw pause pic */
   if (paused && (menuactive != mnact_full)) {
-    // Simplified the "logic" here and no need for x-coord caching - POPE
+    /* Simplified the "logic" here and no need for x-coord caching - POPE */
     V_DrawNamePatch((320 - V_NamePatchWidth("M_PAUSE"))/2, 4,
                     0, "M_PAUSE", CR_DEFAULT, VPT_STRETCH);
   }
 
-  // menus go directly to the screen
-  M_Drawer();          // menu is drawn even on top of everything
+  /* menus go directly to the screen */
+  M_Drawer();          /* menu is drawn even on top of everything */
   D_BuildNewTiccmds();
 
-  HU_DrawDemoProgress(true); //e6y
+  HU_DrawDemoProgress(true); /*e6y */
 
-  // normal update
+  /* normal update */
   if (!wipe)
-    I_FinishUpdate ();              // page flip or blit buffer
+    I_FinishUpdate ();              /* page flip or blit buffer */
   else {
-    // wipe update
+    /* wipe update */
     wipe_EndScreen();
     D_Wipe();
   }
 
-  // e6y
-  // Don't thrash cpu during pausing or if the window doesnt have focus
+  /* e6y */
+  /* Don't thrash cpu during pausing or if the window doesnt have focus */
   if ( (paused && !walkcamera.type) || (!window_focused) ) {
     I_uSleep(5000);
   }
@@ -403,33 +403,33 @@ void D_Display (fixed_t frac)
   I_EndDisplay();
 }
 
-// CPhipps - Auto screenshot Variables
+/* CPhipps - Auto screenshot Variables */
 
 static int auto_shot_count, auto_shot_time;
 static const char *auto_shot_fname;
 
-//
-//  D_DoomLoop()
-//
-// Not a globally visible function,
-//  just included for source reference,
-//  called by D_DoomMain, never exits.
-// Manages timing and IO,
-//  calls all ?_Responder, ?_Ticker, and ?_Drawer,
-//  calls I_GetTime, I_StartFrame, and I_StartTic
-//
+
+/*  D_DoomLoop() */
+
+/* Not a globally visible function, */
+/*  just included for source reference, */
+/*  called by D_DoomMain, never exits. */
+/* Manages timing and IO, */
+/*  calls all ?_Responder, ?_Ticker, and ?_Drawer, */
+/*  calls I_GetTime, I_StartFrame, and I_StartTic */
+
 
 static void D_DoomLoop(void)
 {
   for (;;)
     {
       WasRenderedInTryRunTics = false;
-      // frame syncronous IO operations
+      /* frame syncronous IO operations */
       I_StartFrame ();
 
       if (ffmap == gamemap) ffmap = 0;
 
-      // process one or more tics
+      /* process one or more tics */
       if (singletics)
         {
           I_StartTic ();
@@ -443,16 +443,16 @@ static void D_DoomLoop(void)
           maketic++;
         }
       else
-        TryRunTics (); // will run at least one tic
+        TryRunTics (); /* will run at least one tic */
 
-      // killough 3/16/98: change consoleplayer to displayplayer
-      if (players[displayplayer].mo) // cph 2002/08/10
-        S_UpdateSounds(players[displayplayer].mo);// move positional sounds
+      /* killough 3/16/98: change consoleplayer to displayplayer */
+      if (players[displayplayer].mo) /* cph 2002/08/10 */
+        S_UpdateSounds(players[displayplayer].mo);/* move positional sounds */
 
-      // Update display, next frame, with current state.
+      /* Update display, next frame, with current state. */
       if (!movement_smooth || !WasRenderedInTryRunTics || gamestate != wipegamestate)
       {
-        // NSM
+        /* NSM */
         if (capturing_video && !doSkip)
         {
           dboolean first = true;
@@ -475,12 +475,12 @@ static void D_DoomLoop(void)
         }
       }
 
-      // CPhipps - auto screenshot
+      /* CPhipps - auto screenshot */
       if (auto_shot_fname && !--auto_shot_count) {
   auto_shot_count = auto_shot_time;
   M_DoScreenShot(auto_shot_fname);
       }
-//e6y
+/*e6y */
       if (avi_shot_fname && !doSkip)
       {
         int len;
@@ -495,47 +495,47 @@ static void D_DoomLoop(void)
 }
 }
 
-//
-//  DEMO LOOP
-//
 
-static int  demosequence;         // killough 5/2/98: made static
+/*  DEMO LOOP */
+
+
+static int  demosequence;         /* killough 5/2/98: made static */
 static int  pagetic;
-static const char *pagename; // CPhipps - const
+static const char *pagename; /* CPhipps - const */
 dboolean bfgedition = 0;
 
-//
-// D_PageTicker
-// Handles timing for warped projection
-//
+
+/* D_PageTicker */
+/* Handles timing for warped projection */
+
 void D_PageTicker(void)
 {
   if (--pagetic < 0)
     D_AdvanceDemo();
 }
 
-//
-// D_PageDrawer
-//
+
+/* D_PageDrawer */
+
 static void D_PageDrawer(void)
 {
-  // proff/nicolas 09/14/98 -- now stretchs bitmaps to fullscreen!
-  // CPhipps - updated for new patch drawing
-  // proff - added M_DrawCredits
+  /* proff/nicolas 09/14/98 -- now stretchs bitmaps to fullscreen! */
+  /* CPhipps - updated for new patch drawing */
+  /* proff - added M_DrawCredits */
   if (pagename)
   {
     V_DrawNamePatch(0, 0, 0, pagename, CR_DEFAULT, VPT_STRETCH);
-    // e6y: wide-res
+    /* e6y: wide-res */
     V_FillBorder(-1, 0);
   }
   else
     M_DrawCredits();
 }
 
-//
-// D_AdvanceDemo
-// Called after each demo or intro demosequence finishes
-//
+
+/* D_AdvanceDemo */
+/* Called after each demo or intro demosequence finishes */
+
 void D_AdvanceDemo (void)
 {
   advancedemo = true;
@@ -619,9 +619,9 @@ static struct
     {
       {NULL},
       {NULL},
-      // e6y
-      // Both Plutonia and TNT are commercial like Doom2,
-      // but in difference from  Doom2, they have demo4 in demo cycle.
+      /* e6y */
+      /* Both Plutonia and TNT are commercial like Doom2, */
+      /* but in difference from  Doom2, they have demo4 in demo cycle. */
       {G_DeferedPlayDemo, "demo4"},
       {D_SetPageName, "CREDIT"},
     },
@@ -664,9 +664,9 @@ void D_DoAdvanceDemo(void)
     (demostates[demosequence][gamemode].name);
 }
 
-//
-// D_StartTitle
-//
+
+/* D_StartTitle */
+
 void D_StartTitle (void)
 {
   gameaction = ga_nothing;
@@ -674,15 +674,15 @@ void D_StartTitle (void)
   D_AdvanceDemo();
 }
 
-//
-// D_AddFile
-//
-// Rewritten by Lee Killough
-//
-// Ty 08/29/98 - add source parm to indicate where this came from
-// CPhipps - static, const char* parameter
-//         - source is an enum
-//         - modified to allocate & use new wadfiles array
+
+/* D_AddFile */
+
+/* Rewritten by Lee Killough */
+
+/* Ty 08/29/98 - add source parm to indicate where this came from */
+/* CPhipps - static, const char* parameter */
+/*         - source is an enum */
+/*         - modified to allocate & use new wadfiles array */
 void D_AddFile (const char *file, wad_source_t source)
 {
   char *gwa_filename=NULL;
@@ -691,17 +691,17 @@ void D_AddFile (const char *file, wad_source_t source)
   wadfiles = realloc(wadfiles, sizeof(*wadfiles)*(numwadfiles+1));
   wadfiles[numwadfiles].name =
     AddDefaultExtension(strcpy(malloc(strlen(file)+5), file), ".wad");
-  wadfiles[numwadfiles].src = source; // Ty 08/29/98
+  wadfiles[numwadfiles].src = source; /* Ty 08/29/98 */
   wadfiles[numwadfiles].handle = 0;
 
-  // No Rest For The Living
+  /* No Rest For The Living */
   len=strlen(wadfiles[numwadfiles].name);
   if (len>=9 && !strnicmp(wadfiles[numwadfiles].name+len-9,"nerve.wad",9))
     gamemission = pack_nerve;
 
   numwadfiles++;
-  // proff: automatically try to add the gwa files
-  // proff - moved from w_wad.c
+  /* proff: automatically try to add the gwa files */
+  /* proff - moved from w_wad.c */
   gwa_filename=AddDefaultExtension(strcpy(malloc(strlen(file)+5), file), ".wad");
   if (strlen(gwa_filename)>4)
     if (!strcasecmp(gwa_filename+(strlen(gwa_filename)-4),".wad"))
@@ -711,15 +711,15 @@ void D_AddFile (const char *file, wad_source_t source)
       ext[1] = 'g'; ext[2] = 'w'; ext[3] = 'a';
       wadfiles = realloc(wadfiles, sizeof(*wadfiles)*(numwadfiles+1));
       wadfiles[numwadfiles].name = gwa_filename;
-      wadfiles[numwadfiles].src = source; // Ty 08/29/98
+      wadfiles[numwadfiles].src = source; /* Ty 08/29/98 */
       wadfiles[numwadfiles].handle = 0;
       numwadfiles++;
     }
 }
 
-// killough 10/98: support -dehout filename
-// cph - made const, don't cache results
-//e6y static 
+/* killough 10/98: support -dehout filename */
+/* cph - made const, don't cache results */
+/*e6y static */
 const char *D_dehout(void)
 {
   int p = M_CheckParm("-dehout");
@@ -728,20 +728,20 @@ const char *D_dehout(void)
   return (p && ++p < myargc ? myargv[p] : NULL);
 }
 
-//
-// CheckIWAD
-//
-// Verify a file is indeed tagged as an IWAD
-// Scan its lumps for levelnames and return gamemode as indicated
-// Detect missing wolf levels in DOOM II
-//
-// The filename to check is passed in iwadname, the gamemode detected is
-// returned in gmode, hassec returns the presence of secret levels
-//
-// jff 4/19/98 Add routine to test IWAD for validity and determine
-// the gamemode from it. Also note if DOOM II, whether secret levels exist
-// CPhipps - const char* for iwadname, made static
-//e6y static 
+
+/* CheckIWAD */
+
+/* Verify a file is indeed tagged as an IWAD */
+/* Scan its lumps for levelnames and return gamemode as indicated */
+/* Detect missing wolf levels in DOOM II */
+
+/* The filename to check is passed in iwadname, the gamemode detected is */
+/* returned in gmode, hassec returns the presence of secret levels */
+
+/* jff 4/19/98 Add routine to test IWAD for validity and determine */
+/* the gamemode from it. Also note if DOOM II, whether secret levels exist */
+/* CPhipps - const char* for iwadname, made static */
+/*e6y static */
 void CheckIWAD(const char *iwadname,GameMode_t *gmode,dboolean *hassec)
 {
   if ( !access (iwadname,R_OK) )
@@ -750,23 +750,23 @@ void CheckIWAD(const char *iwadname,GameMode_t *gmode,dboolean *hassec)
     dboolean noiwad=0;
     FILE* fp;
 
-    // Identify IWAD correctly
+    /* Identify IWAD correctly */
     if ((fp = fopen(iwadname, "rb")))
     {
       wadinfo_t header;
 
-      // read IWAD header
+      /* read IWAD header */
       if (fread(&header, sizeof(header), 1, fp) == 1)
       {
         size_t length;
         filelump_t *fileinfo;
 
-        if (strncmp(header.identification, "IWAD", 4)) // missing IWAD tag in header
+        if (strncmp(header.identification, "IWAD", 4)) /* missing IWAD tag in header */
         {
           noiwad++;
         }
 
-        // read IWAD directory
+        /* read IWAD directory */
         header.numlumps = LittleLong(header.numlumps);
         header.infotableofs = LittleLong(header.infotableofs);
         length = header.numlumps;
@@ -776,7 +776,7 @@ void CheckIWAD(const char *iwadname,GameMode_t *gmode,dboolean *hassec)
             fclose(fp))
           I_Error("CheckIWAD: failed to read directory %s",iwadname);
 
-        // scan directory for levelname lumps
+        /* scan directory for levelname lumps */
         while (length--)
         {
           if (fileinfo[length].name[0] == 'E' &&
@@ -819,12 +819,12 @@ void CheckIWAD(const char *iwadname,GameMode_t *gmode,dboolean *hassec)
 
       }
     }
-    else // error from open call
+    else /* error from open call */
       I_Error("CheckIWAD: Can't open IWAD %s", iwadname);
 
-    // Determine game mode from levels present
-    // Must be a full set for whichever mode is present
-    // Lack of wolf-3d levels also detected here
+    /* Determine game mode from levels present */
+    /* Must be a full set for whichever mode is present */
+    /* Lack of wolf-3d levels also detected here */
 
     *gmode = indetermined;
     *hassec = false;
@@ -840,13 +840,13 @@ void CheckIWAD(const char *iwadname,GameMode_t *gmode,dboolean *hassec)
     else if (sw>=9)
       *gmode = shareware;
   }
-  else // error from access call
+  else /* error from access call */
     I_Error("CheckIWAD: IWAD %s not readable", iwadname);
 }
 
-//
-// AddIWAD
-//
+
+/* AddIWAD */
+
 void AddIWAD(const char *iwad)
 {
   size_t i;
@@ -854,8 +854,8 @@ void AddIWAD(const char *iwad)
   if (!(iwad && *iwad))
     return;
 
-  //jff 9/3/98 use logical output routine
-  lprintf(LO_CONFIRM,"IWAD found: %s\n",iwad); //jff 4/20/98 print only if found
+  /*jff 9/3/98 use logical output routine */
+  lprintf(LO_CONFIRM,"IWAD found: %s\n",iwad); /*jff 4/20/98 print only if found */
   CheckIWAD(iwad,&gamemode,&haswolflevels);
 
   /* jff 8/23/98 set gamemission global appropriately in all cases
@@ -887,28 +887,28 @@ void AddIWAD(const char *iwad)
     break;
   }
   if (gamemode == indetermined)
-    //jff 9/3/98 use logical output routine
+    /*jff 9/3/98 use logical output routine */
     lprintf(LO_WARN,"Unknown Game Version, may not work\n");
   D_AddFile(iwad,source_iwad);
 }
 
-// NormalizeSlashes
-//
-// Remove trailing slashes, translate backslashes to slashes
-// The string to normalize is passed and returned in str
-//
-// jff 4/19/98 Make killoughs slash fixer a subroutine
-//
+/* NormalizeSlashes */
+
+/* Remove trailing slashes, translate backslashes to slashes */
+/* The string to normalize is passed and returned in str */
+
+/* jff 4/19/98 Make killoughs slash fixer a subroutine */
+
 static void NormalizeSlashes(char *str)
 {
   size_t l;
 
-  // killough 1/18/98: Neater / \ handling.
-  // Remove trailing / or \ to prevent // /\ \/ \\, and change \ to /
+  /* killough 1/18/98: Neater / \ handling. */
+  /* Remove trailing / or \ to prevent // /\ \/ \\, and change \ to / */
 
   if (!str || !(l = strlen(str)))
     return;
-  if (str[--l]=='/' || str[l]=='\\')     // killough 1/18/98
+  if (str[--l]=='/' || str[l]=='\\')     /* killough 1/18/98 */
     str[l]=0;
   while (l--)
     if (str[l]=='\\')
@@ -937,39 +937,39 @@ static char *FindIWADFile(void)
   return iwad;
 }
 
-//
-// IdentifyVersion
-//
-// Set the location of the defaults file and the savegame root
-// Locate and validate an IWAD file
-// Determine gamemode from the IWAD
-//
-// supports IWADs with custom names. Also allows the -iwad parameter to
-// specify which iwad is being searched for if several exist in one dir.
-// The -iwad parm may specify:
-//
-// 1) a specific pathname, which must exist (.wad optional)
-// 2) or a directory, which must contain a standard IWAD,
-// 3) or a filename, which must be found in one of the standard places:
-//   a) current dir,
-//   b) exe dir
-//   c) $DOOMWADDIR
-//   d) or $HOME
-//
-// jff 4/19/98 rewritten to use a more advanced search algorithm
+
+/* IdentifyVersion */
+
+/* Set the location of the defaults file and the savegame root */
+/* Locate and validate an IWAD file */
+/* Determine gamemode from the IWAD */
+
+/* supports IWADs with custom names. Also allows the -iwad parameter to */
+/* specify which iwad is being searched for if several exist in one dir. */
+/* The -iwad parm may specify: */
+
+/* 1) a specific pathname, which must exist (.wad optional) */
+/* 2) or a directory, which must contain a standard IWAD, */
+/* 3) or a filename, which must be found in one of the standard places: */
+/*   a) current dir, */
+/*   b) exe dir */
+/*   c) $DOOMWADDIR */
+/*   d) or $HOME */
+
+/* jff 4/19/98 rewritten to use a more advanced search algorithm */
 
 static void IdentifyVersion (void)
 {
-  int         i;    //jff 3/24/98 index of args on commandline
-  struct stat sbuf; //jff 3/24/98 used to test save path for existence
+  int         i;    /*jff 3/24/98 index of args on commandline */
+  struct stat sbuf; /*jff 3/24/98 used to test save path for existence */
   char *iwad;
 
-  // set save path to -save parm or current dir
+  /* set save path to -save parm or current dir */
 
-  //jff 3/27/98 default to current dir
-  //V.Aguilar (5/30/99): In LiNUX, default to $HOME/.lxdoom
+  /*jff 3/27/98 default to current dir */
+  /*V.Aguilar (5/30/99): In LiNUX, default to $HOME/.lxdoom */
   {
-    // CPhipps - use DOOMSAVEDIR if defined
+    /* CPhipps - use DOOMSAVEDIR if defined */
     const char *p = getenv("DOOMSAVEDIR");
 
     if (p == NULL)
@@ -978,19 +978,19 @@ static void IdentifyVersion (void)
     free(basesavegame);
     basesavegame = strdup(p);
   }
-  if ((i=M_CheckParm("-save")) && i<myargc-1) //jff 3/24/98 if -save present
+  if ((i=M_CheckParm("-save")) && i<myargc-1) /*jff 3/24/98 if -save present */
   {
-    if (!stat(myargv[i+1],&sbuf) && S_ISDIR(sbuf.st_mode)) // and is a dir
+    if (!stat(myargv[i+1],&sbuf) && S_ISDIR(sbuf.st_mode)) /* and is a dir */
     {
       free(basesavegame);
-      basesavegame = strdup(myargv[i+1]);//jff 3/24/98 use that for savegame
-      NormalizeSlashes(basesavegame);    //jff 9/22/98 fix c:\ not working
+      basesavegame = strdup(myargv[i+1]);/*jff 3/24/98 use that for savegame */
+      NormalizeSlashes(basesavegame);    /*jff 9/22/98 fix c:\ not working */
     }
-    //jff 9/3/98 use logical output routine
+    /*jff 9/3/98 use logical output routine */
     else lprintf(LO_ERROR,"Error: -save path does not exist, using %s\n", basesavegame);
   }
 
-  // locate the IWAD and determine game mode from it
+  /* locate the IWAD and determine game mode from it */
 
   iwad = FindIWADFile();
 
@@ -1006,10 +1006,10 @@ static void IdentifyVersion (void)
 
 
 
-// killough 5/3/98: old code removed
-//
-// Find a Response File
-//
+/* killough 5/3/98: old code removed */
+
+/* Find a Response File */
+
 
 static void FindResponseFile (void)
 {
@@ -1024,18 +1024,18 @@ static void FindResponseFile (void)
         byte *file = NULL;
         const char **moreargs = malloc(myargc * sizeof(const char*));
         char **newargv;
-        // proff 04/05/2000: Added for searching responsefile
+        /* proff 04/05/2000: Added for searching responsefile */
         char *fname;
 
         fname = malloc(strlen(&myargv[i][i])+4+1);
         strcpy(fname,&myargv[i][1]);
         AddDefaultExtension(fname,".rsp");
 
-        // READ THE RESPONSE FILE INTO MEMORY
-        // proff 04/05/2000: changed for searching responsefile
-        // cph 2002/08/09 - use M_ReadFile for simplicity
+        /* READ THE RESPONSE FILE INTO MEMORY */
+        /* proff 04/05/2000: changed for searching responsefile */
+        /* cph 2002/08/09 - use M_ReadFile for simplicity */
 	size = M_ReadFile(fname, &file);
-        // proff 04/05/2000: Added for searching responsefile
+        /* proff 04/05/2000: Added for searching responsefile */
         if (size < 0)
         {
           size_t fnlen = doom_snprintf(NULL, 0, "%s/%s",
@@ -1054,10 +1054,10 @@ static void FindResponseFile (void)
        */
             I_Error("No such response file: %s",fname);
         }
-        //jff 9/3/98 use logical output routine
+        /*jff 9/3/98 use logical output routine */
         lprintf(LO_CONFIRM,"Found response file %s\n",fname);
         free(fname);
-        // proff 04/05/2000: Added check for empty rsp file
+        /* proff 04/05/2000: Added check for empty rsp file */
         if (size<=0)
         {
 	  int k;
@@ -1075,7 +1075,7 @@ static void FindResponseFile (void)
           return;
         }
 
-        // KEEP ALL CMDLINE ARGS FOLLOWING @RESPONSEFILE ARG
+        /* KEEP ALL CMDLINE ARGS FOLLOWING @RESPONSEFILE ARG */
 	memcpy((void *)moreargs,&myargv[i+1],(index = myargc - i - 1) * sizeof(myargv[0]));
 
 	{
@@ -1087,7 +1087,7 @@ static void FindResponseFile (void)
         {
 	  byte *infile = file;
 	  indexinfile = 0;
-	  indexinfile++;  // SKIP PAST ARGV[0] (KEEP IT)
+	  indexinfile++;  /* SKIP PAST ARGV[0] (KEEP IT) */
 	  do {
 	    while (size > 0 && isspace(*infile)) { infile++; size--; }
 	    if (size > 0) {
@@ -1096,10 +1096,10 @@ static void FindResponseFile (void)
 	      int quoted = 0; 
 
 	      while (size > 0) {
-		// Whitespace terminates the token unless quoted
+		/* Whitespace terminates the token unless quoted */
 		if (!quoted && isspace(*infile)) break;
 		if (*infile == '\"') {
-		  // Quotes are removed but remembered
+		  /* Quotes are removed but remembered */
 		  infile++; size--; quoted ^= 1; 
 		} else {
 		  *p++ = *infile++; size--;
@@ -1107,7 +1107,7 @@ static void FindResponseFile (void)
 	      }
 	      if (quoted) I_Error("Runaway quoted string in response file");
 
-	      // Terminate string, realloc and add to argv
+	      /* Terminate string, realloc and add to argv */
 	      *p = 0;
         newargv = realloc(newargv, sizeof(newargv[0]) * (indexinfile + 1));
 	      newargv[indexinfile++] = realloc(s,strlen(s)+1);
@@ -1123,55 +1123,55 @@ static void FindResponseFile (void)
         myargc = indexinfile+index;
         myargv = newargv;
 
-        // DISPLAY ARGS
-        //jff 9/3/98 use logical output routine
+        /* DISPLAY ARGS */
+        /*jff 9/3/98 use logical output routine */
         lprintf(LO_CONFIRM,"%d command-line args:\n",myargc);
 	for (index=1;index<myargc;index++)
-	  //jff 9/3/98 use logical output routine
+	  /*jff 9/3/98 use logical output routine */
           lprintf(LO_CONFIRM,"%s\n",myargv[index]);
         break;
       }
 }
 
-//
-// DoLooseFiles
-//
-// Take any file names on the command line before the first switch parm
-// and insert the appropriate -file, -deh or -playdemo switch in front
-// of them.
-//
-// Note that more than one -file, etc. entry on the command line won't
-// work, so we have to go get all the valid ones if any that show up
-// after the loose ones.  This means that boom fred.wad -file wilma
-// will still load fred.wad and wilma.wad, in that order.
-// The response file code kludges up its own version of myargv[] and
-// unfortunately we have to do the same here because that kludge only
-// happens if there _is_ a response file.  Truth is, it's more likely
-// that there will be a need to do one or the other so it probably
-// isn't important.  We'll point off to the original argv[], or the
-// area allocated in FindResponseFile, or our own areas from strdups.
-//
-// CPhipps - OUCH! Writing into *myargv is too dodgy, damn
-//
-// e6y
-// Fixed crash if numbers of wads/lmps/dehs is greater than 100
-// Fixed bug when length of argname is smaller than 3
-// Refactoring of the code to avoid use the static arrays
-// The logic of DoLooseFiles has been rewritten in more optimized style
-// MAXARGVS has been removed.
+
+/* DoLooseFiles */
+
+/* Take any file names on the command line before the first switch parm */
+/* and insert the appropriate -file, -deh or -playdemo switch in front */
+/* of them. */
+
+/* Note that more than one -file, etc. entry on the command line won't */
+/* work, so we have to go get all the valid ones if any that show up */
+/* after the loose ones.  This means that boom fred.wad -file wilma */
+/* will still load fred.wad and wilma.wad, in that order. */
+/* The response file code kludges up its own version of myargv[] and */
+/* unfortunately we have to do the same here because that kludge only */
+/* happens if there _is_ a response file.  Truth is, it's more likely */
+/* that there will be a need to do one or the other so it probably */
+/* isn't important.  We'll point off to the original argv[], or the */
+/* area allocated in FindResponseFile, or our own areas from strdups. */
+
+/* CPhipps - OUCH! Writing into *myargv is too dodgy, damn */
+
+/* e6y */
+/* Fixed crash if numbers of wads/lmps/dehs is greater than 100 */
+/* Fixed bug when length of argname is smaller than 3 */
+/* Refactoring of the code to avoid use the static arrays */
+/* The logic of DoLooseFiles has been rewritten in more optimized style */
+/* MAXARGVS has been removed. */
 
 static void DoLooseFiles(void)
 {
-  char **wads;  // store the respective loose filenames
+  char **wads;  /* store the respective loose filenames */
   char **lmps;
   char **dehs;
-  int wadcount = 0;      // count the loose filenames
+  int wadcount = 0;      /* count the loose filenames */
   int lmpcount = 0;
   int dehcount = 0;
   int i,k,n,p;
-  char **tmyargv;  // use these to recreate the argv array
+  char **tmyargv;  /* use these to recreate the argv array */
   int tmyargc;
-  dboolean *skip; // CPhipps - should these be skipped at the end
+  dboolean *skip; /* CPhipps - should these be skipped at the end */
 
   struct {
     const char *ext;
@@ -1182,8 +1182,8 @@ static void DoLooseFiles(void)
     {".lmp", &lmps, &lmpcount},
     {".deh", &dehs, &dehcount},
     {".bex", &dehs, &dehcount},
-    // assume wad if no extension or length of the extention is not equal to 3
-    // must be last entrie
+    /* assume wad if no extension or length of the extention is not equal to 3 */
+    /* must be last entrie */
     {"",     &wads, &wadcount},
     {0}
   };
@@ -1211,9 +1211,9 @@ static void DoLooseFiles(void)
   {
     size_t arglen, extlen;
 
-    if (*myargv[i] == '-') break;  // quit at first switch
+    if (*myargv[i] == '-') break;  /* quit at first switch */
 
-    // so now we must have a loose file.  Find out what kind and store it.
+    /* so now we must have a loose file.  Find out what kind and store it. */
     arglen = strlen(myargv[i]);
     
     k = 0;
@@ -1229,10 +1229,10 @@ static void DoLooseFiles(void)
     }
     /*if (myargv[i][j-4] != '.')  // assume wad if no extension
       wads[wadcount++] = strdup(myargv[i]);*/
-    skip[i] = true; // nuke that entry so it won't repeat later
+    skip[i] = true; /* nuke that entry so it won't repeat later */
   }
 
-  // Now, if we didn't find any loose files, we can just leave.
+  /* Now, if we didn't find any loose files, we can just leave. */
   if (wadcount+lmpcount+dehcount != 0)
   {
     n = 0;
@@ -1241,11 +1241,11 @@ static void DoLooseFiles(void)
     {
       if ((p = M_CheckParm (params[k].cmdparam)))
       {
-        skip[p] = true;    // nuke the entry
+        skip[p] = true;    /* nuke the entry */
         while (++p != myargc && *myargv[p] != '-')
         {
           (*(params[k].list))[(*params[k].count)++] = strdup(myargv[p]);
-          skip[p] = true;  // null any we find and save
+          skip[p] = true;  /* null any we find and save */
         }
       }
       else
@@ -1258,32 +1258,32 @@ static void DoLooseFiles(void)
       k++;
     }
 
-    // Now go back and redo the whole myargv array with our stuff in it.
-    // First, create a new myargv array to copy into
+    /* Now go back and redo the whole myargv array with our stuff in it. */
+    /* First, create a new myargv array to copy into */
     tmyargv = calloc(sizeof(tmyargv[0]), myargc + n);
-    tmyargv[0] = myargv[0]; // invocation
+    tmyargv[0] = myargv[0]; /* invocation */
     tmyargc = 1;
 
     k = 0;
     while (params[k].cmdparam)
     {
-      // put our stuff into it
+      /* put our stuff into it */
       if (*(params[k].count) > 0)
       {
-        tmyargv[tmyargc++] = strdup(params[k].cmdparam); // put the switch in
+        tmyargv[tmyargc++] = strdup(params[k].cmdparam); /* put the switch in */
         for (i=0;i<*(params[k].count);)
-          tmyargv[tmyargc++] = (*(params[k].list))[i++]; // allocated by strdup above
+          tmyargv[tmyargc++] = (*(params[k].list))[i++]; /* allocated by strdup above */
       }
       k++;
     }
 
-    // then copy everything that's there now
+    /* then copy everything that's there now */
     for (i = 1; i < myargc; i++)
     {
-      if (!skip[i])  // skip any zapped entries
-        tmyargv[tmyargc++] = myargv[i];  // pointers are still valid
+      if (!skip[i])  /* skip any zapped entries */
+        tmyargv[tmyargc++] = myargv[i];  /* pointers are still valid */
     }
-    // now make the global variables point to our array
+    /* now make the global variables point to our array */
     myargv = tmyargv;
     myargc = tmyargc;
   }
@@ -1297,15 +1297,15 @@ static void DoLooseFiles(void)
 /* cph - MBF-like wad/deh/bex autoload code */
 const char *wad_files[MAXLOADFILES], *deh_files[MAXLOADFILES];
 
-// CPhipps - misc screen stuff
+/* CPhipps - misc screen stuff */
 int desired_screenwidth, desired_screenheight;
 
 static void L_SetupConsoleMasks(void) {
   int p;
   int i;
-  const char *cena="ICWEFDA",*pos;  //jff 9/3/98 use this for parsing console masks // CPhipps - const char*'s
+  const char *cena="ICWEFDA",*pos;  /*jff 9/3/98 use this for parsing console masks // CPhipps - const char*'s */
 
-  //jff 9/3/98 get mask for console output filter
+  /*jff 9/3/98 get mask for console output filter */
   if ((p = M_CheckParm ("-cout"))) {
     lprintf(LO_DEBUG, "mask for stdout console output: ");
     if (++p != myargc && *myargv[p] != '-')
@@ -1317,7 +1317,7 @@ static void L_SetupConsoleMasks(void) {
     lprintf(LO_DEBUG, "\n");
   }
 
-  //jff 9/3/98 get mask for redirected console error filter
+  /*jff 9/3/98 get mask for redirected console error filter */
   if ((p = M_CheckParm ("-cerr"))) {
     lprintf(LO_DEBUG, "mask for stderr console output: ");
     if (++p != myargc && *myargv[p] != '-')
@@ -1330,11 +1330,11 @@ static void L_SetupConsoleMasks(void) {
   }
 }
 
-//
-// D_DoomMainSetup
-//
-// CPhipps - the old contents of D_DoomMain, but moved out of the main
-//  line of execution so its stack space can be freed
+
+/* D_DoomMainSetup */
+
+/* CPhipps - the old contents of D_DoomMain, but moved out of the main */
+/*  line of execution so its stack space can be freed */
 const char* doomverstr = NULL;
 
 static void D_DoomMainSetup(void)
@@ -1345,7 +1345,7 @@ static void D_DoomMainSetup(void)
 
   setbuf(stdout,NULL);
 
-  // proff 04/05/2000: Added support for include response files
+  /* proff 04/05/2000: Added support for include response files */
   /* proff 2001/7/1 - Moved up, so -config can be in response files */
   {
     dboolean rsp_found;
@@ -1360,30 +1360,30 @@ static void D_DoomMainSetup(void)
     } while (rsp_found==true);
   }
 
-  // e6y: moved to main()
+  /* e6y: moved to main() */
   /*
   lprintf(LO_INFO,"M_LoadDefaults: Load system defaults.\n");
   M_LoadDefaults();              // load before initing other systems
   */
 
-  // figgi 09/18/00-- added switch to force classic bsp nodes
+  /* figgi 09/18/00-- added switch to force classic bsp nodes */
   if (M_CheckParm ("-forceoldbsp"))
     forceOldBsp = true;
 
-  D_BuildBEXTables(); // haleyjd
+  D_BuildBEXTables(); /* haleyjd */
 
-  DoLooseFiles();  // Ty 08/29/98 - handle "loose" files on command line
+  DoLooseFiles();  /* Ty 08/29/98 - handle "loose" files on command line */
   IdentifyVersion();
 
-  // e6y: DEH files preloaded in wrong order
-  // http://sourceforge.net/tracker/index.php?func=detail&aid=1418158&group_id=148658&atid=772943
-  // The dachaked stuff has been moved below an autoload
+  /* e6y: DEH files preloaded in wrong order */
+  /* http://sourceforge.net/tracker/index.php?func=detail&aid=1418158&group_id=148658&atid=772943 */
+  /* The dachaked stuff has been moved below an autoload */
 
-  // jff 1/24/98 set both working and command line value of play parms
+  /* jff 1/24/98 set both working and command line value of play parms */
   nomonsters = clnomonsters = M_CheckParm ("-nomonsters");
   respawnparm = clrespawnparm = M_CheckParm ("-respawn");
   fastparm = clfastparm = M_CheckParm ("-fast");
-  // jff 1/24/98 end of set to both working and command line value
+  /* jff 1/24/98 end of set to both working and command line value */
 
   devparm = M_CheckParm ("-devparm");
 
@@ -1412,7 +1412,7 @@ static void D_DoomMainSetup(void)
     case registered:
       doomverstr = "DOOM Registered";
       break;
-    case commercial:  // Ty 08/27/98 - fixed gamemode vs gamemission
+    case commercial:  /* Ty 08/27/98 - fixed gamemode vs gamemission */
       switch (gamemission)
       {
         case pack_plut:
@@ -1454,10 +1454,10 @@ static void D_DoomMainSetup(void)
   }
 
   if (devparm)
-    //jff 9/3/98 use logical output routine
+    /*jff 9/3/98 use logical output routine */
     lprintf(LO_CONFIRM,"%s",D_DEVSTR);
 
-  // turbo option
+  /* turbo option */
   if ((p=M_CheckParm ("-turbo")))
     {
       int scale = 200;
@@ -1470,7 +1470,7 @@ static void D_DoomMainSetup(void)
         scale = 10;
       if (scale > 400)
         scale = 400;
-      //jff 9/3/98 use logical output routine
+      /*jff 9/3/98 use logical output routine */
       lprintf (LO_CONFIRM,"turbo scale: %i%%\n",scale);
       forwardmove[0] = forwardmove[0]*scale/100;
       forwardmove[1] = forwardmove[1]*scale/100;
@@ -1480,9 +1480,9 @@ static void D_DoomMainSetup(void)
 
   modifiedgame = false;
 
-  // get skill / episode / map from parms
+  /* get skill / episode / map from parms */
 
-  startskill = sk_none; // jff 3/24/98 was sk_medium, just note not picked
+  startskill = sk_none; /* jff 3/24/98 was sk_medium, just note not picked */
   startepisode = 1;
   startmap = 1;
   autostart = false;
@@ -1503,26 +1503,26 @@ static void D_DoomMainSetup(void)
   if ((p = M_CheckParm ("-timer")) && p < myargc-1 && deathmatch)
     {
       int time = atoi(myargv[p+1]);
-      //jff 9/3/98 use logical output routine
+      /*jff 9/3/98 use logical output routine */
       lprintf(LO_CONFIRM,"Levels will end after %d minute%s.\n", time, time>1 ? "s" : "");
     }
 
   if ((p = M_CheckParm ("-avg")) && p < myargc-1 && deathmatch)
-    //jff 9/3/98 use logical output routine
+    /*jff 9/3/98 use logical output routine */
     lprintf(LO_CONFIRM,"Austin Virtual Gaming: Levels will end after 20 minutes\n");
 
-  if ((p = M_CheckParm ("-warp")) ||      // killough 5/2/98
+  if ((p = M_CheckParm ("-warp")) ||      /* killough 5/2/98 */
        (p = M_CheckParm ("-wart")))
-       // Ty 08/29/98 - moved this check later so we can have -warp alone: && p < myargc-1)
+       /* Ty 08/29/98 - moved this check later so we can have -warp alone: && p < myargc-1) */
   {
-    startmap = 0; // Ty 08/29/98 - allow "-warp x" to go to first map in wad(s)
-    autostart = true; // Ty 08/29/98 - move outside the decision tree
+    startmap = 0; /* Ty 08/29/98 - allow "-warp x" to go to first map in wad(s) */
+    autostart = true; /* Ty 08/29/98 - move outside the decision tree */
     if (gamemode == commercial)
     {
       if (p < myargc-1)
-        startmap = atoi(myargv[p+1]);   // Ty 08/29/98 - add test if last parm
+        startmap = atoi(myargv[p+1]);   /* Ty 08/29/98 - add test if last parm */
     }
-    else    // 1/25/98 killough: fix -warp xxx from crashing Doom 1 / UD
+    else    /* 1/25/98 killough: fix -warp xxx from crashing Doom 1 / UD */
     {
       if (p < myargc-1)
       {
@@ -1539,23 +1539,23 @@ static void D_DoomMainSetup(void)
       }
     }
   }
-  // Ty 08/29/98 - later we'll check for startmap=0 and autostart=true
-  // as a special case that -warp * was used.  Actually -warp with any
-  // non-numeric will do that but we'll only document "*"
+  /* Ty 08/29/98 - later we'll check for startmap=0 and autostart=true */
+  /* as a special case that -warp * was used.  Actually -warp with any */
+  /* non-numeric will do that but we'll only document "*" */
 
-  //jff 1/22/98 add command line parms to disable sound and music
+  /*jff 1/22/98 add command line parms to disable sound and music */
   {
     int nosound = M_CheckParm("-nosound");
     nomusicparm = nosound || M_CheckParm("-nomusic");
     nosfxparm   = nosound || M_CheckParm("-nosfx");
   }
-  //jff end of sound/music command line parms
+  /*jff end of sound/music command line parms */
 
-  // killough 3/2/98: allow -nodraw -noblit generally
+  /* killough 3/2/98: allow -nodraw -noblit generally */
   nodrawers = M_CheckParm ("-nodraw");
   noblit = M_CheckParm ("-noblit");
 
-  //proff 11/22/98: Added setting of viewangleoffset
+  /*proff 11/22/98: Added setting of viewangleoffset */
   p = M_CheckParm("-viewangle");
   if (p)
   {
@@ -1564,28 +1564,28 @@ static void D_DoomMainSetup(void)
     viewangleoffset = (8-viewangleoffset) * ANG45;
   }
 
-  // init subsystems
+  /* init subsystems */
 
-  G_ReloadDefaults();    // killough 3/4/98: set defaults just loaded.
-  // jff 3/24/98 this sets startskill if it was -1
+  G_ReloadDefaults();    /* killough 3/4/98: set defaults just loaded. */
+  /* jff 3/24/98 this sets startskill if it was -1 */
 
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"V_Init: allocate screens.\n");
   V_Init();
 
-  //e6y: Calculate the screen resolution and init all buffers
+  /*e6y: Calculate the screen resolution and init all buffers */
   I_InitScreenResolution();
 
-  //e6y: some stuff from command-line should be initialised before ProcessDehFile()
+  /*e6y: some stuff from command-line should be initialised before ProcessDehFile() */
   e6y_InitCommandLine();
 
-  // CPhipps - autoloading of wads
-  // Designed to be general, instead of specific to boomlump.wad
-  // Some people might find this useful
-  // cph - support MBF -noload parameter
+  /* CPhipps - autoloading of wads */
+  /* Designed to be general, instead of specific to boomlump.wad */
+  /* Some people might find this useful */
+  /* cph - support MBF -noload parameter */
   if (!M_CheckParm("-noload")) {
-    // only autoloaded wads here - autoloaded patches moved down below W_Init
+    /* only autoloaded wads here - autoloaded patches moved down below W_Init */
     int i;
 
     for (i=0; i<MAXLOADFILES; i++) {
@@ -1593,7 +1593,7 @@ static void D_DoomMainSetup(void)
       char *fpath;
 
       if (!(fname && *fname)) continue;
-      // Filename is now stored as a zero terminated string
+      /* Filename is now stored as a zero terminated string */
       fpath = I_FindFile(fname, ".wad");
       if (!fpath)
         lprintf(LO_WARN, "Failed to autoload %s\n", fname);
@@ -1604,21 +1604,21 @@ static void D_DoomMainSetup(void)
     }
   }
 
-  // add any files specified on the command line with -file wadfile
-  // to the wad list
+  /* add any files specified on the command line with -file wadfile */
+  /* to the wad list */
 
-  // killough 1/31/98, 5/2/98: reload hack removed, -wart same as -warp now.
+  /* killough 1/31/98, 5/2/98: reload hack removed, -wart same as -warp now. */
 
   if ((p = M_CheckParm ("-file")))
     {
-      // the parms after p are wadfile/lump names,
-      // until end of parms or another - preceded parm
-      modifiedgame = true;            // homebrew levels
+      /* the parms after p are wadfile/lump names, */
+      /* until end of parms or another - preceded parm */
+      modifiedgame = true;            /* homebrew levels */
       while (++p != myargc && *myargv[p] != '-')
       {
-        // e6y
-        // reorganization of the code for looking for wads
-        // in all standard dirs (%DOOMWADDIR%, etc)
+        /* e6y */
+        /* reorganization of the code for looking for wads */
+        /* in all standard dirs (%DOOMWADDIR%, etc) */
         char *file = I_FindFile(myargv[p], ".wad");
         if (!file && D_TryGetWad(myargv[p]))
         {
@@ -1634,7 +1634,7 @@ static void D_DoomMainSetup(void)
 
   if (!(p = M_CheckParm("-playdemo")) || p >= myargc-1) {   /* killough */
     if ((p = M_CheckParm ("-fastdemo")) && p < myargc-1)    /* killough */
-      fastdemo = true;             // run at fastest speed possible
+      fastdemo = true;             /* run at fastest speed possible */
     else
     {
       if ((p = IsDemoContinue()))
@@ -1651,11 +1651,11 @@ static void D_DoomMainSetup(void)
 
   if (p && p < myargc-1)
     {
-      char *file = malloc(strlen(myargv[p+1])+4+1); // cph - localised
+      char *file = malloc(strlen(myargv[p+1])+4+1); /* cph - localised */
       strcpy(file,myargv[p+1]);
-      AddDefaultExtension(file,".lmp");     // killough
+      AddDefaultExtension(file,".lmp");     /* killough */
       D_AddFile (file,source_lmp);
-      //jff 9/3/98 use logical output routine
+      /*jff 9/3/98 use logical output routine */
       lprintf(LO_CONFIRM,"Playing demo %s\n",file);
       if ((p = M_CheckParm ("-ffmap")) && p < myargc-1) {
         ffmap = atoi(myargv[p+1]);
@@ -1663,10 +1663,10 @@ static void D_DoomMainSetup(void)
       free(file);
     }
 
-  // internal translucency set to config file value               // phares
-  general_translucency = default_translucency;                    // phares
+  /* internal translucency set to config file value               // phares */
+  general_translucency = default_translucency;                    /* phares */
 
-  //e6y
+  /*e6y */
   {
     int demo_footer = CheckDemoExDemo();
     if (!demo_footer)
@@ -1674,30 +1674,30 @@ static void D_DoomMainSetup(void)
   }
 
 
-  // 1/18/98 killough: Z_Init() call moved to i_main.c
+  /* 1/18/98 killough: Z_Init() call moved to i_main.c */
 
-  // CPhipps - move up netgame init
-  //jff 9/3/98 use logical output routine
+  /* CPhipps - move up netgame init */
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"D_InitNetGame: Checking for network game.\n");
   D_InitNetGame();
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"W_Init: Init WADfiles.\n");
-  W_Init(); // CPhipps - handling of wadfiles init changed
+  W_Init(); /* CPhipps - handling of wadfiles init changed */
 
-  lprintf(LO_INFO,"\n");     // killough 3/6/98: add a newline, by popular demand :)
+  lprintf(LO_INFO,"\n");     /* killough 3/6/98: add a newline, by popular demand :) */
 
-  // e6y 
-  // option to disable automatic loading of dehacked-in-wad lump
+  /* e6y */
+  /* option to disable automatic loading of dehacked-in-wad lump */
   if (!M_CheckParm ("-nodeh"))
   {
-    // MBF-style DeHackEd in wad support: load all lumps, not just the last one
+    /* MBF-style DeHackEd in wad support: load all lumps, not just the last one */
     for (p = -1; (p = W_ListNumFromName("DEHACKED", p)) >= 0; )
-      // Split loading DEHACKED lumps into IWAD/autoload and PWADs/others
+      /* Split loading DEHACKED lumps into IWAD/autoload and PWADs/others */
       if (lumpinfo[p].source == source_iwad
           || lumpinfo[p].source == source_pre
           || lumpinfo[p].source == source_auto_load)
-        ProcessDehFile(NULL, D_dehout(), p); // cph - add dehacked-in-a-wad support
+        ProcessDehFile(NULL, D_dehout(), p); /* cph - add dehacked-in-a-wad support */
 
     if (bfgedition)
     {
@@ -1726,7 +1726,7 @@ static void D_DoomMainSetup(void)
   }
 
   if (!M_CheckParm("-noload")) {
-    // now do autoloaded dehacked patches, after IWAD patches but before PWAD
+    /* now do autoloaded dehacked patches, after IWAD patches but before PWAD */
     int i;
 
     for (i=0; i<MAXLOADFILES; i++) {
@@ -1734,13 +1734,13 @@ static void D_DoomMainSetup(void)
       char *fpath;
 
       if (!(fname && *fname)) continue;
-      // Filename is now stored as a zero terminated string
+      /* Filename is now stored as a zero terminated string */
       fpath = I_FindFile(fname, ".bex");
       if (!fpath)
         lprintf(LO_WARN, "Failed to autoload %s\n", fname);
       else {
         ProcessDehFile(fpath, D_dehout(), 0);
-        // this used to set modifiedgame here, but patches shouldn't
+        /* this used to set modifiedgame here, but patches shouldn't */
         free(fpath);
       }
     }
@@ -1753,32 +1753,32 @@ static void D_DoomMainSetup(void)
             || lumpinfo[p].source == source_auto_load))
         ProcessDehFile(NULL, D_dehout(), p);
 
-  // Load command line dehacked patches after WAD dehacked patches
+  /* Load command line dehacked patches after WAD dehacked patches */
 
-  // e6y: DEH files preloaded in wrong order
-  // http://sourceforge.net/tracker/index.php?func=detail&aid=1418158&group_id=148658&atid=772943
+  /* e6y: DEH files preloaded in wrong order */
+  /* http://sourceforge.net/tracker/index.php?func=detail&aid=1418158&group_id=148658&atid=772943 */
 
-  // ty 03/09/98 do dehacked stuff
-  // Using -deh in BOOM, others use -dehacked.
-  // Ty 03/18/98 also allow .bex extension.  .bex overrides if both exist.
+  /* ty 03/09/98 do dehacked stuff */
+  /* Using -deh in BOOM, others use -dehacked. */
+  /* Ty 03/18/98 also allow .bex extension.  .bex overrides if both exist. */
 
   p = M_CheckParm ("-deh");
   if (p)
   {
-    // the parms after p are deh/bex file names,
-    // until end of parms or another - preceded parm
-    // Ty 04/11/98 - Allow multiple -deh files in a row
-    //
-    // e6y
-    // reorganization of the code for looking for bex/deh patches
-    // in all standard dirs (%DOOMWADDIR%, etc)
+    /* the parms after p are deh/bex file names, */
+    /* until end of parms or another - preceded parm */
+    /* Ty 04/11/98 - Allow multiple -deh files in a row */
+
+    /* e6y */
+    /* reorganization of the code for looking for bex/deh patches */
+    /* in all standard dirs (%DOOMWADDIR%, etc) */
     while (++p != myargc && *myargv[p] != '-')
     {
       char *file = NULL;
       if ((file = I_FindFile(myargv[p], ".bex")) ||
           (file = I_FindFile(myargv[p], ".deh")))
       {
-        // during the beta we have debug output to dehout.txt
+        /* during the beta we have debug output to dehout.txt */
         ProcessDehFile(file,D_dehout(),0);
         free(file);
       }
@@ -1789,67 +1789,67 @@ static void D_DoomMainSetup(void)
     }
   }
 
-  V_InitColorTranslation(); //jff 4/24/98 load color translation lumps
+  V_InitColorTranslation(); /*jff 4/24/98 load color translation lumps */
 
-  // killough 2/22/98: copyright / "modified game" / SPA banners removed
+  /* killough 2/22/98: copyright / "modified game" / SPA banners removed */
 
-  // Ty 04/08/98 - Add 5 lines of misc. data, only if nonblank
-  // The expectation is that these will be set in a .bex file
-  //jff 9/3/98 use logical output routine
+  /* Ty 04/08/98 - Add 5 lines of misc. data, only if nonblank */
+  /* The expectation is that these will be set in a .bex file */
+  /*jff 9/3/98 use logical output routine */
   if (*startup1) lprintf(LO_INFO,"%s",startup1);
   if (*startup2) lprintf(LO_INFO,"%s",startup2);
   if (*startup3) lprintf(LO_INFO,"%s",startup3);
   if (*startup4) lprintf(LO_INFO,"%s",startup4);
   if (*startup5) lprintf(LO_INFO,"%s",startup5);
-  // End new startup strings
+  /* End new startup strings */
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"M_Init: Init miscellaneous info.\n");
   M_Init();
 
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"R_Init: Init DOOM refresh daemon - ");
   R_Init();
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"\nP_Init: Init Playloop state.\n");
   P_Init();
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"I_Init: Setting up machine state.\n");
   I_Init();
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"S_Init: Setting up sound.\n");
   S_Init(snd_SfxVolume /* *8 */, snd_MusicVolume /* *8*/ );
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"HU_Init: Setting up heads up display.\n");
   HU_Init();
 
   if (!(M_CheckParm("-nodraw") && M_CheckParm("-nosound")))
     I_InitGraphics();
 
-  // NSM
+  /* NSM */
   if ((p = M_CheckParm("-viddump")) && (p < myargc-1))
   {
     I_CapturePrep(myargv[p + 1]);
   }
 
-  //jff 9/3/98 use logical output routine
+  /*jff 9/3/98 use logical output routine */
   lprintf(LO_INFO,"ST_Init: Init status bar.\n");
   ST_Init();
 
-  // CPhipps - auto screenshots
+  /* CPhipps - auto screenshots */
   if ((p = M_CheckParm("-autoshot")) && (p < myargc-2))
     if ((auto_shot_count = auto_shot_time = atoi(myargv[p+1])))
       auto_shot_fname = myargv[p+2];
 
-  // start the apropriate game based on parms
+  /* start the apropriate game based on parms */
 
-  // killough 12/98:
-  // Support -loadgame with -record and reimplement -recordfrom.
+  /* killough 12/98: */
+  /* Support -loadgame with -record and reimplement -recordfrom. */
 
   if ((slot = M_CheckParm("-recordfrom")) && (p = slot+2) < myargc)
     G_RecordDemo(myargv[p]);
@@ -1860,7 +1860,7 @@ static void D_DoomMainSetup(void)
   {
     autostart = true;
     G_RecordDemo(myargv[p]);
-	// cybermind
+	/* cybermind */
 	if ((p = M_CheckParm("-voicerecord")) && !nosfxparm)
 	{
 		I_InitRecording();
@@ -1875,28 +1875,28 @@ static void D_DoomMainSetup(void)
     }
 
   if ((p = M_CheckParm ("-fastdemo")) && ++p < myargc)
-    {                                 // killough
-      fastdemo = true;                // run at fastest speed possible
-      timingdemo = true;              // show stats after quit
+    {                                 /* killough */
+      fastdemo = true;                /* run at fastest speed possible */
+      timingdemo = true;              /* show stats after quit */
       G_DeferedPlayDemo(myargv[p]);
-      singledemo = true;              // quit after one demo
+      singledemo = true;              /* quit after one demo */
     }
   else
     if ((p = M_CheckParm("-timedemo")) && ++p < myargc)
       {
   singletics = true;
-  timingdemo = true;            // show stats after quit
+  timingdemo = true;            /* show stats after quit */
   G_DeferedPlayDemo(myargv[p]);
-  singledemo = true;            // quit after one demo
+  singledemo = true;            /* quit after one demo */
       }
     else
       if ((p = M_CheckParm("-playdemo")) && ++p < myargc)
   {
     G_DeferedPlayDemo(myargv[p]);
-    singledemo = true;          // quit after one demo
+    singledemo = true;          /* quit after one demo */
   }
   else
-    //e6y
+    /*e6y */
     if ((p = IsDemoContinue()))
     {
       G_DeferedPlayDemo(myargv[p+1]);
@@ -1905,14 +1905,14 @@ static void D_DoomMainSetup(void)
 
   if (slot && ++slot < myargc)
     {
-      slot = atoi(myargv[slot]);        // killough 3/16/98: add slot info
-      G_LoadGame(slot, true);           // killough 5/15/98: add command flag // cph - no filename
+      slot = atoi(myargv[slot]);        /* killough 3/16/98: add slot info */
+      G_LoadGame(slot, true);           /* killough 5/15/98: add command flag // cph - no filename */
     }
   else
     if (!singledemo) {                  /* killough 12/98 */
       if (autostart || netgame)
   {
-    // sets first map and first episode if unknown
+    /* sets first map and first episode if unknown */
     if (autostart)
     {
       GetFirstMap(&startepisode, &startmap);
@@ -1922,97 +1922,97 @@ static void D_DoomMainSetup(void)
       G_BeginRecording();
   }
       else
-  D_StartTitle();                 // start up intro loop
+  D_StartTitle();                 /* start up intro loop */
     }
 
-  // do not try to interpolate during timedemo
+  /* do not try to interpolate during timedemo */
   M_ChangeUncappedFrameRate();
 }
 
-//
-// D_DoomMain
-//
+
+/* D_DoomMain */
+
 
 void D_DoomMain(void)
 {
-  D_DoomMainSetup(); // CPhipps - setup out of main execution stack
+  D_DoomMainSetup(); /* CPhipps - setup out of main execution stack */
 
-  D_DoomLoop ();  // never returns
+  D_DoomLoop ();  /* never returns */
 }
 
-//
-// GetFirstMap
-//
-// Ty 08/29/98 - determine first available map from the loaded wads and run it
-//
+
+/* GetFirstMap */
+
+/* Ty 08/29/98 - determine first available map from the loaded wads and run it */
+
 
 void GetFirstMap(int *ep, int *map)
 {
-  int i,j; // used to generate map name
-  dboolean done = false;  // Ty 09/13/98 - to exit inner loops
-  char test[6];  // MAPxx or ExMx plus terminator for testing
-  char name[6];  // MAPxx or ExMx plus terminator for display
-  dboolean newlevel = false;  // Ty 10/04/98 - to test for new level
-  int ix;  // index for lookup
+  int i,j; /* used to generate map name */
+  dboolean done = false;  /* Ty 09/13/98 - to exit inner loops */
+  char test[6];  /* MAPxx or ExMx plus terminator for testing */
+  char name[6];  /* MAPxx or ExMx plus terminator for display */
+  dboolean newlevel = false;  /* Ty 10/04/98 - to test for new level */
+  int ix;  /* index for lookup */
 
-  strcpy(name,""); // initialize
-  if (*map == 0) // unknown so go search for first changed one
+  strcpy(name,""); /* initialize */
+  if (*map == 0) /* unknown so go search for first changed one */
   {
     *ep = 1;
-    *map = 1; // default E1M1 or MAP01
+    *map = 1; /* default E1M1 or MAP01 */
     if (gamemode == commercial)
     {
-      for (i=1;!done && i<33;i++)  // Ty 09/13/98 - add use of !done
+      for (i=1;!done && i<33;i++)  /* Ty 09/13/98 - add use of !done */
       {
         sprintf(test,"MAP%02d",i);
         ix = W_CheckNumForName(test);
-        if (ix != -1)  // Ty 10/04/98 avoid -1 subscript
+        if (ix != -1)  /* Ty 10/04/98 avoid -1 subscript */
         {
           if (lumpinfo[ix].source == source_pwad)
           {
             *map = i;
-            strcpy(name,test);  // Ty 10/04/98
-            done = true;  // Ty 09/13/98
-            newlevel = true; // Ty 10/04/98
+            strcpy(name,test);  /* Ty 10/04/98 */
+            done = true;  /* Ty 09/13/98 */
+            newlevel = true; /* Ty 10/04/98 */
           }
           else
           {
-            if (!*name)  // found one, not pwad.  First default.
+            if (!*name)  /* found one, not pwad.  First default. */
                strcpy(name,test);
           }
         }
       }
     }
-    else // one of the others
+    else /* one of the others */
     {
-      strcpy(name,"E1M1");  // Ty 10/04/98 - default for display
-      for (i=1;!done && i<5;i++)  // Ty 09/13/98 - add use of !done
+      strcpy(name,"E1M1");  /* Ty 10/04/98 - default for display */
+      for (i=1;!done && i<5;i++)  /* Ty 09/13/98 - add use of !done */
       {
-        for (j=1;!done && j<10;j++)  // Ty 09/13/98 - add use of !done
+        for (j=1;!done && j<10;j++)  /* Ty 09/13/98 - add use of !done */
         {
           sprintf(test,"E%dM%d",i,j);
           ix = W_CheckNumForName(test);
-          if (ix != -1)  // Ty 10/04/98 avoid -1 subscript
+          if (ix != -1)  /* Ty 10/04/98 avoid -1 subscript */
           {
             if (lumpinfo[ix].source == source_pwad)
             {
               *ep = i;
               *map = j;
-              strcpy(name,test); // Ty 10/04/98
-              done = true;  // Ty 09/13/98
-              newlevel = true; // Ty 10/04/98
+              strcpy(name,test); /* Ty 10/04/98 */
+              done = true;  /* Ty 09/13/98 */
+              newlevel = true; /* Ty 10/04/98 */
             }
             else
             {
-              if (!*name)  // found one, not pwad.  First default.
+              if (!*name)  /* found one, not pwad.  First default. */
                  strcpy(name,test);
             }
           }
         }
       }
     }
-    //jff 9/3/98 use logical output routine
+    /*jff 9/3/98 use logical output routine */
     lprintf(LO_CONFIRM,"Auto-warping to first %slevel: %s\n",
-      newlevel ? "new " : "", name);  // Ty 10/04/98 - new level test
+      newlevel ? "new " : "", name);  /* Ty 10/04/98 - new level test */
   }
 }

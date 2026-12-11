@@ -97,7 +97,7 @@ int LoadDemo(const char *name, const byte **buffer, int *length, int *lump)
   ExtractFileBase(name, basename);
   basename[8] = 0;
 
-  // check ns_demos namespace first, then ns_global
+  /* check ns_demos namespace first, then ns_global */
   num = (W_CheckNumForName)(basename, ns_demos);
   if (num < 0)
   {
@@ -106,7 +106,7 @@ int LoadDemo(const char *name, const byte **buffer, int *length, int *lump)
 
   if (num < 0)
   {
-    // Allow for demos not loaded as lumps
+    /* Allow for demos not loaded as lumps */
     static byte *sbuf = NULL;
     filename = I_FindFile(name, ".lmp");
     if (filename)
@@ -144,9 +144,9 @@ int LoadDemo(const char *name, const byte **buffer, int *length, int *lump)
   return (len > 0);
 }
 
-//
-// Smooth playing stuff
-//
+
+/* Smooth playing stuff */
+
 
 int demo_smoothturns = false;
 int demo_smoothturnsfactor = 6;
@@ -202,9 +202,9 @@ void R_ResetAfterTeleport(player_t *player)
   R_SmoothPlaying_Reset(player);
 }
 
-//
-// DemoEx stuff
-//
+
+/* DemoEx stuff */
+
 
 
 #define PWAD_SIGNATURE "PWAD"
@@ -220,20 +220,20 @@ void R_ResetAfterTeleport(player_t *player)
 
 #define DEMOEX_SEPARATOR       "\n"
 
-// patterns
+/* patterns */
 int demo_patterns_count;
 const char *demo_patterns_mask;
 char **demo_patterns_list;
 const char *demo_patterns_list_def[9];
 
-// demo ex
+/* demo ex */
 int demo_extendedformat = -1;
 int demo_extendedformat_default;
 dboolean use_demoex_info = false;
 
 char demoex_filename[PATH_MAX];
 const char *demo_demoex_filename;
-//wadtbl_t demoex;
+/*wadtbl_t demoex; */
 
 typedef struct
 {
@@ -290,25 +290,25 @@ void M_ChangeDemoExtendedFormat(void)
 
 void W_InitPWADTable(wadtbl_t *wadtbl)
 {
-  //init header signature and lookup table offset and size
+  /*init header signature and lookup table offset and size */
   strncpy(wadtbl->header.identification, PWAD_SIGNATURE, 4);
   wadtbl->header.infotableofs = sizeof(wadtbl->header);
   wadtbl->header.numlumps = 0;
 
-  //clear PWAD lookup table
+  /*clear PWAD lookup table */
   wadtbl->lumps = NULL;
   
-  //clear PWAD data
+  /*clear PWAD data */
   wadtbl->data = NULL;
   wadtbl->datasize = 0;
 }
 
 void W_FreePWADTable(wadtbl_t *wadtbl)
 {
-  //clear PWAD lookup table
+  /*clear PWAD lookup table */
   free(wadtbl->lumps);
   
-  //clear PWAD data
+  /*clear PWAD data */
   free(wadtbl->data);
 }
 
@@ -409,12 +409,12 @@ angle_t R_DemoEx_ReadMLook(void)
   if (!use_demoex_info || !(demoplayback || democontinue))
     return 0;
 
-  // mlook data must be initialised here
+  /* mlook data must be initialised here */
   if ((mlook_lump.lump == -2))
   {
     if (R_DemoEx_GetVersion() < 2)
     {
-      // unsupported format
+      /* unsupported format */
       mlook_lump.lump = -1;
     }
     else
@@ -545,7 +545,7 @@ static void R_DemoEx_GetParams(const byte *pwad_p, waddata_t *waddata)
           while (++p != paramscount && *params[p] != '-')
           {
             char *filename;
-            //something is wrong here
+            /*something is wrong here */
             filename = I_FindFile(params[p], ".wad");
             if (!filename)
             {
@@ -569,7 +569,7 @@ static void R_DemoEx_GetParams(const byte *pwad_p, waddata_t *waddata)
       }
     }
 
-    //for recording or playback using "single-player coop" mode
+    /*for recording or playback using "single-player coop" mode */
     if (!M_CheckParm("-solo-net"))
     {
       p = M_CheckParmEx("-solo-net", params, paramscount);
@@ -589,7 +589,7 @@ static void R_DemoEx_GetParams(const byte *pwad_p, waddata_t *waddata)
       }
     }
 
-    // for doom 1.2
+    /* for doom 1.2 */
     if (!M_CheckParm("-respawn"))
     {
       p = M_CheckParmEx("-respawn", params, paramscount);
@@ -599,7 +599,7 @@ static void R_DemoEx_GetParams(const byte *pwad_p, waddata_t *waddata)
       }
     }
 
-    // for doom 1.2
+    /* for doom 1.2 */
     if (!M_CheckParm("-fast"))
     {
       p = M_CheckParmEx("-fast", params, paramscount);
@@ -609,7 +609,7 @@ static void R_DemoEx_GetParams(const byte *pwad_p, waddata_t *waddata)
       }
     }
 
-    // for doom 1.2
+    /* for doom 1.2 */
     if (!M_CheckParm("-nomonsters"))
     {
       p = M_CheckParmEx("-nomonsters", params, paramscount);
@@ -625,7 +625,7 @@ static void R_DemoEx_GetParams(const byte *pwad_p, waddata_t *waddata)
       spechit_baseaddr = atoi(params[p + 1]);
     }
 
-    //overflows
+    /*overflows */
     {
       overrun_list_t overflow;
       for (overflow = 0; overflow < OVERFLOW_MAX; overflow++)
@@ -675,7 +675,7 @@ static void R_DemoEx_AddParams(wadtbl_t *wadtbl)
   char *dehs  = NULL;
   char **item;
 
-  //iwad and pwads
+  /*iwad and pwads */
   for (i = 0; i < numwadfiles; i++)
   {
     filename_p = PathFindFileName(wadfiles[i].name);
@@ -701,7 +701,7 @@ static void R_DemoEx_AddParams(wadtbl_t *wadtbl)
     }
   }
 
-  //dehs
+  /*dehs */
   p = M_CheckParm ("-deh");
   if (p)
   {
@@ -738,14 +738,14 @@ static void R_DemoEx_AddParams(wadtbl_t *wadtbl)
     AddString(&files, dehs);
   }
 
-  //add complevel for formats which do not have it in header
+  /*add complevel for formats which do not have it in header */
   if (demo_compatibility)
   {
     sprintf(buf, "-complevel %d ", compatibility_level);
     AddString(&files, buf);
   }
 
-  //for recording or playback using "single-player coop" mode
+  /*for recording or playback using "single-player coop" mode */
   if (M_CheckParm("-solo-net"))
   {
     sprintf(buf, "-solo-net ");
@@ -758,7 +758,7 @@ static void R_DemoEx_AddParams(wadtbl_t *wadtbl)
     AddString(&files, buf);
   }
 
-  // doom 1.2 does not store these params in header
+  /* doom 1.2 does not store these params in header */
   if (compatibility_level == doom_12_compatibility)
   {
     if (M_CheckParm("-respawn"))
@@ -784,7 +784,7 @@ static void R_DemoEx_AddParams(wadtbl_t *wadtbl)
     AddString(&files, buf);
   }
 
-  //overflows
+  /*overflows */
   {
     overrun_list_t overflow;
     for (overflow = 0; overflow < OVERFLOW_MAX; overflow++)
@@ -810,7 +810,7 @@ static void R_DemoEx_AddMouseLookData(wadtbl_t *wadtbl)
   if (!mlook_lump.data)
     return;
 
-  // search for at least one tic with a nonzero pitch
+  /* search for at least one tic with a nonzero pitch */
   while (i < (int)mlook_lump.tick)
   {
     if (mlook_lump.data[i] != 0)
@@ -874,7 +874,7 @@ byte* G_GetDemoFooter(const char *filename, const byte **footer, size_t *size)
   if (!hfile)
     return result;
 
-  //get demo size in bytes
+  /*get demo size in bytes */
   fseek(hfile, 0, SEEK_END);
   file_size = ftell(hfile);
   fseek(hfile, 0, SEEK_SET);
@@ -883,10 +883,10 @@ byte* G_GetDemoFooter(const char *filename, const byte **footer, size_t *size)
 
   if (fread(buffer, file_size, 1, hfile) == 1)
   {
-    //skip demo header
+    /*skip demo header */
     p = G_ReadDemoHeaderEx(buffer, file_size, RDH_SKIP_HEADER);
 
-    //skip demo data
+    /*skip demo data */
     while (p < buffer + file_size && *p != DEMOMARKER)
     {
       p += bytes_per_tic;
@@ -894,16 +894,16 @@ byte* G_GetDemoFooter(const char *filename, const byte **footer, size_t *size)
 
     if (*p == DEMOMARKER)
     {
-      //skip DEMOMARKER
+      /*skip DEMOMARKER */
       p++;
 
-      //seach for the "PWAD" signature after ENDDEMOMARKER
+      /*seach for the "PWAD" signature after ENDDEMOMARKER */
       while (p - buffer + sizeof(wadinfo_t) < file_size)
       {
         if (!memcmp(p, PWAD_SIGNATURE, strlen(PWAD_SIGNATURE)))
         {
-          //got it!
-          //the demo has an additional information itself
+          /*got it! */
+          /*the demo has an additional information itself */
           int demoex_size = file_size - (p - buffer);
           
           result = buffer;
@@ -954,7 +954,7 @@ void G_SetDemoFooter(const char *filename, wadtbl_t *wadtbl)
       int datasize = wadtbl->datasize;
       int lumpssize = wadtbl->header.numlumps * sizeof(wadtbl->lumps[0]);
   
-      //write pwad header, all data and lookup table to the end of a demo
+      /*write pwad header, all data and lookup table to the end of a demo */
       if (
         fwrite(buffer, demosize, 1, hfile) != 1 ||
         fwrite(&wadtbl->header, headersize, 1, hfile) != 1 ||
@@ -1129,7 +1129,7 @@ static int G_ReadDemoFooter(const char *filename)
     buffer = G_GetDemoFooter(filename, &demoex_p, &size);
     if (buffer)
     {
-      //the demo has an additional information itself
+      /*the demo has an additional information itself */
       size_t i;
       waddata_t waddata;
 
@@ -1138,22 +1138,22 @@ static int G_ReadDemoFooter(const char *filename)
         lprintf(LO_ERROR, "G_ReadDemoFooter: demo footer is currupted\n");
       }
       else
-      //write an additional info from a demo to demoex.wad
+      /*write an additional info from a demo to demoex.wad */
       if (!M_WriteFile(demoex_filename, demoex_p, size))
       {
         lprintf(LO_ERROR, "G_ReadDemoFooter: failed to create demoex temp file %s\n", demoex_filename);
       }
       else
       {
-        //add demoex.wad to the wads list
+        /*add demoex.wad to the wads list */
         D_AddFile(demoex_filename, source_auto_load);
 
-        //cache demoex.wad for immediately getting its data with W_CacheLumpName
+        /*cache demoex.wad for immediately getting its data with W_CacheLumpName */
         W_Init();
 
         WadDataInit(&waddata);
 
-        //enumerate and save all auto-loaded files and demo for future use
+        /*enumerate and save all auto-loaded files and demo for future use */
         for (i = 0; i < numwadfiles; i++)
         {
           if (
@@ -1165,15 +1165,15 @@ static int G_ReadDemoFooter(const char *filename)
           }
         }
 
-        //get needed wads and dehs from demoex.wad
-        //restore all critical params like -spechit x
+        /*get needed wads and dehs from demoex.wad */
+        /*restore all critical params like -spechit x */
         R_DemoEx_GetParams(buffer, &waddata);
 
 		if (R_DemoEx_GetVersion() >= 3) {
 			R_DemoEx_ReadRecording(buffer, &waddata);
 		}
 
-        //replace old wadfiles with the new ones
+        /*replace old wadfiles with the new ones */
         if (waddata.numwadfiles)
         {
           for (i = 0; (size_t)i < waddata.numwadfiles; i++)
@@ -1207,19 +1207,19 @@ void G_WriteDemoFooter(FILE *file)
   if (!use_demoex_info)
     return;
 
-  //init PWAD header
+  /*init PWAD header */
   W_InitPWADTable(&demoex);
 
-  //
-  //write all the data
-  //
 
-  // separators for eye-friendly looking
+  /*write all the data */
+
+
+  /* separators for eye-friendly looking */
   W_AddLump(&demoex, NULL, (const byte*)DEMOEX_SEPARATOR, strlen(DEMOEX_SEPARATOR));
   W_AddLump(&demoex, NULL, (const byte*)DEMOEX_SEPARATOR, strlen(DEMOEX_SEPARATOR));
 
-  //process format version
-  if (post_record_sound) { // // cybermind: increase version number for recordings
+  /*process format version */
+  if (post_record_sound) { /* // cybermind: increase version number for recordings */
 	  W_AddLump(&demoex, DEMOEX_VERSION_LUMPNAME, (const byte*)DEMOEX_VERSION_RECORDING, strlen(DEMOEX_VERSION_RECORDING));
   } else {
 	  W_AddLump(&demoex, DEMOEX_VERSION_LUMPNAME, (const byte*)DEMOEX_VERSION, strlen(DEMOEX_VERSION));
@@ -1227,26 +1227,26 @@ void G_WriteDemoFooter(FILE *file)
   
   W_AddLump(&demoex, NULL, (const byte*)DEMOEX_SEPARATOR, strlen(DEMOEX_SEPARATOR));
 
-  //process mlook
+  /*process mlook */
   R_DemoEx_AddMouseLookData(&demoex);
   W_AddLump(&demoex, NULL, (const byte*)DEMOEX_SEPARATOR, strlen(DEMOEX_SEPARATOR));
 
-  // cybermind
+  /* cybermind */
   if (post_record_sound) {
 		R_DemoEx_AddRecording(&demoex);
 		post_record_sound = 0;
   }
 
-  //process port name
+  /*process port name */
   W_AddLump(&demoex, DEMOEX_PORTNAME_LUMPNAME,
     (const byte*)(PACKAGE_NAME" "PACKAGE_VERSION), strlen(PACKAGE_NAME" "PACKAGE_VERSION));
   W_AddLump(&demoex, NULL, (const byte*)DEMOEX_SEPARATOR, strlen(DEMOEX_SEPARATOR));
 
-  //process iwad, pwads, dehs and critical for demos params like -spechit, etc
+  /*process iwad, pwads, dehs and critical for demos params like -spechit, etc */
   R_DemoEx_AddParams(&demoex);
   W_AddLump(&demoex, NULL, (const byte*)DEMOEX_SEPARATOR, strlen(DEMOEX_SEPARATOR));
 
-  //write pwad header, all data and lookup table to the end of a demo
+  /*write pwad header, all data and lookup table to the end of a demo */
   if (
     fwrite(&demoex.header, sizeof(demoex.header), 1, file) != 1 ||
     fwrite(demoex.data, demoex.datasize, 1, file) != 1 ||

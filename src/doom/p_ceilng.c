@@ -37,28 +37,28 @@
 #include "p_tick.h"
 #include "s_sound.h"
 #include "sounds.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-// the list of ceilings moving currently, including crushers
+/* the list of ceilings moving currently, including crushers */
 ceilinglist_t *activeceilings;
 
-/////////////////////////////////////////////////////////////////
-//
-// Ceiling action routine and linedef type handler
-//
-/////////////////////////////////////////////////////////////////
+/*/////////////////////////////////////////////////////////////// */
 
-//
-// T_MoveCeiling
-//
-// Action routine that moves ceilings. Called once per tick.
-//
-// Passed a ceiling_t structure that contains all the info about the move.
-// see P_SPEC.H for fields. No return.
-//
-// jff 02/08/98 all cases with labels beginning with gen added to support
-// generalized line type behaviors.
-//
+/* Ceiling action routine and linedef type handler */
+
+/*/////////////////////////////////////////////////////////////// */
+
+
+/* T_MoveCeiling */
+
+/* Action routine that moves ceilings. Called once per tick. */
+
+/* Passed a ceiling_t structure that contains all the info about the move. */
+/* see P_SPEC.H for fields. No return. */
+
+/* jff 02/08/98 all cases with labels beginning with gen added to support */
+/* generalized line type behaviors. */
+
 void T_MoveCeiling (ceiling_t* ceiling)
 {
   result_e  res;
@@ -66,11 +66,11 @@ void T_MoveCeiling (ceiling_t* ceiling)
   switch(ceiling->direction)
   {
     case 0:
-      // If ceiling in stasis, do nothing
+      /* If ceiling in stasis, do nothing */
       break;
 
     case 1:
-      // Ceiling is moving up
+      /* Ceiling is moving up */
       res = T_MovePlane
             (
               ceiling->sector,
@@ -81,7 +81,7 @@ void T_MoveCeiling (ceiling_t* ceiling)
               ceiling->direction
             );
 
-      // if not a silent crusher, make moving sound
+      /* if not a silent crusher, make moving sound */
       if (!(leveltime&7))
       {
         switch(ceiling->type)
@@ -95,29 +95,29 @@ void T_MoveCeiling (ceiling_t* ceiling)
         }
       }
 
-      // handle reaching destination height
+      /* handle reaching destination height */
       if (res == pastdest)
       {
         switch(ceiling->type)
         {
-          // plain movers are just removed
+          /* plain movers are just removed */
           case raiseToHighest:
           case genCeiling:
             P_RemoveActiveCeiling(ceiling);
             break;
 
-          // movers with texture change, change the texture then get removed
+          /* movers with texture change, change the texture then get removed */
           case genCeilingChgT:
           case genCeilingChg0:
             ceiling->sector->special = ceiling->newspecial;
-            //jff 3/14/98 transfer old special field as well
+            /*jff 3/14/98 transfer old special field as well */
             ceiling->sector->oldspecial = ceiling->oldspecial;
           case genCeilingChg:
             ceiling->sector->ceilingpic = ceiling->texture;
             P_RemoveActiveCeiling(ceiling);
             break;
 
-          // crushers reverse direction at the top
+          /* crushers reverse direction at the top */
           case silentCrushAndRaise:
             S_StartSound((mobj_t *)&ceiling->sector->soundorg,sfx_pstop);
           case genSilentCrusher:
@@ -134,7 +134,7 @@ void T_MoveCeiling (ceiling_t* ceiling)
       break;
 
     case -1:
-      // Ceiling moving down
+      /* Ceiling moving down */
       res = T_MovePlane
             (
               ceiling->sector,
@@ -145,7 +145,7 @@ void T_MoveCeiling (ceiling_t* ceiling)
               ceiling->direction
             );
 
-      // if not silent crusher type make moving sound
+      /* if not silent crusher type make moving sound */
       if (!(leveltime&7))
       {
         switch(ceiling->type)
@@ -158,22 +158,22 @@ void T_MoveCeiling (ceiling_t* ceiling)
         }
       }
 
-      // handle reaching destination height
+      /* handle reaching destination height */
       if (res == pastdest)
       {
         switch(ceiling->type)
         {
-          // 02/09/98 jff change slow crushers' speed back to normal
-          // start back up
+          /* 02/09/98 jff change slow crushers' speed back to normal */
+          /* start back up */
           case genSilentCrusher:
           case genCrusher:
             if (ceiling->oldspeed<CEILSPEED*3)
               ceiling->speed = ceiling->oldspeed;
-            ceiling->direction = 1; //jff 2/22/98 make it go back up!
+            ceiling->direction = 1; /*jff 2/22/98 make it go back up! */
             break;
 
-          // make platform stop at bottom of all crusher strokes
-          // except generalized ones, reset speed, start back up
+          /* make platform stop at bottom of all crusher strokes */
+          /* except generalized ones, reset speed, start back up */
           case silentCrushAndRaise:
             S_StartSound((mobj_t *)&ceiling->sector->soundorg,sfx_pstop);
           case crushAndRaise:
@@ -182,19 +182,19 @@ void T_MoveCeiling (ceiling_t* ceiling)
             ceiling->direction = 1;
             break;
 
-          // in the case of ceiling mover/changer, change the texture
-          // then remove the active ceiling
+          /* in the case of ceiling mover/changer, change the texture */
+          /* then remove the active ceiling */
           case genCeilingChgT:
           case genCeilingChg0:
             ceiling->sector->special = ceiling->newspecial;
-            //jff add to fix bug in special transfers from changes
+            /*jff add to fix bug in special transfers from changes */
             ceiling->sector->oldspecial = ceiling->oldspecial;
           case genCeilingChg:
             ceiling->sector->ceilingpic = ceiling->texture;
             P_RemoveActiveCeiling(ceiling);
             break;
 
-          // all other case, just remove the active ceiling
+          /* all other case, just remove the active ceiling */
           case lowerAndCrush:
           case lowerToFloor:
           case lowerToLowest:
@@ -207,14 +207,14 @@ void T_MoveCeiling (ceiling_t* ceiling)
             break;
         }
       }
-      else // ( res != pastdest )
+      else /* ( res != pastdest ) */
       {
-        // handle the crusher encountering an obstacle
+        /* handle the crusher encountering an obstacle */
         if (res == crushed)
         {
           switch(ceiling->type)
           {
-            //jff 02/08/98 slow down slow crushers on obstacle
+            /*jff 02/08/98 slow down slow crushers on obstacle */
             case genCrusher:
             case genSilentCrusher:
               if (ceiling->oldspeed < CEILSPEED*3)
@@ -236,14 +236,14 @@ void T_MoveCeiling (ceiling_t* ceiling)
 }
 
 
-//
-// EV_DoCeiling
-//
-// Move a ceiling up/down or start a crusher
-//
-// Passed the linedef activating the function and the type of function desired
-// returns true if a thinker started
-//
+
+/* EV_DoCeiling */
+
+/* Move a ceiling up/down or start a crusher */
+
+/* Passed the linedef activating the function and the type of function desired */
+/* returns true if a thinker started */
+
 int EV_DoCeiling
 ( line_t* line,
   ceiling_e type )
@@ -256,41 +256,41 @@ int EV_DoCeiling
   secnum = -1;
   rtn = 0;
 
-  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_ceiling; else {return rtn;}};//e6y
-  // Reactivate in-stasis ceilings...for certain types.
-  // This restarts a crusher after it has been stopped
+  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_ceiling; else {return rtn;}};/*e6y */
+  /* Reactivate in-stasis ceilings...for certain types. */
+  /* This restarts a crusher after it has been stopped */
   switch(type)
   {
     case fastCrushAndRaise:
     case silentCrushAndRaise:
     case crushAndRaise:
-      //jff 4/5/98 return if activated
+      /*jff 4/5/98 return if activated */
       rtn = P_ActivateInStasisCeiling(line);
     default:
       break;
   }
 
-  // affects all sectors with the same tag as the linedef
+  /* affects all sectors with the same tag as the linedef */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
     sec = &sectors[secnum];
 
-manual_ceiling://e6y
-    // if ceiling already moving, don't start a second function on it
-    if (P_SectorActive(ceiling_special,sec)) { //jff 2/22/98
-      if (!zerotag_manual) continue; else {return rtn;}};//e6y
+manual_ceiling:/*e6y */
+    /* if ceiling already moving, don't start a second function on it */
+    if (P_SectorActive(ceiling_special,sec)) { /*jff 2/22/98 */
+      if (!zerotag_manual) continue; else {return rtn;}};/*e6y */
 
-    // create a new ceiling thinker
+    /* create a new ceiling thinker */
     rtn = 1;
     ceiling = Z_Malloc (sizeof(*ceiling), PU_LEVSPEC, 0);
     memset(ceiling, 0, sizeof(*ceiling));
     P_AddThinker (&ceiling->thinker);
-    sec->ceilingdata = ceiling;               //jff 2/22/98
+    sec->ceilingdata = ceiling;               /*jff 2/22/98 */
     ceiling->thinker.function = T_MoveCeiling;
     ceiling->sector = sec;
     ceiling->crush = false;
 
-    // setup ceiling structure according to type of function
+    /* setup ceiling structure according to type of function */
     switch(type)
     {
       case fastCrushAndRaise:
@@ -336,40 +336,40 @@ manual_ceiling://e6y
         break;
     }
 
-    // add the ceiling to the active list
+    /* add the ceiling to the active list */
     ceiling->tag = sec->tag;
     ceiling->type = type;
     P_AddActiveCeiling(ceiling);
-    if (zerotag_manual) return rtn; //e6y
+    if (zerotag_manual) return rtn; /*e6y */
   }
   return rtn;
 }
 
-//////////////////////////////////////////////////////////////////////
-//
-// Active ceiling list primitives
-//
-/////////////////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////////////////// */
 
-// jff 2/22/98 - modified Lee's plat code to work for ceilings
-//
-// The following were all rewritten by Lee Killough
-// to use the new structure which places no limits
-// on active ceilings. It also avoids spending as much
-// time searching for active ceilings. Previously a
-// fixed-size array was used, with NULL indicating
-// empty entries, while now a doubly-linked list
-// is used.
+/* Active ceiling list primitives */
 
-//
-// P_ActivateInStasisCeiling()
-//
-// Reactivates all stopped crushers with the right tag
-//
-// Passed the line reactivating the crusher
-// Returns true if a ceiling reactivated
-//
-//jff 4/5/98 return if activated
+/*/////////////////////////////////////////////////////////////////// */
+
+/* jff 2/22/98 - modified Lee's plat code to work for ceilings */
+
+/* The following were all rewritten by Lee Killough */
+/* to use the new structure which places no limits */
+/* on active ceilings. It also avoids spending as much */
+/* time searching for active ceilings. Previously a */
+/* fixed-size array was used, with NULL indicating */
+/* empty entries, while now a doubly-linked list */
+/* is used. */
+
+
+/* P_ActivateInStasisCeiling() */
+
+/* Reactivates all stopped crushers with the right tag */
+
+/* Passed the line reactivating the crusher */
+/* Returns true if a ceiling reactivated */
+
+/*jff 4/5/98 return if activated */
 int P_ActivateInStasisCeiling(line_t *line)
 {
   ceilinglist_t *cl;
@@ -382,21 +382,21 @@ int P_ActivateInStasisCeiling(line_t *line)
     {
       ceiling->direction = ceiling->olddirection;
       ceiling->thinker.function = T_MoveCeiling;
-      //jff 4/5/98 return if activated
+      /*jff 4/5/98 return if activated */
       rtn=1;
     }
   }
   return rtn;
 }
 
-//
-// EV_CeilingCrushStop()
-//
-// Stops all active ceilings with the right tag
-//
-// Passed the linedef stopping the ceilings
-// Returns true if a ceiling put in stasis
-//
+
+/* EV_CeilingCrushStop() */
+
+/* Stops all active ceilings with the right tag */
+
+/* Passed the linedef stopping the ceilings */
+/* Returns true if a ceiling put in stasis */
+
 int EV_CeilingCrushStop(line_t* line)
 {
   int rtn=0;
@@ -416,14 +416,14 @@ int EV_CeilingCrushStop(line_t* line)
   return rtn;
 }
 
-//
-// P_AddActiveCeiling()
-//
-// Adds a ceiling to the head of the list of active ceilings
-//
-// Passed the ceiling motion structure
-// Returns nothing
-//
+
+/* P_AddActiveCeiling() */
+
+/* Adds a ceiling to the head of the list of active ceilings */
+
+/* Passed the ceiling motion structure */
+/* Returns nothing */
+
 void P_AddActiveCeiling(ceiling_t* ceiling)
 {
   ceilinglist_t *list = malloc(sizeof *list);
@@ -435,31 +435,31 @@ void P_AddActiveCeiling(ceiling_t* ceiling)
   activeceilings = list;
 }
 
-//
-// P_RemoveActiveCeiling()
-//
-// Removes a ceiling from the list of active ceilings
-//
-// Passed the ceiling motion structure
-// Returns nothing
-//
+
+/* P_RemoveActiveCeiling() */
+
+/* Removes a ceiling from the list of active ceilings */
+
+/* Passed the ceiling motion structure */
+/* Returns nothing */
+
 void P_RemoveActiveCeiling(ceiling_t* ceiling)
 {
   ceilinglist_t *list = ceiling->list;
-  ceiling->sector->ceilingdata = NULL;  //jff 2/22/98
+  ceiling->sector->ceilingdata = NULL;  /*jff 2/22/98 */
   P_RemoveThinker(&ceiling->thinker);
   if ((*list->prev = list->next))
     list->next->prev = list->prev;
   free(list);
 }
 
-//
-// P_RemoveAllActiveCeilings()
-//
-// Removes all ceilings from the active ceiling list
-//
-// Passed nothing, returns nothing
-//
+
+/* P_RemoveAllActiveCeilings() */
+
+/* Removes all ceilings from the active ceiling list */
+
+/* Passed nothing, returns nothing */
+
 void P_RemoveAllActiveCeilings(void)
 {
   while (activeceilings)

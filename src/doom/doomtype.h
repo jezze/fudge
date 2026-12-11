@@ -44,7 +44,7 @@ typedef enum {false, true} dboolean;
 typedef unsigned char byte;
 #endif
 
-//e6y
+/*e6y */
 #ifndef MAX
 #define MAX(a,b) ((a)>(b)?(a):(b))
 #endif
@@ -61,7 +61,7 @@ typedef unsigned char byte;
  * Proff - I fixed it */
 typedef signed long long int_64_t;
 typedef unsigned long long uint_64_t;
-// define compiled-specific long-long contstant notation here
+/* define compiled-specific long-long contstant notation here */
 #define LONGLONG(num)   (uint_64_t)num ## ll
 
 #ifdef __GNUC__
@@ -74,7 +74,7 @@ typedef unsigned long long uint_64_t;
 #define NORETURN
 #endif
 
-// Definition of PACKEDATTR from Chocolate Doom
+/* Definition of PACKEDATTR from Chocolate Doom */
 #ifdef __GNUC__
     #define PACKEDATTR __attribute__((packed))
 #else
@@ -111,7 +111,7 @@ typedef enum {
   MAX_COMPATIBILITY_LEVEL,               /* Must be last entry */
   /* Aliases follow */
   boom_compatibility = boom_201_compatibility, /* Alias used by G_Compatibility */
-  best_compatibility = prboom_6_compatibility,
+  best_compatibility = prboom_6_compatibility
 } complevel_t_e;
 typedef int complevel_t;
 
@@ -119,7 +119,7 @@ typedef int complevel_t;
 #define VPT_ALIGN_MASK 0xf
 #define VPT_STRETCH_MASK 0x1f
 enum patch_translation_e {
-  // e6y: wide-res
+  /* e6y: wide-res */
   VPT_ALIGN_LEFT         = 1,
   VPT_ALIGN_RIGHT        = 2,
   VPT_ALIGN_TOP          = 3,
@@ -130,12 +130,12 @@ enum patch_translation_e {
   VPT_ALIGN_LEFT_BOTTOM  = 8,
   VPT_ALIGN_RIGHT_BOTTOM = 9,
   VPT_ALIGN_MAX          = 10,
-  VPT_STRETCH            = 16, // Stretch to compensate for high-res
+  VPT_STRETCH            = 16, /* Stretch to compensate for high-res */
 
-  VPT_NONE    = 128, // Normal
-  VPT_FLIP    = 256, // Flip image horizontally
-  VPT_TRANS   = 512, // Translate image via a translation table
-  VPT_NOOFFSET = 1024,
+  VPT_NONE    = 128, /* Normal */
+  VPT_FLIP    = 256, /* Flip image horizontally */
+  VPT_TRANS   = 512, /* Translate image via a translation table */
+  VPT_NOOFFSET = 1024
 };
 
 #endif

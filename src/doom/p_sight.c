@@ -40,7 +40,7 @@
 #include "m_bbox.h"
 #include "lprintf.h"
 #include "g_overflow.h"
-#include "e6y.h" //e6y
+#include "e6y.h" /*e6y */
 
 
 /*
@@ -52,8 +52,8 @@ This uses specialized forms of the maputils routines for optimized performance
 ==============================================================================
 */
 
-fixed_t sightzstart;            // eye z of looker
-fixed_t topslope, bottomslope;  // slopes to top and bottom of target
+fixed_t sightzstart;            /* eye z of looker */
+fixed_t topslope, bottomslope;  /* slopes to top and bottom of target */
 int sightcounts[3];
 
 CrossSubsectorFunc P_CrossSubsector;
@@ -73,13 +73,13 @@ dboolean PTR_SightTraverse(intercept_t *in)
 
   li = in->d.line;
 
-  //
-  // crosses a two sided line
-  //
+
+  /* crosses a two sided line */
+
   P_LineOpening(li);
 
-  if (openbottom >= opentop)  // quick test for totally closed doors
-    return false;  // stop
+  if (openbottom >= opentop)  /* quick test for totally closed doors */
+    return false;  /* stop */
 
   if (li->frontsector->floorheight != li->backsector->floorheight)
   {
@@ -96,9 +96,9 @@ dboolean PTR_SightTraverse(intercept_t *in)
   }
 
   if (topslope <= bottomslope)
-    return false;  // stop
+    return false;  /* stop */
 
-  return true;  // keep going
+  return true;  /* keep going */
 }
 
 
@@ -127,32 +127,32 @@ dboolean P_SightBlockLinesIterator(int x, int y)
   {
     ld = &lines[*list];
     if (ld->validcount == validcount)
-      continue;    // line has already been checked
+      continue;    /* line has already been checked */
     ld->validcount = validcount;
 
     s1 = P_PointOnDivlineSide(ld->v1->x, ld->v1->y, &trace);
     s2 = P_PointOnDivlineSide(ld->v2->x, ld->v2->y, &trace);
     if (s1 == s2)
-      continue;    // line isn't crossed
+      continue;    /* line isn't crossed */
     P_MakeDivline (ld, &dl);
     s1 = P_PointOnDivlineSide(trace.x, trace.y, &dl);
     s2 = P_PointOnDivlineSide(trace.x+trace.dx, trace.y+trace.dy, &dl);
     if (s1 == s2)
-      continue; // line isn't crossed
+      continue; /* line isn't crossed */
 
-    // try to early out the check
+    /* try to early out the check */
     if (!ld->backsector)
-      return false; // stop checking
+      return false; /* stop checking */
 
-    check_intercept();    // killough
+    check_intercept();    /* killough */
 
-    // store the line for later intersection testing
+    /* store the line for later intersection testing */
     intercept_p->d.line = ld;
     intercept_p++;
 
   }
 
-  return true; // everything was checked
+  return true; /* everything was checked */
 }
 
 /*
@@ -172,19 +172,19 @@ dboolean P_SightTraverseIntercepts(void)
   divline_t dl;
 
   count = intercept_p - intercepts;
-  //
-  // calculate intercept distance
-  //
+
+  /* calculate intercept distance */
+
   for (scan = intercepts; scan<intercept_p; scan++)
   {
     P_MakeDivline(scan->d.line, &dl);
     scan->frac = P_InterceptVector(&trace, &dl);    
   }
 
-  //
-  // go through in order
-  //  
-  in = 0; // shut up compiler warning
+
+  /* go through in order */
+
+  in = 0; /* shut up compiler warning */
 
   while (count--)
   {
@@ -197,11 +197,11 @@ dboolean P_SightTraverseIntercepts(void)
       }
 
       if (!PTR_SightTraverse(in))
-        return false;      // don't bother going farther
+        return false;      /* don't bother going farther */
       in->frac = INT_MAX;
   }
 
-  return true;    // everything was traversed
+  return true;    /* everything was traversed */
 }
 
 
@@ -229,9 +229,9 @@ dboolean P_SightPathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
   intercept_p = intercepts;
 
   if (((x1-bmaporgx)&(MAPBLOCKSIZE-1)) == 0)
-    x1 += FRACUNIT;        // don't side exactly on a line
+    x1 += FRACUNIT;        /* don't side exactly on a line */
   if (((y1-bmaporgy)&(MAPBLOCKSIZE-1)) == 0)
-    y1 += FRACUNIT;        // don't side exactly on a line
+    y1 += FRACUNIT;        /* don't side exactly on a line */
   trace.x = x1;
   trace.y = y1;
   trace.dx = x2 - x1;
@@ -247,8 +247,8 @@ dboolean P_SightPathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
   xt2 = P_GetSafeBlockX(x2);
   yt2 = P_GetSafeBlockY(y2);
 
-  // points should never be out of bounds, but check once instead of
-  // each block
+  /* points should never be out of bounds, but check once instead of */
+  /* each block */
   if (xt1<0 || yt1<0 || xt1>=bmapwidth || yt1>=bmapheight
     || xt2<0 || yt2<0 || xt2>=bmapwidth || yt2>=bmapheight)
     return false;
@@ -295,9 +295,9 @@ dboolean P_SightPathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
   xintercept = (x1>>MAPBTOFRAC) + FixedMul (partial, xstep);
 
 
-  //
-  // step through map blocks
-  // Count is present to prevent a round off error from skipping the break
+
+  /* step through map blocks */
+  /* Count is present to prevent a round off error from skipping the break */
   mapx = xt1;
   mapy = yt1;
 
@@ -307,7 +307,7 @@ dboolean P_SightPathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
     if (!P_SightBlockLinesIterator(mapx, mapy))
     {
       sightcounts[1]++;
-      return false;  // early out
+      return false;  /* early out */
     }
 
     if (mapx == xt2 && mapy == yt2)
@@ -327,9 +327,9 @@ dboolean P_SightPathTraverse(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
   }
 
 
-  //
-  // couldn't early out, so go through the sorted list
-  //
+
+  /* couldn't early out, so go through the sorted list */
+
   sightcounts[2]++;
 
   return P_SightTraverseIntercepts();
@@ -353,9 +353,9 @@ dboolean P_CheckSight_12(mobj_t *t1, mobj_t *t2)
   int s1, s2;
   int pnum, bytenum, bitnum;
 
-  //
-  // check for trivial rejection
-  //
+
+  /* check for trivial rejection */
+
   s1 = (t1->subsector->sector->iSectorID);
   s2 = (t2->subsector->sector->iSectorID);
   pnum = s1*numsectors + s2;
@@ -365,12 +365,12 @@ dboolean P_CheckSight_12(mobj_t *t1, mobj_t *t2)
   if (rejectmatrix[bytenum]&bitnum)
   {
     sightcounts[0]++;
-    return false;    // can't possibly be connected
+    return false;    /* can't possibly be connected */
   }
 
-  //
-  // check precisely
-  //    
+
+  /* check precisely */
+
   sightzstart = t1->z + t1->height - (t1->height>>2);
   topslope = (t2->z+t2->height) - sightzstart;
   bottomslope = (t2->z) - sightzstart;
@@ -378,27 +378,27 @@ dboolean P_CheckSight_12(mobj_t *t1, mobj_t *t2)
   return P_SightPathTraverse (t1->x, t1->y, t2->x, t2->y);
 }
 
-//
-// P_CheckSight
-//
-// killough 4/19/98:
-// Convert LOS info to struct for reentrancy and efficiency of data locality
+
+/* P_CheckSight */
+
+/* killough 4/19/98: */
+/* Convert LOS info to struct for reentrancy and efficiency of data locality */
 
 typedef struct {
-  fixed_t sightzstart, t2x, t2y;   // eye z of looker
-  divline_t strace;                // from t1 to t2
-  fixed_t topslope, bottomslope;   // slopes to top and bottom of target
+  fixed_t sightzstart, t2x, t2y;   /* eye z of looker */
+  divline_t strace;                /* from t1 to t2 */
+  fixed_t topslope, bottomslope;   /* slopes to top and bottom of target */
   fixed_t bbox[4];
-  fixed_t maxz,minz;               // cph - z optimisations for 2sided lines
+  fixed_t maxz,minz;               /* cph - z optimisations for 2sided lines */
 } los_t;
 
-static los_t los; // cph - made static
+static los_t los; /* cph - made static */
 
-//
-// P_DivlineSide
-// Returns side 0 (front), 1 (back), or 2 (on).
-//
-// killough 4/19/98: made static, cleaned up
+
+/* P_DivlineSide */
+/* Returns side 0 (front), 1 (back), or 2 (on). */
+
+/* killough 4/19/98: made static, cleaned up */
 
 INLINE static int P_DivlineSide(fixed_t x, fixed_t y, const divline_t *node)
 {
@@ -440,8 +440,8 @@ INLINE static int P_DivlineCrossed(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y
       _y1 = y1;
       _y2 = y2;
     }
-    //if ((compatibility_level < prboom_4_compatibility ? x1 : y1) == node->y)
-    //  return (x2 == node->y);
+    /*if ((compatibility_level < prboom_4_compatibility ? x1 : y1) == node->y) */
+    /*  return (x2 == node->y); */
     if (_y1 == node->y)
       return (_y2 == node->y);
     if (_y2 == node->y)
@@ -472,12 +472,12 @@ INLINE static int P_DivlineCrossed(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y
 }
 
 
-//
-// P_CrossSubsector
-// Returns true
-//  if strace crosses the given subsector successfully.
-//
-// killough 4/19/98: made static and cleaned up
+
+/* P_CrossSubsector */
+/* Returns true */
+/*  if strace crosses the given subsector successfully. */
+
+/* killough 4/19/98: made static and cleaned up */
 
 dboolean P_CrossSubsector_PrBoom(int num)
 {
@@ -491,7 +491,7 @@ dboolean P_CrossSubsector_PrBoom(int num)
     I_Error("P_CrossSubsector: ss %i with numss = %i", num, numsubsectors);
 #endif
 
-  // check lines
+  /* check lines */
   for (; ssline < ssline_last; ssline++)
   {
     divline_t divl;
@@ -509,7 +509,7 @@ dboolean P_CrossSubsector_PrBoom(int num)
       continue;
     }
 
-    // Forget this line if it doesn't cross the line of sight
+    /* Forget this line if it doesn't cross the line of sight */
     if (P_DivlineCrossed(ssline->x1, ssline->y1, ssline->x2, ssline->y2, &los.strace))
     {
       ssline->linedef->validcount = validcount;
@@ -519,52 +519,52 @@ dboolean P_CrossSubsector_PrBoom(int num)
     divl.dx = ssline->x2 - (divl.x = ssline->x1);
     divl.dy = ssline->y2 - (divl.y = ssline->y1);
 
-    // line isn't crossed?
+    /* line isn't crossed? */
     if (P_DivlineCrossed(los.strace.x, los.strace.y, los.t2x, los.t2y, &divl))
     {
       ssline->linedef->validcount = validcount;
       continue;
     }
 
-    // allready checked other side?
+    /* allready checked other side? */
     if (ssline->linedef->validcount == validcount)
       continue;
 
     ssline->linedef->validcount = validcount;
 
-    // cph - do what we can before forced to check intersection
+    /* cph - do what we can before forced to check intersection */
     if (ssline->linedef->flags & ML_TWOSIDED)
     {
-      // crosses a two sided line
+      /* crosses a two sided line */
       front = ssline->seg->frontsector;
       back = ssline->seg->backsector;
 
-      // no wall to block sight with?
+      /* no wall to block sight with? */
       if (front->floorheight == back->floorheight
         && front->ceilingheight == back->ceilingheight)
         continue;	
 
-      // possible occluder
-      // because of ceiling height differences
+      /* possible occluder */
+      /* because of ceiling height differences */
       opentop = MIN(front->ceilingheight, back->ceilingheight);
 
-      // because of floor height differences
+      /* because of floor height differences */
       openbottom = MAX(front->floorheight, back->floorheight);
 
-      // cph - reject if does not intrude in the z-space of the possible LOS
+      /* cph - reject if does not intrude in the z-space of the possible LOS */
       if ((opentop >= los.maxz) && (openbottom <= los.minz))
         continue;
     }
 
-    // cph - if bottom >= top or top < minz or bottom > maxz then it must be
-    // solid wrt this LOS
+    /* cph - if bottom >= top or top < minz or bottom > maxz then it must be */
+    /* solid wrt this LOS */
     if (!(ssline->linedef->flags & ML_TWOSIDED) || (openbottom >= opentop) ||
   (prboom_comp[PC_FORCE_LXDOOM_DEMO_COMPATIBILITY].state ?
   (opentop <= los.minz) || (openbottom >= los.maxz) :
   (opentop < los.minz) || (openbottom > los.maxz)))
   return false;
 
-    { // crosses a two sided line
+    { /* crosses a two sided line */
       /* cph 2006/07/15 - oops, we missed this in 2.4.0 & .1;
        *  use P_InterceptVector2 for those compat levels only. */ 
       fixed_t frac = (compatibility_level == prboom_5_compatibility || compatibility_level == prboom_6_compatibility) ?
@@ -586,10 +586,10 @@ dboolean P_CrossSubsector_PrBoom(int num)
       }
 
       if (los.topslope <= los.bottomslope)
-        return false;               // stop
+        return false;               /* stop */
     }
   }
-  // passed the subsector ok
+  /* passed the subsector ok */
   return true;
 }
 
@@ -610,7 +610,7 @@ dboolean P_CrossSubsector_Doom(int num)
     const sector_t *front, *back;
     fixed_t frac;
 
-    // line isn't crossed?
+    /* line isn't crossed? */
     if (P_DivlineCrossed(ssline->x1, ssline->y1, ssline->x2, ssline->y2, &los.strace))
     {
       ssline->linedef->validcount = validcount;
@@ -620,48 +620,48 @@ dboolean P_CrossSubsector_Doom(int num)
     divl.dx = ssline->x2 - (divl.x = ssline->x1);
     divl.dy = ssline->y2 - (divl.y = ssline->y1);
 
-    // line isn't crossed?
+    /* line isn't crossed? */
     if (P_DivlineCrossed(los.strace.x, los.strace.y, los.t2x, los.t2y, &divl))
     {
       ssline->linedef->validcount = validcount;
       continue;
     }
 
-    // allready checked other side?
+    /* allready checked other side? */
     if (ssline->linedef->validcount == validcount)
       continue;
 
     ssline->linedef->validcount = validcount;
 
-    // stop because it is not two sided anyway
+    /* stop because it is not two sided anyway */
     if (!(ssline->linedef->flags & ML_TWOSIDED))
       return false;
 
-    // crosses a two sided line
+    /* crosses a two sided line */
     front = ssline->seg->frontsector;
     back = ssline->seg->backsector;
 
-    // missed back side on two-sided lines.
+    /* missed back side on two-sided lines. */
     if (!back)
     {
       back = GetSectorAtNullAddress();
     }
 
-    // no wall to block sight with?
+    /* no wall to block sight with? */
     if (front->floorheight == back->floorheight
       && front->ceilingheight == back->ceilingheight)
       continue;	
 
-    // possible occluder
-    // because of ceiling height differences
+    /* possible occluder */
+    /* because of ceiling height differences */
     opentop = MIN(front->ceilingheight, back->ceilingheight);
 
-    // because of floor height differences
+    /* because of floor height differences */
     openbottom = MAX(front->floorheight, back->floorheight);
 
-    // quick test for totally closed doors
+    /* quick test for totally closed doors */
     if (openbottom >= opentop)
-      return false;               // stop
+      return false;               /* stop */
 
     frac = P_InterceptVector2(&los.strace, &divl);
 
@@ -680,9 +680,9 @@ dboolean P_CrossSubsector_Doom(int num)
     }
 
     if (los.topslope <= los.bottomslope)
-      return false;               // stop
+      return false;               /* stop */
   }
-  // passed the subsector ok
+  /* passed the subsector ok */
   return true;
 }
 
@@ -703,7 +703,7 @@ dboolean P_CrossSubsector_Boom(int num)
     const sector_t *front, *back;
     fixed_t frac;
 
-    // OPTIMIZE: killough 4/20/98: Added quick bounding-box rejection test
+    /* OPTIMIZE: killough 4/20/98: Added quick bounding-box rejection test */
 
     if (ssline->bbox[BOXLEFT  ] > los.bbox[BOXRIGHT ] ||
         ssline->bbox[BOXRIGHT ] < los.bbox[BOXLEFT  ] ||
@@ -714,7 +714,7 @@ dboolean P_CrossSubsector_Boom(int num)
       continue;
     }
 
-    // line isn't crossed?
+    /* line isn't crossed? */
     if (P_DivlineCrossed(ssline->x1, ssline->y1, ssline->x2, ssline->y2, &los.strace))
     {
       ssline->linedef->validcount = validcount;
@@ -724,42 +724,42 @@ dboolean P_CrossSubsector_Boom(int num)
     divl.dx = ssline->x2 - (divl.x = ssline->x1);
     divl.dy = ssline->y2 - (divl.y = ssline->y1);
 
-    // line isn't crossed?
+    /* line isn't crossed? */
     if (P_DivlineCrossed(los.strace.x, los.strace.y, los.t2x, los.t2y, &divl))
     {
       ssline->linedef->validcount = validcount;
       continue;
     }
 
-    // allready checked other side?
+    /* allready checked other side? */
     if (ssline->linedef->validcount == validcount)
       continue;
 
     ssline->linedef->validcount = validcount;
 
-    // stop because it is not two sided anyway
+    /* stop because it is not two sided anyway */
     if (!(ssline->linedef->flags & ML_TWOSIDED))
       return false;
 
-    // crosses a two sided line
+    /* crosses a two sided line */
     front = ssline->seg->frontsector;
     back = ssline->seg->backsector;
 
-    // no wall to block sight with?
+    /* no wall to block sight with? */
     if (front->floorheight == back->floorheight
       && front->ceilingheight == back->ceilingheight)
       continue;
 
-    // possible occluder
-    // because of ceiling height differences
+    /* possible occluder */
+    /* because of ceiling height differences */
     opentop = MIN(front->ceilingheight, back->ceilingheight);
 
-    // because of floor height differences
+    /* because of floor height differences */
     openbottom = MAX(front->floorheight, back->floorheight);
 
-    // quick test for totally closed doors
+    /* quick test for totally closed doors */
     if (openbottom >= opentop)
-      return false;               // stop
+      return false;               /* stop */
 
     frac = P_InterceptVector2(&los.strace, &divl);
 
@@ -778,21 +778,21 @@ dboolean P_CrossSubsector_Boom(int num)
     }
 
     if (los.topslope <= los.bottomslope)
-      return false;               // stop
+      return false;               /* stop */
   }
-  // passed the subsector ok
+  /* passed the subsector ok */
   return true;
 }
 
-//
-// P_CrossBSPNode
-// Returns true
-//  if strace crosses the given node successfully.
-//
-// killough 4/20/98: rewritten to remove tail recursion, clean up, and optimize
-// cph - Made to use R_PointOnSide instead of P_DivlineSide, since the latter
-//  could return 2 which was ambigous, and the former is
-//  better optimised; also removes two casts :-)
+
+/* P_CrossBSPNode */
+/* Returns true */
+/*  if strace crosses the given node successfully. */
+
+/* killough 4/20/98: rewritten to remove tail recursion, clean up, and optimize */
+/* cph - Made to use R_PointOnSide instead of P_DivlineSide, since the latter */
+/*  could return 2 which was ambigous, and the former is */
+/*  better optimised; also removes two casts :-) */
 
 static dboolean P_CrossBSPNode_LxDoom(int bspnum)
 {
@@ -803,12 +803,12 @@ static dboolean P_CrossBSPNode_LxDoom(int bspnum)
       side = R_PointOnSide(los.strace.x, los.strace.y, bsp);
       side2 = R_PointOnSide(los.t2x, los.t2y, bsp);
       if (side == side2)
-         bspnum = bsp->children[side]; // doesn't touch the other side
-      else         // the partition plane is crossed here
+         bspnum = bsp->children[side]; /* doesn't touch the other side */
+      else         /* the partition plane is crossed here */
         if (!P_CrossBSPNode_LxDoom(bsp->children[side]))
-          return 0;  // cross the starting side
+          return 0;  /* cross the starting side */
         else
-          bspnum = bsp->children[side^1];  // cross the ending side
+          bspnum = bsp->children[side^1];  /* cross the ending side */
     }
   return P_CrossSubsector(bspnum == -1 ? 0 : bspnum & ~NF_SUBSECTOR);
 }
@@ -822,12 +822,12 @@ static dboolean P_CrossBSPNode_PrBoom(int bspnum)
       side = P_DivlineSide(los.strace.x,los.strace.y,(const divline_t *)bsp)&1;
       side2= P_DivlineSide(los.t2x, los.t2y, (const divline_t *) bsp);
       if (side == side2)
-         bspnum = bsp->children[side]; // doesn't touch the other side
-      else         // the partition plane is crossed here
+         bspnum = bsp->children[side]; /* doesn't touch the other side */
+      else         /* the partition plane is crossed here */
         if (!P_CrossBSPNode_PrBoom(bsp->children[side]))
-          return 0;  // cross the starting side
+          return 0;  /* cross the starting side */
         else
-          bspnum = bsp->children[side^1];  // cross the ending side
+          bspnum = bsp->children[side^1];  /* cross the ending side */
     }
   return P_CrossSubsector(bspnum == -1 ? 0 : bspnum & ~NF_SUBSECTOR);
 }
@@ -844,13 +844,13 @@ static dboolean P_CrossBSPNode(int bspnum)
     return P_CrossBSPNode_PrBoom(bspnum);
 }
 
-//
-// P_CheckSight
-// Returns true
-//  if a straight line between t1 and t2 is unobstructed.
-// Uses REJECT.
-//
-// killough 4/20/98: cleaned up, made to use new LOS struct
+
+/* P_CheckSight */
+/* Returns true */
+/*  if a straight line between t1 and t2 is unobstructed. */
+/* Uses REJECT. */
+
+/* killough 4/20/98: cleaned up, made to use new LOS struct */
 
 dboolean P_CheckSight(mobj_t *t1, mobj_t *t2)
 {
@@ -866,15 +866,15 @@ dboolean P_CheckSight(mobj_t *t1, mobj_t *t2)
   s2 = t2->subsector->sector;
   pnum = (s1->iSectorID)*numsectors + (s2->iSectorID);
 
-  // First check for trivial rejection.
-  // Determine subsector entries in REJECT table.
-  //
-  // Check in REJECT table.
+  /* First check for trivial rejection. */
+  /* Determine subsector entries in REJECT table. */
 
-  if (rejectmatrix[pnum>>3] & (1 << (pnum&7)))   // can't possibly be connected
+  /* Check in REJECT table. */
+
+  if (rejectmatrix[pnum>>3] & (1 << (pnum&7)))   /* can't possibly be connected */
     return false;
 
-  // killough 4/19/98: make fake floors and ceilings block monster view
+  /* killough 4/19/98: make fake floors and ceilings block monster view */
 
   if ((s1->heightsec != -1 &&
        ((t1->z + t1->height <= sectors[s1->heightsec].floorheight &&
@@ -896,8 +896,8 @@ dboolean P_CheckSight(mobj_t *t1, mobj_t *t2)
       (compatibility_level >= mbf_compatibility))
     return true;
 
-  // An unobstructed LOS is possible.
-  // Now look from eyes of t1 to any part of t2.
+  /* An unobstructed LOS is possible. */
+  /* Now look from eyes of t1 to any part of t2. */
 
   validcount++;
 
@@ -935,6 +935,6 @@ dboolean P_CheckSight(mobj_t *t1, mobj_t *t2)
     los.maxz = INT_MAX; los.minz = INT_MIN;
   }
 
-  // the head node is the last node output
+  /* the head node is the last node output */
   return P_CrossBSPNode(numnodes-1);
 }

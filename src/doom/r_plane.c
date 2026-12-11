@@ -61,48 +61,48 @@
 
 #define MAXVISPLANES 128    /* must be a power of 2 */
 
-static visplane_t *visplanes[MAXVISPLANES];   // killough
-static visplane_t *freetail;                  // killough
-static visplane_t **freehead = &freetail;     // killough
+static visplane_t *visplanes[MAXVISPLANES];   /* killough */
+static visplane_t *freetail;                  /* killough */
+static visplane_t **freehead = &freetail;     /* killough */
 visplane_t *floorplane, *ceilingplane;
 
-// killough -- hash function for visplanes
-// Empirically verified to be fairly uniform:
+/* killough -- hash function for visplanes */
+/* Empirically verified to be fairly uniform: */
 
 #define visplane_hash(picnum,lightlevel,height) \
   ((unsigned)((picnum)*3+(lightlevel)+(height)*7) & (MAXVISPLANES-1))
 
 size_t maxopenings;
-int *openings,*lastopening; // dropoff overflow
+int *openings,*lastopening; /* dropoff overflow */
 
-// Clip values are the solid pixel bounding the range.
-//  floorclip starts out SCREENHEIGHT
-//  ceilingclip starts out -1
+/* Clip values are the solid pixel bounding the range. */
+/*  floorclip starts out SCREENHEIGHT */
+/*  ceilingclip starts out -1 */
 
-// dropoff overflow
-// e6y: resolution limitation is removed
+/* dropoff overflow */
+/* e6y: resolution limitation is removed */
 int *floorclip = NULL;
 int *ceilingclip = NULL;
 
-// spanstart holds the start of a plane span; initialized to 0 at start
+/* spanstart holds the start of a plane span; initialized to 0 at start */
 
-// e6y: resolution limitation is removed
-static int *spanstart = NULL;                // killough 2/8/98
+/* e6y: resolution limitation is removed */
+static int *spanstart = NULL;                /* killough 2/8/98 */
 
-//
-// texture mapping
-//
+
+/* texture mapping */
+
 
 static const lighttable_t **planezlight;
 static fixed_t planeheight;
 
-// killough 2/8/98: make variables static
+/* killough 2/8/98: make variables static */
 
 static fixed_t basexscale, baseyscale;
 static fixed_t *cachedheight = NULL;
-static fixed_t xoffs,yoffs;    // killough 2/28/98: flat offsets
+static fixed_t xoffs,yoffs;    /* killough 2/28/98: flat offsets */
 
-// e6y: resolution limitation is removed
+/* e6y: resolution limitation is removed */
 fixed_t *yslope = NULL;
 fixed_t *distscale = NULL;
 
@@ -140,29 +140,29 @@ void R_InitVisplanesRes(void)
   }
 }
 
-//
-// R_InitPlanes
-// Only at game startup.
-//
+
+/* R_InitPlanes */
+/* Only at game startup. */
+
 void R_InitPlanes (void)
 {
 }
 
-//
-// R_MapPlane
-//
-// Uses global vars:
-//  planeheight
-//  dsvars.source
-//  basexscale
-//  baseyscale
-//  viewx
-//  viewy
-//  xoffs
-//  yoffs
-//
-// BASIC PRIMITIVE
-//
+
+/* R_MapPlane */
+
+/* Uses global vars: */
+/*  planeheight */
+/*  dsvars.source */
+/*  basexscale */
+/*  baseyscale */
+/*  viewx */
+/*  viewy */
+/*  xoffs */
+/*  yoffs */
+
+/* BASIC PRIMITIVE */
+
 
 static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
 {
@@ -175,15 +175,15 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
     I_Error ("R_MapPlane: %i, %i at %i",x1,x2,y);
 #endif
 
-  // [RH]Instead of using the xtoviewangle array, I calculated the fractional values
-  // at the middle of the screen, then used the calculated ds_xstep and ds_ystep
-  // to step from those to the proper texture coordinate to start drawing at.
-  // That way, the texture coordinate is always calculated by its position
-  // on the screen and not by its position relative to the edge of the visplane.
-  //
-  // Visplanes with the same texture now match up far better than before.
-  //
-  // See cchest2.wad/map02/room with sector #265
+  /* [RH]Instead of using the xtoviewangle array, I calculated the fractional values */
+  /* at the middle of the screen, then used the calculated ds_xstep and ds_ystep */
+  /* to step from those to the proper texture coordinate to start drawing at. */
+  /* That way, the texture coordinate is always calculated by its position */
+  /* on the screen and not by its position relative to the edge of the visplane. */
+
+  /* Visplanes with the same texture now match up far better than before. */
+
+  /* See cchest2.wad/map02/room with sector #265 */
   if (centery == y)
     return;
   den = (int_64_t)FRACUNIT * FRACUNIT * D_abs(centery - y);
@@ -192,7 +192,7 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
   dsvars->xstep = (fixed_t)((int_64_t)viewsin * planeheight * viewfocratio / den);
   dsvars->ystep = (fixed_t)((int_64_t)viewcos * planeheight * viewfocratio / den);
 
-  // killough 2/28/98: Add offsets
+  /* killough 2/28/98: Add offsets */
   dsvars->xfrac =  viewx + xoffs + FixedMul(viewcos, distance) + (x1 - centerx) * dsvars->xstep;
   dsvars->yfrac = -viewy + yoffs - FixedMul(viewsin, distance) + (x1 - centerx) * dsvars->ystep;
   
@@ -223,41 +223,41 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
     R_DrawSpan(dsvars);
 }
 
-//
-// R_ClearPlanes
-// At begining of frame.
-//
+
+/* R_ClearPlanes */
+/* At begining of frame. */
+
 
 void R_ClearPlanes(void)
 {
   int i;
 
-  // opening / clipping determination
+  /* opening / clipping determination */
   for (i=0 ; i<viewwidth ; i++)
     floorclip[i] = viewheight, ceilingclip[i] = -1;
 
-  for (i=0;i<MAXVISPLANES;i++)    // new code -- killough
+  for (i=0;i<MAXVISPLANES;i++)    /* new code -- killough */
     for (*freehead = visplanes[i], visplanes[i] = NULL; *freehead; )
       freehead = &(*freehead)->next;
 
   lastopening = openings;
 
-  // texture calculation
+  /* texture calculation */
   memset (cachedheight, 0, SCREENHEIGHT * sizeof(*cachedheight));
 
-  // scale will be unit scale at SCREENWIDTH/2 distance
+  /* scale will be unit scale at SCREENWIDTH/2 distance */
   basexscale = FixedDiv (viewsin,projection);
   baseyscale = FixedDiv (viewcos,projection);
 }
 
-// New function, by Lee Killough
+/* New function, by Lee Killough */
 
 static visplane_t *new_visplane(unsigned hash)
 {
   visplane_t *check = freetail;
   if (!check)
   {
-    // e6y: resolution limitation is removed
+    /* e6y: resolution limitation is removed */
     check = calloc(1, sizeof(*check) + sizeof(*check->top) * (SCREENWIDTH * 2));
     check->bottom = &check->top[SCREENWIDTH + 2];
   }
@@ -283,7 +283,7 @@ visplane_t *R_DupPlane(const visplane_t *pl, int start, int stop)
       new_pl->height = pl->height;
       new_pl->picnum = pl->picnum;
       new_pl->lightlevel = pl->lightlevel;
-      new_pl->xoffs = pl->xoffs;           // killough 2/28/98
+      new_pl->xoffs = pl->xoffs;           /* killough 2/28/98 */
       new_pl->yoffs = pl->yoffs;
       new_pl->minx = start;
       new_pl->maxx = stop;
@@ -291,41 +291,41 @@ visplane_t *R_DupPlane(const visplane_t *pl, int start, int stop)
         new_pl->top[i] = SHRT_MAX;
       return new_pl;
 }
-//
-// R_FindPlane
-//
-// killough 2/28/98: Add offsets
+
+/* R_FindPlane */
+
+/* killough 2/28/98: Add offsets */
 
 visplane_t *R_FindPlane(fixed_t height, int picnum, int lightlevel,
                         fixed_t xoffs, fixed_t yoffs)
 {
   visplane_t *check;
-  unsigned hash;                      // killough
+  unsigned hash;                      /* killough */
 
   if (picnum == skyflatnum || picnum & PL_SKYFLAT)
-    height = lightlevel = 0;         // killough 7/19/98: most skies map together
+    height = lightlevel = 0;         /* killough 7/19/98: most skies map together */
 
-  // New visplane algorithm uses hash table -- killough
+  /* New visplane algorithm uses hash table -- killough */
   hash = visplane_hash(picnum,lightlevel,height);
 
-  for (check=visplanes[hash]; check; check=check->next)  // killough
+  for (check=visplanes[hash]; check; check=check->next)  /* killough */
     if (height == check->height &&
         picnum == check->picnum &&
         lightlevel == check->lightlevel &&
-        xoffs == check->xoffs &&      // killough 2/28/98: Add offset checks
+        xoffs == check->xoffs &&      /* killough 2/28/98: Add offset checks */
         yoffs == check->yoffs)
       return check;
 
-  check = new_visplane(hash);         // killough
+  check = new_visplane(hash);         /* killough */
 
   check->height = height;
   check->picnum = picnum;
   check->lightlevel = lightlevel;
-  check->xoffs = xoffs;               // killough 2/28/98: Save offsets
+  check->xoffs = xoffs;               /* killough 2/28/98: Save offsets */
   check->yoffs = yoffs;
   {
     int i;
-    check->minx = viewwidth; // Was SCREENWIDTH -- killough 11/98
+    check->minx = viewwidth; /* Was SCREENWIDTH -- killough 11/98 */
     check->maxx = -1;
 
     for (i = 0; i != SCREENWIDTH; i++)
@@ -335,9 +335,9 @@ visplane_t *R_FindPlane(fixed_t height, int picnum, int lightlevel,
   return check;
 }
 
-//
-// R_CheckPlane
-//
+
+/* R_CheckPlane */
+
 visplane_t *R_CheckPlane(visplane_t *pl, int start, int stop)
 {
   int intrl, intrh, unionl, unionh, x;
@@ -352,7 +352,7 @@ visplane_t *R_CheckPlane(visplane_t *pl, int start, int stop)
   else
     unionh  = pl->maxx, intrh  = stop;
 
-  for (x=intrl ; x <= intrh && pl->top[x] == SHRT_MAX; x++) // dropoff overflow
+  for (x=intrl ; x <= intrh && pl->top[x] == SHRT_MAX; x++) /* dropoff overflow */
     ;
 
   if (x > intrh) { /* Can use existing plane; extend range */
@@ -362,9 +362,9 @@ visplane_t *R_CheckPlane(visplane_t *pl, int start, int stop)
     return R_DupPlane(pl,start,stop);
 }
 
-//
-// R_MakeSpans
-//
+
+/* R_MakeSpans */
+
 
 static void R_MakeSpans(int x, unsigned int t1, unsigned int b1,
                         unsigned int t2, unsigned int b2,
@@ -380,7 +380,7 @@ static void R_MakeSpans(int x, unsigned int t1, unsigned int b1,
     spanstart[b2--] = x;
 }
 
-// New function, by Lee Killough
+/* New function, by Lee Killough */
 
 static void R_DoDrawPlane(visplane_t *pl)
 {
@@ -391,45 +391,45 @@ static void R_DoDrawPlane(visplane_t *pl)
   R_SetDefaultDrawColumnVars(&dcvars);
 
   if (pl->minx <= pl->maxx) {
-    if (pl->picnum == skyflatnum || pl->picnum & PL_SKYFLAT) { // sky flat
+    if (pl->picnum == skyflatnum || pl->picnum & PL_SKYFLAT) { /* sky flat */
       int texture;
       const rpatch_t *tex_patch;
       angle_t an, flip;
 
-      // killough 10/98: allow skies to come from sidedefs.
-      // Allows scrolling and/or animated skies, as well as
-      // arbitrary multiple skies per level without having
-      // to use info lumps.
+      /* killough 10/98: allow skies to come from sidedefs. */
+      /* Allows scrolling and/or animated skies, as well as */
+      /* arbitrary multiple skies per level without having */
+      /* to use info lumps. */
 
       an = viewangle;
 
       if (pl->picnum & PL_SKYFLAT)
       {
-        // Sky Linedef
+        /* Sky Linedef */
         const line_t *l = &lines[pl->picnum & ~PL_SKYFLAT];
 
-        // Sky transferred from first sidedef
+        /* Sky transferred from first sidedef */
         const side_t *s = *l->sidenum + sides;
 
-        // Texture comes from upper texture of reference sidedef
+        /* Texture comes from upper texture of reference sidedef */
         texture = texturetranslation[s->toptexture];
 
-        // Horizontal offset is turned into an angle offset,
-        // to allow sky rotation as well as careful positioning.
-        // However, the offset is scaled very small, so that it
-        // allows a long-period of sky rotation.
+        /* Horizontal offset is turned into an angle offset, */
+        /* to allow sky rotation as well as careful positioning. */
+        /* However, the offset is scaled very small, so that it */
+        /* allows a long-period of sky rotation. */
 
         an += s->textureoffset;
 
-        // Vertical offset allows careful sky positioning.
+        /* Vertical offset allows careful sky positioning. */
 
         dcvars.texturemid = s->rowoffset - 28*FRACUNIT;
 
-        // We sometimes flip the picture horizontally.
-        //
-        // Doom always flipped the picture, so we make it optional,
-        // to make it easier to use the new feature, while to still
-        // allow old sky textures to be used.
+        /* We sometimes flip the picture horizontally. */
+
+        /* Doom always flipped the picture, so we make it optional, */
+        /* to make it easier to use the new feature, while to still */
+        /* allow old sky textures to be used. */
 
         flip = l->special==272 ? 0u : ~0u;
 
@@ -440,10 +440,10 @@ static void R_DoDrawPlane(visplane_t *pl)
         }
       }
       else
-      {    // Normal Doom sky, only one allowed per level
-        dcvars.texturemid = skytexturemid;    // Default y-offset
-        texture = skytexture;             // Default texture
-        flip = 0;                         // Doom flips it
+      {    /* Normal Doom sky, only one allowed per level */
+        dcvars.texturemid = skytexturemid;    /* Default y-offset */
+        texture = skytexture;             /* Default texture */
+        flip = 0;                         /* Doom flips it */
       }
 
       /* Sky is always drawn full bright, i.e. colormaps[0] is used.
@@ -451,25 +451,25 @@ static void R_DoDrawPlane(visplane_t *pl)
        * Until Boom fixed this. Compat option added in MBF. */
 
       if (comp[comp_skymap] || !(dcvars.colormap = fixedcolormap))
-        dcvars.colormap = fullcolormap;          // killough 3/20/98
+        dcvars.colormap = fullcolormap;          /* killough 3/20/98 */
 
-      dcvars.nextcolormap = dcvars.colormap; // for filtering -- POPE
+      dcvars.nextcolormap = dcvars.colormap; /* for filtering -- POPE */
 
-      //dcvars.texturemid = skytexturemid;
-      dcvars.texheight = textureheight[texture]>>FRACBITS; // killough
+      /*dcvars.texturemid = skytexturemid; */
+      dcvars.texheight = textureheight[texture]>>FRACBITS; /* killough */
       
-      // proff 09/21/98: Changed for high-res
+      /* proff 09/21/98: Changed for high-res */
       
-      // e6y
-      // disable sky texture scaling if status bar is used
-      // old code: dcvars.iscale = FRACUNIT*200/viewheight;
+      /* e6y */
+      /* disable sky texture scaling if status bar is used */
+      /* old code: dcvars.iscale = FRACUNIT*200/viewheight; */
       dcvars.iscale = skyiscale;
 
       tex_patch = R_CacheTextureCompositePatchNum(texture);
 
-  // killough 10/98: Use sky scrolling offset, and possibly flip picture
+  /* killough 10/98: Use sky scrolling offset, and possibly flip picture */
         for (x = pl->minx; (dcvars.x = x) <= pl->maxx; x++)
-          if ((dcvars.yl = pl->top[x]) != SHRT_MAX && dcvars.yl <= (dcvars.yh = pl->bottom[x])) // dropoff overflow
+          if ((dcvars.yl = pl->top[x]) != SHRT_MAX && dcvars.yl <= (dcvars.yh = pl->bottom[x])) /* dropoff overflow */
             {
               dcvars.source = R_GetTextureColumn(tex_patch, ((an + xtoviewangle[x])^flip) >> ANGLETOSKYSHIFT);
               dcvars.prevsource = R_GetTextureColumn(tex_patch, ((an + xtoviewangle[x-1])^flip) >> ANGLETOSKYSHIFT);
@@ -479,18 +479,18 @@ static void R_DoDrawPlane(visplane_t *pl)
 
       R_UnlockTextureCompositePatchNum(texture);
 
-    } else {     // regular flat
+    } else {     /* regular flat */
 
       int stop, light;
       draw_span_vars_t dsvars;
 
       dsvars.source = W_CacheLumpNum(firstflat + flattranslation[pl->picnum]);
 
-      xoffs = pl->xoffs;  // killough 2/28/98: Add offsets
+      xoffs = pl->xoffs;  /* killough 2/28/98: Add offsets */
       yoffs = pl->yoffs;
       planeheight = D_abs(pl->height-viewz);
 
-      // SoM 10/19/02: deep water colormap fix
+      /* SoM 10/19/02: deep water colormap fix */
       if(fixedcolormap)
         light = (255  >> LIGHTSEGSHIFT);
       else
@@ -504,7 +504,7 @@ static void R_DoDrawPlane(visplane_t *pl)
 
       stop = pl->maxx + 1;
       planezlight = zlight[light];
-      pl->top[pl->minx-1] = pl->top[stop] = SHRT_MAX; // dropoff overflow
+      pl->top[pl->minx-1] = pl->top[stop] = SHRT_MAX; /* dropoff overflow */
 
       for (x = pl->minx ; x <= stop ; x++)
          R_MakeSpans(x,pl->top[x-1],pl->bottom[x-1],
@@ -515,10 +515,10 @@ static void R_DoDrawPlane(visplane_t *pl)
   }
 }
 
-//
-// RDrawPlanes
-// At the end of each frame.
-//
+
+/* RDrawPlanes */
+/* At the end of each frame. */
+
 
 void R_DrawPlanes (void)
 {

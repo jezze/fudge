@@ -38,59 +38,59 @@
 #include "sounds.h"
 #include "r_main.h"
 #include "dstrings.h"
-#include "d_deh.h"  // Ty 03/27/98 - externalized
+#include "d_deh.h"  /* Ty 03/27/98 - externalized */
 #include "lprintf.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-///////////////////////////////////////////////////////////////
-//
-// Door action routines, called once per tick
-//
-///////////////////////////////////////////////////////////////
+/*///////////////////////////////////////////////////////////// */
 
-//
-// T_VerticalDoor
-//
-// Passed a door structure containing all info about the door.
-// See P_SPEC.H for fields.
-// Returns nothing.
-//
-// jff 02/08/98 all cases with labels beginning with gen added to support
-// generalized line type behaviors.
+/* Door action routines, called once per tick */
+
+/*///////////////////////////////////////////////////////////// */
+
+
+/* T_VerticalDoor */
+
+/* Passed a door structure containing all info about the door. */
+/* See P_SPEC.H for fields. */
+/* Returns nothing. */
+
+/* jff 02/08/98 all cases with labels beginning with gen added to support */
+/* generalized line type behaviors. */
 
 void T_VerticalDoor (vldoor_t* door)
 {
   result_e  res;
 
-  // Is the door waiting, going up, or going down?
+  /* Is the door waiting, going up, or going down? */
   switch(door->direction)
   {
     case 0:
-      // Door is waiting
-      if (!--door->topcountdown)  // downcount and check
+      /* Door is waiting */
+      if (!--door->topcountdown)  /* downcount and check */
       {
         switch(door->type)
         {
           case blazeRaise:
           case genBlazeRaise:
-            door->direction = -1; // time to go back down
+            door->direction = -1; /* time to go back down */
             S_StartSound((mobj_t *)&door->sector->soundorg,sfx_bdcls);
             break;
 
           case normal:
           case genRaise:
-            door->direction = -1; // time to go back down
+            door->direction = -1; /* time to go back down */
             S_StartSound((mobj_t *)&door->sector->soundorg,sfx_dorcls);
             break;
 
           case close30ThenOpen:
           case genCdO:
-            door->direction = 1;  // time to go back up
+            door->direction = 1;  /* time to go back up */
             S_StartSound((mobj_t *)&door->sector->soundorg,sfx_doropn);
             break;
 
           case genBlazeCdO:
-            door->direction = 1;  // time to go back up
+            door->direction = 1;  /* time to go back up */
             S_StartSound((mobj_t *)&door->sector->soundorg,sfx_bdopn);
             break;
 
@@ -101,14 +101,14 @@ void T_VerticalDoor (vldoor_t* door)
       break;
 
     case 2:
-      // Special case for sector type door that opens in 5 mins
-      if (!--door->topcountdown)  // 5 minutes up?
+      /* Special case for sector type door that opens in 5 mins */
+      if (!--door->topcountdown)  /* 5 minutes up? */
       {
         switch(door->type)
         {
           case raiseIn5Mins:
-            door->direction = 1;  // time to raise then
-            door->type = normal;  // door acts just like normal 1 DR door now
+            door->direction = 1;  /* time to raise then */
+            door->type = normal;  /* door acts just like normal 1 DR door now */
             S_StartSound((mobj_t *)&door->sector->soundorg,sfx_doropn);
             break;
 
@@ -119,7 +119,7 @@ void T_VerticalDoor (vldoor_t* door)
       break;
 
     case -1:
-      // Door is moving down
+      /* Door is moving down */
       res = T_MovePlane
             (
               door->sector,
@@ -131,9 +131,9 @@ void T_VerticalDoor (vldoor_t* door)
             );
 
       /* killough 10/98: implement gradual lighting effects */
-      // e6y: "Tagged doors don't trigger special lighting" handled wrong
-      // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
-      // Old code: if (door->lighttag && door->topheight - door->sector->floorheight)
+      /* e6y: "Tagged doors don't trigger special lighting" handled wrong */
+      /* http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943 */
+      /* Old code: if (door->lighttag && door->topheight - door->sector->floorheight) */
       if (door->lighttag && door->topheight - door->sector->floorheight && compatibility_level >= mbf_compatibility)
         EV_LightTurnOnPartway(door->line,
                               FixedDiv(door->sector->ceilingheight -
@@ -141,19 +141,19 @@ void T_VerticalDoor (vldoor_t* door)
                                        door->topheight -
                                        door->sector->floorheight));
 
-      // handle door reaching bottom
+      /* handle door reaching bottom */
       if (res == pastdest)
       {
         switch(door->type)
         {
-          // regular open and close doors are all done, remove them
+          /* regular open and close doors are all done, remove them */
           case blazeRaise:
           case blazeClose:
           case genBlazeRaise:
           case genBlazeClose:
-            door->sector->ceilingdata = NULL;  //jff 2/22/98
-            P_RemoveThinker (&door->thinker);  // unlink and free
-            // killough 4/15/98: remove double-closing sound of blazing doors
+            door->sector->ceilingdata = NULL;  /*jff 2/22/98 */
+            P_RemoveThinker (&door->thinker);  /* unlink and free */
+            /* killough 4/15/98: remove double-closing sound of blazing doors */
             if (comp[comp_blazing])
               S_StartSound((mobj_t *)&door->sector->soundorg,sfx_bdcls);
             break;
@@ -162,11 +162,11 @@ void T_VerticalDoor (vldoor_t* door)
           case closeDoor:
           case genRaise:
           case genClose:
-            door->sector->ceilingdata = NULL; //jff 2/22/98
-            P_RemoveThinker (&door->thinker);  // unlink and free
+            door->sector->ceilingdata = NULL; /*jff 2/22/98 */
+            P_RemoveThinker (&door->thinker);  /* unlink and free */
             break;
 
-          // close then open doors start waiting
+          /* close then open doors start waiting */
           case close30ThenOpen:
             door->direction = 0;
             door->topcountdown = TICRATE*30;
@@ -175,28 +175,28 @@ void T_VerticalDoor (vldoor_t* door)
           case genCdO:
           case genBlazeCdO:
             door->direction = 0;
-            door->topcountdown = door->topwait; // jff 5/8/98 insert delay
+            door->topcountdown = door->topwait; /* jff 5/8/98 insert delay */
             break;
 
           default:
             break;
         }
-        // e6y: "Tagged doors don't trigger special lighting" handled wrong
-        // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+        /* e6y: "Tagged doors don't trigger special lighting" handled wrong */
+        /* http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943 */
         if (door->lighttag && door->topheight - door->sector->floorheight && compatibility_level < mbf_compatibility)
           EV_LightTurnOnPartway(door->line,0);
       }
       /* jff 1/31/98 turn lighting off in tagged sectors of manual doors
        * killough 10/98: replaced with gradual lighting code
        */
-      else if (res == crushed) // handle door meeting obstruction on way down
+      else if (res == crushed) /* handle door meeting obstruction on way down */
       {
         switch(door->type)
         {
           case genClose:
           case genBlazeClose:
           case blazeClose:
-          case closeDoor:      // Close types do not bounce, merely wait
+          case closeDoor:      /* Close types do not bounce, merely wait */
             break;
 
           case blazeRaise:
@@ -207,7 +207,7 @@ void T_VerticalDoor (vldoor_t* door)
 	      break;
 	    }
 
-          default:             // other types bounce off the obstruction
+          default:             /* other types bounce off the obstruction */
             door->direction = 1;
             S_StartSound((mobj_t *)&door->sector->soundorg,sfx_doropn);
             break;
@@ -216,7 +216,7 @@ void T_VerticalDoor (vldoor_t* door)
       break;
 
     case 1:
-      // Door is moving up
+      /* Door is moving up */
       res = T_MovePlane
             (
               door->sector,
@@ -228,9 +228,9 @@ void T_VerticalDoor (vldoor_t* door)
             );
 
       /* killough 10/98: implement gradual lighting effects */
-      // e6y: "Tagged doors don't trigger special lighting" handled wrong
-      // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
-      // Old code: if (door->lighttag && door->topheight - door->sector->floorheight)
+      /* e6y: "Tagged doors don't trigger special lighting" handled wrong */
+      /* http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943 */
+      /* Old code: if (door->lighttag && door->topheight - door->sector->floorheight) */
       if (door->lighttag && door->topheight - door->sector->floorheight && compatibility_level >= mbf_compatibility)
         EV_LightTurnOnPartway(door->line,
                               FixedDiv(door->sector->ceilingheight -
@@ -238,28 +238,28 @@ void T_VerticalDoor (vldoor_t* door)
                                        door->topheight -
                                        door->sector->floorheight));
 
-      // handle door reaching the top
+      /* handle door reaching the top */
       if (res == pastdest)
       {
         switch(door->type)
         {
-          case blazeRaise:       // regular open/close doors start waiting
+          case blazeRaise:       /* regular open/close doors start waiting */
           case normal:
           case genRaise:
           case genBlazeRaise:
-            door->direction = 0; // wait at top with delay
+            door->direction = 0; /* wait at top with delay */
             door->topcountdown = door->topwait;
             break;
 
-          case close30ThenOpen:  // close and close/open doors are done
+          case close30ThenOpen:  /* close and close/open doors are done */
           case blazeOpen:
           case openDoor:
           case genBlazeOpen:
           case genOpen:
           case genCdO:
           case genBlazeCdO:
-            door->sector->ceilingdata = NULL; //jff 2/22/98
-            P_RemoveThinker (&door->thinker); // unlink and free
+            door->sector->ceilingdata = NULL; /*jff 2/22/98 */
+            P_RemoveThinker (&door->thinker); /* unlink and free */
             break;
 
           default:
@@ -268,8 +268,8 @@ void T_VerticalDoor (vldoor_t* door)
 
         /* jff 1/31/98 turn lighting on in tagged sectors of manual doors
    * killough 10/98: replaced with gradual lighting code */
-        // e6y: "Tagged doors don't trigger special lighting" handled wrong
-        // http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943
+        /* e6y: "Tagged doors don't trigger special lighting" handled wrong */
+        /* http://sourceforge.net/tracker/index.php?func=detail&aid=1411400&group_id=148658&atid=772943 */
         if (door->lighttag && door->topheight - door->sector->floorheight && compatibility_level < mbf_compatibility)
           EV_LightTurnOnPartway(door->line,FRACUNIT);
       }
@@ -277,21 +277,21 @@ void T_VerticalDoor (vldoor_t* door)
   }
 }
 
-///////////////////////////////////////////////////////////////
-//
-// Door linedef handlers
-//
-///////////////////////////////////////////////////////////////
+/*///////////////////////////////////////////////////////////// */
 
-//
-// EV_DoLockedDoor
-//
-// Handle opening a tagged locked door
-//
-// Passed the line activating the door, the type of door,
-// and the thing that activated the line
-// Returns true if a thinker created
-//
+/* Door linedef handlers */
+
+/*///////////////////////////////////////////////////////////// */
+
+
+/* EV_DoLockedDoor */
+
+/* Handle opening a tagged locked door */
+
+/* Passed the line activating the door, the type of door, */
+/* and the thing that activated the line */
+/* Returns true if a thinker created */
+
 int EV_DoLockedDoor
 ( line_t* line,
   vldoor_e  type,
@@ -299,58 +299,58 @@ int EV_DoLockedDoor
 {
   player_t* p;
 
-  // only players can open locked doors
+  /* only players can open locked doors */
   p = thing->player;
   if (!p)
     return 0;
 
-  // check type of linedef, and if key is possessed to open it
+  /* check type of linedef, and if key is possessed to open it */
   switch(line->special)
   {
-    case 99:  // Blue Lock
+    case 99:  /* Blue Lock */
     case 133:
       if (!p->cards[it_bluecard] && !p->cards[it_blueskull])
       {
-        p->message = s_PD_BLUEO;             // Ty 03/27/98 - externalized
-        S_StartSound(p->mo,sfx_oof);         // killough 3/20/98
+        p->message = s_PD_BLUEO;             /* Ty 03/27/98 - externalized */
+        S_StartSound(p->mo,sfx_oof);         /* killough 3/20/98 */
         return 0;
       }
       break;
 
-    case 134: // Red Lock
+    case 134: /* Red Lock */
     case 135:
       if (!p->cards[it_redcard] && !p->cards[it_redskull])
       {
-        p->message = s_PD_REDO;              // Ty 03/27/98 - externalized
-        S_StartSound(p->mo,sfx_oof);         // killough 3/20/98
+        p->message = s_PD_REDO;              /* Ty 03/27/98 - externalized */
+        S_StartSound(p->mo,sfx_oof);         /* killough 3/20/98 */
         return 0;
       }
       break;
 
-    case 136: // Yellow Lock
+    case 136: /* Yellow Lock */
     case 137:
       if (!p->cards[it_yellowcard] && !p->cards[it_yellowskull])
       {
-        p->message = s_PD_YELLOWO;           // Ty 03/27/98 - externalized
-        S_StartSound(p->mo,sfx_oof);         // killough 3/20/98
+        p->message = s_PD_YELLOWO;           /* Ty 03/27/98 - externalized */
+        S_StartSound(p->mo,sfx_oof);         /* killough 3/20/98 */
         return 0;
       }
       break;
   }
 
-  // got the key, so open the door
+  /* got the key, so open the door */
   return EV_DoDoor(line,type);
 }
 
 
-//
-// EV_DoDoor
-//
-// Handle opening a tagged door
-//
-// Passed the line activating the door and the type of door
-// Returns true if a thinker created
-//
+
+/* EV_DoDoor */
+
+/* Handle opening a tagged door */
+
+/* Passed the line activating the door and the type of door */
+/* Returns true if a thinker created */
+
 int EV_DoDoor
 ( line_t* line,
   vldoor_e  type )
@@ -362,32 +362,32 @@ int EV_DoDoor
   secnum = -1;
   rtn = 0;
 
-  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_door; else {return rtn;}};//e6y
-  // open all doors with the same tag as the activating line
+  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_door; else {return rtn;}};/*e6y */
+  /* open all doors with the same tag as the activating line */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
     sec = &sectors[secnum];
-manual_door://e6y
-    // if the ceiling already moving, don't start the door action
-    if (P_SectorActive(ceiling_special,sec)) { //jff 2/22/98
-      if (!zerotag_manual) continue; else {return rtn;}}; //e6y
+manual_door:/*e6y */
+    /* if the ceiling already moving, don't start the door action */
+    if (P_SectorActive(ceiling_special,sec)) { /*jff 2/22/98 */
+      if (!zerotag_manual) continue; else {return rtn;}}; /*e6y */
 
-    // new door thinker
+    /* new door thinker */
     rtn = 1;
     door = Z_Malloc (sizeof(*door), PU_LEVSPEC, 0);
     memset(door, 0, sizeof(*door));
     P_AddThinker (&door->thinker);
-    sec->ceilingdata = door; //jff 2/22/98
+    sec->ceilingdata = door; /*jff 2/22/98 */
 
     door->thinker.function = T_VerticalDoor;
     door->sector = sec;
     door->type = type;
     door->topwait = VDOORWAIT;
     door->speed = VDOORSPEED;
-    door->line = line; // jff 1/31/98 remember line that triggered us
+    door->line = line; /* jff 1/31/98 remember line that triggered us */
     door->lighttag = 0; /* killough 10/98: no light effects with tagged doors */
 
-    // setup door parameters according to type of door
+    /* setup door parameters according to type of door */
     switch(type)
     {
       case blazeClose:
@@ -433,22 +433,22 @@ manual_door://e6y
       default:
         break;
     }
-    if (zerotag_manual) return rtn; //e6y
+    if (zerotag_manual) return rtn; /*e6y */
   }
   return rtn;
 }
 
 
-//
-// EV_VerticalDoor
-//
-// Handle opening a door manually, no tag value
-//
-// Passed the line activating the door and the thing activating it
-// Returns true if a thinker created
-//
-// jff 2/12/98 added int return value, fixed all returns
-//
+
+/* EV_VerticalDoor */
+
+/* Handle opening a door manually, no tag value */
+
+/* Passed the line activating the door and the thing activating it */
+/* Returns true if a thinker created */
+
+/* jff 2/12/98 added int return value, fixed all returns */
+
 int EV_VerticalDoor
 ( line_t* line,
   mobj_t* thing )
@@ -457,43 +457,43 @@ int EV_VerticalDoor
   sector_t* sec;
   vldoor_t* door;
 
-  //  Check for locks
+  /*  Check for locks */
   player = thing->player;
 
   switch(line->special)
   {
-    case 26: // Blue Lock
+    case 26: /* Blue Lock */
     case 32:
       if ( !player )
         return 0;
       if (!player->cards[it_bluecard] && !player->cards[it_blueskull])
       {
-          player->message = s_PD_BLUEK;         // Ty 03/27/98 - externalized
-          S_StartSound(player->mo,sfx_oof);     // killough 3/20/98
+          player->message = s_PD_BLUEK;         /* Ty 03/27/98 - externalized */
+          S_StartSound(player->mo,sfx_oof);     /* killough 3/20/98 */
           return 0;
       }
       break;
 
-    case 27: // Yellow Lock
+    case 27: /* Yellow Lock */
     case 34:
       if ( !player )
           return 0;
       if (!player->cards[it_yellowcard] && !player->cards[it_yellowskull])
       {
-          player->message = s_PD_YELLOWK;       // Ty 03/27/98 - externalized
-          S_StartSound(player->mo,sfx_oof);     // killough 3/20/98
+          player->message = s_PD_YELLOWK;       /* Ty 03/27/98 - externalized */
+          S_StartSound(player->mo,sfx_oof);     /* killough 3/20/98 */
           return 0;
       }
       break;
 
-    case 28: // Red Lock
+    case 28: /* Red Lock */
     case 33:
       if ( !player )
           return 0;
       if (!player->cards[it_redcard] && !player->cards[it_redskull])
       {
-          player->message = s_PD_REDK;          // Ty 03/27/98 - externalized
-          S_StartSound(player->mo,sfx_oof);     // killough 3/20/98
+          player->message = s_PD_REDK;          /* Ty 03/27/98 - externalized */
+          S_StartSound(player->mo,sfx_oof);     /* killough 3/20/98 */
           return 0;
       }
       break;
@@ -502,14 +502,14 @@ int EV_VerticalDoor
       break;
   }
 
-  // if the wrong side of door is pushed, give oof sound
-  if (line->sidenum[1]==NO_INDEX)                     // killough
+  /* if the wrong side of door is pushed, give oof sound */
+  if (line->sidenum[1]==NO_INDEX)                     /* killough */
   {
-    S_StartSound(player->mo,sfx_oof);           // killough 3/20/98
+    S_StartSound(player->mo,sfx_oof);           /* killough 3/20/98 */
     return 0;
   }
 
-  // get the sector on the second side of activating linedef
+  /* get the sector on the second side of activating linedef */
   sec = sides[line->sidenum[1]].sector;
 
   /* if door already has a thinker, use it
@@ -573,35 +573,35 @@ int EV_VerticalDoor
     return 0;
   }
 
-  // emit proper sound
+  /* emit proper sound */
   switch(line->special)
   {
-    case 117: // blazing door raise
-    case 118: // blazing door open
+    case 117: /* blazing door raise */
+    case 118: /* blazing door open */
       S_StartSound((mobj_t *)&sec->soundorg,sfx_bdopn);
       break;
 
-    default:  // normal or locked door sound
+    default:  /* normal or locked door sound */
       S_StartSound((mobj_t *)&sec->soundorg,sfx_doropn);
       break;
   }
 
-  // new door thinker
+  /* new door thinker */
   door = Z_Malloc (sizeof(*door), PU_LEVSPEC, 0);
   memset(door, 0, sizeof(*door));
   P_AddThinker (&door->thinker);
-  sec->ceilingdata = door; //jff 2/22/98
+  sec->ceilingdata = door; /*jff 2/22/98 */
   door->thinker.function = T_VerticalDoor;
   door->sector = sec;
   door->direction = 1;
   door->speed = VDOORSPEED;
   door->topwait = VDOORWAIT;
-  door->line = line; // jff 1/31/98 remember line that triggered us
+  door->line = line; /* jff 1/31/98 remember line that triggered us */
 
   /* killough 10/98: use gradual lighting changes if nonzero tag given */
   door->lighttag = comp[comp_doorlight] ? 0 : line->tag;
 
-  // set the type of door from the activating linedef type
+  /* set the type of door from the activating linedef type */
   switch(line->special)
   {
     case 1:
@@ -619,42 +619,42 @@ int EV_VerticalDoor
       line->special = 0;
       break;
 
-    case 117: // blazing door raise
+    case 117: /* blazing door raise */
       door->type = blazeRaise;
       door->speed = VDOORSPEED*4;
       break;
-    case 118: // blazing door open
+    case 118: /* blazing door open */
       door->type = blazeOpen;
       line->special = 0;
       door->speed = VDOORSPEED*4;
       break;
 
     default:
-      door->lighttag = 0;   // killough 10/98
+      door->lighttag = 0;   /* killough 10/98 */
       break;
   }
 
-  // find the top and bottom of the movement range
+  /* find the top and bottom of the movement range */
   door->topheight = P_FindLowestCeilingSurrounding(sec);
   door->topheight -= 4*FRACUNIT;
   return 1;
 }
 
 
-///////////////////////////////////////////////////////////////
-//
-// Sector type door spawners
-//
-///////////////////////////////////////////////////////////////
+/*///////////////////////////////////////////////////////////// */
 
-//
-// P_SpawnDoorCloseIn30()
-//
-// Spawn a door that closes after 30 seconds (called at level init)
-//
-// Passed the sector of the door, whose type specified the door action
-// Returns nothing
-//
+/* Sector type door spawners */
+
+/*///////////////////////////////////////////////////////////// */
+
+
+/* P_SpawnDoorCloseIn30() */
+
+/* Spawn a door that closes after 30 seconds (called at level init) */
+
+/* Passed the sector of the door, whose type specified the door action */
+/* Returns nothing */
+
 void P_SpawnDoorCloseIn30 (sector_t* sec)
 {
   vldoor_t* door;
@@ -664,7 +664,7 @@ void P_SpawnDoorCloseIn30 (sector_t* sec)
   memset(door, 0, sizeof(*door));
   P_AddThinker (&door->thinker);
 
-  sec->ceilingdata = door; //jff 2/22/98
+  sec->ceilingdata = door; /*jff 2/22/98 */
   sec->special = 0;
 
   door->thinker.function = T_VerticalDoor;
@@ -673,18 +673,18 @@ void P_SpawnDoorCloseIn30 (sector_t* sec)
   door->type = normal;
   door->speed = VDOORSPEED;
   door->topcountdown = 30 * 35;
-  door->line = NULL; // jff 1/31/98 remember line that triggered us
+  door->line = NULL; /* jff 1/31/98 remember line that triggered us */
   door->lighttag = 0; /* killough 10/98: no lighting changes */
 }
 
-//
-// P_SpawnDoorRaiseIn5Mins()
-//
-// Spawn a door that opens after 5 minutes (called at level init)
-//
-// Passed the sector of the door, whose type specified the door action
-// Returns nothing
-//
+
+/* P_SpawnDoorRaiseIn5Mins() */
+
+/* Spawn a door that opens after 5 minutes (called at level init) */
+
+/* Passed the sector of the door, whose type specified the door action */
+/* Returns nothing */
+
 void P_SpawnDoorRaiseIn5Mins
 ( sector_t* sec,
   int   secnum )
@@ -696,7 +696,7 @@ void P_SpawnDoorRaiseIn5Mins
   memset(door, 0, sizeof(*door));
   P_AddThinker (&door->thinker);
 
-  sec->ceilingdata = door; //jff 2/22/98
+  sec->ceilingdata = door; /*jff 2/22/98 */
   sec->special = 0;
 
   door->thinker.function = T_VerticalDoor;
@@ -708,6 +708,6 @@ void P_SpawnDoorRaiseIn5Mins
   door->topheight -= 4*FRACUNIT;
   door->topwait = VDOORWAIT;
   door->topcountdown = 5 * 60 * 35;
-  door->line = NULL; // jff 1/31/98 remember line that triggered us
+  door->line = NULL; /* jff 1/31/98 remember line that triggered us */
   door->lighttag = 0; /* killough 10/98: no lighting changes */
 }

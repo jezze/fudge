@@ -94,4 +94,4 @@ void TracerAddPlayerStart(int num, int index);
 int TracerGetDeathmatchStart(int index);
 int TracerGetPlayerStart(int index);
 
-#endif // __HU_TRACERS__
+#endif /* __HU_TRACERS__ */

@@ -41,7 +41,7 @@
  */
 
 
-// use config.h if autoconf made one -- josh
+/* use config.h if autoconf made one -- josh */
 #include "config.h"
 
 #include "port.h"
@@ -54,30 +54,30 @@
 #include "lprintf.h"
 
 
-// Tunables
+/* Tunables */
 
-// Alignment of zone memory (benefit may be negated by HEADER_SIZE, CHUNK_SIZE)
+/* Alignment of zone memory (benefit may be negated by HEADER_SIZE, CHUNK_SIZE) */
 #define CACHE_ALIGN 32
 
-// Minimum chunk size at which blocks are allocated
+/* Minimum chunk size at which blocks are allocated */
 #define CHUNK_SIZE 32
 
-// Minimum size a block must be to become part of a split
+/* Minimum size a block must be to become part of a split */
 #define MIN_BLOCK_SPLIT (1024)
 
-// How much RAM to leave aside for other libraries
+/* How much RAM to leave aside for other libraries */
 #define LEAVE_ASIDE (128*1024)
 
-// Amount to subtract when retrying failed attempts to allocate initial pool
+/* Amount to subtract when retrying failed attempts to allocate initial pool */
 #define RETRY_AMOUNT (256*1024)
 
-// signature for block header
+/* signature for block header */
 #define ZONEID  0x931d4a11
 
-// Number of mallocs & frees kept in history buffer (must be a power of 2)
+/* Number of mallocs & frees kept in history buffer (must be a power of 2) */
 #define ZONE_HISTORY 4
 
-// End Tunables
+/* End Tunables */
 
 typedef struct memblock {
 
@@ -104,18 +104,18 @@ static const size_t HEADER_SIZE = (sizeof(memblock_t)+CHUNK_SIZE-1) & ~(CHUNK_SI
 
 static memblock_t *blockbytag[PU_MAX];
 
-// 0 means unlimited, any other value is a hard limit
-//static int memory_size = 8192*1024;
+/* 0 means unlimited, any other value is a hard limit */
+/*static int memory_size = 8192*1024; */
 static int memory_size = 0;
 static int free_memory = 0;
 
 #ifdef INSTRUMENTED
 
-// statistics for evaluating performance
+/* statistics for evaluating performance */
 static int active_memory = 0;
 static int purgable_memory = 0;
 
-static void Z_DrawStats(void)            // Print allocation statistics
+static void Z_DrawStats(void)            /* Print allocation statistics */
 {
   if (gamestate != GS_LEVEL)
     return;
@@ -221,7 +221,7 @@ void Z_DumpMemory(void)
 
 #ifdef INSTRUMENTED
 
-// killough 4/26/98: Add history information
+/* killough 4/26/98: Add history information */
 
 enum {malloc_history, free_history, NUM_HISTORY_TYPES};
 
@@ -278,10 +278,10 @@ void Z_Init(void)
     I_Error("Z_Init: Sanity check failed");
 #endif
 
-  size = (size+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);  // round to chunk size
+  size = (size+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);  /* round to chunk size */
   size += HEADER_SIZE + CACHE_ALIGN;
 
-  // Allocate the memory
+  /* Allocate the memory */
 
   zonebase=(malloc)(size);
   if (!zonebase)
@@ -290,15 +290,15 @@ void Z_Init(void)
   lprintf(LO_INFO,"Z_Init : Allocated %lukb zone memory\n",
       (long unsigned)size / 1000);
 
-  // Align on cache boundary
+  /* Align on cache boundary */
 
   zone = (memblock_t *) ((char *) zonebase + CACHE_ALIGN -
                          ((unsigned) zonebase & (CACHE_ALIGN-1)));
 
-  rover = zone;                            // Rover points to base of zone mem
-  zone->next = zone->prev = zone;          // Single node
-  zone->size = size;                       // All memory in one block
-  zone->tag = PU_FREE;                     // A free block
+  rover = zone;                            /* Rover points to base of zone mem */
+  zone->next = zone->prev = zone;          /* Single node */
+  zone->size = size;                       /* All memory in one block */
+  zone->tag = PU_FREE;                     /* A free block */
   zone->vm  = 0;
 
 #ifdef ZONEIDCHECK
@@ -355,9 +355,9 @@ void *(Z_Malloc)(size_t size, int tag, void **user
 #endif
 
   if (!size)
-    return user ? *user = NULL : NULL;           // malloc(0) returns NULL
+    return user ? *user = NULL : NULL;           /* malloc(0) returns NULL */
 
-  size = (size+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);  // round to chunk size
+  size = (size+CHUNK_SIZE-1) & ~(CHUNK_SIZE-1);  /* round to chunk size */
 
   if (memory_size > 0 && ((free_memory + memory_size) < (int)(size + HEADER_SIZE)))
   {
@@ -376,7 +376,7 @@ void *(Z_Malloc)(size_t size, int tag, void **user
 #endif
         if (((free_memory + memory_size) >= (int)(size + HEADER_SIZE)) || (block == end_block))
           break;
-        block = next;               // Advance to next block
+        block = next;               /* Advance to next block */
       }
     }
     block = NULL;
@@ -425,17 +425,17 @@ void *(Z_Malloc)(size_t size, int tag, void **user
 #endif
   
 #ifdef ZONEIDCHECK
-  block->id = ZONEID;         // signature required in block header
+  block->id = ZONEID;         /* signature required in block header */
 #endif
-  block->tag = tag;           // tag
-  block->user = user;         // user
+  block->tag = tag;           /* tag */
+  block->user = user;         /* user */
   block = (memblock_t *)((char *) block + HEADER_SIZE);
-  if (user)                   // if there is a user
-    *user = block;            // set user to point to new block
+  if (user)                   /* if there is a user */
+    *user = block;            /* set user to point to new block */
   
 #ifdef INSTRUMENTED
-  Z_DrawStats();           // print memory allocation stats
-  // scramble memory -- weed out any bugs
+  Z_DrawStats();           /* print memory allocation stats */
+  /* scramble memory -- weed out any bugs */
   memset(block, gametic & 0xff, size);
 #endif
 
@@ -472,10 +472,10 @@ void (Z_Free)(void *p
             , file, line, block->file, block->line
 #endif
            );
-  block->id = 0;              // Nullify id so another free fails
+  block->id = 0;              /* Nullify id so another free fails */
 #endif
 
-  if (block->user)            // Nullify user if one exists
+  if (block->user)            /* Nullify user if one exists */
     *block->user = NULL;
 
   if (block == block->next)
@@ -499,7 +499,7 @@ void (Z_Free)(void *p
 
   (free)(block);
 #ifdef INSTRUMENTED
-      Z_DrawStats();           // print memory allocation stats
+      Z_DrawStats();           /* print memory allocation stats */
 #endif
 }
 
@@ -536,7 +536,7 @@ void (Z_FreeTags)(int lowtag, int hightag
 #endif
       if (block == end_block)
         break;
-      block = next;               // Advance to next block
+      block = next;               /* Advance to next block */
     }
   }
 }
@@ -549,11 +549,11 @@ void (Z_ChangeTag)(void *ptr, int tag
 {
   memblock_t *block = (memblock_t *)((char *) ptr - HEADER_SIZE);
 
-  // proff - added sanity check, this can happen when an empty lump is locked
+  /* proff - added sanity check, this can happen when an empty lump is locked */
   if (!ptr)
     return;
 
-  // proff - do nothing if tag doesn't differ
+  /* proff - do nothing if tag doesn't differ */
   if (tag == block->tag)
     return;
 
@@ -582,7 +582,7 @@ void (Z_ChangeTag)(void *ptr, int tag
 #endif
             );
 
-#endif // ZONEIDCHECK
+#endif /* ZONEIDCHECK */
 
   if (block == block->next)
     blockbytag[block->tag] = NULL;
@@ -634,7 +634,7 @@ void *(Z_Realloc)(void *ptr, size_t n, int tag, void **user
       memblock_t *block = (memblock_t *)((char *) ptr - HEADER_SIZE);
       memcpy(p, ptr, n <= block->size ? n : block->size);
       (Z_Free)(ptr DA(file, line));
-      if (user) // in case Z_Free nullified same user
+      if (user) /* in case Z_Free nullified same user */
         *user=p;
     }
   return p;
@@ -668,9 +668,9 @@ void (Z_CheckHeap)(
        )
 {
 #if 0
-  memblock_t *block;   // Start at base of zone mem
+  memblock_t *block;   /* Start at base of zone mem */
   if (block)
-  do {                        // Consistency check (last node treated special)
+  do {                        /* Consistency check (last node treated special) */
     if ((block->next != zone &&
          (memblock_t *)((char *) block+HEADER_SIZE+block->size) != block->next)
         || block->next->prev != block || block->prev->next != block)
@@ -681,8 +681,8 @@ void (Z_CheckHeap)(
               , file, line, block->file, block->line
 #endif
               );
-//#ifdef INSTRUMENTED
-// shouldn't be needed anymore, was just for testing
+/*#ifdef INSTRUMENTED */
+/* shouldn't be needed anymore, was just for testing */
 #if 0
     if (((int)block->file < 0x00001000) && (block->file != NULL) && (block->tag != 0)) {
       block->file = NULL;

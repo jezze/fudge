@@ -42,22 +42,22 @@
 #include "r_demo.h"
 #include "r_fps.h"
 #include "g_game.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-//
-// Movement.
-//
 
-// 16 pixels of bob
+/* Movement. */
+
+
+/* 16 pixels of bob */
 
 #define MAXBOB  0x100000
 
-dboolean onground; // whether player is on ground or in air
+dboolean onground; /* whether player is on ground or in air */
 
-//
-// P_Thrust
-// Moves the given origin along a given angle.
-//
+
+/* P_Thrust */
+/* Moves the given origin along a given angle. */
+
 
 void P_SideThrust(player_t *player, angle_t angle, fixed_t move)
 {
@@ -97,7 +97,7 @@ void P_Thrust(player_t* player,angle_t angle,fixed_t move)
 
 static void P_Bob(player_t *player, angle_t angle, fixed_t move)
 {
-  //e6y
+  /*e6y */
   if (!mbf_features && !prboom_comp[PC_PRBOOM_FRICTION].state)
     return;
 
@@ -105,22 +105,22 @@ static void P_Bob(player_t *player, angle_t angle, fixed_t move)
   player->momy += FixedMul(move,finesine[angle]);
 }
 
-//
-// P_CalcHeight
-// Calculate the walking / running height adjustment
-//
+
+/* P_CalcHeight */
+/* Calculate the walking / running height adjustment */
+
 
 void P_CalcHeight (player_t* player)
 {
   int     angle;
   fixed_t bob;
 
-  // Regular movement bobbing
-  // (needs to be calculated for gun swing
-  // even if not on ground)
-  // OPTIMIZE: tablify angle
-  // Note: a LUT allows for effects
-  //  like a ramp with low health.
+  /* Regular movement bobbing */
+  /* (needs to be calculated for gun swing */
+  /* even if not on ground) */
+  /* OPTIMIZE: tablify angle */
+  /* Note: a LUT allows for effects */
+  /*  like a ramp with low health. */
 
 
   /* killough 10/98: Make bobbing depend only on player-applied motion.
@@ -154,11 +154,11 @@ void P_CalcHeight (player_t* player)
       }
     }
 
-    //e6y
+    /*e6y */
     if (!prboom_comp[PC_PRBOOM_FRICTION].state &&
         compatibility_level >= boom_202_compatibility && 
         compatibility_level <= lxdoom_1_compatibility &&
-        player->mo->friction > ORIG_FRICTION) // ice?
+        player->mo->friction > ORIG_FRICTION) /* ice? */
     {
       if (player->bob > (MAXBOB>>2))
         player->bob = MAXBOB>>2;
@@ -176,18 +176,18 @@ void P_CalcHeight (player_t* player)
     if (player->viewz > player->mo->ceilingz-4*FRACUNIT)
       player->viewz = player->mo->ceilingz-4*FRACUNIT;
 
-// The following line was in the Id source and appears      // phares 2/25/98
-// to be a bug. player->viewz is checked in a similar
-// manner at a different exit below.
+/* The following line was in the Id source and appears      // phares 2/25/98 */
+/* to be a bug. player->viewz is checked in a similar */
+/* manner at a different exit below. */
 
-//  player->viewz = player->mo->z + player->viewheight;
+/*  player->viewz = player->mo->z + player->viewheight; */
     return;
     }
 
   angle = (FINEANGLES/20*leveltime)&FINEMASK;
   bob = FixedMul(player->bob/2,finesine[angle]);
 
-  // move viewheight
+  /* move viewheight */
 
   if (player->playerstate == PST_LIVE)
     {
@@ -221,10 +221,10 @@ void P_CalcHeight (player_t* player)
 }
 
 
-//
-// P_SetPitch
-// Mouse Look Stuff
-//
+
+/* P_SetPitch */
+/* Mouse Look Stuff */
+
 void P_SetPitch(player_t *player)
 {
   mobj_t *mo = player->mo;
@@ -260,12 +260,12 @@ void P_SetPitch(player_t *player)
   }
 }
 
-//
-// P_MovePlayer
-//
-// Adds momentum if the player is not in the air
-//
-// killough 10/98: simplified
+
+/* P_MovePlayer */
+
+/* Adds momentum if the player is not in the air */
+
+/* killough 10/98: simplified */
 
 void P_MovePlayer (player_t* player)
 {
@@ -298,24 +298,24 @@ void P_MovePlayer (player_t* player)
     }
   }
 
-  // killough 10/98:
-  //
-  // We must apply thrust to the player and bobbing separately, to avoid
-  // anomalies. The thrust applied to bobbing is always the same strength on
-  // ice, because the player still "works just as hard" to move, while the
-  // thrust applied to the movement varies with 'movefactor'.
+  /* killough 10/98: */
 
-  //e6y
+  /* We must apply thrust to the player and bobbing separately, to avoid */
+  /* anomalies. The thrust applied to bobbing is always the same strength on */
+  /* ice, because the player still "works just as hard" to move, while the */
+  /* thrust applied to the movement varies with 'movefactor'. */
+
+  /*e6y */
   if ((!demo_compatibility && !mbf_features && !prboom_comp[PC_PRBOOM_FRICTION].state) || 
-    (cmd->forwardmove | cmd->sidemove)) // killough 10/98
+    (cmd->forwardmove | cmd->sidemove)) /* killough 10/98 */
     {
-      if (onground || mo->flags & MF_BOUNCES || (mo->flags & MF_FLY)) // killough 8/9/98
+      if (onground || mo->flags & MF_BOUNCES || (mo->flags & MF_FLY)) /* killough 8/9/98 */
       {
         int friction, movefactor = P_GetMoveFactor(mo, &friction);
 
-        // killough 11/98:
-        // On sludge, make bobbing depend on efficiency.
-        // On ice, make it depend on effort.
+        /* killough 11/98: */
+        /* On sludge, make bobbing depend on efficiency. */
+        /* On ice, make it depend on effort. */
 
         int bobfactor =
           friction < ORIG_FRICTION ? movefactor : ORIG_FRICTION_FACTOR;
@@ -353,11 +353,11 @@ void P_MovePlayer (player_t* player)
 
 #define ANG5 (ANG90/18)
 
-//
-// P_DeathThink
-// Fall on your face when dying.
-// Decrease POV height to floor height.
-//
+
+/* P_DeathThink */
+/* Fall on your face when dying. */
+/* Decrease POV height to floor height. */
+
 
 void P_DeathThink (player_t* player)
 {
@@ -366,12 +366,12 @@ void P_DeathThink (player_t* player)
 
   P_MovePsprites (player);
 
-  // fall to the ground
+  /* fall to the ground */
 
   onground = (player->mo->z <= player->mo->floorz);
   if (player->mo->type == MT_GIBDTH)
   {
-    // Flying bloody skull
+    /* Flying bloody skull */
     player->viewheight = 6*FRACUNIT;
     player->deltaviewheight = 0;
     if (onground && (int)player->mo->pitch > -(int)ANG1*19)
@@ -403,8 +403,8 @@ void P_DeathThink (player_t* player)
 
     if (delta < ANG5 || delta > (unsigned)-ANG5)
       {
-      // Looking at killer,
-      //  so fade damage flash down.
+      /* Looking at killer, */
+      /*  so fade damage flash down. */
 
       player->mo->angle = angle;
 
@@ -421,13 +421,13 @@ void P_DeathThink (player_t* player)
 
   if (player->cmd.buttons & BT_USE)
     player->playerstate = PST_REBORN;
-  R_SmoothPlaying_Reset(player); // e6y
+  R_SmoothPlaying_Reset(player); /* e6y */
 }
 
 
-//
-// P_PlayerThink
-//
+
+/* P_PlayerThink */
+
 
 void P_PlayerThink (player_t* player)
 {
@@ -446,13 +446,13 @@ void P_PlayerThink (player_t* player)
     }
   }
 
-  // killough 2/8/98, 3/21/98:
+  /* killough 2/8/98, 3/21/98: */
   if (player->cheats & CF_NOCLIP)
     player->mo->flags |= MF_NOCLIP;
   else
     player->mo->flags &= ~MF_NOCLIP;
 
-  // chain saw run forward
+  /* chain saw run forward */
 
   cmd = &player->cmd;
   if (player->mo->flags & MF_JUSTATTACKED)
@@ -473,9 +473,9 @@ void P_PlayerThink (player_t* player)
     {
         player->jumpTics--;
     }
-  // Move around.
-  // Reactiontime is used to prevent movement
-  //  for a bit after a teleport.
+  /* Move around. */
+  /* Reactiontime is used to prevent movement */
+  /*  for a bit after a teleport. */
 
   if (player->mo->reactiontime)
     player->mo->reactiontime--;
@@ -484,31 +484,31 @@ void P_PlayerThink (player_t* player)
 
   P_SetPitch(player);
 
-  P_CalcHeight (player); // Determines view height and bobbing
+  P_CalcHeight (player); /* Determines view height and bobbing */
 
-  // Determine if there's anything about the sector you're in that's
-  // going to affect you, like painful floors.
+  /* Determine if there's anything about the sector you're in that's */
+  /* going to affect you, like painful floors. */
 
   if (player->mo->subsector->sector->special)
     P_PlayerInSpecialSector (player);
 
-  // Check for weapon change.
+  /* Check for weapon change. */
 
   if (cmd->buttons & BT_CHANGE)
     {
-    // The actual changing of the weapon is done
-    //  when the weapon psprite can do it
-    //  (read: not in the middle of an attack).
+    /* The actual changing of the weapon is done */
+    /*  when the weapon psprite can do it */
+    /*  (read: not in the middle of an attack). */
 
     newweapon = (cmd->buttons & BT_WEAPONMASK)>>BT_WEAPONSHIFT;
 
-    // killough 3/22/98: For demo compatibility we must perform the fist
-    // and SSG weapons switches here, rather than in G_BuildTiccmd(). For
-    // other games which rely on user preferences, we must use the latter.
+    /* killough 3/22/98: For demo compatibility we must perform the fist */
+    /* and SSG weapons switches here, rather than in G_BuildTiccmd(). For */
+    /* other games which rely on user preferences, we must use the latter. */
 
     if (demo_compatibility)
-      { // compatibility mode -- required for old demos -- killough
-      //e6y
+      { /* compatibility mode -- required for old demos -- killough */
+      /*e6y */
       if (!prboom_comp[PC_ALLOW_SSG_DIRECT].state)
         newweapon = (cmd->buttons & BT_WEAPONMASK_OLD)>>BT_WEAPONSHIFT;
 
@@ -523,19 +523,19 @@ void P_PlayerThink (player_t* player)
         newweapon = wp_supershotgun;
       }
 
-    // killough 2/8/98, 3/22/98 -- end of weapon selection changes
+    /* killough 2/8/98, 3/22/98 -- end of weapon selection changes */
 
     if (player->weaponowned[newweapon] && newweapon != player->readyweapon)
 
-      // Do not go to plasma or BFG in shareware,
-      //  even if cheated.
+      /* Do not go to plasma or BFG in shareware, */
+      /*  even if cheated. */
 
       if ((newweapon != wp_plasma && newweapon != wp_bfg)
           || (gamemode != shareware) )
         player->pendingweapon = newweapon;
     }
 
-  // check for use
+  /* check for use */
 
   if (cmd->buttons & BT_USE)
     {
@@ -548,30 +548,30 @@ void P_PlayerThink (player_t* player)
   else
     player->usedown = false;
 
-  // cycle psprites
+  /* cycle psprites */
 
   P_MovePsprites (player);
 
-  // Counters, time dependent power ups.
+  /* Counters, time dependent power ups. */
 
-  // Strength counts up to diminish fade.
+  /* Strength counts up to diminish fade. */
 
   if (player->powers[pw_strength])
     player->powers[pw_strength]++;
 
-  // killough 1/98: Make idbeholdx toggle:
+  /* killough 1/98: Make idbeholdx toggle: */
 
-  if (player->powers[pw_invulnerability] > 0) // killough
+  if (player->powers[pw_invulnerability] > 0) /* killough */
     player->powers[pw_invulnerability]--;
 
-  if (player->powers[pw_invisibility] > 0)    // killough
+  if (player->powers[pw_invisibility] > 0)    /* killough */
     if (! --player->powers[pw_invisibility] )
       player->mo->flags &= ~MF_SHADOW;
 
-  if (player->powers[pw_infrared] > 0)        // killough
+  if (player->powers[pw_infrared] > 0)        /* killough */
     player->powers[pw_infrared]--;
 
-  if (player->powers[pw_ironfeet] > 0)        // killough
+  if (player->powers[pw_ironfeet] > 0)        /* killough */
     player->powers[pw_ironfeet]--;
 
   if (player->damagecount)
@@ -580,8 +580,8 @@ void P_PlayerThink (player_t* player)
   if (player->bonuscount)
     player->bonuscount--;
 
-  // Handling colormaps.
-  // killough 3/20/98: reformat to terse C syntax
+  /* Handling colormaps. */
+  /* killough 3/20/98: reformat to terse C syntax */
   player->fixedcolormap = palette_onpowers &&
     (player->powers[pw_invulnerability] > 4*32 ||
     player->powers[pw_invulnerability] & 8) ? INVERSECOLORMAP :

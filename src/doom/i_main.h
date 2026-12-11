@@ -36,9 +36,9 @@
 #ifndef __I_MAIN__
 #define __I_MAIN__
 
-//
-// e6y: exeptions handling
-//
+
+/* e6y: exeptions handling */
+
 
 typedef enum
 {

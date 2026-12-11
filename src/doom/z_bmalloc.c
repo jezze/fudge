@@ -51,7 +51,7 @@ inline static void* getelem(bmalpool_t *p, size_t size, size_t n)
 
 inline static PUREFUNC int iselem(const bmalpool_t *pool, size_t size, const void* p)
 {
-  // CPhipps - need portable # of bytes between pointers
+  /* CPhipps - need portable # of bytes between pointers */
   int dif = (const char*)p - (const char*)pool;
 
   dif -= sizeof(bmalpool_t);
@@ -67,7 +67,7 @@ void* Z_BMalloc(struct block_memory_alloc_s *pzone)
 {
   register bmalpool_t **pool = (bmalpool_t **)&(pzone->firstpool);
   while (*pool != NULL) {
-    byte *p = memchr((*pool)->used, unused_block, (*pool)->blocks); // Scan for unused marker
+    byte *p = memchr((*pool)->used, unused_block, (*pool)->blocks); /* Scan for unused marker */
     if (p) {
       int n = p - (*pool)->used;
 #ifdef SIMPLECHECKS
@@ -80,16 +80,16 @@ void* Z_BMalloc(struct block_memory_alloc_s *pzone)
       pool = &((*pool)->nextpool);
   }
   {
-    // Nothing available, must allocate a new pool
+    /* Nothing available, must allocate a new pool */
     bmalpool_t *newpool;
 
-    // CPhipps: Allocate new memory, initialised to 0
+    /* CPhipps: Allocate new memory, initialised to 0 */
 
     *pool = newpool = Z_Calloc(sizeof(*newpool) + (sizeof(byte) + pzone->size)*(pzone->perpool),
              1,  pzone->tag, NULL);
-    newpool->nextpool = NULL; // NULL = (void*)0 so this is redundant
+    newpool->nextpool = NULL; /* NULL = (void*)0 so this is redundant */
 
-    // Return element 0 from this pool to satisfy the request
+    /* Return element 0 from this pool to satisfy the request */
     newpool->used[0] = used_block;
     newpool->blocks = pzone->perpool;
     return getelem(newpool, pzone->size, 0);
@@ -109,7 +109,7 @@ void Z_BFree(struct block_memory_alloc_s *pzone, void* p)
 #endif
       (*pool)->used[n] = unused_block;
       if (memchr(((*pool)->used), used_block, (*pool)->blocks) == NULL) {
-  // Block is all unused, can be freed
+  /* Block is all unused, can be freed */
   bmalpool_t *oldpool = *pool;
   *pool = (*pool)->nextpool;
   Z_Free(oldpool);

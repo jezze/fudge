@@ -62,43 +62,43 @@
 #include "i_sound.h"
 #include "r_demo.h"
 #include "r_fps.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
 extern patchnum_t hu_font[HU_FONTSIZE];
 extern dboolean  message_dontfuckwithme;
 
-extern dboolean chat_on;          // in heads-up code
+extern dboolean chat_on;          /* in heads-up code */
 
-//
-// defaulted values
-//
 
-int mouseSensitivity_horiz; // has default   //  killough
-int mouseSensitivity_vert;  // has default
+/* defaulted values */
 
-int showMessages;    // Show messages has default, 0 = off, 1 = on
 
-int hide_setup=1; // killough 5/15/98
+int mouseSensitivity_horiz; /* has default   //  killough */
+int mouseSensitivity_vert;  /* has default */
 
-// Blocky mode, has default, 0 = high, 1 = normal
-//int     detailLevel;    obsolete -- killough
-int screenblocks;    // has default
+int showMessages;    /* Show messages has default, 0 = off, 1 = on */
 
-int screenSize;      // temp for screenblocks (0-9)
+int hide_setup=1; /* killough 5/15/98 */
 
-int quickSaveSlot;   // -1 = no quicksave slot picked!
+/* Blocky mode, has default, 0 = high, 1 = normal */
+/*int     detailLevel;    obsolete -- killough */
+int screenblocks;    /* has default */
 
-int messageToPrint;  // 1 = message to be printed
+int screenSize;      /* temp for screenblocks (0-9) */
 
-// CPhipps - static const
-static const char* messageString; // ...and here is the message string!
+int quickSaveSlot;   /* -1 = no quicksave slot picked! */
 
-// message x & y
+int messageToPrint;  /* 1 = message to be printed */
+
+/* CPhipps - static const */
+static const char* messageString; /* ...and here is the message string! */
+
+/* message x & y */
 int     messx;
 int     messy;
 int     messageLastMenuActive;
 
-dboolean messageNeedsInput; // timed message = no input from user
+dboolean messageNeedsInput; /* timed message = no input from user */
 
 void (*messageRoutine)(int response);
 
@@ -125,7 +125,7 @@ int warning_about_changes, print_warning_about_changes;
 
 /* cphipps - M_DrawBackground renamed and moved to v_video.c */
 
-dboolean menu_background = 1; // do Boom fullscreen menus have backgrounds?
+dboolean menu_background = 1; /* do Boom fullscreen menus have backgrounds? */
 
 static void M_DrawBackground(const char *flat, int scrn)
 {
@@ -133,81 +133,81 @@ static void M_DrawBackground(const char *flat, int scrn)
     V_DrawBackground(flat, scrn);
 }
 
-// we are going to be entering a savegame string
+/* we are going to be entering a savegame string */
 
 int saveStringEnter;
-int saveSlot;        // which slot to save in
-int saveCharIndex;   // which char we're editing
-// old save description before edit
+int saveSlot;        /* which slot to save in */
+int saveCharIndex;   /* which char we're editing */
+/* old save description before edit */
 char saveOldString[SAVESTRINGSIZE];
 
-dboolean inhelpscreens; // indicates we are in or just left a help screen
+dboolean inhelpscreens; /* indicates we are in or just left a help screen */
 
 dboolean BorderNeedRefresh;
 
-enum menuactive_e menuactive;    // The menus are up
+enum menuactive_e menuactive;    /* The menus are up */
 
 #define SKULLXOFF  -32
 #define LINEHEIGHT  16
 
 char savegamestrings[10][SAVESTRINGSIZE];
 
-//
-// MENU TYPEDEFS
-//
+
+/* MENU TYPEDEFS */
+
 
 typedef struct
 {
-  short status; // 0 = no cursor here, 1 = ok, 2 = arrows ok
+  short status; /* 0 = no cursor here, 1 = ok, 2 = arrows ok */
   char  name[10];
 
-  // choice = menu item #.
-  // if status = 2,
-  //   choice=0:leftarrow,1:rightarrow
+  /* choice = menu item #. */
+  /* if status = 2, */
+  /*   choice=0:leftarrow,1:rightarrow */
   void  (*routine)(int choice);
-  char  alphaKey; // hotkey in menu
+  char  alphaKey; /* hotkey in menu */
   const char *alttext;
 } menuitem_t;
 
 typedef struct menu_s
 {
-  short           numitems;     // # of menu items
-  struct menu_s*  prevMenu;     // previous menu
-  menuitem_t*     menuitems;    // menu items
-  void            (*routine)(); // draw routine
+  short           numitems;     /* # of menu items */
+  struct menu_s*  prevMenu;     /* previous menu */
+  menuitem_t*     menuitems;    /* menu items */
+  void            (*routine)(); /* draw routine */
   short           x;
-  short           y;            // x,y of menu
-  short           lastOn;       // last item user was on in menu
+  short           y;            /* x,y of menu */
+  short           lastOn;       /* last item user was on in menu */
 } menu_t;
 
-short itemOn;           // menu item skull is on (for Big Font menus)
-short skullAnimCounter; // skull animation counter
-short whichSkull;       // which skull to draw (he blinks)
+short itemOn;           /* menu item skull is on (for Big Font menus) */
+short skullAnimCounter; /* skull animation counter */
+short whichSkull;       /* which skull to draw (he blinks) */
 
-// graphic name of skulls
+/* graphic name of skulls */
 
 const char skullName[2][/*8*/9] = {"M_SKULL1","M_SKULL2"};
 
-menu_t* currentMenu; // current menudef
+menu_t* currentMenu; /* current menudef */
 
-// phares 3/30/98
-// externs added for setup menus
+/* phares 3/30/98 */
+/* externs added for setup menus */
 
-int mapcolor_me;    // cph
+int mapcolor_me;    /* cph */
 
-extern int map_point_coordinates; // killough 10/98
+extern int map_point_coordinates; /* killough 10/98 */
 extern int map_level_stat;
 
-extern char* chat_macros[];  // chat macros
+extern char* chat_macros[];  /* chat macros */
 extern const char* shiftxform;
 extern default_t defaults[];
 extern int numdefaults;
 
-// end of externs added for setup menus
+/* end of externs added for setup menus */
 
-//
-// PROTOTYPES
-//
+
+/* PROTOTYPES */
+
 void M_NewGame(int choice);
 void M_Episode(int choice);
 void M_ChooseSkill(int choice);
@@ -235,7 +235,7 @@ void M_MouseHoriz(int choice);
 void M_DrawMouse(void);
 
 void M_FinishReadThis(int choice);
-void M_FinishHelp(int choice);            // killough 10/98
+void M_FinishHelp(int choice);            /* killough 10/98 */
 void M_LoadSelect(int choice);
 void M_SaveSelect(int choice);
 void M_ReadSaveStrings(void);
@@ -251,8 +251,8 @@ void M_DrawOptions(void);
 void M_DrawSound(void);
 void M_DrawLoad(void);
 void M_DrawSave(void);
-void M_DrawSetup(void);                                     // phares 3/21/98
-void M_DrawHelp (void);                                     // phares 5/04/98
+void M_DrawSetup(void);                                     /* phares 3/21/98 */
+void M_DrawHelp (void);                                     /* phares 5/04/98 */
 
 void M_DrawSaveLoadBorder(int x,int y);
 void M_SetupNextMenu(menu_t *menudef);
@@ -268,8 +268,8 @@ void M_StartMessage(const char *string,void *routine,dboolean input);
 void M_StopMessage(void);
 void M_ClearMenus (void);
 
-// phares 3/30/98
-// prototypes added to support Setup Menus and Extended HELP screens
+/* phares 3/30/98 */
+/* prototypes added to support Setup Menus and Extended HELP screens */
 
 int  M_GetKeyString(int,int);
 void M_Setup(int choice);
@@ -294,32 +294,32 @@ void M_DrawAutoMap(void);
 void M_DrawEnemy(void);
 void M_DrawMessages(void);
 void M_DrawChatStrings(void);
-void M_Compat(int);       // killough 10/98
+void M_Compat(int);       /* killough 10/98 */
 void M_ChangeDemoSmoothTurns(void);
 void M_ChangeTextureParams(void);
-void M_General(int);      // killough 10/98
-void M_DrawCompat(void);  // killough 10/98
-void M_DrawGeneral(void); // killough 10/98
+void M_General(int);      /* killough 10/98 */
+void M_DrawCompat(void);  /* killough 10/98 */
+void M_DrawGeneral(void); /* killough 10/98 */
 void M_ChangeFullScreen(void);
 void M_ChangeVideoMode(void);
 void M_ChangeUseGLSurface(void);
 void M_ChangeApplyPalette(void);
 
-menu_t NewDef;                                              // phares 5/04/98
+menu_t NewDef;                                              /* phares 5/04/98 */
 
-// end of prototypes added to support Setup Menus and Extended HELP screens
+/* end of prototypes added to support Setup Menus and Extended HELP screens */
 
-/////////////////////////////////////////////////////////////////////////////
-//
-// DOOM MENUS
-//
+/*/////////////////////////////////////////////////////////////////////////// */
 
-/////////////////////////////
-//
-// MAIN MENU
-//
+/* DOOM MENUS */
 
-// main_e provides numerical values for which Big Font screen you're on
+
+/*/////////////////////////// */
+
+/* MAIN MENU */
+
+
+/* main_e provides numerical values for which Big Font screen you're on */
 
 enum
 {
@@ -332,13 +332,13 @@ enum
   main_end
 } main_e;
 
-//
-// MainMenu is the definition of what the main menu Screen should look
-// like. Each entry shows that the cursor can land on each item (1), the
-// built-in graphic lump (i.e. "M_NGAME") that should be displayed,
-// the program which takes over when an item is selected, and the hotkey
-// associated with the item.
-//
+
+/* MainMenu is the definition of what the main menu Screen should look */
+/* like. Each entry shows that the cursor can land on each item (1), the */
+/* built-in graphic lump (i.e. "M_NGAME") that should be displayed, */
+/* the program which takes over when an item is selected, and the hotkey */
+/* associated with the item. */
+
 
 menuitem_t MainMenu[]=
 {
@@ -346,38 +346,38 @@ menuitem_t MainMenu[]=
   {1,"M_OPTION",M_Options, 'o'},
   {1,"M_LOADG", M_LoadGame,'l'},
   {1,"M_SAVEG", M_SaveGame,'s'},
-  // Another hickup with Special edition.
+  /* Another hickup with Special edition. */
   {1,"M_RDTHIS",M_ReadThis,'r'},
   {1,"M_QUITG", M_QuitDOOM,'q'}
 };
 
 menu_t MainDef =
 {
-  main_end,       // number of menu items
-  NULL,           // previous menu screen
-  MainMenu,       // table that defines menu items
-  M_DrawMainMenu, // drawing routine
-  97,64,          // initial cursor position
-  0               // last menu item the user was on
+  main_end,       /* number of menu items */
+  NULL,           /* previous menu screen */
+  MainMenu,       /* table that defines menu items */
+  M_DrawMainMenu, /* drawing routine */
+  97,64,          /* initial cursor position */
+  0               /* last menu item the user was on */
 };
 
-//
-// M_DrawMainMenu
-//
+
+/* M_DrawMainMenu */
+
 
 void M_DrawMainMenu(void)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(94, 2, 0, "M_DOOM", CR_DEFAULT, VPT_STRETCH);
 }
 
-/////////////////////////////
-//
-// Read This! MENU 1 & 2
-//
+/*/////////////////////////// */
 
-// There are no menu items on the Read This! screens, so read_e just
-// provides a placeholder to maintain structure.
+/* Read This! MENU 1 & 2 */
+
+
+/* There are no menu items on the Read This! screens, so read_e just */
+/* provides a placeholder to maintain structure. */
 
 enum
 {
@@ -391,14 +391,14 @@ enum
   read2_end
 } read_e2;
 
-enum               // killough 10/98
+enum               /* killough 10/98 */
 {
   helpempty,
   help_end
 } help_e;
 
 
-// The definitions of the Read This! screens
+/* The definitions of the Read This! screens */
 
 menuitem_t ReadMenu1[] =
 {
@@ -410,7 +410,7 @@ menuitem_t ReadMenu2[]=
   {1,"",M_FinishReadThis,0}
 };
 
-menuitem_t HelpMenu[]=    // killough 10/98
+menuitem_t HelpMenu[]=    /* killough 10/98 */
 {
   {1,"",M_FinishHelp,0}
 };
@@ -422,7 +422,7 @@ menu_t ReadDef1 =
   ReadMenu1,
   M_DrawReadThis1,
   330,175,
-  //280,185,              // killough 2/21/98: fix help screens
+  /*280,185,              // killough 2/21/98: fix help screens */
   0
 };
 
@@ -436,7 +436,7 @@ menu_t ReadDef2 =
   0
 };
 
-menu_t HelpDef =           // killough 10/98
+menu_t HelpDef =           /* killough 10/98 */
 {
   help_end,
   &HelpDef,
@@ -446,9 +446,9 @@ menu_t HelpDef =           // killough 10/98
   0
 };
 
-//
-// M_ReadThis
-//
+
+/* M_ReadThis */
+
 
 void M_ReadThis(int choice)
 {
@@ -465,16 +465,16 @@ void M_FinishReadThis(int choice)
   M_SetupNextMenu(&MainDef);
 }
 
-void M_FinishHelp(int choice)        // killough 10/98
+void M_FinishHelp(int choice)        /* killough 10/98 */
 {
   M_SetupNextMenu(&MainDef);
 }
 
-//
-// Read This Menus
-// Had a "quick hack to fix romero bug"
-//
-// killough 10/98: updated with new screens
+
+/* Read This Menus */
+/* Had a "quick hack to fix romero bug" */
+
+/* killough 10/98: updated with new screens */
 
 void M_DrawReadThis1(void)
 {
@@ -482,17 +482,17 @@ void M_DrawReadThis1(void)
   if (gamemode == shareware)
   {
     V_DrawNamePatch(0, 0, 0, "HELP2", CR_DEFAULT, VPT_STRETCH);
-    // e6y: wide-res
+    /* e6y: wide-res */
     V_FillBorder(-1, 0);
   }
   else
     M_DrawCredits();
 }
 
-//
-// Read This Menus - optional second page.
-//
-// killough 10/98: updated with new screens
+
+/* Read This Menus - optional second page. */
+
+/* killough 10/98: updated with new screens */
 
 void M_DrawReadThis2(void)
 {
@@ -502,21 +502,21 @@ void M_DrawReadThis2(void)
   else
   {
     V_DrawNamePatch(0, 0, 0, "CREDIT", CR_DEFAULT, VPT_STRETCH);
-    // e6y: wide-res
+    /* e6y: wide-res */
     V_FillBorder(-1, 0);
   }
 }
 
-/////////////////////////////
-//
-// EPISODE SELECT
-//
+/*/////////////////////////// */
 
-//
-// episodes_e provides numbers for the episode menu items. The default is
-// 4, to accomodate Ultimate Doom. If the user is running anything else,
-// this is accounted for in the code.
-//
+/* EPISODE SELECT */
+
+
+
+/* episodes_e provides numbers for the episode menu items. The default is */
+/* 4, to accomodate Ultimate Doom. If the user is running anything else, */
+/* this is accounted for in the code. */
+
 
 enum
 {
@@ -527,7 +527,7 @@ enum
   ep_end
 } episodes_e;
 
-// The definitions of the Episodes menu
+/* The definitions of the Episodes menu */
 
 menuitem_t EpisodeMenu[]=
 {
@@ -539,34 +539,34 @@ menuitem_t EpisodeMenu[]=
 
 menu_t EpiDef =
 {
-  ep_end,        // # of menu items
-  &MainDef,      // previous menu
-  EpisodeMenu,   // menuitem_t ->
-  M_DrawEpisode, // drawing routine ->
-  48,63,         // x,y
-  ep1            // lastOn
+  ep_end,        /* # of menu items */
+  &MainDef,      /* previous menu */
+  EpisodeMenu,   /* menuitem_t -> */
+  M_DrawEpisode, /* drawing routine -> */
+  48,63,         /* x,y */
+  ep1            /* lastOn */
 };
 
-//
-//    M_Episode
-//
+
+/*    M_Episode */
+
 int epi;
 
 void M_DrawEpisode(void)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(54, 38, 0, "M_EPISOD", CR_DEFAULT, VPT_STRETCH);
 }
 
 void M_Episode(int choice)
 {
   if ( (gamemode == shareware) && choice) {
-    M_StartMessage(s_SWSTRING,NULL,false); // Ty 03/27/98 - externalized
+    M_StartMessage(s_SWSTRING,NULL,false); /* Ty 03/27/98 - externalized */
     M_SetupNextMenu(&ReadDef1);
     return;
   }
 
-  // Yet another hack...
+  /* Yet another hack... */
   if ( (gamemode == registered) && (choice > 2))
     {
     lprintf( LO_WARN,
@@ -578,12 +578,12 @@ void M_Episode(int choice)
   M_SetupNextMenu(&NewDef);
 }
 
-/////////////////////////////
-//
-// NEW GAME
-//
+/*/////////////////////////// */
 
-// numerical values for the New Game menu items
+/* NEW GAME */
+
+
+/* numerical values for the New Game menu items */
 
 enum
 {
@@ -595,7 +595,7 @@ enum
   newg_end
 } newgame_e;
 
-// The definitions of the New Game menu
+/* The definitions of the New Game menu */
 
 menuitem_t NewGameMenu[]=
 {
@@ -608,21 +608,21 @@ menuitem_t NewGameMenu[]=
 
 menu_t NewDef =
 {
-  newg_end,       // # of menu items
-  &EpiDef,        // previous menu
-  NewGameMenu,    // menuitem_t ->
-  M_DrawNewGame,  // drawing routine ->
-  48,63,          // x,y
-  hurtme          // lastOn
+  newg_end,       /* # of menu items */
+  &EpiDef,        /* previous menu */
+  NewGameMenu,    /* menuitem_t -> */
+  M_DrawNewGame,  /* drawing routine -> */
+  48,63,          /* x,y */
+  hurtme          /* lastOn */
 };
 
-//
-// M_NewGame
-//
+
+/* M_NewGame */
+
 
 void M_DrawNewGame(void)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(96, 14, 0, "M_NEWG", CR_DEFAULT, VPT_STRETCH);
   V_DrawNamePatch(54, 38, 0, "M_SKILL",CR_DEFAULT, VPT_STRETCH);
 }
@@ -645,8 +645,8 @@ void M_NewGame(int choice)
 {
   if (netgame && !demoplayback) {
     if (compatibility_level < lxdoom_1_compatibility)
-      M_StartMessage(s_NEWGAME,NULL,false); // Ty 03/27/98 - externalized
-    else // CPhipps - query restarting the level
+      M_StartMessage(s_NEWGAME,NULL,false); /* Ty 03/27/98 - externalized */
+    else /* CPhipps - query restarting the level */
       M_StartMessage(s_RESTARTLEVEL,M_RestartLevelResponse,true);
     return;
   }
@@ -654,18 +654,18 @@ void M_NewGame(int choice)
   if (demorecording) {  /* killough 5/26/98: exclude during demo recordings */
     M_StartMessage("you can't start a new game\n"
        "while recording a demo!\n\n"PRESSKEY,
-       NULL, false); // killough 5/26/98: not externalized
+       NULL, false); /* killough 5/26/98: not externalized */
     return;
   }
 
-  // Chex Quest disabled the episode select screen, as did Doom II.
+  /* Chex Quest disabled the episode select screen, as did Doom II. */
   if (gamemode == commercial || gamemission == chex)
     M_SetupNextMenu(&NewDef);
   else
     M_SetupNextMenu(&EpiDef);
 }
 
-// CPhipps - static
+/* CPhipps - static */
 static void M_VerifyNightmare(int ch)
 {
   if (ch != 'y')
@@ -678,7 +678,7 @@ static void M_VerifyNightmare(int ch)
 void M_ChooseSkill(int choice)
 {
   if (choice == nightmare)
-    {   // Ty 03/27/98 - externalized
+    {   /* Ty 03/27/98 - externalized */
       M_StartMessage(s_NIGHTMARE,M_VerifyNightmare,true);
       return;
     }
@@ -687,12 +687,12 @@ void M_ChooseSkill(int choice)
   M_ClearMenus ();
 }
 
-/////////////////////////////
-//
-// LOAD GAME MENU
-//
+/*/////////////////////////// */
 
-// numerical values for the Load Game slots
+/* LOAD GAME MENU */
+
+
+/* numerical values for the Load Game slots */
 
 enum
 {
@@ -702,12 +702,12 @@ enum
   load4,
   load5,
   load6,
-  load7, //jff 3/15/98 extend number of slots
+  load7, /*jff 3/15/98 extend number of slots */
   load8,
   load_end
 } load_e;
 
-// The definitions of the Load Game screen
+/* The definitions of the Load Game screen */
 
 menuitem_t LoadMenue[]=
 {
@@ -717,7 +717,7 @@ menuitem_t LoadMenue[]=
   {1,"", M_LoadSelect,'4'},
   {1,"", M_LoadSelect,'5'},
   {1,"", M_LoadSelect,'6'},
-  {1,"", M_LoadSelect,'7'}, //jff 3/15/98 extend number of slots
+  {1,"", M_LoadSelect,'7'}, /*jff 3/15/98 extend number of slots */
   {1,"", M_LoadSelect,'8'},
 };
 
@@ -727,22 +727,22 @@ menu_t LoadDef =
   &MainDef,
   LoadMenue,
   M_DrawLoad,
-  80,34, //jff 3/15/98 move menu up
+  80,34, /*jff 3/15/98 move menu up */
   0
 };
 
 #define LOADGRAPHIC_Y 8
 
-//
-// M_LoadGame & Cie.
-//
+
+/* M_LoadGame & Cie. */
+
 
 void M_DrawLoad(void)
 {
   int i;
 
-  //jff 3/15/98 use symbolic load position
-  // CPhipps - patch drawing updated
+  /*jff 3/15/98 use symbolic load position */
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(72 ,LOADGRAPHIC_Y, 0, "M_LOADG", CR_DEFAULT, VPT_STRETCH);
   for (i = 0 ; i < load_end ; i++) {
     M_DrawSaveLoadBorder(LoadDef.x,LoadDef.y+LINEHEIGHT*i);
@@ -750,9 +750,9 @@ void M_DrawLoad(void)
   }
 }
 
-//
-// Draw border for the savegame description
-//
+
+/* Draw border for the savegame description */
+
 
 void M_DrawSaveLoadBorder(int x,int y)
 {
@@ -769,23 +769,23 @@ void M_DrawSaveLoadBorder(int x,int y)
   V_DrawNamePatch(x, y+7, 0, "M_LSRGHT", CR_DEFAULT, VPT_STRETCH);
 }
 
-//
-// User wants to load this game
-//
+
+/* User wants to load this game */
+
 
 void M_LoadSelect(int choice)
 {
-  // CPhipps - Modified so savegame filename is worked out only internal
-  //  to g_game.c, this only passes the slot.
+  /* CPhipps - Modified so savegame filename is worked out only internal */
+  /*  to g_game.c, this only passes the slot. */
 
-  G_LoadGame(choice, false); // killough 3/16/98, 5/15/98: add slot, cmd
+  G_LoadGame(choice, false); /* killough 3/16/98, 5/15/98: add slot, cmd */
 
   M_ClearMenus ();
 }
 
-//
-// killough 5/15/98: add forced loadgames
-//
+
+/* killough 5/15/98: add forced loadgames */
+
 
 static char *forced_loadgame_message;
 
@@ -793,19 +793,19 @@ static void M_VerifyForcedLoadGame(int ch)
 {
   if (ch=='y')
     G_ForcedLoadGame();
-  free(forced_loadgame_message);    // free the message strdup()'ed below
+  free(forced_loadgame_message);    /* free the message strdup()'ed below */
   M_ClearMenus();
 }
 
 void M_ForcedLoadGame(const char *msg)
 {
-  forced_loadgame_message = strdup(msg); // free()'d above
+  forced_loadgame_message = strdup(msg); /* free()'d above */
   M_StartMessage(forced_loadgame_message, M_VerifyForcedLoadGame, true);
 }
 
-//
-// Selected from DOOM menu
-//
+
+/* Selected from DOOM menu */
+
 
 void M_LoadGame (int choice)
 {
@@ -815,7 +815,7 @@ void M_LoadGame (int choice)
     {
     M_StartMessage("you can't load a game\n"
        "while recording an old demo!\n\n"PRESSKEY,
-       NULL, false); // killough 5/26/98: not externalized
+       NULL, false); /* killough 5/26/98: not externalized */
     return;
     }
 
@@ -823,12 +823,12 @@ void M_LoadGame (int choice)
   M_ReadSaveStrings();
 }
 
-/////////////////////////////
-//
-// SAVE GAME MENU
-//
+/*/////////////////////////// */
 
-// The definitions of the Save Game screen
+/* SAVE GAME MENU */
+
+
+/* The definitions of the Save Game screen */
 
 menuitem_t SaveMenu[]=
 {
@@ -838,32 +838,32 @@ menuitem_t SaveMenu[]=
   {1,"", M_SaveSelect,'4'},
   {1,"", M_SaveSelect,'5'},
   {1,"", M_SaveSelect,'6'},
-  {1,"", M_SaveSelect,'7'}, //jff 3/15/98 extend number of slots
+  {1,"", M_SaveSelect,'7'}, /*jff 3/15/98 extend number of slots */
   {1,"", M_SaveSelect,'8'},
 };
 
 menu_t SaveDef =
 {
-  load_end, // same number of slots as the Load Game screen
+  load_end, /* same number of slots as the Load Game screen */
   &MainDef,
   SaveMenu,
   M_DrawSave,
-  80,34, //jff 3/15/98 move menu up
+  80,34, /*jff 3/15/98 move menu up */
   0
 };
 
-//
-// M_ReadSaveStrings
-//  read the strings from the savegame files
-//
+
+/* M_ReadSaveStrings */
+/*  read the strings from the savegame files */
+
 void M_ReadSaveStrings(void)
 {
   int i;
 
   for (i = 0 ; i < load_end ; i++) {
-    char *name;               // killough 3/22/98
+    char *name;               /* killough 3/22/98 */
     int len;
-    FILE *fp;  // killough 11/98: change to use stdio
+    FILE *fp;  /* killough 11/98: change to use stdio */
 
     /* killough 3/22/98
      * cph - add not-demoplayback parameter */
@@ -872,7 +872,7 @@ void M_ReadSaveStrings(void)
     G_SaveGameName(name, len+1, i, false);
     fp = fopen(name,"rb");
     free(name);
-    if (!fp) {   // Ty 03/27/98 - externalized:
+    if (!fp) {   /* Ty 03/27/98 - externalized: */
       strcpy(&savegamestrings[i][0],s_EMPTYSTRING);
       LoadMenue[i].status = 0;
       continue;
@@ -883,15 +883,15 @@ void M_ReadSaveStrings(void)
   }
 }
 
-//
-//  M_SaveGame & Cie.
-//
+
+/*  M_SaveGame & Cie. */
+
 void M_DrawSave(void)
 {
   int i;
 
-  //jff 3/15/98 use symbolic load position
-  // CPhipps - patch drawing updated
+  /*jff 3/15/98 use symbolic load position */
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(72, LOADGRAPHIC_Y, 0, "M_SAVEG", CR_DEFAULT, VPT_STRETCH);
   for (i = 0 ; i < load_end ; i++)
     {
@@ -906,43 +906,43 @@ void M_DrawSave(void)
     }
 }
 
-//
-// M_Responder calls this when user is finished
-//
+
+/* M_Responder calls this when user is finished */
+
 static void M_DoSave(int slot)
 {
   G_SaveGame (slot,savegamestrings[slot]);
   M_ClearMenus ();
 
-  // PICK QUICKSAVE SLOT YET?
+  /* PICK QUICKSAVE SLOT YET? */
   if (quickSaveSlot == -2)
     quickSaveSlot = slot;
 }
 
-//
-// User wants to save. Start string input for M_Responder
-//
+
+/* User wants to save. Start string input for M_Responder */
+
 void M_SaveSelect(int choice)
 {
-  // we are going to be intercepting all chars
+  /* we are going to be intercepting all chars */
   saveStringEnter = 1;
 
   saveSlot = choice;
   strcpy(saveOldString,savegamestrings[choice]);
-  if (!strcmp(savegamestrings[choice],s_EMPTYSTRING)) // Ty 03/27/98 - externalized
+  if (!strcmp(savegamestrings[choice],s_EMPTYSTRING)) /* Ty 03/27/98 - externalized */
     savegamestrings[choice][0] = 0;
   saveCharIndex = strlen(savegamestrings[choice]);
 }
 
-//
-// Selected from DOOM menu
-//
+
+/* Selected from DOOM menu */
+
 void M_SaveGame (int choice)
 {
-  // killough 10/6/98: allow savegames during single-player demo playback
+  /* killough 10/6/98: allow savegames during single-player demo playback */
   if (!usergame && (!demoplayback || netgame))
     {
-    M_StartMessage(s_SAVEDEAD,NULL,false); // Ty 03/27/98 - externalized
+    M_StartMessage(s_SAVEDEAD,NULL,false); /* Ty 03/27/98 - externalized */
     return;
     }
 
@@ -953,18 +953,18 @@ void M_SaveGame (int choice)
   M_ReadSaveStrings();
 }
 
-/////////////////////////////
-//
-// OPTIONS MENU
-//
+/*/////////////////////////// */
 
-// numerical values for the Options menu items
+/* OPTIONS MENU */
+
+
+/* numerical values for the Options menu items */
 
 enum
 {
-  general, // killough 10/98
-  // killough 4/6/98: move setup to be a sub-menu of OPTIONs
-  setup,                                                    // phares 3/21/98
+  general, /* killough 10/98 */
+  /* killough 4/6/98: move setup to be a sub-menu of OPTIONs */
+  setup,                                                    /* phares 3/21/98 */
   endgame,
   messages,
   /*    detail, obsolete -- killough */
@@ -976,13 +976,13 @@ enum
   opt_end
 } options_e;
 
-// The definitions of the Options menu
+/* The definitions of the Options menu */
 
 menuitem_t OptionsMenu[]=
 {
-  // killough 4/6/98: move setup to be a sub-menu of OPTIONs
-  {1,"M_GENERL", M_General, 'g', "GENERAL"},      // killough 10/98
-  {1,"M_SETUP",  M_Setup,   's', "SETUP"},        // phares 3/21/98
+  /* killough 4/6/98: move setup to be a sub-menu of OPTIONs */
+  {1,"M_GENERL", M_General, 'g', "GENERAL"},      /* killough 10/98 */
+  {1,"M_SETUP",  M_Setup,   's', "SETUP"},        /* phares 3/21/98 */
   {1,"M_ENDGAM", M_EndGame,'e',  "END GAME"},
   {1,"M_MESSG",  M_ChangeMessages,'m', "MESSAGES:"},
   /*    {1,"M_DETAIL",  M_ChangeDetail,'g'},  unused -- killough */
@@ -1003,17 +1003,17 @@ menu_t OptionsDef =
   0
 };
 
-//
-// M_Options
-//
+
+/* M_Options */
+
 char detailNames[2][9] = {"M_GDHIGH","M_GDLOW"};
 char msgNames[2][9]  = {"M_MSGOFF","M_MSGON"};
 
 
 void M_DrawOptions(void)
 {
-  // CPhipps - patch drawing updated
-  // proff/nicolas 09/20/98 -- changed for hi-res
+  /* CPhipps - patch drawing updated */
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
   V_DrawNamePatch(108, 15, 0, "M_OPTTTL", CR_DEFAULT, VPT_STRETCH);
 
   if ((W_CheckNumForName("M_GENERL") < 0) || (W_CheckNumForName("M_SETUP") < 0))
@@ -1037,10 +1037,10 @@ void M_Options(int choice)
   M_SetupNextMenu(&OptionsDef);
 }
 
-/////////////////////////////
-//
-// M_QuitDOOM
-//
+/*/////////////////////////// */
+
+/* M_QuitDOOM */
+
 int quitsounds[8] =
 {
   sfx_pldeth,
@@ -1070,9 +1070,9 @@ static void M_QuitResponse(int ch)
   if (ch != 'y')
     return;
   
-  //e6y: Optional removal of a quit sound
-  if ((!netgame && showendoom) // killough 12/98
-      && !nosfxparm && snd_card) // avoid delay if no sound card
+  /*e6y: Optional removal of a quit sound */
+  if ((!netgame && showendoom) /* killough 12/98 */
+      && !nosfxparm && snd_card) /* avoid delay if no sound card */
   {
     int i;
 
@@ -1081,41 +1081,41 @@ static void M_QuitResponse(int ch)
     else
       S_StartSound(NULL,quitsounds[(gametic>>2)&7]);
 
-    // wait till all sounds stopped or 3 seconds are over
+    /* wait till all sounds stopped or 3 seconds are over */
     i = 30;
     while (i>0) {
-      I_uSleep(100000); // CPhipps - don't thrash cpu in this loop
+      I_uSleep(100000); /* CPhipps - don't thrash cpu in this loop */
       if (!I_AnySoundStillPlaying())
         break;
       i--;
     }
   }
-  //e6y: I_SafeExit instead of exit - prevent recursive exits
-  I_SafeExit(0); // killough
+  /*e6y: I_SafeExit instead of exit - prevent recursive exits */
+  I_SafeExit(0); /* killough */
 }
 
 void M_QuitDOOM(int choice)
 {
   static char endstring[160];
 
-  // We pick index 0 which is language sensitive,
-  // or one at random, between 1 and maximum number.
-  // Ty 03/27/98 - externalized DOSY as a string s_DOSY that's in the sprintf
+  /* We pick index 0 which is language sensitive, */
+  /* or one at random, between 1 and maximum number. */
+  /* Ty 03/27/98 - externalized DOSY as a string s_DOSY that's in the sprintf */
   if (language != english)
     sprintf(endstring,"%s\n\n%s",s_DOSY, endmsg[0] );
-  else         // killough 1/18/98: fix endgame message calculation:
+  else         /* killough 1/18/98: fix endgame message calculation: */
     sprintf(endstring,"%s\n\n%s", endmsg[gametic%(NUM_QUITMESSAGES-1)+1], s_DOSY);
 
   M_StartMessage(endstring,M_QuitResponse,true);
 }
 
-/////////////////////////////
-//
-// SOUND VOLUME MENU
-//
+/*/////////////////////////// */
 
-// numerical values for the Sound Volume menu items
-// The 'empty' slots are where the sliding scales appear.
+/* SOUND VOLUME MENU */
+
+
+/* numerical values for the Sound Volume menu items */
+/* The 'empty' slots are where the sliding scales appear. */
 
 enum
 {
@@ -1128,7 +1128,7 @@ enum
   sound_end
 } sound_e;
 
-// The definitions of the Sound Volume menu
+/* The definitions of the Sound Volume menu */
 
 menuitem_t SoundMenu[]=
 {
@@ -1150,13 +1150,13 @@ menu_t SoundDef =
   0
 };
 
-//
-// Change Sfx & Music volumes
-//
+
+/* Change Sfx & Music volumes */
+
 
 void M_DrawSound(void)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(60, 38, 0, "M_SVOL", CR_DEFAULT, VPT_STRETCH);
 
   M_DrawThermo(SoundDef.x,SoundDef.y+LINEHEIGHT*(sfx_vol+1),16,snd_SfxVolume);
@@ -1222,13 +1222,13 @@ void M_RecordVol(int choice)
 	S_SetRecordVolume(snd_RecordVolume /* *8 */);
 }
 
-/////////////////////////////
-//
-// MOUSE SENSITIVITY MENU -- killough
-//
+/*/////////////////////////// */
 
-// numerical values for the Mouse Sensitivity menu items
-// The 'empty' slots are where the sliding scales appear.
+/* MOUSE SENSITIVITY MENU -- killough */
+
+
+/* numerical values for the Mouse Sensitivity menu items */
+/* The 'empty' slots are where the sliding scales appear. */
 
 enum
 {
@@ -1237,7 +1237,7 @@ enum
   mouse_vert,
   mouse_empty2,
 
-//e6y
+/*e6y */
   mouse_mlook,
   mouse_empty3,
   mouse_accel,
@@ -1246,7 +1246,7 @@ enum
   mouse_end
 } mouse_e;
 
-// The definitions of the Mouse Sensitivity menu
+/* The definitions of the Mouse Sensitivity menu */
 
 menuitem_t MouseMenu[]=
 {
@@ -1255,7 +1255,7 @@ menuitem_t MouseMenu[]=
   {2,"M_VERSEN",M_MouseVert,'v', "VERTICAL"},
   {-1,"",0}
 
-  //e6y
+  /*e6y */
   ,
   {2,"M_LOKSEN",M_MouseMLook,'l', "MOUSE LOOK"},
   {-1,"",0},
@@ -1269,34 +1269,34 @@ menu_t MouseDef =
   &OptionsDef,
   MouseMenu,
   M_DrawMouse,
-  60,37,//e6y
+  60,37,/*e6y */
   0
 };
 
 
-// I'm using a scale of 100 since I don't know what's normal -- killough.
+/* I'm using a scale of 100 since I don't know what's normal -- killough. */
 
 #define MOUSE_SENS_MAX 100
 
-//
-// Change Mouse Sensitivities -- killough
-//
+
+/* Change Mouse Sensitivities -- killough */
+
 
 void M_DrawMouse(void)
 {
   int mhmx,mvmx; /* jff 4/3/98 clamp drawn position    99max mead */
 
-  // CPhipps - patch drawing updated
-  V_DrawNamePatch(60, 15, 0, "M_MSENS", CR_DEFAULT, VPT_STRETCH);//e6y
+  /* CPhipps - patch drawing updated */
+  V_DrawNamePatch(60, 15, 0, "M_MSENS", CR_DEFAULT, VPT_STRETCH);/*e6y */
 
-  //jff 4/3/98 clamp horizontal sensitivity display
+  /*jff 4/3/98 clamp horizontal sensitivity display */
   mhmx = mouseSensitivity_horiz>99? 99 : mouseSensitivity_horiz; /*mead*/
   M_DrawThermo(MouseDef.x,MouseDef.y+LINEHEIGHT*(mouse_horiz+1),100,mhmx);
-  //jff 4/3/98 clamp vertical sensitivity display
+  /*jff 4/3/98 clamp vertical sensitivity display */
   mvmx = mouseSensitivity_vert>99? 99 : mouseSensitivity_vert; /*mead*/
   M_DrawThermo(MouseDef.x,MouseDef.y+LINEHEIGHT*(mouse_vert+1),100,mvmx);
 
-  //e6y
+  /*e6y */
   {
     int mpmx;
     mpmx = mouseSensitivity_mlook>99? 99 : mouseSensitivity_mlook;
@@ -1308,19 +1308,19 @@ void M_DrawMouse(void)
 
 void M_ChangeSensitivity(int choice)
 {
-  M_SetupNextMenu(&MouseDef);      // killough
+  M_SetupNextMenu(&MouseDef);      /* killough */
 
-  //  switch(choice)
-  //      {
-  //    case 0:
-  //      if (mouseSensitivity)
-  //        mouseSensitivity--;
-  //      break;
-  //    case 1:
-  //      if (mouseSensitivity < 9)
-  //        mouseSensitivity++;
-  //      break;
-  //      }
+  /*  switch(choice) */
+  /*      { */
+  /*    case 0: */
+  /*      if (mouseSensitivity) */
+  /*        mouseSensitivity--; */
+  /*      break; */
+  /*    case 1: */
+  /*      if (mouseSensitivity < 9) */
+  /*        mouseSensitivity++; */
+  /*      break; */
+  /*      } */
 }
 
 void M_MouseHoriz(int choice)
@@ -1348,10 +1348,10 @@ void M_Mouse(int choice, int *sens)
     }
 }
 
-/////////////////////////////
-//
-//    M_QuickSave
-//
+/*/////////////////////////// */
+
+/*    M_QuickSave */
+
 
 char tempstring[80];
 
@@ -1377,17 +1377,17 @@ void M_QuickSave(void)
     M_StartControlPanel();
     M_ReadSaveStrings();
     M_SetupNextMenu(&SaveDef);
-    quickSaveSlot = -2; // means to pick a slot now
+    quickSaveSlot = -2; /* means to pick a slot now */
     return;
   }
-  sprintf(tempstring,s_QSPROMPT,savegamestrings[quickSaveSlot]); // Ty 03/27/98 - externalized
+  sprintf(tempstring,s_QSPROMPT,savegamestrings[quickSaveSlot]); /* Ty 03/27/98 - externalized */
   M_StartMessage(tempstring,M_QuickSaveResponse,true);
 }
 
-/////////////////////////////
-//
-// M_QuickLoad
-//
+/*/////////////////////////// */
+
+/* M_QuickLoad */
+
 
 static void M_QuickLoadResponse(int ch)
 {
@@ -1399,34 +1399,34 @@ static void M_QuickLoadResponse(int ch)
 
 void M_QuickLoad(void)
 {
-  // cph - removed restriction against quickload in a netgame
+  /* cph - removed restriction against quickload in a netgame */
 
-  if (demorecording) {  // killough 5/26/98: exclude during demo recordings
+  if (demorecording) {  /* killough 5/26/98: exclude during demo recordings */
     M_StartMessage("you can't quickload\n"
        "while recording a demo!\n\n"PRESSKEY,
-       NULL, false); // killough 5/26/98: not externalized
+       NULL, false); /* killough 5/26/98: not externalized */
     return;
   }
 
   if (quickSaveSlot < 0) {
-    M_StartMessage(s_QSAVESPOT,NULL,false); // Ty 03/27/98 - externalized
+    M_StartMessage(s_QSAVESPOT,NULL,false); /* Ty 03/27/98 - externalized */
     return;
   }
-  sprintf(tempstring,s_QLPROMPT,savegamestrings[quickSaveSlot]); // Ty 03/27/98 - externalized
+  sprintf(tempstring,s_QLPROMPT,savegamestrings[quickSaveSlot]); /* Ty 03/27/98 - externalized */
   M_StartMessage(tempstring,M_QuickLoadResponse,true);
 }
 
-/////////////////////////////
-//
-// M_EndGame
-//
+/*/////////////////////////// */
+
+/* M_EndGame */
+
 
 static void M_EndGameResponse(int ch)
 {
   if (ch != 'y')
     return;
 
-  // killough 5/26/98: make endgame quit if recording or playing back demo
+  /* killough 5/26/98: make endgame quit if recording or playing back demo */
   if (demorecording || singledemo)
     G_CheckDemoStatus();
 
@@ -1439,39 +1439,39 @@ void M_EndGame(int choice)
 {
   if (netgame)
     {
-    M_StartMessage(s_NETEND,NULL,false); // Ty 03/27/98 - externalized
+    M_StartMessage(s_NETEND,NULL,false); /* Ty 03/27/98 - externalized */
     return;
     }
-  M_StartMessage(s_ENDGAME,M_EndGameResponse,true); // Ty 03/27/98 - externalized
+  M_StartMessage(s_ENDGAME,M_EndGameResponse,true); /* Ty 03/27/98 - externalized */
 }
 
-/////////////////////////////
-//
-//    Toggle messages on/off
-//
+/*/////////////////////////// */
+
+/*    Toggle messages on/off */
+
 
 void M_ChangeMessages(int choice)
 {
-  // warning: unused parameter `int choice'
+  /* warning: unused parameter `int choice' */
   choice = 0;
   showMessages = 1 - showMessages;
 
   if (!showMessages)
-    players[consoleplayer].message = s_MSGOFF; // Ty 03/27/98 - externalized
+    players[consoleplayer].message = s_MSGOFF; /* Ty 03/27/98 - externalized */
   else
-    players[consoleplayer].message = s_MSGON ; // Ty 03/27/98 - externalized
+    players[consoleplayer].message = s_MSGON ; /* Ty 03/27/98 - externalized */
 
   message_dontfuckwithme = true;
 }
 
-/////////////////////////////
-//
-// CHANGE DISPLAY SIZE
-//
-// jff 2/23/98 restored to pre-HUD state
-// hud_active controlled soley by F5=key_detail (key_hud)
-// hud_displayed is toggled by + or = in fullscreen
-// hud_displayed is cleared by -
+/*/////////////////////////// */
+
+/* CHANGE DISPLAY SIZE */
+
+/* jff 2/23/98 restored to pre-HUD state */
+/* hud_active controlled soley by F5=key_detail (key_hud) */
+/* hud_displayed is toggled by + or = in fullscreen */
+/* hud_displayed is cleared by - */
 
 void M_SizeDisplay(int choice)
 {
@@ -1495,71 +1495,71 @@ void M_SizeDisplay(int choice)
   R_SetViewSize (screenblocks /*, detailLevel obsolete -- killough */);
 }
 
-//
-// End of Original Menus
-//
-/////////////////////////////////////////////////////////////////////////////
 
-/////////////////////////////////////////////////////////////////////////////
-//
-// SETUP MENU (phares)
-//
-// We've added a set of Setup Screens from which you can configure a number
-// of variables w/o having to restart the game. There are 7 screens:
-//
-//    Key Bindings
-//    Weapons
-//    Status Bar / HUD
-//    Automap
-//    Enemies
-//    Messages
-//    Chat Strings
-//
-// killough 10/98: added Compatibility and General menus
-//
+/* End of Original Menus */
 
-/////////////////////////////
-//
-// booleans for setup screens
-// these tell you what state the setup screens are in, and whether any of
-// the overlay screens (automap colors, reset button message) should be
-// displayed
+/*/////////////////////////////////////////////////////////////////////////// */
 
-dboolean setup_active      = false; // in one of the setup screens
-dboolean set_keybnd_active = false; // in key binding setup screens
-dboolean set_weapon_active = false; // in weapons setup screen
-dboolean set_status_active = false; // in status bar/hud setup screen
-dboolean set_auto_active   = false; // in automap setup screen
-dboolean set_enemy_active  = false; // in enemies setup screen
-dboolean set_mess_active   = false; // in messages setup screen
-dboolean set_chat_active   = false; // in chat string setup screen
-dboolean setup_select      = false; // changing an item
-dboolean setup_gather      = false; // gathering keys for value
-dboolean colorbox_active   = false; // color palette being shown
-dboolean default_verify    = false; // verify reset defaults decision
+/*/////////////////////////////////////////////////////////////////////////// */
+
+/* SETUP MENU (phares) */
+
+/* We've added a set of Setup Screens from which you can configure a number */
+/* of variables w/o having to restart the game. There are 7 screens: */
+
+/*    Key Bindings */
+/*    Weapons */
+/*    Status Bar / HUD */
+/*    Automap */
+/*    Enemies */
+/*    Messages */
+/*    Chat Strings */
+
+/* killough 10/98: added Compatibility and General menus */
+
+
+/*/////////////////////////// */
+
+/* booleans for setup screens */
+/* these tell you what state the setup screens are in, and whether any of */
+/* the overlay screens (automap colors, reset button message) should be */
+/* displayed */
+
+dboolean setup_active      = false; /* in one of the setup screens */
+dboolean set_keybnd_active = false; /* in key binding setup screens */
+dboolean set_weapon_active = false; /* in weapons setup screen */
+dboolean set_status_active = false; /* in status bar/hud setup screen */
+dboolean set_auto_active   = false; /* in automap setup screen */
+dboolean set_enemy_active  = false; /* in enemies setup screen */
+dboolean set_mess_active   = false; /* in messages setup screen */
+dboolean set_chat_active   = false; /* in chat string setup screen */
+dboolean setup_select      = false; /* changing an item */
+dboolean setup_gather      = false; /* gathering keys for value */
+dboolean colorbox_active   = false; /* color palette being shown */
+dboolean default_verify    = false; /* verify reset defaults decision */
 dboolean set_general_active = false;
 dboolean set_compat_active = false;
 
-/////////////////////////////
-//
-// set_menu_itemon is an index that starts at zero, and tells you which
-// item on the current screen the cursor is sitting on.
-//
-// current_setup_menu is a pointer to the current setup menu table.
+/*/////////////////////////// */
 
-static int set_menu_itemon; // which setup item is selected?   // phares 3/98
-setup_menu_t* current_setup_menu; // points to current setup menu table
+/* set_menu_itemon is an index that starts at zero, and tells you which */
+/* item on the current screen the cursor is sitting on. */
 
-/////////////////////////////
-//
-// The menu_buffer is used to construct strings for display on the screen.
+/* current_setup_menu is a pointer to the current setup menu table. */
+
+static int set_menu_itemon; /* which setup item is selected?   // phares 3/98 */
+setup_menu_t* current_setup_menu; /* points to current setup menu table */
+
+/*/////////////////////////// */
+
+/* The menu_buffer is used to construct strings for display on the screen. */
 
 static char menu_buffer[64];
 
-/////////////////////////////
-//
-// The setup_e enum is used to provide a unique number for each group of Setup
-// Screens.
+/*/////////////////////////// */
+
+/* The setup_e enum is used to provide a unique number for each group of Setup */
+/* Screens. */
 
 enum
 {
@@ -1574,15 +1574,15 @@ enum
   set_setup_end
 } setup_e;
 
-int setup_screen; // the current setup screen. takes values from setup_e
+int setup_screen; /* the current setup screen. takes values from setup_e */
 
-/////////////////////////////
-//
-// SetupMenu is the definition of what the main Setup Screen should look
-// like. Each entry shows that the cursor can land on each item (1), the
-// built-in graphic lump (i.e. "M_KEYBND") that should be displayed,
-// the program which takes over when an item is selected, and the hotkey
-// associated with the item.
+/*/////////////////////////// */
+
+/* SetupMenu is the definition of what the main Setup Screen should look */
+/* like. Each entry shows that the cursor can land on each item (1), the */
+/* built-in graphic lump (i.e. "M_KEYBND") that should be displayed, */
+/* the program which takes over when an item is selected, and the hotkey */
+/* associated with the item. */
 
 menuitem_t SetupMenu[]=
 {
@@ -1596,20 +1596,20 @@ menuitem_t SetupMenu[]=
   {1,"M_CHAT"  ,M_ChatStrings,'c', "CHAT STRINGS"},
 };
 
-/////////////////////////////
-//
-// M_DoNothing does just that: nothing. Just a placeholder.
+/*/////////////////////////// */
+
+/* M_DoNothing does just that: nothing. Just a placeholder. */
 
 static void M_DoNothing(int choice)
 {
 }
 
-/////////////////////////////
-//
-// Items needed to satisfy the 'Big Font' menu structures:
-//
-// the generic_setup_e enum mimics the 'Big Font' menu structures, but
-// means nothing to the Setup Menus.
+/*/////////////////////////// */
+
+/* Items needed to satisfy the 'Big Font' menu structures: */
+
+/* the generic_setup_e enum mimics the 'Big Font' menu structures, but */
+/* means nothing to the Setup Menus. */
 
 enum
 {
@@ -1617,37 +1617,37 @@ enum
   generic_setup_end
 } generic_setup_e;
 
-// Generic_Setup is a do-nothing definition that the mainstream Menu code
-// can understand, while the Setup Menu code is working. Another placeholder.
+/* Generic_Setup is a do-nothing definition that the mainstream Menu code */
+/* can understand, while the Setup Menu code is working. Another placeholder. */
 
 menuitem_t Generic_Setup[] =
 {
   {1,"",M_DoNothing,0}
 };
 
-/////////////////////////////
-//
-// SetupDef is the menu definition that the mainstream Menu code understands.
-// This is used by M_Setup (below) to define what is drawn and what is done
-// with the main Setup screen.
+/*/////////////////////////// */
+
+/* SetupDef is the menu definition that the mainstream Menu code understands. */
+/* This is used by M_Setup (below) to define what is drawn and what is done */
+/* with the main Setup screen. */
 
 menu_t  SetupDef =
 {
-  set_setup_end, // number of Setup Menu items (Key Bindings, etc.)
-  &OptionsDef,   // menu to return to when BACKSPACE is hit on this menu
-  SetupMenu,     // definition of items to show on the Setup Screen
-  M_DrawSetup,   // program that draws the Setup Screen
-  59,37,         // x,y position of the skull (modified when the skull is
-                 // drawn). The skull is parked on the upper-left corner
-                 // of the Setup screens, since it isn't needed as a cursor
-  0              // last item the user was on for this menu
+  set_setup_end, /* number of Setup Menu items (Key Bindings, etc.) */
+  &OptionsDef,   /* menu to return to when BACKSPACE is hit on this menu */
+  SetupMenu,     /* definition of items to show on the Setup Screen */
+  M_DrawSetup,   /* program that draws the Setup Screen */
+  59,37,         /* x,y position of the skull (modified when the skull is */
+                 /* drawn). The skull is parked on the upper-left corner */
+                 /* of the Setup screens, since it isn't needed as a cursor */
+  0              /* last item the user was on for this menu */
 };
 
-/////////////////////////////
-//
-// Here are the definitions of the individual Setup Menu screens. They
-// follow the format of the 'Big Font' menu structures. See the comments
-// for SetupDef (above) to help understand what each of these says.
+/*/////////////////////////// */
+
+/* Here are the definitions of the individual Setup Menu screens. They */
+/* follow the format of the 'Big Font' menu structures. See the comments */
+/* for SetupDef (above) to help understand what each of these says. */
 
 menu_t KeybndDef =
 {
@@ -1655,7 +1655,7 @@ menu_t KeybndDef =
   &SetupDef,
   Generic_Setup,
   M_DrawKeybnd,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
@@ -1665,7 +1665,7 @@ menu_t WeaponDef =
   &SetupDef,
   Generic_Setup,
   M_DrawWeapons,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
@@ -1675,7 +1675,7 @@ menu_t StatusHUDDef =
   &SetupDef,
   Generic_Setup,
   M_DrawStatusHUD,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
@@ -1685,85 +1685,85 @@ menu_t AutoMapDef =
   &SetupDef,
   Generic_Setup,
   M_DrawAutoMap,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
-menu_t EnemyDef =                                           // phares 4/08/98
+menu_t EnemyDef =                                           /* phares 4/08/98 */
 {
   generic_setup_end,
   &SetupDef,
   Generic_Setup,
   M_DrawEnemy,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
-menu_t MessageDef =                                         // phares 4/08/98
+menu_t MessageDef =                                         /* phares 4/08/98 */
 {
   generic_setup_end,
   &SetupDef,
   Generic_Setup,
   M_DrawMessages,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
-menu_t ChatStrDef =                                         // phares 4/10/98
+menu_t ChatStrDef =                                         /* phares 4/10/98 */
 {
   generic_setup_end,
   &SetupDef,
   Generic_Setup,
   M_DrawChatStrings,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
-menu_t GeneralDef =                                           // killough 10/98
+menu_t GeneralDef =                                           /* killough 10/98 */
 {
   generic_setup_end,
   &OptionsDef,
   Generic_Setup,
   M_DrawGeneral,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
-menu_t CompatDef =                                           // killough 10/98
+menu_t CompatDef =                                           /* killough 10/98 */
 {
   generic_setup_end,
   &SetupDef,
   Generic_Setup,
   M_DrawCompat,
-  34,5,      // skull drawn here
+  34,5,      /* skull drawn here */
   0
 };
 
-/////////////////////////////
-//
-// Draws the Title for the main Setup screen
+/*/////////////////////////// */
+
+/* Draws the Title for the main Setup screen */
 
 void M_DrawSetup(void)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   M_DrawTitle(124, 15, "M_SETUP", CR_DEFAULT, "SETUP", CR_GOLD);
 }
 
-/////////////////////////////
-//
-// Uses the SetupDef structure to draw the menu items for the main
-// Setup screen
+/*/////////////////////////// */
+
+/* Uses the SetupDef structure to draw the menu items for the main */
+/* Setup screen */
 
 void M_Setup(int choice)
 {
   M_SetupNextMenu(&SetupDef);
 }
 
-/////////////////////////////
-//
-// Data that's used by the Setup screen code
-//
-// Establish the message colors to be used
+/*/////////////////////////// */
+
+/* Data that's used by the Setup screen code */
+
+/* Establish the message colors to be used */
 
 #define CR_TITLE  CR_GOLD
 #define CR_SET    CR_GREEN
@@ -1771,12 +1771,12 @@ void M_Setup(int choice)
 #define CR_HILITE CR_ORANGE
 #define CR_SELECT CR_GRAY
 
-//e6y
+/*e6y */
 #define CR_DISABLE CR_GRAY
 
-// Data used by the Automap color selection code
+/* Data used by the Automap color selection code */
 
-#define CHIP_SIZE 7 // size of color block for colored items
+#define CHIP_SIZE 7 /* size of color block for colored items */
 
 #define COLORPALXORIG ((320 - 16*(CHIP_SIZE+1))/2)
 #define COLORPALYORIG ((200 - 16*(CHIP_SIZE+1))/2)
@@ -1784,37 +1784,37 @@ void M_Setup(int choice)
 #define PAL_BLACK   0
 #define PAL_WHITE   4
 
-// Data used by the Chat String editing code
+/* Data used by the Chat String editing code */
 
 #define CHAT_STRING_BFR_SIZE 128
 
-// chat strings must fit in this screen space
-// killough 10/98: reduced, for more general uses
+/* chat strings must fit in this screen space */
+/* killough 10/98: reduced, for more general uses */
 #define MAXCHATWIDTH         272
 
 int   chat_index;
-char* chat_string_buffer; // points to new chat strings while editing
+char* chat_string_buffer; /* points to new chat strings while editing */
 
-/////////////////////////////
-//
-// phares 4/17/98:
-// Added 'Reset to Defaults' Button to Setup Menu screens
-// This is a small button that sits in the upper-right-hand corner of
-// the first screen for each group. It blinks when selected, thus the
-// two patches, which it toggles back and forth.
+/*/////////////////////////// */
+
+/* phares 4/17/98: */
+/* Added 'Reset to Defaults' Button to Setup Menu screens */
+/* This is a small button that sits in the upper-right-hand corner of */
+/* the first screen for each group. It blinks when selected, thus the */
+/* two patches, which it toggles back and forth. */
 
 char ResetButtonName[2][8] = {"M_BUTT1","M_BUTT2"};
 
-/////////////////////////////
-//
-// phares 4/18/98:
-// Consolidate Item drawing code
-//
-// M_DrawItem draws the description of the provided item (the left-hand
-// part). A different color is used for the text depending on whether the
-// item is selected or not, or whether it's about to change.
+/*/////////////////////////// */
 
-// CPhipps - static, hanging else removed, const parameter
+/* phares 4/18/98: */
+/* Consolidate Item drawing code */
+
+/* M_DrawItem draws the description of the provided item (the left-hand */
+/* part). A different color is used for the text depending on whether the */
+/* item is selected or not, or whether it's about to change. */
+
+/* CPhipps - static, hanging else removed, const parameter */
 static void M_DrawItem(const setup_menu_t* s)
 {
   int x = s->m_x;
@@ -1822,24 +1822,24 @@ static void M_DrawItem(const setup_menu_t* s)
   int flags = s->m_flags;
   if (flags & S_RESET)
 
-    // This item is the reset button
-    // Draw the 'off' version if this isn't the current menu item
-    // Draw the blinking version in tune with the blinking skull otherwise
+    /* This item is the reset button */
+    /* Draw the 'off' version if this isn't the current menu item */
+    /* Draw the blinking version in tune with the blinking skull otherwise */
 
-    // proff/nicolas 09/20/98 -- changed for hi-res
-    // CPhipps - Patch drawing updated, reformatted
+    /* proff/nicolas 09/20/98 -- changed for hi-res */
+    /* CPhipps - Patch drawing updated, reformatted */
 
     V_DrawNamePatch(x, y, 0, ResetButtonName[(flags & (S_HILITE|S_SELECT)) ? whichSkull : 0],
         CR_DEFAULT, VPT_STRETCH);
 
-  else { // Draw the item string
+  else { /* Draw the item string */
     char *p, *t;
     int w = 0;
     int color =
-  flags & S_DISABLE ? CR_DISABLE : //e6y
+  flags & S_DISABLE ? CR_DISABLE : /*e6y */
   flags & S_SELECT ? CR_SELECT :
   flags & S_HILITE ? CR_HILITE :
-  flags & (S_TITLE|S_NEXT|S_PREV) ? CR_TITLE : CR_ITEM; // killough 10/98
+  flags & (S_TITLE|S_NEXT|S_PREV) ? CR_TITLE : CR_ITEM; /* killough 10/98 */
 
     /* killough 10/98:
      * Enhance to support multiline text separated by newlines.
@@ -1857,37 +1857,37 @@ static void M_DrawItem(const setup_menu_t* s)
   }
 }
 
-// If a number item is being changed, allow up to N keystrokes to 'gather'
-// the value. Gather_count tells you how many you have so far. The legality
-// of what is gathered is determined by the low/high settings for the item.
+/* If a number item is being changed, allow up to N keystrokes to 'gather' */
+/* the value. Gather_count tells you how many you have so far. The legality */
+/* of what is gathered is determined by the low/high settings for the item. */
 
 #define MAXGATHER 5
 int  gather_count;
-char gather_buffer[MAXGATHER+1];  // killough 10/98: make input character-based
+char gather_buffer[MAXGATHER+1];  /* killough 10/98: make input character-based */
 
-/////////////////////////////
-//
-// phares 4/18/98:
-// Consolidate Item Setting drawing code
-//
-// M_DrawSetting draws the setting of the provided item (the right-hand
-// part. It determines the text color based on whether the item is
-// selected or being changed. Then, depending on the type of item, it
-// displays the appropriate setting value: yes/no, a key binding, a number,
-// a paint chip, etc.
+/*/////////////////////////// */
+
+/* phares 4/18/98: */
+/* Consolidate Item Setting drawing code */
+
+/* M_DrawSetting draws the setting of the provided item (the right-hand */
+/* part. It determines the text color based on whether the item is */
+/* selected or being changed. Then, depending on the type of item, it */
+/* displays the appropriate setting value: yes/no, a key binding, a number, */
+/* a paint chip, etc. */
 
 static void M_DrawSetting(const setup_menu_t* s)
 {
   int x = s->m_x, y = s->m_y, flags = s->m_flags, color;
 
-  // Determine color of the text. This may or may not be used later,
-  // depending on whether the item is a text string or not.
+  /* Determine color of the text. This may or may not be used later, */
+  /* depending on whether the item is a text string or not. */
 
   color =
-    flags & S_DISABLE ? CR_DISABLE : //e6y
+    flags & S_DISABLE ? CR_DISABLE : /*e6y */
     flags & S_SELECT ? CR_SELECT : flags & S_HILITE ? CR_HILITE : CR_SET;
 
-  // Is the item a YES/NO item?
+  /* Is the item a YES/NO item? */
 
   if (flags & S_YESNO) {
     strcpy(menu_buffer,*s->var.def->location.pi ? "YES" : "NO");
@@ -1895,10 +1895,10 @@ static void M_DrawSetting(const setup_menu_t* s)
     return;
   }
 
-  // Is the item a simple number?
+  /* Is the item a simple number? */
 
   if (flags & S_NUM) {
-    // killough 10/98: We must draw differently for items being gathered.
+    /* killough 10/98: We must draw differently for items being gathered. */
     if (flags & (S_HILITE|S_SELECT) && setup_gather) {
       gather_buffer[gather_count] = 0;
       strcpy(menu_buffer, gather_buffer);
@@ -1909,15 +1909,15 @@ static void M_DrawSetting(const setup_menu_t* s)
     return;
   }
 
-  // Is the item a key binding?
+  /* Is the item a key binding? */
 
-  if (flags & S_KEY) { // Key Binding
+  if (flags & S_KEY) { /* Key Binding */
     int *key = s->var.m_key;
 
-    // Draw the key bound to the action
+    /* Draw the key bound to the action */
 
     if (key) {
-      M_GetKeyString(*key,0); // string to display
+      M_GetKeyString(*key,0); /* string to display */
       if (key == &key_up || key == &key_down || key == &key_speed ||
          key == &key_fire || key == &key_strafe || key == &key_strafeleft || key == &key_straferight || key == &key_use)
   {
@@ -1933,32 +1933,32 @@ static void M_DrawSetting(const setup_menu_t* s)
     return;
   }
 
-  // Is the item a weapon number?
-  // OR, Is the item a colored text string from the Automap?
-  //
-  // killough 10/98: removed special code, since the rest of the engine
-  // already takes care of it, and this code prevented the user from setting
-  // their overall weapons preferences while playing Doom 1.
-  //
-  // killough 11/98: consolidated weapons code with color range code
+  /* Is the item a weapon number? */
+  /* OR, Is the item a colored text string from the Automap? */
 
-  if (flags & (S_WEAP|S_CRITEM)) // weapon number or color range
+  /* killough 10/98: removed special code, since the rest of the engine */
+  /* already takes care of it, and this code prevented the user from setting */
+  /* their overall weapons preferences while playing Doom 1. */
+
+  /* killough 11/98: consolidated weapons code with color range code */
+
+  if (flags & (S_WEAP|S_CRITEM)) /* weapon number or color range */
     {
       sprintf(menu_buffer,"%d", *s->var.def->location.pi);
       M_DrawMenuString(x,y, flags & S_CRITEM ? *s->var.def->location.pi : color);
       return;
     }
 
-  // Is the item a paint chip?
+  /* Is the item a paint chip? */
 
-  if (flags & S_COLOR) // Automap paint chip
+  if (flags & S_COLOR) /* Automap paint chip */
     {
       int ch;
 
       ch = *s->var.def->location.pi;
-      // proff 12/6/98: Drawing of colorchips completly changed for hi-res, it now uses a patch
-      // draw the paint chip
-      // e6y: wide-res
+      /* proff 12/6/98: Drawing of colorchips completly changed for hi-res, it now uses a patch */
+      /* draw the paint chip */
+      /* e6y: wide-res */
       {
         int xx = x, yy = y - 1, ww = 8, hh = 8;
         V_GetWideRect(&xx, &yy, &ww, &hh, VPT_STRETCH);
@@ -1968,32 +1968,32 @@ static void M_DrawSetting(const setup_menu_t* s)
         V_FillRect(0, xx, yy, ww, hh, (byte)ch);
       }
 
-      if (!ch) // don't show this item in automap mode
+      if (!ch) /* don't show this item in automap mode */
   V_DrawNamePatch(x+1,y,0,"M_PALNO", CR_DEFAULT, VPT_STRETCH);
       return;
     }
 
-  // Is the item a chat string?
-  // killough 10/98: or a filename?
+  /* Is the item a chat string? */
+  /* killough 10/98: or a filename? */
 
   if (flags & S_STRING) {
     /* cph - cast to char* as it's really a Z_Strdup'd string (see m_misc.h) */
-    union { const char **c; char **s; } u; // type punning via unions
+    union { const char **c; char **s; } u; /* type punning via unions */
     char *text;
 
     u.c = s->var.def->location.ppsz;
     text = *(u.s);
 
-    // Are we editing this string? If so, display a cursor under
-    // the correct character.
+    /* Are we editing this string? If so, display a cursor under */
+    /* the correct character. */
 
     if (setup_select && (s->m_flags & (S_HILITE|S_SELECT))) {
       int cursor_start, char_width;
       char c[2];
 
-      // If the string is too wide for the screen, trim it back,
-      // one char at a time until it fits. This should only occur
-      // while you're editing the string.
+      /* If the string is too wide for the screen, trim it back, */
+      /* one char at a time until it fits. This should only occur */
+      /* while you're editing the string. */
 
       while (M_GetPixelWidth(text) >= MAXCHATWIDTH) {
   int len = strlen(text);
@@ -2002,22 +2002,22 @@ static void M_DrawSetting(const setup_menu_t* s)
     chat_index--;
       }
 
-      // Find the distance from the beginning of the string to
-      // where the cursor should be drawn, plus the width of
-      // the char the cursor is under..
+      /* Find the distance from the beginning of the string to */
+      /* where the cursor should be drawn, plus the width of */
+      /* the char the cursor is under.. */
 
-      *c = text[chat_index]; // hold temporarily
+      *c = text[chat_index]; /* hold temporarily */
       c[1] = 0;
       char_width = M_GetPixelWidth(c);
       if (char_width == 1)
-  char_width = 7; // default for end of line
-      text[chat_index] = 0; // NULL to get cursor position
+  char_width = 7; /* default for end of line */
+      text[chat_index] = 0; /* NULL to get cursor position */
       cursor_start = M_GetPixelWidth(text);
-      text[chat_index] = *c; // replace stored char
+      text[chat_index] = *c; /* replace stored char */
 
-      // Now draw the cursor
-      // proff 12/6/98: Drawing of cursor changed for hi-res
-      // e6y: wide-res
+      /* Now draw the cursor */
+      /* proff 12/6/98: Drawing of cursor changed for hi-res */
+      /* e6y: wide-res */
       {
         int xx = (x+cursor_start-1), yy = y, ww = char_width, hh = 9;
         V_GetWideRect(&xx, &yy, &ww, &hh, VPT_STRETCH);
@@ -2025,14 +2025,14 @@ static void M_DrawSetting(const setup_menu_t* s)
       }
     }
 
-    // Draw the setting for the item
+    /* Draw the setting for the item */
 
     strcpy(menu_buffer,text);
     M_DrawMenuString(x,y,color);
     return;
   }
 
-  // Is the item a selection of choices?
+  /* Is the item a selection of choices? */
 
   if (flags & S_CHOICE) {
     if (s->var.def->type == def_int) {
@@ -2052,16 +2052,16 @@ static void M_DrawSetting(const setup_menu_t* s)
   }
 }
 
-/////////////////////////////
-//
-// M_DrawScreenItems takes the data for each menu item and gives it to
-// the drawing routines above.
+/*/////////////////////////// */
 
-// CPhipps - static, const parameter, formatting
+/* M_DrawScreenItems takes the data for each menu item and gives it to */
+/* the drawing routines above. */
+
+/* CPhipps - static, const parameter, formatting */
 static void M_DrawScreenItems(const setup_menu_t* src)
 {
   if (print_warning_about_changes > 0) { /* killough 8/15/98: print warning */
-  //e6y
+  /*e6y */
     if (warning_about_changes & S_CANT_GL_ARB_MULTITEXTURE) {
   strcpy(menu_buffer, "Extension GL_ARB_multitexture not found");
   M_DrawMenuString(30,176,CR_RED);
@@ -2088,12 +2088,12 @@ static void M_DrawScreenItems(const setup_menu_t* src)
 
   while (!(src->m_flags & S_END)) {
 
-    // See if we're to draw the item description (left-hand part)
+    /* See if we're to draw the item description (left-hand part) */
 
     if (src->m_flags & S_SHOWDESC)
       M_DrawItem(src);
 
-    // See if we're to draw the setting (right-hand part)
+    /* See if we're to draw the setting (right-hand part) */
 
     if (src->m_flags & S_SHOWSET)
       M_DrawSetting(src);
@@ -2101,50 +2101,50 @@ static void M_DrawScreenItems(const setup_menu_t* src)
   }
 }
 
-/////////////////////////////
-//
-// Data used to draw the "are you sure?" dialogue box when resetting
-// to defaults.
+/*/////////////////////////// */
+
+/* Data used to draw the "are you sure?" dialogue box when resetting */
+/* to defaults. */
 
 #define VERIFYBOXXORG 66
 #define VERIFYBOXYORG 88
 
-// And the routine to draw it.
+/* And the routine to draw it. */
 
 static void M_DrawDefVerify(void)
 {
-  // proff 12/6/98: Drawing of verify box changed for hi-res, it now uses a patch
+  /* proff 12/6/98: Drawing of verify box changed for hi-res, it now uses a patch */
   V_DrawNamePatch(VERIFYBOXXORG,VERIFYBOXYORG,0,"M_VBOX",CR_DEFAULT,VPT_STRETCH);
-  // The blinking messages is keyed off of the blinking of the
-  // cursor skull.
+  /* The blinking messages is keyed off of the blinking of the */
+  /* cursor skull. */
 
-  if (whichSkull) { // blink the text
+  if (whichSkull) { /* blink the text */
     strcpy(menu_buffer,"Reset to defaults? (Y or N)");
     M_DrawMenuString(VERIFYBOXXORG+8,VERIFYBOXYORG+8,CR_RED);
   }
 }
 
 
-/////////////////////////////
-//
-// phares 4/18/98:
-// M_DrawInstructions writes the instruction text just below the screen title
-//
-// cph 2006/08/06 - go back to the Boom version, and then clean up by using
-// M_DrawStringCentered (much better than all those magic 'x' valies!)
+/*/////////////////////////// */
+
+/* phares 4/18/98: */
+/* M_DrawInstructions writes the instruction text just below the screen title */
+
+/* cph 2006/08/06 - go back to the Boom version, and then clean up by using */
+/* M_DrawStringCentered (much better than all those magic 'x' valies!) */
 
 static void M_DrawInstructions(void)
 {
   int flags = current_setup_menu[set_menu_itemon].m_flags;
 
-  // There are different instruction messages depending on whether you
-  // are changing an item or just sitting on it.
+  /* There are different instruction messages depending on whether you */
+  /* are changing an item or just sitting on it. */
 
   if (setup_select) {
     switch (flags & (S_KEY | S_YESNO | S_WEAP | S_NUM | S_COLOR | S_CRITEM | S_CHAT | S_RESET | S_FILE | S_CHOICE)) {
       case S_KEY:
-        // See if a joystick or mouse button setting is allowed for
-        // this item.
+        /* See if a joystick or mouse button setting is allowed for */
+        /* this item. */
         if (current_setup_menu[set_menu_itemon].m_mouse || current_setup_menu[set_menu_itemon].m_joy)
           M_DrawStringCentered(160, 20, CR_SELECT, "Press key or button for this action");
         else
@@ -2193,23 +2193,23 @@ static void M_DrawInstructions(void)
 }
 
 
-/////////////////////////////
-//
-// The Key Binding Screen tables.
+/*/////////////////////////// */
+
+/* The Key Binding Screen tables. */
 
 #define KB_X  160
 #define KB_PREV  57
 #define KB_NEXT 310
 #define KB_Y   31
 
-// phares 4/16/98:
-// X,Y position of reset button. This is the same for every screen, and is
-// only defined once here.
+/* phares 4/16/98: */
+/* X,Y position of reset button. This is the same for every screen, and is */
+/* only defined once here. */
 
 #define X_BUTTON 301
 #define Y_BUTTON   3
 
-// Definitions of the (in this case) four key binding screens.
+/* Definitions of the (in this case) four key binding screens. */
 
 setup_menu_t keys_settings1[];
 setup_menu_t keys_settings2[];
@@ -2219,7 +2219,7 @@ setup_menu_t keys_settings5[];
 setup_menu_t keys_settings6[];
 setup_menu_t keys_settings7[];
 
-// The table which gets you from one screen table to the next.
+/* The table which gets you from one screen table to the next. */
 
 setup_menu_t* keys_settings[] =
 {
@@ -2233,44 +2233,44 @@ setup_menu_t* keys_settings[] =
   NULL
 };
 
-int mult_screens_index; // the index of the current screen in a set
+int mult_screens_index; /* the index of the current screen in a set */
 
-// Here's an example from this first screen, with explanations.
-//
-//  {
-//  "STRAFE",      // The description of the item ('strafe' key)
-//  S_KEY,         // This is a key binding item
-//  m_scrn,        // It belongs to the m_scrn group. Its key cannot be
-//                 // bound to two items in this group.
-//  KB_X,          // The X offset of the start of the right-hand side
-//  KB_Y+ 8*8,     // The Y offset of the start of the right-hand side.
-//                 // Always given in multiples off a baseline.
-//  &key_strafe,   // The variable that holds the key value bound to this
-//                    OR a string that holds the config variable name.
-//                    OR a pointer to another setup_menu
-//  &mousebstrafe, // The variable that holds the mouse button bound to
-                   // this. If zero, no mouse button can be bound here.
-//  &joybstrafe,   // The variable that holds the joystick button bound to
-                   // this. If zero, no mouse button can be bound here.
-//  }
+/* Here's an example from this first screen, with explanations. */
 
-// The first Key Binding screen table.
-// Note that the Y values are ascending. If you need to add something to
-// this table, (well, this one's not a good example, because it's full)
-// you need to make sure the Y values still make sense so everything gets
-// displayed.
-//
-// Note also that the first screen of each set has a line for the reset
-// button. If there is more than one screen in a set, the others don't get
-// the reset button.
-//
-// Note also that this screen has a "NEXT ->" line. This acts like an
-// item, in that 'activating' it moves you along to the next screen. If
-// there's a "<- PREV" item on a screen, it behaves similarly, moving you
-// to the previous screen. If you leave these off, you can't move from
-// screen to screen.
+/*  { */
+/*  "STRAFE",      // The description of the item ('strafe' key) */
+/*  S_KEY,         // This is a key binding item */
+/*  m_scrn,        // It belongs to the m_scrn group. Its key cannot be */
+/*                 // bound to two items in this group. */
+/*  KB_X,          // The X offset of the start of the right-hand side */
+/*  KB_Y+ 8*8,     // The Y offset of the start of the right-hand side. */
+/*                 // Always given in multiples off a baseline. */
+/*  &key_strafe,   // The variable that holds the key value bound to this */
+/*                    OR a string that holds the config variable name. */
+/*                    OR a pointer to another setup_menu */
+/*  &mousebstrafe, // The variable that holds the mouse button bound to */
+                   /* this. If zero, no mouse button can be bound here. */
+/*  &joybstrafe,   // The variable that holds the joystick button bound to */
+                   /* this. If zero, no mouse button can be bound here. */
+/*  } */
 
-setup_menu_t keys_settings1[] =  // Key Binding screen strings
+/* The first Key Binding screen table. */
+/* Note that the Y values are ascending. If you need to add something to */
+/* this table, (well, this one's not a good example, because it's full) */
+/* you need to make sure the Y values still make sense so everything gets */
+/* displayed. */
+
+/* Note also that the first screen of each set has a line for the reset */
+/* button. If there is more than one screen in a set, the others don't get */
+/* the reset button. */
+
+/* Note also that this screen has a "NEXT ->" line. This acts like an */
+/* item, in that 'activating' it moves you along to the next screen. If */
+/* there's a "<- PREV" item on a screen, it behaves similarly, moving you */
+/* to the previous screen. If you leave these off, you can't move from */
+/* screen to screen. */
+
+setup_menu_t keys_settings1[] =  /* Key Binding screen strings */
 {
   {"MOVEMENT"    ,S_SKIP|S_TITLE,m_null,KB_X,KB_Y},
   {"FORWARD"     ,S_KEY       ,m_scrn,KB_X,KB_Y+1*8,{&key_up},&mousebforward},
@@ -2288,33 +2288,33 @@ setup_menu_t keys_settings1[] =  // Key Binding screen strings
   {"FLY DOWN"    ,S_KEY       ,m_scrn,KB_X,KB_Y+13*8,{&key_flydown}},
   {"MOUSE LOOK"  ,S_KEY       ,m_scrn,KB_X,KB_Y+17*8,{&key_mlook}},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+20*8, {keys_settings2}},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 
 };
 
-setup_menu_t keys_settings2[] =  // Key Binding screen strings
+setup_menu_t keys_settings2[] =  /* Key Binding screen strings */
 {
   {"SCREEN"      ,S_SKIP|S_TITLE,m_null,KB_X,KB_Y},
 
-  // phares 4/13/98:
-  // key_help and key_escape can no longer be rebound. This keeps the
-  // player from getting themselves in a bind where they can't remember how
-  // to get to the menus, and can't remember how to get to the help screen
-  // to give them a clue as to how to get to the menus. :)
+  /* phares 4/13/98: */
+  /* key_help and key_escape can no longer be rebound. This keeps the */
+  /* player from getting themselves in a bind where they can't remember how */
+  /* to get to the menus, and can't remember how to get to the help screen */
+  /* to give them a clue as to how to get to the menus. :) */
 
-  // Also, the keys assigned to these functions cannot be bound to other
-  // functions. Introduce an S_KEEP flag to show that you cannot swap this
-  // key with other keys in the same 'group'. (m_scrn, etc.)
+  /* Also, the keys assigned to these functions cannot be bound to other */
+  /* functions. Introduce an S_KEEP flag to show that you cannot swap this */
+  /* key with other keys in the same 'group'. (m_scrn, etc.) */
 
   {"HELP"        ,S_SKIP|S_KEEP ,m_scrn,0   ,0    ,{&key_help}},
   {"MENU"        ,S_SKIP|S_KEEP ,m_scrn,0   ,0    ,{&key_escape}},
-  // killough 10/98: hotkey for entering setup menu:
+  /* killough 10/98: hotkey for entering setup menu: */
   {"SETUP"       ,S_KEY       ,m_scrn,KB_X,KB_Y+ 1*8,{&key_setup}},
   {"PAUSE"       ,S_KEY       ,m_scrn,KB_X,KB_Y+ 2*8,{&key_pause}},
   {"AUTOMAP"     ,S_KEY       ,m_scrn,KB_X,KB_Y+ 3*8,{&key_map}},
@@ -2336,12 +2336,12 @@ setup_menu_t keys_settings2[] =  // Key Binding screen strings
   {"<- PREV", S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+20*8, {keys_settings1}},
   {"NEXT ->", S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+20*8, {keys_settings3}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
 
-setup_menu_t keys_settings3[] =  // Key Binding screen strings
+setup_menu_t keys_settings3[] =  /* Key Binding screen strings */
 {
   {"WEAPONS" ,S_SKIP|S_TITLE,m_null,KB_X,KB_Y},
   {"FIST"    ,S_KEY       ,m_scrn,KB_X,KB_Y+ 1*8,{&key_weapon1}},
@@ -2361,13 +2361,13 @@ setup_menu_t keys_settings3[] =  // Key Binding screen strings
   {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+20*8, {keys_settings2}},
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+20*8, {keys_settings4}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 
 };
 
-setup_menu_t keys_settings4[] =  // Key Binding screen strings
+setup_menu_t keys_settings4[] =  /* Key Binding screen strings */
 {
   {"AUTOMAP"    ,S_SKIP|S_TITLE,m_null,KB_X,KB_Y},
   {"FOLLOW"     ,S_KEY       ,m_map ,KB_X,KB_Y+ 1*8,{&key_map_follow}},
@@ -2385,12 +2385,12 @@ setup_menu_t keys_settings4[] =  // Key Binding screen strings
   {"<- PREV" ,S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+20*8, {keys_settings3}},
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+20*8, {keys_settings5}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
 
-setup_menu_t keys_settings5[] =  // Key Binding screen strings
+setup_menu_t keys_settings5[] =  /* Key Binding screen strings */
 {
   {"CHATTING"   ,S_SKIP|S_TITLE,m_null,KB_X,KB_Y+0*8},
   {"BEGIN CHAT" ,S_KEY       ,m_scrn,KB_X,KB_Y+1*8,{&key_chat}},
@@ -2404,13 +2404,13 @@ setup_menu_t keys_settings5[] =  // Key Binding screen strings
   {"<- PREV" ,S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+20*8, {keys_settings4}},
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+20*8, {keys_settings6}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
 
-//e6y
-setup_menu_t keys_settings6[] =  // Key Binding screen strings
+/*e6y */
+setup_menu_t keys_settings6[] =  /* Key Binding screen strings */
 {
   {"GAME SPEED"           ,S_SKIP|S_TITLE,m_null,KB_X,KB_Y},
   {"SPEED UP"             ,S_KEY     ,m_scrn,KB_X,KB_Y+ 1*8,{&key_speed_up}},
@@ -2428,7 +2428,7 @@ setup_menu_t keys_settings6[] =  // Key Binding screen strings
 
   {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+20*8, {keys_settings5}},
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+20*8, {keys_settings7}},
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 };
 
@@ -2445,13 +2445,13 @@ setup_menu_t keys_settings7[] =
   {"CLEAR"       ,S_KEY       ,m_menu,KB_X,KB_Y+8*8,{&key_menu_clear}},
 
   {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+20*8, {keys_settings6}},
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 };
 
-// Setting up for the Key Binding screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Key Binding screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_KeyBindings(int choice)
 {
@@ -2470,32 +2470,32 @@ void M_KeyBindings(int choice)
   current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
 }
 
-// The drawing part of the Key Bindings Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Key Bindings Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawKeybnd(void)
 {
   menuactive = mnact_full;
 
-  // Set up the Key Binding screen
+  /* Set up the Key Binding screen */
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // proff/nicolas 09/20/98 -- changed for hi-res
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
   M_DrawTitle(84, 2, "M_KEYBND", CR_DEFAULT, "KEY BINDINGS", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
-/////////////////////////////
-//
-// The Weapon Screen tables.
+/*/////////////////////////// */
+
+/* The Weapon Screen tables. */
 
 #define WP_X 203
 #define WP_Y  33
@@ -2504,14 +2504,14 @@ static const char *weapon_attack_alignment_strings[] = {
   "OFF", "HORIZONTAL", "CENTERED", "BOBBING", NULL
 };
 
-// There's only one weapon settings screen (for now). But since we're
-// trying to fit a common description for screens, it gets a setup_menu_t,
-// which only has one screen definition in it.
-//
-// Note that this screen has no PREV or NEXT items, since there are no
-// neighboring screens.
+/* There's only one weapon settings screen (for now). But since we're */
+/* trying to fit a common description for screens, it gets a setup_menu_t, */
+/* which only has one screen definition in it. */
 
-enum {           // killough 10/98: enum for y-offset info
+/* Note that this screen has no PREV or NEXT items, since there are no */
+/* neighboring screens. */
+
+enum {           /* killough 10/98: enum for y-offset info */
   weap_recoil,
   weap_bobbing,
   weap_attack_alignment,
@@ -2527,7 +2527,7 @@ enum {           // killough 10/98: enum for y-offset info
   weap_pref9,
   weap_stub2,
   weap_toggle,
-  weap_toggle2,
+  weap_toggle2
 };
 
 setup_menu_t weap_settings1[];
@@ -2538,7 +2538,7 @@ setup_menu_t* weap_settings[] =
   NULL
 };
 
-setup_menu_t weap_settings1[] =  // Weapons Settings screen
+setup_menu_t weap_settings1[] =  /* Weapons Settings screen */
 {
   {"ENABLE RECOIL", S_YESNO,m_null,WP_X, WP_Y+ weap_recoil*8, {"weapon_recoil"}},
   {"ENABLE BOBBING",S_YESNO,m_null,WP_X, WP_Y+weap_bobbing*8, {"player_bobbing"}},
@@ -2557,17 +2557,17 @@ setup_menu_t weap_settings1[] =  // Weapons Settings screen
   {"Enable Fist/Chainsaw\n& SG/SSG toggle", S_YESNO, m_null, WP_X,
    WP_Y+ weap_toggle*8, {"doom_weapon_toggles"}},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 
 };
 
-// Setting up for the Weapons screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Weapons screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_Weapons(int choice)
 {
@@ -2587,49 +2587,49 @@ void M_Weapons(int choice)
 }
 
 
-// The drawing part of the Weapons Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Weapons Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawWeapons(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // proff/nicolas 09/20/98 -- changed for hi-res
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
   M_DrawTitle(109, 2, "M_WEAP", CR_DEFAULT, "WEAPONS", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
-/////////////////////////////
-//
-// The Status Bar / HUD tables.
+/*/////////////////////////// */
+
+/* The Status Bar / HUD tables. */
 
 #define SB_X 203
 #define SB_Y  31
 
-// Screen table definitions
+/* Screen table definitions */
 
 setup_menu_t stat_settings1[];
-//e6y
+/*e6y */
 setup_menu_t stat_settings2[];
 
 setup_menu_t* stat_settings[] =
 {
   stat_settings1,
-  //e6y
+  /*e6y */
   stat_settings2,
   NULL
 };
 
-setup_menu_t stat_settings1[] =  // Status Bar and HUD Settings screen
+setup_menu_t stat_settings1[] =  /* Status Bar and HUD Settings screen */
 {
   {"STATUS BAR"        ,S_SKIP|S_TITLE,m_null,SB_X,SB_Y+ 1*8 },
 
@@ -2650,16 +2650,16 @@ setup_menu_t stat_settings1[] =  // Status Bar and HUD Settings screen
   {"BACKPACK CHANGES THRESHOLDS",S_CHOICE,m_null,SB_X,SB_Y+15*8, 
    {"ammo_colour_behaviour"},0,0,NULL,ammo_colour_behaviour_list},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
-  //e6y
+  /*e6y */
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,SB_Y+20*8, {stat_settings2}},
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 };
 
-//e6y
+/*e6y */
 #define ADVHUD_X 284
 setup_menu_t stat_settings2[] =
 {
@@ -2685,9 +2685,9 @@ setup_menu_t stat_settings2[] =
   {0,S_SKIP|S_END,m_null}
 };
 
-// Setting up for the Status Bar / HUD screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Status Bar / HUD screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_StatusBar(int choice)
 {
@@ -2707,31 +2707,31 @@ void M_StatusBar(int choice)
 }
 
 
-// The drawing part of the Status Bar / HUD Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Status Bar / HUD Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawStatusHUD(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // proff/nicolas 09/20/98 -- changed for hi-res
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
   M_DrawTitle(59, 2, "M_STAT", CR_DEFAULT, "STATUS BAR / HUD", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
 
-/////////////////////////////
-//
-// The Automap tables.
+/*/////////////////////////// */
+
+/* The Automap tables. */
 
 #define AU_X    275
 #define AU_Y     31
@@ -2750,10 +2750,10 @@ setup_menu_t* auto_settings[] =
   NULL
 };
 
-setup_menu_t auto_settings1[] =  // 1st AutoMap Settings screen
+setup_menu_t auto_settings1[] =  /* 1st AutoMap Settings screen */
 {
   {"Show Kills/Secrts/Items statistics",      S_YESNO,m_null,AU_X,AU_Y+0*8, {"map_level_stat"}},
-  {"Show coordinates of automap pointer",     S_YESNO,m_null,AU_X,AU_Y+1*8, {"map_point_coord"}},  // killough 10/98
+  {"Show coordinates of automap pointer",     S_YESNO,m_null,AU_X,AU_Y+1*8, {"map_point_coord"}},  /* killough 10/98 */
   {"Show Secrets only after entering",        S_YESNO,m_null,AU_X,AU_Y+2*8, {"map_secret_after"}},
   {"Update unexplored parts in automap mode", S_YESNO,m_null,AU_X,AU_Y+3*8, {"map_always_updates"}},
   {"Grid cell size (8..256)",                 S_NUM,  m_null,AU_X,AU_Y+4*8, {"map_grid_size"}},
@@ -2761,16 +2761,16 @@ setup_menu_t auto_settings1[] =  // 1st AutoMap Settings screen
   {"Use mouse wheel for zooming",             S_YESNO,m_null,AU_X,AU_Y+6*8, {"map_wheel_zoom"}},
   {"Apply multisampling",                     S_YESNO,m_null,AU_X,AU_Y+7*8, {"map_use_multisamling"}, 0, 0, M_ChangeMapMultisamling},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
   {"NEXT ->",S_SKIP|S_NEXT,m_null,AU_NEXT,AU_Y+20*8, {auto_settings2}},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 };
 
-setup_menu_t auto_settings2[] =  // 2st AutoMap Settings screen
+setup_menu_t auto_settings2[] =  /* 2st AutoMap Settings screen */
 {
   {"background", S_COLOR, m_null, AU_X, AU_Y, {"mapcolor_back"}},
   {"grid lines", S_COLOR, m_null, AU_X, AU_Y + 1*8, {"mapcolor_grid"}},
@@ -2792,46 +2792,46 @@ setup_menu_t auto_settings2[] =  // 2st AutoMap Settings screen
   {"Automap Statistics Values Color",S_CRITEM,m_null,AU_X,AU_Y+15*8, {"hudcolor_mapstat_value"}},
   {"Automap Statistics Time Color"  ,S_CRITEM,m_null,AU_X,AU_Y+16*8, {"hudcolor_mapstat_time"}},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
   {"<- PREV",S_SKIP|S_PREV,m_null,AU_PREV,AU_Y+20*8, {auto_settings1}},
   {"NEXT ->",S_SKIP|S_NEXT,m_null,AU_NEXT,AU_Y+20*8, {auto_settings3}},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 
 };
 
-setup_menu_t auto_settings3[] =  // 3nd AutoMap Settings screen
+setup_menu_t auto_settings3[] =  /* 3nd AutoMap Settings screen */
 {
   {"teleporter line"                ,S_COLOR ,m_null,AU_X,AU_Y, {"mapcolor_tele"}},
   {"secret sector boundary"         ,S_COLOR ,m_null,AU_X,AU_Y+ 1*8, {"mapcolor_secr"}},
-  //jff 4/23/98 add exit line to automap
+  /*jff 4/23/98 add exit line to automap */
   {"exit line"                      ,S_COLOR ,m_null,AU_X,AU_Y+ 2*8, {"mapcolor_exit"}},
   {"computer map unseen line"       ,S_COLOR ,m_null,AU_X,AU_Y+ 3*8, {"mapcolor_unsn"}},
   {"line w/no floor/ceiling changes",S_COLOR ,m_null,AU_X,AU_Y+ 4*8, {"mapcolor_flat"}},
   {"general sprite"                 ,S_COLOR ,m_null,AU_X,AU_Y+ 5*8, {"mapcolor_sprt"}},
-  {"countable enemy sprite"         ,S_COLOR ,m_null,AU_X,AU_Y+ 6*8, {"mapcolor_enemy"}},      // cph 2006/06/30
-  {"countable item sprite"          ,S_COLOR ,m_null,AU_X,AU_Y+ 7*8, {"mapcolor_item"}},       // mead 3/4/2003
+  {"countable enemy sprite"         ,S_COLOR ,m_null,AU_X,AU_Y+ 6*8, {"mapcolor_enemy"}},      /* cph 2006/06/30 */
+  {"countable item sprite"          ,S_COLOR ,m_null,AU_X,AU_Y+ 7*8, {"mapcolor_item"}},       /* mead 3/4/2003 */
   {"crosshair"                      ,S_COLOR ,m_null,AU_X,AU_Y+ 8*8, {"mapcolor_hair"}},
   {"single player arrow"            ,S_COLOR ,m_null,AU_X,AU_Y+ 9*8, {"mapcolor_sngl"}},
   {"your colour in multiplayer"     ,S_COLOR ,m_null,AU_X,AU_Y+10*8, {"mapcolor_me"}},
 
-  {"friends"                        ,S_COLOR ,m_null,AU_X,AU_Y+12*8, {"mapcolor_frnd"}},        // killough 8/8/98
+  {"friends"                        ,S_COLOR ,m_null,AU_X,AU_Y+12*8, {"mapcolor_frnd"}},        /* killough 8/8/98 */
 
   {"<- PREV",S_SKIP|S_PREV,m_null,AU_PREV,AU_Y+20*8, {auto_settings2}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 
 };
 
 
-// Setting up for the Automap screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Automap screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_Automap(int choice)
 {
@@ -2851,68 +2851,68 @@ void M_Automap(int choice)
   current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
 }
 
-// Data used by the color palette that is displayed for the player to
-// select colors.
+/* Data used by the color palette that is displayed for the player to */
+/* select colors. */
 
-int color_palette_x; // X position of the cursor on the color palette
-int color_palette_y; // Y position of the cursor on the color palette
+int color_palette_x; /* X position of the cursor on the color palette */
+int color_palette_y; /* Y position of the cursor on the color palette */
 byte palette_background[16*(CHIP_SIZE+1)+8];
 
-// M_DrawColPal() draws the color palette when the user needs to select a
-// color.
+/* M_DrawColPal() draws the color palette when the user needs to select a */
+/* color. */
 
-// phares 4/1/98: now uses a single lump for the palette instead of
-// building the image out of individual paint chips.
+/* phares 4/1/98: now uses a single lump for the palette instead of */
+/* building the image out of individual paint chips. */
 
 static void M_DrawColPal(void)
 {
   int cpx, cpy;
 
-  // Draw a background, border, and paint chips
+  /* Draw a background, border, and paint chips */
 
-  // proff/nicolas 09/20/98 -- changed for hi-res
-  // CPhipps - patch drawing updated
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(COLORPALXORIG-5, COLORPALYORIG-5, 0, "M_COLORS", CR_DEFAULT, VPT_STRETCH);
 
-  // Draw the cursor around the paint chip
-  // (cpx,cpy) is the upper left-hand corner of the paint chip
+  /* Draw the cursor around the paint chip */
+  /* (cpx,cpy) is the upper left-hand corner of the paint chip */
 
   cpx = COLORPALXORIG+color_palette_x*(CHIP_SIZE+1)-1;
   cpy = COLORPALYORIG+color_palette_y*(CHIP_SIZE+1)-1;
-  // proff 12/6/98: Drawing of colorchips completly changed for hi-res, it now uses a patch
-  V_DrawNamePatch(cpx,cpy,0,"M_PALSEL",CR_DEFAULT,VPT_STRETCH); // PROFF_GL_FIX
+  /* proff 12/6/98: Drawing of colorchips completly changed for hi-res, it now uses a patch */
+  V_DrawNamePatch(cpx,cpy,0,"M_PALSEL",CR_DEFAULT,VPT_STRETCH); /* PROFF_GL_FIX */
 }
 
-// The drawing part of the Automap Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Automap Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawAutoMap(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   M_DrawTitle(109, 2, "M_AUTO", CR_DEFAULT, "AUTOMAP", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If a color is being selected, need to show color paint chips
+  /* If a color is being selected, need to show color paint chips */
 
   if (colorbox_active)
     M_DrawColPal();
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   else if (default_verify)
     M_DrawDefVerify();
 }
 
 
-/////////////////////////////
-//
-// The Enemies table.
+/*/////////////////////////// */
+
+/* The Enemies table. */
 
 #define E_X 250
 #define E_Y  31
@@ -2949,49 +2949,49 @@ enum {
   enem_end
 };
 
-setup_menu_t enem_settings1[] =  // Enemy Settings screen
+setup_menu_t enem_settings1[] =  /* Enemy Settings screen */
 {
-  // killough 7/19/98
+  /* killough 7/19/98 */
   {"Monster Infighting When Provoked",S_YESNO,m_null,E_X,E_Y+ enem_infighting*8, {"monster_infighting"}},
 
   {"Remember Previous Enemy",S_YESNO,m_null,E_X,E_Y+ enem_remember*8, {"monsters_remember"}},
 
-  // killough 9/8/98
+  /* killough 9/8/98 */
   {"Monster Backing Out",S_YESNO,m_null,E_X,E_Y+ enem_backing*8, {"monster_backing"}},
 
   {"Climb Steep Stairs", S_YESNO,m_null,E_X,E_Y+enem_monkeys*8, {"monkeys"}},
 
-  // killough 9/9/98
+  /* killough 9/9/98 */
   {"Intelligently Avoid Hazards",S_YESNO,m_null,E_X,E_Y+ enem_avoid_hazards*8, {"monster_avoid_hazards"}},
 
-  // killough 10/98
+  /* killough 10/98 */
   {"Affected by Friction",S_YESNO,m_null,E_X,E_Y+ enem_friction*8, {"monster_friction"}},
 
   {"Rescue Dying Friends",S_YESNO,m_null,E_X,E_Y+ enem_help_friends*8, {"help_friends"}},
 
 #ifdef DOGS
-  // killough 7/19/98
+  /* killough 7/19/98 */
   {"Number Of Single-Player Helper Dogs",S_NUM|S_LEVWARN,m_null,E_X,E_Y+ enem_helpers*8, {"player_helpers"}},
 
-  // killough 8/8/98
+  /* killough 8/8/98 */
   {"Distance Friends Stay Away",S_NUM,m_null,E_X,E_Y+ enem_distfriend*8, {"friend_distance"}},
 
   {"Allow dogs to jump down",S_YESNO,m_null,E_X,E_Y+ enem_dog_jumping*8, {"dog_jumping"}},
 #endif
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 
 };
 
-/////////////////////////////
+/*/////////////////////////// */
 
-// Setting up for the Enemies screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Enemies screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_Enemy(int choice)
 {
@@ -3010,32 +3010,32 @@ void M_Enemy(int choice)
   current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
 }
 
-// The drawing part of the Enemies Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Enemies Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawEnemy(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // proff/nicolas 09/20/98 -- changed for hi-res
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
   M_DrawTitle(114, 2, "M_ENEM", CR_DEFAULT, "ENEMIES", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
 
-/////////////////////////////
-//
-// The General table.
-// killough 10/10/98
+/*/////////////////////////// */
+
+/* The General table. */
+/* killough 10/10/98 */
 
 extern int usejoystick, usemouse, default_mus_card, default_snd_card;
 extern int detect_voices, realtic_clock_rate, tran_filter_pct;
@@ -3068,7 +3068,7 @@ static const char *videomodes[] = {
 static const char *gltexformats[] = {
   "GL_RGBA","GL_RGB5_A1", "GL_RGBA4", NULL};
 
-setup_menu_t gen_settings1[] = { // General Settings screen1
+setup_menu_t gen_settings1[] = { /* General Settings screen1 */
 
   {"Video",                          S_SKIP|S_TITLE,     m_null, G_X, G_Y+ 1*8},
   {"Video mode",                     S_CHOICE,           m_null, G_X, G_Y+ 2*8, {"videomode"}, 0, 0, M_ChangeVideoMode, videomodes},
@@ -3087,7 +3087,7 @@ setup_menu_t gen_settings1[] = { // General Settings screen1
   {"PC Speaker emulation",           S_YESNO|S_PRGWARN,  m_null, G_X, G_Y+17*8, {"snd_pcspeaker"}},
   {"Preferred MIDI player",          S_CHOICE|S_PRGWARN, m_null, G_X, G_Y+18*8, {"snd_midiplayer"}, 0, 0, M_ChangeMIDIPlayer, midiplayers},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+21*8, {gen_settings2}},
@@ -3095,7 +3095,7 @@ setup_menu_t gen_settings1[] = { // General Settings screen1
 };
 
 static const char *gen_skillstrings[] = {
-  // Dummy first option because defaultskill is 1-based
+  /* Dummy first option because defaultskill is 1-based */
   "", "ITYTD", "HNTR", "HMP", "UV", "NM", NULL
 };
 
@@ -3123,7 +3123,7 @@ static const char *gen_compstrings[] =
   NULL
 };
 
-setup_menu_t gen_settings2[] = { // General Settings screen2
+setup_menu_t gen_settings2[] = { /* General Settings screen2 */
 
   {"Input Devices",                    S_SKIP|S_TITLE, m_null, G_X, G_Y+ 1*8},
   {"Enable Mouse",                     S_YESNO, m_null, G_X, G_Y+ 2*8, {"use_mouse"}},
@@ -3150,7 +3150,7 @@ setup_menu_t gen_settings2[] = { // General Settings screen2
   {0,S_SKIP|S_END,m_null}
 };
 
-setup_menu_t gen_settings3[] = { // General Settings screen2
+setup_menu_t gen_settings3[] = { /* General Settings screen2 */
   {"Demos",                       S_SKIP|S_TITLE, m_null, G_X, G_Y+ 1*8},
   {"Use Extended Format",         S_YESNO|S_PRGWARN, m_null,G_X,G_Y+ 2*8, {"demo_extendedformat"}, 0, 0, M_ChangeDemoExtendedFormat},
   {"Overwrite Existing",          S_YESNO, m_null, G_X, G_Y+ 3*8, {"demo_overwriteexisting"}},
@@ -3176,7 +3176,7 @@ setup_menu_t gen_settings3[] = { // General Settings screen2
 static const char *renderfilters[] = {"none", "point", "linear", "rounded"};
 static const char *edgetypes[] = {"jagged", "sloped"};
 
-setup_menu_t gen_settings4[] = { // General Settings screen3
+setup_menu_t gen_settings4[] = { /* General Settings screen3 */
   {"Display Options",          S_SKIP|S_TITLE, m_null, G_X, G_Y+ 1*8},
   {"Filter for walls",           S_CHOICE, m_null, G_X, G_Y+ 2*8, {"filter_wall"}, 0, 0, NULL, renderfilters},
   {"Filter for floors/ceilings", S_CHOICE, m_null, G_X, G_Y+ 3*8, {"filter_floor"}, 0, 0, NULL, renderfilters},
@@ -3188,7 +3188,7 @@ setup_menu_t gen_settings4[] = { // General Settings screen3
   {"Drawing of patch edges",     S_CHOICE, m_null, G_X, G_Y+ 9*8, {"patch_edges"}, 0, 0, NULL, edgetypes},
   {"Flashing HOM indicator",     S_YESNO,  m_null, G_X, G_Y+10*8, {"flashing_hom"}},
 
-  // prboom-plus 
+  /* prboom-plus */
   {"Wipe Screen Effect",         S_YESNO,  m_null, G_X, G_Y+12*8, {"render_wipescreen"}},
   {"Change Palette On Pain",     S_YESNO,  m_null, G_X, G_Y+14*8, {"palette_ondamage"}, 0, 0, M_ChangeApplyPalette},
   {"Change Palette On Bonus",    S_YESNO,  m_null, G_X, G_Y+15*8, {"palette_onbonus"}, 0, 0, M_ChangeApplyPalette},
@@ -3196,12 +3196,12 @@ setup_menu_t gen_settings4[] = { // General Settings screen3
 
   {"<- PREV",S_SKIP|S_PREV, m_null, KB_PREV, KB_Y+21*8, {gen_settings3}},
   {"NEXT ->",S_SKIP|S_NEXT,m_null,KB_NEXT,KB_Y+21*8, {gen_settings5}},
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
 
-setup_menu_t gen_settings5[] = { // General Settings screen3
+setup_menu_t gen_settings5[] = { /* General Settings screen3 */
   {"Software Options",               S_SKIP|S_TITLE, m_null, G_X, G_Y+1*8},
   {"Screen Multiple Factor (1-None)", S_NUM,m_null,G_X,G_Y+2*8, {"render_screen_multiply"}, 0, 0, M_ChangeScreenMultipleFactor},
 
@@ -3254,21 +3254,21 @@ static const char *gltexfilters[] = {
 static const char *gltexfilters_anisotropics[] = 
   {"Off", "2x", "4x", "8x", "16x", NULL};
 
-setup_menu_t gen_settings8[] = { // General Settings screen4
+setup_menu_t gen_settings8[] = { /* General Settings screen4 */
 
   {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+21*8, {gen_settings7}},
   {0,S_SKIP|S_END,m_null}
 };
 
-void M_Trans(void) // To reset translucency after setting it in menu
+void M_Trans(void) /* To reset translucency after setting it in menu */
 {
-  general_translucency = default_translucency; //e6y: Fix for "translucency won't change until you restart the engine"
+  general_translucency = default_translucency; /*e6y: Fix for "translucency won't change until you restart the engine" */
 
   if (general_translucency)
     R_InitTranMap(0);
 }
 
-// To (un)set fullscreen video after menu changes
+/* To (un)set fullscreen video after menu changes */
 void M_ChangeFullScreen(void)
 {
   V_ToggleFullscreen();
@@ -3293,9 +3293,9 @@ void M_ChangeTextureParams(void)
 {
 }
 
-// Setting up for the General screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the General screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_General(int choice)
 {
@@ -3314,31 +3314,31 @@ void M_General(int choice)
   current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
 }
 
-// The drawing part of the General Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the General Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawGeneral(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // proff/nicolas 09/20/98 -- changed for hi-res
+  /* proff/nicolas 09/20/98 -- changed for hi-res */
   M_DrawTitle(114, 2, "M_GENERL", CR_DEFAULT, "GENERAL", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
-/////////////////////////////
-//
-// The Compatibility table.
-// killough 10/10/98
+/*/////////////////////////// */
+
+/* The Compatibility table. */
+/* killough 10/10/98 */
 
 #define C_X  284
 #define C_Y  32
@@ -3346,7 +3346,7 @@ void M_DrawGeneral(void)
 #define C_NEXTPREV 131
 
 setup_menu_t comp_settings1[], comp_settings2[], comp_settings3[];
-setup_menu_t comp_settings3[];//e6y
+setup_menu_t comp_settings3[];/*e6y */
 
 setup_menu_t* comp_settings[] =
 {
@@ -3382,14 +3382,14 @@ enum
   compat_soul,
   compat_maskedanim,
   compat_sound,
-  //e6y
+  /*e6y */
   compat_plussettings,
   compat_ouchface,
   compat_maxhealth,
-  compat_translucency,
+  compat_translucency
 };
 
-setup_menu_t comp_settings1[] =  // Compatibility Settings screen #1
+setup_menu_t comp_settings1[] =  /* Compatibility Settings screen #1 */
 {
   {"Any monster can telefrag on MAP30", S_YESNO, m_null, C_X,
    C_Y + compat_telefrag * COMP_SPC, {"comp_telefrag"}},
@@ -3421,16 +3421,16 @@ setup_menu_t comp_settings1[] =  // Compatibility Settings screen #1
   {"Blazing doors make double closing sounds", S_YESNO, m_null, C_X,
    C_Y + compat_blazing * COMP_SPC, {"comp_blazing"}},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
   {"NEXT ->",S_SKIP|S_NEXT, m_null, KB_NEXT, C_Y+C_NEXTPREV, {comp_settings2}},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 };
 
-setup_menu_t comp_settings2[] =  // Compatibility Settings screen #2
+setup_menu_t comp_settings2[] =  /* Compatibility Settings screen #2 */
 {
   {"Tagged doors don't trigger special lighting", S_YESNO, m_null, C_X,
    C_Y + compat_doorlight * COMP_SPC, {"comp_doorlight"}},
@@ -3462,18 +3462,18 @@ setup_menu_t comp_settings2[] =  // Compatibility Settings screen #2
   {"Linedef effects work with sector tag = 0", S_YESNO, m_null, C_X,
    C_Y + compat_zerotags * COMP_SPC, {"comp_zerotags"}},
 
-  {"NEXT ->",S_SKIP|S_NEXT, m_null, KB_NEXT, C_Y+C_NEXTPREV, {comp_settings3}},//e6y
+  {"NEXT ->",S_SKIP|S_NEXT, m_null, KB_NEXT, C_Y+C_NEXTPREV, {comp_settings3}},/*e6y */
   {"<- PREV", S_SKIP|S_PREV, m_null, KB_PREV, C_Y+C_NEXTPREV,{comp_settings1}},
 
   {"NEXT ->",S_SKIP|S_NEXT, m_null, KB_NEXT, C_Y+C_NEXTPREV, {comp_settings3}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
 
-//e6y
-setup_menu_t comp_settings3[] =  // Compatibility Settings screen #3
+/*e6y */
+setup_menu_t comp_settings3[] =  /* Compatibility Settings screen #3 */
 {
   {"Emulate pre-Ultimate BossDeath behaviour", S_YESNO, m_null, C_X,
    C_Y + compat_666 * COMP_SPC, {"comp_666"}},
@@ -3484,7 +3484,7 @@ setup_menu_t comp_settings3[] =  // Compatibility Settings screen #3
   {"2S middle textures do not animate", S_YESNO, m_null, C_X,
    C_Y + compat_maskedanim * COMP_SPC, {"comp_maskedanim"}},
 
-  //e6y
+  /*e6y */
   {"Retain quirks in Doom's sound code", S_YESNO, m_null, C_X,
    C_Y + compat_sound * COMP_SPC, {"comp_sound"}},
   {"PrBoom-Plus Settings", S_SKIP|S_TITLE,m_null,C_X,
@@ -3499,9 +3499,9 @@ setup_menu_t comp_settings3[] =  // Compatibility Settings screen #3
   {0,S_SKIP|S_END,m_null}
 };
 
-// Setting up for the Compatibility screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Compatibility screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_Compat(int choice)
 {
@@ -3520,34 +3520,34 @@ void M_Compat(int choice)
   current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
 }
 
-// The drawing part of the Compatibility Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Compatibility Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawCompat(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
   M_DrawTitle(52, 2, "M_COMPAT", CR_DEFAULT, "DOOM COMPATIBILITY", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
-/////////////////////////////
-//
-// The Messages table.
+/*/////////////////////////// */
+
+/* The Messages table. */
 
 #define M_X 230
 #define M_Y  39
 
-// killough 11/98: enumerated
+/* killough 11/98: enumerated */
 
 enum {
   mess_color_play,
@@ -3559,7 +3559,7 @@ enum {
   mess_hud_timer,
   mess_lines,
   mess_scrollup,
-  mess_background,
+  mess_background
 };
 
 setup_menu_t mess_settings1[];
@@ -3570,7 +3570,7 @@ setup_menu_t* mess_settings[] =
   NULL
 };
 
-setup_menu_t mess_settings1[] =  // Messages screen
+setup_menu_t mess_settings1[] =  /* Messages screen */
 {
   {"Message Color During Play", S_CRITEM, m_null, M_X,
    M_Y + mess_color_play*8, {"hudcolor_mesg"}},
@@ -3610,18 +3610,18 @@ setup_menu_t mess_settings1[] =  // Messages screen
   {"Message Background",  S_YESNO,  m_null,  M_X,
    M_Y + mess_background*8, {"hud_list_bgon"}},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
 
 
-// Setting up for the Messages screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Messages screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_Messages(int choice)
 {
@@ -3641,16 +3641,16 @@ void M_Messages(int choice)
 }
 
 
-// The drawing part of the Messages Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Messages Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawMessages(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   M_DrawTitle(103, 2, "M_MESS", CR_DEFAULT, "MESSAGES", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
@@ -3659,9 +3659,9 @@ void M_DrawMessages(void)
 }
 
 
-/////////////////////////////
-//
-// The Chat Strings table.
+/*/////////////////////////// */
+
+/* The Chat Strings table. */
 
 #define CS_X 20
 #define CS_Y (31+8)
@@ -3674,7 +3674,7 @@ setup_menu_t* chat_settings[] =
   NULL
 };
 
-setup_menu_t chat_settings1[] =  // Chat Strings screen
+setup_menu_t chat_settings1[] =  /* Chat Strings screen */
 {
   {"1",S_CHAT,m_null,CS_X,CS_Y+ 1*8, {"chatmacro1"}},
   {"2",S_CHAT,m_null,CS_X,CS_Y+ 2*8, {"chatmacro2"}},
@@ -3687,17 +3687,17 @@ setup_menu_t chat_settings1[] =  // Chat Strings screen
   {"9",S_CHAT,m_null,CS_X,CS_Y+ 9*8, {"chatmacro9"}},
   {"0",S_CHAT,m_null,CS_X,CS_Y+10*8, {"chatmacro0"}},
 
-  // Button for resetting to defaults
+  /* Button for resetting to defaults */
   {0,S_RESET,m_null,X_BUTTON,Y_BUTTON},
 
-  // Final entry
+  /* Final entry */
   {0,S_SKIP|S_END,m_null}
 
 };
 
-// Setting up for the Chat Strings screen. Turn on flags, set pointers,
-// locate the first item on the screen where the cursor is allowed to
-// land.
+/* Setting up for the Chat Strings screen. Turn on flags, set pointers, */
+/* locate the first item on the screen where the cursor is allowed to */
+/* land. */
 
 void M_ChatStrings(int choice)
 {
@@ -3715,37 +3715,37 @@ void M_ChatStrings(int choice)
   current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
 }
 
-// The drawing part of the Chat Strings Setup initialization. Draw the
-// background, title, instruction line, and items.
+/* The drawing part of the Chat Strings Setup initialization. Draw the */
+/* background, title, instruction line, and items. */
 
 void M_DrawChatStrings(void)
 {
   menuactive = mnact_full;
 
-  M_DrawBackground("FLOOR4_6", 0); // Draw background
+  M_DrawBackground("FLOOR4_6", 0); /* Draw background */
 
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   M_DrawTitle(83, 2, "M_CHAT", CR_DEFAULT, "CHAT STRINGS", CR_GOLD);
   M_DrawInstructions();
   M_DrawScreenItems(current_setup_menu);
 
-  // If the Reset Button has been selected, an "Are you sure?" message
-  // is overlayed across everything else.
+  /* If the Reset Button has been selected, an "Are you sure?" message */
+  /* is overlayed across everything else. */
 
   if (default_verify)
     M_DrawDefVerify();
 }
 
-/////////////////////////////
-//
-// General routines used by the Setup screens.
-//
+/*/////////////////////////// */
 
-static dboolean shiftdown = false; // phares 4/10/98: SHIFT key down or not
+/* General routines used by the Setup screens. */
 
-// phares 4/17/98:
-// M_SelectDone() gets called when you have finished entering your
-// Setup Menu item change.
+
+static dboolean shiftdown = false; /* phares 4/10/98: SHIFT key down or not */
+
+/* phares 4/17/98: */
+/* M_SelectDone() gets called when you have finished entering your */
+/* Setup Menu item change. */
 
 static void M_SelectDone(setup_menu_t* ptr)
 {
@@ -3754,12 +3754,12 @@ static void M_SelectDone(setup_menu_t* ptr)
   S_StartSound(NULL,sfx_itemup);
   setup_select = false;
   colorbox_active = false;
-  if (print_warning_about_changes)     // killough 8/15/98
+  if (print_warning_about_changes)     /* killough 8/15/98 */
     print_warning_about_changes--;
 }
 
-// phares 4/21/98:
-// Array of setup screens used by M_ResetDefaults()
+/* phares 4/21/98: */
+/* Array of setup screens used by M_ResetDefaults() */
 
 static setup_menu_t **setup_screens[] =
 {
@@ -3770,33 +3770,33 @@ static setup_menu_t **setup_screens[] =
   enem_settings,
   mess_settings,
   chat_settings,
-  gen_settings,      // killough 10/98
+  gen_settings,      /* killough 10/98 */
   comp_settings,
 };
 
-// phares 4/19/98:
-// M_ResetDefaults() resets all values for a setup screen to default values
-//
-// killough 10/98: rewritten to fix bugs and warn about pending changes
+/* phares 4/19/98: */
+/* M_ResetDefaults() resets all values for a setup screen to default values */
+
+/* killough 10/98: rewritten to fix bugs and warn about pending changes */
 
 static void M_ResetDefaults(void)
 {
-  int i; //e6y
+  int i; /*e6y */
 
   default_t *dp;
   int warn = 0;
 
-  // Look through the defaults table and reset every variable that
-  // belongs to the group we're interested in.
-  //
-  // killough: However, only reset variables whose field in the
-  // current setup screen is the same as in the defaults table.
-  // i.e. only reset variables really in the current setup screen.
+  /* Look through the defaults table and reset every variable that */
+  /* belongs to the group we're interested in. */
 
-  // e6y
-  // Fixed crash while trying to read data past array end
-  // All previous versions of prboom worked only by a lucky accident
-  // old code: for (dp = defaults; dp->name; dp++)
+  /* killough: However, only reset variables whose field in the */
+  /* current setup screen is the same as in the defaults table. */
+  /* i.e. only reset variables really in the current setup screen. */
+
+  /* e6y */
+  /* Fixed crash while trying to read data past array end */
+  /* All previous versions of prboom worked only by a lucky accident */
+  /* old code: for (dp = defaults; dp->name; dp++) */
   for (i = 0; i < numdefaults ; i++)
   {
     dp = &defaults[i];
@@ -3813,7 +3813,7 @@ static void M_ResetDefaults(void)
         {
     if (IS_STRING(*dp))
     {
-      union { const char **c; char **s; } u; // type punning via unions
+      union { const char **c; char **s; } u; /* type punning via unions */
 
       u.c = dp->location.ppsz;
       free(*(u.s));
@@ -3845,15 +3845,15 @@ static void M_ResetDefaults(void)
     warn_about_changes(warn);
 }
 
-//
-// M_InitDefaults()
-//
-// killough 11/98:
-//
-// This function converts all setup menu entries consisting of cfg
-// variable names, into pointers to the corresponding default[]
-// array entry. var.name becomes converted to var.def.
-//
+
+/* M_InitDefaults() */
+
+/* killough 11/98: */
+
+/* This function converts all setup menu entries consisting of cfg */
+/* variable names, into pointers to the corresponding default[] */
+/* array entry. var.name becomes converted to var.def. */
+
 
 static void M_InitDefaults(void)
 {
@@ -3878,30 +3878,30 @@ static void M_InitDefaults(void)
   }
 }
 
-//
-// End of Setup Screens.
-//
-/////////////////////////////////////////////////////////////////////////////
 
-/////////////////////////////////////////////////////////////////////////////
-//
-// Start of Extended HELP screens               // phares 3/30/98
-//
-// The wad designer can define a set of extended HELP screens for their own
-// information display. These screens should be 320x200 graphic lumps
-// defined in a separate wad. They should be named "HELP01" through "HELP99".
-// "HELP01" is shown after the regular BOOM Dynamic HELP screen, and ENTER
-// and BACKSPACE keys move the player through the HELP set.
-//
-// Rather than define a set of menu definitions for each of the possible
-// HELP screens, one definition is used, and is altered on the fly
-// depending on what HELPnn lumps the game finds.
+/* End of Setup Screens. */
 
-// phares 3/30/98:
-// Extended Help Screen variables
+/*/////////////////////////////////////////////////////////////////////////// */
 
-int extended_help_count;   // number of user-defined help screens found
-int extended_help_index;   // index of current extended help screen
+/*/////////////////////////////////////////////////////////////////////////// */
+
+/* Start of Extended HELP screens               // phares 3/30/98 */
+
+/* The wad designer can define a set of extended HELP screens for their own */
+/* information display. These screens should be 320x200 graphic lumps */
+/* defined in a separate wad. They should be named "HELP01" through "HELP99". */
+/* "HELP01" is shown after the regular BOOM Dynamic HELP screen, and ENTER */
+/* and BACKSPACE keys move the player through the HELP set. */
+
+/* Rather than define a set of menu definitions for each of the possible */
+/* HELP screens, one definition is used, and is altered on the fly */
+/* depending on what HELPnn lumps the game finds. */
+
+/* phares 3/30/98: */
+/* Extended Help Screen variables */
+
+int extended_help_count;   /* number of user-defined help screens found */
+int extended_help_index;   /* index of current extended help screen */
 
 menuitem_t ExtHelpMenu[] =
 {
@@ -3910,16 +3910,16 @@ menuitem_t ExtHelpMenu[] =
 
 menu_t ExtHelpDef =
 {
-  1,             // # of menu items
-  &ReadDef1,     // previous menu
-  ExtHelpMenu,   // menuitem_t ->
-  M_DrawExtHelp, // drawing routine ->
-  330,181,       // x,y
-  0              // lastOn
+  1,             /* # of menu items */
+  &ReadDef1,     /* previous menu */
+  ExtHelpMenu,   /* menuitem_t -> */
+  M_DrawExtHelp, /* drawing routine -> */
+  330,181,       /* x,y */
+  0              /* lastOn */
 };
 
-// M_ExtHelpNextScreen establishes the number of the next HELP screen in
-// the series.
+/* M_ExtHelpNextScreen establishes the number of the next HELP screen in */
+/* the series. */
 
 void M_ExtHelpNextScreen(int choice)
 {
@@ -3927,16 +3927,16 @@ void M_ExtHelpNextScreen(int choice)
   if (++extended_help_index > extended_help_count)
     {
 
-      // when finished with extended help screens, return to Main Menu
+      /* when finished with extended help screens, return to Main Menu */
 
       extended_help_index = 1;
       M_SetupNextMenu(&MainDef);
     }
 }
 
-// phares 3/30/98:
-// Routine to look for HELPnn screens and create a menu
-// definition structure that defines extended help screens.
+/* phares 3/30/98: */
+/* Routine to look for HELPnn screens and create a menu */
+/* definition structure that defines extended help screens. */
 
 void M_InitExtendedHelp(void)
 
@@ -3966,46 +3966,46 @@ void M_InitExtendedHelp(void)
 
 }
 
-// Initialization for the extended HELP screens.
+/* Initialization for the extended HELP screens. */
 
 void M_ExtHelp(int choice)
 {
   choice = 0;
-  extended_help_index = 1; // Start with first extended help screen
+  extended_help_index = 1; /* Start with first extended help screen */
   M_SetupNextMenu(&ExtHelpDef);
 }
 
-// Initialize the drawing part of the extended HELP screens.
+/* Initialize the drawing part of the extended HELP screens. */
 
 void M_DrawExtHelp(void)
 {
-  char namebfr[10] = { "HELPnn" }; // CPhipps - make it local & writable
+  char namebfr[10] = { "HELPnn" }; /* CPhipps - make it local & writable */
 
-  inhelpscreens = true;              // killough 5/1/98
+  inhelpscreens = true;              /* killough 5/1/98 */
   namebfr[4] = extended_help_index/10 + 0x30;
   namebfr[5] = extended_help_index%10 + 0x30;
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(0, 0, 0, namebfr, CR_DEFAULT, VPT_STRETCH);
 }
 
-//
-// End of Extended HELP screens               // phares 3/30/98
-//
-////////////////////////////////////////////////////////////////////////////
 
-////////////////////////////////////////////////////////////////////////////
-//
-// Dynamic HELP screen                     // phares 3/2/98
-//
-// Rather than providing the static HELP screens from DOOM and its versions,
-// BOOM provides the player with a dynamic HELP screen that displays the
-// current settings of major key bindings.
-//
-// The Dynamic HELP screen is defined in a manner similar to that used for
-// the Setup Screens above.
-//
-// M_GetKeyString finds the correct string to represent the key binding
-// for the current item being drawn.
+/* End of Extended HELP screens               // phares 3/30/98 */
+
+/*////////////////////////////////////////////////////////////////////////// */
+
+/*////////////////////////////////////////////////////////////////////////// */
+
+/* Dynamic HELP screen                     // phares 3/2/98 */
+
+/* Rather than providing the static HELP screens from DOOM and its versions, */
+/* BOOM provides the player with a dynamic HELP screen that displays the */
+/* current settings of major key bindings. */
+
+/* The Dynamic HELP screen is defined in a manner similar to that used for */
+/* the Setup Screens above. */
+
+/* M_GetKeyString finds the correct string to represent the key binding */
+/* for the current item being drawn. */
 
 int M_GetKeyString(int c,int offset)
 {
@@ -4013,27 +4013,27 @@ int M_GetKeyString(int c,int offset)
 
   if (c >= 33 && c <= 126) {
 
-    // The '=', ',', and '.' keys originally meant the shifted
-    // versions of those keys, but w/o having to shift them in
-    // the game. Any actions that are mapped to these keys will
-    // still mean their shifted versions. Could be changed later
-    // if someone can come up with a better way to deal with them.
+    /* The '=', ',', and '.' keys originally meant the shifted */
+    /* versions of those keys, but w/o having to shift them in */
+    /* the game. Any actions that are mapped to these keys will */
+    /* still mean their shifted versions. Could be changed later */
+    /* if someone can come up with a better way to deal with them. */
 
-    if (c == '=')      // probably means the '+' key?
+    if (c == '=')      /* probably means the '+' key? */
       c = '+';
-    else if (c == ',') // probably means the '<' key?
+    else if (c == ',') /* probably means the '<' key? */
       c = '<';
-    else if (c == '.') // probably means the '>' key?
+    else if (c == '.') /* probably means the '>' key? */
       c = '>';
-    menu_buffer[offset++] = c; // Just insert the ascii key
+    menu_buffer[offset++] = c; /* Just insert the ascii key */
     menu_buffer[offset] = 0;
 
   } else {
 
-    // Retrieve 4-letter (max) string representing the key
+    /* Retrieve 4-letter (max) string representing the key */
 
-    // cph - Keypad keys, general code reorganisation to
-    //  make this smaller and neater.
+    /* cph - Keypad keys, general code reorganisation to */
+    /*  make this smaller and neater. */
     if ((0x100 <= c) && (c < 0x200)) {
       if (c == KEYD_KEYPADENTER)
   s = "PADE";
@@ -4080,8 +4080,8 @@ int M_GetKeyString(int c,int offset)
       default:              s = "JUNK"; break;
       }
 
-      if (s) { // cph - Slight code change
-  strcpy(&menu_buffer[offset],s); // string to display
+      if (s) { /* cph - Slight code change */
+  strcpy(&menu_buffer[offset],s); /* string to display */
   offset += strlen(s);
       }
     }
@@ -4089,8 +4089,8 @@ int M_GetKeyString(int c,int offset)
   return offset;
 }
 
-//
-// The Dynamic HELP screen table.
+
+/* The Dynamic HELP screen table. */
 
 #define KT_X1 283
 #define KT_X2 172
@@ -4100,7 +4100,7 @@ int M_GetKeyString(int c,int offset)
 #define KT_Y2 118
 #define KT_Y3 102
 
-setup_menu_t helpstrings[] =  // HELP screen strings
+setup_menu_t helpstrings[] =  /* HELP screen strings */
 {
   {"SCREEN"      ,S_SKIP|S_TITLE,m_null,KT_X1,KT_Y1},
   {"HELP"        ,S_SKIP|S_KEY,m_null,KT_X1,KT_Y1+ 1*8,{&key_help}},
@@ -4160,7 +4160,7 @@ setup_menu_t helpstrings[] =  // HELP screen strings
   {"QUICKLOAD"   ,S_SKIP|S_KEY,m_null,KT_X2,KT_Y1+ 5*8,{&key_quickload}},
   {"QUIT"        ,S_SKIP|S_KEY,m_null,KT_X2,KT_Y1+ 6*8,{&key_quit}},
 
-  // Final entry
+  /* Final entry */
 
   {0,S_SKIP|S_END,m_null}
 };
@@ -4177,37 +4177,37 @@ static void M_DrawString(int cx, int cy, int color, const char* ch)
   int   c;
 
   while (*ch) {
-    c = *ch++;         // get next char
+    c = *ch++;         /* get next char */
     c = toupper(c) - HU_FONTSTART;
     if (c < 0 || c> HU_FONTSIZE)
       {
-      cx += SPACEWIDTH;    // space
+      cx += SPACEWIDTH;    /* space */
       continue;
       }
     w = hu_font[c].width;
     if (cx + w > 320)
       break;
 
-    // V_DrawpatchTranslated() will draw the string in the
-    // desired color, colrngs[color]
+    /* V_DrawpatchTranslated() will draw the string in the */
+    /* desired color, colrngs[color] */
 
-    // CPhipps - patch drawing updated
+    /* CPhipps - patch drawing updated */
     V_DrawNumPatch(cx, cy, 0, hu_font[c].lumpnum, color, VPT_STRETCH | VPT_TRANS);
-    // The screen is cramped, so trim one unit from each
-    // character so they butt up against each other.
+    /* The screen is cramped, so trim one unit from each */
+    /* character so they butt up against each other. */
     cx += w - 1;
   }
 }
 
-// M_DrawMenuString() draws the string in menu_buffer[]
+/* M_DrawMenuString() draws the string in menu_buffer[] */
 
 static void M_DrawMenuString(int cx, int cy, int color)
 {
     M_DrawString(cx, cy, color, menu_buffer);
 }
 
-// M_GetPixelWidth() returns the number of pixels in the width of
-// the string, NOT the number of chars in the string.
+/* M_GetPixelWidth() returns the number of pixels in the width of */
+/* the string, NOT the number of chars in the string. */
 
 static int M_GetPixelWidth(const char* ch)
 {
@@ -4215,17 +4215,17 @@ static int M_GetPixelWidth(const char* ch)
   int c;
 
   while (*ch) {
-    c = *ch++;    // pick up next char
+    c = *ch++;    /* pick up next char */
     c = toupper(c) - HU_FONTSTART;
     if (c < 0 || c > HU_FONTSIZE)
       {
-      len += SPACEWIDTH;   // space
+      len += SPACEWIDTH;   /* space */
       continue;
       }
     len += hu_font[c].width;
-    len--; // adjust so everything fits
+    len--; /* adjust so everything fits */
   }
-  len++; // replace what you took away on the last char only
+  len++; /* replace what you took away on the last char only */
   return len;
 }
 
@@ -4234,10 +4234,10 @@ static void M_DrawStringCentered(int cx, int cy, int color, const char* ch)
     M_DrawString(cx - M_GetPixelWidth(ch)/2, cy, color, ch);
 }
 
-//
-// M_DrawHelp
-//
-// This displays the help screen
+
+/* M_DrawHelp */
+
+/* This displays the help screen */
 
 void M_DrawHelp (void)
 {
@@ -4257,10 +4257,10 @@ void M_DrawHelp (void)
   }
 }
 
-//
-// End of Dynamic HELP screen                // phares 3/2/98
-//
-////////////////////////////////////////////////////////////////////////////
+
+/* End of Dynamic HELP screen                // phares 3/2/98 */
+
+/*////////////////////////////////////////////////////////////////////////// */
 
 enum {
   prog,
@@ -4272,7 +4272,7 @@ enum {
 
 enum {
   cr_prog=0,
-  cr_adcr=2,
+  cr_adcr=2
 };
 
 #define CR_S 9
@@ -4302,7 +4302,7 @@ setup_menu_t cred_settings[]={
   {0,S_SKIP|S_END,m_null}
 };
 
-void M_DrawCredits(void)     // killough 10/98: credit screen
+void M_DrawCredits(void)     /* killough 10/98: credit screen */
 {
   const int creditlump = W_CheckNumForName("CREDIT");
 
@@ -4314,7 +4314,7 @@ void M_DrawCredits(void)     // killough 10/98: credit screen
   }
   else
   {
-    // Use V_DrawBackground here deliberately to force drawing a background
+    /* Use V_DrawBackground here deliberately to force drawing a background */
     V_DrawBackground(gamemode==shareware ? "CEIL5_1" : "MFLR8_4", 0);
     M_DrawTitle(81, 9, "PRBOOM", CR_GOLD, PACKAGE_NAME " v" PACKAGE_VERSION, CR_GOLD);
     M_DrawScreenItems(cred_settings);
@@ -4333,13 +4333,13 @@ static int M_IndexInChoices(const char *str, const char **choices) {
   return 0;
 }
 
-/////////////////////////////////////////////////////////////////////////////
-//
-// M_Responder
-//
-// Examines incoming keystrokes and button pushes and determines some
-// action based on the state of the system.
-//
+/*/////////////////////////////////////////////////////////////////////////// */
+
+/* M_Responder */
+
+/* Examines incoming keystrokes and button pushes and determines some */
+/* action based on the state of the system. */
+
 
 dboolean M_Responder (event_t* ev) {
   int    ch;
@@ -4347,109 +4347,109 @@ dboolean M_Responder (event_t* ev) {
   static int joywait   = 0;
   static int mousewait = 0;
 
-  ch = -1; // will be changed to a legit char if we're going to use it here
+  ch = -1; /* will be changed to a legit char if we're going to use it here */
 
-  // Process joystick input
+  /* Process joystick input */
 
   if (ev->type == ev_joystick && joywait < I_GetTime())  {
     if (ev->data3 == -1)
       {
-  ch = key_menu_up;                                // phares 3/7/98
+  ch = key_menu_up;                                /* phares 3/7/98 */
   joywait = I_GetTime() + 5;
       }
     else if (ev->data3 == 1)
       {
-  ch = key_menu_down;                              // phares 3/7/98
+  ch = key_menu_down;                              /* phares 3/7/98 */
   joywait = I_GetTime() + 5;
       }
 
     if (ev->data2 == -1)
       {
-  ch = key_menu_left;                              // phares 3/7/98
+  ch = key_menu_left;                              /* phares 3/7/98 */
   joywait = I_GetTime() + 2;
       }
     else if (ev->data2 == 1)
       {
-  ch = key_menu_right;                             // phares 3/7/98
+  ch = key_menu_right;                             /* phares 3/7/98 */
   joywait = I_GetTime() + 2;
       }
 
     if (ev->data1&1)
       {
-  ch = key_menu_enter;                             // phares 3/7/98
+  ch = key_menu_enter;                             /* phares 3/7/98 */
   joywait = I_GetTime() + 5;
       }
 
     if (ev->data1&2)
       {
-  ch = key_menu_backspace;                         // phares 3/7/98
+  ch = key_menu_backspace;                         /* phares 3/7/98 */
   joywait = I_GetTime() + 5;
       }
 
-    // phares 4/4/98:
-    // Handle joystick buttons 3 and 4, and allow them to pass down
-    // to where key binding can eat them.
+    /* phares 4/4/98: */
+    /* Handle joystick buttons 3 and 4, and allow them to pass down */
+    /* to where key binding can eat them. */
 
     if (setup_active && set_keybnd_active) {
       if (ev->data1&4) {
-  ch = 0; // meaningless, just to get you past the check for -1
+  ch = 0; /* meaningless, just to get you past the check for -1 */
   joywait = I_GetTime() + 5;
       }
       if (ev->data1&8) {
-  ch = 0; // meaningless, just to get you past the check for -1
+  ch = 0; /* meaningless, just to get you past the check for -1 */
   joywait = I_GetTime() + 5;
       }
     }
 
   } else {
-   // Process mouse input
+   /* Process mouse input */
     if (ev->type == ev_mouse && mousewait < I_GetTime()) {
 
       if (ev->data1&1)
   {
-    ch = key_menu_enter;                           // phares 3/7/98
+    ch = key_menu_enter;                           /* phares 3/7/98 */
     mousewait = I_GetTime() + 15;
   }
 
       if (ev->data1&2)
   {
-    ch = key_menu_backspace;                       // phares 3/7/98
+    ch = key_menu_backspace;                       /* phares 3/7/98 */
     mousewait = I_GetTime() + 15;
   }
 
-      // phares 4/4/98:
-      // Handle mouse button 3, and allow it to pass down
-      // to where key binding can eat it.
+      /* phares 4/4/98: */
+      /* Handle mouse button 3, and allow it to pass down */
+      /* to where key binding can eat it. */
 
       if (setup_active && set_keybnd_active)
   if (ev->data1&4 || ev->data1&8 || ev->data1&16)
     {
-    ch = 0; // meaningless, just to get you past the check for -1
+    ch = 0; /* meaningless, just to get you past the check for -1 */
     mousewait = I_GetTime() + 15;
     }
     }
     else
 
-      // Process keyboard input
+      /* Process keyboard input */
 
       if (ev->type == ev_keydown)
         {
-        ch = ev->data1;               // phares 4/11/98:
-        if (ch == KEYD_RSHIFT)        // For chat string processing, need
-          shiftdown = true;           // to know when shift key is up or
-        }                             // down so you can get at the !,#,
-      else if (ev->type == ev_keyup)  // etc. keys. Keydowns are allowed
-        if (ev->data1 == KEYD_RSHIFT) // past this point, but keyups aren't
-          shiftdown = false;          // so we need to note the difference
-    }                                 // here using the 'shiftdown' dboolean.
+        ch = ev->data1;               /* phares 4/11/98: */
+        if (ch == KEYD_RSHIFT)        /* For chat string processing, need */
+          shiftdown = true;           /* to know when shift key is up or */
+        }                             /* down so you can get at the !,#, */
+      else if (ev->type == ev_keyup)  /* etc. keys. Keydowns are allowed */
+        if (ev->data1 == KEYD_RSHIFT) /* past this point, but keyups aren't */
+          shiftdown = false;          /* so we need to note the difference */
+    }                                 /* here using the 'shiftdown' dboolean. */
 
   if (ch == -1)
-    return false; // we can't use the event here
+    return false; /* we can't use the event here */
 
-  // Save Game string input
+  /* Save Game string input */
 
   if (saveStringEnter) {
-    if (ch == key_menu_backspace)                            // phares 3/7/98
+    if (ch == key_menu_backspace)                            /* phares 3/7/98 */
       {
       if (saveCharIndex > 0)
         {
@@ -4458,13 +4458,13 @@ dboolean M_Responder (event_t* ev) {
         }
       }
 
-      else if (ch == key_menu_escape)                    // phares 3/7/98
+      else if (ch == key_menu_escape)                    /* phares 3/7/98 */
   {
     saveStringEnter = 0;
     strcpy(&savegamestrings[saveSlot][0],saveOldString);
   }
 
-      else if (ch == key_menu_enter)                     // phares 3/7/98
+      else if (ch == key_menu_enter)                     /* phares 3/7/98 */
   {
     saveStringEnter = 0;
     if (savegamestrings[saveSlot][0])
@@ -4485,11 +4485,11 @@ dboolean M_Responder (event_t* ev) {
     return true;
   }
 
-  // Take care of any messages that need input
+  /* Take care of any messages that need input */
 
   if (messageToPrint) {
     if (messageNeedsInput == true &&
-  !(ch == ' ' || ch == 'n' || ch == 'y' || ch == key_escape)) // phares
+  !(ch == ' ' || ch == 'n' || ch == 'y' || ch == key_escape)) /* phares */
       return false;
 
     menuactive = messageLastMenuActive;
@@ -4502,34 +4502,34 @@ dboolean M_Responder (event_t* ev) {
     return true;
   }
 
-  // killough 2/22/98: add support for screenshot key:
+  /* killough 2/22/98: add support for screenshot key: */
   if (ch == key_screenshot)
     {
     G_ScreenShot ();
-    // Don't eat the keypress in this case. See sf bug #1843280.
+    /* Don't eat the keypress in this case. See sf bug #1843280. */
     }
 
-  // If there is no active menu displayed...
+  /* If there is no active menu displayed... */
 
-  if (!menuactive) {                                           // phares
-    if (ch == key_autorun)      // Autorun                          //  V
+  if (!menuactive) {                                           /* phares */
+    if (ch == key_autorun)      /* Autorun                          //  V */
       {
       autorun = !autorun;
       return true;
       }
 
-    if (ch == key_help)      // Help key
+    if (ch == key_help)      /* Help key */
       {
       M_StartControlPanel ();
 
-      currentMenu = &HelpDef;         // killough 10/98: new help screen
+      currentMenu = &HelpDef;         /* killough 10/98: new help screen */
 
       itemOn = 0;
       S_StartSound(NULL,sfx_swtchn);
       return true;
       }
 
-    if (ch == key_savegame)     // Save Game
+    if (ch == key_savegame)     /* Save Game */
       {
       M_StartControlPanel();
       S_StartSound(NULL,sfx_swtchn);
@@ -4537,7 +4537,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
       }
 
-    if (ch == key_loadgame)     // Load Game
+    if (ch == key_loadgame)     /* Load Game */
       {
       M_StartControlPanel();
       S_StartSound(NULL,sfx_swtchn);
@@ -4545,7 +4545,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
       }
 
-    if (ch == key_soundvolume)      // Sound Volume
+    if (ch == key_soundvolume)      /* Sound Volume */
       {
       M_StartControlPanel ();
       currentMenu = &SoundDef;
@@ -4554,44 +4554,44 @@ dboolean M_Responder (event_t* ev) {
       return true;
       }
 
-    if (ch == key_quicksave)      // Quicksave
+    if (ch == key_quicksave)      /* Quicksave */
       {
       S_StartSound(NULL,sfx_swtchn);
       M_QuickSave();
       return true;
       }
 
-    if (ch == key_endgame)      // End game
+    if (ch == key_endgame)      /* End game */
       {
       S_StartSound(NULL,sfx_swtchn);
       M_EndGame(0);
       return true;
       }
 
-    if (ch == key_messages)      // Toggle messages
+    if (ch == key_messages)      /* Toggle messages */
       {
       M_ChangeMessages(0);
       S_StartSound(NULL,sfx_swtchn);
       return true;
       }
 
-    if (ch == key_quickload)      // Quickload
+    if (ch == key_quickload)      /* Quickload */
       {
       S_StartSound(NULL,sfx_swtchn);
       M_QuickLoad();
       return true;
       }
 
-    if (ch == key_quit)       // Quit DOOM
+    if (ch == key_quit)       /* Quit DOOM */
       {
       S_StartSound(NULL,sfx_swtchn);
       M_QuitDOOM(0);
       return true;
       }
 
-    if (ch == key_gamma)       // gamma toggle
+    if (ch == key_gamma)       /* gamma toggle */
       {
-//e6y
+/*e6y */
         {
       usegamma++;
       if (usegamma > 4)
@@ -4608,7 +4608,7 @@ dboolean M_Responder (event_t* ev) {
       }
 
 
-    if (ch == key_zoomout)     // zoom out
+    if (ch == key_zoomout)     /* zoom out */
       {
       if ((automapmode & am_active) || chat_on)
         return false;
@@ -4617,36 +4617,36 @@ dboolean M_Responder (event_t* ev) {
       return true;
       }
 
-    if (ch == key_zoomin)               // zoom in
-      {                                 // jff 2/23/98
-      if ((automapmode & am_active) || chat_on)     // allow
-        return false;                   // key_hud==key_zoomin
-      M_SizeDisplay(1);                                             //  ^
-      S_StartSound(NULL,sfx_stnmov);                                //  |
-      return true;                                                  // phares
+    if (ch == key_zoomin)               /* zoom in */
+      {                                 /* jff 2/23/98 */
+      if ((automapmode & am_active) || chat_on)     /* allow */
+        return false;                   /* key_hud==key_zoomin */
+      M_SizeDisplay(1);                                             /*  ^ */
+      S_StartSound(NULL,sfx_stnmov);                                /*  | */
+      return true;                                                  /* phares */
       }
 
-    //e6y
+    /*e6y */
     if (ch == key_speed_default && !record_sound &&  (!netgame||demoplayback))               
     {
       realtic_clock_rate = StepwiseSum(realtic_clock_rate, 0, speed_step, 3, 10000, 100);
       I_Init2();
-      // Don't eat the keypress in this case.
-      // return true;
+      /* Don't eat the keypress in this case. */
+      /* return true; */
     }
     if (ch == key_speed_up && !record_sound && (!netgame||demoplayback))
     {
       realtic_clock_rate = StepwiseSum(realtic_clock_rate, 1, speed_step, 3, 10000, 100);
       I_Init2();
-      // Don't eat the keypress in this case.
-      // return true;
+      /* Don't eat the keypress in this case. */
+      /* return true; */
     }
     if (ch == key_speed_down && !record_sound && (!netgame||demoplayback))
     {
       realtic_clock_rate = StepwiseSum(realtic_clock_rate, -1, speed_step, 3, 10000, 100);
       I_Init2();
-      // Don't eat the keypress in this case.
-      // return true;
+      /* Don't eat the keypress in this case. */
+      /* return true; */
     }
     if (ch == key_nextlevel && !record_sound)
     {
@@ -4704,32 +4704,32 @@ dboolean M_Responder (event_t* ev) {
         R_ResetViewInterpolation ();
         if (walkcamera.type==0)
           R_SmoothPlaying_Reset(NULL);
-        // Don't eat the keypress in this case.
-        // return true;
+        /* Don't eat the keypress in this case. */
+        /* return true; */
       }
     }
 
 
-    if (ch == key_mlook) // mouse look
+    if (ch == key_mlook) /* mouse look */
     {
       movement_mouselook = !movement_mouselook;
       M_ChangeMouseLook();
-      // Don't eat the keypress in this case.
-      // return true;
+      /* Don't eat the keypress in this case. */
+      /* return true; */
     }
 
-    if (ch == key_hud)   // heads-up mode
+    if (ch == key_hud)   /* heads-up mode */
       {
-      if ((automapmode & am_active) || chat_on)    // jff 2/22/98
-        return false;                  // HUD mode control
-      if (screenSize<8)                // function on default F5
-        while (screenSize<8 || !hud_displayed) // make hud visible
-          M_SizeDisplay(1);            // when configuring it
+      if ((automapmode & am_active) || chat_on)    /* jff 2/22/98 */
+        return false;                  /* HUD mode control */
+      if (screenSize<8)                /* function on default F5 */
+        while (screenSize<8 || !hud_displayed) /* make hud visible */
+          M_SizeDisplay(1);            /* when configuring it */
       else
         {
-        hud_displayed = 1;               //jff 3/3/98 turn hud on
+        hud_displayed = 1;               /*jff 3/3/98 turn hud on */
         HU_NextHud();
-        HU_MoveHud(true);                //jff 3/9/98 move it now to avoid glitch
+        HU_MoveHud(true);                /*jff 3/9/98 move it now to avoid glitch */
         }
       return true;
       }
@@ -4742,11 +4742,11 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
   }
-  // Pop-up Main menu?
+  /* Pop-up Main menu? */
 
   if (!menuactive)
     {
-    if (ch == key_escape)                                     // phares
+    if (ch == key_escape)                                     /* phares */
       {
       M_StartControlPanel ();
       S_StartSound(NULL,sfx_swtchn);
@@ -4755,16 +4755,16 @@ dboolean M_Responder (event_t* ev) {
     return false;
     }
 
-  // phares 3/26/98 - 4/11/98:
-  // Setup screen key processing
+  /* phares 3/26/98 - 4/11/98: */
+  /* Setup screen key processing */
 
   if (setup_active) {
     setup_menu_t* ptr1= current_setup_menu + set_menu_itemon;
     setup_menu_t* ptr2 = NULL;
 
-    // phares 4/19/98:
-    // Catch the response to the 'reset to default?' verification
-    // screen
+    /* phares 4/19/98: */
+    /* Catch the response to the 'reset to default?' verification */
+    /* screen */
 
     if (default_verify)
       {
@@ -4780,40 +4780,40 @@ dboolean M_Responder (event_t* ev) {
   return true;
       }
 
-      // Common processing for some items
+      /* Common processing for some items */
 
-      if (setup_select) { // changing an entry
-  if (ch == key_menu_escape) // Exit key = no change
+      if (setup_select) { /* changing an entry */
+  if (ch == key_menu_escape) /* Exit key = no change */
     {
-    M_SelectDone(ptr1);                           // phares 4/17/98
-    setup_gather = false;   // finished gathering keys, if any
+    M_SelectDone(ptr1);                           /* phares 4/17/98 */
+    setup_gather = false;   /* finished gathering keys, if any */
     return true;
     }
 
-  if (ptr1->m_flags & S_YESNO) // yes or no setting?
+  if (ptr1->m_flags & S_YESNO) /* yes or no setting? */
     {
     if (ch == key_menu_enter) {
-      *ptr1->var.def->location.pi = !*ptr1->var.def->location.pi; // killough 8/15/98
+      *ptr1->var.def->location.pi = !*ptr1->var.def->location.pi; /* killough 8/15/98 */
 
-      // phares 4/14/98:
-      // If not in demoplayback, demorecording, or netgame,
-      // and there's a second variable in var2, set that
-      // as well
+      /* phares 4/14/98: */
+      /* If not in demoplayback, demorecording, or netgame, */
+      /* and there's a second variable in var2, set that */
+      /* as well */
 
-      // killough 8/15/98: add warning messages
+      /* killough 8/15/98: add warning messages */
 
       if (ptr1->m_flags & (S_LEVWARN | S_PRGWARN))
-        warn_about_changes(ptr1->m_flags &    // killough 10/98
+        warn_about_changes(ptr1->m_flags &    /* killough 10/98 */
          (S_LEVWARN | S_PRGWARN));
       else
         M_UpdateCurrent(ptr1->var.def);
 
-      if (ptr1->action)      // killough 10/98
+      if (ptr1->action)      /* killough 10/98 */
         ptr1->action();
       
-      //e6y
+      /*e6y */
     }
-    M_SelectDone(ptr1);                           // phares 4/17/98
+    M_SelectDone(ptr1);                           /* phares 4/17/98 */
     return true;
     }
 
@@ -4821,33 +4821,33 @@ dboolean M_Responder (event_t* ev) {
     {
     if (ch != key_menu_enter)
       {
-      ch -= 0x30; // out of ascii
+      ch -= 0x30; /* out of ascii */
       if (ch < 0 || ch > 9)
-        return true; // ignore
+        return true; /* ignore */
       *ptr1->var.def->location.pi = ch;
       }
-    if (ptr1->action)      // killough 10/98
+    if (ptr1->action)      /* killough 10/98 */
       ptr1->action();
-    M_SelectDone(ptr1);                      // phares 4/17/98
+    M_SelectDone(ptr1);                      /* phares 4/17/98 */
     return true;
     }
 
-  if (ptr1->m_flags & S_NUM) // number?
+  if (ptr1->m_flags & S_NUM) /* number? */
     {
-      if (setup_gather) { // gathering keys for a value?
+      if (setup_gather) { /* gathering keys for a value? */
         /* killough 10/98: Allow negatives, and use a more
          * friendly input method (e.g. don't clear value early,
          * allow backspace, and return to original value if bad
          * value is entered).
          */
         if (ch == key_menu_enter) {
-    if (gather_count) {     // Any input?
+    if (gather_count) {     /* Any input? */
       int value;
 
       gather_buffer[gather_count] = 0;
-      value = atoi(gather_buffer);  // Integer value
+      value = atoi(gather_buffer);  /* Integer value */
 
-      //e6y
+      /*e6y */
       if ((ptr1->m_flags&S_CANT_GL_ARB_MULTISAMPLEFACTOR) && value%2!=0)
         warn_about_changes(ptr1->m_flags & S_CANT_GL_ARB_MULTISAMPLEFACTOR);
       else
@@ -4869,12 +4869,12 @@ dboolean M_Responder (event_t* ev) {
         else
           M_UpdateCurrent(ptr1->var.def);
 
-        if (ptr1->action)      // killough 10/98
+        if (ptr1->action)      /* killough 10/98 */
           ptr1->action();
       }
     }
-    M_SelectDone(ptr1);     // phares 4/17/98
-    setup_gather = false; // finished gathering keys
+    M_SelectDone(ptr1);     /* phares 4/17/98 */
+    setup_gather = false; /* finished gathering keys */
     return true;
         }
 
@@ -4887,7 +4887,7 @@ dboolean M_Responder (event_t* ev) {
     return true;
 
         if (!isdigit(ch) && ch != '-')
-    return true; // ignore
+    return true; /* ignore */
 
         /* killough 10/98: character-based numerical input */
         gather_buffer[gather_count++] = ch;
@@ -4895,7 +4895,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
 
-  if (ptr1->m_flags & S_CHOICE) // selection of choices?
+  if (ptr1->m_flags & S_CHOICE) /* selection of choices? */
     {
     if (ch == key_menu_left) {
       if (ptr1->var.def->type == def_int) {
@@ -4954,32 +4954,32 @@ dboolean M_Responder (event_t* ev) {
       }
     }
     if (ch == key_menu_enter) {
-      // phares 4/14/98:
-      // If not in demoplayback, demorecording, or netgame,
-      // and there's a second variable in var2, set that
-      // as well
+      /* phares 4/14/98: */
+      /* If not in demoplayback, demorecording, or netgame, */
+      /* and there's a second variable in var2, set that */
+      /* as well */
 
-      // killough 8/15/98: add warning messages
+      /* killough 8/15/98: add warning messages */
 
       if (ptr1->m_flags & (S_LEVWARN | S_PRGWARN))
-        warn_about_changes(ptr1->m_flags &    // killough 10/98
+        warn_about_changes(ptr1->m_flags &    /* killough 10/98 */
          (S_LEVWARN | S_PRGWARN));
       else
         M_UpdateCurrent(ptr1->var.def);
 
-      if (ptr1->action)      // killough 10/98
+      if (ptr1->action)      /* killough 10/98 */
         ptr1->action();
-      M_SelectDone(ptr1);                           // phares 4/17/98
+      M_SelectDone(ptr1);                           /* phares 4/17/98 */
     }
     return true;
     }
 
       }
 
-      // Key Bindings
+      /* Key Bindings */
 
-      if (set_keybnd_active) // on a key binding setup screen
-  if (setup_select)    // incoming key or button gets bound
+      if (set_keybnd_active) /* on a key binding setup screen */
+  if (setup_select)    /* incoming key or button gets bound */
     {
       if (ev->type == ev_joystick)
         {
@@ -4988,14 +4988,14 @@ dboolean M_Responder (event_t* ev) {
     dboolean search = true;
 
     if (!ptr1->m_joy)
-      return true; // not a legal action here (yet)
+      return true; /* not a legal action here (yet) */
 
-    // see if the button is already bound elsewhere. if so, you
-    // have to swap bindings so the action where it's currently
-    // bound doesn't go dead. Since there is more than one
-    // keybinding screen, you have to search all of them for
-    // any duplicates. You're only interested in the items
-    // that belong to the same group as the one you're changing.
+    /* see if the button is already bound elsewhere. if so, you */
+    /* have to swap bindings so the action where it's currently */
+    /* bound doesn't go dead. Since there is more than one */
+    /* keybinding screen, you have to search all of them for */
+    /* any duplicates. You're only interested in the items */
+    /* that belong to the same group as the one you're changing. */
 
     oldbutton = *ptr1->m_joy;
     group  = ptr1->m_group;
@@ -5028,14 +5028,14 @@ dboolean M_Responder (event_t* ev) {
     dboolean search = true;
 
     if (!ptr1->m_mouse)
-      return true; // not a legal action here (yet)
+      return true; /* not a legal action here (yet) */
 
-    // see if the button is already bound elsewhere. if so, you
-    // have to swap bindings so the action where it's currently
-    // bound doesn't go dead. Since there is more than one
-    // keybinding screen, you have to search all of them for
-    // any duplicates. You're only interested in the items
-    // that belong to the same group as the one you're changing.
+    /* see if the button is already bound elsewhere. if so, you */
+    /* have to swap bindings so the action where it's currently */
+    /* bound doesn't go dead. Since there is more than one */
+    /* keybinding screen, you have to search all of them for */
+    /* any duplicates. You're only interested in the items */
+    /* that belong to the same group as the one you're changing. */
 
     oldbutton = *ptr1->m_mouse;
     group  = ptr1->m_group;
@@ -5063,23 +5063,23 @@ dboolean M_Responder (event_t* ev) {
         }
     *ptr1->m_mouse = ch;
         }
-      else  // keyboard key
+      else  /* keyboard key */
         {
     int i,oldkey;
     setup_group group;
     dboolean search = true;
 
-    // see if 'ch' is already bound elsewhere. if so, you have
-    // to swap bindings so the action where it's currently
-    // bound doesn't go dead. Since there is more than one
-    // keybinding screen, you have to search all of them for
-    // any duplicates. You're only interested in the items
-    // that belong to the same group as the one you're changing.
+    /* see if 'ch' is already bound elsewhere. if so, you have */
+    /* to swap bindings so the action where it's currently */
+    /* bound doesn't go dead. Since there is more than one */
+    /* keybinding screen, you have to search all of them for */
+    /* any duplicates. You're only interested in the items */
+    /* that belong to the same group as the one you're changing. */
 
-    // if you find that you're trying to swap with an action
-    // that has S_KEEP set, you can't bind ch; it's already
-    // bound to that S_KEEP action, and that action has to
-    // keep that key.
+    /* if you find that you're trying to swap with an action */
+    /* that has S_KEEP set, you can't bind ch; it's already */
+    /* bound to that S_KEEP action, and that action has to */
+    /* keep that key. */
 
     oldkey = *ptr1->var.m_key;
     group  = ptr1->m_group;
@@ -5091,7 +5091,7 @@ dboolean M_Responder (event_t* ev) {
           if (*ptr2->var.m_key == ch)
       {
         if (ptr2->m_flags & S_KEEP)
-          return true; // can't have it!
+          return true; /* can't have it! */
         *ptr2->var.m_key = oldkey;
         search = false;
         break;
@@ -5099,29 +5099,29 @@ dboolean M_Responder (event_t* ev) {
     *ptr1->var.m_key = ch;
         }
 
-      M_SelectDone(ptr1);       // phares 4/17/98
+      M_SelectDone(ptr1);       /* phares 4/17/98 */
       return true;
     }
 
-      // Weapons
+      /* Weapons */
 
-      if (set_weapon_active) // on the weapons setup screen
-  if (setup_select) // changing an entry
+      if (set_weapon_active) /* on the weapons setup screen */
+  if (setup_select) /* changing an entry */
     {
       if (ch != key_menu_enter)
         {
-    ch -= '0'; // out of ascii
+    ch -= '0'; /* out of ascii */
     if (ch < 1 || ch > 9)
-      return true; // ignore
+      return true; /* ignore */
 
-    // Plasma and BFG don't exist in shareware
-    // killough 10/98: allow it anyway, since this
-    // isn't the game itself, just setting preferences
+    /* Plasma and BFG don't exist in shareware */
+    /* killough 10/98: allow it anyway, since this */
+    /* isn't the game itself, just setting preferences */
 
-    // see if 'ch' is already assigned elsewhere. if so,
-    // you have to swap assignments.
+    /* see if 'ch' is already assigned elsewhere. if so, */
+    /* you have to swap assignments. */
 
-    // killough 11/98: simplified
+    /* killough 11/98: simplified */
 
     for (i = 0; (ptr2 = weap_settings[i]); i++)
       for (; !(ptr2->m_flags & S_END); ptr2++)
@@ -5135,14 +5135,14 @@ dboolean M_Responder (event_t* ev) {
     *ptr1->var.def->location.pi = ch;
         }
 
-      M_SelectDone(ptr1);       // phares 4/17/98
+      M_SelectDone(ptr1);       /* phares 4/17/98 */
       return true;
     }
 
-      // Automap
+      /* Automap */
 
-      if (set_auto_active) // on the automap setup screen
-  if (setup_select) // incoming key
+      if (set_auto_active) /* on the automap setup screen */
+  if (setup_select) /* incoming key */
     {
       if (ch == key_menu_down)
         {
@@ -5179,37 +5179,37 @@ dboolean M_Responder (event_t* ev) {
       if (ch == key_menu_enter)
         {
     *ptr1->var.def->location.pi = color_palette_x + 16*color_palette_y;
-    M_SelectDone(ptr1);                         // phares 4/17/98
+    M_SelectDone(ptr1);                         /* phares 4/17/98 */
     colorbox_active = false;
     return true;
         }
     }
 
-      // killough 10/98: consolidate handling into one place:
+      /* killough 10/98: consolidate handling into one place: */
       if (setup_select &&
     set_enemy_active | set_general_active | set_chat_active |
     set_mess_active | set_status_active | set_compat_active)
   {
-    if (ptr1->m_flags & S_STRING) // creating/editing a string?
+    if (ptr1->m_flags & S_STRING) /* creating/editing a string? */
       {
-        if (ch == key_menu_backspace) // backspace and DEL
+        if (ch == key_menu_backspace) /* backspace and DEL */
     {
       if (chat_string_buffer[chat_index] == 0)
         {
           if (chat_index > 0)
       chat_string_buffer[--chat_index] = 0;
         }
-      // shift the remainder of the text one char left
+      /* shift the remainder of the text one char left */
       else
         strcpy(&chat_string_buffer[chat_index],
          &chat_string_buffer[chat_index+1]);
     }
-        else if (ch == key_menu_left) // move cursor left
+        else if (ch == key_menu_left) /* move cursor left */
     {
       if (chat_index > 0)
         chat_index--;
     }
-        else if (ch == key_menu_right) // move cursor right
+        else if (ch == key_menu_right) /* move cursor right */
     {
       if (chat_string_buffer[chat_index] != 0)
         chat_index++;
@@ -5218,13 +5218,13 @@ dboolean M_Responder (event_t* ev) {
            (ch == key_menu_escape))
     {
       *ptr1->var.def->location.ppsz = chat_string_buffer;
-      M_SelectDone(ptr1);   // phares 4/17/98
+      M_SelectDone(ptr1);   /* phares 4/17/98 */
     }
 
-        // Adding a char to the text. Has to be a printable
-        // char, and you can't overrun the buffer. If the
-        // chat string gets larger than what the screen can hold,
-        // it is dealt with when the string is drawn (above).
+        /* Adding a char to the text. Has to be a printable */
+        /* char, and you can't overrun the buffer. If the */
+        /* chat string gets larger than what the screen can hold, */
+        /* it is dealt with when the string is drawn (above). */
 
         else if ((ch >= 32) && (ch <= 126))
     if ((chat_index+1) < CHAT_STRING_BFR_SIZE)
@@ -5242,16 +5242,16 @@ dboolean M_Responder (event_t* ev) {
         return true;
       }
 
-    M_SelectDone(ptr1);       // phares 4/17/98
+    M_SelectDone(ptr1);       /* phares 4/17/98 */
     return true;
   }
 
-      // Not changing any items on the Setup screens. See if we're
-      // navigating the Setup menus or selecting an item to change.
+      /* Not changing any items on the Setup screens. See if we're */
+      /* navigating the Setup menus or selecting an item to change. */
 
       if (ch == key_menu_down)
   {
-    ptr1->m_flags &= ~S_HILITE;     // phares 4/17/98
+    ptr1->m_flags &= ~S_HILITE;     /* phares 4/17/98 */
     do
       if (ptr1->m_flags & S_END)
         {
@@ -5264,13 +5264,13 @@ dboolean M_Responder (event_t* ev) {
     ptr1++;
         }
     while (ptr1->m_flags & S_SKIP);
-    M_SelectDone(ptr1);         // phares 4/17/98
+    M_SelectDone(ptr1);         /* phares 4/17/98 */
     return true;
   }
 
       if (ch == key_menu_up)
   {
-    ptr1->m_flags &= ~S_HILITE;     // phares 4/17/98
+    ptr1->m_flags &= ~S_HILITE;     /* phares 4/17/98 */
     do
       {
         if (set_menu_itemon == 0)
@@ -5280,7 +5280,7 @@ dboolean M_Responder (event_t* ev) {
         set_menu_itemon--;
       }
     while((current_setup_menu + set_menu_itemon)->m_flags & S_SKIP);
-    M_SelectDone(current_setup_menu + set_menu_itemon);         // phares 4/17/98
+    M_SelectDone(current_setup_menu + set_menu_itemon);         /* phares 4/17/98 */
     return true;
   }
 
@@ -5304,11 +5304,11 @@ dboolean M_Responder (event_t* ev) {
   {
     int flags = ptr1->m_flags;
 
-    // You've selected an item to change. Highlight it, post a new
-    // message about what to do, and get ready to process the
-    // change.
-    //
-    // killough 10/98: use friendlier char-based input buffer
+    /* You've selected an item to change. Highlight it, post a new */
+    /* message about what to do, and get ready to process the */
+    /* change. */
+
+    /* killough 10/98: use friendlier char-based input buffer */
 
     if (flags & S_NUM)
       {
@@ -5320,8 +5320,8 @@ dboolean M_Responder (event_t* ev) {
       {
         int color = *ptr1->var.def->location.pi;
 
-        if (color < 0 || color > 255) // range check the value
-    color = 0;        // 'no show' if invalid
+        if (color < 0 || color > 255) /* range check the value */
+    color = 0;        /* 'no show' if invalid */
 
         color_palette_x = *ptr1->var.def->location.pi & 15;
         color_palette_y = *ptr1->var.def->location.pi >> 4;
@@ -5329,29 +5329,29 @@ dboolean M_Responder (event_t* ev) {
       }
     else if (flags & S_STRING)
       {
-        // copy chat string into working buffer; trim if needed.
-        // free the old chat string memory and replace it with
-        // the (possibly larger) new memory for editing purposes
-        //
-        // killough 10/98: fix bugs, simplify
+        /* copy chat string into working buffer; trim if needed. */
+        /* free the old chat string memory and replace it with */
+        /* the (possibly larger) new memory for editing purposes */
+
+        /* killough 10/98: fix bugs, simplify */
 
         chat_string_buffer = malloc(CHAT_STRING_BFR_SIZE);
         strncpy(chat_string_buffer,
           *ptr1->var.def->location.ppsz, CHAT_STRING_BFR_SIZE);
 
-        // guarantee null delimiter
+        /* guarantee null delimiter */
         chat_string_buffer[CHAT_STRING_BFR_SIZE-1] = 0;
 
-        // set chat table pointer to working buffer
-        // and free old string's memory.
+        /* set chat table pointer to working buffer */
+        /* and free old string's memory. */
         {
-          union { const char **c; char **s; } u; // type punning via unions
+          union { const char **c; char **s; } u; /* type punning via unions */
 
           u.c = ptr1->var.def->location.ppsz;
           free(*(u.s));
           *(u.c) = chat_string_buffer;
         }
-        chat_index = 0; // current cursor position in chat_string_buffer
+        chat_index = 0; /* current cursor position in chat_string_buffer */
       }
     else if (flags & S_RESET)
       default_verify = true;
@@ -5364,16 +5364,16 @@ dboolean M_Responder (event_t* ev) {
 
       if ((ch == key_menu_escape) || (ch == key_menu_backspace))
   {
-    if (ch == key_menu_escape) // Clear all menus
+    if (ch == key_menu_escape) /* Clear all menus */
       M_ClearMenus();
-    else // key_menu_backspace = return to Setup Menu
+    else /* key_menu_backspace = return to Setup Menu */
       if (currentMenu->prevMenu)
         {
     currentMenu = currentMenu->prevMenu;
     itemOn = currentMenu->lastOn;
     S_StartSound(NULL,sfx_swtchn);
         }
-    ptr1->m_flags &= ~(S_HILITE|S_SELECT);// phares 4/19/98
+    ptr1->m_flags &= ~(S_HILITE|S_SELECT);/* phares 4/19/98 */
     setup_active = false;
     set_keybnd_active = false;
     set_weapon_active = false;
@@ -5383,20 +5383,20 @@ dboolean M_Responder (event_t* ev) {
     set_mess_active = false;
     set_chat_active = false;
     colorbox_active = false;
-    default_verify = false;       // phares 4/19/98
-    set_general_active = false;    // killough 10/98
-          set_compat_active = false;    // killough 10/98
-    HU_Start();    // catch any message changes // phares 4/19/98
+    default_verify = false;       /* phares 4/19/98 */
+    set_general_active = false;    /* killough 10/98 */
+          set_compat_active = false;    /* killough 10/98 */
+    HU_Start();    /* catch any message changes // phares 4/19/98 */
     S_StartSound(NULL,sfx_swtchx);
     return true;
   }
 
-      // Some setup screens may have multiple screens.
-      // When there are multiple screens, m_prev and m_next items need to
-      // be placed on the appropriate screen tables so the user can
-      // move among the screens using the left and right arrow keys.
-      // The m_var1 field contains a pointer to the appropriate screen
-      // to move to.
+      /* Some setup screens may have multiple screens. */
+      /* When there are multiple screens, m_prev and m_next items need to */
+      /* be placed on the appropriate screen tables so the user can */
+      /* move among the screens using the left and right arrow keys. */
+      /* The m_var1 field contains a pointer to the appropriate screen */
+      /* to move to. */
 
       if (ch == key_menu_left)
   {
@@ -5410,10 +5410,10 @@ dboolean M_Responder (event_t* ev) {
       mult_screens_index--;
       current_setup_menu = ptr2->var.menu;
       set_menu_itemon = 0;
-      print_warning_about_changes = false; // killough 10/98
+      print_warning_about_changes = false; /* killough 10/98 */
       while (current_setup_menu[set_menu_itemon++].m_flags&S_SKIP);
       current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
-      S_StartSound(NULL,sfx_pstop);  // killough 10/98
+      S_StartSound(NULL,sfx_pstop);  /* killough 10/98 */
       return true;
     }
       }
@@ -5432,22 +5432,22 @@ dboolean M_Responder (event_t* ev) {
       mult_screens_index++;
       current_setup_menu = ptr2->var.menu;
       set_menu_itemon = 0;
-      print_warning_about_changes = false; // killough 10/98
+      print_warning_about_changes = false; /* killough 10/98 */
       while (current_setup_menu[set_menu_itemon++].m_flags&S_SKIP);
       current_setup_menu[--set_menu_itemon].m_flags |= S_HILITE;
-      S_StartSound(NULL,sfx_pstop);  // killough 10/98
+      S_StartSound(NULL,sfx_pstop);  /* killough 10/98 */
       return true;
     }
       }
     while (!(ptr2->m_flags & S_END));
   }
 
-    } // End of Setup Screen processing
+    } /* End of Setup Screen processing */
 
-  // From here on, these navigation keys are used on the BIG FONT menus
-  // like the Main Menu.
+  /* From here on, these navigation keys are used on the BIG FONT menus */
+  /* like the Main Menu. */
 
-  if (ch == key_menu_down)                             // phares 3/7/98
+  if (ch == key_menu_down)                             /* phares 3/7/98 */
     {
       do
   {
@@ -5461,7 +5461,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
 
-  if (ch == key_menu_up)                               // phares 3/7/98
+  if (ch == key_menu_up)                               /* phares 3/7/98 */
     {
       do
   {
@@ -5475,7 +5475,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
 
-  if (ch == key_menu_left)                             // phares 3/7/98
+  if (ch == key_menu_left)                             /* phares 3/7/98 */
     {
       if (currentMenu->menuitems[itemOn].routine &&
     currentMenu->menuitems[itemOn].status == 2)
@@ -5486,7 +5486,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
 
-  if (ch == key_menu_right)                            // phares 3/7/98
+  if (ch == key_menu_right)                            /* phares 3/7/98 */
     {
       if (currentMenu->menuitems[itemOn].routine &&
     currentMenu->menuitems[itemOn].status == 2)
@@ -5497,7 +5497,7 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
 
-  if (ch == key_menu_enter)                            // phares 3/7/98
+  if (ch == key_menu_enter)                            /* phares 3/7/98 */
     {
       if (currentMenu->menuitems[itemOn].routine &&
     currentMenu->menuitems[itemOn].status)
@@ -5505,7 +5505,7 @@ dboolean M_Responder (event_t* ev) {
     currentMenu->lastOn = itemOn;
     if (currentMenu->menuitems[itemOn].status == 2)
       {
-        currentMenu->menuitems[itemOn].routine(1);   // right arrow
+        currentMenu->menuitems[itemOn].routine(1);   /* right arrow */
         S_StartSound(NULL,sfx_stnmov);
       }
     else
@@ -5514,12 +5514,12 @@ dboolean M_Responder (event_t* ev) {
         S_StartSound(NULL,sfx_pistol);
       }
   }
-      //jff 3/24/98 remember last skill selected
-      // killough 10/98 moved to skill-specific functions
+      /*jff 3/24/98 remember last skill selected */
+      /* killough 10/98 moved to skill-specific functions */
       return true;
     }
 
-  if (ch == key_menu_escape)                           // phares 3/7/98
+  if (ch == key_menu_escape)                           /* phares 3/7/98 */
     {
       currentMenu->lastOn = itemOn;
       M_ClearMenus ();
@@ -5527,15 +5527,15 @@ dboolean M_Responder (event_t* ev) {
       return true;
     }
 
-  if (ch == key_menu_backspace)                        // phares 3/7/98
+  if (ch == key_menu_backspace)                        /* phares 3/7/98 */
     {
       currentMenu->lastOn = itemOn;
 
-      // phares 3/30/98:
-      // add checks to see if you're in the extended help screens
-      // if so, stay with the same menu definition, but bump the
-      // index back one. if the index bumps back far enough ( == 0)
-      // then you can return to the Read_Thisn menu definitions
+      /* phares 3/30/98: */
+      /* add checks to see if you're in the extended help screens */
+      /* if so, stay with the same menu definition, but bump the */
+      /* index back one. if the index bumps back far enough ( == 0) */
+      /* then you can return to the Read_Thisn menu definitions */
 
       if (currentMenu->prevMenu)
   {
@@ -5544,7 +5544,7 @@ dboolean M_Responder (event_t* ev) {
         if (--extended_help_index == 0)
     {
       currentMenu = currentMenu->prevMenu;
-      extended_help_index = 1; // reset
+      extended_help_index = 1; /* reset */
     }
       }
     else
@@ -5575,38 +5575,38 @@ dboolean M_Responder (event_t* ev) {
   return false;
 }
 
-//
-// End of M_Responder
-//
-/////////////////////////////////////////////////////////////////////////////
 
-/////////////////////////////////////////////////////////////////////////////
-//
-// General Routines
-//
-// This displays the Main menu and gets the menu screens rolling.
-// Plus a variety of routines that control the Big Font menu display.
-// Plus some initialization for game-dependant situations.
+/* End of M_Responder */
+
+/*/////////////////////////////////////////////////////////////////////////// */
+
+/*/////////////////////////////////////////////////////////////////////////// */
+
+/* General Routines */
+
+/* This displays the Main menu and gets the menu screens rolling. */
+/* Plus a variety of routines that control the Big Font menu display. */
+/* Plus some initialization for game-dependant situations. */
 
 void M_StartControlPanel (void)
 {
-  // intro might call this repeatedly
+  /* intro might call this repeatedly */
 
   if (menuactive)
     return;
 
-  //jff 3/24/98 make default skill menu choice follow -skill or defaultskill
-  //from command line or config file
-  //
-  // killough 10/98:
-  // Fix to make "always floating" with menu selections, and to always follow
-  // defaultskill, instead of -skill.
+  /*jff 3/24/98 make default skill menu choice follow -skill or defaultskill */
+  /*from command line or config file */
+
+  /* killough 10/98: */
+  /* Fix to make "always floating" with menu selections, and to always follow */
+  /* defaultskill, instead of -skill. */
 
   NewDef.lastOn = defaultskill - 1;
 
-  // e6y
-  // We need to remove the fourth episode for pre-ultimate complevels.
-  // It is located here instead of M_Init() because of TNTCOMP cheat.
+  /* e6y */
+  /* We need to remove the fourth episode for pre-ultimate complevels. */
+  /* It is located here instead of M_Init() because of TNTCOMP cheat. */
   EpiDef.numitems = ep_end;
   if (gamemode != commercial
       && (compatibility_level < ultdoom_compatibility
@@ -5615,27 +5615,27 @@ void M_StartControlPanel (void)
     EpiDef.numitems--;
   }
 
-  default_verify = 0;                  // killough 10/98
+  default_verify = 0;                  /* killough 10/98 */
   menuactive = mnact_float;
-  currentMenu = &MainDef;         // JDC
-  itemOn = currentMenu->lastOn;   // JDC
-  print_warning_about_changes = false;   // killough 11/98
+  currentMenu = &MainDef;         /* JDC */
+  itemOn = currentMenu->lastOn;   /* JDC */
+  print_warning_about_changes = false;   /* killough 11/98 */
 }
 
-//
-// M_Drawer
-// Called after the view has been rendered,
-// but before it has been blitted.
-//
-// killough 9/29/98: Significantly reformatted source
-//
+
+/* M_Drawer */
+/* Called after the view has been rendered, */
+/* but before it has been blitted. */
+
+/* killough 9/29/98: Significantly reformatted source */
+
 
 void M_Drawer (void)
 {
   inhelpscreens = false;
 
-  // Horiz. & Vertically center string and print it.
-  // killough 9/29/98: simplified code, removed 40-character width limit
+  /* Horiz. & Vertically center string and print it. */
+  /* killough 9/29/98: simplified code, removed 40-character width limit */
   if (messageToPrint)
     {
       /* cph - strdup string to writable memory */
@@ -5662,12 +5662,12 @@ void M_Drawer (void)
   int x,y,max,i;
   int lumps_missing = 0;
 
-  menuactive = mnact_float; // Boom-style menu drawers will set mnact_full
+  menuactive = mnact_float; /* Boom-style menu drawers will set mnact_full */
 
   if (currentMenu->routine)
-    currentMenu->routine();     // call Draw routine
+    currentMenu->routine();     /* call Draw routine */
 
-  // DRAW MENU
+  /* DRAW MENU */
 
   x = currentMenu->x;
   y = currentMenu->y;
@@ -5695,34 +5695,34 @@ void M_Drawer (void)
       y += LINEHEIGHT;
     }
 
-  // DRAW SKULL
+  /* DRAW SKULL */
 
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(x + SKULLXOFF, currentMenu->y - 5 + itemOn*LINEHEIGHT,0,
       skullName[whichSkull], CR_DEFAULT, VPT_STRETCH);
       }
 }
 
-//
-// M_ClearMenus
-//
-// Called when leaving the menu screens for the real world
+
+/* M_ClearMenus */
+
+/* Called when leaving the menu screens for the real world */
 
 void M_ClearMenus (void)
 {
   menuactive = mnact_inactive;
-  print_warning_about_changes = 0;     // killough 8/15/98
-  default_verify = 0;                  // killough 10/98
+  print_warning_about_changes = 0;     /* killough 8/15/98 */
+  default_verify = 0;                  /* killough 10/98 */
 
   BorderNeedRefresh = true;
 
-  // if (!netgame && usergame && paused)
-  //     sendpause = true;
+  /* if (!netgame && usergame && paused) */
+  /*     sendpause = true; */
 }
 
-//
-// M_SetupNextMenu
-//
+
+/* M_SetupNextMenu */
+
 void M_SetupNextMenu(menu_t *menudef)
 {
   currentMenu = menudef;
@@ -5731,10 +5731,10 @@ void M_SetupNextMenu(menu_t *menudef)
   BorderNeedRefresh = true;
 }
 
-/////////////////////////////
-//
-// M_Ticker
-//
+/*/////////////////////////// */
+
+/* M_Ticker */
+
 void M_Ticker (void)
 {
   if (--skullAnimCounter <= 0)
@@ -5744,10 +5744,10 @@ void M_Ticker (void)
     }
 }
 
-/////////////////////////////
-//
-// Message Routines
-//
+/*/////////////////////////// */
+
+/* Message Routines */
+
 
 void M_StartMessage (const char* string,void* routine,dboolean input)
 {
@@ -5766,18 +5766,18 @@ void M_StopMessage(void)
   messageToPrint = 0;
 }
 
-/////////////////////////////
-//
-// Thermometer Routines
-//
+/*/////////////////////////// */
 
-//
-// M_DrawThermo draws the thermometer graphic for Mouse Sensitivity,
-// Sound Volume, etc.
-//
-// proff/nicolas 09/20/98 -- changed for hi-res
-// CPhipps - patch drawing updated
-//
+/* Thermometer Routines */
+
+
+
+/* M_DrawThermo draws the thermometer graphic for Mouse Sensitivity, */
+/* Sound Volume, etc. */
+
+/* proff/nicolas 09/20/98 -- changed for hi-res */
+/* CPhipps - patch drawing updated */
+
 void M_DrawThermo(int x,int y,int thermWidth,int thermDot )
 {
   int          xx;
@@ -5790,9 +5790,9 @@ void M_DrawThermo(int x,int y,int thermWidth,int thermDot )
    * be used to improve the dynamic range of music and sound affect
    * volume controls for example.
    */
-  int horizScaler; //Used to allow more thermo range for mouse sensitivity.
-  thermWidth = (thermWidth > 200) ? 200 : thermWidth; //Clamp to 200 max
-  horizScaler = (thermWidth > 23) ? (200 / thermWidth) : 8; //Dynamic range
+  int horizScaler; /*Used to allow more thermo range for mouse sensitivity. */
+  thermWidth = (thermWidth > 200) ? 200 : thermWidth; /*Clamp to 200 max */
+  horizScaler = (thermWidth > 23) ? (200 / thermWidth) : 8; /*Dynamic range */
   xx = x;
   V_DrawNamePatch(xx, y, 0, "M_THERML", CR_DEFAULT, VPT_STRETCH);
   xx += 8;
@@ -5808,36 +5808,36 @@ void M_DrawThermo(int x,int y,int thermWidth,int thermDot )
   V_DrawNamePatch((x+8)+thermDot*horizScaler,y,0,"M_THERMO",CR_DEFAULT,VPT_STRETCH);
 }
 
-//
-// Draw an empty cell in the thermometer
-//
+
+/* Draw an empty cell in the thermometer */
+
 
 void M_DrawEmptyCell (menu_t* menu,int item)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(menu->x - 10, menu->y+item*LINEHEIGHT - 1, 0,
       "M_CELL1", CR_DEFAULT, VPT_STRETCH);
 }
 
-//
-// Draw a full cell in the thermometer
-//
+
+/* Draw a full cell in the thermometer */
+
 
 void M_DrawSelCell (menu_t* menu,int item)
 {
-  // CPhipps - patch drawing updated
+  /* CPhipps - patch drawing updated */
   V_DrawNamePatch(menu->x - 10, menu->y+item*LINEHEIGHT - 1, 0,
       "M_CELL2", CR_DEFAULT, VPT_STRETCH);
 }
 
-/////////////////////////////
-//
-// String-drawing Routines
-//
+/*/////////////////////////// */
 
-//
-// Find string width from hu_font chars
-//
+/* String-drawing Routines */
+
+
+
+/* Find string width from hu_font chars */
+
 
 int M_StringWidth(const char* string)
 {
@@ -5848,22 +5848,22 @@ int M_StringWidth(const char* string)
   return w;
 }
 
-//
-//    Find string height from hu_font chars
-//
+
+/*    Find string height from hu_font chars */
+
 
 int M_StringHeight(const char* string)
 {
   int i, h, height = h = hu_font[0].height;
-  for (i = 0;string[i];i++)            // killough 1/31/98
+  for (i = 0;string[i];i++)            /* killough 1/31/98 */
     if (string[i] == '\n')
       h += height;
   return h;
 }
 
-//
-//    Write a string using the hu_font
-//
+
+/*    Write a string using the hu_font */
+
 void M_WriteText (int x,int y, const char* string, int cm)
 {
   int   w;
@@ -5900,8 +5900,8 @@ void M_WriteText (int x,int y, const char* string, int cm)
     w = hu_font[c].width;
     if (cx+w > BASE_WIDTH)
       break;
-    // proff/nicolas 09/20/98 -- changed for hi-res
-    // CPhipps - patch drawing updated
+    /* proff/nicolas 09/20/98 -- changed for hi-res */
+    /* CPhipps - patch drawing updated */
     V_DrawNumPatch(cx, cy, 0, hu_font[c].lumpnum, cm, flags);
     cx+=w;
   }
@@ -5921,21 +5921,21 @@ void M_DrawTitle(int x, int y, const char *patch, int cm,
   }
   else
   {
-    // patch doesn't exist, draw some text in place of it
+    /* patch doesn't exist, draw some text in place of it */
     M_WriteText(160-(M_StringWidth(alttext)/2),
-                y+8-(M_StringHeight(alttext)/2), // assumes patch height 16
+                y+8-(M_StringHeight(alttext)/2), /* assumes patch height 16 */
                 alttext, altcm);
   }
 }
 
-/////////////////////////////
-//
-// Initialization Routines to take care of one-time setup
-//
+/*/////////////////////////// */
 
-// phares 4/08/98:
-// M_InitHelpScreen() clears the weapons from the HELP
-// screen that don't exist in this version of the game.
+/* Initialization Routines to take care of one-time setup */
+
+
+/* phares 4/08/98: */
+/* M_InitHelpScreen() clears the weapons from the HELP */
+/* screen that don't exist in this version of the game. */
 
 void M_InitHelpScreen(void)
 {
@@ -5945,21 +5945,21 @@ void M_InitHelpScreen(void)
   while (!(src->m_flags & S_END)) {
 
     if ((strncmp(src->m_text,"PLASMA",6) == 0) && (gamemode == shareware))
-      src->m_flags = S_SKIP; // Don't show setting or item
+      src->m_flags = S_SKIP; /* Don't show setting or item */
     if ((strncmp(src->m_text,"BFG",3) == 0) && (gamemode == shareware))
-      src->m_flags = S_SKIP; // Don't show setting or item
+      src->m_flags = S_SKIP; /* Don't show setting or item */
     if ((strncmp(src->m_text,"SSG",3) == 0) && (gamemode != commercial))
-      src->m_flags = S_SKIP; // Don't show setting or item
+      src->m_flags = S_SKIP; /* Don't show setting or item */
     src++;
   }
 }
 
-//
-// M_Init
-//
+
+/* M_Init */
+
 void M_Init(void)
 {
-  M_InitDefaults();                // killough 11/98
+  M_InitDefaults();                /* killough 11/98 */
   currentMenu = &MainDef;
   menuactive = mnact_inactive;
   itemOn = currentMenu->lastOn;
@@ -5971,15 +5971,15 @@ void M_Init(void)
   messageLastMenuActive = menuactive;
   quickSaveSlot = -1;
 
-  // Here we could catch other version dependencies,
-  //  like HELP1/2, and four episodes.
+  /* Here we could catch other version dependencies, */
+  /*  like HELP1/2, and four episodes. */
 
   switch(gamemode)
     {
     case commercial:
-      // This is used because DOOM 2 had only one HELP
-      //  page. I use CREDIT as second page now, but
-      //  kept this hack for educational purposes.
+      /* This is used because DOOM 2 had only one HELP */
+      /*  page. I use CREDIT as second page now, but */
+      /*  kept this hack for educational purposes. */
       MainMenu[readthis] = MainMenu[quitdoom];
       MainDef.numitems--;
       MainDef.y += 8;
@@ -5990,27 +5990,27 @@ void M_Init(void)
       ReadMenu1[0].routine = M_FinishReadThis;
       break;
     case registered:
-      // Episode 2 and 3 are handled,
-      //  branching to an ad screen.
+      /* Episode 2 and 3 are handled, */
+      /*  branching to an ad screen. */
 
-      // killough 2/21/98: Fix registered Doom help screen
-      // killough 10/98: moved to second screen, moved up to the top
+      /* killough 2/21/98: Fix registered Doom help screen */
+      /* killough 10/98: moved to second screen, moved up to the top */
       ReadDef2.y = 15;
 
     case shareware:
-      // We need to remove the fourth episode.
+      /* We need to remove the fourth episode. */
       EpiDef.numitems--;
       break;
     case retail:
-      // We are fine.
+      /* We are fine. */
     default:
       break;
     }
 
-  M_InitHelpScreen();   // init the help screen       // phares 4/08/98
-  M_InitExtendedHelp(); // init extended help screens // phares 3/30/98
+  M_InitHelpScreen();   /* init the help screen       // phares 4/08/98 */
+  M_InitExtendedHelp(); /* init extended help screens // phares 3/30/98 */
   
-  //e6y
+  /*e6y */
   M_ChangeSpeed();
   M_ChangeMaxViewPitch();
   M_ChangeMouseLook();
@@ -6027,7 +6027,7 @@ void M_Init(void)
   M_ChangeMIDIPlayer();
 }
 
-//
-// End of General Routines
-//
-/////////////////////////////////////////////////////////////////////////////
+
+/* End of General Routines */
+
+/*/////////////////////////////////////////////////////////////////////////// */

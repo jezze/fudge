@@ -32,7 +32,7 @@
  *-----------------------------------------------------------------------------*/
 
 #include "port.h"
-// CPhipps - include the correct header
+/* CPhipps - include the correct header */
 #include "doomtype.h"
 #include "z_zone.h"
 #include "m_argv.h"
@@ -40,13 +40,13 @@
 int    myargc;
 char **myargv;
 
-//
-// M_CheckParm
-// Checks for the given parameter
-// in the program's command line arguments.
-// Returns the argument number (1 to argc-1)
-// or 0 if not present
-//
+
+/* M_CheckParm */
+/* Checks for the given parameter */
+/* in the program's command line arguments. */
+/* Returns the argument number (1 to argc-1) */
+/* or 0 if not present */
+
 
 int M_CheckParm(const char *check)
 {
@@ -57,11 +57,11 @@ int M_CheckParm(const char *check)
   return 0;
 }
 
-//
-// M_CheckParmEx
-// Checks for the given parameter in the given params list.
-// Returns the argument number (0 to paramscount-1) or -1 if not present
-//
+
+/* M_CheckParmEx */
+/* Checks for the given parameter in the given params list. */
+/* Returns the argument number (0 to paramscount-1) or -1 if not present */
+
 
 int M_CheckParmEx(const char *check, char **params, int paramscount)
 {
@@ -79,9 +79,9 @@ int M_CheckParmEx(const char *check, char **params, int paramscount)
   return -1;
 }
 
-//
-// Add one parameter to myargv list
-//
+
+/* Add one parameter to myargv list */
+
 
 void M_AddParam(const char *param)
 {
@@ -90,29 +90,29 @@ void M_AddParam(const char *param)
   myargc++;
 }
 
-//
-// M_ParseCmdLine
-//
-// Parses the command line and sets up the argv[] array.
-// On entry, cmdstart should point to the command line,
-// argv should point to memory for the argv array, args
-// points to memory to place the text of the arguments.
-// If these are NULL, then no storing (only counting)
-// is done.  On exit, *numargs has the number of
-// arguments (plus one for a final NULL argument),
-// and *numchars has the number of bytes used in the buffer
-// pointed to by args.
-//
-// Entry:
-//  char *cmdstart - pointer to command line
-//  char **argv - where to build argv array; NULL means don't build array
-//  char *args - where to place argument text; NULL means don't store text
-//
-// Exit:
-//  no return value
-//  int *numargs - returns number of argv entries created
-//  int *numchars - number of characters used in args buffer
-//
+
+/* M_ParseCmdLine */
+
+/* Parses the command line and sets up the argv[] array. */
+/* On entry, cmdstart should point to the command line, */
+/* argv should point to memory for the argv array, args */
+/* points to memory to place the text of the arguments. */
+/* If these are NULL, then no storing (only counting) */
+/* is done.  On exit, *numargs has the number of */
+/* arguments (plus one for a final NULL argument), */
+/* and *numchars has the number of bytes used in the buffer */
+/* pointed to by args. */
+
+/* Entry: */
+/*  char *cmdstart - pointer to command line */
+/*  char **argv - where to build argv array; NULL means don't build array */
+/*  char *args - where to place argument text; NULL means don't store text */
+
+/* Exit: */
+/*  no return value */
+/*  int *numargs - returns number of argv entries created */
+/*  int *numchars - number of characters used in args buffer */
+
 
 void M_ParseCmdLine(char *cmdstart, char **argv, char *args, int *numargs, int *numchars)
 {

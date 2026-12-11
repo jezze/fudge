@@ -67,7 +67,7 @@ enum dumpEvents {
 	DE_PLAYERSTAT,
 	DE_SPAWN,
 	DE_DAMAGE,
-	DE_KILL,
+	DE_KILL
 };
 
 typedef struct dumpFile_s

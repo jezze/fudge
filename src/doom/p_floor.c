@@ -41,33 +41,33 @@
 #include "sounds.h"
 #include "lprintf.h"
 #include "g_overflow.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-//e6y
+/*e6y */
 #define STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE 10
 
-///////////////////////////////////////////////////////////////////////
-//
-// Plane (floor or ceiling), Floor motion and Elevator action routines
-//
-///////////////////////////////////////////////////////////////////////
+/*///////////////////////////////////////////////////////////////////// */
 
-//
-// T_MovePlane()
-//
-// Move a plane (floor or ceiling) and check for crushing. Called
-// every tick by all actions that move floors or ceilings.
-//
-// Passed the sector to move a plane in, the speed to move it at,
-// the dest height it is to achieve, whether it crushes obstacles,
-// whether it moves a floor or ceiling, and the direction up or down
-// to move.
-//
-// Returns a result_e:
-//  ok - plane moved normally, has not achieved destination yet
-//  pastdest - plane moved normally and is now at destination height
-//  crushed - plane encountered an obstacle, is holding until removed
-//
+/* Plane (floor or ceiling), Floor motion and Elevator action routines */
+
+/*///////////////////////////////////////////////////////////////////// */
+
+
+/* T_MovePlane() */
+
+/* Move a plane (floor or ceiling) and check for crushing. Called */
+/* every tick by all actions that move floors or ceilings. */
+
+/* Passed the sector to move a plane in, the speed to move it at, */
+/* the dest height it is to achieve, whether it crushes obstacles, */
+/* whether it moves a floor or ceiling, and the direction up or down */
+/* to move. */
+
+/* Returns a result_e: */
+/*  ok - plane moved normally, has not achieved destination yet */
+/*  pastdest - plane moved normally and is now at destination height */
+/*  crushed - plane encountered an obstacle, is holding until removed */
+
 result_e T_MovePlane
 ( sector_t*     sector,
   fixed_t       speed,
@@ -78,27 +78,27 @@ result_e T_MovePlane
 {
   dboolean       flag;
   fixed_t       lastpos;
-  fixed_t       destheight; //jff 02/04/98 used to keep floors/ceilings
-                            // from moving thru each other
+  fixed_t       destheight; /*jff 02/04/98 used to keep floors/ceilings */
+                            /* from moving thru each other */
 
 
   switch(floorOrCeiling)
   {
     case 0:
-      // Moving a floor
+      /* Moving a floor */
       switch(direction)
       {
         case -1:
-          // Moving a floor down
+          /* Moving a floor down */
           if (sector->floorheight - speed < dest)
           {
             lastpos = sector->floorheight;
             sector->floorheight = dest;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
             if (flag == true)
             {
               sector->floorheight =lastpos;
-              P_CheckSector(sector,crush);      //jff 3/19/98 use faster chk
+              P_CheckSector(sector,crush);      /*jff 3/19/98 use faster chk */
             }
             return pastdest;
           }
@@ -106,7 +106,7 @@ result_e T_MovePlane
           {
             lastpos = sector->floorheight;
             sector->floorheight -= speed;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
       /* cph - make more compatible with original Doom, by
        *  reintroducing this code. This means floors can't lower
        *  if objects are stuck in the ceiling */
@@ -119,35 +119,35 @@ result_e T_MovePlane
           break;
 
         case 1:
-          // Moving a floor up
-          // jff 02/04/98 keep floor from moving thru ceilings
-          // jff 2/22/98 weaken check to demo_compatibility
+          /* Moving a floor up */
+          /* jff 02/04/98 keep floor from moving thru ceilings */
+          /* jff 2/22/98 weaken check to demo_compatibility */
           destheight = (comp[comp_floors] || dest<sector->ceilingheight)?
                           dest : sector->ceilingheight;
           if (sector->floorheight + speed > destheight)
           {
             lastpos = sector->floorheight;
             sector->floorheight = destheight;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
             if (flag == true)
             {
               sector->floorheight = lastpos;
-              P_CheckSector(sector,crush);      //jff 3/19/98 use faster chk
+              P_CheckSector(sector,crush);      /*jff 3/19/98 use faster chk */
             }
             return pastdest;
           }
           else
           {
-            // crushing is possible
+            /* crushing is possible */
             lastpos = sector->floorheight;
             sector->floorheight += speed;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
             if (flag == true)
             {
         /* jff 1/25/98 fix floor crusher */
               if (comp[comp_floors]) {
                 
-                //e6y: warning about potential desynch
+                /*e6y: warning about potential desynch */
                 if (crush == STAIRS_UNINITIALIZED_CRUSH_FIELD_VALUE)
                 {
                   lprintf(LO_WARN, "T_MovePlane: Stairs which can potentially crush may lead to desynch in compatibility mode.\n");
@@ -158,7 +158,7 @@ result_e T_MovePlane
                   return crushed;
               }
               sector->floorheight = lastpos;
-              P_CheckSector(sector,crush);      //jff 3/19/98 use faster chk
+              P_CheckSector(sector,crush);      /*jff 3/19/98 use faster chk */
               return crushed;
             }
           }
@@ -167,57 +167,57 @@ result_e T_MovePlane
       break;
 
     case 1:
-      // moving a ceiling
+      /* moving a ceiling */
       switch(direction)
       {
         case -1:
-          // moving a ceiling down
-          // jff 02/04/98 keep ceiling from moving thru floors
-          // jff 2/22/98 weaken check to demo_compatibility
+          /* moving a ceiling down */
+          /* jff 02/04/98 keep ceiling from moving thru floors */
+          /* jff 2/22/98 weaken check to demo_compatibility */
           destheight = (comp[comp_floors] || dest>sector->floorheight)?
                           dest : sector->floorheight;
           if (sector->ceilingheight - speed < destheight)
           {
             lastpos = sector->ceilingheight;
             sector->ceilingheight = destheight;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
 
             if (flag == true)
             {
               sector->ceilingheight = lastpos;
-              P_CheckSector(sector,crush);      //jff 3/19/98 use faster chk
+              P_CheckSector(sector,crush);      /*jff 3/19/98 use faster chk */
             }
             return pastdest;
           }
           else
           {
-            // crushing is possible
+            /* crushing is possible */
             lastpos = sector->ceilingheight;
             sector->ceilingheight -= speed;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
 
             if (flag == true)
             {
               if (crush == true)
                 return crushed;
               sector->ceilingheight = lastpos;
-              P_CheckSector(sector,crush);      //jff 3/19/98 use faster chk
+              P_CheckSector(sector,crush);      /*jff 3/19/98 use faster chk */
               return crushed;
             }
           }
           break;
 
         case 1:
-          // moving a ceiling up
+          /* moving a ceiling up */
           if (sector->ceilingheight + speed > dest)
           {
             lastpos = sector->ceilingheight;
             sector->ceilingheight = dest;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
             if (flag == true)
             {
               sector->ceilingheight = lastpos;
-              P_CheckSector(sector,crush);      //jff 3/19/98 use faster chk
+              P_CheckSector(sector,crush);      /*jff 3/19/98 use faster chk */
             }
             return pastdest;
           }
@@ -225,7 +225,7 @@ result_e T_MovePlane
           {
             lastpos = sector->ceilingheight;
             sector->ceilingheight += speed;
-            flag = P_CheckSector(sector,crush); //jff 3/19/98 use faster chk
+            flag = P_CheckSector(sector,crush); /*jff 3/19/98 use faster chk */
           }
           break;
       }
@@ -234,24 +234,24 @@ result_e T_MovePlane
   return ok;
 }
 
-//
-// T_MoveFloor()
-//
-// Move a floor to it's destination (up or down).
-// Called once per tick for each moving floor.
-//
-// Passed a floormove_t structure that contains all pertinent info about the
-// move. See P_SPEC.H for fields.
-// No return.
-//
-// jff 02/08/98 all cases with labels beginning with gen added to support
-// generalized line type behaviors.
+
+/* T_MoveFloor() */
+
+/* Move a floor to it's destination (up or down). */
+/* Called once per tick for each moving floor. */
+
+/* Passed a floormove_t structure that contains all pertinent info about the */
+/* move. See P_SPEC.H for fields. */
+/* No return. */
+
+/* jff 02/08/98 all cases with labels beginning with gen added to support */
+/* generalized line type behaviors. */
 
 void T_MoveFloor(floormove_t* floor)
 {
   result_e      res;
 
-  res = T_MovePlane       // move the floor
+  res = T_MovePlane       /* move the floor */
   (
     floor->sector,
     floor->speed,
@@ -261,14 +261,14 @@ void T_MoveFloor(floormove_t* floor)
     floor->direction
   );
 
-  if (!(leveltime&7))     // make the floormove sound
+  if (!(leveltime&7))     /* make the floormove sound */
     S_StartSound((mobj_t *)&floor->sector->soundorg, sfx_stnmov);
 
-  if (res == pastdest)    // if destination height is reached
+  if (res == pastdest)    /* if destination height is reached */
   {
-    if (floor->direction == 1)       // going up
+    if (floor->direction == 1)       /* going up */
     {
-      switch(floor->type) // handle texture/type changes
+      switch(floor->type) /* handle texture/type changes */
       {
         case donutRaise:
           floor->sector->special = floor->newspecial;
@@ -277,9 +277,9 @@ void T_MoveFloor(floormove_t* floor)
         case genFloorChgT:
         case genFloorChg0:
           floor->sector->special = floor->newspecial;
-          //jff add to fix bug in special transfers from changes
+          /*jff add to fix bug in special transfers from changes */
           floor->sector->oldspecial = floor->oldspecial;
-          //fall thru
+          /*fall thru */
         case genFloorChg:
           floor->sector->floorpic = floor->texture;
           break;
@@ -287,22 +287,22 @@ void T_MoveFloor(floormove_t* floor)
           break;
       }
     }
-    else if (floor->direction == -1) // going down
+    else if (floor->direction == -1) /* going down */
     {
-      switch(floor->type) // handle texture/type changes
+      switch(floor->type) /* handle texture/type changes */
       {
         case lowerAndChange:
           floor->sector->special = floor->newspecial;
-          //jff add to fix bug in special transfers from changes
+          /*jff add to fix bug in special transfers from changes */
           floor->sector->oldspecial = floor->oldspecial;
           floor->sector->floorpic = floor->texture;
           break;
         case genFloorChgT:
         case genFloorChg0:
           floor->sector->special = floor->newspecial;
-          //jff add to fix bug in special transfers from changes
+          /*jff add to fix bug in special transfers from changes */
           floor->sector->oldspecial = floor->oldspecial;
-          //fall thru
+          /*fall thru */
         case genFloorChg:
           floor->sector->floorpic = floor->texture;
           break;
@@ -311,27 +311,27 @@ void T_MoveFloor(floormove_t* floor)
       }
     }
 
-    floor->sector->floordata = NULL; //jff 2/22/98
-    P_RemoveThinker(&floor->thinker);//remove this floor from list of movers
+    floor->sector->floordata = NULL; /*jff 2/22/98 */
+    P_RemoveThinker(&floor->thinker);/*remove this floor from list of movers */
 
-    //jff 2/26/98 implement stair retrigger lockout while still building
-    // note this only applies to the retriggerable generalized stairs
+    /*jff 2/26/98 implement stair retrigger lockout while still building */
+    /* note this only applies to the retriggerable generalized stairs */
 
-    if (floor->sector->stairlock==-2) // if this sector is stairlocked
+    if (floor->sector->stairlock==-2) /* if this sector is stairlocked */
     {
       sector_t *sec = floor->sector;
-      sec->stairlock=-1;              // thinker done, promote lock to -1
+      sec->stairlock=-1;              /* thinker done, promote lock to -1 */
 
       while (sec->prevsec!=-1 && sectors[sec->prevsec].stairlock!=-2)
-        sec = &sectors[sec->prevsec]; // search for a non-done thinker
-      if (sec->prevsec==-1)           // if all thinkers previous are done
+        sec = &sectors[sec->prevsec]; /* search for a non-done thinker */
+      if (sec->prevsec==-1)           /* if all thinkers previous are done */
       {
-        sec = floor->sector;          // search forward
+        sec = floor->sector;          /* search forward */
         while (sec->nextsec!=-1 && sectors[sec->nextsec].stairlock!=-2)
           sec = &sectors[sec->nextsec];
-        if (sec->nextsec==-1)         // if all thinkers ahead are done too
+        if (sec->nextsec==-1)         /* if all thinkers ahead are done too */
         {
-          while (sec->prevsec!=-1)    // clear all locks
+          while (sec->prevsec!=-1)    /* clear all locks */
           {
             sec->stairlock = 0;
             sec = &sectors[sec->prevsec];
@@ -341,101 +341,101 @@ void T_MoveFloor(floormove_t* floor)
       }
     }
 
-    // make floor stop sound
+    /* make floor stop sound */
     S_StartSound((mobj_t *)&floor->sector->soundorg, sfx_pstop);
   }
 }
 
-//
-// T_MoveElevator()
-//
-// Move an elevator to it's destination (up or down)
-// Called once per tick for each moving floor.
-//
-// Passed an elevator_t structure that contains all pertinent info about the
-// move. See P_SPEC.H for fields.
-// No return.
-//
-// jff 02/22/98 added to support parallel floor/ceiling motion
-//
+
+/* T_MoveElevator() */
+
+/* Move an elevator to it's destination (up or down) */
+/* Called once per tick for each moving floor. */
+
+/* Passed an elevator_t structure that contains all pertinent info about the */
+/* move. See P_SPEC.H for fields. */
+/* No return. */
+
+/* jff 02/22/98 added to support parallel floor/ceiling motion */
+
 void T_MoveElevator(elevator_t* elevator)
 {
   result_e      res;
 
-  if (elevator->direction<0)      // moving down
+  if (elevator->direction<0)      /* moving down */
   {
-    res = T_MovePlane             //jff 4/7/98 reverse order of ceiling/floor
+    res = T_MovePlane             /*jff 4/7/98 reverse order of ceiling/floor */
     (
       elevator->sector,
       elevator->speed,
       elevator->ceilingdestheight,
       0,
-      1,                          // move floor
+      1,                          /* move floor */
       elevator->direction
     );
-    if (res==ok || res==pastdest) // jff 4/7/98 don't move ceil if blocked
+    if (res==ok || res==pastdest) /* jff 4/7/98 don't move ceil if blocked */
       T_MovePlane
       (
         elevator->sector,
         elevator->speed,
         elevator->floordestheight,
         0,
-        0,                        // move ceiling
+        0,                        /* move ceiling */
         elevator->direction
       );
   }
-  else // up
+  else /* up */
   {
-    res = T_MovePlane             //jff 4/7/98 reverse order of ceiling/floor
+    res = T_MovePlane             /*jff 4/7/98 reverse order of ceiling/floor */
     (
       elevator->sector,
       elevator->speed,
       elevator->floordestheight,
       0,
-      0,                          // move ceiling
+      0,                          /* move ceiling */
       elevator->direction
     );
-    if (res==ok || res==pastdest) // jff 4/7/98 don't move floor if blocked
+    if (res==ok || res==pastdest) /* jff 4/7/98 don't move floor if blocked */
       T_MovePlane
       (
         elevator->sector,
         elevator->speed,
         elevator->ceilingdestheight,
         0,
-        1,                        // move floor
+        1,                        /* move floor */
         elevator->direction
       );
   }
 
-  // make floor move sound
+  /* make floor move sound */
   if (!(leveltime&7))
     S_StartSound((mobj_t *)&elevator->sector->soundorg, sfx_stnmov);
 
-  if (res == pastdest)            // if destination height acheived
+  if (res == pastdest)            /* if destination height acheived */
   {
-    elevator->sector->floordata = NULL;     //jff 2/22/98
-    elevator->sector->ceilingdata = NULL;   //jff 2/22/98
-    P_RemoveThinker(&elevator->thinker);    // remove elevator from actives
+    elevator->sector->floordata = NULL;     /*jff 2/22/98 */
+    elevator->sector->ceilingdata = NULL;   /*jff 2/22/98 */
+    P_RemoveThinker(&elevator->thinker);    /* remove elevator from actives */
 
-    // make floor stop sound
+    /* make floor stop sound */
     S_StartSound((mobj_t *)&elevator->sector->soundorg, sfx_pstop);
   }
 }
 
-///////////////////////////////////////////////////////////////////////
-//
-// Floor motion linedef handlers
-//
-///////////////////////////////////////////////////////////////////////
+/*///////////////////////////////////////////////////////////////////// */
 
-//
-// EV_DoFloor()
-//
-// Handle regular and extended floor types
-//
-// Passed the line that activated the floor and the type of floor motion
-// Returns true if a thinker was created.
-//
+/* Floor motion linedef handlers */
+
+/*///////////////////////////////////////////////////////////////////// */
+
+
+/* EV_DoFloor() */
+
+/* Handle regular and extended floor types */
+
+/* Passed the line that activated the floor and the type of floor motion */
+/* Returns true if a thinker was created. */
+
 int EV_DoFloor
 ( line_t*       line,
   floor_e       floortype )
@@ -449,28 +449,28 @@ int EV_DoFloor
   secnum = -1;
   rtn = 0;
   
-  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_floor; else {return rtn;}};//e6y
-  // move all floors with the same tag as the linedef
+  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_floor; else {return rtn;}};/*e6y */
+  /* move all floors with the same tag as the linedef */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
     sec = &sectors[secnum];
 
-manual_floor://e6y
-    // Don't start a second thinker on the same floor
-    if (P_SectorActive(floor_special,sec)) //jff 2/23/98
-      { if (!zerotag_manual) continue; else return rtn; }//e6y
+manual_floor:/*e6y */
+    /* Don't start a second thinker on the same floor */
+    if (P_SectorActive(floor_special,sec)) /*jff 2/23/98 */
+      { if (!zerotag_manual) continue; else return rtn; }/*e6y */
 
-    // new floor thinker
+    /* new floor thinker */
     rtn = 1;
     floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
     memset(floor, 0, sizeof(*floor));
     P_AddThinker (&floor->thinker);
-    sec->floordata = floor; //jff 2/22/98
+    sec->floordata = floor; /*jff 2/22/98 */
     floor->thinker.function = T_MoveFloor;
     floor->type = floortype;
     floor->crush = false;
 
-    // setup the thinker according to the linedef type
+    /* setup the thinker according to the linedef type */
     switch(floortype)
     {
       case lowerFloor:
@@ -480,7 +480,7 @@ manual_floor://e6y
         floor->floordestheight = P_FindHighestFloorSurrounding(sec);
         break;
 
-        //jff 02/03/30 support lowering floor by 24 absolute
+        /*jff 02/03/30 support lowering floor by 24 absolute */
       case lowerFloor24:
         floor->direction = -1;
         floor->sector = sec;
@@ -488,7 +488,7 @@ manual_floor://e6y
         floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
         break;
 
-        //jff 02/03/30 support lowering floor by 32 absolute (fast)
+        /*jff 02/03/30 support lowering floor by 32 absolute (fast) */
       case lowerFloor32Turbo:
         floor->direction = -1;
         floor->sector = sec;
@@ -503,7 +503,7 @@ manual_floor://e6y
         floor->floordestheight = P_FindLowestFloorSurrounding(sec);
         break;
 
-        //jff 02/03/30 support lowering floor to next lowest floor
+        /*jff 02/03/30 support lowering floor to next lowest floor */
       case lowerFloorToNearest:
         floor->direction = -1;
         floor->sector = sec;
@@ -555,7 +555,7 @@ manual_floor://e6y
         floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
         break;
 
-        // jff 2/03/30 support straight raise by 32 (fast)
+        /* jff 2/03/30 support straight raise by 32 (fast) */
       case raiseFloor32Turbo:
         floor->direction = 1;
         floor->sector = sec;
@@ -577,7 +577,7 @@ manual_floor://e6y
         floor->floordestheight = floor->sector->floorheight + 24 * FRACUNIT;
         sec->floorpic = line->frontsector->floorpic;
         sec->special = line->frontsector->special;
-        //jff 3/14/98 transfer both old and new special
+        /*jff 3/14/98 transfer both old and new special */
         sec->oldspecial = line->frontsector->oldspecial;
         break;
 
@@ -596,13 +596,13 @@ manual_floor://e6y
             if (twoSided (secnum, i) )
             {
               side = getSide(secnum,i,0);
-              // jff 8/14/98 don't scan texture 0, its not real
+              /* jff 8/14/98 don't scan texture 0, its not real */
               if (side->bottomtexture > 0 ||
                   (comp[comp_model] && !side->bottomtexture))
                 if (textureheight[side->bottomtexture] < minsize)
                   minsize = textureheight[side->bottomtexture];
               side = getSide(secnum,i,1);
-              // jff 8/14/98 don't scan texture 0, its not real
+              /* jff 8/14/98 don't scan texture 0, its not real */
               if (side->bottomtexture > 0 ||
                   (comp[comp_model] && !side->bottomtexture))
                 if (textureheight[side->bottomtexture] < minsize)
@@ -616,8 +616,8 @@ manual_floor://e6y
             floor->floordestheight =
               (floor->sector->floorheight>>FRACBITS) + (minsize>>FRACBITS);
             if (floor->floordestheight>32000)
-              floor->floordestheight = 32000;        //jff 3/13/98 do not
-            floor->floordestheight<<=FRACBITS;       // allow height overflow
+              floor->floordestheight = 32000;        /*jff 3/13/98 do not */
+            floor->floordestheight<<=FRACBITS;       /* allow height overflow */
           }
         }
       break;
@@ -629,42 +629,42 @@ manual_floor://e6y
         floor->floordestheight = P_FindLowestFloorSurrounding(sec);
         floor->texture = sec->floorpic;
 
-        // jff 1/24/98 make sure floor->newspecial gets initialized
-        // in case no surrounding sector is at floordestheight
-        // --> should not affect compatibility <--
+        /* jff 1/24/98 make sure floor->newspecial gets initialized */
+        /* in case no surrounding sector is at floordestheight */
+        /* --> should not affect compatibility <-- */
         floor->newspecial = sec->special;
-        //jff 3/14/98 transfer both old and new special
+        /*jff 3/14/98 transfer both old and new special */
         floor->oldspecial = sec->oldspecial;
 
-        //jff 5/23/98 use model subroutine to unify fixes and handling
+        /*jff 5/23/98 use model subroutine to unify fixes and handling */
         sec = P_FindModelFloorSector(floor->floordestheight,sec->iSectorID);
         if (sec)
         {
           floor->texture = sec->floorpic;
           floor->newspecial = sec->special;
-          //jff 3/14/98 transfer both old and new special
+          /*jff 3/14/98 transfer both old and new special */
           floor->oldspecial = sec->oldspecial;
         }
         break;
       default:
         break;
     }
-    if (zerotag_manual) return rtn; //e6y
+    if (zerotag_manual) return rtn; /*e6y */
   }
   return rtn;
 }
 
-//
-// EV_DoChange()
-//
-// Handle pure change types. These change floor texture and sector type
-// by trigger or numeric model without moving the floor.
-//
-// The linedef causing the change and the type of change is passed
-// Returns true if any sector changes
-//
-// jff 3/15/98 added to better support generalized sector types
-//
+
+/* EV_DoChange() */
+
+/* Handle pure change types. These change floor texture and sector type */
+/* by trigger or numeric model without moving the floor. */
+
+/* The linedef causing the change and the type of change is passed */
+/* Returns true if any sector changes */
+
+/* jff 3/15/98 added to better support generalized sector types */
+
 int EV_DoChange
 ( line_t*       line,
   change_e      changetype )
@@ -676,14 +676,14 @@ int EV_DoChange
 
   secnum = -1;
   rtn = 0;
-  // change all sectors with the same tag as the linedef
+  /* change all sectors with the same tag as the linedef */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
     sec = &sectors[secnum];
 
     rtn = 1;
 
-    // handle trigger or numeric change type
+    /* handle trigger or numeric change type */
     switch(changetype)
     {
       case trigChangeOnly:
@@ -693,7 +693,7 @@ int EV_DoChange
         break;
       case numChangeOnly:
         secm = P_FindModelFloorSector(sec->floorheight,secnum);
-        if (secm) // if no model, no change
+        if (secm) /* if no model, no change */
         {
           sec->floorpic = secm->floorpic;
           sec->special = secm->special;
@@ -752,29 +752,29 @@ int EV_BuildStairs
   int                   minssec = -1;
   int                   rtn = 0;
 
-  //e6y
+  /*e6y */
   int           secnum = -1;
   sector_t*     sec;
-  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_stair; else {return rtn;}};//e6y
+  if (ProcessNoTagLines(line, &sec, &secnum)) {if (zerotag_manual) goto manual_stair; else {return rtn;}};/*e6y */
 
-  // start a stair at each sector tagged the same as the linedef
+  /* start a stair at each sector tagged the same as the linedef */
   while ((ssec = P_FindSectorFromLineTagWithLowerBound(line,ssec,minssec)) >= 0)
   {
-   //e6y int           
+   /*e6y int */
    secnum = ssec;
-   //e6y sector_t*     
+   /*e6y sector_t* */
    sec = &sectors[secnum];
 
-manual_stair://e6y
-   // don't start a stair if the first step's floor is already moving
-   if (!P_SectorActive(floor_special,sec)) { //jff 2/22/98
+manual_stair:/*e6y */
+   /* don't start a stair if the first step's floor is already moving */
+   if (!P_SectorActive(floor_special,sec)) { /*jff 2/22/98 */
     floormove_t*  floor;
     int           texture, height;
     fixed_t       stairsize;
     fixed_t       speed;
     int           ok;
 
-    // create new floor thinker for first step
+    /* create new floor thinker for first step */
     rtn = 1;
     floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
     memset(floor, 0, sizeof(*floor));
@@ -783,23 +783,23 @@ manual_stair://e6y
     floor->thinker.function = T_MoveFloor;
     floor->direction = 1;
     floor->sector = sec;
-    floor->type = buildStair;   //jff 3/31/98 do not leave uninited
+    floor->type = buildStair;   /*jff 3/31/98 do not leave uninited */
 
-    // set up the speed and stepsize according to the stairs type
+    /* set up the speed and stepsize according to the stairs type */
     switch(type)
     {
-      default: // killough -- prevent compiler warning
+      default: /* killough -- prevent compiler warning */
       case build8:
         speed = FLOORSPEED/4;
         stairsize = 8*FRACUNIT;
         if (!demo_compatibility)
-          floor->crush = false; //jff 2/27/98 fix uninitialized crush field
-        // e6y
-        // Uninitialized crush field will not be equal to 0 or 1 (true)
-        // with high probability. So, initialize it with any other value
-        // There is no more desync on icarus.wad/ic29uv.lmp
-        // http://competn.doom2.net/pub/sda/i-o/icuvlmps.zip
-        // http://www.doomworld.com/idgames/index.php?id=5191
+          floor->crush = false; /*jff 2/27/98 fix uninitialized crush field */
+        /* e6y */
+        /* Uninitialized crush field will not be equal to 0 or 1 (true) */
+        /* with high probability. So, initialize it with any other value */
+        /* There is no more desync on icarus.wad/ic29uv.lmp */
+        /* http://competn.doom2.net/pub/sda/i-o/icuvlmps.zip */
+        /* http://www.doomworld.com/idgames/index.php?id=5191 */
         else
         {
           if (!prboom_comp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state)
@@ -811,10 +811,10 @@ manual_stair://e6y
         speed = FLOORSPEED*4;
         stairsize = 16*FRACUNIT;
         if (!demo_compatibility)
-          floor->crush = true;  //jff 2/27/98 fix uninitialized crush field
-        // e6y
-        // Uninitialized crush field will not be equal to 0 or 1 (true)
-        // with high probability. So, initialize it with any other value
+          floor->crush = true;  /*jff 2/27/98 fix uninitialized crush field */
+        /* e6y */
+        /* Uninitialized crush field will not be equal to 0 or 1 (true) */
+        /* with high probability. So, initialize it with any other value */
         else
         {
           if (!prboom_comp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state)
@@ -829,10 +829,10 @@ manual_stair://e6y
 
     texture = sec->floorpic;
 
-    // Find next sector to raise
-    //   1. Find 2-sided line with same sector side[0] (lowest numbered)
-    //   2. Other side is the next sector to raise
-    //   3. Unless already moving, or different texture, then stop building
+    /* Find next sector to raise */
+    /*   1. Find 2-sided line with same sector side[0] (lowest numbered) */
+    /*   2. Other side is the next sector to raise */
+    /*   3. Unless already moving, or different texture, then stop building */
     do
     {
       int i;
@@ -851,10 +851,10 @@ manual_stair://e6y
           continue;
 
         tsec = (sec->lines[i])->backsector;
-        if (!tsec) continue;     //jff 5/7/98 if no backside, continue
+        if (!tsec) continue;     /*jff 5/7/98 if no backside, continue */
         newsecnum = tsec->iSectorID;
 
-        // if sector's floor is different texture, look for another
+        /* if sector's floor is different texture, look for another */
         if (tsec->floorpic != texture)
           continue;
 
@@ -864,10 +864,10 @@ manual_stair://e6y
    *  except if we're emulating MBF which perversly reverted the fix
    */
         if (comp[comp_stairs] || (compatibility_level == mbf_compatibility))
-          height += stairsize; // jff 6/28/98 change demo compatibility
+          height += stairsize; /* jff 6/28/98 change demo compatibility */
 
-        // if sector's floor already moving, look for another
-        if (P_SectorActive(floor_special,tsec)) //jff 2/22/98
+        /* if sector's floor already moving, look for another */
+        if (P_SectorActive(floor_special,tsec)) /*jff 2/22/98 */
           continue;
 
   /* cph - see comment above - do this iff we didn't do so above */
@@ -877,24 +877,24 @@ manual_stair://e6y
         sec = tsec;
         secnum = newsecnum;
 
-        // create and initialize a thinker for the next step
+        /* create and initialize a thinker for the next step */
         floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
         memset(floor, 0, sizeof(*floor));
         P_AddThinker (&floor->thinker);
 
-        sec->floordata = floor; //jff 2/22/98
+        sec->floordata = floor; /*jff 2/22/98 */
         floor->thinker.function = T_MoveFloor;
         floor->direction = 1;
         floor->sector = sec;
         floor->speed = speed;
         floor->floordestheight = height;
-        floor->type = buildStair; //jff 3/31/98 do not leave uninited
-        //jff 2/27/98 fix uninitialized crush field
+        floor->type = buildStair; /*jff 3/31/98 do not leave uninited */
+        /*jff 2/27/98 fix uninitialized crush field */
         if (!demo_compatibility)
           floor->crush = type==build8? false : true;
-        // e6y
-        // Uninitialized crush field will not be equal to 0 or 1 (true)
-        // with high probability. So, initialize it with any other value
+        /* e6y */
+        /* Uninitialized crush field will not be equal to 0 or 1 (true) */
+        /* with high probability. So, initialize it with any other value */
         else
         {
           if (!prboom_comp[PC_UNINITIALIZE_CRUSH_FIELD_FOR_STAIRS].state)
@@ -904,7 +904,7 @@ manual_stair://e6y
         ok = 1;
         break;
       }
-    } while(ok);      // continue until no next step is found
+    } while(ok);      /* continue until no next step is found */
 
    }
    /* killough 10/98: compatibility option */
@@ -923,20 +923,20 @@ manual_stair://e6y
        ssec = -1; minssec = secnum;
      }
    }
-    if (zerotag_manual) return rtn; //e6y
+    if (zerotag_manual) return rtn; /*e6y */
   }
   return rtn;
 }
 
-//
-// EV_DoDonut()
-//
-// Handle donut function: lower pillar, raise surrounding pool, both to height,
-// texture and type of the sector surrounding the pool.
-//
-// Passed the linedef that triggered the donut
-// Returns whether a thinker was created
-//
+
+/* EV_DoDonut() */
+
+/* Handle donut function: lower pillar, raise surrounding pool, both to height, */
+/* texture and type of the sector surrounding the pool. */
+
+/* Passed the linedef that triggered the donut */
+/* Returns whether a thinker was created */
+
 int EV_DoDonut(line_t*  line)
 {
   sector_t* s1;
@@ -947,25 +947,25 @@ int EV_DoDonut(line_t*  line)
   int       i;
   floormove_t* floor;
   
-  //e6y
+  /*e6y */
   fixed_t s3_floorheight;
   short s3_floorpic;
 
   secnum = -1;
   rtn = 0;
-  // do function on all sectors with same tag as linedef
+  /* do function on all sectors with same tag as linedef */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
-    s1 = &sectors[secnum];                // s1 is pillar's sector
+    s1 = &sectors[secnum];                /* s1 is pillar's sector */
 
-    // do not start the donut if the pillar is already moving
-    if (P_SectorActive(floor_special,s1)) //jff 2/22/98
+    /* do not start the donut if the pillar is already moving */
+    if (P_SectorActive(floor_special,s1)) /*jff 2/22/98 */
       continue;
 
-    s2 = getNextSector(s1->lines[0],s1);  // s2 is pool's sector
+    s2 = getNextSector(s1->lines[0],s1);  /* s2 is pool's sector */
     
-    // note lowest numbered line around
-    // pillar must be two-sided
+    /* note lowest numbered line around */
+    /* pillar must be two-sided */
     if (!s2)
     {
       if (demo_compatibility)
@@ -986,18 +986,18 @@ int EV_DoDonut(line_t*  line)
     /* do not start the donut if the pool is already moving
      * cph - DEMOSYNC - was !compatibility */
     if (!comp[comp_floors] && P_SectorActive(floor_special,s2))
-      continue;                           //jff 5/7/98
+      continue;                           /*jff 5/7/98 */
 
-    // find a two sided line around the pool whose other side isn't the pillar
+    /* find a two sided line around the pool whose other side isn't the pillar */
     for (i = 0;i < s2->linecount;i++)
     {
-      //jff 3/29/98 use true two-sidedness, not the flag
-      // killough 4/5/98: changed demo_compatibility to compatibility
+      /*jff 3/29/98 use true two-sidedness, not the flag */
+      /* killough 4/5/98: changed demo_compatibility to compatibility */
       if (comp[comp_model])
       {
-        // original code:   !s2->lines[i]->flags & ML_TWOSIDED
-        // equivalent to:   (!s2->lines[i]->flags) & ML_TWOSIDED , i.e. 0
-        // should be:       !(s2->lines[i]->flags & ML_TWOSIDED)
+        /* original code:   !s2->lines[i]->flags & ML_TWOSIDED */
+        /* equivalent to:   (!s2->lines[i]->flags) & ML_TWOSIDED , i.e. 0 */
+        /* should be:       !(s2->lines[i]->flags & ML_TWOSIDED) */
         if (((!s2->lines[i]->flags) & ML_TWOSIDED) ||
             (s2->lines[i]->backsector == s1))
           continue;
@@ -1005,16 +1005,16 @@ int EV_DoDonut(line_t*  line)
       else if (!s2->lines[i]->backsector || s2->lines[i]->backsector == s1)
         continue;
 
-      rtn = 1; //jff 1/26/98 no donut action - no switch change on return
+      rtn = 1; /*jff 1/26/98 no donut action - no switch change on return */
 
-      s3 = s2->lines[i]->backsector;      // s3 is model sector for changes
+      s3 = s2->lines[i]->backsector;      /* s3 is model sector for changes */
       
       if (!s3)
       {
-        // e6y
-        // s3->floorheight is an int at 0000:0000
-        // s3->floorpic is a short at 0000:0008
-        // Trying to emulate
+        /* e6y */
+        /* s3->floorheight is an int at 0000:0000 */
+        /* s3->floorpic is a short at 0000:0008 */
+        /* Trying to emulate */
         lprintf(LO_ERROR,
           "EV_DoDonut: Access violation at linedef %d, sector %d. "
           "Unexpected behavior may occur in Vanilla Doom.\n",
@@ -1036,11 +1036,11 @@ int EV_DoDonut(line_t*  line)
         s3_floorpic = s3->floorpic;
       }
 
-      //  Spawn rising slime
+      /*  Spawn rising slime */
       floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
       memset(floor, 0, sizeof(*floor));
       P_AddThinker (&floor->thinker);
-      s2->floordata = floor; //jff 2/22/98
+      s2->floordata = floor; /*jff 2/22/98 */
       floor->thinker.function = T_MoveFloor;
       floor->type = donutRaise;
       floor->crush = false;
@@ -1051,11 +1051,11 @@ int EV_DoDonut(line_t*  line)
       floor->newspecial = 0;
       floor->floordestheight = s3_floorheight;
 
-      //  Spawn lowering donut-hole pillar
+      /*  Spawn lowering donut-hole pillar */
       floor = Z_Malloc (sizeof(*floor), PU_LEVSPEC, 0);
       memset(floor, 0, sizeof(*floor));
       P_AddThinker (&floor->thinker);
-      s1->floordata = floor; //jff 2/22/98
+      s1->floordata = floor; /*jff 2/22/98 */
       floor->thinker.function = T_MoveFloor;
       floor->type = lowerFloor;
       floor->crush = false;
@@ -1069,15 +1069,15 @@ int EV_DoDonut(line_t*  line)
   return rtn;
 }
 
-//
-// EV_DoElevator
-//
-// Handle elevator linedef types
-//
-// Passed the linedef that triggered the elevator and the elevator action
-//
-// jff 2/22/98 new type to move floor and ceiling in parallel
-//
+
+/* EV_DoElevator */
+
+/* Handle elevator linedef types */
+
+/* Passed the linedef that triggered the elevator and the elevator action */
+
+/* jff 2/22/98 new type to move floor and ceiling in parallel */
+
 int EV_DoElevator
 ( line_t*       line,
   elevator_e    elevtype )
@@ -1089,29 +1089,29 @@ int EV_DoElevator
 
   secnum = -1;
   rtn = 0;
-  // act on all sectors with the same tag as the triggering linedef
+  /* act on all sectors with the same tag as the triggering linedef */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
     sec = &sectors[secnum];
 
-    // If either floor or ceiling is already activated, skip it
-    if (sec->floordata || sec->ceilingdata) //jff 2/22/98
+    /* If either floor or ceiling is already activated, skip it */
+    if (sec->floordata || sec->ceilingdata) /*jff 2/22/98 */
       continue;
 
-    // create and initialize new elevator thinker
+    /* create and initialize new elevator thinker */
     rtn = 1;
     elevator = Z_Malloc (sizeof(*elevator), PU_LEVSPEC, 0);
     memset(elevator, 0, sizeof(*elevator));
     P_AddThinker (&elevator->thinker);
-    sec->floordata = elevator; //jff 2/22/98
-    sec->ceilingdata = elevator; //jff 2/22/98
+    sec->floordata = elevator; /*jff 2/22/98 */
+    sec->ceilingdata = elevator; /*jff 2/22/98 */
     elevator->thinker.function = T_MoveElevator;
     elevator->type = elevtype;
 
-    // set up the fields according to the type of elevator action
+    /* set up the fields according to the type of elevator action */
     switch(elevtype)
     {
-        // elevator down to next floor
+        /* elevator down to next floor */
       case elevateDown:
         elevator->direction = -1;
         elevator->sector = sec;
@@ -1122,7 +1122,7 @@ int EV_DoElevator
           elevator->floordestheight + sec->ceilingheight - sec->floorheight;
         break;
 
-        // elevator up to next floor
+        /* elevator up to next floor */
       case elevateUp:
         elevator->direction = 1;
         elevator->sector = sec;
@@ -1133,7 +1133,7 @@ int EV_DoElevator
           elevator->floordestheight + sec->ceilingheight - sec->floorheight;
         break;
 
-        // elevator to floor height of activating switch's front sector
+        /* elevator to floor height of activating switch's front sector */
       case elevateCurrent:
         elevator->sector = sec;
         elevator->speed = ELEVATORSPEED;

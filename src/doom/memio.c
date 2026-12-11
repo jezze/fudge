@@ -1,31 +1,31 @@
-// Emacs style mode select   -*- C++ -*-
-//-----------------------------------------------------------------------------
-//
-// Copyright(C) 1993-1996 Id Software, Inc.
-// Copyright(C) 2005 Simon Howard
-//
-// This program is free software; you can redistribute it and/or
-// modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; either version 2
-// of the License, or (at your option) any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
-// 02111-1307, USA.
-//
-// Emulates the IO functions in C stdio.h reading and writing to
-// memory.
-//
+/* Emacs style mode select   -*- C++ -*- */
+/*----------------------------------------------------------------------------- */
 
-// e6y
-// All tabs are replaced with spaces.
-// Fixed eol style of files.
+/* Copyright(C) 1993-1996 Id Software, Inc. */
+/* Copyright(C) 2005 Simon Howard */
+
+/* This program is free software; you can redistribute it and/or */
+/* modify it under the terms of the GNU General Public License */
+/* as published by the Free Software Foundation; either version 2 */
+/* of the License, or (at your option) any later version. */
+
+/* This program is distributed in the hope that it will be useful, */
+/* but WITHOUT ANY WARRANTY; without even the implied warranty of */
+/* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the */
+/* GNU General Public License for more details. */
+
+/* You should have received a copy of the GNU General Public License */
+/* along with this program; if not, write to the Free Software */
+/* Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA */
+/* 02111-1307, USA. */
+
+/* Emulates the IO functions in C stdio.h reading and writing to */
+/* memory. */
+
+
+/* e6y */
+/* All tabs are replaced with spaces. */
+/* Fixed eol style of files. */
 
 #include "port.h"
 
@@ -35,7 +35,7 @@
 
 typedef enum {
   MODE_READ,
-  MODE_WRITE,
+  MODE_WRITE
 } memfile_mode_t;
 
 struct _MEMFILE {
@@ -46,7 +46,7 @@ struct _MEMFILE {
   memfile_mode_t mode;
 };
 
-// Open a memory area for reading
+/* Open a memory area for reading */
 
 MEMFILE *mem_fopen_read(const void *buf, size_t buflen)
 {
@@ -62,7 +62,7 @@ MEMFILE *mem_fopen_read(const void *buf, size_t buflen)
   return file;
 }
 
-// Read bytes
+/* Read bytes */
 
 size_t mem_fread(void *buf, size_t size, size_t nmemb, MEMFILE *stream)
 {
@@ -74,7 +74,7 @@ size_t mem_fread(void *buf, size_t size, size_t nmemb, MEMFILE *stream)
     return -1;
   }
 
-  // Trying to read more bytes than we have left?
+  /* Trying to read more bytes than we have left? */
 
   items = nmemb;
 
@@ -83,18 +83,18 @@ size_t mem_fread(void *buf, size_t size, size_t nmemb, MEMFILE *stream)
     items = (stream->buflen - stream->position) / size;
   }
 
-  // Copy bytes to buffer
+  /* Copy bytes to buffer */
 
   memcpy(buf, stream->buf + stream->position, items * size);
 
-  // Update position
+  /* Update position */
 
   stream->position += items * size;
 
   return items;
 }
 
-// Open a memory area for writing
+/* Open a memory area for writing */
 
 MEMFILE *mem_fopen_write(void)
 {
@@ -111,7 +111,7 @@ MEMFILE *mem_fopen_write(void)
   return file;
 }
 
-// Write bytes to stream
+/* Write bytes to stream */
 
 size_t mem_fwrite(const void *ptr, size_t size, size_t nmemb, MEMFILE *stream)
 {
@@ -122,8 +122,8 @@ size_t mem_fwrite(const void *ptr, size_t size, size_t nmemb, MEMFILE *stream)
     return -1;
   }
 
-  // More bytes than can fit in the buffer?
-  // If so, reallocate bigger.
+  /* More bytes than can fit in the buffer? */
+  /* If so, reallocate bigger. */
 
   bytes = size * nmemb;
 
@@ -138,7 +138,7 @@ size_t mem_fwrite(const void *ptr, size_t size, size_t nmemb, MEMFILE *stream)
     stream->alloced *= 2;
   }
 
-  // Copy into buffer
+  /* Copy into buffer */
 
   memcpy(stream->buf + stream->position, ptr, bytes);
   stream->position += bytes;

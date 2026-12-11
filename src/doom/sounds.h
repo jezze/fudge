@@ -35,9 +35,9 @@
 #ifndef __SOUNDS__
 #define __SOUNDS__
 
-//
-// SoundFX struct.
-//
+
+/* SoundFX struct. */
+
 
 struct sfxinfo_struct;
 
@@ -45,63 +45,63 @@ typedef struct sfxinfo_struct sfxinfo_t;
 
 struct sfxinfo_struct {
 
-  // up to 6-character name
-  const char *name; // CPhipps - const
+  /* up to 6-character name */
+  const char *name; /* CPhipps - const */
 
-  // Sfx singularity (only one at a time)
+  /* Sfx singularity (only one at a time) */
   int singularity;
 
-  // Sfx priority
+  /* Sfx priority */
   int priority;
 
-  // referenced sound if a link
+  /* referenced sound if a link */
   sfxinfo_t *link;
 
-  // pitch if a link
+  /* pitch if a link */
   int pitch;
 
-  // volume if a link
+  /* volume if a link */
   int volume;
 
-  // sound data
+  /* sound data */
   void *data;
 
-  // this is checked every second to see if sound
-  // can be thrown out (if 0, then decrement, if -1,
-  // then throw out, if > 0, then it is in use)
+  /* this is checked every second to see if sound */
+  /* can be thrown out (if 0, then decrement, if -1, */
+  /* then throw out, if > 0, then it is in use) */
   int usefulness;
 
-  // lump number of sfx
+  /* lump number of sfx */
   int lumpnum;
 };
 
-//
-// MusicInfo struct.
-//
+
+/* MusicInfo struct. */
+
 
 typedef struct {
-  // up to 6-character name
-  const char *name; // CPhipps - const
+  /* up to 6-character name */
+  const char *name; /* CPhipps - const */
 
-  // lump number of music
+  /* lump number of music */
   int lumpnum;
 
   /* music data - cphipps 4/11 made const void* */
   const void *data;
 
-  // music handle once registered
+  /* music handle once registered */
   int handle;
 } musicinfo_t;
 
-// the complete set of sound effects
+/* the complete set of sound effects */
 extern sfxinfo_t    S_sfx[];
 
-// the complete set of music
+/* the complete set of music */
 extern musicinfo_t  S_music[];
 
-//
-// Identifiers for all music in game.
-//
+
+/* Identifiers for all music in game. */
+
 
 typedef enum {
   mus_None,
@@ -175,9 +175,9 @@ typedef enum {
   NUMMUSIC
 } musicenum_t;
 
-//
-// Identifiers for all sfx in game.
-//
+
+/* Identifiers for all sfx in game. */
+
 
 typedef enum {
   sfx_None,
@@ -299,7 +299,7 @@ typedef enum {
   sfx_dgpain,
 #endif
 
-  //e6y
+  /*e6y */
   sfx_secret,
   sfx_gibdth,
 

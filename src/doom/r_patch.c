@@ -73,54 +73,54 @@
 #include "v_video.h"
 #include "port.h"
 
-// posts are runs of non masked source pixels
+/* posts are runs of non masked source pixels */
 typedef struct
 {
-  byte topdelta; // -1 is the last post in a column
-  byte length;   // length data bytes follows
+  byte topdelta; /* -1 is the last post in a column */
+  byte length;   /* length data bytes follows */
 } post_t;
 
-// column_t is a list of 0 or more post_t, (byte)-1 terminated
+/* column_t is a list of 0 or more post_t, (byte)-1 terminated */
 typedef post_t column_t;
 
-//
-// Patches.
-// A patch holds one or more columns.
-// Patches are used for sprites and all masked pictures,
-// and we compose textures from the TEXTURE1/2 lists
-// of patches.
-//
+
+/* Patches. */
+/* A patch holds one or more columns. */
+/* Patches are used for sprites and all masked pictures, */
+/* and we compose textures from the TEXTURE1/2 lists */
+/* of patches. */
+
 
 typedef struct
 {
-  short width, height;  // bounding box size
-  short leftoffset;     // pixels to the left of origin
-  short topoffset;      // pixels below the origin
-  int columnofs[8];     // only [width] used
+  short width, height;  /* bounding box size */
+  short leftoffset;     /* pixels to the left of origin */
+  short topoffset;      /* pixels below the origin */
+  int columnofs[8];     /* only [width] used */
 } patch_t;
 
-//---------------------------------------------------------------------------
-// Re-engineered patch support
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
+/* Re-engineered patch support */
+/*--------------------------------------------------------------------------- */
 static rpatch_t *patches = 0;
 
 static rpatch_t *texture_composites = 0;
 
-// indices of two duplicate PLAYPAL entries, second is -1 if none found
+/* indices of two duplicate PLAYPAL entries, second is -1 if none found */
 static int playpal_transparent, playpal_duplicate;
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 void R_InitPatches(void) {
   if (!patches)
   {
     patches = malloc(numlumps * sizeof(rpatch_t));
-    // clear out new patches to signal they're uninitialized
+    /* clear out new patches to signal they're uninitialized */
     memset(patches, 0, sizeof(rpatch_t)*numlumps);
   }
   if (!texture_composites)
   {
     texture_composites = malloc(numtextures * sizeof(rpatch_t));
-    // clear out new patches to signal they're uninitialized
+    /* clear out new patches to signal they're uninitialized */
     memset(texture_composites, 0, sizeof(rpatch_t)*numtextures);
   }
 
@@ -129,8 +129,8 @@ void R_InitPatches(void) {
     int lump = W_GetNumForName("PLAYPAL");
     const byte *playpal = W_CacheLumpNum(lump);
 
-    // find two duplicate palette entries. use one for transparency.
-    // rewrite source pixels in patches to the other on composition.
+    /* find two duplicate palette entries. use one for transparency. */
+    /* rewrite source pixels in patches to the other on composition. */
 
     int i, j, found = 0;
 
@@ -150,10 +150,10 @@ void R_InitPatches(void) {
         break;
     }
 
-    if (found) { // found duplicate
+    if (found) { /* found duplicate */
       playpal_transparent = i;
       playpal_duplicate   = j;
-    } else { // no duplicate: use 255 for transparency, as done previously
+    } else { /* no duplicate: use 255 for transparency, as done previously */
       playpal_transparent = 255;
       playpal_duplicate   = -1;
     }
@@ -162,7 +162,7 @@ void R_InitPatches(void) {
   }
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 void R_FlushAllPatches(void) {
   int i;
 
@@ -184,7 +184,7 @@ void R_FlushAllPatches(void) {
   }
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 int R_NumPatchWidth(int lump)
 {
   const rpatch_t *patch = R_CachePatchNum(lump);
@@ -193,7 +193,7 @@ int R_NumPatchWidth(int lump)
   return width;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 int R_NumPatchHeight(int lump)
 {
   const rpatch_t *patch = R_CachePatchNum(lump);
@@ -202,7 +202,7 @@ int R_NumPatchHeight(int lump)
   return height;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 static int getPatchIsNotTileable(const patch_t *patch) {
   int x=0, numPosts, lastColumnDelta = 0;
   const column_t *column;
@@ -216,7 +216,7 @@ static int getPatchIsNotTileable(const patch_t *patch) {
 
     numPosts = 0;
     while (column->topdelta != 0xff) {
-      // check to see if a corner pixel filled
+      /* check to see if a corner pixel filled */
       if (x == 0 && column->topdelta == 0) cornerCount++;
       else if (x == 0 && column->topdelta + column->length >= LittleShort(patch->height)) cornerCount++;
       else if (x == LittleShort(patch->width)-1 && column->topdelta == 0) cornerCount++;
@@ -231,7 +231,7 @@ static int getPatchIsNotTileable(const patch_t *patch) {
   return hasAHole;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 static int getIsSolidAtSpot(const column_t *column, int spot) {
   if (!column) return 0;
   while (column->topdelta != 0xff) {
@@ -242,10 +242,10 @@ static int getIsSolidAtSpot(const column_t *column, int spot) {
   return 0;
 }
 
-//---------------------------------------------------------------------------
-// Used to determine whether a column edge (top or bottom) should slope
-// up or down for smoothed masked edges - POPE
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
+/* Used to determine whether a column edge (top or bottom) should slope */
+/* up or down for smoothed masked edges - POPE */
+/*--------------------------------------------------------------------------- */
 static int getColumnEdgeSlope(const column_t *prevcolumn, const column_t *nextcolumn, int spot) {
   int holeToLeft = !getIsSolidAtSpot(prevcolumn, spot);
   int holeToRight = !getIsSolidAtSpot(nextcolumn, spot);
@@ -255,42 +255,42 @@ static int getColumnEdgeSlope(const column_t *prevcolumn, const column_t *nextco
   return 0;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 static void FillEmptySpace(rpatch_t *patch)
 {
   int x, y, w, h, numpix, pass, transparent, has_holes;
   byte *orig, *copy, *src, *dest, *prev, *next;
 
-  // loop over patch looking for transparent pixels next to solid ones
-  // copy solid pixels into the spaces, dilating the patch outwards
-  // repeat either a fixed number of times or until all space is filled
-  // this eliminates artifacts surrounding weapon sprites (e.g. chainsaw)
+  /* loop over patch looking for transparent pixels next to solid ones */
+  /* copy solid pixels into the spaces, dilating the patch outwards */
+  /* repeat either a fixed number of times or until all space is filled */
+  /* this eliminates artifacts surrounding weapon sprites (e.g. chainsaw) */
 
   w = patch->width;
   h = patch->height;
   numpix = w * h;
 
-  // alternate between two buffers to avoid "overlapping memcpy"-like symptoms
+  /* alternate between two buffers to avoid "overlapping memcpy"-like symptoms */
   orig = patch->pixels;
   copy = malloc(numpix);
 
-  for (pass = 0; pass < 8; pass++) // arbitrarily chosen limit (must be even)
+  for (pass = 0; pass < 8; pass++) /* arbitrarily chosen limit (must be even) */
   {
-    // copy src to dest, then switch them on next pass
-    // (this requires an even number of passes)
+    /* copy src to dest, then switch them on next pass */
+    /* (this requires an even number of passes) */
     src  = ((pass & 1) == 0) ? orig : copy;
     dest = ((pass & 1) == 0) ? copy : orig;
 
-    // previous and next columns adjacent to current column x
-    // these pointers must not be dereferenced without appropriate checks
-    prev = src - h; // only valid when x > 0
-    next = src + h; // only valid when x < w-1
+    /* previous and next columns adjacent to current column x */
+    /* these pointers must not be dereferenced without appropriate checks */
+    prev = src - h; /* only valid when x > 0 */
+    next = src + h; /* only valid when x < w-1 */
 
-    has_holes = 0; // if the patch has any holes at all
-    transparent = 0; // number of pixels this pass did not handle
+    has_holes = 0; /* if the patch has any holes at all */
+    transparent = 0; /* number of pixels this pass did not handle */
 
-    // detect transparent pixels on edges, copy solid colour into the space
-    // the order of directions (up,down,left,right) is arbitrarily chosen
+    /* detect transparent pixels on edges, copy solid colour into the space */
+    /* the order of directions (up,down,left,right) is arbitrarily chosen */
     for (x = 0; x < w; x++)
     {
       for (y = 0; y < h; y++)
@@ -298,54 +298,54 @@ static void FillEmptySpace(rpatch_t *patch)
         if (*src == playpal_transparent) has_holes = 1;
 
         if (*src != playpal_transparent)
-          *dest = *src; // already a solid pixel, just copy it over
+          *dest = *src; /* already a solid pixel, just copy it over */
         else if (y > 0 && *(src-1) != playpal_transparent)
-          *dest = *(src - 1); // solid pixel above
+          *dest = *(src - 1); /* solid pixel above */
         else if (y < h-1 && *(src+1) != playpal_transparent)
-          *dest = *(src + 1); // solid pixel below
+          *dest = *(src + 1); /* solid pixel below */
         else if (x > 0 && *prev != playpal_transparent)
-          *dest = *prev; // solid pixel to left
+          *dest = *prev; /* solid pixel to left */
         else if (x < w-1 && *next != playpal_transparent)
-          *dest = *next; // solid pixel to right
-        else // transparent pixel with no adjacent solid pixels
-          *dest = *src, transparent++; // count unhandled pixels
+          *dest = *next; /* solid pixel to right */
+        else /* transparent pixel with no adjacent solid pixels */
+          *dest = *src, transparent++; /* count unhandled pixels */
 
         prev++, src++, next++, dest++;
       }
     }
 
-    if (transparent == 0) // no more transparent pixels to fill
+    if (transparent == 0) /* no more transparent pixels to fill */
     {
-      if ((pass & 1) == 0) // dest was copy, src was orig: orig needs update
+      if ((pass & 1) == 0) /* dest was copy, src was orig: orig needs update */
         memcpy(orig, copy, numpix);
       break;
     }
     else if (transparent == numpix)
-      break; // avoid infinite loop on entirely transparent patches (STBR127)
+      break; /* avoid infinite loop on entirely transparent patches (STBR127) */
   }
 
   free(copy);
 
-  // copy top row of patch into any space at bottom, and vice versa
-  // a hack to fix erroneous row of pixels at top of firing chaingun
+  /* copy top row of patch into any space at bottom, and vice versa */
+  /* a hack to fix erroneous row of pixels at top of firing chaingun */
 
   for (x = 0, src = orig, dest = src + h-1; x < w; x++, src += h, dest += h)
   {
     if (*src != playpal_transparent && *dest == playpal_transparent)
-      *dest = *src; // bottom transparent, top solid
+      *dest = *src; /* bottom transparent, top solid */
     else if (*src == playpal_transparent && *dest != playpal_transparent)
-      *src = *dest; // top transparent, bottom solid
+      *src = *dest; /* top transparent, bottom solid */
   }
 
   if (has_holes)
     patch->flags |= PATCH_HASHOLES;
 }
 
-//==========================================================================
-//
-// Checks if the lump can be a Doom patch
-//
-//==========================================================================
+/*========================================================================== */
+
+/* Checks if the lump can be a Doom patch */
+
+/*========================================================================== */
 
 static dboolean CheckIfPatch(int lump)
 {
@@ -356,7 +356,7 @@ static dboolean CheckIfPatch(int lump)
 
   size = W_LumpLength(lump);
   
-  // minimum length of a valid Doom patch
+  /* minimum length of a valid Doom patch */
   if (size < 13)
     return false;
 
@@ -369,17 +369,17 @@ static dboolean CheckIfPatch(int lump)
 
   if (result)
   {
-    // The dimensions seem like they might be valid for a patch, so
-    // check the column directory for extra security. All columns 
-    // must begin after the column directory, and none of them must
-    // point past the end of the patch.
+    /* The dimensions seem like they might be valid for a patch, so */
+    /* check the column directory for extra security. All columns */
+    /* must begin after the column directory, and none of them must */
+    /* point past the end of the patch. */
     int x;
 
     for (x = 0; x < width; x++)
     {
       unsigned int ofs = LittleLong(patch->columnofs[x]);
 
-      // Need one byte for an empty column (but there's patches that don't know that!)
+      /* Need one byte for an empty column (but there's patches that don't know that!) */
       if (ofs < (unsigned int)width * 4 + 8 || ofs >= (unsigned int)size)
       {
         result = false;
@@ -392,16 +392,16 @@ static dboolean CheckIfPatch(int lump)
   return result;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 static void StorePixel(rpatch_t *patch, int x, int y, byte color)
 {
-  // write pixel to patch, substituting for playpal_transparent as needed
+  /* write pixel to patch, substituting for playpal_transparent as needed */
   if (color == playpal_transparent && playpal_duplicate >= 0)
     color = playpal_duplicate;
   patch->pixels[x * patch->height + y] = color;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 static void createPatch(int id) {
   rpatch_t *patch;
   const int patchNum = id;
@@ -432,7 +432,7 @@ static void createPatch(int id) {
   oldPatch = (const patch_t*)W_CacheLumpNum(patchNum);
 
   patch = &patches[id];
-  // proff - 2003-02-16 What about endianess?
+  /* proff - 2003-02-16 What about endianess? */
   patch->width = LittleShort(oldPatch->width);
   patch->widthmask = 0;
   patch->height = LittleShort(oldPatch->height);
@@ -443,11 +443,11 @@ static void createPatch(int id) {
     patch->flags |= PATCH_ISNOTTILEABLE;
 
 
-  // work out how much memory we need to allocate for this patch's data
+  /* work out how much memory we need to allocate for this patch's data */
   pixelDataSize = (patch->width * patch->height + 4) & ~3;
   columnsDataSize = sizeof(rcolumn_t) * patch->width;
 
-  // count the number of posts in each column
+  /* count the number of posts in each column */
   numPostsInColumn = malloc(sizeof(int) * patch->width);
   numPostsTotal = 0;
 
@@ -463,23 +463,23 @@ static void createPatch(int id) {
 
   postsDataSize = numPostsTotal * sizeof(rpost_t);
 
-  // allocate our data chunk
+  /* allocate our data chunk */
   dataSize = pixelDataSize + columnsDataSize + postsDataSize;
   patch->data = (unsigned char*)Z_Malloc(dataSize, PU_CACHE, (void **)&patch->data);
   memset(patch->data, 0, dataSize);
 
-  // set out pixel, column, and post pointers into our data array
+  /* set out pixel, column, and post pointers into our data array */
   patch->pixels = patch->data;
   patch->columns = (rcolumn_t*)((unsigned char*)patch->pixels + pixelDataSize);
   patch->posts = (rpost_t*)((unsigned char*)patch->columns + columnsDataSize);
 
-  // sanity check that we've got all the memory allocated we need
+  /* sanity check that we've got all the memory allocated we need */
   assert((((byte*)patch->posts  + numPostsTotal*sizeof(rpost_t)) - (byte*)patch->data) == dataSize);
 
   if (playpal_transparent != 0)
     memset(patch->pixels, playpal_transparent, (patch->width*patch->height));
 
-  // fill in the pixels, posts, and columns
+  /* fill in the pixels, posts, and columns */
   numPostsUsedSoFar = 0;
   for (x=0; x<patch->width; x++) {
     int top = -1;
@@ -487,14 +487,14 @@ static void createPatch(int id) {
     oldColumn = (const column_t *)((const byte *)oldPatch + LittleLong(oldPatch->columnofs[x]));
 
     if (patch->flags&PATCH_ISNOTTILEABLE) {
-      // non-tiling
+      /* non-tiling */
       if (x == 0) oldPrevColumn = 0;
       else oldPrevColumn = (const column_t *)((const byte *)oldPatch + LittleLong(oldPatch->columnofs[x-1]));
       if (x == patch->width-1) oldNextColumn = 0;
       else oldNextColumn = (const column_t *)((const byte *)oldPatch + LittleLong(oldPatch->columnofs[x+1]));
     }
     else {
-      // tiling
+      /* tiling */
       int prevColumnIndex = x-1;
       int nextColumnIndex = x+1;
       while (prevColumnIndex < 0) prevColumnIndex += patch->width;
@@ -503,7 +503,7 @@ static void createPatch(int id) {
       oldNextColumn = (const column_t *)((const byte *)oldPatch + LittleLong(oldPatch->columnofs[nextColumnIndex]));
     }
 
-    // setup the column's data
+    /* setup the column's data */
     patch->columns[x].pixels = patch->pixels + (x*patch->height) + 0;
     patch->columns[x].numPosts = numPostsInColumn[x];
     patch->columns[x].posts = patch->posts + numPostsUsedSoFar;
@@ -511,7 +511,7 @@ static void createPatch(int id) {
     while (oldColumn->topdelta != 0xff) {
       int len = oldColumn->length;
 
-      //e6y: support for DeePsea's true tall patches
+      /*e6y: support for DeePsea's true tall patches */
       if (oldColumn->topdelta <= top)
       {
         top += oldColumn->topdelta;
@@ -521,7 +521,7 @@ static void createPatch(int id) {
         top = oldColumn->topdelta;
       }
 
-      // Clip posts that extend past the bottom
+      /* Clip posts that extend past the bottom */
       if (top + oldColumn->length > patch->height)
       {
         len = patch->height - top;
@@ -529,7 +529,7 @@ static void createPatch(int id) {
 
       if (len > 0)
       {
-        // set up the post's data
+        /* set up the post's data */
         patch->posts[numPostsUsedSoFar].topdelta = top;
         patch->posts[numPostsUsedSoFar].length = len;
         patch->posts[numPostsUsedSoFar].slope = 0;
@@ -542,7 +542,7 @@ static void createPatch(int id) {
         if (edgeSlope == 1) patch->posts[numPostsUsedSoFar].slope |= RDRAW_EDGESLOPE_BOT_UP;
         else if (edgeSlope == -1) patch->posts[numPostsUsedSoFar].slope |= RDRAW_EDGESLOPE_BOT_DOWN;
 
-        // fill in the post's pixels
+        /* fill in the post's pixels */
         oldColumnPixelData = (const byte *)oldColumn + 3;
         for (y=0; y<len; y++) {
           StorePixel(patch, x, top + y, oldColumnPixelData[y]);
@@ -596,7 +596,7 @@ static void removePostFromColumn(rcolumn_t *column, int post) {
   column->numPosts--;
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 static void createTextureCompositePatch(int id) {
   rpatch_t *composite_patch;
   texture_t *texture;
@@ -632,11 +632,11 @@ static void createTextureCompositePatch(int id) {
   composite_patch->topoffset = 0;
   composite_patch->flags = 0;
 
-  // work out how much memory we need to allocate for this patch's data
+  /* work out how much memory we need to allocate for this patch's data */
   pixelDataSize = (composite_patch->width * composite_patch->height + 4) & ~3;
   columnsDataSize = sizeof(rcolumn_t) * composite_patch->width;
 
-  // count the number of posts in each column
+  /* count the number of posts in each column */
   countsInColumn = (count_t *)calloc(sizeof(count_t), composite_patch->width);
   numPostsTotal = 0;
 
@@ -668,17 +668,17 @@ static void createTextureCompositePatch(int id) {
 
   postsDataSize = numPostsTotal * sizeof(rpost_t);
 
-  // allocate our data chunk
+  /* allocate our data chunk */
   dataSize = pixelDataSize + columnsDataSize + postsDataSize;
   composite_patch->data = (unsigned char*)Z_Malloc(dataSize, PU_STATIC, (void **)&composite_patch->data);
   memset(composite_patch->data, 0, dataSize);
 
-  // set out pixel, column, and post pointers into our data array
+  /* set out pixel, column, and post pointers into our data array */
   composite_patch->pixels = composite_patch->data;
   composite_patch->columns = (rcolumn_t*)((unsigned char*)composite_patch->pixels + pixelDataSize);
   composite_patch->posts = (rpost_t*)((unsigned char*)composite_patch->columns + columnsDataSize);
 
-  // sanity check that we've got all the memory allocated we need
+  /* sanity check that we've got all the memory allocated we need */
   assert((((byte*)composite_patch->posts + numPostsTotal*sizeof(rpost_t)) - (byte*)composite_patch->data) == dataSize);
 
   if (playpal_transparent != 0)
@@ -688,14 +688,14 @@ static void createTextureCompositePatch(int id) {
   numPostsUsedSoFar = 0;
 
   for (x=0; x<texture->width; x++) {
-      // setup the column's data
+      /* setup the column's data */
       composite_patch->columns[x].pixels = composite_patch->pixels + (x*composite_patch->height);
       composite_patch->columns[x].numPosts = countsInColumn[x].posts;
       composite_patch->columns[x].posts = composite_patch->posts + numPostsUsedSoFar;
       numPostsUsedSoFar += countsInColumn[x].posts;
   }
 
-  // fill in the pixels, posts, and columns
+  /* fill in the pixels, posts, and columns */
   for (i=0; i<texture->patchcount; i++) {
     texpatch = &texture->patches[i];
     patchNum = texpatch->patch;
@@ -713,7 +713,7 @@ static void createTextureCompositePatch(int id) {
       oldColumn = (const column_t *)((const byte *)oldPatch + LittleLong(oldPatch->columnofs[x]));
 
       {
-        // tiling
+        /* tiling */
         int prevColumnIndex = x-1;
         int nextColumnIndex = x+1;
         while (prevColumnIndex < 0) prevColumnIndex += LittleShort(oldPatch->width);
@@ -725,7 +725,7 @@ static void createTextureCompositePatch(int id) {
       while (oldColumn->topdelta != 0xff) {
         rpost_t *post = &composite_patch->columns[tx].posts[countsInColumn[tx].posts_used];
 
-        //e6y: support for DeePsea's true tall patches
+        /*e6y: support for DeePsea's true tall patches */
         if (oldColumn->topdelta <= top)
         {
           top += oldColumn->topdelta;
@@ -738,13 +738,13 @@ static void createTextureCompositePatch(int id) {
         oldColumnPixelData = (const byte *)oldColumn + 3;
         oy = texpatch->originy;
         count = oldColumn->length;
-        // the original renderer had several bugs which we reproduce here
+        /* the original renderer had several bugs which we reproduce here */
         if (countsInColumn[tx].patches > 1) {
-          // when there are multiple patches, then we need to handle the
-          // column differently
+          /* when there are multiple patches, then we need to handle the */
+          /* column differently */
           if (i == 0) {
-            // draw first patch at original position, it will be partly
-            // overdrawn below
+            /* draw first patch at original position, it will be partly */
+            /* overdrawn below */
             for (y=0; y<count; y++) {
               int ty = oy + top + y;
               if (ty < 0)
@@ -754,16 +754,16 @@ static void createTextureCompositePatch(int id) {
               StorePixel(composite_patch, tx, ty, oldColumnPixelData[y]);
             }
           }
-          // do the buggy clipping
+          /* do the buggy clipping */
           if ((oy + top) < 0) {
             count += oy;
             oy = 0;
           }
         } else {
-          // with a single patch only negative y origins are wrong
+          /* with a single patch only negative y origins are wrong */
           oy = 0;
         }
-        // set up the post's data
+        /* set up the post's data */
         post->topdelta = top + oy;
         post->length = count;
         if ((post->topdelta + post->length) > composite_patch->height) {
@@ -789,7 +789,7 @@ static void createTextureCompositePatch(int id) {
         if (edgeSlope == 1) post->slope |= RDRAW_EDGESLOPE_BOT_UP;
         else if (edgeSlope == -1) post->slope |= RDRAW_EDGESLOPE_BOT_DOWN;
 
-        // fill in the post's pixels
+        /* fill in the post's pixels */
         for (y=0; y<count; y++) {
           int ty = oy + top + y;
           if (ty < 0)
@@ -814,7 +814,7 @@ static void createTextureCompositePatch(int id) {
     if (countsInColumn[x].patches <= 1)
       continue;
 
-    // cleanup posts on multipatch columns
+    /* cleanup posts on multipatch columns */
     column = &composite_patch->columns[x];
 
     i = 0;
@@ -845,7 +845,7 @@ static void createTextureCompositePatch(int id) {
   free(countsInColumn);
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 const rpatch_t *R_CachePatchNum(int id) {
   const int locks = 1;
 
@@ -894,7 +894,7 @@ void R_UnlockPatchNum(int id)
     Z_ChangeTag(patches[id].data, PU_CACHE);
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 const rpatch_t *R_CacheTextureCompositePatchNum(int id) {
   const int locks = 1;
 
@@ -944,21 +944,21 @@ void R_UnlockTextureCompositePatchNum(int id)
     Z_ChangeTag(texture_composites[id].data, PU_CACHE);
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 const rcolumn_t *R_GetPatchColumnWrapped(const rpatch_t *patch, int columnIndex) {
   while (columnIndex < 0) columnIndex += patch->width;
   columnIndex %= patch->width;
   return &patch->columns[columnIndex];
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 const rcolumn_t *R_GetPatchColumnClamped(const rpatch_t *patch, int columnIndex) {
   if (columnIndex < 0) columnIndex = 0;
   if (columnIndex >= patch->width) columnIndex = patch->width-1;
   return &patch->columns[columnIndex];
 }
 
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
 const rcolumn_t *R_GetPatchColumn(const rpatch_t *patch, int columnIndex) {
   if (patch->flags&PATCH_ISNOTTILEABLE) return R_GetPatchColumnClamped(patch, columnIndex);
   else return R_GetPatchColumnWrapped(patch, columnIndex);

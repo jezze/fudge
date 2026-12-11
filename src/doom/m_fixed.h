@@ -55,16 +55,16 @@ typedef int fixed_t;
  * killough 9/05/98: better code seems to be gotten from using inlined C
  */
 
-// e6y
-// Microsoft and Intel compilers produce stupid and slow code for asm version of D_abs:
-//
-// mov    DWORD PTR $T49478[esp+12], eax
-// mov    eax, DWORD PTR $T49478[esp+12]
-//
-// Plane abs() generates absolutely the same code as in asm version of D_abs(),
-// so we do not need additional implementations for abs() at all.
-//
-// btw, GCC generates code without nonsenses
+/* e6y */
+/* Microsoft and Intel compilers produce stupid and slow code for asm version of D_abs: */
+
+/* mov    DWORD PTR $T49478[esp+12], eax */
+/* mov    eax, DWORD PTR $T49478[esp+12] */
+
+/* Plane abs() generates absolutely the same code as in asm version of D_abs(), */
+/* so we do not need additional implementations for abs() at all. */
+
+/* btw, GCC generates code without nonsenses */
 
 #if 0
 inline static CONSTFUNC fixed_t D_abs(fixed_t x)

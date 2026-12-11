@@ -66,7 +66,7 @@ void I_UpdateNoBlit (void);
 void I_FinishUpdate (void);
 
 int I_ScreenShot (const char *fname);
-// NSM expose lower level screen data grab for vidcap
+/* NSM expose lower level screen data grab for vidcap */
 unsigned char *I_GrabScreen (void);
 
 /* I_StartTic
@@ -89,11 +89,11 @@ void I_StartTic (void);
 void I_StartFrame (void);
 
 extern int use_fullscreen;  /* proff 21/05/2000 */
-extern int desired_fullscreen; //e6y
+extern int desired_fullscreen; /*e6y */
 
-// Set the process affinity mask so that all threads
+/* Set the process affinity mask so that all threads */
 extern int process_affinity_mask;
-// Priority class for the prboom-plus process
+/* Priority class for the prboom-plus process */
 extern int process_priority;
 
 extern dboolean window_focused;

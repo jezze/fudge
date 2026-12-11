@@ -43,7 +43,7 @@
 
 extern int snd_pcspeaker;
 
-// cybermind: sound recording stuff
+/* cybermind: sound recording stuff */
 extern int record_sound;
 extern int record_sound_start;
 extern int record_sound_paused;
@@ -53,7 +53,7 @@ extern char* recorddata;
 extern int recordlen;
 extern int recordisplaying;
 extern int record_remove_tempfiles;
-// this one recieves raw PCM sound on stdin
+/* this one recieves raw PCM sound on stdin */
 extern const char *record_soundcommand;
 void I_InitRecording(void);
 void I_ShutdownRecording(void);
@@ -71,55 +71,55 @@ void I_PlayRecording();
 void I_PauseRecording();
 void I_ResumeRecording ();
 
-// Init at program start...
+/* Init at program start... */
 void I_InitSound(void);
 
-// ... shut down and relase at program termination.
+/* ... shut down and relase at program termination. */
 void I_ShutdownSound(void);
 
-//
-//  SFX I/O
-//
 
-// Initialize channels?
+/*  SFX I/O */
+
+
+/* Initialize channels? */
 void I_SetChannels(void);
 
-// Get raw data lump index for sound descriptor.
+/* Get raw data lump index for sound descriptor. */
 int I_GetSfxLumpNum (sfxinfo_t *sfxinfo);
 
-// Starts a sound in a particular sound channel.
+/* Starts a sound in a particular sound channel. */
 int I_StartSound(int id, int channel, int vol, int sep, int pitch, int priority);
 
-// Stops a sound channel.
+/* Stops a sound channel. */
 void I_StopSound(int handle);
 
-// Called by S_*() functions
-//  to see if a channel is still playing.
-// Returns 0 if no longer playing, 1 if playing.
+/* Called by S_*() functions */
+/*  to see if a channel is still playing. */
+/* Returns 0 if no longer playing, 1 if playing. */
 dboolean I_SoundIsPlaying(int handle);
 
-// Called by m_menu.c to let the quit sound play and quit right after it stops
+/* Called by m_menu.c to let the quit sound play and quit right after it stops */
 dboolean I_AnySoundStillPlaying(void);
 
-// Updates the volume, separation,
-//  and pitch of a sound channel.
+/* Updates the volume, separation, */
+/*  and pitch of a sound channel. */
 void I_UpdateSoundParams(int handle, int vol, int sep, int pitch);
 
-// NSM sound capture routines
-// silences sound output, and instead allows sound capture to work
-// call this before sound startup
+/* NSM sound capture routines */
+/* silences sound output, and instead allows sound capture to work */
+/* call this before sound startup */
 void I_SetSoundCap (void);
-// grabs len samples of audio (16 bit interleaved)
+/* grabs len samples of audio (16 bit interleaved) */
 unsigned char *I_GrabSound (int len);
-// grabs len samples of audio (16 bit mono)
+/* grabs len samples of audio (16 bit mono) */
 unsigned char *I_GrabRecording (int len);
 
-// NSM helper routine for some of the streaming audio
+/* NSM helper routine for some of the streaming audio */
 void I_ResampleStream (music_player_t *music, void *dest, unsigned nsamp, void (*proc) (music_player_t *music, void *dest, unsigned nsamp), unsigned sratein, unsigned srateout);
 
-//
-//  MUSIC I/O
-//
+
+/*  MUSIC I/O */
+
 extern const char *snd_soundfont;
 extern const char *snd_mididev;
 extern char music_player_order[][200];
@@ -127,45 +127,45 @@ extern char music_player_order[][200];
 void I_InitMusic(void);
 void I_ShutdownMusic(void);
 
-// Volume.
+/* Volume. */
 void I_SetMusicVolume(int volume);
 
-// PAUSE game handling.
+/* PAUSE game handling. */
 void I_PauseSong(int handle);
 void I_ResumeSong(int handle);
 
-// Registers a song handle to song data.
+/* Registers a song handle to song data. */
 int I_RegisterSong(const void *data, size_t len);
 
-// cournia - tries to load a music file
+/* cournia - tries to load a music file */
 int I_RegisterMusic( const char* filename, musicinfo_t *music );
 
-// Called by anything that wishes to start music.
-//  plays a song, and when the song is done,
-//  starts playing it again in an endless loop.
-// Horrible thing to do, considering.
+/* Called by anything that wishes to start music. */
+/*  plays a song, and when the song is done, */
+/*  starts playing it again in an endless loop. */
+/* Horrible thing to do, considering. */
 void I_PlaySong(int handle, int looping);
 
-// Stops a song over 3 seconds.
+/* Stops a song over 3 seconds. */
 void I_StopSong(int handle);
 
-// See above (register), then think backwards
+/* See above (register), then think backwards */
 void I_UnRegisterSong(int handle);
 
-// Allegro card support jff 1/18/98
+/* Allegro card support jff 1/18/98 */
 extern int snd_card;
 extern int mus_card;
-// CPhipps - put these in config file
+/* CPhipps - put these in config file */
 extern int snd_samplerate;
 
 extern int use_experimental_music;
 
 extern int mus_fluidsynth_chorus;
 extern int mus_fluidsynth_reverb;
-extern int mus_fluidsynth_gain; // NSM  fine tune fluidsynth output level
-extern int mus_opl_gain; // NSM  fine tune OPL output level
+extern int mus_fluidsynth_gain; /* NSM  fine tune fluidsynth output level */
+extern int mus_opl_gain; /* NSM  fine tune OPL output level */
 
-// prefered MIDI player
+/* prefered MIDI player */
 typedef enum
 {
   midi_player_sdl,

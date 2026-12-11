@@ -304,7 +304,7 @@ void NormalizeSlashes2(char *str);
 unsigned int AfxGetFileName(const char* lpszPathName, char* lpszTitle, unsigned int nMax);
 void AbbreviateName(char* lpszCanon, int cchMax, int bAtLeastName);
 
-//extern int viewMaxY;
+/*extern int viewMaxY; */
 
 extern dboolean isskytexture;
 

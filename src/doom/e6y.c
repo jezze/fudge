@@ -155,14 +155,14 @@ int maxViewPitch;
 int minViewPitch;
 
 
-//--------------------------------------------------
+/*-------------------------------------------------- */
 
 void e6y_assert(const char *format, ...) 
 {
   static FILE *f = NULL;
   va_list argptr;
   va_start(argptr,format);
-  //if (!f)
+  /*if (!f) */
     f = fopen("d:\\a.txt", "ab+");
   vfprintf(f, format, argptr);
   fclose(f);
@@ -251,7 +251,7 @@ void e6y_InitCommandLine(void)
 	  cyb_DumpStart(buf);
   }
 
-  // TAS-tracers
+  /* TAS-tracers */
   InitTracers();
 
   shorttics = movement_shorttics || M_CheckParm("-shorttics");
@@ -356,7 +356,7 @@ int G_GotoNextLevel(void)
 
   int changed = false;
 
-  // secret level
+  /* secret level */
   doom2_next[14] = (haswolflevels ? 31 : 16);
   
   if (bfgedition && singleplayer)
@@ -371,11 +371,11 @@ int G_GotoNextLevel(void)
       doom2_next[1] = 33;
   }
 
-  // shareware doom has only episode 1
+  /* shareware doom has only episode 1 */
   doom_next[0][7] = (gamemode == shareware ? 11 : 21);
   
   doom_next[2][7] = ((gamemode == registered) ||
-    // the fourth episode for pre-ultimate complevels is not allowed.
+    /* the fourth episode for pre-ultimate complevels is not allowed. */
     (compatibility_level < ultdoom_compatibility) ?
     11 : 41);
   
@@ -384,7 +384,7 @@ int G_GotoNextLevel(void)
       !demorecording && !demoplayback &&
       !menuactive)
   {
-    //doom2_next and doom_next are 0 biased, unlike gameepisode and gamemap
+    /*doom2_next and doom_next are 0 biased, unlike gameepisode and gamemap */
     int epsd = gameepisode - 1;
     int map = gamemap - 1;
 
@@ -875,7 +875,7 @@ void e6y_G_DoWorldDone(void)
   }
 }
 
-//--------------------------------------------------
+/*-------------------------------------------------- */
 
 int AccelerateMouse(int val)
 {
@@ -898,7 +898,7 @@ void e6y_G_Compatibility(void)
   {
     int i, p;
 
-    //"2.4.8.2" -> 0x02040802
+    /*"2.4.8.2" -> 0x02040802 */
     if ((p = M_CheckParm("-emulate")) && (p < myargc - 1))
     {
       unsigned int emulated_version = 0;
@@ -1084,16 +1084,16 @@ int HU_DrawDemoProgress(int force)
   {
     max_period = ((tics_count - demo_curr_tic > 35 * demo_playerscount) ? 500 : 15);
 
-    // Unnecessary updates of progress bar
-    // can slow down demo skipping and playback
+    /* Unnecessary updates of progress bar */
+    /* can slow down demo skipping and playback */
     tick = SDL_GetTicks();
     if (tick - last_update < max_period)
       return false;
     last_update = tick;
 
-    // Do not update progress bar if difference is small
+    /* Do not update progress bar if difference is small */
     diff = len - prev_len;
-    if (diff == 0 || diff == 1) // because of static prev_len
+    if (diff == 0 || diff == 1) /* because of static prev_len */
       return false;
   }
 
@@ -1108,7 +1108,7 @@ int HU_DrawDemoProgress(int force)
 
 
 
-//Begin of GZDoom code
+/*Begin of GZDoom code */
 /*
 **---------------------------------------------------------------------------
 ** Copyright 2004-2005 Christoph Oelckers
@@ -1131,16 +1131,16 @@ int HU_DrawDemoProgress(int force)
 **    your option) any later version.
 */
 
-//===========================================================================
-// 
-// smooth the edges of transparent fields in the texture
-// returns false when nothing is manipulated to save the work on further
-// levels
+/*=========================================================================== */
 
-// 28/10/2003: major optimization: This function was far too pedantic.
-// taking the value of one of the neighboring pixels is fully sufficient
-//
-//===========================================================================
+/* smooth the edges of transparent fields in the texture */
+/* returns false when nothing is manipulated to save the work on further */
+/* levels */
+
+/* 28/10/2003: major optimization: This function was far too pedantic. */
+/* taking the value of one of the neighboring pixels is fully sufficient */
+
+/*=========================================================================== */
 
 #ifdef WORDS_BIGENDIAN
 #define MSB 0
@@ -1155,15 +1155,15 @@ int HU_DrawDemoProgress(int force)
 dboolean SmoothEdges(unsigned char * buffer,int w, int h)
 {
   int x,y;
-  dboolean trans=buffer[MSB]==0; // If I set this to false here the code won't detect textures 
-                                // that only contain transparent pixels.
+  dboolean trans=buffer[MSB]==0; /* If I set this to false here the code won't detect textures */
+                                /* that only contain transparent pixels. */
   unsigned char * l1;
 
-  // makes (a) no sense and (b) doesn't work with this code!
-  // if (h<=1 || w<=1)
-  // e6y: Do not smooth small patches.
-  // Makes sense for HUD small digits
-  // 2 and 7 still look ugly
+  /* makes (a) no sense and (b) doesn't work with this code! */
+  /* if (h<=1 || w<=1) */
+  /* e6y: Do not smooth small patches. */
+  /* Makes sense for HUD small digits */
+  /* 2 and 7 still look ugly */
   if (h<=8 || w<=8)
     return false;
 
@@ -1203,4 +1203,4 @@ dboolean SmoothEdges(unsigned char * buffer,int w, int h)
 
 #undef MSB
 #undef SOME_MASK
-//End of GZDoom code
+/*End of GZDoom code */

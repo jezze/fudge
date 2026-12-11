@@ -31,7 +31,7 @@
  *-----------------------------------------------------------------------------
  */
 
-// killough 5/3/98: remove unnecessary headers
+/* killough 5/3/98: remove unnecessary headers */
 
 #include "doomstat.h"
 #include "hu_stuff.h"
@@ -51,35 +51,35 @@
 #include "m_misc.h"
 #include "r_main.h"
 #include "lprintf.h"
-#include "e6y.h" //e6y
+#include "e6y.h" /*e6y */
 #include "g_overflow.h"
 
-// global heads up display controls
+/* global heads up display controls */
 
-int hud_displayed;    //jff 2/23/98 turns heads-up display on/off
+int hud_displayed;    /*jff 2/23/98 turns heads-up display on/off */
 int hud_num;
 
-//
-// Locally used constants, shortcuts.
-//
-// Ty 03/28/98 -
-// These four shortcuts modifed to reflect char ** of mapnamesx[]
-// e6y: why sizeof(mapnamest)/sizeof(mapnamest[0]) does not work?
+
+/* Locally used constants, shortcuts. */
+
+/* Ty 03/28/98 - */
+/* These four shortcuts modifed to reflect char ** of mapnamesx[] */
+/* e6y: why sizeof(mapnamest)/sizeof(mapnamest[0]) does not work? */
 #define HU_TITLE  (*mapnames[(gameepisode-1)*9+gamemap-1])
 #define HU_TITLE2 (gamemap <= 33 ? *mapnames2[gamemap-1] : "")
 #define HU_TITLEP (gamemap <= 32 ? *mapnamesp[gamemap-1] : "")
 #define HU_TITLET (gamemap <= 32 ? *mapnamest[gamemap-1] : "")
 #define HU_TITLEC (*mapnames[gamemap-1])
 #define HU_TITLEX 0
-//jff 2/16/98 change 167 to ST_Y-1
-// CPhipps - changed to ST_TY
-// proff - changed to 200-ST_HEIGHT for stretching
+/*jff 2/16/98 change 167 to ST_Y-1 */
+/* CPhipps - changed to ST_TY */
+/* proff - changed to 200-ST_HEIGHT for stretching */
 #define HU_TITLEY ((200-ST_HEIGHT) - 1 - hu_font[0].height)
 
-//jff 2/16/98 add coord text widget coordinates
-// proff - changed to SCREENWIDTH to 320 for stretching
+/*jff 2/16/98 add coord text widget coordinates */
+/* proff - changed to SCREENWIDTH to 320 for stretching */
 #define HU_COORDX (320 - 13*hu_font2['A'-HU_FONTSTART].width)
-//jff 3/3/98 split coord widget into three lines in upper right of screen
+/*jff 3/3/98 split coord widget into three lines in upper right of screen */
 #define HU_COORDXYZ_Y (1 * hu_font['A'-HU_FONTSTART].height + 1)
 #define HU_COORDX_Y (0 + 0*hu_font['A'-HU_FONTSTART].height + HU_COORDXYZ_Y)
 #define HU_COORDY_Y (1 + 1*hu_font['A'-HU_FONTSTART].height + HU_COORDXYZ_Y)
@@ -93,7 +93,7 @@ int hud_num;
 #define HU_MAP_TIME_Y      (4 + 4*hu_font['A'-HU_FONTSTART].height + HU_MAP_STAT_Y)
 #define HU_MAP_TOTALTIME_Y (5 + 5*hu_font['A'-HU_FONTSTART].height + HU_MAP_STAT_Y)
 
-//jff 2/16/98 add ammo, health, armor widgets, 2/22/98 less gap
+/*jff 2/16/98 add ammo, health, armor widgets, 2/22/98 less gap */
 #define HU_GAPY 8
 
 #define HU_INPUTX HU_MSGX
@@ -106,8 +106,8 @@ int hud_num;
 #define key_shift KEYD_RSHIFT
 
 const char* chat_macros[] =
-// Ty 03/27/98 - *not* externalized
-// CPhipps - const char*
+/* Ty 03/27/98 - *not* externalized */
+/* CPhipps - const char* */
 {
   HUSTR_CHATMACRO0,
   HUSTR_CHATMACRO1,
@@ -122,8 +122,8 @@ const char* chat_macros[] =
 };
 
 const char* player_names[] =
-// Ty 03/27/98 - *not* externalized
-// CPhipps - const char*
+/* Ty 03/27/98 - *not* externalized */
+/* CPhipps - const char* */
 {
   HUSTR_PLRGREEN,
   HUSTR_PLRINDIGO,
@@ -131,41 +131,41 @@ const char* player_names[] =
   HUSTR_PLRRED
 };
 
-//jff 3/17/98 translate player colmap to text color ranges
+/*jff 3/17/98 translate player colmap to text color ranges */
 int plyrcoltran[MAXPLAYERS]={CR_GREEN,CR_GRAY,CR_BROWN,CR_RED};
 
-char chat_char;                 // remove later.
+char chat_char;                 /* remove later. */
 static player_t*  plr;
 
-// font sets
+/* font sets */
 patchnum_t hu_font[HU_FONTSIZE];
 patchnum_t hu_font2[HU_FONTSIZE];
-patchnum_t hu_fontk[HU_FONTSIZE];//jff 3/7/98 added for graphic key indicators
-patchnum_t hu_msgbg[9];          //jff 2/26/98 add patches for message background
+patchnum_t hu_fontk[HU_FONTSIZE];/*jff 3/7/98 added for graphic key indicators */
+patchnum_t hu_msgbg[9];          /*jff 2/26/98 add patches for message background */
 patchnum_t hu_font_hud[HU_FONTSIZE];
 
-// widgets
+/* widgets */
 static hu_textline_t  w_title;
 static hu_stext_t     w_message;
 static hu_itext_t     w_chat;
 static hu_itext_t     w_inputbuffer[MAXPLAYERS];
-static hu_textline_t  w_coordx; //jff 2/16/98 new coord widget for automap
-static hu_textline_t  w_coordy; //jff 3/3/98 split coord widgets automap
-static hu_textline_t  w_coordz; //jff 3/3/98 split coord widgets automap
-static hu_textline_t  w_ammo;   //jff 2/16/98 new ammo widget for hud
-static hu_textline_t  w_health; //jff 2/16/98 new health widget for hud
-static hu_textline_t  w_armor;  //jff 2/16/98 new armor widget for hud
-static hu_textline_t  w_weapon; //jff 2/16/98 new weapon widget for hud
-static hu_textline_t  w_keys;   //jff 2/16/98 new keys widget for hud
-static hu_textline_t  w_gkeys;  //jff 3/7/98 graphic keys widget for hud
-static hu_textline_t  w_monsec; //jff 2/16/98 new kill/secret widget for hud
-static hu_mtext_t     w_rtext;  //jff 2/26/98 text message refresh widget
+static hu_textline_t  w_coordx; /*jff 2/16/98 new coord widget for automap */
+static hu_textline_t  w_coordy; /*jff 3/3/98 split coord widgets automap */
+static hu_textline_t  w_coordz; /*jff 3/3/98 split coord widgets automap */
+static hu_textline_t  w_ammo;   /*jff 2/16/98 new ammo widget for hud */
+static hu_textline_t  w_health; /*jff 2/16/98 new health widget for hud */
+static hu_textline_t  w_armor;  /*jff 2/16/98 new armor widget for hud */
+static hu_textline_t  w_weapon; /*jff 2/16/98 new weapon widget for hud */
+static hu_textline_t  w_keys;   /*jff 2/16/98 new keys widget for hud */
+static hu_textline_t  w_gkeys;  /*jff 3/7/98 graphic keys widget for hud */
+static hu_textline_t  w_monsec; /*jff 2/16/98 new kill/secret widget for hud */
+static hu_mtext_t     w_rtext;  /*jff 2/26/98 text message refresh widget */
 
-static hu_textline_t  w_map_monsters;  //e6y monsters widget for automap
-static hu_textline_t  w_map_secrets;   //e6y secrets widgets automap
-static hu_textline_t  w_map_items;     //e6y items widgets automap
-static hu_textline_t  w_map_time;      //e6y level time widgets automap
-static hu_textline_t  w_map_totaltime; //e6y total time widgets automap
+static hu_textline_t  w_map_monsters;  /*e6y monsters widget for automap */
+static hu_textline_t  w_map_secrets;   /*e6y secrets widgets automap */
+static hu_textline_t  w_map_items;     /*e6y items widgets automap */
+static hu_textline_t  w_map_time;      /*e6y level time widgets automap */
+static hu_textline_t  w_map_totaltime; /*e6y total time widgets automap */
 
 static hu_textline_t  w_health_big;
 static hu_textline_t  w_medict_icon_big;
@@ -185,28 +185,28 @@ static dboolean    always_off = false;
 static char       chat_dest[MAXPLAYERS];
 dboolean           chat_on;
 static dboolean    message_on;
-static dboolean    message_list; //2/26/98 enable showing list of messages
+static dboolean    message_list; /*2/26/98 enable showing list of messages */
 dboolean           message_dontfuckwithme;
 static dboolean    message_nottobefuckedwith;
 static int        message_counter;
 extern int        showMessages;
 static dboolean    headsupactive = false;
 
-//jff 2/16/98 hud supported automap colors added
-int hudcolor_titl;  // color range of automap level title
-int hudcolor_xyco;  // color range of new coords on automap
+/*jff 2/16/98 hud supported automap colors added */
+int hudcolor_titl;  /* color range of automap level title */
+int hudcolor_xyco;  /* color range of new coords on automap */
 int hudcolor_mapstat_title;
 int hudcolor_mapstat_value;
 int hudcolor_mapstat_time;
-//jff 2/16/98 hud text colors, controls added
-int hudcolor_mesg;  // color range of scrolling messages
-int hudcolor_chat;  // color range of chat lines
-int hud_msg_lines;  // number of message lines in window
-//jff 2/26/98 hud text colors, controls added
-int hudcolor_list;  // list of messages color
-int hud_list_bgon;  // enable for solid window background for message list
+/*jff 2/16/98 hud text colors, controls added */
+int hudcolor_mesg;  /* color range of scrolling messages */
+int hudcolor_chat;  /* color range of chat lines */
+int hud_msg_lines;  /* number of message lines in window */
+/*jff 2/26/98 hud text colors, controls added */
+int hudcolor_list;  /* list of messages color */
+int hud_list_bgon;  /* enable for solid window background for message list */
 
-//jff 2/16/98 initialization strings for ammo, health, armor widgets
+/*jff 2/16/98 initialization strings for ammo, health, armor widgets */
 static char hud_coordstrx[32];
 static char hud_coordstry[32];
 static char hud_coordstrz[32];
@@ -215,16 +215,16 @@ static char hud_healthstr[80];
 static char hud_armorstr[80];
 static char hud_weapstr[80];
 static char hud_keysstr[80];
-static char hud_gkeysstr[80]; //jff 3/7/98 add support for graphic key display
+static char hud_gkeysstr[80]; /*jff 3/7/98 add support for graphic key display */
 static char hud_monsecstr[80];
 
-//
-// Builtin map names.
-// The actual names can be found in DStrings.h.
-//
-// Ty 03/27/98 - externalized map name arrays - now in d_deh.c
-// and converted to arrays of pointers to char *
-// See modified HUTITLEx macros
+
+/* Builtin map names. */
+/* The actual names can be found in DStrings.h. */
+
+/* Ty 03/27/98 - externalized map name arrays - now in d_deh.c */
+/* and converted to arrays of pointers to char * */
+/* See modified HUTITLEx macros */
 extern char **mapnames[];
 extern char **mapnames2[];
 extern char **mapnamesp[];
@@ -233,10 +233,10 @@ extern char **mapnamest[];
 extern int map_point_coordinates;
 extern int map_level_stat;
 
-// key tables
-// jff 5/10/98 french support removed,
-// as it was not being used and couldn't be easily tested
-//
+/* key tables */
+/* jff 5/10/98 french support removed, */
+/* as it was not being used and couldn't be easily tested */
+
 const char* shiftxform;
 
 static custom_message_t custom_message[MAXPLAYERS];
@@ -251,34 +251,34 @@ const char english_shiftxform[] =
   21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
   31,
   ' ', '!', '"', '#', '$', '%', '&',
-  '"', // shift-'
+  '"', /* shift-' */
   '(', ')', '*', '+',
-  '<', // shift-,
-  '_', // shift--
-  '>', // shift-.
-  '?', // shift-/
-  ')', // shift-0
-  '!', // shift-1
-  '@', // shift-2
-  '#', // shift-3
-  '$', // shift-4
-  '%', // shift-5
-  '^', // shift-6
-  '&', // shift-7
-  '*', // shift-8
-  '(', // shift-9
+  '<', /* shift-, */
+  '_', /* shift-- */
+  '>', /* shift-. */
+  '?', /* shift-/ */
+  ')', /* shift-0 */
+  '!', /* shift-1 */
+  '@', /* shift-2 */
+  '#', /* shift-3 */
+  '$', /* shift-4 */
+  '%', /* shift-5 */
+  '^', /* shift-6 */
+  '&', /* shift-7 */
+  '*', /* shift-8 */
+  '(', /* shift-9 */
   ':',
-  ':', // shift-;
+  ':', /* shift-; */
   '<',
-  '+', // shift-=
+  '+', /* shift-= */
   '>', '?', '@',
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N',
   'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
-  '[', // shift-[
-  '!', // shift-backslash - OH MY GOD DOES WATCOM SUCK
-  ']', // shift-]
+  '[', /* shift-[ */
+  '!', /* shift-backslash - OH MY GOD DOES WATCOM SUCK */
+  ']', /* shift-] */
   '"', '_',
-  '\'', // shift-`
+  '\'', /* shift-` */
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N',
   'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
   '{', '|', '}', '~', 127
@@ -293,13 +293,13 @@ static void HU_SetLumpTrans(const char *name)
   }
 }
 
-//
-// HU_Init()
-//
-// Initialize the heads-up display, text that overwrites the primary display
-//
-// Passed nothing, returns nothing
-//
+
+/* HU_Init() */
+
+/* Initialize the heads-up display, text that overwrites the primary display */
+
+/* Passed nothing, returns nothing */
+
 void HU_Init(void)
 {
 
@@ -309,7 +309,7 @@ void HU_Init(void)
 
   shiftxform = english_shiftxform;
 
-  // load the heads-up font
+  /* load the heads-up font */
   j = HU_FONTSTART;
   for (i=0;i<HU_FONTSIZE;i++,j++)
   {
@@ -359,7 +359,7 @@ void HU_Init(void)
       sprintf(buffer, "STCFN%.3d",j);
       R_SetPatchNum(&hu_font2[i], buffer);
       R_SetPatchNum(&hu_font[i], buffer);
-      //jff 2/23/98 make all font chars defined, useful or not
+      /*jff 2/23/98 make all font chars defined, useful or not */
     }
     else if (j>122)
     {
@@ -368,10 +368,10 @@ void HU_Init(void)
       R_SetPatchNum(&hu_font[i], buffer);
     }
     else
-      hu_font[i] = hu_font[0]; //jff 2/16/98 account for gap
+      hu_font[i] = hu_font[0]; /*jff 2/16/98 account for gap */
   }
 
-  // these patches require cm to rgb translation
+  /* these patches require cm to rgb translation */
   for (i = 33; i < 96; i++)
   {
     sprintf(buffer, "STCFN%.3d", i);
@@ -385,13 +385,13 @@ void HU_Init(void)
   HU_SetLumpTrans("STTPRCNT");
   HU_SetLumpTrans("STTMINUS");
 
-  // CPhipps - load patches for message background
+  /* CPhipps - load patches for message background */
   for (i=0; i<9; i++) {
     sprintf(buffer, "BOX%c%c", "UCL"[i/3], "LCR"[i%3]);
     R_SetPatchNum(&hu_msgbg[i], buffer);
   }
 
-  // CPhipps - load patches for keys and double keys
+  /* CPhipps - load patches for keys and double keys */
   for (i=0; i<6; i++) {
     sprintf(buffer, "STKEYS%d", i);
     R_SetPatchNum(&hu_fontk[i], buffer);
@@ -422,46 +422,46 @@ void HU_Init(void)
 
 }
 
-//
-// HU_Stop()
-//
-// Make the heads-up displays inactive
-//
-// Passed nothing, returns nothing
-//
+
+/* HU_Stop() */
+
+/* Make the heads-up displays inactive */
+
+/* Passed nothing, returns nothing */
+
 static void HU_Stop(void)
 {
   headsupactive = false;
 }
 
-//
-// HU_Start(void)
-//
-// Create and initialize the heads-up widgets, software machines to
-// maintain, update, and display information over the primary display
-//
-// This routine must be called after any change to the heads up configuration
-// in order for the changes to take effect in the actual displays
-//
-// Passed nothing, returns nothing
-//
+
+/* HU_Start(void) */
+
+/* Create and initialize the heads-up widgets, software machines to */
+/* maintain, update, and display information over the primary display */
+
+/* This routine must be called after any change to the heads up configuration */
+/* in order for the changes to take effect in the actual displays */
+
+/* Passed nothing, returns nothing */
+
 void HU_Start(void)
 {
   int   i;
   const char* s; /* cph - const */
 
-  if (headsupactive)                    // stop before starting
+  if (headsupactive)                    /* stop before starting */
     HU_Stop();
 
-  plr = &players[displayplayer];        // killough 3/7/98
+  plr = &players[displayplayer];        /* killough 3/7/98 */
   custom_message_p = &custom_message[displayplayer];
   message_on = false;
   message_dontfuckwithme = false;
   message_nottobefuckedwith = false;
   chat_on = false;
 
-  // create the message widget
-  // messages to player in upper-left of screen
+  /* create the message widget */
+  /* messages to player in upper-left of screen */
   HUlib_initSText
   (
     &w_message,
@@ -475,8 +475,8 @@ void HU_Start(void)
     &message_on
   );
 
-  //jff 2/16/98 added some HUD widgets
-  // create the map title widget - map title display in lower left of automap
+  /*jff 2/16/98 added some HUD widgets */
+  /* create the map title widget - map title display in lower left of automap */
   HUlib_initTextLine
   (
     &w_title,
@@ -488,9 +488,9 @@ void HU_Start(void)
     VPT_ALIGN_LEFT_BOTTOM
   );
 
-  // create the hud health widget
-  // bargraph and number for amount of health,
-  // lower left or upper right of screen
+  /* create the hud health widget */
+  /* bargraph and number for amount of health, */
+  /* lower left or upper right of screen */
   HUlib_initTextLine
   (
     &w_health,
@@ -541,9 +541,9 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud armor widget
-  // bargraph and number for amount of armor,
-  // lower left or upper right of screen
+  /* create the hud armor widget */
+  /* bargraph and number for amount of armor, */
+  /* lower left or upper right of screen */
   HUlib_initTextLine
   (
     &w_armor,
@@ -594,9 +594,9 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud ammo widget
-  // bargraph and number for amount of ammo for current weapon,
-  // lower left or lower right of screen
+  /* create the hud ammo widget */
+  /* bargraph and number for amount of ammo for current weapon, */
+  /* lower left or lower right of screen */
   HUlib_initTextLine
   (
     &w_ammo,
@@ -607,9 +607,9 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud weapons widget
-  // list of numbers of weapons possessed
-  // lower left or lower right of screen
+  /* create the hud weapons widget */
+  /* list of numbers of weapons possessed */
+  /* lower left or lower right of screen */
   HUlib_initTextLine
   (
     &w_weapon,
@@ -620,9 +620,9 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud keys widget
-  // display of key letters possessed
-  // lower left of screen
+  /* create the hud keys widget */
+  /* display of key letters possessed */
+  /* lower left of screen */
   HUlib_initTextLine
   (
     &w_keys,
@@ -633,9 +633,9 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud graphic keys widget
-  // display of key graphics possessed
-  // lower left of screen
+  /* create the hud graphic keys widget */
+  /* display of key graphics possessed */
+  /* lower left of screen */
   HUlib_initTextLine
   (
     &w_gkeys,
@@ -646,9 +646,9 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud monster/secret widget
-  // totals and current values for kills, items, secrets
-  // lower left of screen
+  /* create the hud monster/secret widget */
+  /* totals and current values for kills, items, secrets */
+  /* lower left of screen */
   HUlib_initTextLine
   (
     &w_monsec,
@@ -709,20 +709,20 @@ void HU_Start(void)
     VPT_NONE
   );
 
-  // create the hud text refresh widget
-  // scrolling display of last hud_msg_lines messages received
+  /* create the hud text refresh widget */
+  /* scrolling display of last hud_msg_lines messages received */
   if (hud_msg_lines>HU_MAXMESSAGES)
     hud_msg_lines=HU_MAXMESSAGES;
-  //jff 4/21/98 if setup has disabled message list while active, turn it off
-  message_list = hud_msg_lines > 1; //jff 8/8/98 initialize both ways
-  //jff 2/26/98 add the text refresh widget initialization
+  /*jff 4/21/98 if setup has disabled message list while active, turn it off */
+  message_list = hud_msg_lines > 1; /*jff 8/8/98 initialize both ways */
+  /*jff 2/26/98 add the text refresh widget initialization */
   HUlib_initMText
   (
     &w_rtext,
     0,
     0,
     320,
-//    SCREENWIDTH,
+/*    SCREENWIDTH, */
     (hud_msg_lines+2)*HU_REFRESHSPACING,
     hu_font,
     HU_FONTSTART,
@@ -732,8 +732,8 @@ void HU_Start(void)
     &message_list
   );
 
-  // initialize the automap's level title widget
-  // e6y: stop SEGV here when gamemap is not initialized
+  /* initialize the automap's level title widget */
+  /* e6y: stop SEGV here when gamemap is not initialized */
   if (gamestate == GS_LEVEL && gamemap > 0) /* cph - stop SEGV here when not in level */
   switch (gamemode)
   {
@@ -744,14 +744,14 @@ void HU_Start(void)
       break;
 
     case commercial:
-    default:  // Ty 08/27/98 - modified to check mission for TNT/Plutonia
+    default:  /* Ty 08/27/98 - modified to check mission for TNT/Plutonia */
       s = (gamemission==pack_tnt)  ? HU_TITLET :
           (gamemission==pack_plut) ? HU_TITLEP : HU_TITLE2;
       break;
   } else s = "";
 
-  // Chex.exe always uses the episode 1 level title
-  // eg. E2M1 gives the title for E1M1
+  /* Chex.exe always uses the episode 1 level title */
+  /* eg. E2M1 gives the title for E1M1 */
   if (gamemission == chex)
   {
     s = HU_TITLEC;
@@ -760,9 +760,9 @@ void HU_Start(void)
   while (*s)
     HUlib_addCharToTextLine(&w_title, *(s++));
 
-  // create the automaps coordinate widget
-  // jff 3/3/98 split coord widget into three lines: x,y,z
-  // jff 2/16/98 added
+  /* create the automaps coordinate widget */
+  /* jff 3/3/98 split coord widget into three lines: x,y,z */
+  /* jff 2/16/98 added */
   HUlib_initTextLine
   (
     &w_coordx,
@@ -793,7 +793,7 @@ void HU_Start(void)
     hudcolor_xyco,
     VPT_ALIGN_RIGHT_TOP
   );
-//e6y
+/*e6y */
   HUlib_initTextLine
   (
     &w_map_monsters,
@@ -898,29 +898,29 @@ void HU_Start(void)
   }
 
 
-  //jff 2/16/98 initialize ammo widget
+  /*jff 2/16/98 initialize ammo widget */
   strcpy(hud_ammostr,"AMM ");
 
-  //jff 2/16/98 initialize health widget
+  /*jff 2/16/98 initialize health widget */
   strcpy(hud_healthstr,"HEL ");
 
-  //jff 2/16/98 initialize armor widget
+  /*jff 2/16/98 initialize armor widget */
   strcpy(hud_armorstr,"ARM ");
 
-  //jff 2/17/98 initialize weapons widget
+  /*jff 2/17/98 initialize weapons widget */
   strcpy(hud_weapstr,"WEA ");
 
-  //jff 2/17/98 initialize keys widget
-  //jff 3/17/98 show frags in deathmatch mode
+  /*jff 2/17/98 initialize keys widget */
+  /*jff 3/17/98 show frags in deathmatch mode */
   strcpy(hud_keysstr,(deathmatch ? "FRG " : "KEY "));
 
-  //jff 2/17/98 initialize graphic keys widget
+  /*jff 2/17/98 initialize graphic keys widget */
   strcpy(hud_gkeysstr," ");
 
-  //jff 2/17/98 initialize kills/items/secret widget
+  /*jff 2/17/98 initialize kills/items/secret widget */
   strcpy(hud_monsecstr,"STS ");
 
-  // create the chat widget
+  /* create the chat widget */
   HUlib_initIText
   (
     &w_chat,
@@ -933,7 +933,7 @@ void HU_Start(void)
     &chat_on
   );
 
-  // create the inputbuffer widgets, one per player
+  /* create the inputbuffer widgets, one per player */
   for (i=0 ; i<MAXPLAYERS ; i++)
     HUlib_initIText
     (
@@ -949,7 +949,7 @@ void HU_Start(void)
 
   HU_init_crosshair();
   
-  // now allow the heads-up display to run
+  /* now allow the heads-up display to run */
   headsupactive = true;
 
   HU_LoadHUDDefs();
@@ -961,7 +961,7 @@ void HU_NextHud(void)
 {
   if (huds_count > 0)
   {
-    hud_num = (hud_num + 1) % huds_count;    // cycle hud_active
+    hud_num = (hud_num + 1) % huds_count;    /* cycle hud_active */
   }
 }
 
@@ -1103,28 +1103,28 @@ void HU_LoadHUDDefs(void)
   {
     SC_OpenLumpByNum(lump);
 
-    // Get actor class name.
+    /* Get actor class name. */
     while (SC_GetString())
     {
-      // declaration of hud
+      /* declaration of hud */
       if (SC_Compare("hud"))
       {
-        // skip everything after "hud" signature
+        /* skip everything after "hud" signature */
         while (SC_Check())
           SC_GetString();
 
-        // setup new hud
+        /* setup new hud */
         huds_count++;
         huds = realloc(huds, huds_count * sizeof(huds[0]));
         list = &huds[huds_count - 1];
         list->items = NULL;
         list->count = 0;
 
-        // definition of hud is below
+        /* definition of hud is below */
         continue;
       }
 
-      // keep going until a valid HUD declaration has been found
+      /* keep going until a valid HUD declaration has been found */
       if (huds_count < 1)
         continue;
 
@@ -1137,7 +1137,7 @@ void HU_LoadHUDDefs(void)
       }
       st[sizeof(st) - 1] = 0;
 
-      // hud_widget x y
+      /* hud_widget x y */
       params_count = sscanf(st, "%s %d %d", &cfg_item.name[0], &cfg_item.x, &cfg_item.y);
       if (params_count == 3)
       {
@@ -1180,22 +1180,22 @@ void HU_LoadHUDDefs(void)
   }
 }
 
-//
-// HU_MoveHud()
-//
-// Move the HUD display from distributed to compact mode or vice-versa
-//
-// Passed nothing, returns nothing
-//
-//jff 3/9/98 create this externally callable to avoid glitch
-// when menu scatter's HUD due to delay in change of position
-//
+
+/* HU_MoveHud() */
+
+/* Move the HUD display from distributed to compact mode or vice-versa */
+
+/* Passed nothing, returns nothing */
+
+/*jff 3/9/98 create this externally callable to avoid glitch */
+/* when menu scatter's HUD due to delay in change of position */
+
 
 void HU_MoveHud(int force)
 {
   static int ohud_num = -1;
 
-  //jff 3/4/98 move displays around on F5 changing hud_distributed
+  /*jff 3/4/98 move displays around on F5 changing hud_distributed */
   if ((huds_count > 0) && (force || hud_num != ohud_num))
   {
     int i;
@@ -1273,15 +1273,15 @@ void HU_widget_build_ammo(void)
 {
   int i;
   char *s;
-  char ammostr[80];  //jff 3/8/98 allow plenty room for dehacked mods
+  char ammostr[80];  /*jff 3/8/98 allow plenty room for dehacked mods */
   int fullammo = plr->maxammo[weaponinfo[plr->readyweapon].ammo];
 
-  // do the hud ammo display
-  // clear the widgets internal line
+  /* do the hud ammo display */
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_ammo);
   strcpy(hud_ammostr,"AMM ");
   if (weaponinfo[plr->readyweapon].ammo == am_noammo || fullammo == 0)
-  { // special case for weapon with no ammo selected - blank bargraph + N/A
+  { /* special case for weapon with no ammo selected - blank bargraph + N/A */
     strcat(hud_ammostr,"\x7f\x7f\x7f\x7f\x7f\x7f\x7f N/A");
     w_ammo.cm = CR_GRAY;
   }
@@ -1291,13 +1291,13 @@ void HU_widget_build_ammo(void)
     int ammopct = (100*ammo)/fullammo;
     int ammobars = ammopct/4;
 
-    // build the numeric amount init string
+    /* build the numeric amount init string */
     sprintf(ammostr,"%d/%d",ammo,fullammo);
-    // build the bargraph string
-    // full bargraph chars
+    /* build the bargraph string */
+    /* full bargraph chars */
     for (i=4;i<4+ammobars/4;)
       hud_ammostr[i++] = 123;
-    // plus one last character with 0,1,2,3 bars
+    /* plus one last character with 0,1,2,3 bars */
     switch(ammobars%4)
     {
     case 0:
@@ -1313,17 +1313,17 @@ void HU_widget_build_ammo(void)
       break;
     }
 
-    // pad string with blank bar characters
+    /* pad string with blank bar characters */
     while(i<4+7)
       hud_ammostr[i++] = 127;
     hud_ammostr[i] = '\0';
     strcat(hud_ammostr,ammostr);
 
-    // set the display color from the percentage of total ammo held
+    /* set the display color from the percentage of total ammo held */
     w_ammo.cm = HU_GetAmmoColor(ammo, fullammo, CR_BLUE,
       ammopershot[plr->readyweapon], plr->backpack);
   }
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = hud_ammostr;
   while (*s)
     HUlib_addCharToTextLine(&w_ammo, *(s++));
@@ -1331,7 +1331,7 @@ void HU_widget_build_ammo(void)
 
 void HU_widget_draw_ammo(void)
 {
-  // display the ammo widget every frame
+  /* display the ammo widget every frame */
   HUlib_drawTextLine(&w_ammo, false);
 }
 
@@ -1339,7 +1339,7 @@ void HU_widget_build_health(void)
 {
   int i;
   char *s;
-  char healthstr[80];//jff
+  char healthstr[80];/*jff */
   int health = plr->health;
   int healthbars = health>100? 25 : health/4;
 
@@ -1347,16 +1347,16 @@ void HU_widget_build_health(void)
     return;
   w_health.val = health;
 
-  // clear the widgets internal line
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_health);
 
-  // build the numeric amount init string
+  /* build the numeric amount init string */
   sprintf(healthstr,"%3d",health);
-  // build the bargraph string
-  // full bargraph chars
+  /* build the bargraph string */
+  /* full bargraph chars */
   for (i=4;i<4+healthbars/4;)
     hud_healthstr[i++] = 123;
-  // plus one last character with 0,1,2,3 bars
+  /* plus one last character with 0,1,2,3 bars */
   switch(healthbars%4)
   {
   case 0:
@@ -1371,16 +1371,16 @@ void HU_widget_build_health(void)
     hud_healthstr[i++] = 124;
     break;
   }
-  // pad string with blank bar characters
+  /* pad string with blank bar characters */
   while(i<4+7)
     hud_healthstr[i++] = 127;
   hud_healthstr[i] = '\0';
   strcat(hud_healthstr,healthstr);
 
-  // set the display color from the amount of health posessed
+  /* set the display color from the amount of health posessed */
   w_health.cm = HU_GetHealthColor(health, CR_BLUE);
 
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = hud_healthstr;
   while (*s)
     HUlib_addCharToTextLine(&w_health, *(s++));
@@ -1394,24 +1394,24 @@ void HU_widget_draw_health(void)
 void HU_widget_build_health_big(void)
 {
   char *s;
-  char healthstr[80];//jff
+  char healthstr[80];/*jff */
   int health = plr->health;
 
   if (w_health_big.val != -1 && w_health_big.val == health)
     return;
   w_health_big.val = health;
 
-  // clear the widgets internal line
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_health_big);
 
-  // build the numeric amount init string
+  /* build the numeric amount init string */
   sprintf(healthstr,"%d",health);
 
-  // set the display color from the amount of health posessed
+  /* set the display color from the amount of health posessed */
   if (!sts_always_red)
     w_health_big.cm = HU_GetHealthColor(health, CR_BLUE2);
 
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = healthstr;
   while (*s)
     HUlib_addCharToTextLine(&w_health_big, *(s++));
@@ -1424,7 +1424,7 @@ void HU_widget_draw_health_big(void)
 
 void HU_widget_build_medict_icon_big(void)
 {
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_medict_icon_big);
   HUlib_addCharToTextLine(&w_medict_icon_big, '!' + 0 + 4);
 }
@@ -1436,7 +1436,7 @@ void HU_widget_draw_medict_icon_big(void)
 
 void HU_widget_build_medict_icon_small(void)
 {
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_medict_icon_small);
   HUlib_addCharToTextLine(&w_medict_icon_small, '!' + 0 + 8);
 }
@@ -1448,7 +1448,7 @@ void HU_widget_draw_medict_icon_small(void)
 
 void HU_widget_build_medict_icon_custom(void)
 {
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_medict_icon_custom);
   HUlib_addCharToTextLine(&w_medict_icon_custom, '!' + 0 + 30);
 }
@@ -1460,7 +1460,7 @@ void HU_widget_draw_medict_icon_custom(void)
 
 void HU_widget_build_armor_icon_custom(void)
 {
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_armor_icon_custom);
   HUlib_addCharToTextLine(&w_armor_icon_custom, (char)('!' + plr->armortype + 1 + 30));
 }
@@ -1474,7 +1474,7 @@ void HU_widget_build_armor(void)
 {
   int i;
   char *s;
-  char armorstr[80]; //jff
+  char armorstr[80]; /*jff */
   int armor = plr->armorpoints;
   int armorbars = armor>100? 25 : armor/4;
 
@@ -1482,15 +1482,15 @@ void HU_widget_build_armor(void)
     return;
   w_armor.val = armor;
 
-  // clear the widgets internal line
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_armor);
-  // build the numeric amount init string
+  /* build the numeric amount init string */
   sprintf(armorstr,"%3d",armor);
-  // build the bargraph string
-  // full bargraph chars
+  /* build the bargraph string */
+  /* full bargraph chars */
   for (i=4;i<4+armorbars/4;)
     hud_armorstr[i++] = 123;
-  // plus one last character with 0,1,2,3 bars
+  /* plus one last character with 0,1,2,3 bars */
   switch(armorbars%4)
   {
   case 0:
@@ -1505,16 +1505,16 @@ void HU_widget_build_armor(void)
     hud_armorstr[i++] = 124;
     break;
   }
-  // pad string with blank bar characters
+  /* pad string with blank bar characters */
   while(i<4+7)
     hud_armorstr[i++] = 127;
   hud_armorstr[i] = '\0';
   strcat(hud_armorstr,armorstr);
 
-  // set the display color from the amount of armor posessed
+  /* set the display color from the amount of armor posessed */
   w_armor.cm = HU_GetArmorColor(armor, CR_BLUE);
 
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = hud_armorstr;
   while (*s)
     HUlib_addCharToTextLine(&w_armor, *(s++));
@@ -1528,23 +1528,23 @@ void HU_widget_draw_armor(void)
 void HU_widget_build_armor_big(void)
 {
   char *s;
-  char armorstr[80]; //jff
+  char armorstr[80]; /*jff */
   int armor = plr->armorpoints;
 
   if (w_armor_big.val != -1 && w_armor_big.val == armor)
     return;
   w_armor_big.val = armor;
 
-  // clear the widgets internal line
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_armor_big);
-  // build the numeric amount init string
+  /* build the numeric amount init string */
   sprintf(armorstr,"%d",armor);
 
-  // set the display color from the amount of armor posessed
+  /* set the display color from the amount of armor posessed */
   if (!sts_always_red)
     w_armor_big.cm = HU_GetArmorColor(armor, CR_BLUE2);
 
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = armorstr;
   while (*s)
     HUlib_addCharToTextLine(&w_armor_big, *(s++));
@@ -1557,7 +1557,7 @@ void HU_widget_draw_armor_big(void)
 
 void HU_widget_build_armor_icon_big(void)
 {
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_armor_icon_big);
   HUlib_addCharToTextLine(&w_armor_icon_big, (char)('!' + plr->armortype + 1 + 4));
 }
@@ -1569,7 +1569,7 @@ void HU_widget_draw_armor_icon_big(void)
 
 void HU_widget_build_armor_icon_small(void)
 {
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_armor_icon_small);
   HUlib_addCharToTextLine(&w_armor_icon_small, (char)('!' + plr->armortype + 1 + 8));
 }
@@ -1587,15 +1587,15 @@ void HU_widget_build_weapon(void)
   int w;
   int ammo,fullammo,ammopct;
 
-  // clear the widgets internal line
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_weapon);
-  i=4; hud_weapstr[i] = '\0';      //jff 3/7/98 make sure ammo goes away
+  i=4; hud_weapstr[i] = '\0';      /*jff 3/7/98 make sure ammo goes away */
 
-  // do each weapon that exists in current gamemode
-  for (w=0;w<=wp_supershotgun;w++) //jff 3/4/98 show fists too, why not?
+  /* do each weapon that exists in current gamemode */
+  for (w=0;w<=wp_supershotgun;w++) /*jff 3/4/98 show fists too, why not? */
   {
     int ok=1;
-    //jff avoid executing for weapons that do not exist
+    /*jff avoid executing for weapons that do not exist */
     switch (gamemode)
     {
     case shareware:
@@ -1617,13 +1617,13 @@ void HU_widget_build_weapon(void)
     fullammo = plr->maxammo[weaponinfo[w].ammo];
     ammopct=0;
 
-    // skip weapons not currently posessed
+    /* skip weapons not currently posessed */
     if (!plr->weaponowned[w])
       continue;
 
-    // display each weapon number in a color related to the ammo for it
-    hud_weapstr[i++] = '\x1b'; //jff 3/26/98 use ESC not '\' for paths
-    if (weaponinfo[w].ammo==am_noammo) //jff 3/14/98 show berserk on HUD
+    /* display each weapon number in a color related to the ammo for it */
+    hud_weapstr[i++] = '\x1b'; /*jff 3/26/98 use ESC not '\' for paths */
+    if (weaponinfo[w].ammo==am_noammo) /*jff 3/14/98 show berserk on HUD */
       hud_weapstr[i++] = plr->powers[pw_strength]? '0'+CR_GREEN : '0'+CR_GRAY;
     else if (ammo<ammopershot[w])
       hud_weapstr[i++] = '0'+CR_BROWN;
@@ -1651,7 +1651,7 @@ void HU_widget_build_weapon(void)
 
   M_StrRTrim(hud_weapstr);
 
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = hud_weapstr;
   while (*s)
     HUlib_addCharToTextLine(&w_weapon, *(s++));
@@ -1668,55 +1668,55 @@ void HU_widget_build_keys(void)
   int k;
   char *s;
 
-  hud_keysstr[4] = '\0';    //jff 3/7/98 make sure deleted keys go away
-  //jff add case for graphic key display
+  hud_keysstr[4] = '\0';    /*jff 3/7/98 make sure deleted keys go away */
+  /*jff add case for graphic key display */
   if (!deathmatch)
   {
     i=0;
-    hud_gkeysstr[i] = '\0'; //jff 3/7/98 init graphic keys widget string
-    // build text string whose characters call out graphic keys from fontk
+    hud_gkeysstr[i] = '\0'; /*jff 3/7/98 init graphic keys widget string */
+    /* build text string whose characters call out graphic keys from fontk */
     for (k=0;k<6;k++)
     {
-      // skip keys not possessed
+      /* skip keys not possessed */
       if (!plr->cards[k])
         continue;
 
-      hud_gkeysstr[i++] = '!'+k;   // key number plus '!' is char for key
-      hud_gkeysstr[i++] = ' ';     // spacing
+      hud_gkeysstr[i++] = '!'+k;   /* key number plus '!' is char for key */
+      hud_gkeysstr[i++] = ' ';     /* spacing */
       hud_gkeysstr[i++] = ' ';
     }
     hud_gkeysstr[i]='\0';
   }
-  else // not possible in current code, unless deathmatching,
+  else /* not possible in current code, unless deathmatching, */
   {
     i=4;
-    hud_keysstr[i] = '\0';  //jff 3/7/98 make sure deleted keys go away
+    hud_keysstr[i] = '\0';  /*jff 3/7/98 make sure deleted keys go away */
 
-    // if deathmatch, build string showing top four frag counts
-    if (deathmatch) //jff 3/17/98 show frags, not keys, in deathmatch
+    /* if deathmatch, build string showing top four frag counts */
+    if (deathmatch) /*jff 3/17/98 show frags, not keys, in deathmatch */
     {
       int top1=-999,top2=-999,top3=-999,top4=-999;
       int idx1=-1,idx2=-1,idx3=-1,idx4=-1;
       int fragcount,m;
       char numbuf[32];
 
-      // scan thru players
+      /* scan thru players */
       for (k=0;k<MAXPLAYERS;k++)
       {
-        // skip players not in game
+        /* skip players not in game */
         if (!playeringame[k])
           continue;
 
         fragcount = 0;
-        // compute number of times they've fragged each player
-        // minus number of times they've been fragged by them
+        /* compute number of times they've fragged each player */
+        /* minus number of times they've been fragged by them */
         for (m=0;m<MAXPLAYERS;m++)
         {
           if (!playeringame[m]) continue;
           fragcount += (m!=k)?  players[k].frags[m] : -players[k].frags[m];
         }
 
-        // very primitive sort of frags to find top four
+        /* very primitive sort of frags to find top four */
         if (fragcount>top1)
         {
           top4=top3; top3=top2; top2 = top1; top1=fragcount;
@@ -1738,63 +1738,63 @@ void HU_widget_build_keys(void)
           idx4=k;
         }
       }
-      // if the biggest number exists, put it in the init string
+      /* if the biggest number exists, put it in the init string */
       if (idx1>-1)
       {
         sprintf(numbuf,"%5d",top1);
-        // make frag count in player's color via escape code
-        hud_keysstr[i++] = '\x1b'; //jff 3/26/98 use ESC not '\' for paths
+        /* make frag count in player's color via escape code */
+        hud_keysstr[i++] = '\x1b'; /*jff 3/26/98 use ESC not '\' for paths */
         hud_keysstr[i++] = '0'+plyrcoltran[idx1&3];
         s = numbuf;
         while (*s)
           hud_keysstr[i++] = *(s++);
       }
-      // if the second biggest number exists, put it in the init string
+      /* if the second biggest number exists, put it in the init string */
       if (idx2>-1)
       {
         sprintf(numbuf,"%5d",top2);
-        // make frag count in player's color via escape code
-        hud_keysstr[i++] = '\x1b'; //jff 3/26/98 use ESC not '\' for paths
+        /* make frag count in player's color via escape code */
+        hud_keysstr[i++] = '\x1b'; /*jff 3/26/98 use ESC not '\' for paths */
         hud_keysstr[i++] = '0'+plyrcoltran[idx2&3];
         s = numbuf;
         while (*s)
           hud_keysstr[i++] = *(s++);
       }
-      // if the third biggest number exists, put it in the init string
+      /* if the third biggest number exists, put it in the init string */
       if (idx3>-1)
       {
         sprintf(numbuf,"%5d",top3);
-        // make frag count in player's color via escape code
-        hud_keysstr[i++] = '\x1b'; //jff 3/26/98 use ESC not '\' for paths
+        /* make frag count in player's color via escape code */
+        hud_keysstr[i++] = '\x1b'; /*jff 3/26/98 use ESC not '\' for paths */
         hud_keysstr[i++] = '0'+plyrcoltran[idx3&3];
         s = numbuf;
         while (*s)
           hud_keysstr[i++] = *(s++);
       }
-      // if the fourth biggest number exists, put it in the init string
+      /* if the fourth biggest number exists, put it in the init string */
       if (idx4>-1)
       {
         sprintf(numbuf,"%5d",top4);
-        // make frag count in player's color via escape code
-        hud_keysstr[i++] = '\x1b'; //jff 3/26/98 use ESC not '\' for paths
+        /* make frag count in player's color via escape code */
+        hud_keysstr[i++] = '\x1b'; /*jff 3/26/98 use ESC not '\' for paths */
         hud_keysstr[i++] = '0'+plyrcoltran[idx4&3];
         s = numbuf;
         while (*s)
           hud_keysstr[i++] = *(s++);
       }
       hud_keysstr[i] = '\0';
-    } //jff 3/17/98 end of deathmatch clause
-    else // build alphabetical key display (not used currently)
+    } /*jff 3/17/98 end of deathmatch clause */
+    else /* build alphabetical key display (not used currently) */
     {
-      // scan the keys
+      /* scan the keys */
       for (k=0;k<6;k++)
       {
-        // skip any not possessed by the displayed player's stats
+        /* skip any not possessed by the displayed player's stats */
         if (!plr->cards[k])
           continue;
 
-        // use color escapes to make text in key's color
-        hud_keysstr[i++] = '\x1b'; //jff 3/26/98 use ESC not '\' for paths
+        /* use color escapes to make text in key's color */
+        hud_keysstr[i++] = '\x1b'; /*jff 3/26/98 use ESC not '\' for paths */
         switch(k)
         {
         case 0:
@@ -1839,19 +1839,19 @@ void HU_widget_build_keys(void)
     }
   }
 
-  HUlib_clearTextLine(&w_keys);      // clear the widget strings
+  HUlib_clearTextLine(&w_keys);      /* clear the widget strings */
 
-  // transfer the built string (frags or key title) to the widget
-  s = hud_keysstr; //jff 3/7/98 display key titles/key text or frags
+  /* transfer the built string (frags or key title) to the widget */
+  s = hud_keysstr; /*jff 3/7/98 display key titles/key text or frags */
   while (*s)
     HUlib_addCharToTextLine(&w_keys, *(s++));
 
-  //jff 3/17/98 show graphic keys in non-DM only
-  if (!deathmatch) //jff 3/7/98 display graphic keys
+  /*jff 3/17/98 show graphic keys in non-DM only */
+  if (!deathmatch) /*jff 3/7/98 display graphic keys */
   {
-    // clear the widget strings
+    /* clear the widget strings */
     HUlib_clearTextLine(&w_gkeys);
-    // transfer the graphic key text to the widget
+    /* transfer the graphic key text to the widget */
     s = hud_gkeysstr;
     while (*s)
       HUlib_addCharToTextLine(&w_gkeys, *(s++));
@@ -1876,13 +1876,13 @@ void HU_widget_build_monsec(void)
   int i;
   char *s;
 
-  //e6y
+  /*e6y */
   char allkills[200], allsecrets[200];
   int playerscount;
   int  fullkillcount, fullitemcount, fullsecretcount;
   int color, killcolor, itemcolor, secretcolor;
 
-  // clear the internal widget text buffer
+  /* clear the internal widget text buffer */
   HUlib_clearTextLine(&w_monsec);
   if (!hudadd_smarttotals || deathmatch)
   {
@@ -1955,7 +1955,7 @@ void HU_widget_build_monsec(void)
     }
   }
 
-  // transfer the init string to the widget
+  /* transfer the init string to the widget */
   s = hud_monsecstr;
   while (*s)
     HUlib_addCharToTextLine(&w_monsec, *(s++));
@@ -2010,7 +2010,7 @@ void HU_widget_build_medict_percent(void)
     return;
   w_medict_percent.val = health;
 
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_medict_percent);
 
   if (!sts_always_red)
@@ -2037,7 +2037,7 @@ void HU_widget_build_armor_percent(void)
     return;
   w_armor_percent.val = armor;
 
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   HUlib_clearTextLine(&w_armor_percent);
 
   if (!sts_always_red)
@@ -2062,22 +2062,22 @@ void HU_widget_build_ammo_big(void)
   char ammostr[80];
   int fullammo = plr->maxammo[weaponinfo[plr->readyweapon].ammo];
 
-  // clear the widgets internal line
+  /* clear the widgets internal line */
   HUlib_clearTextLine(&w_ammo_big);
 
   if (weaponinfo[plr->readyweapon].ammo != am_noammo && fullammo != 0)
   {
     int ammo = plr->ammo[weaponinfo[plr->readyweapon].ammo];
 
-    // build the numeric amount init string
+    /* build the numeric amount init string */
     sprintf(ammostr, "%d", ammo);
 
-    // set the display color from the percentage of total ammo held
+    /* set the display color from the percentage of total ammo held */
     if (!sts_always_red)
       w_ammo_big.cm = HU_GetAmmoColor(ammo, fullammo, CR_BLUE2,
         ammopershot[plr->readyweapon], plr->backpack);
 
-    // transfer the init string to the widget
+    /* transfer the init string to the widget */
     s = ammostr;
     while (*s)
       HUlib_addCharToTextLine(&w_ammo_big, *(s++));
@@ -2120,16 +2120,16 @@ void HU_widget_build_gkeys(void)
   char gkeysstr[80];
   int mask = 0;
 
-  // build text string whose characters call out graphic keys from fontk
+  /* build text string whose characters call out graphic keys from fontk */
   i = 0;
   for (k = 0; k < 6; k++)
   {
-    // skip keys not possessed
+    /* skip keys not possessed */
     if (!plr->cards[k])
       continue;
 
-    gkeysstr[i++] = '!' + k; // key number plus '!' is char for key
-    gkeysstr[i++] = ' ';     // spacing
+    gkeysstr[i++] = '!' + k; /* key number plus '!' is char for key */
+    gkeysstr[i++] = ' ';     /* spacing */
     gkeysstr[i++] = ' ';
 
     mask |= (1 << k);
@@ -2143,9 +2143,9 @@ void HU_widget_build_gkeys(void)
   while (((--i) > 0) && (gkeysstr[i] == ' '))
     gkeysstr[i] = '\0';
 
-  // clear the widget strings
+  /* clear the widget strings */
   HUlib_clearTextLine(&w_keys_icon);
-  // transfer the graphic key text to the widget
+  /* transfer the graphic key text to the widget */
   s = gkeysstr;
   while (*s)
     HUlib_addCharToTextLine(&w_keys_icon, *(s++));
@@ -2249,7 +2249,7 @@ void HU_draw_crosshair(void)
     fixed_t slope;
     angle_t an = plr->mo->angle;
     
-    // intercepts overflow guard
+    /* intercepts overflow guard */
     overflows_enabled = false;
     slope = P_AimLineAttack(plr->mo, an, 16*64*FRACUNIT, 0);
     if (plr->readyweapon == wp_missile || plr->readyweapon == wp_plasma || plr->readyweapon == wp_bfg)
@@ -2303,42 +2303,42 @@ void HU_draw_crosshair(void)
   }
 }
 
-//
-// HU_Drawer()
-//
-// Draw all the pieces of the heads-up display
-//
-// Passed nothing, returns nothing
-//
+
+/* HU_Drawer() */
+
+/* Draw all the pieces of the heads-up display */
+
+/* Passed nothing, returns nothing */
+
 void HU_Drawer(void)
 {
   char *s;
   player_t *plr;
-  //jff 3/4/98 speed update up for slow systems
-  //e6y: speed update for uncapped framerate
+  /*jff 3/4/98 speed update up for slow systems */
+  /*e6y: speed update for uncapped framerate */
   static dboolean needupdate = false;
   if (realframe) needupdate = !needupdate;
 
-  // don't draw anything if there's a fullscreen menu up
+  /* don't draw anything if there's a fullscreen menu up */
   if (menuactive == mnact_full)
     return;
 
-  plr = &players[displayplayer];         // killough 3/7/98
-  // draw the automap widgets if automap is displayed
+  plr = &players[displayplayer];         /* killough 3/7/98 */
+  /* draw the automap widgets if automap is displayed */
   if (automapmode & am_active)
   {
-    if (!(automapmode & am_overlay) || (viewheight != SCREENHEIGHT))//!hud_displayed)
+    if (!(automapmode & am_overlay) || (viewheight != SCREENHEIGHT))/*!hud_displayed) */
     {
-      // map title
+      /* map title */
       HUlib_drawTextLine(&w_title, false);
     }
 
-    //jff 2/16/98 output new coord display
-    // x-coord
+    /*jff 2/16/98 output new coord display */
+    /* x-coord */
     if (map_point_coordinates)
     {
 
-      //e6y: speedup
+      /*e6y: speedup */
       if (!realframe)
       {
         HUlib_drawTextLine(&w_coordx, false);
@@ -2354,8 +2354,8 @@ void HU_Drawer(void)
           HUlib_addCharToTextLine(&w_coordx, *(s++));
         HUlib_drawTextLine(&w_coordx, false);
 
-        //jff 3/3/98 split coord display into x,y,z lines
-        // y-coord
+        /*jff 3/3/98 split coord display into x,y,z lines */
+        /* y-coord */
         sprintf(hud_coordstry,"Y: %-5d", (plr->mo->y)>>FRACBITS);
         HUlib_clearTextLine(&w_coordy);
         s = hud_coordstry;
@@ -2363,9 +2363,9 @@ void HU_Drawer(void)
           HUlib_addCharToTextLine(&w_coordy, *(s++));
         HUlib_drawTextLine(&w_coordy, false);
 
-        //jff 3/3/98 split coord display into x,y,z lines
-        //jff 2/22/98 added z
-        // z-coord
+        /*jff 3/3/98 split coord display into x,y,z lines */
+        /*jff 2/22/98 added z */
+        /* z-coord */
         sprintf(hud_coordstrz,"Z: %-5d", (plr->mo->z)>>FRACBITS);
         HUlib_clearTextLine(&w_coordz);
         s = hud_coordstrz;
@@ -2425,21 +2425,21 @@ void HU_Drawer(void)
     }
   }
 
-  // draw the weapon/health/ammo/armor/kills/keys displays if optioned
-  //jff 2/17/98 allow new hud stuff to be turned off
-  // killough 2/21/98: really allow new hud stuff to be turned off COMPLETELY
+  /* draw the weapon/health/ammo/armor/kills/keys displays if optioned */
+  /*jff 2/17/98 allow new hud stuff to be turned off */
+  /* killough 2/21/98: really allow new hud stuff to be turned off COMPLETELY */
   if
   (
-    hud_num > 0 &&                   // hud optioned on
-    hud_displayed &&                 // hud on from fullscreen key
-    viewheight==SCREENHEIGHT &&      // fullscreen mode is active
-    (!(automapmode & am_active) ||   // automap is not active
+    hud_num > 0 &&                   /* hud optioned on */
+    hud_displayed &&                 /* hud on from fullscreen key */
+    viewheight==SCREENHEIGHT &&      /* fullscreen mode is active */
+    (!(automapmode & am_active) ||   /* automap is not active */
      (automapmode & am_overlay))
   )
   {
     int i;
 
-    HU_MoveHud(false);                  // insure HUD display coords are correct
+    HU_MoveHud(false);                  /* insure HUD display coords are correct */
 
     if (hud_current)
     {
@@ -2456,7 +2456,7 @@ void HU_Drawer(void)
       }
     }
 
-    //e6y
+    /*e6y */
     if (traces_present)
     {
       int k, num = 0;
@@ -2487,67 +2487,67 @@ void HU_Drawer(void)
 
   }
 
-  //jff 3/4/98 display last to give priority
-  HU_Erase(); // jff 4/24/98 Erase current lines before drawing current
-              // needed when screen not fullsize
+  /*jff 3/4/98 display last to give priority */
+  HU_Erase(); /* jff 4/24/98 Erase current lines before drawing current */
+              /* needed when screen not fullsize */
 
-  //jff 4/21/98 if setup has disabled message list while active, turn it off
+  /*jff 4/21/98 if setup has disabled message list while active, turn it off */
   if (hud_msg_lines<=1)
     message_list = false;
 
-  // if the message review not enabled, show the standard message widget
+  /* if the message review not enabled, show the standard message widget */
   if (!message_list)
     HUlib_drawSText(&w_message);
 
-  //e6y
+  /*e6y */
   if (custom_message_p->ticks > 0)
     HUlib_drawTextLine(&w_centermsg, false);
 
   if (hudadd_crosshair)
     HU_draw_crosshair();
 
-  // if the message review is enabled show the scrolling message review
+  /* if the message review is enabled show the scrolling message review */
   if (hud_msg_lines>1 && message_list)
     HUlib_drawMText(&w_rtext);
 
-  // display the interactive buffer for chat entry
+  /* display the interactive buffer for chat entry */
   HUlib_drawIText(&w_chat);
 }
 
-//
-// HU_Erase()
-//
-// Erase hud display lines that can be trashed by small screen display
-//
-// Passed nothing, returns nothing
-//
+
+/* HU_Erase() */
+
+/* Erase hud display lines that can be trashed by small screen display */
+
+/* Passed nothing, returns nothing */
+
 void HU_Erase(void)
 {
-  // erase the message display or the message review display
+  /* erase the message display or the message review display */
   if (!message_list)
     HUlib_eraseSText(&w_message);
   else
     HUlib_eraseMText(&w_rtext);
 
-  //e6y
+  /*e6y */
   if (custom_message_p->ticks > 0)
     HUlib_eraseTextLine(&w_centermsg);
 
-  // erase the interactive text buffer for chat entry
+  /* erase the interactive text buffer for chat entry */
   HUlib_eraseIText(&w_chat);
 
-  // erase the automap title
+  /* erase the automap title */
   HUlib_eraseTextLine(&w_title);
 }
 
-//
-// HU_Ticker()
-//
-// Update the hud displays once per frame
-//
-// Passed nothing, returns nothing
-//
-static dboolean bsdown; // Is backspace down?
+
+/* HU_Ticker() */
+
+/* Update the hud displays once per frame */
+
+/* Passed nothing, returns nothing */
+
+static dboolean bsdown; /* Is backspace down? */
 static int bscounter;
 
 void HU_Ticker(void)
@@ -2555,7 +2555,7 @@ void HU_Ticker(void)
   int i, rc;
   char c;
 
-  // tick down message counter if message is up
+  /* tick down message counter if message is up */
   if (message_counter && !--message_counter)
   {
     message_on = false;
@@ -2566,33 +2566,33 @@ void HU_Ticker(void)
     bscounter = 8;
   }
 
-  // if messages on, or "Messages Off" is being displayed
-  // this allows the notification of turning messages off to be seen
+  /* if messages on, or "Messages Off" is being displayed */
+  /* this allows the notification of turning messages off to be seen */
   if (showMessages || message_dontfuckwithme)
   {
-    // display message if necessary
+    /* display message if necessary */
     if ((plr->message && !message_nottobefuckedwith)
         || (plr->message && message_dontfuckwithme))
     {
-      //post the message to the message widget
+      /*post the message to the message widget */
       HUlib_addMessageToSText(&w_message, 0, plr->message);
-      //jff 2/26/98 add message to refresh text widget too
+      /*jff 2/26/98 add message to refresh text widget too */
       HUlib_addMessageToMText(&w_rtext, 0, plr->message);
 
-      // clear the message to avoid posting multiple times
+      /* clear the message to avoid posting multiple times */
       plr->message = 0;
-      // note a message is displayed
+      /* note a message is displayed */
       message_on = true;
-      // start the message persistence counter
+      /* start the message persistence counter */
       message_counter = HU_MSGTIMEOUT;
-      // transfer "Messages Off" exception to the "being displayed" variable
+      /* transfer "Messages Off" exception to the "being displayed" variable */
       message_nottobefuckedwith = message_dontfuckwithme;
-      // clear the flag that "Messages Off" is being posted
+      /* clear the flag that "Messages Off" is being posted */
       message_dontfuckwithme = 0;
     }
   }
   
-  // centered messages
+  /* centered messages */
   for (i = 0; i < MAXPLAYERS; i++)
   {
     if (custom_message[i].ticks > 0)
@@ -2616,7 +2616,7 @@ void HU_Ticker(void)
     }
   }
 
-  // check for incoming chat characters
+  /* check for incoming chat characters */
   if (netgame)
   {
     for (i=0; i<MAXPLAYERS; i++)
@@ -2666,13 +2666,13 @@ static char chatchars[QUEUESIZE];
 static int  head = 0;
 static int  tail = 0;
 
-//
-// HU_queueChatChar()
-//
-// Add an incoming character to the circular chat queue
-//
-// Passed the character to queue, returns nothing
-//
+
+/* HU_queueChatChar() */
+
+/* Add an incoming character to the circular chat queue */
+
+/* Passed the character to queue, returns nothing */
+
 static void HU_queueChatChar(char c)
 {
   if (((head + 1) & (QUEUESIZE-1)) == tail)
@@ -2686,13 +2686,13 @@ static void HU_queueChatChar(char c)
   }
 }
 
-//
-// HU_dequeueChatChar()
-//
-// Remove the earliest added character from the circular chat queue
-//
-// Passed nothing, returns the character dequeued
-//
+
+/* HU_dequeueChatChar() */
+
+/* Remove the earliest added character from the circular chat queue */
+
+/* Passed nothing, returns the character dequeued */
+
 char HU_dequeueChatChar(void)
 {
   char c;
@@ -2709,18 +2709,18 @@ char HU_dequeueChatChar(void)
   return c;
 }
 
-//
-// HU_Responder()
-//
-// Responds to input events that affect the heads up displays
-//
-// Passed the event to respond to, returns true if the event was handled
-//
+
+/* HU_Responder() */
+
+/* Responds to input events that affect the heads up displays */
+
+/* Passed the event to respond to, returns true if the event was handled */
+
 dboolean HU_Responder(event_t *ev)
 {
 
   static char   lastmessage[HU_MAXLINELENGTH+1];
-  const char*   macromessage; // CPhipps - const char*
+  const char*   macromessage; /* CPhipps - const char* */
   dboolean   eatkey = false;
   static dboolean  shiftdown = false;
   static dboolean  altdown = false;
@@ -2755,24 +2755,24 @@ dboolean HU_Responder(event_t *ev)
 
   if (!chat_on)
   {
-    if (ev->data1 == key_enter)                                 // phares
+    if (ev->data1 == key_enter)                                 /* phares */
     {
-#ifndef INSTRUMENTED  // never turn on message review if INSTRUMENTED defined
-      if (hud_msg_lines>1)  // it posts multi-line messages that will trash
+#ifndef INSTRUMENTED  /* never turn on message review if INSTRUMENTED defined */
+      if (hud_msg_lines>1)  /* it posts multi-line messages that will trash */
       {
-        if (message_list) HU_Erase(); //jff 4/28/98 erase behind messages
-        message_list = !message_list; //jff 2/26/98 toggle list of messages
+        if (message_list) HU_Erase(); /*jff 4/28/98 erase behind messages */
+        message_list = !message_list; /*jff 2/26/98 toggle list of messages */
       }
 #endif
-      if (!message_list)              // if not message list, refresh message
+      if (!message_list)              /* if not message list, refresh message */
       {
         message_on = true;
         message_counter = HU_MSGTIMEOUT;
       }
       eatkey = true;
-    }//jff 2/26/98 no chat if message review is displayed
-    // killough 10/02/98: no chat if demo playback
-    // no chat in -solo-net mode
+    }/*jff 2/26/98 no chat if message review is displayed */
+    /* killough 10/02/98: no chat if demo playback */
+    /* no chat in -solo-net mode */
     else if (!demoplayback && !message_list)
     {
       if (ev->data1 == key_chat)
@@ -2812,11 +2812,11 @@ dboolean HU_Responder(event_t *ev)
       }
     }
     }
-  }//jff 2/26/98 no chat functions if message review is displayed
+  }/*jff 2/26/98 no chat functions if message review is displayed */
   else if (!message_list)
   {
     c = ev->data1;
-    // send a macro
+    /* send a macro */
     if (altdown)
     {
       c = c - '0';
@@ -2824,15 +2824,15 @@ dboolean HU_Responder(event_t *ev)
         return false;
       macromessage = chat_macros[c];
 
-      // kill last message with a '\n'
-        HU_queueChatChar((char)key_enter); // DEBUG!!!                // phares
+      /* kill last message with a '\n' */
+        HU_queueChatChar((char)key_enter); /* DEBUG!!!                // phares */
 
-      // send the macro message
+      /* send the macro message */
       while (*macromessage)
         HU_queueChatChar(*macromessage++);
-      HU_queueChatChar((char)key_enter);                            // phares
+      HU_queueChatChar((char)key_enter);                            /* phares */
 
-      // leave chat mode and notify that it was sent
+      /* leave chat mode and notify that it was sent */
       chat_on = false;
       strcpy(lastmessage, chat_macros[c]);
       plr->message = lastmessage;
@@ -2846,7 +2846,7 @@ dboolean HU_Responder(event_t *ev)
       if (eatkey)
         HU_queueChatChar(c);
 
-      if (c == key_enter)                                     // phares
+      if (c == key_enter)                                     /* phares */
       {
         chat_on = false;
         if (w_chat.l.len)
@@ -2855,7 +2855,7 @@ dboolean HU_Responder(event_t *ev)
           plr->message = lastmessage;
         }
       }
-      else if (c == key_escape)                               // phares
+      else if (c == key_escape)                               /* phares */
         chat_on = false;
     }
   }
@@ -2870,7 +2870,7 @@ void T_ShowMessage (message_thinker_t* message)
   SetCustomMessage(message->plr, message->msg.msg, 0,
     message->msg.ticks, message->msg.cm, message->msg.sfx);
 
-  P_RemoveThinker(&message->thinker); // unlink and free
+  P_RemoveThinker(&message->thinker); /* unlink and free */
 }
 
 int SetCustomMessage(int plr, const char *msg, int delay, int ticks, int cm, int sfx)

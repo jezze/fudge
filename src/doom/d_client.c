@@ -61,8 +61,8 @@
 #include "e6y.h"
 
 static dboolean   server;
-static int       remotetic; // Tic expected from the remote
-static int       remotesend; // Tic expected by the remote
+static int       remotetic; /* Tic expected from the remote */
+static int       remotesend; /* Tic expected by the remote */
 ticcmd_t         netcmds[MAXPLAYERS][BACKUPTICS];
 static ticcmd_t* localcmds;
 static unsigned          numqueuedpackets;
@@ -115,7 +115,7 @@ void TryRunTics (void)
   int runtics;
   int entertime = I_GetTime();
 
-  // Wait for tics to run
+  /* Wait for tics to run */
   while (1) {
     D_BuildNewTiccmds();
     runtics = (server ? remotetic : maketic) - gametic;
@@ -126,7 +126,7 @@ void TryRunTics (void)
       if (I_GetTime() - entertime > 10) {
         M_Ticker(); return;
       }
-      //if ((displaytime) < (tic_vars.next-SDL_GetTicks()))
+      /*if ((displaytime) < (tic_vars.next-SDL_GetTicks())) */
       if (gametic > 0)
       {
         WasRenderedInTryRunTics = true;

@@ -1,31 +1,31 @@
-// Emacs style mode select   -*- C++ -*-
-//-----------------------------------------------------------------------------
-//
-// Copyright(C) 1993-1996 Id Software, Inc.
-// Copyright(C) 2005 Simon Howard
-// Copyright(C) 2006 Ben Ryves 2006
-//
-// This program is free software; you can redistribute it and/or
-// modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; either version 2
-// of the License, or (at your option) any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
-// 02111-1307, USA.
-//
-// mus2mid.c - Ben Ryves 2006 - http://benryves.com - benryves@benryves.com
-// Use to convert a MUS file into a single track, type 0 MIDI file.
+/* Emacs style mode select   -*- C++ -*- */
+/*----------------------------------------------------------------------------- */
 
-// e6y
-// All tabs are replaced with spaces.
-// Fixed eol style of files.
+/* Copyright(C) 1993-1996 Id Software, Inc. */
+/* Copyright(C) 2005 Simon Howard */
+/* Copyright(C) 2006 Ben Ryves 2006 */
+
+/* This program is free software; you can redistribute it and/or */
+/* modify it under the terms of the GNU General Public License */
+/* as published by the Free Software Foundation; either version 2 */
+/* of the License, or (at your option) any later version. */
+
+/* This program is distributed in the hope that it will be useful, */
+/* but WITHOUT ANY WARRANTY; without even the implied warranty of */
+/* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the */
+/* GNU General Public License for more details. */
+
+/* You should have received a copy of the GNU General Public License */
+/* along with this program; if not, write to the Free Software */
+/* Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA */
+/* 02111-1307, USA. */
+
+/* mus2mid.c - Ben Ryves 2006 - http://benryves.com - benryves@benryves.com */
+/* Use to convert a MUS file into a single track, type 0 MIDI file. */
+
+/* e6y */
+/* All tabs are replaced with spaces. */
+/* Fixed eol style of files. */
 
 #include "port.h"
 
@@ -40,7 +40,7 @@
 #define MIDI_PERCUSSION_CHAN 9
 #define MUS_PERCUSSION_CHAN 15
 
-// MUS event codes
+/* MUS event codes */
 typedef enum
 {
   mus_releasekey = 0x00,
@@ -51,7 +51,7 @@ typedef enum
   mus_scoreend = 0x60
 } musevent;
 
-// MIDI event codes
+/* MIDI event codes */
 typedef enum
 {
   midi_releasekey = 0x80,
@@ -63,30 +63,30 @@ typedef enum
   midi_pitchwheel = 0xE0
 } midievent;
 
-// Standard MIDI type 0 header + track header
+/* Standard MIDI type 0 header + track header */
 static const byte midiheader[] =
 {
-  'M', 'T', 'h', 'd',     // Main header
-  0x00, 0x00, 0x00, 0x06, // Header size
-  0x00, 0x00,             // MIDI type (0)
-  0x00, 0x01,             // Number of tracks
-  0x00, 0x46,             // Resolution
-  'M', 'T', 'r', 'k',     // Start of track
-  0x00, 0x00, 0x00, 0x00  // Placeholder for track length
+  'M', 'T', 'h', 'd',     /* Main header */
+  0x00, 0x00, 0x00, 0x06, /* Header size */
+  0x00, 0x00,             /* MIDI type (0) */
+  0x00, 0x01,             /* Number of tracks */
+  0x00, 0x46,             /* Resolution */
+  'M', 'T', 'r', 'k',     /* Start of track */
+  0x00, 0x00, 0x00, 0x00  /* Placeholder for track length */
 };
 
-// Cached channel velocities
+/* Cached channel velocities */
 static byte channelvelocities[] =
 {
   127, 127, 127, 127, 127, 127, 127, 127,
   127, 127, 127, 127, 127, 127, 127, 127
 };
 
-// Timestamps between sequences of MUS events
+/* Timestamps between sequences of MUS events */
 
 static unsigned int queuedtime = 0;
 
-// Counter for the length of the track
+/* Counter for the length of the track */
 
 static unsigned int tracksize;
 
@@ -98,7 +98,7 @@ static const byte controller_map[] =
 
 static int channel_map[NUM_CHANNELS];
 
-// Write timestamp to a MIDI file.
+/* Write timestamp to a MIDI file. */
 
 static dboolean WriteTime(unsigned int time, MEMFILE *midioutput)
 {
@@ -135,7 +135,7 @@ static dboolean WriteTime(unsigned int time, MEMFILE *midioutput)
 }
 
 
-// Write the end of track marker
+/* Write the end of track marker */
 static dboolean WriteEndTrack(MEMFILE *midioutput)
 {
   byte endtrack[] = {0xFF, 0x2F, 0x00};
@@ -154,7 +154,7 @@ static dboolean WriteEndTrack(MEMFILE *midioutput)
   return false;
 }
 
-// Write a key press event
+/* Write a key press event */
 static dboolean WritePressKey(byte channel, byte key,
                               byte velocity, MEMFILE *midioutput)
 {
@@ -189,7 +189,7 @@ static dboolean WritePressKey(byte channel, byte key,
   return false;
 }
 
-// Write a key release event
+/* Write a key release event */
 static dboolean WriteReleaseKey(byte channel, byte key,
                                 MEMFILE *midioutput)
 {
@@ -224,7 +224,7 @@ static dboolean WriteReleaseKey(byte channel, byte key,
   return false;
 }
 
-// Write a pitch wheel/bend event
+/* Write a pitch wheel/bend event */
 static dboolean WritePitchWheel(byte channel, short wheel,
                                 MEMFILE *midioutput)
 {
@@ -258,7 +258,7 @@ static dboolean WritePitchWheel(byte channel, short wheel,
   return false;
 }
 
-// Write a patch change event
+/* Write a patch change event */
 static dboolean WriteChangePatch(byte channel, byte patch,
                                  MEMFILE *midioutput)
 {
@@ -286,7 +286,7 @@ static dboolean WriteChangePatch(byte channel, byte patch,
   return false;
 }
 
-// Write a valued controller change event
+/* Write a valued controller change event */
 
 static dboolean WriteChangeController_Valued(byte channel,
                                              byte control,
@@ -312,13 +312,13 @@ static dboolean WriteChangeController_Valued(byte channel,
     return true;
   }
 
-  // Quirk in vanilla DOOM? MUS controller values should be
-  // 7-bit, not 8-bit.
+  /* Quirk in vanilla DOOM? MUS controller values should be */
+  /* 7-bit, not 8-bit. */
 
-  working = value;// & 0x7F;
+  working = value;/* & 0x7F; */
 
-  // Fix on said quirk to stop MIDI players from complaining that
-  // the value is out of range:
+  /* Fix on said quirk to stop MIDI players from complaining that */
+  /* the value is out of range: */
 
   if (working & 0x80)
   {
@@ -335,7 +335,7 @@ static dboolean WriteChangeController_Valued(byte channel,
   return false;
 }
 
-// Write a valueless controller change event
+/* Write a valueless controller change event */
 static dboolean WriteChangeController_Valueless(byte channel,
                                                 byte control,
                                                 MEMFILE *midioutput)
@@ -344,7 +344,7 @@ static dboolean WriteChangeController_Valueless(byte channel,
     midioutput);
 }
 
-// Allocate a free MIDI channel.
+/* Allocate a free MIDI channel. */
 
 static int AllocateMIDIChannel(void)
 {
@@ -352,7 +352,7 @@ static int AllocateMIDIChannel(void)
   int max;
   int i;
 
-  // Find the current highest-allocated channel.
+  /* Find the current highest-allocated channel. */
 
   max = -1;
 
@@ -364,13 +364,13 @@ static int AllocateMIDIChannel(void)
     }
   }
 
-  // max is now equal to the highest-allocated MIDI channel.  We can
-  // now allocate the next available channel.  This also works if
-  // no channels are currently allocated (max=-1)
+  /* max is now equal to the highest-allocated MIDI channel.  We can */
+  /* now allocate the next available channel.  This also works if */
+  /* no channels are currently allocated (max=-1) */
 
   result = max + 1;
 
-  // Don't allocate the MIDI percussion channel!
+  /* Don't allocate the MIDI percussion channel! */
 
   if (result == MIDI_PERCUSSION_CHAN)
   {
@@ -380,13 +380,13 @@ static int AllocateMIDIChannel(void)
   return result;
 }
 
-// Given a MUS channel number, get the MIDI channel number to use
-// in the outputted file.
+/* Given a MUS channel number, get the MIDI channel number to use */
+/* in the outputted file. */
 
 static int GetMIDIChannel(int mus_channel)
 {
-  // Find the MIDI channel to use for this MUS channel.
-  // MUS channel 15 is the percusssion channel.
+  /* Find the MIDI channel to use for this MUS channel. */
+  /* MUS channel 15 is the percusssion channel. */
 
   if (mus_channel == MUS_PERCUSSION_CHAN)
   {
@@ -394,8 +394,8 @@ static int GetMIDIChannel(int mus_channel)
   }
   else
   {
-    // If a MIDI channel hasn't been allocated for this MUS channel
-    // yet, allocate the next free MIDI channel.
+    /* If a MIDI channel hasn't been allocated for this MUS channel */
+    /* yet, allocate the next free MIDI channel. */
 
     if (channel_map[mus_channel] == -1)
     {
@@ -430,46 +430,46 @@ static dboolean ReadMusHeader(MEMFILE *file, musheader *header)
 }
 
 
-// Read a MUS file from a stream (musinput) and output a MIDI file to
-// a stream (midioutput).
-//
-// Returns 0 on success or 1 on failure.
+/* Read a MUS file from a stream (musinput) and output a MIDI file to */
+/* a stream (midioutput). */
+
+/* Returns 0 on success or 1 on failure. */
 
 dboolean mus2mid(MEMFILE *musinput, MEMFILE *midioutput)
 {
-  // Header for the MUS file
+  /* Header for the MUS file */
   musheader musfileheader;
 
-  // Descriptor for the current MUS event
+  /* Descriptor for the current MUS event */
   byte eventdescriptor;
-  byte channel; // Channel number
+  byte channel; /* Channel number */
   musevent event;
 
 
-  // Bunch of vars read from MUS lump
+  /* Bunch of vars read from MUS lump */
   byte key;
   byte controllernumber;
   byte controllervalue;
 
-  // Buffer used for MIDI track size record
+  /* Buffer used for MIDI track size record */
   byte tracksizebuffer[4];
 
-  // Flag for when the score end marker is hit.
+  /* Flag for when the score end marker is hit. */
   int hitscoreend = 0;
 
-  // Temp working byte
+  /* Temp working byte */
   byte working;
-  // Used in building up time delays
+  /* Used in building up time delays */
   unsigned int timedelay;
 
-  // Initialise channel map to mark all channels as unused.
+  /* Initialise channel map to mark all channels as unused. */
 
   for (channel=0; channel<NUM_CHANNELS; ++channel)
   {
     channel_map[channel] = -1;
   }
 
-  // Grab the header
+  /* Grab the header */
 
   if (!ReadMusHeader(musinput, &musfileheader))
   {
@@ -477,7 +477,7 @@ dboolean mus2mid(MEMFILE *musinput, MEMFILE *midioutput)
   }
 
 #ifdef CHECK_MUS_HEADER
-  // Check MUS header
+  /* Check MUS header */
   if (musfileheader.id[0] != 'M'
     || musfileheader.id[1] != 'U'
     || musfileheader.id[2] != 'S'
@@ -487,27 +487,27 @@ dboolean mus2mid(MEMFILE *musinput, MEMFILE *midioutput)
   }
 #endif
 
-  // Seek to where the data is held
+  /* Seek to where the data is held */
   if (mem_fseek(musinput, (long)musfileheader.scorestart,
     MEM_SEEK_SET) != 0)
   {
     return true;
   }
 
-  // So, we can assume the MUS file is faintly legit. Let's start
-  // writing MIDI data...
+  /* So, we can assume the MUS file is faintly legit. Let's start */
+  /* writing MIDI data... */
 
   mem_fwrite(midiheader, 1, sizeof(midiheader), midioutput);
   tracksize = 0;
 
-  // Now, process the MUS file:
+  /* Now, process the MUS file: */
   while (!hitscoreend)
   {
-    // Handle a block of events:
+    /* Handle a block of events: */
 
     while (!hitscoreend)
     {
-      // Fetch channel number and event code:
+      /* Fetch channel number and event code: */
 
       if (mem_fread(&eventdescriptor, 1, 1, musinput) != 1)
       {
@@ -638,7 +638,7 @@ dboolean mus2mid(MEMFILE *musinput, MEMFILE *midioutput)
         break;
       }
     }
-    // Now we need to read the time code:
+    /* Now we need to read the time code: */
     if (!hitscoreend)
     {
       timedelay = 0;
@@ -659,13 +659,13 @@ dboolean mus2mid(MEMFILE *musinput, MEMFILE *midioutput)
     }
   }
 
-  // End of track
+  /* End of track */
   if (WriteEndTrack(midioutput))
   {
     return true;
   }
 
-  // Write the track size into the stream
+  /* Write the track size into the stream */
   if (mem_fseek(midioutput, 18, MEM_SEEK_SET))
   {
     return true;

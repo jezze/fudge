@@ -1,27 +1,27 @@
-// Emacs style mode select   -*- C++ -*-
-//-----------------------------------------------------------------------------
-//
-// Copyright(C) 2009 Simon Howard
-//
-// This program is free software; you can redistribute it and/or
-// modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; either version 2
-// of the License, or (at your option) any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program; if not, write to the Free Software
-// Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA
-// 02111-1307, USA.
-//
-// DESCRIPTION:
-//    Reading of MIDI files.
-//
-//-----------------------------------------------------------------------------
+/* Emacs style mode select   -*- C++ -*- */
+/*----------------------------------------------------------------------------- */
+
+/* Copyright(C) 2009 Simon Howard */
+
+/* This program is free software; you can redistribute it and/or */
+/* modify it under the terms of the GNU General Public License */
+/* as published by the Free Software Foundation; either version 2 */
+/* of the License, or (at your option) any later version. */
+
+/* This program is distributed in the hope that it will be useful, */
+/* but WITHOUT ANY WARRANTY; without even the implied warranty of */
+/* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the */
+/* GNU General Public License for more details. */
+
+/* You should have received a copy of the GNU General Public License */
+/* along with this program; if not, write to the Free Software */
+/* Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA */
+/* 02111-1307, USA. */
+
+/* DESCRIPTION: */
+/*    Reading of MIDI files. */
+
+/*----------------------------------------------------------------------------- */
 
 #include "port.h"
 
@@ -50,7 +50,7 @@ typedef unsigned char byte;
 #ifdef WORDS_BIGENDIAN
 #define ntohl
 #define ntohs
-#else // WORDS_BIGENDIAN
+#else /* WORDS_BIGENDIAN */
 
 #define ntohl(x) \
         (/*(long int)*/((((unsigned long int)(x) & 0x000000ffU) << 24) | \
@@ -61,8 +61,8 @@ typedef unsigned char byte;
 #define ntohs(x) \
         (/*(short int)*/((((unsigned short int)(x) & 0x00ff) << 8) | \
                               (((unsigned short int)(x) & 0xff00) >> 8)))
-#endif // WORDS_BIGENDIAN
-#endif // ntohl
+#endif /* WORDS_BIGENDIAN */
+#endif /* ntohl */
 
 
 
@@ -83,15 +83,15 @@ typedef struct
 
 typedef struct
 {
-    // Length in bytes:
+    /* Length in bytes: */
 
     unsigned int data_len;
 
-    // Events in this track:
+    /* Events in this track: */
 
     midi_event_t *events;
     unsigned int num_events;
-    unsigned int num_event_mem; // NSM track size of structure
+    unsigned int num_event_mem; /* NSM track size of structure */
 } midi_track_t;
 
 struct midi_track_iter_s
@@ -104,18 +104,18 @@ struct midi_file_s
 {
     midi_header_t header;
 
-    // All tracks in this file:
+    /* All tracks in this file: */
     midi_track_t *tracks;
     unsigned int num_tracks;
 
-    // Data buffer used to store data read for SysEx or meta events:
+    /* Data buffer used to store data read for SysEx or meta events: */
     byte *buffer;
     unsigned int buffer_size;
 };
 
 
 
-// Check the header of a chunk:
+/* Check the header of a chunk: */
 
 static dboolean CheckChunkHeader(chunk_header_t *chunk,
                                 const char *expected_id)
@@ -136,7 +136,7 @@ static dboolean CheckChunkHeader(chunk_header_t *chunk,
     return result;
 }
 
-// Read a single byte.  Returns false on error.
+/* Read a single byte.  Returns false on error. */
 
 static dboolean ReadByte(byte *result, midimem_t *mf)
 {
@@ -165,7 +165,7 @@ static dboolean ReadMultipleBytes (void *dest, size_t len, midimem_t *mf)
   return true;
 }
 
-// Read a variable-length value.
+/* Read a variable-length value. */
 
 static dboolean ReadVariableLength(unsigned int *result, midimem_t *mf)
 {
@@ -183,12 +183,12 @@ static dboolean ReadVariableLength(unsigned int *result, midimem_t *mf)
             return false;
         }
 
-        // Insert the bottom seven bits from this byte.
+        /* Insert the bottom seven bits from this byte. */
 
         *result <<= 7;
         *result |= b & 0x7f;
 
-        // If the top bit is not set, this is the end.
+        /* If the top bit is not set, this is the end. */
 
         if ((b & 0x80) == 0)
         {
@@ -201,18 +201,18 @@ static dboolean ReadVariableLength(unsigned int *result, midimem_t *mf)
     return false;
 }
 
-// Read a byte sequence into the data buffer.
+/* Read a byte sequence into the data buffer. */
 
 static void *ReadByteSequence(unsigned int num_bytes, midimem_t *mf)
 {
     unsigned int i;
     byte *result;
 
-    // events can be length 0.  malloc(0) is not portable (can return NULL)
+    /* events can be length 0.  malloc(0) is not portable (can return NULL) */
     if (!num_bytes)
       return malloc (4);
 
-    // Allocate a buffer:
+    /* Allocate a buffer: */
 
     result = malloc(num_bytes);
 
@@ -222,7 +222,7 @@ static void *ReadByteSequence(unsigned int num_bytes, midimem_t *mf)
         return NULL;
     }
 
-    // Read the data:
+    /* Read the data: */
 
     for (i=0; i<num_bytes; ++i)
     {
@@ -237,9 +237,9 @@ static void *ReadByteSequence(unsigned int num_bytes, midimem_t *mf)
     return result;
 }
 
-// Read a MIDI channel event.
-// two_param indicates that the event type takes two parameters
-// (three byte) otherwise it is single parameter (two byte)
+/* Read a MIDI channel event. */
+/* two_param indicates that the event type takes two parameters */
+/* (three byte) otherwise it is single parameter (two byte) */
 
 static dboolean ReadChannelEvent(midi_event_t *event,
                                 byte event_type, dboolean two_param,
@@ -247,12 +247,12 @@ static dboolean ReadChannelEvent(midi_event_t *event,
 {
     byte b;
 
-    // Set basics:
+    /* Set basics: */
 
     event->event_type = event_type & 0xf0;
     event->data.channel.channel = event_type & 0x0f;
 
-    // Read parameters:
+    /* Read parameters: */
 
     if (!ReadByte(&b, mf))
     {
@@ -263,7 +263,7 @@ static dboolean ReadChannelEvent(midi_event_t *event,
 
     event->data.channel.param1 = b;
 
-    // Second parameter:
+    /* Second parameter: */
 
     if (two_param)
     {
@@ -280,7 +280,7 @@ static dboolean ReadChannelEvent(midi_event_t *event,
     return true;
 }
 
-// Read sysex event:
+/* Read sysex event: */
 
 static dboolean ReadSysExEvent(midi_event_t *event, int event_type,
                                midimem_t *mf)
@@ -294,7 +294,7 @@ static dboolean ReadSysExEvent(midi_event_t *event, int event_type,
         return false;
     }
 
-    // Read the byte sequence:
+    /* Read the byte sequence: */
 
     event->data.sysex.data = ReadByteSequence(event->data.sysex.length, mf);
 
@@ -307,7 +307,7 @@ static dboolean ReadSysExEvent(midi_event_t *event, int event_type,
     return true;
 }
 
-// Read meta event:
+/* Read meta event: */
 
 static dboolean ReadMetaEvent(midi_event_t *event, midimem_t *mf)
 {
@@ -315,7 +315,7 @@ static dboolean ReadMetaEvent(midi_event_t *event, midimem_t *mf)
 
     event->event_type = MIDI_EVENT_META;
 
-    // Read meta event type:
+    /* Read meta event type: */
 
     if (!ReadByte(&b, mf))
     {
@@ -325,7 +325,7 @@ static dboolean ReadMetaEvent(midi_event_t *event, midimem_t *mf)
 
     event->data.meta.type = b;
 
-    // Read length of meta event data:
+    /* Read length of meta event data: */
 
     if (!ReadVariableLength(&event->data.meta.length, mf))
     {
@@ -334,7 +334,7 @@ static dboolean ReadMetaEvent(midi_event_t *event, midimem_t *mf)
         return false;
     }
 
-    // Read the byte sequence:
+    /* Read the byte sequence: */
 
     event->data.meta.data = ReadByteSequence(event->data.meta.length, mf);
 
@@ -364,10 +364,10 @@ static dboolean ReadEvent(midi_event_t *event, unsigned int *last_event_type,
         return false;
     }
 
-    // All event types have their top bit set.  Therefore, if
-    // the top bit is not set, it is because we are using the "same
-    // as previous event type" shortcut to save a byte.  Skip back
-    // a byte so that we read this byte again.
+    /* All event types have their top bit set.  Therefore, if */
+    /* the top bit is not set, it is because we are using the "same */
+    /* as previous event type" shortcut to save a byte.  Skip back */
+    /* a byte so that we read this byte again. */
 
     if ((event_type & 0x80) == 0)
     {
@@ -379,11 +379,11 @@ static dboolean ReadEvent(midi_event_t *event, unsigned int *last_event_type,
         *last_event_type = event_type;
     }
 
-    // Check event type:
+    /* Check event type: */
 
     switch (event_type & 0xf0)
     {
-        // Two parameter channel events:
+        /* Two parameter channel events: */
 
         case MIDI_EVENT_NOTE_OFF:
         case MIDI_EVENT_NOTE_ON:
@@ -392,7 +392,7 @@ static dboolean ReadEvent(midi_event_t *event, unsigned int *last_event_type,
         case MIDI_EVENT_PITCH_BEND:
             return ReadChannelEvent(event, event_type, true, mf);
 
-        // Single parameter channel events:
+        /* Single parameter channel events: */
 
         case MIDI_EVENT_PROGRAM_CHANGE:
         case MIDI_EVENT_CHAN_AFTERTOUCH:
@@ -402,7 +402,7 @@ static dboolean ReadEvent(midi_event_t *event, unsigned int *last_event_type,
             break;
     }
 
-    // Specific value?
+    /* Specific value? */
 
     switch (event_type)
     {
@@ -421,12 +421,12 @@ static dboolean ReadEvent(midi_event_t *event, unsigned int *last_event_type,
     return false;
 }
 
-// Free an event:
+/* Free an event: */
 
 static void FreeEvent(midi_event_t *event)
 {
-    // Some event types have dynamically allocated buffers assigned
-    // to them that must be freed.
+    /* Some event types have dynamically allocated buffers assigned */
+    /* to them that must be freed. */
 
     switch (event->event_type)
     {
@@ -440,12 +440,12 @@ static void FreeEvent(midi_event_t *event)
             break;
 
         default:
-            // Nothing to do.
+            /* Nothing to do. */
             break;
     }
 }
 
-// Read and check the track chunk header
+/* Read and check the track chunk header */
 
 static dboolean ReadTrackHeader(midi_track_t *track, midimem_t *mf)
 {
@@ -477,29 +477,29 @@ static dboolean ReadTrack(midi_track_t *track, midimem_t *mf)
 
     track->num_events = 0;
     track->events = NULL;
-    track->num_event_mem = 0; // NSM
+    track->num_event_mem = 0; /* NSM */
 
-    // Read the header:
+    /* Read the header: */
 
     if (!ReadTrackHeader(track, mf))
     {
         return false;
     }
 
-    // Then the events:
+    /* Then the events: */
 
     last_event_type = 0;
 
     for (;;)
     {
-        // Resize the track slightly larger to hold another event:
+        /* Resize the track slightly larger to hold another event: */
         /*
         new_events = realloc(track->events,
                              sizeof(midi_event_t) * (track->num_events + 1));
         */
         if (track->num_events == track->num_event_mem)
-        { // depending on the state of the heap and the malloc implementation, realloc()
-          // one more event at a time can be VERY slow.  10sec+ in MSVC
+        { /* depending on the state of the heap and the malloc implementation, realloc() */
+          /* one more event at a time can be VERY slow.  10sec+ in MSVC */
           track->num_event_mem += 100; 
           new_events = realloc (track->events, sizeof (midi_event_t) * track->num_event_mem);
         }
@@ -511,7 +511,7 @@ static dboolean ReadTrack(midi_track_t *track, midimem_t *mf)
 
         track->events = new_events;
 
-        // Read the next event:
+        /* Read the next event: */
 
         event = &track->events[track->num_events];
         if (!ReadEvent(event, &last_event_type, mf))
@@ -521,7 +521,7 @@ static dboolean ReadTrack(midi_track_t *track, midimem_t *mf)
 
         ++track->num_events;
 
-        // End of track?
+        /* End of track? */
 
         if (event->event_type == MIDI_EVENT_META
          && event->data.meta.type == MIDI_META_END_OF_TRACK)
@@ -533,7 +533,7 @@ static dboolean ReadTrack(midi_track_t *track, midimem_t *mf)
     return true;
 }
 
-// Free a track:
+/* Free a track: */
 
 static void FreeTrack(midi_track_t *track)
 {
@@ -551,7 +551,7 @@ static dboolean ReadAllTracks(midi_file_t *file, midimem_t *mf)
 {
     unsigned int i;
 
-    // Allocate list of tracks and read each track:
+    /* Allocate list of tracks and read each track: */
 
     file->tracks = malloc(sizeof(midi_track_t) * file->num_tracks);
 
@@ -562,7 +562,7 @@ static dboolean ReadAllTracks(midi_file_t *file, midimem_t *mf)
 
     memset(file->tracks, 0, sizeof(midi_track_t) * file->num_tracks);
 
-    // Read each track:
+    /* Read each track: */
 
     for (i=0; i<file->num_tracks; ++i)
     {
@@ -575,7 +575,7 @@ static dboolean ReadAllTracks(midi_file_t *file, midimem_t *mf)
     return true;
 }
 
-// Read and check the header chunk.
+/* Read and check the header chunk. */
 
 static dboolean ReadFileHeader(midi_file_t *file, midimem_t *mf)
 {
@@ -608,7 +608,7 @@ static dboolean ReadFileHeader(midi_file_t *file, midimem_t *mf)
                                          "MIDI files supported!\n");
         return false;
     }
-    // NSM
+    /* NSM */
     file->header.time_division = ntohs (file->header.time_division);
 
 
@@ -648,7 +648,7 @@ midi_file_t *MIDI_LoadFile (midimem_t *mf)
     file->buffer = NULL;
     file->buffer_size = 0;
 
-    // Read MIDI file header
+    /* Read MIDI file header */
 
     if (!ReadFileHeader(file, mf))
     {
@@ -656,7 +656,7 @@ midi_file_t *MIDI_LoadFile (midimem_t *mf)
         return NULL;
     }
 
-    // Read all tracks:
+    /* Read all tracks: */
 
     if (!ReadAllTracks(file, mf))
     {
@@ -667,14 +667,14 @@ midi_file_t *MIDI_LoadFile (midimem_t *mf)
     return file;
 }
 
-// Get the number of tracks in a MIDI file.
+/* Get the number of tracks in a MIDI file. */
 
 unsigned int MIDI_NumTracks(const midi_file_t *file)
 {
     return file->num_tracks;
 }
 
-// Start iterating over the events in a track.
+/* Start iterating over the events in a track. */
 
 midi_track_iter_t *MIDI_IterateTrack(const midi_file_t *file, unsigned int track)
 {
@@ -694,7 +694,7 @@ void MIDI_FreeIterator(midi_track_iter_t *iter)
     free(iter);
 }
 
-// Get the time until the next MIDI event in a track.
+/* Get the time until the next MIDI event in a track. */
 
 unsigned int MIDI_GetDeltaTime(midi_track_iter_t *iter)
 {
@@ -712,7 +712,7 @@ unsigned int MIDI_GetDeltaTime(midi_track_iter_t *iter)
     }
 }
 
-// Get a pointer to the next MIDI event.
+/* Get a pointer to the next MIDI event. */
 
 int MIDI_GetNextEvent(midi_track_iter_t *iter, midi_event_t **event)
 {
@@ -817,7 +817,7 @@ static void MIDI_PrintFlatListDBG (const midi_event_t **evs)
 
 
 
-// NSM: an alternate iterator tool.
+/* NSM: an alternate iterator tool. */
 
 midi_event_t **MIDI_GenerateFlatList (midi_file_t *file)
 {
@@ -853,7 +853,7 @@ midi_event_t **MIDI_GenerateFlatList (midi_file_t *file)
         nextrk = i;
       }
     }
-    if (nextrk == -1) // unexpected EOF (not every track got end track)
+    if (nextrk == -1) /* unexpected EOF (not every track got end track) */
       break;
 
     *epos = file->tracks[nextrk].events + trackpos[nextrk];
@@ -868,13 +868,13 @@ midi_event_t **MIDI_GenerateFlatList (midi_file_t *file)
       else
         tracktime[i] += delta;
     }
-    // yes, this clobbers the original timecodes
+    /* yes, this clobbers the original timecodes */
     epos[0]->delta_time = delta;
     totaldelta += delta;
 
     if (epos[0]->event_type == MIDI_EVENT_META
       && epos[0]->data.meta.type == MIDI_META_END_OF_TRACK)
-    { // change end of track into no op
+    { /* change end of track into no op */
       trackactive--;
       trackpos[nextrk] = -1;
       epos[0]->data.meta.type = MIDI_META_TEXT;
@@ -891,7 +891,7 @@ midi_event_t **MIDI_GenerateFlatList (midi_file_t *file)
   }
   
   if (trackactive)
-  { // unexpected EOF
+  { /* unexpected EOF */
     lprintf (LO_WARN, "MIDI_GenerateFlatList: Unexpected end of midi file\n");
     free (trackpos);
     free (tracktime);
@@ -899,7 +899,7 @@ midi_event_t **MIDI_GenerateFlatList (midi_file_t *file)
     return NULL;
   }
   
-  // last end of track event is preserved though
+  /* last end of track event is preserved though */
   epos[-1]->data.meta.type = MIDI_META_END_OF_TRACK;
 
   free (trackpos);
@@ -913,7 +913,7 @@ midi_event_t **MIDI_GenerateFlatList (midi_file_t *file)
   }
 
 
-  //MIDI_PrintFlatListDBG (ret);
+  /*MIDI_PrintFlatListDBG (ret); */
 
   return ret;
 }
@@ -927,46 +927,46 @@ void MIDI_DestroyFlatList (midi_event_t **evs)
 
 
 
-// NSM: timing assist functions
-// they compute samples per midi clock, where midi clock is the units
-// that the time deltas are in, and samples is an arbitrary unit of which
-// "sndrate" of them occur per second
+/* NSM: timing assist functions */
+/* they compute samples per midi clock, where midi clock is the units */
+/* that the time deltas are in, and samples is an arbitrary unit of which */
+/* "sndrate" of them occur per second */
 
 
 static double compute_spmc_normal (unsigned mpq, unsigned tempo, unsigned sndrate)
-{ // returns samples per midi clock
+{ /* returns samples per midi clock */
 
-  // inputs: mpq (midi clocks per quarternote, from header)
-  // tempo (from tempo event, in microseconds per quarternote)
-  // sndrate (sound sample rate in hz)
+  /* inputs: mpq (midi clocks per quarternote, from header) */
+  /* tempo (from tempo event, in microseconds per quarternote) */
+  /* sndrate (sound sample rate in hz) */
 
-  // samples   quarternote     microsec    samples    second
-  // ------- = ----------- * ----------- * ------- * --------
-  // midiclk     midiclk     quarternote   second    microsec
+  /* samples   quarternote     microsec    samples    second */
+  /* ------- = ----------- * ----------- * ------- * -------- */
+  /* midiclk     midiclk     quarternote   second    microsec */
 
-  // return  =  (1 / mpq)  *    tempo    * sndrate * (1 / 1000000)
+  /* return  =  (1 / mpq)  *    tempo    * sndrate * (1 / 1000000) */
 
   return (double) tempo / 1000000 * sndrate / mpq;
 
 }
 
 static double compute_spmc_smpte (unsigned smpte_fps, unsigned mpf, unsigned sndrate)
-{ // returns samples per midi clock
+{ /* returns samples per midi clock */
 
-  // inputs: smpte_fps (24, 25, 29, 30)
-  // mpf (midi clocks per frame, 0-255)
-  // sndrate (sound sample rate in hz)
+  /* inputs: smpte_fps (24, 25, 29, 30) */
+  /* mpf (midi clocks per frame, 0-255) */
+  /* sndrate (sound sample rate in hz) */
 
-  // tempo is ignored here
+  /* tempo is ignored here */
 
-  // samples     frame      seconds    samples
-  // ------- = --------- * --------- * -------
-  // midiclk    midiclk      frame     second
+  /* samples     frame      seconds    samples */
+  /* ------- = --------- * --------- * ------- */
+  /* midiclk    midiclk      frame     second */
 
-  // return  = (1 / mpf) * (1 / fps) * sndrate
+  /* return  = (1 / mpf) * (1 / fps) * sndrate */
 
 
-  double fps; // actual frames per second
+  double fps; /* actual frames per second */
   switch (smpte_fps)
   {
     case 24:
@@ -975,12 +975,12 @@ static double compute_spmc_smpte (unsigned smpte_fps, unsigned mpf, unsigned snd
       fps = smpte_fps;
       break;
     case 29:
-      // i hate NTSC, i really do
+      /* i hate NTSC, i really do */
       fps = smpte_fps * 1000.0 / 1001.0;
       break;
     default:
       lprintf (LO_WARN, "MIDI_spmc: Unexpected SMPTE timestamp %i\n", smpte_fps);
-      // assume
+      /* assume */
       fps = 30.0;
       break;
   }
@@ -989,7 +989,7 @@ static double compute_spmc_smpte (unsigned smpte_fps, unsigned mpf, unsigned snd
 
 }
 
-// if event is NULL, compute with default starting tempo (120BPM)
+/* if event is NULL, compute with default starting tempo (120BPM) */
 
 double MIDI_spmc (const midi_file_t *file, const midi_event_t *ev, unsigned sndrate)
 {
@@ -997,14 +997,14 @@ double MIDI_spmc (const midi_file_t *file, const midi_event_t *ev, unsigned sndr
   unsigned tempo;
   unsigned headerval = MIDI_GetFileTimeDivision (file);
 
-  if (headerval & 0x8000) // SMPTE
-  { // i don't really have any files to test this on...
+  if (headerval & 0x8000) /* SMPTE */
+  { /* i don't really have any files to test this on... */
     smpte_fps = -(short) headerval >> 8;
     return compute_spmc_smpte (smpte_fps, headerval & 0xff, sndrate);
   }
 
-  // normal timing
-  tempo = 500000; // default 120BPM
+  /* normal timing */
+  tempo = 500000; /* default 120BPM */
   if (ev)
   {
     if (ev->event_type == MIDI_EVENT_META)
@@ -1084,12 +1084,12 @@ midi_file_t *MIDI_LoadFileSpecial (midimem_t *mf)
     nextev = ret->tracks->events + ret->tracks->num_events;
 
 
-    // figure delta time
+    /* figure delta time */
     nextev->delta_time = (unsigned int)(opi * oldev->delta_time);
 
     if (oldev->event_type == MIDI_EVENT_SYSEX ||
         oldev->event_type == MIDI_EVENT_SYSEX_SPLIT)
-      // opl player can't process any sysex...
+      /* opl player can't process any sysex... */
     {
       epos++;
       continue;
@@ -1098,9 +1098,9 @@ midi_file_t *MIDI_LoadFileSpecial (midimem_t *mf)
     if (oldev->event_type == MIDI_EVENT_META)
     {
       if (oldev->data.meta.type == MIDI_META_SET_TEMPO)
-      { // adjust future tempo scaling
+      { /* adjust future tempo scaling */
         opi = MIDI_spmc (base, oldev, 20000);
-        // insert event as dummy
+        /* insert event as dummy */
         nextev->event_type = MIDI_EVENT_META;
         nextev->data.meta.type = MIDI_META_TEXT;
         nextev->data.meta.length = 0;
@@ -1110,7 +1110,7 @@ midi_file_t *MIDI_LoadFileSpecial (midimem_t *mf)
         continue;
       }
       if (oldev->data.meta.type == MIDI_META_END_OF_TRACK)
-      { // reproduce event and break
+      { /* reproduce event and break */
         nextev->event_type = MIDI_EVENT_META;
         nextev->data.meta.type = MIDI_META_END_OF_TRACK;
         nextev->data.meta.length = 0;
@@ -1119,11 +1119,11 @@ midi_file_t *MIDI_LoadFileSpecial (midimem_t *mf)
         ret->tracks->num_events++;
         break;
       }
-      // other meta events not needed
+      /* other meta events not needed */
       epos++;
       continue;
     }
-    // non meta events can simply be copied (excluding delta time)
+    /* non meta events can simply be copied (excluding delta time) */
     memcpy (&nextev->event_type, &oldev->event_type, sizeof (midi_event_t) - sizeof (unsigned));
     epos++;
     ret->tracks->num_events++;

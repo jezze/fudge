@@ -50,29 +50,29 @@
 #include "lprintf.h"
 #include "r_demo.h"
 #include "g_overflow.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 #include "cybermind.h"
 
-//
-// P_SetMobjState
-// Returns true if the mobj is still present.
-//
+
+/* P_SetMobjState */
+/* Returns true if the mobj is still present. */
+
 
 dboolean P_SetMobjState(mobj_t* mobj,statenum_t state)
 {
   state_t*  st;
 
-  // killough 4/9/98: remember states seen, to detect cycles:
+  /* killough 4/9/98: remember states seen, to detect cycles: */
 
-  static statenum_t seenstate_tab[NUMSTATES]; // fast transition table
-  statenum_t *seenstate = seenstate_tab;      // pointer to table
-  static int recursion;                       // detects recursion
-  statenum_t i = state;                       // initial state
-  dboolean ret = true;                         // return value
-  statenum_t tempstate[NUMSTATES];            // for use with recursion
+  static statenum_t seenstate_tab[NUMSTATES]; /* fast transition table */
+  statenum_t *seenstate = seenstate_tab;      /* pointer to table */
+  static int recursion;                       /* detects recursion */
+  statenum_t i = state;                       /* initial state */
+  dboolean ret = true;                         /* return value */
+  statenum_t tempstate[NUMSTATES];            /* for use with recursion */
 
-  if (recursion++)                            // if recursion detected,
-    memset(seenstate=tempstate,0,sizeof tempstate); // clear state table
+  if (recursion++)                            /* if recursion detected, */
+    memset(seenstate=tempstate,0,sizeof tempstate); /* clear state table */
 
   do
     {
@@ -81,7 +81,7 @@ dboolean P_SetMobjState(mobj_t* mobj,statenum_t state)
       mobj->state = (state_t *) S_NULL;
       P_RemoveMobj (mobj);
       ret = false;
-      break;                 // killough 4/9/98
+      break;                 /* killough 4/9/98 */
       }
 
     st = &states[state];
@@ -90,31 +90,31 @@ dboolean P_SetMobjState(mobj_t* mobj,statenum_t state)
     mobj->sprite = st->sprite;
     mobj->frame = st->frame;
 
-    // Modified handling.
-    // Call action functions when the state is set
+    /* Modified handling. */
+    /* Call action functions when the state is set */
 
     if (st->action)
       st->action(mobj);
 
-    seenstate[state] = 1 + st->nextstate;   // killough 4/9/98
+    seenstate[state] = 1 + st->nextstate;   /* killough 4/9/98 */
 
     state = st->nextstate;
-    } while (!mobj->tics && !seenstate[state]);   // killough 4/9/98
+    } while (!mobj->tics && !seenstate[state]);   /* killough 4/9/98 */
 
-  if (ret && !mobj->tics)  // killough 4/9/98: detect state cycles
+  if (ret && !mobj->tics)  /* killough 4/9/98: detect state cycles */
     doom_printf("Warning: State Cycle Detected");
 
   if (!--recursion)
     for (;(state=seenstate[i]);i=state-1)
-      seenstate[i] = 0;  // killough 4/9/98: erase memory of states
+      seenstate[i] = 0;  /* killough 4/9/98: erase memory of states */
 
   return ret;
 }
 
 
-//
-// P_ExplodeMissile
-//
+
+/* P_ExplodeMissile */
+
 
 void P_ExplodeMissile (mobj_t* mo)
 {
@@ -134,34 +134,34 @@ void P_ExplodeMissile (mobj_t* mo)
 }
 
 
-//
-// P_XYMovement
-//
-// Attempts to move something if it has momentum.
-//
+
+/* P_XYMovement */
+
+/* Attempts to move something if it has momentum. */
+
 
 static void P_XYMovement (mobj_t* mo)
 {
   player_t *player;
   fixed_t xmove, ymove;
 
-  //e6y
-  fixed_t   oldx,oldy; // phares 9/10/98: reducing bobbing/momentum on ice
+  /*e6y */
+  fixed_t   oldx,oldy; /* phares 9/10/98: reducing bobbing/momentum on ice */
 
 #if 0
   fixed_t   ptryx;
   fixed_t   ptryy;
   fixed_t   xmove;
   fixed_t   ymove;
-  fixed_t   oldx,oldy; // phares 9/10/98: reducing bobbing/momentum on ice
-                       // when up against walls
+  fixed_t   oldx,oldy; /* phares 9/10/98: reducing bobbing/momentum on ice */
+                       /* when up against walls */
 #endif
-  if (!(mo->momx | mo->momy)) // Any momentum?
+  if (!(mo->momx | mo->momy)) /* Any momentum? */
     {
     if (mo->flags & MF_SKULLFLY)
       {
 
-      // the skull slammed into something
+      /* the skull slammed into something */
 
       mo->flags &= ~MF_SKULLFLY;
       mo->momz = 0;
@@ -186,18 +186,18 @@ static void P_XYMovement (mobj_t* mo)
   xmove = mo->momx;
   ymove = mo->momy;
 
-  oldx = mo->x; // phares 9/10/98: new code to reduce bobbing/momentum
-  oldy = mo->y; // when on ice & up against wall. These will be compared
-                // to your x,y values later to see if you were able to move
+  oldx = mo->x; /* phares 9/10/98: new code to reduce bobbing/momentum */
+  oldy = mo->y; /* when on ice & up against wall. These will be compared */
+                /* to your x,y values later to see if you were able to move */
 
   do
     {
       fixed_t ptryx, ptryy;
-      // killough 8/9/98: fix bug in original Doom source:
-      // Large negative displacements were never considered.
-      // This explains the tendency for Mancubus fireballs
-      // to pass through walls.
-      // CPhipps - compatibility optioned
+      /* killough 8/9/98: fix bug in original Doom source: */
+      /* Large negative displacements were never considered. */
+      /* This explains the tendency for Mancubus fireballs */
+      /* to pass through walls. */
+      /* CPhipps - compatibility optioned */
 
       if (xmove > MAXMOVE/2 || ymove > MAXMOVE/2 ||
   (!comp[comp_moveblock]
@@ -215,15 +215,15 @@ static void P_XYMovement (mobj_t* mo)
       xmove = ymove = 0;
       }
 
-    // killough 3/15/98: Allow objects to drop off
+    /* killough 3/15/98: Allow objects to drop off */
 
     if (!P_TryMove (mo, ptryx, ptryy, true))
       {
-    // blocked move
+    /* blocked move */
 
-    // killough 8/11/98: bouncing off walls
-    // killough 10/98:
-    // Add ability for objects other than players to bounce on ice
+    /* killough 8/11/98: bouncing off walls */
+    /* killough 10/98: */
+    /* Add ability for objects other than players to bounce on ice */
 
     if (!(mo->flags & MF_MISSILE) &&
         mbf_features &&
@@ -241,13 +241,13 @@ static void P_XYMovement (mobj_t* mo)
       fixed_t x = FixedMul(r, blockline->dx);
       fixed_t y = FixedMul(r, blockline->dy);
 
-      // reflect momentum away from wall
+      /* reflect momentum away from wall */
 
       mo->momx = x*2 - mo->momx;
       mo->momy = y*2 - mo->momy;
 
-      // if under gravity, slow down in
-      // direction perpendicular to wall.
+      /* if under gravity, slow down in */
+      /* direction perpendicular to wall. */
 
       if (!(mo->flags & MF_NOGRAVITY))
         {
@@ -259,39 +259,39 @@ static void P_XYMovement (mobj_t* mo)
     mo->momx = mo->momy = 0;
       }
     else
-      if (player)   // try to slide along it
+      if (player)   /* try to slide along it */
         P_SlideMove (mo);
       else
         if (mo->flags & MF_MISSILE)
     {
-      // explode a missile
+      /* explode a missile */
 
       if (ceilingline &&
           ceilingline->backsector &&
           ceilingline->backsector->ceilingpic == skyflatnum)
-        if (demo_compatibility ||  // killough
+        if (demo_compatibility ||  /* killough */
       mo->z > ceilingline->backsector->ceilingheight)
           {
-      // Hack to prevent missiles exploding
-      // against the sky.
-      // Does not handle sky floors.
+      /* Hack to prevent missiles exploding */
+      /* against the sky. */
+      /* Does not handle sky floors. */
 
       P_RemoveMobj (mo);
       return;
           }
       P_ExplodeMissile (mo);
     }
-        else // whatever else it is, it is now standing still in (x,y)
+        else /* whatever else it is, it is now standing still in (x,y) */
     mo->momx = mo->momy = 0;
       }
     } while (xmove || ymove);
 
-  // slow down
+  /* slow down */
 
 #if 0  /* killough 10/98: this is unused code (except maybe in .deh files?) */
   if (player && player->cheats & CF_NOMOMENTUM)
     {
-    // debug option for no sliding at all
+    /* debug option for no sliding at all */
     mo->momx = mo->momy = 0;
     player->momx = player->momy = 0;         /* killough 10/98 */
     return;
@@ -314,21 +314,21 @@ static void P_XYMovement (mobj_t* mo)
       (mo->momx > FRACUNIT/4 || mo->momx < -FRACUNIT/4 ||
        mo->momy > FRACUNIT/4 || mo->momy < -FRACUNIT/4) &&
       mo->floorz != mo->subsector->sector->floorheight)
-    return;  // do not stop sliding if halfway off a step with some momentum
+    return;  /* do not stop sliding if halfway off a step with some momentum */
 
-  // killough 11/98:
-  // Stop voodoo dolls that have come to rest, despite any
-  // moving corresponding player, except in old demos:
+  /* killough 11/98: */
+  /* Stop voodoo dolls that have come to rest, despite any */
+  /* moving corresponding player, except in old demos: */
 
   if (mo->momx > -STOPSPEED && mo->momx < STOPSPEED &&
       mo->momy > -STOPSPEED && mo->momy < STOPSPEED &&
       (!player || !(player->cmd.forwardmove | player->cmd.sidemove) ||
        (player->mo != mo && compatibility_level >= lxdoom_1_compatibility)))
     {
-      // if in a walking frame, stop moving
+      /* if in a walking frame, stop moving */
 
-      // killough 10/98:
-      // Don't affect main player when voodoo dolls stop, except in old demos:
+      /* killough 10/98: */
+      /* Don't affect main player when voodoo dolls stop, except in old demos: */
 
       if (player && (unsigned)(player->mo->state - states - S_PLAY_RUN1) < 4
     && (player->mo == mo || compatibility_level >= lxdoom_1_compatibility))
@@ -361,34 +361,34 @@ static void P_XYMovement (mobj_t* mo)
        * cph - DEMOSYNC - need old code for Boom demos?
        */
 
-      //e6y
+      /*e6y */
       if (compatibility_level <= boom_201_compatibility && !prboom_comp[PC_PRBOOM_FRICTION].state)
       {
-        // phares 3/17/98
-        // Friction will have been adjusted by friction thinkers for icy
-        // or muddy floors. Otherwise it was never touched and
-        // remained set at ORIG_FRICTION
+        /* phares 3/17/98 */
+        /* Friction will have been adjusted by friction thinkers for icy */
+        /* or muddy floors. Otherwise it was never touched and */
+        /* remained set at ORIG_FRICTION */
         mo->momx = FixedMul(mo->momx,mo->friction);
         mo->momy = FixedMul(mo->momy,mo->friction);
-        mo->friction = ORIG_FRICTION; // reset to normal for next tic
+        mo->friction = ORIG_FRICTION; /* reset to normal for next tic */
       }
       else if (compatibility_level <= lxdoom_1_compatibility && !prboom_comp[PC_PRBOOM_FRICTION].state)
       {
-        // phares 9/10/98: reduce bobbing/momentum when on ice & up against wall
+        /* phares 9/10/98: reduce bobbing/momentum when on ice & up against wall */
 
-        if ((oldx == mo->x) && (oldy == mo->y)) // Did you go anywhere?
-          { // No. Use original friction. This allows you to not bob so much
-            // if you're on ice, but keeps enough momentum around to break free
-            // when you're mildly stuck in a wall.
+        if ((oldx == mo->x) && (oldy == mo->y)) /* Did you go anywhere? */
+          { /* No. Use original friction. This allows you to not bob so much */
+            /* if you're on ice, but keeps enough momentum around to break free */
+            /* when you're mildly stuck in a wall. */
           mo->momx = FixedMul(mo->momx,ORIG_FRICTION);
           mo->momy = FixedMul(mo->momy,ORIG_FRICTION);
           }
         else
-          { // Yes. Use stored friction.
+          { /* Yes. Use stored friction. */
           mo->momx = FixedMul(mo->momx,mo->friction);
           mo->momy = FixedMul(mo->momy,mo->friction);
           }
-        mo->friction = ORIG_FRICTION; // reset to normal for next tic
+        mo->friction = ORIG_FRICTION; /* reset to normal for next tic */
       }
       else
       {
@@ -416,10 +416,10 @@ static void P_XYMovement (mobj_t* mo)
 }
 
 
-//
-// P_ZMovement
-//
-// Attempt vertical movement.
+
+/* P_ZMovement */
+
+/* Attempt vertical movement. */
 
 static void P_ZMovement (mobj_t* mo)
 {
@@ -436,8 +436,8 @@ static void P_ZMovement (mobj_t* mo)
       if (mo->momz < 0) {
         mo->momz = -mo->momz;
   if (!(mo->flags & MF_NOGRAVITY)) { /* bounce back with decay */
-    mo->momz = mo->flags & MF_FLOAT ?   // floaters fall slowly
-      mo->flags & MF_DROPOFF ?          // DROPOFF indicates rate
+    mo->momz = mo->flags & MF_FLOAT ?   /* floaters fall slowly */
+      mo->flags & MF_DROPOFF ?          /* DROPOFF indicates rate */
       FixedMul(mo->momz, (fixed_t)(FRACUNIT*.85)) :
       FixedMul(mo->momz, (fixed_t)(FRACUNIT*.70)) :
       FixedMul(mo->momz, (fixed_t)(FRACUNIT*.45)) ;
@@ -464,7 +464,7 @@ static void P_ZMovement (mobj_t* mo)
   else if (mo->flags & MF_MISSILE)
     P_RemoveMobj(mo);        /* missiles don't bounce off skies */
   else if (mo->flags & MF_NOGRAVITY)
-    mo->momz = -mo->momz; // bounce unless under gravity
+    mo->momz = -mo->momz; /* bounce unless under gravity */
 
   if (mo->flags & MF_FLOAT && sentient(mo))
     goto floater;
@@ -498,24 +498,24 @@ static void P_ZMovement (mobj_t* mo)
 
   /* killough 8/9/98: end bouncing object code */
 
-  // check for smooth step up
+  /* check for smooth step up */
 
-  if (mo->player && //e6y: restoring original visual behaviour for demo_compatibility
-      (demo_compatibility || mo->player->mo == mo) &&  // killough 5/12/98: exclude voodoo dolls
+  if (mo->player && /*e6y: restoring original visual behaviour for demo_compatibility */
+      (demo_compatibility || mo->player->mo == mo) &&  /* killough 5/12/98: exclude voodoo dolls */
       mo->z < mo->floorz)
     {
     mo->player->viewheight -= mo->floorz-mo->z;
     mo->player->deltaviewheight = (VIEWHEIGHT - mo->player->viewheight)>>3;
     }
 
-  // adjust altitude
+  /* adjust altitude */
 
   mo->z += mo->momz;
 
 floater:
   if ((mo->flags & MF_FLOAT) && mo->target)
 
-    // float down towards target if too close
+    /* float down towards target if too close */
 
     if (!((mo->flags ^ MF_FLOAT) & (MF_FLOAT | MF_SKULLFLY | MF_INFLOAT)) &&
   mo->target)     /* killough 11/98: simplify */
@@ -532,11 +532,11 @@ floater:
       mo->momz = FixedMul (mo->momz, FRICTION_FLY);
     }
 
-  // clip movement
+  /* clip movement */
 
   if (mo->z <= mo->floorz)
     {
-    // hit the floor
+    /* hit the floor */
 
     /* Note (id):
      *  somebody left this after the setting momz to 0,
@@ -563,7 +563,7 @@ floater:
 	 (compatibility_level > doom2_19_compatibility &&
 	  compatibility_level < prboom_4_compatibility)
 	))
-      mo->momz = -mo->momz; // the skull slammed into something
+      mo->momz = -mo->momz; /* the skull slammed into something */
 
     if (mo->momz < 0)
       {
@@ -575,24 +575,24 @@ floater:
     if (mo->player)
         mo->player->jumpTics = 7;
     if (mo->player && /* killough 5/12/98: exclude voodoo dolls */
-        // e6y
-        // Restoring original visual behaviour for demo_compatibility.
-        // Viewheight of consoleplayer should be decreased for a moment
-        // after voodoo doll hits the ground.
-        // This additional condition makes sense only for plutonia complevel
-        // when voodoo doll falls down after teleporting,
-        // but can be applied globally for all demo_compatibility complevels,
-        // because original sources do not exclude voodoo dolls from condition above,
-        // but Boom does it.
+        /* e6y */
+        /* Restoring original visual behaviour for demo_compatibility. */
+        /* Viewheight of consoleplayer should be decreased for a moment */
+        /* after voodoo doll hits the ground. */
+        /* This additional condition makes sense only for plutonia complevel */
+        /* when voodoo doll falls down after teleporting, */
+        /* but can be applied globally for all demo_compatibility complevels, */
+        /* because original sources do not exclude voodoo dolls from condition above, */
+        /* but Boom does it. */
         (demo_compatibility || mo->player->mo == mo) && mo->momz < -GRAVITY*8)
       {
-        // Squat down.
-        // Decrease viewheight for a moment
-        // after hitting the ground (hard),
-        // and utter appropriate sound.
+        /* Squat down. */
+        /* Decrease viewheight for a moment */
+        /* after hitting the ground (hard), */
+        /* and utter appropriate sound. */
 
         mo->player->deltaviewheight = mo->momz>>3;
-        //e6y: compatibility optioned
+        /*e6y: compatibility optioned */
         if (comp[comp_sound] || (mo->health>0)) /* cph - prevent "oof" when dead */
     S_StartSound (mo, sfx_oof);
       }
@@ -609,7 +609,7 @@ floater:
      */
     if (mo->flags & MF_SKULLFLY &&
 	compatibility_level <= doom2_19_compatibility)
-      mo->momz = -mo->momz; // the skull slammed into something
+      mo->momz = -mo->momz; /* the skull slammed into something */
 
     if ( (mo->flags & MF_MISSILE) && !(mo->flags & MF_NOCLIP) )
       {
@@ -617,10 +617,10 @@ floater:
       return;
       }
     }
-  else // still above the floor                                     // phares
+  else /* still above the floor                                     // phares */
     if (mo->type == MT_GIBDTH && !demorecording && !demoplayback)
-    { // if (mo->flags & MF_LOGRAV)
-      // alternate gravity (MF2_LOGRAV from Heretic)
+    { /* if (mo->flags & MF_LOGRAV) */
+      /* alternate gravity (MF2_LOGRAV from Heretic) */
       if (mo->momz == 0)
         mo->momz = -(GRAVITY >> 3) * 2;
       else
@@ -641,9 +641,9 @@ floater:
      *  new comp_soul compatibility option added
      */
     if (!comp[comp_soul] && mo->flags & MF_SKULLFLY)
-      mo->momz = -mo->momz; // the skull slammed into something
+      mo->momz = -mo->momz; /* the skull slammed into something */
 
-    // hit the ceiling
+    /* hit the ceiling */
 
     if (mo->momz > 0)
       mo->momz = 0;
@@ -656,7 +656,7 @@ floater:
      *  momentum reversal here
      */
     if (comp[comp_soul] && mo->flags & MF_SKULLFLY)
-      mo->momz = -mo->momz; // the skull slammed into something
+      mo->momz = -mo->momz; /* the skull slammed into something */
 
     if ( (mo->flags & MF_MISSILE) && !(mo->flags & MF_NOCLIP) )
       {
@@ -666,9 +666,9 @@ floater:
     }
   }
 
-//
-// P_NightmareRespawn
-//
+
+/* P_NightmareRespawn */
+
 
 static void P_NightmareRespawn(mobj_t* mobj)
 {
@@ -696,29 +696,29 @@ static void P_NightmareRespawn(mobj_t* mobj)
    */
   if(!comp[comp_respawn] && !x && !y)
   {
-     // spawnpoint was zeroed out, so use point of death instead
+     /* spawnpoint was zeroed out, so use point of death instead */
      x = mobj->x;
      y = mobj->y;
   }
 
-  // something is occupying its position?
+  /* something is occupying its position? */
 
   if (!P_CheckPosition (mobj, x, y) )
-    return; // no respwan
+    return; /* no respwan */
 
-  // spawn a teleport fog at old spot
-  // because of removal of the body?
+  /* spawn a teleport fog at old spot */
+  /* because of removal of the body? */
 
   mo = P_SpawnMobj (mobj->x,
                     mobj->y,
                     mobj->subsector->sector->floorheight,
                     MT_TFOG);
 
-  // initiate teleport sound
+  /* initiate teleport sound */
 
   S_StartSound (mo, sfx_telept);
 
-  // spawn a teleport fog at the new spot
+  /* spawn a teleport fog at the new spot */
 
   ss = R_PointInSubsector (x,y);
 
@@ -726,7 +726,7 @@ static void P_NightmareRespawn(mobj_t* mobj)
 
   S_StartSound (mo, sfx_telept);
 
-  // spawn the new monster
+  /* spawn the new monster */
 
   mthing = &mobj->spawnpoint;
   if (mobj->info->flags & MF_SPAWNCEILING)
@@ -734,7 +734,7 @@ static void P_NightmareRespawn(mobj_t* mobj)
   else
     z = ONFLOORZ;
 
-  // inherit attributes from deceased one
+  /* inherit attributes from deceased one */
 
   mo = P_SpawnMobj (x,y,z, mobj->type);
   mo->spawnpoint = mobj->spawnpoint;
@@ -746,25 +746,25 @@ static void P_NightmareRespawn(mobj_t* mobj)
 
   /* killough 11/98: transfer friendliness from deceased */
   mo->flags = (mo->flags & ~MF_FRIEND) | (mobj->flags & MF_FRIEND);
-  mo->flags = mo->flags | MF_RESSURECTED;//e6y
+  mo->flags = mo->flags | MF_RESSURECTED;/*e6y */
 
   mo->reactiontime = 18;
 
-  // remove the old monster,
+  /* remove the old monster, */
 
   P_RemoveMobj (mobj);
 }
 
 
-//
-// P_MobjThinker
-//
+
+/* P_MobjThinker */
+
 
 void P_MobjThinker (mobj_t* mobj)
 {
-  // killough 11/98:
-  // removed old code which looked at target references
-  // (we use pointer reference counting now)
+  /* killough 11/98: */
+  /* removed old code which looked at target references */
+  /* (we use pointer reference counting now) */
 
   if (mobj->type == MT_MUSICSOURCE)
   {
@@ -776,55 +776,55 @@ void P_MobjThinker (mobj_t* mobj)
   mobj->PrevY = mobj->y;
   mobj->PrevZ = mobj->z;
 
-  CheckThingsHealthTracer(mobj);  //e6y
+  CheckThingsHealthTracer(mobj);  /*e6y */
 
-  // momentum movement
+  /* momentum movement */
   if (mobj->momx | mobj->momy || mobj->flags & MF_SKULLFLY)
     {
       P_XYMovement(mobj);
-      if (mobj->thinker.function != P_MobjThinker) // cph - Must've been removed
-  return;       // killough - mobj was removed
+      if (mobj->thinker.function != P_MobjThinker) /* cph - Must've been removed */
+  return;       /* killough - mobj was removed */
     }
 
   if (mobj->z != mobj->floorz || mobj->momz)
     {
       P_ZMovement(mobj);
-      if (mobj->thinker.function != P_MobjThinker) // cph - Must've been removed
-  return;       // killough - mobj was removed
+      if (mobj->thinker.function != P_MobjThinker) /* cph - Must've been removed */
+  return;       /* killough - mobj was removed */
     }
   else
     if (!(mobj->momx | mobj->momy) && !sentient(mobj))
-      {                                  // non-sentient objects at rest
-  mobj->intflags |= MIF_ARMED;     // arm a mine which has come to rest
+      {                                  /* non-sentient objects at rest */
+  mobj->intflags |= MIF_ARMED;     /* arm a mine which has come to rest */
 
-  // killough 9/12/98: objects fall off ledges if they are hanging off
-  // slightly push off of ledge if hanging more than halfway off
+  /* killough 9/12/98: objects fall off ledges if they are hanging off */
+  /* slightly push off of ledge if hanging more than halfway off */
 
-  if (mobj->z > mobj->dropoffz &&      // Only objects contacting dropoff
-      !(mobj->flags & MF_NOGRAVITY) && // Only objects which fall
-      !comp[comp_falloff]) // Not in old demos
-    P_ApplyTorque(mobj);               // Apply torque
+  if (mobj->z > mobj->dropoffz &&      /* Only objects contacting dropoff */
+      !(mobj->flags & MF_NOGRAVITY) && /* Only objects which fall */
+      !comp[comp_falloff]) /* Not in old demos */
+    P_ApplyTorque(mobj);               /* Apply torque */
   else
-    mobj->intflags &= ~MIF_FALLING, mobj->gear = 0;  // Reset torque
+    mobj->intflags &= ~MIF_FALLING, mobj->gear = 0;  /* Reset torque */
       }
 
-  // cycle through states,
-  // calling action functions at transitions
+  /* cycle through states, */
+  /* calling action functions at transitions */
 
   if (mobj->tics != -1)
     {
     mobj->tics--;
 
-    // you can cycle through multiple states in a tic
+    /* you can cycle through multiple states in a tic */
 
     if (!mobj->tics)
       if (!P_SetMobjState (mobj, mobj->state->nextstate) )
-        return;     // freed itself
+        return;     /* freed itself */
     }
   else
     {
 
-    // check for nightmare respawn
+    /* check for nightmare respawn */
 
     if (! (mobj->flags & MF_COUNTKILL) )
       return;
@@ -849,11 +849,11 @@ void P_MobjThinker (mobj_t* mobj)
 }
 
 
-// Certain functions assume that a mobj_t pointer is non-NULL,
-// causing a crash in some situations where it is NULL.  Vanilla
-// Doom did not crash because of the lack of proper memory 
-// protection. This function substitutes NULL pointers for
-// pointers to a dummy mobj, to avoid a crash.
+/* Certain functions assume that a mobj_t pointer is non-NULL, */
+/* causing a crash in some situations where it is NULL.  Vanilla */
+/* Doom did not crash because of the lack of proper memory */
+/* protection. This function substitutes NULL pointers for */
+/* pointers to a dummy mobj, to avoid a crash. */
 mobj_t *P_SubstNullMobj(mobj_t *mobj)
 {
     if (mobj == NULL)
@@ -871,9 +871,9 @@ mobj_t *P_SubstNullMobj(mobj_t *mobj)
     return mobj;
 }
 
-//
-// P_SpawnMobj
-//
+
+/* P_SpawnMobj */
+
 mobj_t* P_SpawnMobj(fixed_t x,fixed_t y,fixed_t z,mobjtype_t type)
 {
   mobj_t*     mobj;
@@ -888,15 +888,15 @@ mobj_t* P_SpawnMobj(fixed_t x,fixed_t y,fixed_t z,mobjtype_t type)
   mobj->x = x;
   mobj->y = y;
   mobj->radius = info->radius;
-  mobj->height = info->height;                                      // phares
+  mobj->height = info->height;                                      /* phares */
   mobj->flags  = info->flags;
 
   /* killough 8/23/98: no friends, bouncers, or touchy things in old demos */
   if (!mbf_features)
     mobj->flags &= ~(MF_BOUNCES | MF_FRIEND | MF_TOUCHY);
   else
-    if (type == MT_PLAYER)         // Except in old demos, players
-      mobj->flags |= MF_FRIEND;    // are always friends.
+    if (type == MT_PLAYER)         /* Except in old demos, players */
+      mobj->flags |= MF_FRIEND;    /* are always friends. */
 
   mobj->health = info->spawnhealth;
 
@@ -905,8 +905,8 @@ mobj_t* P_SpawnMobj(fixed_t x,fixed_t y,fixed_t z,mobjtype_t type)
 
   mobj->lastlook = P_Random (pr_lastlook) % MAXPLAYERS;
 
-  // do not set the state with P_SetMobjState,
-  // because action routines can not be called yet
+  /* do not set the state with P_SetMobjState, */
+  /* because action routines can not be called yet */
 
   st = &states[info->spawnstate];
 
@@ -914,9 +914,9 @@ mobj_t* P_SpawnMobj(fixed_t x,fixed_t y,fixed_t z,mobjtype_t type)
   mobj->tics   = st->tics;
   mobj->sprite = st->sprite;
   mobj->frame  = st->frame;
-  mobj->touching_sectorlist = NULL; // NULL head of sector list // phares 3/13/98
+  mobj->touching_sectorlist = NULL; /* NULL head of sector list // phares 3/13/98 */
 
-  // set subsector and/or block links
+  /* set subsector and/or block links */
 
   P_SetThingPosition (mobj);
 
@@ -933,15 +933,15 @@ mobj_t* P_SpawnMobj(fixed_t x,fixed_t y,fixed_t z,mobjtype_t type)
 
   mobj->thinker.function = P_MobjThinker;
 
-  //e6y
-  mobj->friction    = ORIG_FRICTION;                        // phares 3/17/98
+  /*e6y */
+  mobj->friction    = ORIG_FRICTION;                        /* phares 3/17/98 */
   mobj->index = -1;
 
   mobj->target = mobj->tracer = mobj->lastenemy = NULL;
   P_AddThinker (&mobj->thinker);
   if (!((mobj->flags ^ MF_COUNTKILL) & (MF_FRIEND | MF_COUNTKILL)))
     totallive++;
-  //cybermind
+  /*cybermind */
   if (dump_things) {
 	  cyb_DumpSpawn(dumpFile, mobj);
   }
@@ -955,9 +955,9 @@ int        iquehead;
 int        iquetail;
 
 
-//
-// P_RemoveMobj
-//
+
+/* P_RemoveMobj */
+
 
 void P_RemoveMobj (mobj_t* mobj)
 {
@@ -970,17 +970,17 @@ void P_RemoveMobj (mobj_t* mobj)
     itemrespawntime[iquehead] = leveltime;
     iquehead = (iquehead+1)&(ITEMQUESIZE-1);
 
-    // lose one off the end?
+    /* lose one off the end? */
 
     if (iquehead == iquetail)
       iquetail = (iquetail+1)&(ITEMQUESIZE-1);
     }
 
-  // unlink from sector and block lists
+  /* unlink from sector and block lists */
 
   P_UnsetThingPosition (mobj);
 
-  // Delete all nodes on the current sector_list               phares 3/16/98
+  /* Delete all nodes on the current sector_list               phares 3/16/98 */
 
   if (sector_list)
     {
@@ -988,19 +988,19 @@ void P_RemoveMobj (mobj_t* mobj)
     sector_list = NULL;
     }
 
-  // stop any playing sound
+  /* stop any playing sound */
 
   S_StopSound (mobj);
 
-  // killough 11/98:
-  //
-  // Remove any references to other mobjs.
-  //
-  // Older demos might depend on the fields being left alone, however,
-  // if multiple thinkers reference each other indirectly before the
-  // end of the current tic.
-  // CPhipps - only leave dead references in old demos; I hope lxdoom_1 level
-  // demos are rare and don't rely on this. I hope.
+  /* killough 11/98: */
+
+  /* Remove any references to other mobjs. */
+
+  /* Older demos might depend on the fields being left alone, however, */
+  /* if multiple thinkers reference each other indirectly before the */
+  /* end of the current tic. */
+  /* CPhipps - only leave dead references in old demos; I hope lxdoom_1 level */
+  /* demos are rare and don't rely on this. I hope. */
 
   if ((compatibility_level >= lxdoom_1_compatibility) ||
       (!demorecording && !demoplayback)) {
@@ -1008,7 +1008,7 @@ void P_RemoveMobj (mobj_t* mobj)
     P_SetTarget(&mobj->tracer,    NULL);
     P_SetTarget(&mobj->lastenemy, NULL);
   }
-  // free block
+  /* free block */
 
   P_RemoveThinker (&mobj->thinker);
 }
@@ -1047,9 +1047,9 @@ static PUREFUNC int P_FindDoomedNum(unsigned type)
   return i;
 }
 
-//
-// P_RespawnSpecials
-//
+
+/* P_RespawnSpecials */
+
 
 void P_RespawnSpecials (void)
 {
@@ -1061,17 +1061,17 @@ void P_RespawnSpecials (void)
   mapthing_t*   mthing;
   int           i;
 
-  // only respawn items in deathmatch
+  /* only respawn items in deathmatch */
 
   if (deathmatch != 2)
     return;
 
-  // nothing left to respawn?
+  /* nothing left to respawn? */
 
   if (iquehead == iquetail)
     return;
 
-  // wait at least 30 seconds
+  /* wait at least 30 seconds */
 
   if (leveltime - itemrespawntime[iquetail] < 30*35)
     return;
@@ -1081,18 +1081,18 @@ void P_RespawnSpecials (void)
   x = mthing->x << FRACBITS;
   y = mthing->y << FRACBITS;
 
-  // spawn a teleport fog at the new spot
+  /* spawn a teleport fog at the new spot */
 
   ss = R_PointInSubsector (x,y);
   mo = P_SpawnMobj (x, y, ss->sector->floorheight , MT_IFOG);
   S_StartSound (mo, sfx_itmbk);
 
-  // find which type to spawn
+  /* find which type to spawn */
 
   /* killough 8/23/98: use table for faster lookup */
   i = P_FindDoomedNum(mthing->type);
 
-  // spawn it
+  /* spawn it */
 
   if (mobjinfo[i].flags & MF_SPAWNCEILING)
     z = ONCEILINGZ;
@@ -1103,17 +1103,17 @@ void P_RespawnSpecials (void)
   mo->spawnpoint = *mthing;
   mo->angle = ANG45 * (mthing->angle/45);
 
-  // pull it from the queue
+  /* pull it from the queue */
 
   iquetail = (iquetail+1)&(ITEMQUESIZE-1);
 }
 
-//
-// P_SpawnPlayer
-// Called when a player is spawned on the level.
-// Most of the player structure stays unchanged
-//  between levels.
-//
+
+/* P_SpawnPlayer */
+/* Called when a player is spawned on the level. */
+/* Most of the player structure stays unchanged */
+/*  between levels. */
+
 
 extern byte playernumtotrans[MAXPLAYERS];
 
@@ -1126,14 +1126,14 @@ void P_SpawnPlayer (int n, const mapthing_t* mthing)
   mobj_t*   mobj;
   int       i;
 
-  // e6y
-  // playeringame overflow detection
-  // it detects and emulates overflows on vex6d.wad\bug_wald(toke).lmp, etc.
-  // http://www.doom2.net/doom2/research/runningbody.zip
+  /* e6y */
+  /* playeringame overflow detection */
+  /* it detects and emulates overflows on vex6d.wad\bug_wald(toke).lmp, etc. */
+  /* http://www.doom2.net/doom2/research/runningbody.zip */
   if (PlayeringameOverrun(mthing))
     return;
                                                                 
-  // not playing?
+  /* not playing? */
 
   if (!playeringame[n])
     return;
@@ -1160,7 +1160,7 @@ void P_SpawnPlayer (int n, const mapthing_t* mthing)
     mobj->index = TracerGetPlayerStart(mthing->type - 1);
 
 
-  // set color translations for player sprites
+  /* set color translations for player sprites */
 
   mobj->flags |= playernumtotrans[n]<<MF_TRANSSHIFT;
 
@@ -1179,13 +1179,13 @@ void P_SpawnPlayer (int n, const mapthing_t* mthing)
   p->fixedcolormap = 0;
   p->viewheight    = VIEWHEIGHT;
 
-  p->momx = p->momy = 0;   // killough 10/98: initialize bobbing to 0.
+  p->momx = p->momy = 0;   /* killough 10/98: initialize bobbing to 0. */
 
-  // setup gun psprite
+  /* setup gun psprite */
 
   P_SetupPsprites (p);
 
-  // give all cards in death match mode
+  /* give all cards in death match mode */
 
   if (deathmatch)
     for (i = 0 ; i < NUMCARDS ; i++)
@@ -1193,10 +1193,10 @@ void P_SpawnPlayer (int n, const mapthing_t* mthing)
 
   if (mthing->type-1 == consoleplayer)
     {
-    ST_Start(); // wake up the status bar
-    HU_Start(); // wake up the heads up text
+    ST_Start(); /* wake up the status bar */
+    HU_Start(); /* wake up the heads up text */
     }
-    R_SmoothPlaying_Reset(p); // e6y
+    R_SmoothPlaying_Reset(p); /* e6y */
 }
 
 /*
@@ -1207,36 +1207,36 @@ void P_SpawnPlayer (int n, const mapthing_t* mthing)
 
 dboolean P_IsDoomnumAllowed(int doomnum)
 {
-  // Do not spawn cool, new monsters if !commercial
+  /* Do not spawn cool, new monsters if !commercial */
   if (gamemode != commercial)
     switch(doomnum)
       {
-      case 64:  // Archvile
-      case 65:  // Former Human Commando
-      case 66:  // Revenant
-      case 67:  // Mancubus
-      case 68:  // Arachnotron
-      case 69:  // Hell Knight
-      case 71:  // Pain Elemental
-      case 84:  // Wolf SS
-      case 88:  // Boss Brain
-      case 89:  // Boss Shooter
+      case 64:  /* Archvile */
+      case 65:  /* Former Human Commando */
+      case 66:  /* Revenant */
+      case 67:  /* Mancubus */
+      case 68:  /* Arachnotron */
+      case 69:  /* Hell Knight */
+      case 71:  /* Pain Elemental */
+      case 84:  /* Wolf SS */
+      case 88:  /* Boss Brain */
+      case 89:  /* Boss Shooter */
         return false;
       }
 
   return true;
 }
 
-//
-// P_SpawnMapThing
-// The fields of the mapthing should
-// already be in host byte order.
-//
+
+/* P_SpawnMapThing */
+/* The fields of the mapthing should */
+/* already be in host byte order. */
+
 
 mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
 {
   int     i;
-  //int     bit;
+  /*int     bit; */
   mobj_t* mobj;
   fixed_t x;
   fixed_t y;
@@ -1245,8 +1245,8 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
   short thingtype = mthing->type;
   int iden_num = 0;
 
-  // killough 2/26/98: Ignore type-0 things as NOPs
-  // phares 5/14/98: Ignore Player 5-8 starts (for now)
+  /* killough 2/26/98: Ignore type-0 things as NOPs */
+  /* phares 5/14/98: Ignore Player 5-8 starts (for now) */
 
   switch(thingtype)
     {
@@ -1258,37 +1258,37 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
     return NULL;
     }
 
-  // killough 11/98: clear flags unused by Doom
-  //
-  // We clear the flags unused in Doom if we see flag mask 256 set, since
-  // it is reserved to be 0 under the new scheme. A 1 in this reserved bit
-  // indicates it's a Doom wad made by a Doom editor which puts 1's in
-  // bits that weren't used in Doom (such as HellMaker wads). So we should
-  // then simply ignore all upper bits.
+  /* killough 11/98: clear flags unused by Doom */
+
+  /* We clear the flags unused in Doom if we see flag mask 256 set, since */
+  /* it is reserved to be 0 under the new scheme. A 1 in this reserved bit */
+  /* indicates it's a Doom wad made by a Doom editor which puts 1's in */
+  /* bits that weren't used in Doom (such as HellMaker wads). So we should */
+  /* then simply ignore all upper bits. */
 
   if (demo_compatibility ||
       (compatibility_level >= lxdoom_1_compatibility  &&
        options & MTF_RESERVED)) {
-    if (!demo_compatibility) // cph - Add warning about bad thing flags
+    if (!demo_compatibility) /* cph - Add warning about bad thing flags */
       lprintf(LO_WARN, "P_SpawnMapThing: correcting bad flags (%u) (thing type %d)\n",
         options, thingtype);
     options &= MTF_EASY|MTF_NORMAL|MTF_HARD|MTF_AMBUSH|MTF_NOTSINGLE;
   }
 
-  // count deathmatch start positions
+  /* count deathmatch start positions */
 
-  // doom2.exe has at most 10 deathmatch starts
+  /* doom2.exe has at most 10 deathmatch starts */
   if (thingtype == 11)
     {
     if (!(!compatibility || deathmatch_p-deathmatchstarts < 10)) {
 		return NULL;
 	} else {
-    // 1/11/98 killough -- new code removes limit on deathmatch starts:
+    /* 1/11/98 killough -- new code removes limit on deathmatch starts: */
 
     size_t offset = deathmatch_p - deathmatchstarts;
 
     if (compatibility && deathmatch_p-deathmatchstarts >= 10)
-      return NULL; //e6y
+      return NULL; /*e6y */
     if (offset >= num_deathmatchstarts)
       {
       num_deathmatchstarts = num_deathmatchstarts ?
@@ -1307,20 +1307,20 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
 	}
     }
 
-  // check for players specially
+  /* check for players specially */
 
-  if (thingtype <= 4 && thingtype > 0)  // killough 2/26/98 -- fix crashes
+  if (thingtype <= 4 && thingtype > 0)  /* killough 2/26/98 -- fix crashes */
     {
 #ifdef DOGS
-      // killough 7/19/98: Marine's best friend :)
+      /* killough 7/19/98: Marine's best friend :) */
       if (!netgame && thingtype > 1 && thingtype <= dogs+1 &&
     !players[thingtype-1].secretcount)
-  {  // use secretcount to avoid multiple dogs in case of multiple starts
+  {  /* use secretcount to avoid multiple dogs in case of multiple starts */
     players[thingtype-1].secretcount = 1;
 
-    // killough 10/98: force it to be a friend
+    /* killough 10/98: force it to be a friend */
     options |= MTF_FRIEND;
-    if(HelperThing != -1) // haleyjd 9/22/99: deh substitution
+    if(HelperThing != -1) /* haleyjd 9/22/99: deh substitution */
     {
       int type = HelperThing - 1;
       if(type >= 0 && type < NUMMOBJTYPES)
@@ -1340,7 +1340,7 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
   }
 #endif
 
-    // save spots for respawning in coop games
+    /* save spots for respawning in coop games */
     playerstarts[thingtype-1] = *mthing;
     /* cph 2006/07/24 - use the otherwise-unused options field to flag that
      * this start is present (so we know which elements of the array are filled
@@ -1355,23 +1355,23 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
     return NULL;
     }
 
-  // check for apropriate skill level
+  /* check for apropriate skill level */
 
   /* jff "not single" thing flag */
   if (!netgame && options & MTF_NOTSINGLE)
     return NULL;
 
-  //jff 3/30/98 implement "not deathmatch" thing flag
+  /*jff 3/30/98 implement "not deathmatch" thing flag */
 
   if (netgame && deathmatch && options & MTF_NOTDM)
     return NULL;
 
-  //jff 3/30/98 implement "not cooperative" thing flag
+  /*jff 3/30/98 implement "not cooperative" thing flag */
 
   if (netgame && !deathmatch && options & MTF_NOTCOOP)
     return NULL;
 
-  // killough 11/98: simplify
+  /* killough 11/98: simplify */
   if (gameskill == sk_baby || gameskill == sk_easy ?
       !(options & MTF_EASY) :
       gameskill == sk_hard || gameskill == sk_nightmare ?
@@ -1380,19 +1380,19 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
 
   if (thingtype >= 14101 && thingtype <= 14164)
   {
-    // Use the ambient number
-    iden_num = thingtype - 14100; // Mus change
-    thingtype = 14164;            // MT_MUSICSOURCE
+    /* Use the ambient number */
+    iden_num = thingtype - 14100; /* Mus change */
+    thingtype = 14164;            /* MT_MUSICSOURCE */
   }
 
-  // find which type to spawn
+  /* find which type to spawn */
 
-  // killough 8/23/98: use table for faster lookup
+  /* killough 8/23/98: use table for faster lookup */
   i = P_FindDoomedNum(thingtype);
 
-  // phares 5/16/98:
-  // Do not abort because of an unknown thing. Ignore it, but post a
-  // warning message for the player.
+  /* phares 5/16/98: */
+  /* Do not abort because of an unknown thing. Ignore it, but post a */
+  /* warning message for the player. */
 
   if (i == NUMMOBJTYPES)
   {
@@ -1400,17 +1400,17 @@ mobj_t* P_SpawnMapThing (const mapthing_t* mthing, int index)
     return NULL;
   }
 
-  // don't spawn keycards and players in deathmatch
+  /* don't spawn keycards and players in deathmatch */
 
   if (deathmatch && mobjinfo[i].flags & MF_NOTDMATCH)
     return NULL;
 
-  // don't spawn any monsters if -nomonsters
+  /* don't spawn any monsters if -nomonsters */
 
   if (nomonsters && (i == MT_SKULL || (mobjinfo[i].flags & MF_COUNTKILL)))
     return NULL;
 
-  // spawn it
+  /* spawn it */
 #ifdef DOGS
 spawnit:
 #endif
@@ -1425,7 +1425,7 @@ spawnit:
 
   mobj = P_SpawnMobj (x,y,z, i);
   mobj->spawnpoint = *mthing;
-  mobj->index = index;//e6y
+  mobj->index = index;/*e6y */
   mobj->iden_nums = iden_num;
 
   if (mobj->tics > 0)
@@ -1435,8 +1435,8 @@ spawnit:
       options & MTF_FRIEND &&
       mbf_features)
     {
-      mobj->flags |= MF_FRIEND;            // killough 10/98:
-      P_UpdateThinker(&mobj->thinker);     // transfer friendliness flag
+      mobj->flags |= MF_FRIEND;            /* killough 10/98: */
+      P_UpdateThinker(&mobj->thinker);     /* transfer friendliness flag */
     }
 
   /* killough 7/20/98: exclude friends */
@@ -1450,13 +1450,13 @@ spawnit:
   if (options & MTF_AMBUSH)
     mobj->flags |= MF_AMBUSH;
 
-  // RjY
-  // Print a warning when a solid hanging body is used in a sector where
-  // the player can walk under it, to help people with map debugging
-  if (!((~mobj->flags) & (MF_SOLID | MF_SPAWNCEILING)) // solid and hanging
-      // invert everything, then both bits should be clear
-      && mobj->floorz + mobjinfo[MT_PLAYER].height <= mobj->z) // head <= base
-      // player under body's head height <= bottom of body
+  /* RjY */
+  /* Print a warning when a solid hanging body is used in a sector where */
+  /* the player can walk under it, to help people with map debugging */
+  if (!((~mobj->flags) & (MF_SOLID | MF_SPAWNCEILING)) /* solid and hanging */
+      /* invert everything, then both bits should be clear */
+      && mobj->floorz + mobjinfo[MT_PLAYER].height <= mobj->z) /* head <= base */
+      /* player under body's head height <= bottom of body */
   {
     lprintf(LO_WARN, "P_SpawnMapThing: solid hanging body in tall sector at "
         "%d,%d (type=%d)\n", mthing->x, mthing->y, thingtype);
@@ -1465,20 +1465,20 @@ spawnit:
   return mobj;
 }
 
-//
-// GAME SPAWN FUNCTIONS
-//
 
-//
-// P_SpawnPuff
-//
+/* GAME SPAWN FUNCTIONS */
+
+
+
+/* P_SpawnPuff */
+
 
 extern fixed_t attackrange;
 
 void P_SpawnPuff(fixed_t x,fixed_t y,fixed_t z)
 {
   mobj_t* th;
-  // killough 5/5/98: remove dependence on order of evaluation:
+  /* killough 5/5/98: remove dependence on order of evaluation: */
   int t = P_Random(pr_spawnpuff);
   z += (t - P_Random(pr_spawnpuff))<<10;
 
@@ -1489,20 +1489,20 @@ void P_SpawnPuff(fixed_t x,fixed_t y,fixed_t z)
   if (th->tics < 1)
     th->tics = 1;
 
-  // don't make punches spark on the wall
+  /* don't make punches spark on the wall */
 
   if (attackrange == MELEERANGE)
     P_SetMobjState (th, S_PUFF3);
 }
 
 
-//
-// P_SpawnBlood
-//
+
+/* P_SpawnBlood */
+
 void P_SpawnBlood(fixed_t x,fixed_t y,fixed_t z,int damage)
 {
   mobj_t* th;
-  // killough 5/5/98: remove dependence on order of evaluation:
+  /* killough 5/5/98: remove dependence on order of evaluation: */
   int t = P_Random(pr_spawnblood);
   z += (t - P_Random(pr_spawnblood))<<10;
   th = P_SpawnMobj(x,y,z, MT_BLOOD);
@@ -1519,11 +1519,11 @@ void P_SpawnBlood(fixed_t x,fixed_t y,fixed_t z,int damage)
 }
 
 
-//
-// P_CheckMissileSpawn
-// Moves the missile forward a bit
-//  and possibly explodes it right there.
-//
+
+/* P_CheckMissileSpawn */
+/* Moves the missile forward a bit */
+/*  and possibly explodes it right there. */
+
 
 void P_CheckMissileSpawn (mobj_t* th)
 {
@@ -1531,27 +1531,27 @@ void P_CheckMissileSpawn (mobj_t* th)
   if (th->tics < 1)
     th->tics = 1;
 
-  // move a little forward so an angle can
-  // be computed if it immediately explodes
+  /* move a little forward so an angle can */
+  /* be computed if it immediately explodes */
 
   th->x += (th->momx>>1);
   th->y += (th->momy>>1);
   th->z += (th->momz>>1);
 
-  // killough 8/12/98: for non-missile objects (e.g. grenades)
+  /* killough 8/12/98: for non-missile objects (e.g. grenades) */
   if (!(th->flags & MF_MISSILE) && mbf_features)
     return;
 
-  // killough 3/15/98: no dropoff (really = don't care for missiles)
+  /* killough 3/15/98: no dropoff (really = don't care for missiles) */
 
   if (!P_TryMove (th, th->x, th->y, false))
     P_ExplodeMissile (th);
 }
 
 
-//
-// P_SpawnMissile
-//
+
+/* P_SpawnMissile */
+
 
 mobj_t* P_SpawnMissile(mobj_t* source,mobj_t* dest,mobjtype_t type)
 {
@@ -1564,13 +1564,13 @@ mobj_t* P_SpawnMissile(mobj_t* source,mobj_t* dest,mobjtype_t type)
   if (th->info->seesound)
     S_StartSound (th, th->info->seesound);
 
-  P_SetTarget(&th->target, source);    // where it came from
+  P_SetTarget(&th->target, source);    /* where it came from */
   an = R_PointToAngle2 (source->x, source->y, dest->x, dest->y);
 
-  // fuzzy player
+  /* fuzzy player */
 
   if (dest->flags & MF_SHADOW)
-    {  // killough 5/5/98: remove dependence on order of evaluation:
+    {  /* killough 5/5/98: remove dependence on order of evaluation: */
     int t = P_Random(pr_shadow);
     an += (t - P_Random(pr_shadow))<<20;
     }
@@ -1593,23 +1593,23 @@ mobj_t* P_SpawnMissile(mobj_t* source,mobj_t* dest,mobjtype_t type)
 }
 
 
-//
-// P_SpawnPlayerMissile
-// Tries to aim at a nearby monster
-//
+
+/* P_SpawnPlayerMissile */
+/* Tries to aim at a nearby monster */
+
 
 void P_SpawnPlayerMissile(mobj_t* source,mobjtype_t type)
 {
   mobj_t *th;
   fixed_t x, y, z, slope = 0;
 
-  // see which target is to be aimed at
+  /* see which target is to be aimed at */
 
   angle_t an = source->angle;
 
-  // killough 7/19/98: autoaiming was not in original beta
+  /* killough 7/19/98: autoaiming was not in original beta */
     {
-      // killough 8/2/98: prefer autoaiming at enemies
+      /* killough 8/2/98: prefer autoaiming at enemies */
       uint_64_t mask = mbf_features ? MF_FRIEND : 0;
 
       do
@@ -1622,7 +1622,7 @@ void P_SpawnPlayerMissile(mobj_t* source,mobjtype_t type)
     if (!linetarget)
       an = source->angle, slope = 0;
   }
-      while (mask && (mask=0, !linetarget));  // killough 8/2/98
+      while (mask && (mask=0, !linetarget));  /* killough 8/2/98 */
 
       if (!linetarget && comperr(comperr_freeaim))
         slope = finetangent[(ANG90 - source->pitch) >> ANGLETOFINESHIFT];

@@ -45,14 +45,14 @@ extern struct brain_s {         /* killough 3/26/98: global state of boss brain 
   int easy, targeton;
 } brain;
 
-// ********************************************************************
-// Function addresses or Code Pointers
-// ********************************************************************
-// These function addresses are the Code Pointers that have been
-// modified for years by Dehacked enthusiasts.  The new BEX format
-// allows more extensive changes (see d_deh.c)
+/* ******************************************************************** */
+/* Function addresses or Code Pointers */
+/* ******************************************************************** */
+/* These function addresses are the Code Pointers that have been */
+/* modified for years by Dehacked enthusiasts.  The new BEX format */
+/* allows more extensive changes (see d_deh.c) */
 
-// Doesn't work with g++, needs actionf_p1
+/* Doesn't work with g++, needs actionf_p1 */
 void A_Explode(mobj_t *);
 void A_Pain(mobj_t *);
 void A_PlayerScream(mobj_t *);
@@ -107,17 +107,17 @@ void A_BrainExplode(mobj_t *);
 void A_Die(mobj_t *);
 void A_Detonate(mobj_t *);        /* killough 8/9/98: detonate a bomb or other device */
 void A_Mushroom(mobj_t *);        /* killough 10/98: mushroom effect */
-void A_Spawn(mobj_t *);           // killough 11/98
-void A_Turn(mobj_t *);            // killough 11/98
-void A_Face(mobj_t *);            // killough 11/98
-void A_Scratch(mobj_t *);         // killough 11/98
-void A_PlaySound(mobj_t *);       // killough 11/98
-void A_RandomJump(mobj_t *);      // killough 11/98
-void A_LineEffect(mobj_t *);      // killough 11/98
+void A_Spawn(mobj_t *);           /* killough 11/98 */
+void A_Turn(mobj_t *);            /* killough 11/98 */
+void A_Face(mobj_t *);            /* killough 11/98 */
+void A_Scratch(mobj_t *);         /* killough 11/98 */
+void A_PlaySound(mobj_t *);       /* killough 11/98 */
+void A_RandomJump(mobj_t *);      /* killough 11/98 */
+void A_LineEffect(mobj_t *);      /* killough 11/98 */
 
-void A_BetaSkullAttack(mobj_t *); // killough 10/98: beta lost souls attacked different
+void A_BetaSkullAttack(mobj_t *); /* killough 10/98: beta lost souls attacked different */
 void A_Stop(mobj_t *);
 
 void A_SkullPop(mobj_t *);
 
-#endif // __P_ENEMY__
+#endif /* __P_ENEMY__ */

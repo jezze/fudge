@@ -49,41 +49,41 @@ synced.
 
 typedef struct music_player_s
 {
-  // descriptive name of the player, such as "OPL2 Synth"
+  /* descriptive name of the player, such as "OPL2 Synth" */
   const char *(*name)(struct music_player_s *music);
 
-  // samplerate is in hz.  return is 1 for success
+  /* samplerate is in hz.  return is 1 for success */
   int (*init)(struct music_player_s *music, int samplerate);
 
-  // deallocate structures, cleanup, ...
+  /* deallocate structures, cleanup, ... */
   void (*shutdown)(struct music_player_s *music);
 
-  // set volume, 0 = off, 15 = max
+  /* set volume, 0 = off, 15 = max */
   void (*setvolume)(struct music_player_s *music, int v);
 
-  // pause currently running song.
+  /* pause currently running song. */
   void (*pause)(struct music_player_s *music);
 
-  // undo pause
+  /* undo pause */
   void (*resume)(struct music_player_s *music);
 
-  // return a player-specific handle, or NULL on failure.
-  // data does not belong to player, but it will persist as long as unregister is not called
+  /* return a player-specific handle, or NULL on failure. */
+  /* data does not belong to player, but it will persist as long as unregister is not called */
   const void *(*registersong)(struct music_player_s *music, const void *data, unsigned len);
 
-  // deallocate structures, etc.  data is no longer valid
+  /* deallocate structures, etc.  data is no longer valid */
   void (*unregistersong)(struct music_player_s *music, const void *handle);
 
   void (*play)(struct music_player_s *music, const void *handle, int looping);
 
-  // stop
+  /* stop */
   void (*stop)(struct music_player_s *music);
 
-  // s16 stereo, with samplerate as specified in init.  player needs to be able to handle
-  // just about anything for nsamp.  render can be called even during pause+stop.
+  /* s16 stereo, with samplerate as specified in init.  player needs to be able to handle */
+  /* just about anything for nsamp.  render can be called even during pause+stop. */
   void (*render)(struct music_player_s *music, void *dest, unsigned nsamp);
 
-  // Seeking function to set position of audio (in tics)
+  /* Seeking function to set position of audio (in tics) */
   void (*seek)(struct music_player_s *music, int pos);
   short *sin;
   unsigned sinsamp;
@@ -92,7 +92,7 @@ typedef struct music_player_s
 
 
 
-// helper for deferred load dll
+/* helper for deferred load dll */
 
 #define TESTDLLLOAD(a,b)
 
@@ -103,4 +103,4 @@ typedef struct music_player_s
 
 
 
-#endif // MUSICPLAYER_H
+#endif /* MUSICPLAYER_H */

@@ -36,46 +36,46 @@
 #include "r_defs.h"
 #include "d_player.h"
 
-//      Define values for map objects
+/*      Define values for map objects */
 #define MO_TELEPORTMAN  14
 
-// p_floor
+/* p_floor */
 
 #define ELEVATORSPEED (FRACUNIT*4)
 #define FLOORSPEED     FRACUNIT
 
-// p_ceilng
+/* p_ceilng */
 
 #define CEILSPEED   FRACUNIT
 #define CEILWAIT    150
 
-// p_doors
+/* p_doors */
 
 #define VDOORSPEED  (FRACUNIT*2)
 #define VDOORWAIT   150
 
-// p_plats
+/* p_plats */
 
 #define PLATWAIT    3
 #define PLATSPEED   FRACUNIT
 
-// p_switch
+/* p_switch */
 
-// 4 players, 4 buttons each at once, max.
-// killough 2/14/98: redefine in terms of MAXPLAYERS
+/* 4 players, 4 buttons each at once, max. */
+/* killough 2/14/98: redefine in terms of MAXPLAYERS */
 #define MAXBUTTONS    (MAXPLAYERS*4)
 
-// 1 second, in ticks.
+/* 1 second, in ticks. */
 #define BUTTONTIME  TICRATE
 
-// p_lights
+/* p_lights */
 
 #define GLOWSPEED       8
 #define STROBEBRIGHT    5
 #define FASTDARK        15
 #define SLOWDARK        35
 
-//jff 3/14/98 add bits and shifts for generalized sector types
+/*jff 3/14/98 add bits and shifts for generalized sector types */
 
 #define DAMAGE_MASK     0x60
 #define DAMAGE_SHIFT    5
@@ -86,8 +86,8 @@
 #define PUSH_MASK       0x200
 #define PUSH_SHIFT      9
 
-//jff 02/04/98 Define masks, shifts, for fields in
-// generalized linedef types
+/*jff 02/04/98 Define masks, shifts, for fields in */
+/* generalized linedef types */
 
 #define GenEnd                0x8000
 #define GenFloorBase          0x6000
@@ -101,7 +101,7 @@
 #define TriggerType           0x0007
 #define TriggerTypeShift      0
 
-// define masks and shifts for the floor type fields
+/* define masks and shifts for the floor type fields */
 
 #define FloorCrush            0x1000
 #define FloorChange           0x0c00
@@ -117,7 +117,7 @@
 #define FloorModelShift            5
 #define FloorSpeedShift            3
 
-// define masks and shifts for the ceiling type fields
+/* define masks and shifts for the ceiling type fields */
 
 #define CeilingCrush          0x1000
 #define CeilingChange         0x0c00
@@ -133,7 +133,7 @@
 #define CeilingModelShift          5
 #define CeilingSpeedShift          3
 
-// define masks and shifts for the lift type fields
+/* define masks and shifts for the lift type fields */
 
 #define LiftTarget            0x0300
 #define LiftDelay             0x00c0
@@ -145,7 +145,7 @@
 #define LiftMonsterShift           5
 #define LiftSpeedShift             3
 
-// define masks and shifts for the stairs type fields
+/* define masks and shifts for the stairs type fields */
 
 #define StairIgnore           0x0200
 #define StairDirection        0x0100
@@ -159,7 +159,7 @@
 #define StairMonsterShift          5
 #define StairSpeedShift            3
 
-// define masks and shifts for the crusher type fields
+/* define masks and shifts for the crusher type fields */
 
 #define CrusherSilent         0x0040
 #define CrusherMonster        0x0020
@@ -169,7 +169,7 @@
 #define CrusherMonsterShift        5
 #define CrusherSpeedShift          3
 
-// define masks and shifts for the door type fields
+/* define masks and shifts for the door type fields */
 
 #define DoorDelay             0x0300
 #define DoorMonster           0x0080
@@ -181,7 +181,7 @@
 #define DoorKindShift              5
 #define DoorSpeedShift             3
 
-// define masks and shifts for the locked door type fields
+/* define masks and shifts for the locked door type fields */
 
 #define LockedNKeys           0x0200
 #define LockedKey             0x01c0
@@ -193,10 +193,10 @@
 #define LockedKindShift            5
 #define LockedSpeedShift           3
 
-//
-// Animating textures and planes
-// There is another anim_t used in wi_stuff, unrelated.
-//
+
+/* Animating textures and planes */
+/* There is another anim_t used in wi_stuff, unrelated. */
+
 typedef struct
 {
     dboolean     istexture;
@@ -207,7 +207,7 @@ typedef struct
 
 } anim_t;
 
-//e6y
+/*e6y */
 typedef struct
 {
   int index;
@@ -216,7 +216,7 @@ typedef struct
 extern TAnimItemParam *anim_flats;
 extern TAnimItemParam *anim_textures;
 
-// define names for the TriggerType field of the general linedefs
+/* define names for the TriggerType field of the general linedefs */
 
 typedef enum
 {
@@ -227,20 +227,20 @@ typedef enum
   GunOnce,
   GunMany,
   PushOnce,
-  PushMany,
+  PushMany
 } triggertype_e;
 
-// define names for the Speed field of the general linedefs
+/* define names for the Speed field of the general linedefs */
 
 typedef enum
 {
   SpeedSlow,
   SpeedNormal,
   SpeedFast,
-  SpeedTurbo,
+  SpeedTurbo
 } motionspeed_e;
 
-// define names for the Target field of the general floor
+/* define names for the Target field of the general floor */
 
 typedef enum
 {
@@ -251,28 +251,28 @@ typedef enum
   FtoC,
   FbyST,
   Fby24,
-  Fby32,
+  Fby32
 } floortarget_e;
 
-// define names for the Changer Type field of the general floor
+/* define names for the Changer Type field of the general floor */
 
 typedef enum
 {
   FNoChg,
   FChgZero,
   FChgTxt,
-  FChgTyp,
+  FChgTyp
 } floorchange_e;
 
-// define names for the Change Model field of the general floor
+/* define names for the Change Model field of the general floor */
 
 typedef enum
 {
   FTriggerModel,
-  FNumericModel,
+  FNumericModel
 } floormodel_t;
 
-// define names for the Target field of the general ceiling
+/* define names for the Target field of the general ceiling */
 
 typedef enum
 {
@@ -283,48 +283,48 @@ typedef enum
   CtoF,
   CbyST,
   Cby24,
-  Cby32,
+  Cby32
 } ceilingtarget_e;
 
-// define names for the Changer Type field of the general ceiling
+/* define names for the Changer Type field of the general ceiling */
 
 typedef enum
 {
   CNoChg,
   CChgZero,
   CChgTxt,
-  CChgTyp,
+  CChgTyp
 } ceilingchange_e;
 
-// define names for the Change Model field of the general ceiling
+/* define names for the Change Model field of the general ceiling */
 
 typedef enum
 {
   CTriggerModel,
-  CNumericModel,
+  CNumericModel
 } ceilingmodel_t;
 
-// define names for the Target field of the general lift
+/* define names for the Target field of the general lift */
 
 typedef enum
 {
   F2LnF,
   F2NnF,
   F2LnC,
-  LnF2HnF,
+  LnF2HnF
 } lifttarget_e;
 
-// define names for the door Kind field of the general ceiling
+/* define names for the door Kind field of the general ceiling */
 
 typedef enum
 {
   OdCDoor,
   ODoor,
   CdODoor,
-  CDoor,
+  CDoor
 } doorkind_e;
 
-// define names for the locked door Kind field of the general ceiling
+/* define names for the locked door Kind field of the general ceiling */
 
 typedef enum
 {
@@ -335,32 +335,32 @@ typedef enum
   RSkull,
   BSkull,
   YSkull,
-  AllKeys,
+  AllKeys
 } keykind_e;
 
-//////////////////////////////////////////////////////////////////
-//
-// enums for classes of linedef triggers
-//
-//////////////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////////////// */
 
-//jff 2/23/98 identify the special classes that can share sectors
+/* enums for classes of linedef triggers */
+
+/*//////////////////////////////////////////////////////////////// */
+
+/*jff 2/23/98 identify the special classes that can share sectors */
 
 typedef enum
 {
   floor_special,
   ceiling_special,
-  lighting_special,
+  lighting_special
 } special_e;
 
-//jff 3/15/98 pure texture/type change for better generalized support
+/*jff 3/15/98 pure texture/type change for better generalized support */
 typedef enum
 {
   trigChangeOnly,
-  numChangeOnly,
+  numChangeOnly
 } change_e;
 
-// p_plats
+/* p_plats */
 
 typedef enum
 {
@@ -377,13 +377,13 @@ typedef enum
   raiseAndChange,
   raiseToNearestAndChange,
   blazeDWUS,
-  genLift,      //jff added to support generalized Plat types
+  genLift,      /*jff added to support generalized Plat types */
   genPerpetual,
-  toggleUpDn,   //jff 3/14/98 added to support instant toggle type
+  toggleUpDn   /*jff 3/14/98 added to support instant toggle type */
 
 } plattype_e;
 
-// p_doors
+/* p_doors */
 
 typedef enum
 {
@@ -396,7 +396,7 @@ typedef enum
   blazeOpen,
   blazeClose,
 
-  //jff 02/05/98 add generalize door types
+  /*jff 02/05/98 add generalize door types */
   genRaise,
   genBlazeRaise,
   genOpen,
@@ -404,10 +404,10 @@ typedef enum
   genClose,
   genBlazeClose,
   genCdO,
-  genBlazeCdO,
+  genBlazeCdO
 } vldoor_e;
 
-// p_ceilng
+/* p_ceilng */
 
 typedef enum
 {
@@ -420,81 +420,81 @@ typedef enum
   fastCrushAndRaise,
   silentCrushAndRaise,
 
-  //jff 02/04/98 add types for generalized ceiling mover
+  /*jff 02/04/98 add types for generalized ceiling mover */
   genCeiling,
   genCeilingChg,
   genCeilingChg0,
   genCeilingChgT,
 
-  //jff 02/05/98 add types for generalized ceiling mover
+  /*jff 02/05/98 add types for generalized ceiling mover */
   genCrusher,
-  genSilentCrusher,
+  genSilentCrusher
 
 } ceiling_e;
 
-// p_floor
+/* p_floor */
 
 typedef enum
 {
-  // lower floor to highest surrounding floor
+  /* lower floor to highest surrounding floor */
   lowerFloor,
 
-  // lower floor to lowest surrounding floor
+  /* lower floor to lowest surrounding floor */
   lowerFloorToLowest,
 
-  // lower floor to highest surrounding floor VERY FAST
+  /* lower floor to highest surrounding floor VERY FAST */
   turboLower,
 
-  // raise floor to lowest surrounding CEILING
+  /* raise floor to lowest surrounding CEILING */
   raiseFloor,
 
-  // raise floor to next highest surrounding floor
+  /* raise floor to next highest surrounding floor */
   raiseFloorToNearest,
 
-  //jff 02/03/98 lower floor to next lowest neighbor
+  /*jff 02/03/98 lower floor to next lowest neighbor */
   lowerFloorToNearest,
 
-  //jff 02/03/98 lower floor 24 absolute
+  /*jff 02/03/98 lower floor 24 absolute */
   lowerFloor24,
 
-  //jff 02/03/98 lower floor 32 absolute
+  /*jff 02/03/98 lower floor 32 absolute */
   lowerFloor32Turbo,
 
-  // raise floor to shortest height texture around it
+  /* raise floor to shortest height texture around it */
   raiseToTexture,
 
-  // lower floor to lowest surrounding floor
-  //  and change floorpic
+  /* lower floor to lowest surrounding floor */
+  /*  and change floorpic */
   lowerAndChange,
 
   raiseFloor24,
 
-  //jff 02/03/98 raise floor 32 absolute
+  /*jff 02/03/98 raise floor 32 absolute */
   raiseFloor32Turbo,
 
   raiseFloor24AndChange,
   raiseFloorCrush,
 
-  // raise to next highest floor, turbo-speed
+  /* raise to next highest floor, turbo-speed */
   raiseFloorTurbo,
   donutRaise,
   raiseFloor512,
 
-  //jff 02/04/98  add types for generalized floor mover
+  /*jff 02/04/98  add types for generalized floor mover */
   genFloor,
   genFloorChg,
   genFloorChg0,
   genFloorChgT,
 
-  //new types for stair builders
+  /*new types for stair builders */
   buildStair,
-  genBuildStair,
+  genBuildStair
 } floor_e;
 
 typedef enum
 {
-  build8, // slowly build by 8
-  turbo16 // quickly build by 16
+  build8, /* slowly build by 8 */
+  turbo16 /* quickly build by 16 */
 
 } stair_e;
 
@@ -502,16 +502,16 @@ typedef enum
 {
   elevateUp,
   elevateDown,
-  elevateCurrent,
+  elevateCurrent
 } elevator_e;
 
-//////////////////////////////////////////////////////////////////
-//
-// general enums
-//
-//////////////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////////////// */
 
-// texture type enum
+/* general enums */
+
+/*//////////////////////////////////////////////////////////////// */
+
+/* texture type enum */
 typedef enum
 {
     top,
@@ -520,7 +520,7 @@ typedef enum
 
 } bwhere_e;
 
-// crush check returns
+/* crush check returns */
 typedef enum
 {
   ok,
@@ -528,15 +528,15 @@ typedef enum
   pastdest
 } result_e;
 
-//////////////////////////////////////////////////////////////////
-//
-// linedef and sector special data types
-//
-//////////////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////////////// */
 
-// p_switch
+/* linedef and sector special data types */
 
-// switch animation structure type
+/*//////////////////////////////////////////////////////////////// */
+
+/* p_switch */
+
+/* switch animation structure type */
 
 
 typedef struct
@@ -544,7 +544,7 @@ typedef struct
   char name1[9];
   char name2[9];
   short episode;
-} PACKEDATTR switchlist_t; //jff 3/23/98 pack to read from memory
+} PACKEDATTR switchlist_t; /*jff 3/23/98 pack to read from memory */
 
 
 typedef struct
@@ -557,7 +557,7 @@ typedef struct
 
 } button_t;
 
-// p_lights
+/* p_lights */
 
 typedef struct
 {
@@ -603,7 +603,7 @@ typedef struct
 
 } glow_t;
 
-// p_plats
+/* p_plats */
 
 typedef struct
 {
@@ -620,17 +620,17 @@ typedef struct
   int tag;
   plattype_e type;
 
-  struct platlist *list;   // killough
+  struct platlist *list;   /* killough */
 } plat_t;
 
-// New limit-free plat structure -- killough
+/* New limit-free plat structure -- killough */
 
 typedef struct platlist {
   plat_t *plat;
   struct platlist *next,**prev;
 } platlist_t;
 
-// p_ceilng
+/* p_ceilng */
 
 typedef struct
 {
@@ -640,23 +640,23 @@ typedef struct
   fixed_t topheight;
   fixed_t speed;
 
-  // 1 = up, 0 = waiting at top, -1 = down
+  /* 1 = up, 0 = waiting at top, -1 = down */
   int direction;
 
-  // tics to wait at the top
+  /* tics to wait at the top */
   int topwait;
-  // (keep in case a door going down is reset)
-  // when it reaches 0, start going down
+  /* (keep in case a door going down is reset) */
+  /* when it reaches 0, start going down */
   int topcountdown;
 
-  //jff 1/31/98 keep track of line door is triggered by
+  /*jff 1/31/98 keep track of line door is triggered by */
   line_t *line;
 
   /* killough 10/98: sector tag for gradual lighting effects */
   int lighttag;
 } vldoor_t;
 
-// p_doors
+/* p_doors */
 
 typedef struct
 {
@@ -669,18 +669,18 @@ typedef struct
   fixed_t oldspeed;
   dboolean crush;
 
-  //jff 02/04/98 add these to support ceiling changers
+  /*jff 02/04/98 add these to support ceiling changers */
   int newspecial;
-  int oldspecial; //jff 3/14/98 add to fix bug in change transfers
+  int oldspecial; /*jff 3/14/98 add to fix bug in change transfers */
   short texture;
 
-  // 1 = up, 0 = waiting, -1 = down
+  /* 1 = up, 0 = waiting, -1 = down */
   int direction;
 
-  // ID
+  /* ID */
   int tag;
   int olddirection;
-  struct ceilinglist *list;   // jff 2/22/98 copied from killough's plats
+  struct ceilinglist *list;   /* jff 2/22/98 copied from killough's plats */
 } ceiling_t;
 
 typedef struct ceilinglist {
@@ -688,7 +688,7 @@ typedef struct ceilinglist {
   struct ceilinglist *next,**prev;
 } ceilinglist_t;
 
-// p_floor
+/* p_floor */
 
 typedef struct
 {
@@ -698,7 +698,7 @@ typedef struct
   sector_t* sector;
   int direction;
   int newspecial;
-  int oldspecial;   //jff 3/14/98 add to fix bug in change transfers
+  int oldspecial;   /*jff 3/14/98 add to fix bug in change transfers */
   short texture;
   fixed_t floordestheight;
   fixed_t speed;
@@ -716,76 +716,76 @@ typedef struct
   fixed_t speed;
 } elevator_t;
 
-// p_spec
+/* p_spec */
 
-// killough 3/7/98: Add generalized scroll effects
+/* killough 3/7/98: Add generalized scroll effects */
 
 typedef struct {
-  thinker_t thinker;   // Thinker structure for scrolling
-  fixed_t dx, dy;      // (dx,dy) scroll speeds
-  int affectee;        // Number of affected sidedef, sector, tag, or whatever
-  int control;         // Control sector (-1 if none) used to control scrolling
-  fixed_t last_height; // Last known height of control sector
-  fixed_t vdx, vdy;    // Accumulated velocity if accelerative
-  int accel;           // Whether it's accelerative
+  thinker_t thinker;   /* Thinker structure for scrolling */
+  fixed_t dx, dy;      /* (dx,dy) scroll speeds */
+  int affectee;        /* Number of affected sidedef, sector, tag, or whatever */
+  int control;         /* Control sector (-1 if none) used to control scrolling */
+  fixed_t last_height; /* Last known height of control sector */
+  fixed_t vdx, vdy;    /* Accumulated velocity if accelerative */
+  int accel;           /* Whether it's accelerative */
   enum
   {
     sc_side,
     sc_floor,
     sc_ceiling,
     sc_carry,
-    sc_carry_ceiling,  // killough 4/11/98: carry objects hanging on ceilings
-  } type;              // Type of scroll effect
+    sc_carry_ceiling  /* killough 4/11/98: carry objects hanging on ceilings */
+  } type;              /* Type of scroll effect */
 } scroll_t;
 
-// phares 3/12/98: added new model of friction for ice/sludge effects
+/* phares 3/12/98: added new model of friction for ice/sludge effects */
 
 typedef struct {
-  thinker_t thinker;   // Thinker structure for friction
-  int friction;        // friction value (E800 = normal)
-  int movefactor;      // inertia factor when adding to momentum
-  int affectee;        // Number of affected sector
+  thinker_t thinker;   /* Thinker structure for friction */
+  int friction;        /* friction value (E800 = normal) */
+  int movefactor;      /* inertia factor when adding to momentum */
+  int affectee;        /* Number of affected sector */
 } friction_t;
 
-// phares 3/20/98: added new model of Pushers for push/pull effects
+/* phares 3/20/98: added new model of Pushers for push/pull effects */
 
 typedef struct {
-  thinker_t thinker;   // Thinker structure for Pusher
+  thinker_t thinker;   /* Thinker structure for Pusher */
   enum
   {
     p_push,
     p_pull,
     p_wind,
-    p_current,
+    p_current
   } type;
-  mobj_t* source;      // Point source if point pusher
-  int x_mag;           // X Strength
-  int y_mag;           // Y Strength
-  int magnitude;       // Vector strength for point pusher
-  int radius;          // Effective radius for point pusher
-  int x;               // X of point source if point pusher
-  int y;               // Y of point source if point pusher
-  int affectee;        // Number of affected sector
+  mobj_t* source;      /* Point source if point pusher */
+  int x_mag;           /* X Strength */
+  int y_mag;           /* Y Strength */
+  int magnitude;       /* Vector strength for point pusher */
+  int radius;          /* Effective radius for point pusher */
+  int x;               /* X of point source if point pusher */
+  int y;               /* Y of point source if point pusher */
+  int affectee;        /* Number of affected sector */
 } pusher_t;
 
-//////////////////////////////////////////////////////////////////
-//
-// external data declarations
-//
-//////////////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////////////// */
 
-// list of retriggerable buttons active
+/* external data declarations */
+
+/*//////////////////////////////////////////////////////////////// */
+
+/* list of retriggerable buttons active */
 extern button_t buttonlist[MAXBUTTONS];
 
-extern platlist_t *activeplats;        // killough 2/14/98
+extern platlist_t *activeplats;        /* killough 2/14/98 */
 
-extern ceilinglist_t *activeceilings;  // jff 2/22/98
+extern ceilinglist_t *activeceilings;  /* jff 2/22/98 */
 
-////////////////////////////////////////////////////////////////
-//
-// Linedef and sector special utility function prototypes
-//
-////////////////////////////////////////////////////////////////
+/*////////////////////////////////////////////////////////////// */
+
+/* Linedef and sector special utility function prototypes */
+
+/*////////////////////////////////////////////////////////////// */
 
 int twoSided
 ( int sector,
@@ -816,40 +816,40 @@ fixed_t P_FindNextLowestFloor
   int currentheight );
 
 fixed_t P_FindLowestCeilingSurrounding
-( sector_t* sec ); // jff 2/04/98
+( sector_t* sec ); /* jff 2/04/98 */
 
 fixed_t P_FindHighestCeilingSurrounding
-( sector_t* sec ); // jff 2/04/98
+( sector_t* sec ); /* jff 2/04/98 */
 
 fixed_t P_FindNextLowestCeiling
 ( sector_t *sec,
-  int currentheight ); // jff 2/04/98
+  int currentheight ); /* jff 2/04/98 */
 
 fixed_t P_FindNextHighestCeiling
 ( sector_t *sec,
-  int currentheight ); // jff 2/04/98
+  int currentheight ); /* jff 2/04/98 */
 
 fixed_t P_FindShortestTextureAround
-( int secnum ); // jff 2/04/98
+( int secnum ); /* jff 2/04/98 */
 
 fixed_t P_FindShortestUpperAround
-( int secnum ); // jff 2/04/98
+( int secnum ); /* jff 2/04/98 */
 
 sector_t* P_FindModelFloorSector
 ( fixed_t floordestheight,
-  int secnum ); //jff 02/04/98
+  int secnum ); /*jff 02/04/98 */
 
 sector_t* P_FindModelCeilingSector
 ( fixed_t ceildestheight,
-  int secnum ); //jff 02/04/98
+  int secnum ); /*jff 02/04/98 */
 
 int P_FindSectorFromLineTag
 ( const line_t *line,
-  int start ); // killough 4/17/98
+  int start ); /* killough 4/17/98 */
 
 int P_FindLineFromLineTag
 ( const line_t *line,
-  int start );   // killough 4/17/98
+  int start );   /* killough 4/17/98 */
 
 int P_FindMinSurroundingLight
 ( sector_t* sector,
@@ -860,7 +860,7 @@ sector_t* getNextSector
   sector_t* sec );
 
 int P_CheckTag
-(line_t *line); // jff 2/27/98
+(line_t *line); /* jff 2/27/98 */
 
 dboolean P_CanUnlockGenDoor
 ( line_t* line,
@@ -880,13 +880,13 @@ void P_ChangeSwitchTexture
 ( line_t* line,
   int useAgain );
 
-////////////////////////////////////////////////////////////////
-//
-// Linedef and sector special action function prototypes
-//
-////////////////////////////////////////////////////////////////
+/*////////////////////////////////////////////////////////////// */
 
-// p_lights
+/* Linedef and sector special action function prototypes */
+
+/*////////////////////////////////////////////////////////////// */
+
+/* p_lights */
 
 void T_LightFlash
 ( lightflash_t* flash );
@@ -894,29 +894,29 @@ void T_LightFlash
 void T_StrobeFlash
 ( strobe_t* flash );
 
-// jff 8/8/98 add missing thinker for flicker
+/* jff 8/8/98 add missing thinker for flicker */
 void T_FireFlicker
 ( fireflicker_t* flick );
 
 void T_Glow
 ( glow_t* g );
 
-// p_plats
+/* p_plats */
 
 void T_PlatRaise
 ( plat_t* plat );
 
-// p_doors
+/* p_doors */
 
 void T_VerticalDoor
 ( vldoor_t* door );
 
-// p_ceilng
+/* p_ceilng */
 
 void T_MoveCeiling
 ( ceiling_t* ceiling );
 
-// p_floor
+/* p_floor */
 
 result_e T_MovePlane
 ( sector_t* sector,
@@ -932,44 +932,44 @@ void T_MoveFloor
 void T_MoveElevator
 ( elevator_t* elevator );
 
-// p_spec
+/* p_spec */
 
 void T_Scroll
-( scroll_t * );      // killough 3/7/98: scroll effect thinker
+( scroll_t * );      /* killough 3/7/98: scroll effect thinker */
 
 void T_Friction
-( friction_t * );    // phares 3/12/98: friction thinker
+( friction_t * );    /* phares 3/12/98: friction thinker */
 
 void T_Pusher
-( pusher_t * );      // phares 3/20/98: Push thinker
+( pusher_t * );      /* phares 3/20/98: Push thinker */
 
-////////////////////////////////////////////////////////////////
-//
-// Linedef and sector special handler prototypes
-//
-////////////////////////////////////////////////////////////////
+/*////////////////////////////////////////////////////////////// */
 
-// p_telept
+/* Linedef and sector special handler prototypes */
+
+/*////////////////////////////////////////////////////////////// */
+
+/* p_telept */
 
 int EV_Teleport
 ( line_t* line,
   int side,
   mobj_t* thing );
 
-// killough 2/14/98: Add silent teleporter
+/* killough 2/14/98: Add silent teleporter */
 int EV_SilentTeleport
 ( line_t* line,
   int side,
   mobj_t* thing );
 
-// killough 1/31/98: Add silent line teleporter
+/* killough 1/31/98: Add silent line teleporter */
 int EV_SilentLineTeleport
 ( line_t* line,
   int side,
   mobj_t* thing,
   dboolean reverse);
 
-// p_floor
+/* p_floor */
 
 int
 EV_DoElevator
@@ -984,7 +984,7 @@ int EV_DoFloor
 ( line_t* line,
   floor_e floortype );
 
-// p_ceilng
+/* p_ceilng */
 
 int EV_DoCeiling
 ( line_t* line,
@@ -993,7 +993,7 @@ int EV_DoCeiling
 int EV_CeilingCrushStop
 ( line_t* line );
 
-// p_doors
+/* p_doors */
 
 int EV_VerticalDoor
 ( line_t* line,
@@ -1008,7 +1008,7 @@ int EV_DoLockedDoor
   vldoor_e type,
   mobj_t* thing );
 
-// p_lights
+/* p_lights */
 
 int EV_StartLightStrobing
 ( line_t* line );
@@ -1020,9 +1020,9 @@ int EV_LightTurnOn
 ( line_t* line,
   int   bright );
 
-int EV_LightTurnOnPartway(line_t* line, fixed_t level); // killough 10/10/98
+int EV_LightTurnOnPartway(line_t* line, fixed_t level); /* killough 10/10/98 */
 
-// p_floor
+/* p_floor */
 
 int EV_DoChange
 ( line_t* line,
@@ -1031,7 +1031,7 @@ int EV_DoChange
 int EV_DoDonut
 ( line_t* line );
 
-// p_plats
+/* p_plats */
 
 int EV_DoPlat
 ( line_t* line,
@@ -1041,7 +1041,7 @@ int EV_DoPlat
 int EV_StopPlat
 ( line_t* line );
 
-// p_genlin
+/* p_genlin */
 
 int EV_DoGenFloor
 ( line_t* line );
@@ -1064,28 +1064,28 @@ int EV_DoGenDoor
 int EV_DoGenLockedDoor
 ( line_t* line );
 
-////////////////////////////////////////////////////////////////
-//
-// Linedef and sector special thinker spawning
-//
-////////////////////////////////////////////////////////////////
+/*////////////////////////////////////////////////////////////// */
 
-// at game start
+/* Linedef and sector special thinker spawning */
+
+/*////////////////////////////////////////////////////////////// */
+
+/* at game start */
 void P_InitPicAnims
 ( void );
 
 void P_InitSwitchList
 ( void );
 
-// at map load
+/* at map load */
 void P_SpawnSpecials
 ( void );
 
-// every tic
+/* every tic */
 void P_UpdateSpecials
 ( void );
 
-// when needed
+/* when needed */
 dboolean P_UseSpecialLine
 ( mobj_t* thing,
   line_t* line,
@@ -1100,7 +1100,7 @@ void P_CrossSpecialLine(line_t *line, int side, mobj_t *thing);
 void P_PlayerInSpecialSector
 ( player_t* player );
 
-// p_lights
+/* p_lights */
 
 void P_SpawnFireFlicker
 ( sector_t* sector );
@@ -1116,7 +1116,7 @@ void P_SpawnStrobeFlash
 void P_SpawnGlowingLight
 ( sector_t* sector );
 
-// p_plats
+/* p_plats */
 
 void P_AddActivePlat
 ( plat_t* plat );
@@ -1125,12 +1125,12 @@ void P_RemoveActivePlat
 ( plat_t* plat );
 
 void P_RemoveAllActivePlats
-( void );    // killough
+( void );    /* killough */
 
 void P_ActivateInStasis
 ( int tag );
 
-// p_doors
+/* p_doors */
 
 void P_SpawnDoorCloseIn30
 ( sector_t* sec );
@@ -1139,13 +1139,13 @@ void P_SpawnDoorRaiseIn5Mins
 ( sector_t* sec,
   int secnum );
 
-// p_ceilng
+/* p_ceilng */
 
 void P_RemoveActiveCeiling
-( ceiling_t* ceiling );  //jff 2/22/98
+( ceiling_t* ceiling );  /*jff 2/22/98 */
 
 void P_RemoveAllActiveCeilings
-( void );                //jff 2/22/98
+( void );                /*jff 2/22/98 */
 
 void P_AddActiveCeiling
 ( ceiling_t* c );
@@ -1153,6 +1153,6 @@ void P_AddActiveCeiling
 int P_ActivateInStasisCeiling
 ( line_t* line );
 
-mobj_t* P_GetPushThing(int);                                // phares 3/23/98
+mobj_t* P_GetPushThing(int);                                /* phares 3/23/98 */
 
 #endif

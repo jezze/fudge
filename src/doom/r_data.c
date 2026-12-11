@@ -41,64 +41,64 @@
 #include "r_bsp.h"
 #include "r_things.h"
 #include "p_tick.h"
-#include "lprintf.h"  // jff 08/03/98 - declaration of lprintf
+#include "lprintf.h"  /* jff 08/03/98 - declaration of lprintf */
 #include "p_tick.h"
 
-//
-// Graphics.
-// DOOM graphics for walls and sprites
-// is stored in vertical runs of opaque pixels (posts).
-// A column is composed of zero or more posts,
-// a patch or sprite is composed of zero or more columns.
-//
 
-//
-// Texture definition.
-// Each texture is composed of one or more patches,
-// with patches being lumps stored in the WAD.
-// The lumps are referenced by number, and patched
-// into the rectangular texture space using origin
-// and possibly other attributes.
-//
+/* Graphics. */
+/* DOOM graphics for walls and sprites */
+/* is stored in vertical runs of opaque pixels (posts). */
+/* A column is composed of zero or more posts, */
+/* a patch or sprite is composed of zero or more columns. */
+
+
+
+/* Texture definition. */
+/* Each texture is composed of one or more patches, */
+/* with patches being lumps stored in the WAD. */
+/* The lumps are referenced by number, and patched */
+/* into the rectangular texture space using origin */
+/* and possibly other attributes. */
+
 
 typedef struct
 {
   short originx;
   short originy;
   short patch;
-  short stepdir;         // unused in Doom but might be used in Phase 2 Boom
-  short colormap;        // unused in Doom but might be used in Phase 2 Boom
+  short stepdir;         /* unused in Doom but might be used in Phase 2 Boom */
+  short colormap;        /* unused in Doom but might be used in Phase 2 Boom */
 } PACKEDATTR mappatch_t;
 
 
 typedef struct
 {
   char       name[8];
-  char       pad2[4];      // unused
+  char       pad2[4];      /* unused */
   short      width;
   short      height;
-  char       pad[4];       // unused in Doom but might be used in Boom Phase 2
+  char       pad[4];       /* unused in Doom but might be used in Boom Phase 2 */
   short      patchcount;
   mappatch_t patches[1];
 } PACKEDATTR maptexture_t;
 
-// A maptexturedef_t describes a rectangular texture, which is composed
-// of one or more mappatch_t structures that arrange graphic patches.
+/* A maptexturedef_t describes a rectangular texture, which is composed */
+/* of one or more mappatch_t structures that arrange graphic patches. */
 
-// killough 4/17/98: make firstcolormaplump,lastcolormaplump external
-int firstcolormaplump, lastcolormaplump;      // killough 4/17/98
+/* killough 4/17/98: make firstcolormaplump,lastcolormaplump external */
+int firstcolormaplump, lastcolormaplump;      /* killough 4/17/98 */
 
 int       firstflat, lastflat, numflats;
 int       firstspritelump, lastspritelump, numspritelumps;
 int       numtextures;
-texture_t **textures; // proff - 04/05/2000 removed static for OpenGL
-fixed_t   *textureheight; //needed for texture pegging (and TFE fix - killough)
-int       *flattranslation;             // for global animation
+texture_t **textures; /* proff - 04/05/2000 removed static for OpenGL */
+fixed_t   *textureheight; /*needed for texture pegging (and TFE fix - killough) */
+int       *flattranslation;             /* for global animation */
 int       *texturetranslation;
 
-//
-// R_GetTextureColumn
-//
+
+/* R_GetTextureColumn */
+
 
 const byte *R_GetTextureColumn(const rpatch_t *texpatch, int col) {
   while (col < 0)
@@ -108,11 +108,11 @@ const byte *R_GetTextureColumn(const rpatch_t *texpatch, int col) {
   return texpatch->columns[col].pixels;
 }
 
-//
-// R_InitTextures
-// Initializes the texture list
-//  with the textures from the world map.
-//
+
+/* R_InitTextures */
+/* Initializes the texture list */
+/*  with the textures from the world map. */
+
 
 static void R_InitTextures (void)
 {
@@ -125,9 +125,9 @@ static void R_InitTextures (void)
   const int  *maptex;
   const int  *maptex1, *maptex2;
   char name[9];
-  int names_lump; // cph - new wad lump handling
-  const char *names; // cph -
-  const char *name_p;// const*'s
+  int names_lump; /* cph - new wad lump handling */
+  const char *names; /* cph - */
+  const char *name_p;/* const*'s */
   int  *patchlookup;
   int  nummappatches;
   int  offset;
@@ -136,12 +136,12 @@ static void R_InitTextures (void)
   const int *directory;
   int  errors = 0;
 
-  // Load the patch names from pnames.lmp.
+  /* Load the patch names from pnames.lmp. */
   name[8] = 0;
   names = W_CacheLumpNum(names_lump = W_GetNumForName("PNAMES"));
   nummappatches = LittleLong(*((const int *)names));
   name_p = names+4;
-  patchlookup = malloc(nummappatches*sizeof(*patchlookup));  // killough
+  patchlookup = malloc(nummappatches*sizeof(*patchlookup));  /* killough */
 
   for (i=0 ; i<nummappatches ; i++)
     {
@@ -149,26 +149,26 @@ static void R_InitTextures (void)
       patchlookup[i] = W_CheckNumForName(name);
       if (patchlookup[i] == -1)
         {
-          // killough 4/17/98:
-          // Some wads use sprites as wall patches, so repeat check and
-          // look for sprites this time, but only if there were no wall
-          // patches found. This is the same as allowing for both, except
-          // that wall patches always win over sprites, even when they
-          // appear first in a wad. This is a kludgy solution to the wad
-          // lump namespace problem.
+          /* killough 4/17/98: */
+          /* Some wads use sprites as wall patches, so repeat check and */
+          /* look for sprites this time, but only if there were no wall */
+          /* patches found. This is the same as allowing for both, except */
+          /* that wall patches always win over sprites, even when they */
+          /* appear first in a wad. This is a kludgy solution to the wad */
+          /* lump namespace problem. */
 
           patchlookup[i] = (W_CheckNumForName)(name, ns_sprites);
 
           if (patchlookup[i] == -1 && devparm)
-            //jff 8/3/98 use logical output routine
+            /*jff 8/3/98 use logical output routine */
             lprintf(LO_WARN,"\nWarning: patch %.8s, index %d does not exist",name,i);
         }
     }
-  W_UnlockLumpNum(names_lump); // cph - release the lump
+  W_UnlockLumpNum(names_lump); /* cph - release the lump */
 
-  // Load the map texture definitions from textures.lmp.
-  // The data is contained in one or two lumps,
-  //  TEXTURE1 for shareware, plus TEXTURE2 for commercial.
+  /* Load the map texture definitions from textures.lmp. */
+  /* The data is contained in one or two lumps, */
+  /*  TEXTURE1 for shareware, plus TEXTURE2 for commercial. */
 
   maptex = maptex1 = W_CacheLumpNum(maptex_lump[0] = W_GetNumForName("TEXTURE1"));
   numtextures1 = LittleLong(*maptex);
@@ -189,8 +189,8 @@ static void R_InitTextures (void)
     }
   numtextures = numtextures1 + numtextures2;
 
-  // killough 4/9/98: make column offsets 32-bit;
-  // clean up malloc-ing to use sizeof
+  /* killough 4/9/98: make column offsets 32-bit; */
+  /* clean up malloc-ing to use sizeof */
 
   textures = Z_Malloc(numtextures*sizeof*textures, PU_STATIC, 0);
   textureheight = Z_Malloc(numtextures*sizeof*textureheight, PU_STATIC, 0);
@@ -199,7 +199,7 @@ static void R_InitTextures (void)
     {
       if (i == numtextures1)
         {
-          // Start looking in second texture file.
+          /* Start looking in second texture file. */
           maptex = maptex2;
           maxoff = maxoff2;
           directory = maptex+1;
@@ -268,9 +268,9 @@ static void R_InitTextures (void)
           patch->patch = patchlookup[LittleShort(mpatch->patch)];
           if (patch->patch == -1)
             {
-              //jff 8/3/98 use logical output routine
+              /*jff 8/3/98 use logical output routine */
               lprintf(LO_ERROR,"\nR_InitTextures: Missing patch %d in texture %.8s",
-                     LittleShort(mpatch->patch), texture->name); // killough 4/17/98
+                     LittleShort(mpatch->patch), texture->name); /* killough 4/17/98 */
               ++errors;
             }
         }
@@ -281,9 +281,9 @@ static void R_InitTextures (void)
       textureheight[i] = texture->height<<FRACBITS;
     }
 
-  free(patchlookup);         // killough
+  free(patchlookup);         /* killough */
 
-  for (i=0; i<2; i++) // cph - release the TEXTUREx lumps
+  for (i=0; i<2; i++) /* cph - release the TEXTUREx lumps */
     if (maptex_lump[i] != -1)
       W_UnlockLumpNum(maptex_lump[i]);
 
@@ -296,13 +296,13 @@ static void R_InitTextures (void)
     I_Error("R_InitTextures: %d errors", errors);
   }
 
-  // Precalculate whatever possible.
-  if (devparm) // cph - If in development mode, generate now so all errors are found at once
+  /* Precalculate whatever possible. */
+  if (devparm) /* cph - If in development mode, generate now so all errors are found at once */
   {
-    R_InitPatches(); //e6y
+    R_InitPatches(); /*e6y */
     for (i=0 ; i<numtextures ; i++)
     {
-      // proff - This is for the new renderer now
+      /* proff - This is for the new renderer now */
       R_CacheTextureCompositePatchNum(i);
       R_UnlockTextureCompositePatchNum(i);
     }
@@ -311,9 +311,9 @@ static void R_InitTextures (void)
   if (errors)
     I_Error("R_InitTextures: %d errors", errors);
 
-  // Create translation table for global animation.
-  // killough 4/9/98: make column offsets 32-bit;
-  // clean up malloc-ing to use sizeof
+  /* Create translation table for global animation. */
+  /* killough 4/9/98: make column offsets 32-bit; */
+  /* clean up malloc-ing to use sizeof */
 
   texturetranslation =
     Z_Malloc((numtextures+1)*sizeof*texturetranslation, PU_STATIC, 0);
@@ -321,20 +321,20 @@ static void R_InitTextures (void)
   for (i=0 ; i<numtextures ; i++)
     texturetranslation[i] = i;
 
-  // killough 1/31/98: Initialize texture hash table
+  /* killough 1/31/98: Initialize texture hash table */
   for (i = 0; i<numtextures; i++)
     textures[i]->index = -1;
   while (--i >= 0)
     {
       int j = W_LumpNameHash(textures[i]->name) % (unsigned) numtextures;
-      textures[i]->next = textures[j]->index;   // Prepend to chain
+      textures[i]->next = textures[j]->index;   /* Prepend to chain */
       textures[j]->index = i;
     }
 }
 
-//
-// R_InitFlats
-//
+
+/* R_InitFlats */
+
 static void R_InitFlats(void)
 {
   int i;
@@ -343,9 +343,9 @@ static void R_InitFlats(void)
   lastflat  = W_GetNumForName("F_END") - 1;
   numflats  = lastflat - firstflat + 1;
 
-  // Create translation table for global animation.
-  // killough 4/9/98: make column offsets 32-bit;
-  // clean up malloc-ing to use sizeof
+  /* Create translation table for global animation. */
+  /* killough 4/9/98: make column offsets 32-bit; */
+  /* clean up malloc-ing to use sizeof */
 
   flattranslation =
     Z_Malloc((numflats+1)*sizeof(*flattranslation), PU_STATIC, 0);
@@ -354,12 +354,12 @@ static void R_InitFlats(void)
     flattranslation[i] = i;
 }
 
-//
-// R_InitSpriteLumps
-// Finds the width and hoffset of all sprites in the wad,
-// so the sprite does not need to be cached completely
-// just for having the header info ready during rendering.
-//
+
+/* R_InitSpriteLumps */
+/* Finds the width and hoffset of all sprites in the wad, */
+/* so the sprite does not need to be cached completely */
+/* just for having the header info ready during rendering. */
+
 static void R_InitSpriteLumps(void)
 {
   firstspritelump = W_GetNumForName("S_START") + 1;
@@ -367,14 +367,14 @@ static void R_InitSpriteLumps(void)
   numspritelumps = lastspritelump - firstspritelump + 1;
 }
 
-//
-// R_InitColormaps
-//
-// killough 3/20/98: rewritten to allow dynamic colormaps
-// and to remove unnecessary 256-byte alignment
-//
-// killough 4/4/98: Add support for C_START/C_END markers
-//
+
+/* R_InitColormaps */
+
+/* killough 3/20/98: rewritten to allow dynamic colormaps */
+/* and to remove unnecessary 256-byte alignment */
+
+/* killough 4/4/98: Add support for C_START/C_END markers */
+
 
 static void R_InitColormaps(void)
 {
@@ -386,31 +386,31 @@ static void R_InitColormaps(void)
   colormaps[0] = (const lighttable_t *)W_CacheLumpName("COLORMAP");
   for (i=1; i<numcolormaps; i++)
     colormaps[i] = (const lighttable_t *)W_CacheLumpNum(i+firstcolormaplump);
-  // cph - always lock
+  /* cph - always lock */
 }
 
-// killough 4/4/98: get colormap number from name
-// killough 4/11/98: changed to return -1 for illegal names
-// killough 4/17/98: changed to use ns_colormaps tag
+/* killough 4/4/98: get colormap number from name */
+/* killough 4/11/98: changed to return -1 for illegal names */
+/* killough 4/17/98: changed to use ns_colormaps tag */
 
 int R_ColormapNumForName(const char *name)
 {
   register int i = 0;
-  if (strncasecmp(name,"COLORMAP",8))     // COLORMAP predefined to return 0
+  if (strncasecmp(name,"COLORMAP",8))     /* COLORMAP predefined to return 0 */
     if ((i = (W_CheckNumForName)(name, ns_colormaps)) != -1)
       i -= firstcolormaplump;
   return i;
 }
 
-//
-// R_InitTranMap
-//
-// Initialize translucency filter map
-//
-// By Lee Killough 2/21/98
-//
 
-int tran_filter_pct = 66;       // filter percent
+/* R_InitTranMap */
+
+/* Initialize translucency filter map */
+
+/* By Lee Killough 2/21/98 */
+
+
+int tran_filter_pct = 66;       /* filter percent */
 
 #define TSC 12        /* number of fixed point digits in filter percent */
 
@@ -418,12 +418,12 @@ void R_InitTranMap(int progress)
 {
   int lump = W_CheckNumForName("TRANMAP");
 
-  // If a tranlucency filter map lump is present, use it
+  /* If a tranlucency filter map lump is present, use it */
 
-  if (lump != -1)  // Set a pointer to the translucency filter maps.
-    main_tranmap = W_CacheLumpNum(lump);   // killough 4/11/98
-  else if (W_CheckNumForName("PLAYPAL")!=-1) // can be called before WAD loaded
-    {   // Compose a default transparent filter map based on PLAYPAL.
+  if (lump != -1)  /* Set a pointer to the translucency filter maps. */
+    main_tranmap = W_CacheLumpNum(lump);   /* killough 4/11/98 */
+  else if (W_CheckNumForName("PLAYPAL")!=-1) /* can be called before WAD loaded */
+    {   /* Compose a default transparent filter map based on PLAYPAL. */
       const byte *playpal = W_CacheLumpName("PLAYPAL");
       byte       *my_tranmap;
 
@@ -440,15 +440,15 @@ void R_InitTranMap(int progress)
       doom_snprintf(fname, fnlen+1, "%s/tranmap.dat", I_DoomExeDir());
       cachefp = fopen(fname, "rb");
 
-      main_tranmap = my_tranmap = Z_Malloc(256*256, PU_STATIC, 0);  // killough 4/11/98
+      main_tranmap = my_tranmap = Z_Malloc(256*256, PU_STATIC, 0);  /* killough 4/11/98 */
 
-      // Use cached translucency filter if it's available
+      /* Use cached translucency filter if it's available */
 
       if (!cachefp ||
           fread(&cache, 1, sizeof cache, cachefp) != sizeof cache ||
           cache.pct != tran_filter_pct ||
           memcmp(cache.playpal, playpal, sizeof cache.playpal) ||
-          fread(my_tranmap, 256, 256, cachefp) != 256 ) // killough 4/11/98
+          fread(my_tranmap, 256, 256, cachefp) != 256 ) /* killough 4/11/98 */
         {
           long pal[3][256], tot[256], pal_w1[3][256];
           long w1 = ((unsigned long) tran_filter_pct<<TSC)/100;
@@ -457,8 +457,8 @@ void R_InitTranMap(int progress)
           if (progress)
             lprintf(LO_INFO, "Tranmap build [        ]\x08\x08\x08\x08\x08\x08\x08\x08\x08");
 
-          // First, convert playpal into long int type, and transpose array,
-          // for fast inner-loop calculations. Precompute tot array.
+          /* First, convert playpal into long int type, and transpose array, */
+          /* for fast inner-loop calculations. Precompute tot array. */
 
           {
             register int i = 255;
@@ -478,7 +478,7 @@ void R_InitTranMap(int progress)
             while (--i>=0);
           }
 
-          // Next, compute all entries using minimum arithmetic.
+          /* Next, compute all entries using minimum arithmetic. */
 
           {
             int i,j;
@@ -489,7 +489,7 @@ void R_InitTranMap(int progress)
                 long g1 = pal[1][i] * w2;
                 long b1 = pal[2][i] * w2;
                 if (!(i & 31) && progress)
-                  //jff 8/3/98 use logical output routine
+                  /*jff 8/3/98 use logical output routine */
                   lprintf(LO_INFO,".");
                 for (j=0;j<256;j++,tp++)
                   {
@@ -507,18 +507,18 @@ void R_InitTranMap(int progress)
                   }
               }
           }
-          if ((cachefp = fopen(fname,"wb")) != NULL) // write out the cached translucency map
+          if ((cachefp = fopen(fname,"wb")) != NULL) /* write out the cached translucency map */
             {
               cache.pct = tran_filter_pct;
               memcpy(cache.playpal, playpal, 256);
               fseek(cachefp, 0, SEEK_SET);
               fwrite(&cache, 1, sizeof cache, cachefp);
               fwrite(main_tranmap, 256, 256, cachefp);
-              // CPhipps - leave close for a few lines...
+              /* CPhipps - leave close for a few lines... */
             }
         }
 
-      if (cachefp)              // killough 11/98: fix filehandle leak
+      if (cachefp)              /* killough 11/98: fix filehandle leak */
         fclose(cachefp);
 
       free(fname);
@@ -527,12 +527,12 @@ void R_InitTranMap(int progress)
     }
 }
 
-//
-// R_InitData
-// Locates all the lumps
-//  that will be used by all views
-// Must be called after W_Init.
-//
+
+/* R_InitData */
+/* Locates all the lumps */
+/*  that will be used by all views */
+/* Must be called after W_Init. */
+
 
 void R_InitData(void)
 {
@@ -542,26 +542,26 @@ void R_InitData(void)
   R_InitFlats();
   lprintf(LO_INFO, "Sprites ");
   R_InitSpriteLumps();
-  if (default_translucency)             // killough 3/1/98
-    R_InitTranMap(1);                   // killough 2/21/98, 3/6/98
-  R_InitColormaps();                    // killough 3/20/98
+  if (default_translucency)             /* killough 3/1/98 */
+    R_InitTranMap(1);                   /* killough 2/21/98, 3/6/98 */
+  R_InitColormaps();                    /* killough 3/20/98 */
 }
 
-//
-// R_FlatNumForName
-// Retrieval, get a flat number for a flat name.
-//
-// killough 4/17/98: changed to use ns_flats namespace
-//
 
-int R_FlatNumForName(const char *name)    // killough -- const added
+/* R_FlatNumForName */
+/* Retrieval, get a flat number for a flat name. */
+
+/* killough 4/17/98: changed to use ns_flats namespace */
+
+
+int R_FlatNumForName(const char *name)    /* killough -- const added */
 {
   int i = (W_CheckNumForName)(name, ns_flats);
   if (i == -1)
   {
-    // e6y
-    // Ability to play wads with wrong flat names
-    // Unknown flats will be replaced with "NO TEXTURE" preset from prboom-plus.wad
+    /* e6y */
+    /* Ability to play wads with wrong flat names */
+    /* Unknown flats will be replaced with "NO TEXTURE" preset from prboom-plus.wad */
     lprintf(LO_DEBUG, "R_FlatNumForName: %.8s not found\n", name);
     i = (W_CheckNumForName)("-N0_TEX-", ns_flats);
     if (i == -1)
@@ -572,22 +572,22 @@ int R_FlatNumForName(const char *name)    // killough -- const added
   return i - firstflat;
 }
 
-//
-// R_CheckTextureNumForName
-// Check whether texture is available.
-// Filter out NoTexture indicator.
-//
-// Rewritten by Lee Killough to use hash table for fast lookup. Considerably
-// reduces the time needed to start new levels. See w_wad.c for comments on
-// the hashing algorithm, which is also used for lump searches.
-//
-// killough 1/21/98, 1/31/98
-//
+
+/* R_CheckTextureNumForName */
+/* Check whether texture is available. */
+/* Filter out NoTexture indicator. */
+
+/* Rewritten by Lee Killough to use hash table for fast lookup. Considerably */
+/* reduces the time needed to start new levels. See w_wad.c for comments on */
+/* the hashing algorithm, which is also used for lump searches. */
+
+/* killough 1/21/98, 1/31/98 */
+
 
 int PUREFUNC R_CheckTextureNumForName(const char *name)
 {
   int i = NO_TEXTURE;
-  if (*name != '-')     // "NoTexture" marker.
+  if (*name != '-')     /* "NoTexture" marker. */
     {
       i = textures[W_LumpNameHash(name) % (unsigned) numtextures]->index;
       while (i >= 0 && strncasecmp(textures[i]->name,name,8))
@@ -596,13 +596,13 @@ int PUREFUNC R_CheckTextureNumForName(const char *name)
   return i;
 }
 
-//
-// R_TextureNumForName
-// Calls R_CheckTextureNumForName,
-//  aborts with error message.
-//
 
-int PUREFUNC R_TextureNumForName(const char *name)  // const added -- killough
+/* R_TextureNumForName */
+/* Calls R_CheckTextureNumForName, */
+/*  aborts with error message. */
+
+
+int PUREFUNC R_TextureNumForName(const char *name)  /* const added -- killough */
 {
   int i = R_CheckTextureNumForName(name);
   if (i == -1)
@@ -617,26 +617,26 @@ int PUREFUNC R_TextureNumForName(const char *name)  // const added -- killough
   return i;
 }
 
-//
-// R_SafeTextureNumForName
-// Calls R_CheckTextureNumForName, and changes any error to NO_TEXTURE
+
+/* R_SafeTextureNumForName */
+/* Calls R_CheckTextureNumForName, and changes any error to NO_TEXTURE */
 int PUREFUNC R_SafeTextureNumForName(const char *name, int snum)
 {
   int i = R_CheckTextureNumForName(name);
   if (i == -1) {
-    i = NO_TEXTURE; // e6y - return "no texture"
+    i = NO_TEXTURE; /* e6y - return "no texture" */
     lprintf(LO_DEBUG,"bad texture '%s' in sidedef %d\n",name,snum);
   }
   return i;
 }
 
-//
-// R_PrecacheLevel
-// Preloads all relevant graphics for the level.
-//
-// Totally rewritten by Lee Killough to use less memory,
-// to avoid using alloca(), and to improve performance.
-// cph - new wad lump handling, calls cache functions but acquires no locks
+
+/* R_PrecacheLevel */
+/* Preloads all relevant graphics for the level. */
+
+/* Totally rewritten by Lee Killough to use less memory, */
+/* to avoid using alloca(), and to improve performance. */
+/* cph - new wad lump handling, calls cache functions but acquires no locks */
 
 static inline void precache_lump(int l)
 {
@@ -656,7 +656,7 @@ void R_PrecacheLevel(void)
     hitlist = malloc(numtextures > size ? numtextures : size);
   }
 
-  // Precache flats.
+  /* Precache flats. */
 
   memset(hitlist, 0, numflats);
 
@@ -667,7 +667,7 @@ void R_PrecacheLevel(void)
     if (hitlist[i])
       precache_lump(firstflat + i);
 
-  // Precache textures.
+  /* Precache textures. */
 
   memset(hitlist, 0, numtextures);
 
@@ -676,12 +676,12 @@ void R_PrecacheLevel(void)
       hitlist[sides[i].toptexture] =
       hitlist[sides[i].midtexture] = 1;
 
-  // Sky texture is always present.
-  // Note that F_SKY1 is the name used to
-  //  indicate a sky floor/ceiling as a flat,
-  //  while the sky texture is stored like
-  //  a wall texture, with an episode dependend
-  //  name.
+  /* Sky texture is always present. */
+  /* Note that F_SKY1 is the name used to */
+  /*  indicate a sky floor/ceiling as a flat, */
+  /*  while the sky texture is stored like */
+  /*  a wall texture, with an episode dependend */
+  /*  name. */
 
   hitlist[skytexture] = 1;
 
@@ -694,7 +694,7 @@ void R_PrecacheLevel(void)
           precache_lump(texture->patches[j].patch);
       }
 
-  // Precache sprites.
+  /* Precache sprites. */
   memset(hitlist, 0, numsprites);
 
   {
@@ -720,7 +720,7 @@ void R_PrecacheLevel(void)
   free(hitlist);
 }
 
-// Proff - Added for OpenGL
+/* Proff - Added for OpenGL */
 void R_SetPatchNum(patchnum_t *patchnum, const char *name)
 {
   const rpatch_t *patch = R_CachePatchName(name);
@@ -779,7 +779,7 @@ int R_SetPatchByName(patchnum_t *patchnum, const char *name)
   return result;
 }
 
-// e6y: Added for "GRNROCK" mostly
+/* e6y: Added for "GRNROCK" mostly */
 void R_SetFloorNum(patchnum_t *patchnum, const char *name)
 {
   patchnum->width = 64;

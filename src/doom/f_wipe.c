@@ -42,16 +42,16 @@
 #include "v_video.h"
 #include "m_random.h"
 #include "f_wipe.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-//
-// SCREEN WIPE PACKAGE
-//
 
-// Parts re-written to support true-color video modes. Column-major
-// formatting removed. - POPE
+/* SCREEN WIPE PACKAGE */
 
-// CPhipps - macros for the source and destination screens
+
+/* Parts re-written to support true-color video modes. Column-major */
+/* formatting removed. - POPE */
+
+/* CPhipps - macros for the source and destination screens */
 #define SRC_SCR 2
 #define DEST_SCR 3
 
@@ -59,10 +59,10 @@ static screeninfo_t wipe_scr_start;
 static screeninfo_t wipe_scr_end;
 static screeninfo_t wipe_scr;
 
-// e6y: resolution limitation is removed
+/* e6y: resolution limitation is removed */
 static int *y_lookup = NULL;
 
-// e6y: resolution limitation is removed
+/* e6y: resolution limitation is removed */
 void R_InitMeltRes(void)
 {
   if (y_lookup) free(y_lookup);
@@ -76,14 +76,14 @@ static int wipe_initMelt(int ticks)
 
   if (V_GetMode() != VID_MODEGL)
   {
-    // copy start screen to main screen
+    /* copy start screen to main screen */
     for(i=0;i<SCREENHEIGHT;i++)
     memcpy(wipe_scr.data+i*wipe_scr.byte_pitch,
            wipe_scr_start.data+i*wipe_scr_start.byte_pitch,
            SCREENWIDTH*V_GetPixelDepth());
   }
 
-  // setup initial column positions (y<0 => not ready to scroll yet)
+  /* setup initial column positions (y<0 => not ready to scroll yet) */
   y_lookup[0] = -(M_Random()%16);
   for (i=1;i<SCREENWIDTH;i++)
     {
@@ -152,7 +152,7 @@ static int wipe_doMelt(int ticks)
   return done;
 }
 
-// CPhipps - modified to allocate and deallocate screens[2 to 3] as needed, saving memory
+/* CPhipps - modified to allocate and deallocate screens[2 to 3] as needed, saving memory */
 
 static int wipe_exitMelt(int ticks)
 {
@@ -163,7 +163,7 @@ static int wipe_exitMelt(int ticks)
   V_FreeScreen(&wipe_scr_end);
   wipe_scr_end.width = 0;
   wipe_scr_end.height = 0;
-  // Paranoia
+  /* Paranoia */
   screens[SRC_SCR] = wipe_scr_start;
   screens[DEST_SCR] = wipe_scr_end;
   return 0;
@@ -171,8 +171,8 @@ static int wipe_exitMelt(int ticks)
 
 int wipe_StartScreen(void)
 {
-  if(!render_wipescreen||wasWiped || record_sound || recordisplaying) return 0;//e6y
-  wasWiped = true;//e6y
+  if(!render_wipescreen||wasWiped || record_sound || recordisplaying) return 0;/*e6y */
+  wasWiped = true;/*e6y */
 
 
   wipe_scr_start.width = SCREENWIDTH;
@@ -181,21 +181,21 @@ int wipe_StartScreen(void)
   wipe_scr_start.short_pitch = screens[0].short_pitch;
   wipe_scr_start.int_pitch = screens[0].int_pitch;
   
-  //e6y: fixed slowdown at 1024x768 on some systems
+  /*e6y: fixed slowdown at 1024x768 on some systems */
   if (!(wipe_scr_start.byte_pitch % 1024))
     wipe_scr_start.byte_pitch += 32;
 
   wipe_scr_start.not_on_heap = false;
   V_AllocScreen(&wipe_scr_start);
   screens[SRC_SCR] = wipe_scr_start;
-  V_CopyRect(0, SRC_SCR, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE); // Copy start screen to buffer
+  V_CopyRect(0, SRC_SCR, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE); /* Copy start screen to buffer */
   return 0;
 }
 
 int wipe_EndScreen(void)
 {
-  if(!render_wipescreen||!wasWiped || record_sound || recordisplaying) return 0;//e6y
-  wasWiped = false;//e6y
+  if(!render_wipescreen||!wasWiped || record_sound || recordisplaying) return 0;/*e6y */
+  wasWiped = false;/*e6y */
 
 
   wipe_scr_end.width = SCREENWIDTH;
@@ -204,31 +204,31 @@ int wipe_EndScreen(void)
   wipe_scr_end.short_pitch = screens[0].short_pitch;
   wipe_scr_end.int_pitch = screens[0].int_pitch;
 
-  //e6y: fixed slowdown at 1024x768 on some systems
+  /*e6y: fixed slowdown at 1024x768 on some systems */
   if (!(wipe_scr_end.byte_pitch % 1024))
     wipe_scr_end.byte_pitch += 32;
 
   wipe_scr_end.not_on_heap = false;
   V_AllocScreen(&wipe_scr_end);
   screens[DEST_SCR] = wipe_scr_end;
-  V_CopyRect(0, DEST_SCR, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE); // Copy end screen to buffer
-  V_CopyRect(SRC_SCR, 0, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE); // restore start screen
+  V_CopyRect(0, DEST_SCR, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE); /* Copy end screen to buffer */
+  V_CopyRect(SRC_SCR, 0, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE); /* restore start screen */
   return 0;
 }
 
-// killough 3/5/98: reformatted and cleaned up
+/* killough 3/5/98: reformatted and cleaned up */
 int wipe_ScreenWipe(int ticks)
 {
-  static dboolean go;                               // when zero, stop the wipe
-  if(!render_wipescreen || record_sound || recordisplaying) return 0;//e6y
-  if (!go)                                         // initial stuff
+  static dboolean go;                               /* when zero, stop the wipe */
+  if(!render_wipescreen || record_sound || recordisplaying) return 0;/*e6y */
+  if (!go)                                         /* initial stuff */
     {
       go = 1;
       wipe_scr = screens[0];
       wipe_initMelt(ticks);
     }
-  // do a piece of wipe-in
-  if (wipe_doMelt(ticks))     // final stuff
+  /* do a piece of wipe-in */
+  if (wipe_doMelt(ticks))     /* final stuff */
     {
       wipe_exitMelt(ticks);
       go = 0;

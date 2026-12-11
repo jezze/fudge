@@ -40,26 +40,26 @@
 #include "r_main.h"
 #include "lprintf.h"
 
-int sts_always_red;      //jff 2/18/98 control to disable status color changes
-int sts_pct_always_gray; // killough 2/21/98: always gray %'s? bug or feature?
+int sts_always_red;      /*jff 2/18/98 control to disable status color changes */
+int sts_pct_always_gray; /* killough 2/21/98: always gray %'s? bug or feature? */
 
-//
-// STlib_init()
-//
+
+/* STlib_init() */
+
 void STlib_init(void)
 {
-  // cph - no longer hold STMINUS pointer
+  /* cph - no longer hold STMINUS pointer */
 }
 
-//
-// STlib_initNum()
-//
-// Initializes an st_number_t widget
-//
-// Passed the widget, its position, the patches for the digits, a pointer
-// to the value displayed, a pointer to the on/off control, and the width
-// Returns nothing
-//
+
+/* STlib_initNum() */
+
+/* Initializes an st_number_t widget */
+
+/* Passed the widget, its position, the patches for the digits, a pointer */
+/* to the value displayed, a pointer to the on/off control, and the width */
+/* Returns nothing */
+
 void STlib_initNum
 ( st_number_t* n,
   int x,
@@ -106,15 +106,15 @@ static void STlib_drawNum
 
   int   neg;
 
-  // leban 1/20/99:
-  // strange that somebody went through all the work to draw only the
-  // differences, and then went and constantly redrew all the numbers.
-  // return without drawing if the number didn't change and the bar
-  // isn't refreshing.
+  /* leban 1/20/99: */
+  /* strange that somebody went through all the work to draw only the */
+  /* differences, and then went and constantly redrew all the numbers. */
+  /* return without drawing if the number didn't change and the bar */
+  /* isn't refreshing. */
   if(n->oldnum == num && !refresh)
     return;
 
-  // CPhipps - compact some code, use num instead of *n->num
+  /* CPhipps - compact some code, use num instead of *n->num */
   if ((neg = (n->oldnum = num) < 0))
   {
     if (numdigits == 2 && num < -9)
@@ -125,7 +125,7 @@ static void STlib_drawNum
     num = -num;
   }
 
-  // clear the area
+  /* clear the area */
   x = n->x - numdigits*w;
 
 #ifdef RANGECHECK
@@ -135,32 +135,32 @@ static void STlib_drawNum
 
   V_CopyRect(BG, FG, x, n->y, w * numdigits, h, VPT_STRETCH | VPT_ALIGN_BOTTOM);
 
-  // if non-number, do not draw it
+  /* if non-number, do not draw it */
   if (num == 1994)
     return;
 
   x = n->x;
 
-  //jff 2/16/98 add color translation to digit output
-  // in the special case of 0, you draw 0
+  /*jff 2/16/98 add color translation to digit output */
+  /* in the special case of 0, you draw 0 */
   if (!num)
-    // CPhipps - patch drawing updated, reformatted
+    /* CPhipps - patch drawing updated, reformatted */
     V_DrawNumPatch(x - w, n->y, FG, n->p[0].lumpnum, cm,
        (((cm!=CR_DEFAULT) && !sts_always_red) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM);
 
-  // draw the new number
-  //jff 2/16/98 add color translation to digit output
+  /* draw the new number */
+  /*jff 2/16/98 add color translation to digit output */
   while (num && numdigits--) {
-    // CPhipps - patch drawing updated, reformatted
+    /* CPhipps - patch drawing updated, reformatted */
     x -= w;
     V_DrawNumPatch(x, n->y, FG, n->p[num % 10].lumpnum, cm,
        (((cm!=CR_DEFAULT) && !sts_always_red) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM);
     num /= 10;
   }
 
-  // draw a minus sign if necessary
-  //jff 2/16/98 add color translation to digit output
-  // cph - patch drawing updated, load by name instead of acquiring pointer earlier
+  /* draw a minus sign if necessary */
+  /*jff 2/16/98 add color translation to digit output */
+  /* cph - patch drawing updated, load by name instead of acquiring pointer earlier */
   if (neg)
     V_DrawNamePatch(x - w, n->y, FG, "STTMINUS", cm,
        (((cm!=CR_DEFAULT) && !sts_always_red) ? VPT_TRANS : VPT_NONE) | VPT_ALIGN_BOTTOM);
@@ -185,16 +185,16 @@ void STlib_updateNum
   if (*n->on) STlib_drawNum(n, cm, refresh);
 }
 
-//
-// STlib_initPercent()
-//
-// Initialize a st_percent_t number with percent sign widget
-//
-// Passed a st_percent_t widget, the position, the digit patches, a pointer
-// to the number to display, a pointer to the enable flag, and patch
-// for the percent sign.
-// Returns nothing.
-//
+
+/* STlib_initPercent() */
+
+/* Initialize a st_percent_t number with percent sign widget */
+
+/* Passed a st_percent_t widget, the position, the digit patches, a pointer */
+/* to the number to display, a pointer to the enable flag, and patch */
+/* for the percent sign. */
+/* Returns nothing. */
+
 void STlib_initPercent
 ( st_percent_t* p,
   int x,
@@ -226,9 +226,9 @@ void STlib_updatePercent
   int refresh )
 {
   if (*per->n.on && (refresh || (per->n.oldnum != *per->n.num))) {
-    // killough 2/21/98: fix percents not updated;
+    /* killough 2/21/98: fix percents not updated; */
     /* CPhipps - make %'s only be updated if number changed */
-    // CPhipps - patch drawing updated
+    /* CPhipps - patch drawing updated */
     V_DrawNumPatch(per->n.x, per->n.y, FG, per->p->lumpnum,
        sts_pct_always_gray ? CR_GRAY : cm,
        (sts_always_red ? VPT_NONE : VPT_TRANS) | VPT_ALIGN_BOTTOM);
@@ -237,16 +237,16 @@ void STlib_updatePercent
   STlib_updateNum(&per->n, cm, refresh);
 }
 
-//
-// STlib_initMultIcon()
-//
-// Initialize a st_multicon_t widget, used for a multigraphic display
-// like the status bar's keys.
-//
-// Passed a st_multicon_t widget, the position, the graphic patches, a pointer
-// to the numbers representing what to display, and pointer to the enable flag
-// Returns nothing.
-//
+
+/* STlib_initMultIcon() */
+
+/* Initialize a st_multicon_t widget, used for a multigraphic display */
+/* like the status bar's keys. */
+
+/* Passed a st_multicon_t widget, the position, the graphic patches, a pointer */
+/* to the numbers representing what to display, and pointer to the enable flag */
+/* Returns nothing. */
+
 void STlib_initMultIcon
 ( st_multicon_t* i,
   int x,
@@ -263,16 +263,16 @@ void STlib_initMultIcon
   i->p  = il;
 }
 
-//
-// STlib_updateMultIcon()
-//
-// Draw a st_multicon_t widget, used for a multigraphic display
-// like the status bar's keys. Displays each when the control
-// numbers change or refresh is true
-//
-// Passed a st_multicon_t widget, and a refresh flag
-// Returns nothing.
-//
+
+/* STlib_updateMultIcon() */
+
+/* Draw a st_multicon_t widget, used for a multigraphic display */
+/* like the status bar's keys. Displays each when the control */
+/* numbers change or refresh is true */
+
+/* Passed a st_multicon_t widget, and a refresh flag */
+/* Returns nothing. */
+
 void STlib_updateMultIcon
 ( st_multicon_t*  mi,
   dboolean   refresh )
@@ -298,22 +298,22 @@ void STlib_updateMultIcon
 
       V_CopyRect(BG, FG, x, y, w, h, VPT_STRETCH | VPT_ALIGN_BOTTOM);
     }
-    if (*mi->inum != -1)  // killough 2/16/98: redraw only if != -1
+    if (*mi->inum != -1)  /* killough 2/16/98: redraw only if != -1 */
       V_DrawNumPatch(mi->x, mi->y, FG, mi->p[*mi->inum].lumpnum, CR_DEFAULT, VPT_ALIGN_BOTTOM);
     mi->oldinum = *mi->inum;
   }
 }
 
-//
-// STlib_initBinIcon()
-//
-// Initialize a st_binicon_t widget, used for a multinumber display
-// like the status bar's weapons, that are present or not.
-//
-// Passed a st_binicon_t widget, the position, the digit patches, a pointer
-// to the flags representing what is displayed, and pointer to the enable flag
-// Returns nothing.
-//
+
+/* STlib_initBinIcon() */
+
+/* Initialize a st_binicon_t widget, used for a multinumber display */
+/* like the status bar's weapons, that are present or not. */
+
+/* Passed a st_binicon_t widget, the position, the digit patches, a pointer */
+/* to the flags representing what is displayed, and pointer to the enable flag */
+/* Returns nothing. */
+
 void STlib_initBinIcon
 ( st_binicon_t* b,
   int x,
@@ -330,19 +330,19 @@ void STlib_initBinIcon
   b->p  = i;
 }
 
-//
-// STlib_updateBinIcon()
-//
-// DInitialize a st_binicon_t widget, used for a multinumber display
-// like the status bar's weapons, that are present or not.
-//
-// Draw a st_binicon_t widget, used for a multinumber display
-// like the status bar's weapons that are present or not. Displays each
-// when the control flag changes or refresh is true
-//
-// Passed a st_binicon_t widget, and a refresh flag
-// Returns nothing.
-//
+
+/* STlib_updateBinIcon() */
+
+/* DInitialize a st_binicon_t widget, used for a multinumber display */
+/* like the status bar's weapons, that are present or not. */
+
+/* Draw a st_binicon_t widget, used for a multinumber display */
+/* like the status bar's weapons that are present or not. Displays each */
+/* when the control flag changes or refresh is true */
+
+/* Passed a st_binicon_t widget, and a refresh flag */
+/* Returns nothing. */
+
 void STlib_updateBinIcon
 ( st_binicon_t*   bi,
   dboolean   refresh )

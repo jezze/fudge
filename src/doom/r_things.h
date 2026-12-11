@@ -43,21 +43,21 @@ extern int r_near_clip_plane;
 
 /* Constant arrays used for psprite clipping and initializing clipping. */
 
-// e6y: resolution limitation is removed
-extern int *negonearray;       /* killough 2/8/98: */ // dropoff overflow
-extern int *screenheightarray; /* change to MAX_*  */ // dropoff overflow
+/* e6y: resolution limitation is removed */
+extern int *negonearray;       /* killough 2/8/98: */ /* dropoff overflow */
+extern int *screenheightarray; /* change to MAX_*  */ /* dropoff overflow */
 
 /* Vars for R_DrawMaskedColumn */
 
-extern int     *mfloorclip;    // dropoff overflow
-extern int     *mceilingclip;  // dropoff overflow
+extern int     *mfloorclip;    /* dropoff overflow */
+extern int     *mceilingclip;  /* dropoff overflow */
 extern fixed_t spryscale;
 extern int_64_t sprtopscreen;
 extern fixed_t pspriteiscale;
 /* proff 11/06/98: Added for high-res */
 extern fixed_t pspritexscale;
 extern fixed_t pspriteyscale;
-//e6y: added for GL
+/*e6y: added for GL */
 extern float pspritexscale_f;
 extern float pspriteyscale_f;
 

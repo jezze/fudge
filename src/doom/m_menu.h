@@ -36,44 +36,44 @@
 
 #include "d_event.h"
 
-//
-// MENUS
-//
-// Called by main loop,
-// saves config file and calls I_Quit when user exits.
-// Even when the menu is not displayed,
-// this can resize the view and change game parameters.
-// Does all the real work of the menu interaction.
+
+/* MENUS */
+
+/* Called by main loop, */
+/* saves config file and calls I_Quit when user exits. */
+/* Even when the menu is not displayed, */
+/* this can resize the view and change game parameters. */
+/* Does all the real work of the menu interaction. */
 
 dboolean M_Responder (event_t *ev);
 
-// Called by main loop,
-// only used for menu (skull cursor) animation.
+/* Called by main loop, */
+/* only used for menu (skull cursor) animation. */
 
 void M_Ticker (void);
 
-// Called by main loop,
-// draws the menus directly into the screen buffer.
+/* Called by main loop, */
+/* draws the menus directly into the screen buffer. */
 
 void M_Drawer (void);
 
-// Called by D_DoomMain,
-// loads the config file.
+/* Called by D_DoomMain, */
+/* loads the config file. */
 
 void M_Init (void);
 
-// Called by intro code to force menu up upon a keypress,
-// does nothing if menu is already up.
+/* Called by intro code to force menu up upon a keypress, */
+/* does nothing if menu is already up. */
 
 void M_StartControlPanel (void);
 
-void M_ForcedLoadGame(const char *msg); // killough 5/15/98: forced loadgames
+void M_ForcedLoadGame(const char *msg); /* killough 5/15/98: forced loadgames */
 
-void M_Trans(void);          // killough 11/98: reset translucency
+void M_Trans(void);          /* killough 11/98: reset translucency */
 
-void M_ResetMenu(void);      // killough 11/98: reset main menu ordering
+void M_ResetMenu(void);      /* killough 11/98: reset main menu ordering */
 
-void M_DrawCredits(void);    // killough 11/98
+void M_DrawCredits(void);    /* killough 11/98 */
 
 /* killough 8/15/98: warn about changes not being committed until next game */
 #define warn_about_changes(x) (warning_about_changes=(x), \
@@ -89,32 +89,32 @@ extern dboolean menu_background;
  *  Setup Screen. They can be OR'ed together where appropriate
  */
 
-#define S_HILITE     0x1 // Cursor is sitting on this item
-#define S_SELECT     0x2 // We're changing this item
-#define S_TITLE      0x4 // Title item
-#define S_YESNO      0x8 // Yes or No item
-#define S_CRITEM    0x10 // Message color
-#define S_COLOR     0x20 // Automap color
-#define S_CHAT      0x40 // Chat String
-#define S_RESET     0x80 // Reset to Defaults Button
-#define S_PREV     0x100 // Previous menu exists
-#define S_NEXT     0x200 // Next menu exists
-#define S_KEY      0x400 // Key Binding
-#define S_WEAP     0x800 // Weapon #
-#define S_NUM     0x1000 // Numerical item
-#define S_SKIP    0x2000 // Cursor can't land here
-#define S_KEEP    0x4000 // Don't swap key out
-#define S_END     0x8000 // Last item in list (dummy)
-#define S_LEVWARN 0x10000// killough 8/30/98: Always warn about pending change
-#define S_PRGWARN 0x20000// killough 10/98: Warn about change until next run
-#define S_BADVAL  0x40000// killough 10/98: Warn about bad value
-#define S_FILE    0x80000// killough 10/98: Filenames
-#define S_LEFTJUST 0x100000 // killough 10/98: items which are left-justified
-#define S_CREDIT  0x200000  // killough 10/98: credit
-#define S_BADVID  0x400000  // killough 12/98: video mode change error
-#define S_CHOICE  0x800000  // this item has several values
+#define S_HILITE     0x1 /* Cursor is sitting on this item */
+#define S_SELECT     0x2 /* We're changing this item */
+#define S_TITLE      0x4 /* Title item */
+#define S_YESNO      0x8 /* Yes or No item */
+#define S_CRITEM    0x10 /* Message color */
+#define S_COLOR     0x20 /* Automap color */
+#define S_CHAT      0x40 /* Chat String */
+#define S_RESET     0x80 /* Reset to Defaults Button */
+#define S_PREV     0x100 /* Previous menu exists */
+#define S_NEXT     0x200 /* Next menu exists */
+#define S_KEY      0x400 /* Key Binding */
+#define S_WEAP     0x800 /* Weapon # */
+#define S_NUM     0x1000 /* Numerical item */
+#define S_SKIP    0x2000 /* Cursor can't land here */
+#define S_KEEP    0x4000 /* Don't swap key out */
+#define S_END     0x8000 /* Last item in list (dummy) */
+#define S_LEVWARN 0x10000/* killough 8/30/98: Always warn about pending change */
+#define S_PRGWARN 0x20000/* killough 10/98: Warn about change until next run */
+#define S_BADVAL  0x40000/* killough 10/98: Warn about bad value */
+#define S_FILE    0x80000/* killough 10/98: Filenames */
+#define S_LEFTJUST 0x100000 /* killough 10/98: items which are left-justified */
+#define S_CREDIT  0x200000  /* killough 10/98: credit */
+#define S_BADVID  0x400000  /* killough 12/98: video mode change error */
+#define S_CHOICE  0x800000  /* this item has several values */
 
-//e6y
+/*e6y */
 #define S_DISABLE  0x1000000
 
 /* S_SHOWDESC  = the set of items whose description should be displayed
@@ -138,10 +138,10 @@ extern dboolean menu_background;
  */
 
 typedef enum {
-  m_null,       // Has no meaning; not applicable
-  m_scrn,       // A key can not be assigned to more than one action
-  m_map,        // in the same group. A key can be assigned to one
-  m_menu,       // action in one group, and another action in another.
+  m_null,       /* Has no meaning; not applicable */
+  m_scrn,       /* A key can not be assigned to more than one action */
+  m_map,        /* in the same group. A key can be assigned to one */
+  m_menu       /* action in one group, and another action in another. */
 } setup_group;
 
 /****************************

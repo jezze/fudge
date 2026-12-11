@@ -47,14 +47,14 @@
 
 #include "s_advsound.h"
 
-#define TIDNUM(x) ((int)(x->iden_nums & 0xFFFF))		// thing identifier
+#define TIDNUM(x) ((int)(x->iden_nums & 0xFFFF))		/* thing identifier */
 
 musinfo_t musinfo;
 
-//
-// S_ParseMusInfo
-// Parses MUSINFO lump.
-//
+
+/* S_ParseMusInfo */
+/* Parses MUSINFO lump. */
+
 void S_ParseMusInfo(const char *mapid)
 {
   memset(&musinfo, 0, sizeof(musinfo));
@@ -85,7 +85,7 @@ void S_ParseMusInfo(const char *mapid)
           break;
         }
 
-        // Check number in range
+        /* Check number in range */
         if (M_StrToInt(sc_String, &num) && num > 0 && num < MAX_MUS_ENTRIES)
         {
           if (SC_GetString())

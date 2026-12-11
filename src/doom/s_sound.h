@@ -35,66 +35,66 @@
 #define __S_SOUND__
 
 
-//
-// Initializes sound stuff, including volume
-// Sets channels, SFX and music volume,
-//  allocates channel buffer, sets S_sfx lookup.
-//
+
+/* Initializes sound stuff, including volume */
+/* Sets channels, SFX and music volume, */
+/*  allocates channel buffer, sets S_sfx lookup. */
+
 void S_Init(int sfxVolume, int musicVolume);
 
-// Kills all sounds
+/* Kills all sounds */
 void S_Stop(void);
 
-//
-// Per level startup code.
-// Kills playing sounds at start of level,
-//  determines music if any, changes music.
-//
+
+/* Per level startup code. */
+/* Kills playing sounds at start of level, */
+/*  determines music if any, changes music. */
+
 void S_Start(void);
 
-//
-// Start sound for thing at <origin>
-//  using <sound_id> from sounds.h
-//
+
+/* Start sound for thing at <origin> */
+/*  using <sound_id> from sounds.h */
+
 void S_StartSound(void *origin, int sound_id);
 
-// Will start a sound at a given volume.
+/* Will start a sound at a given volume. */
 void S_StartSoundAtVolume(void *origin, int sound_id, int volume);
 
-// killough 4/25/98: mask used to indicate sound origin is player item pickup
+/* killough 4/25/98: mask used to indicate sound origin is player item pickup */
 #define PICKUP_SOUND (0x8000)
 
-// Stop sound for thing at <origin>
+/* Stop sound for thing at <origin> */
 void S_StopSound(void* origin);
 
-// Start music using <music_id> from sounds.h
+/* Start music using <music_id> from sounds.h */
 void S_StartMusic(int music_id);
 
-// Start music using <music_id> from sounds.h, and set whether looping
+/* Start music using <music_id> from sounds.h, and set whether looping */
 void S_ChangeMusic(int music_id, int looping);
 void S_ChangeMusInfoMusic(int lumpnum, int looping);
 void S_RestartMusic(void);
 
-// Stops the music fer sure.
+/* Stops the music fer sure. */
 void S_StopMusic(void);
 
-// Stop and resume music, during game PAUSE.
+/* Stop and resume music, during game PAUSE. */
 void S_PauseSound(void);
 void S_ResumeSound(void);
 
-//
-// Updates music & sounds
-//
+
+/* Updates music & sounds */
+
 void S_UpdateSounds(void* listener);
 void S_SetMusicVolume(int volume);
 void S_SetRecordVolume(int volume);
 void S_SetSfxVolume(int volume);
 
-// machine-independent sound params
+/* machine-independent sound params */
 extern int default_numChannels;
 extern int numChannels;
 
-//jff 3/17/98 holds last IDMUS number, or -1
+/*jff 3/17/98 holds last IDMUS number, or -1 */
 extern int idmusnum;
 
 #endif

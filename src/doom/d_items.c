@@ -32,29 +32,29 @@
  *-----------------------------------------------------------------------------
  */
 
-// We are referring to sprite numbers.
+/* We are referring to sprite numbers. */
 #include "doomtype.h"
 #include "info.h"
 
 #include "d_items.h"
 
 
-//
-// PSPRITE ACTIONS for waepons.
-// This struct controls the weapon animations.
-//
-// Each entry is:
-//  ammo/amunition type
-//  upstate
-//  downstate
-//  readystate
-//  atkstate, i.e. attack/fire/hit frame
-//  flashstate, muzzle flash
-//
+
+/* PSPRITE ACTIONS for waepons. */
+/* This struct controls the weapon animations. */
+
+/* Each entry is: */
+/*  ammo/amunition type */
+/*  upstate */
+/*  downstate */
+/*  readystate */
+/*  atkstate, i.e. attack/fire/hit frame */
+/*  flashstate, muzzle flash */
+
 weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
 {
   {
-    // fist
+    /* fist */
     am_noammo,
     S_PUNCHUP,
     S_PUNCHDOWN,
@@ -63,7 +63,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_NULL
   },
   {
-    // pistol
+    /* pistol */
     am_clip,
     S_PISTOLUP,
     S_PISTOLDOWN,
@@ -72,7 +72,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_PISTOLFLASH
   },
   {
-    // shotgun
+    /* shotgun */
     am_shell,
     S_SGUNUP,
     S_SGUNDOWN,
@@ -81,7 +81,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_SGUNFLASH1
   },
   {
-    // chaingun
+    /* chaingun */
     am_clip,
     S_CHAINUP,
     S_CHAINDOWN,
@@ -90,7 +90,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_CHAINFLASH1
   },
   {
-    // missile launcher
+    /* missile launcher */
     am_misl,
     S_MISSILEUP,
     S_MISSILEDOWN,
@@ -99,7 +99,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_MISSILEFLASH1
   },
   {
-    // plasma rifle
+    /* plasma rifle */
     am_cell,
     S_PLASMAUP,
     S_PLASMADOWN,
@@ -108,7 +108,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_PLASMAFLASH1
   },
   {
-    // bfg 9000
+    /* bfg 9000 */
     am_cell,
     S_BFGUP,
     S_BFGDOWN,
@@ -117,7 +117,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_BFGFLASH1
   },
   {
-    // chainsaw
+    /* chainsaw */
     am_noammo,
     S_SAWUP,
     S_SAWDOWN,
@@ -126,7 +126,7 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_NULL
   },
   {
-    // super shotgun
+    /* super shotgun */
     am_shell,
     S_DSGUNUP,
     S_DSGUNDOWN,
@@ -135,24 +135,24 @@ weaponinfo_t    weaponinfo[NUMWEAPONS+2] =
     S_DSGUNFLASH1
   },
 
-  // dseg03:00082D90                 weaponinfo_t <5, 46h, 45h, 43h, 47h, 0>
-  // dseg03:00082D90                 weaponinfo_t <1, 22h, 21h, 20h, 23h, 2Fh>
-  // dseg03:00082E68 animdefs        dd 0                    ; istexture
-  // dseg03:00082E68                 db 'N', 'U', 'K', 'A', 'G', 'E', '3', 2 dup(0); endname
-  // dseg03:00082E68                 db 'N', 'U', 'K', 'A', 'G', 'E', '1', 2 dup(0); startname
-  // dseg03:00082E68                 dd 8                    ; speed
-  // dseg03:00082E68                 dd 0                    ; istexture
+  /* dseg03:00082D90                 weaponinfo_t <5, 46h, 45h, 43h, 47h, 0> */
+  /* dseg03:00082D90                 weaponinfo_t <1, 22h, 21h, 20h, 23h, 2Fh> */
+  /* dseg03:00082E68 animdefs        dd 0                    ; istexture */
+  /* dseg03:00082E68                 db 'N', 'U', 'K', 'A', 'G', 'E', '3', 2 dup(0); endname */
+  /* dseg03:00082E68                 db 'N', 'U', 'K', 'A', 'G', 'E', '1', 2 dup(0); startname */
+  /* dseg03:00082E68                 dd 8                    ; speed */
+  /* dseg03:00082E68                 dd 0                    ; istexture */
   {
-    // ololo weapon
+    /* ololo weapon */
     0,
-    S_NULL, // states are not used for emulation of weaponinfo overrun
+    S_NULL, /* states are not used for emulation of weaponinfo overrun */
     S_NULL,
     S_NULL,
     S_NULL,
     S_NULL
   },
   {
-    // preved medved weapon
+    /* preved medved weapon */
     0,
     S_NULL,
     S_NULL,

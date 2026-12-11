@@ -44,14 +44,14 @@
 #include "am_map.h"
 #include "lprintf.h"
 
-//
-// All drawing to the view buffer is accomplished in this file.
-// The other refresh files only know about ccordinates,
-//  not the architecture of the frame buffer.
-// Conveniently, the frame buffer is a linear one,
-//  and we need only the base address,
-//  and the total size == width*height*depth/8.,
-//
+
+/* All drawing to the view buffer is accomplished in this file. */
+/* The other refresh files only know about ccordinates, */
+/*  not the architecture of the frame buffer. */
+/* Conveniently, the frame buffer is a linear one, */
+/*  and we need only the base address, */
+/*  and the total size == width*height*depth/8., */
+
 
 byte *viewimage;
 int  viewwidth;
@@ -60,21 +60,21 @@ int  viewheight;
 int  viewwindowx;
 int  viewwindowy;
 
-// Color tables for different players,
-//  translate a limited part to another
-//  (color ramps used for  suit colors).
-//
+/* Color tables for different players, */
+/*  translate a limited part to another */
+/*  (color ramps used for  suit colors). */
 
-// CPhipps - made const*'s
-const byte *tranmap;          // translucency filter maps 256x256   // phares
-const byte *main_tranmap;     // killough 4/11/98
 
-//
-// R_DrawColumn
-// Source is the top of the column to scale.
-//
+/* CPhipps - made const*'s */
+const byte *tranmap;          /* translucency filter maps 256x256   // phares */
+const byte *main_tranmap;     /* killough 4/11/98 */
 
-// SoM: OPTIMIZE for ANYRES
+
+/* R_DrawColumn */
+/* Source is the top of the column to scale. */
+
+
+/* SoM: OPTIMIZE for ANYRES */
 typedef enum
 {
    COL_NONE,
@@ -88,7 +88,7 @@ typedef enum
 static int    temp_x = 0;
 static int    tempyl[4], tempyh[4];
 
-// e6y: resolution limitation is removed
+/* e6y: resolution limitation is removed */
 static byte           *byte_tempbuf;
 static unsigned short *short_tempbuf;
 static unsigned int   *int_tempbuf;
@@ -97,16 +97,16 @@ static int    startx = 0;
 static int    temptype = COL_NONE;
 static int    commontop, commonbot;
 static const byte *temptranmap = NULL;
-// SoM 7-28-04: Fix the fuzz problem.
+/* SoM 7-28-04: Fix the fuzz problem. */
 static const byte   *tempfuzzmap;
 
-//
-// Spectre/Invisibility.
-//
+
+/* Spectre/Invisibility. */
+
 
 #define FUZZTABLE 50
-// proff 08/17/98: Changed for high-res
-//#define FUZZOFF (SCREENWIDTH)
+/* proff 08/17/98: Changed for high-res */
+/*#define FUZZOFF (SCREENWIDTH) */
 #define FUZZOFF 1
 
 static const int fuzzoffset_org[FUZZTABLE] = {
@@ -123,43 +123,43 @@ static int fuzzoffset[FUZZTABLE];
 
 static int fuzzpos = 0;
 
-// render pipelines
+/* render pipelines */
 #define RDC_STANDARD      1
 #define RDC_TRANSLUCENT   2
 #define RDC_TRANSLATED    4
 #define RDC_FUZZ          8
-// no color mapping
+/* no color mapping */
 #define RDC_NOCOLMAP     16
-// filter modes
+/* filter modes */
 #define RDC_DITHERZ      32
 #define RDC_BILINEAR     64
 #define RDC_ROUNDED     128
 
 draw_vars_t drawvars = { 
-  NULL, // byte_topleft
-  NULL, // short_topleft
-  NULL, // int_topleft
-  0, // byte_pitch
-  0, // short_pitch
-  0, // int_pitch
-  RDRAW_FILTER_POINT, // filterwall
-  RDRAW_FILTER_POINT, // filterfloor
-  RDRAW_FILTER_POINT, // filtersprite
-  RDRAW_FILTER_POINT, // filterz
-  RDRAW_FILTER_POINT, // filterpatch
+  NULL, /* byte_topleft */
+  NULL, /* short_topleft */
+  NULL, /* int_topleft */
+  0, /* byte_pitch */
+  0, /* short_pitch */
+  0, /* int_pitch */
+  RDRAW_FILTER_POINT, /* filterwall */
+  RDRAW_FILTER_POINT, /* filterfloor */
+  RDRAW_FILTER_POINT, /* filtersprite */
+  RDRAW_FILTER_POINT, /* filterz */
+  RDRAW_FILTER_POINT, /* filterpatch */
 
-  RDRAW_MASKEDCOLUMNEDGE_SQUARE, // sprite_edges
-  RDRAW_MASKEDCOLUMNEDGE_SQUARE, // patch_edges
+  RDRAW_MASKEDCOLUMNEDGE_SQUARE, /* sprite_edges */
+  RDRAW_MASKEDCOLUMNEDGE_SQUARE, /* patch_edges */
 
-  // 49152 = FRACUNIT * 0.75
-  // 81920 = FRACUNIT * 1.25
-  49152 // mag_threshold
+  /* 49152 = FRACUNIT * 0.75 */
+  /* 81920 = FRACUNIT * 1.25 */
+  49152 /* mag_threshold */
 };
 
-//
-// Error functions that will abort if R_FlushColumns tries to flush 
-// columns without a column type.
-//
+
+/* Error functions that will abort if R_FlushColumns tries to flush */
+/* columns without a column type. */
+
 
 static void R_FlushWholeError(void)
 {
@@ -192,16 +192,16 @@ static void R_FlushColumns(void)
    temp_x = 0;
 }
 
-//
-// R_ResetColumnBuffer
-//
-// haleyjd 09/13/04: new function to call from main rendering loop
-// which gets rid of the unnecessary reset of various variables during
-// column drawing.
-//
+
+/* R_ResetColumnBuffer */
+
+/* haleyjd 09/13/04: new function to call from main rendering loop */
+/* which gets rid of the unnecessary reset of various variables during */
+/* column drawing. */
+
 void R_ResetColumnBuffer(void)
 {
-   // haleyjd 10/06/05: this must not be done if temp_x == 0!
+   /* haleyjd 10/06/05: this must not be done if temp_x == 0! */
    if(temp_x)
       R_FlushColumns();
    temptype = COL_NONE;
@@ -294,17 +294,17 @@ void R_ResetColumnBuffer(void)
 #define R_FLUSHQUAD_FUNCNAME R_FlushQuadFuzz32
 #include "r_drawflush.inl"
 
-//
-// R_DrawColumn
-//
 
-//
-// A column is a vertical slice/span from a wall texture that,
-//  given the DOOM style restrictions on the view orientation,
-//  will always have constant z depth.
-// Thus a special case loop for very fast rendering can
-//  be used. It has also been used with Wolfenstein 3D.
-//
+/* R_DrawColumn */
+
+
+
+/* A column is a vertical slice/span from a wall texture that, */
+/*  given the DOOM style restrictions on the view orientation, */
+/*  will always have constant z depth. */
+/* Thus a special case loop for very fast rendering can */
+/*  be used. It has also been used with Wolfenstein 3D. */
+
 
 byte *translationtables;
 
@@ -342,17 +342,17 @@ byte *translationtables;
 #undef R_DRAWCOLUMN_PIPELINE_BASE
 #undef R_DRAWCOLUMN_PIPELINE_TYPE
 
-// Here is the version of R_DrawColumn that deals with translucent  // phares
-// textures and sprites. It's identical to R_DrawColumn except      //    |
-// for the spot where the color index is stuffed into *dest. At     //    V
-// that point, the existing color index and the new color index
-// are mapped through the TRANMAP lump filters to get a new color
-// index whose RGB values are the average of the existing and new
-// colors.
-//
-// Since we're concerned about performance, the 'translucent or
-// opaque' decision is made outside this routine, not down where the
-// actual code differences are.
+/* Here is the version of R_DrawColumn that deals with translucent  // phares */
+/* textures and sprites. It's identical to R_DrawColumn except      //    | */
+/* for the spot where the color index is stuffed into *dest. At     //    V */
+/* that point, the existing color index and the new color index */
+/* are mapped through the TRANMAP lump filters to get a new color */
+/* index whose RGB values are the average of the existing and new */
+/* colors. */
+
+/* Since we're concerned about performance, the 'translucent or */
+/* opaque' decision is made outside this routine, not down where the */
+/* actual code differences are. */
 
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_TRANSLUCENT
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_TRANSLUCENT
@@ -388,15 +388,15 @@ byte *translationtables;
 #undef R_DRAWCOLUMN_PIPELINE_BASE
 #undef R_DRAWCOLUMN_PIPELINE_TYPE
 
-//
-// R_DrawTranslatedColumn
-// Used to draw player sprites
-//  with the green colorramp mapped to others.
-// Could be used with different translation
-//  tables, e.g. the lighter colored version
-//  of the BaronOfHell, the HellKnight, uses
-//  identical sprites, kinda brightened up.
-//
+
+/* R_DrawTranslatedColumn */
+/* Used to draw player sprites */
+/*  with the green colorramp mapped to others. */
+/* Could be used with different translation */
+/*  tables, e.g. the lighter colored version */
+/*  of the BaronOfHell, the HellKnight, uses */
+/*  identical sprites, kinda brightened up. */
+
 
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_TRANSLATED
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_TRANSLATED
@@ -432,14 +432,14 @@ byte *translationtables;
 #undef R_DRAWCOLUMN_PIPELINE_BASE
 #undef R_DRAWCOLUMN_PIPELINE_TYPE
 
-//
-// Framebuffer postprocessing.
-// Creates a fuzzy image by copying pixels
-//  from adjacent ones to left and right.
-// Used with an all black colormap, this
-//  could create the SHADOW effect,
-//  i.e. spectres and invisible players.
-//
+
+/* Framebuffer postprocessing. */
+/* Creates a fuzzy image by copying pixels */
+/*  from adjacent ones to left and right. */
+/* Used with an all black colormap, this */
+/*  could create the SHADOW effect, */
+/*  i.e. spectres and invisible players. */
+
 
 #define R_DRAWCOLUMN_PIPELINE_TYPE RDC_PIPELINE_FUZZ
 #define R_DRAWCOLUMN_PIPELINE_BASE RDC_FUZZ
@@ -687,13 +687,13 @@ void R_SetDefaultDrawColumnVars(draw_column_vars_t *dcvars) {
   dcvars->flags = 0;
 }
 
-//
-// R_InitTranslationTables
-// Creates the translation tables to map
-//  the green color ramp to gray, brown, red.
-// Assumes a given structure of the PLAYPAL.
-// Could be read from a lump instead.
-//
+
+/* R_InitTranslationTables */
+/* Creates the translation tables to map */
+/*  the green color ramp to gray, brown, red. */
+/* Assumes a given structure of the PLAYPAL. */
+/* Could be read from a lump instead. */
+
 
 byte playernumtotrans[MAXPLAYERS];
 
@@ -703,10 +703,10 @@ void R_InitTranslationTables (void)
 #define MAXTRANS 3
   byte transtocolour[MAXTRANS];
 
-  // killough 5/2/98:
-  // Remove dependency of colormaps aligned on 256-byte boundary
+  /* killough 5/2/98: */
+  /* Remove dependency of colormaps aligned on 256-byte boundary */
 
-  if (translationtables == NULL) // CPhipps - allow multiple calls
+  if (translationtables == NULL) /* CPhipps - allow multiple calls */
     translationtables = Z_Malloc(256*MAXTRANS, PU_STATIC, 0);
 
   for (i=0; i<MAXTRANS; i++) transtocolour[i] = 255;
@@ -714,38 +714,38 @@ void R_InitTranslationTables (void)
   for (i=0; i<MAXPLAYERS; i++) {
     byte wantcolour = mapcolor_plyr[i];
     playernumtotrans[i] = 0;
-    if (wantcolour != 0x70) // Not green, would like translation
+    if (wantcolour != 0x70) /* Not green, would like translation */
       for (j=0; j<MAXTRANS; j++)
   if (transtocolour[j] == 255) {
     transtocolour[j] = wantcolour; playernumtotrans[i] = j+1; break;
   }
   }
 
-  // translate just the 16 green colors
+  /* translate just the 16 green colors */
   for (i=0; i<256; i++)
     if (i >= 0x70 && i<= 0x7f)
       {
-  // CPhipps - configurable player colours
+  /* CPhipps - configurable player colours */
         translationtables[i] = colormaps[0][((i&0xf)<<9) + transtocolour[0]];
         translationtables[i+256] = colormaps[0][((i&0xf)<<9) + transtocolour[1]];
         translationtables[i+512] = colormaps[0][((i&0xf)<<9) + transtocolour[2]];
       }
-    else  // Keep all other colors as is.
+    else  /* Keep all other colors as is. */
       translationtables[i]=translationtables[i+256]=translationtables[i+512]=i;
 }
 
-//
-// R_DrawSpan
-// With DOOM style restrictions on view orientation,
-//  the floors and ceilings consist of horizontal slices
-//  or spans with constant z depth.
-// However, rotation around the world z axis is possible,
-//  thus this mapping, while simpler and faster than
-//  perspective correct texture mapping, has to traverse
-//  the texture at an angle in all but a few cases.
-// In consequence, flats are not stored by column (like walls),
-//  and the inner loop has to step in texture space u and v.
-//
+
+/* R_DrawSpan */
+/* With DOOM style restrictions on view orientation, */
+/*  the floors and ceilings consist of horizontal slices */
+/*  or spans with constant z depth. */
+/* However, rotation around the world z axis is possible, */
+/*  thus this mapping, while simpler and faster than */
+/*  perspective correct texture mapping, has to traverse */
+/*  the texture at an angle in all but a few cases. */
+/* In consequence, flats are not stored by column (like walls), */
+/*  and the inner loop has to step in texture space u and v. */
+
 
 #define R_DRAWSPAN_FUNCNAME R_DrawSpan8_PointUV_PointZ
 #define R_DRAWSPAN_PIPELINE_BITS 8
@@ -1002,24 +1002,24 @@ void R_InitBuffersRes(void)
   int_tempbuf = calloc(1, (SCREENHEIGHT * 4) * sizeof(*int_tempbuf));
 }
 
-//
-// R_InitBuffer
-// Creats lookup tables that avoid
-//  multiplies and other hazzles
-//  for getting the framebuffer address
-//  of a pixel to draw.
-//
+
+/* R_InitBuffer */
+/* Creats lookup tables that avoid */
+/*  multiplies and other hazzles */
+/*  for getting the framebuffer address */
+/*  of a pixel to draw. */
+
 
 void R_InitBuffer(int width, int height)
 {
   int i=0;
-  // Handle resize,
-  //  e.g. smaller view windows
-  //  with border and/or status bar.
+  /* Handle resize, */
+  /*  e.g. smaller view windows */
+  /*  with border and/or status bar. */
 
   viewwindowx = (SCREENWIDTH-width) >> 1;
 
-  // Same with base row offset.
+  /* Same with base row offset. */
 
   viewwindowy = width==SCREENWIDTH ? 0 : (SCREENHEIGHT-ST_SCALED_HEIGHT-height)>>1;
 
@@ -1042,13 +1042,13 @@ void R_InitBuffer(int width, int height)
   }
 }
 
-//
-// R_FillBackScreen
-// Fills the back screen with a pattern
-//  for variable screen sizes
-// Also draws a beveled edge.
-//
-// CPhipps - patch drawing updated
+
+/* R_FillBackScreen */
+/* Fills the back screen with a pattern */
+/*  for variable screen sizes */
+/* Also draws a beveled edge. */
+
+/* CPhipps - patch drawing updated */
 
 void R_FillBackScreen (void)
 {
@@ -1057,7 +1057,7 @@ void R_FillBackScreen (void)
   if (grnrock.lumpnum == 0)
     return;
 
-  // e6y: wide-res
+  /* e6y: wide-res */
   if (ratio_multiplier != ratio_scale || wide_offsety)
   {
     extern int screenblocks;
@@ -1076,7 +1076,7 @@ void R_FillBackScreen (void)
       V_FillFlat(grnrock.lumpnum, 1,
         SCREENWIDTH - wide_offsetx, stbar_top, wide_offsetx, ST_SCALED_HEIGHT, VPT_NONE);
       
-      // line between view and status bar
+      /* line between view and status bar */
       V_FillPatch(brdr_b.lumpnum, 1, 0, stbar_top, wide_offsetx, brdr_b.height, VPT_NONE);
       V_FillPatch(brdr_b.lumpnum, 1, SCREENWIDTH - wide_offsetx, stbar_top, wide_offsetx, brdr_b.height, VPT_NONE);
 
@@ -1089,7 +1089,7 @@ void R_FillBackScreen (void)
 
   V_FillFlat(grnrock.lumpnum, 1, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE);
 
-  // line between view and status bar
+  /* line between view and status bar */
   if ((ratio_multiplier != ratio_scale || wide_offsety) &&
       (automap || scaledviewwidth == SCREENWIDTH))
   {
@@ -1104,7 +1104,7 @@ void R_FillBackScreen (void)
 
   V_FillPatch(brdr_r.lumpnum, 1, viewwindowx+scaledviewwidth, viewwindowy, brdr_r.width, viewheight, VPT_NONE);
 
-  // Draw beveled edge.
+  /* Draw beveled edge. */
   V_DrawNumPatch(viewwindowx-8,viewwindowy-8,1,brdr_tl.lumpnum, CR_DEFAULT, VPT_NONE);
 
   V_DrawNumPatch(viewwindowx+scaledviewwidth,viewwindowy-8,1,brdr_tr.lumpnum, CR_DEFAULT, VPT_NONE);
@@ -1114,35 +1114,35 @@ void R_FillBackScreen (void)
   V_DrawNumPatch(viewwindowx+scaledviewwidth,viewwindowy+viewheight,1,brdr_br.lumpnum, CR_DEFAULT, VPT_NONE);
 }
 
-//
-// Copy a screen buffer.
-//
+
+/* Copy a screen buffer. */
+
 
 void R_VideoErase(int x, int y, int count)
 {
   if (V_GetMode() != VID_MODEGL)
     memcpy(screens[0].data+y*screens[0].byte_pitch+x*V_GetPixelDepth(),
            screens[1].data+y*screens[1].byte_pitch+x*V_GetPixelDepth(),
-           count*V_GetPixelDepth());   // LFB copy.
+           count*V_GetPixelDepth());   /* LFB copy. */
 }
 
-//
-// R_DrawViewBorder
-// Draws the border around the view
-//  for different size windows?
-//
+
+/* R_DrawViewBorder */
+/* Draws the border around the view */
+/*  for different size windows? */
+
 
 void R_DrawViewBorder(void)
 {
   int top, side, i;
 
   if (V_GetMode() == VID_MODEGL) {
-    // proff 11/99: we don't have a backscreen in OpenGL from where we can copy this
+    /* proff 11/99: we don't have a backscreen in OpenGL from where we can copy this */
     R_FillBackScreen();
     return;
   }
 
-  // e6y: wide-res
+  /* e6y: wide-res */
   if ((ratio_multiplier != ratio_scale || wide_offsety) &&
      ((SCREENHEIGHT != viewheight) ||
      ((automapmode & am_active) && ! (automapmode & am_overlay))))
@@ -1155,22 +1155,22 @@ void R_DrawViewBorder(void)
   }
 
   if ( viewheight >= ( SCREENHEIGHT - ST_SCALED_HEIGHT ))
-    return; // if high-res, don´t go any further!
+    return; /* if high-res, don´t go any further! */
 
   top = ((SCREENHEIGHT-ST_SCALED_HEIGHT)-viewheight)/2;
   side = (SCREENWIDTH-scaledviewwidth)/2;
 
-  // copy top
+  /* copy top */
   for (i = 0; i < top; i++)
     R_VideoErase (0, i, SCREENWIDTH);
 
-  // copy sides
+  /* copy sides */
   for (i = top; i < (top+viewheight); i++) {
     R_VideoErase (0, i, side);
     R_VideoErase (viewwidth+side, i, side);
   }
 
-  // copy bottom
+  /* copy bottom */
   for (i = top+viewheight; i < (SCREENHEIGHT - ST_SCALED_HEIGHT); i++)
     R_VideoErase (0, i, SCREENWIDTH);
 }

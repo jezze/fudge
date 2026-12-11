@@ -51,14 +51,14 @@
 #include "st_stuff.h"
 #include "e6y.h"
 
-// DWF 2012-05-10
-// SetRatio sets the following global variables based on window geometry and
-// user preferences. The integer ratio is hardly used anymore, so further
-// simplification may be in order.
+/* DWF 2012-05-10 */
+/* SetRatio sets the following global variables based on window geometry and */
+/* user preferences. The integer ratio is hardly used anymore, so further */
+/* simplification may be in order. */
 dboolean tallscreen;
 unsigned int ratio_multiplier, ratio_scale;
 float gl_ratio;
-int psprite_offset; // Needed for "tallscreen" modes
+int psprite_offset; /* Needed for "tallscreen" modes */
 
 const char *render_aspects_list[5] = {"auto", "16:9", "16:10", "4:3", "5:4"};
 const char *render_stretch_list[patch_stretch_max] = {"not adjusted", "Doom format", "fit to width"};
@@ -77,7 +77,7 @@ int render_stretch_hud_default;
 int render_patches_scalex;
 int render_patches_scaley;
 
-// Each screen is [SCREENWIDTH*SCREENHEIGHT];
+/* Each screen is [SCREENWIDTH*SCREENHEIGHT]; */
 screeninfo_t screens[NUM_SCREENS];
 
 /* jff 4/24/98 initialize this at runtime */
@@ -105,7 +105,7 @@ typedef struct {
   const byte **map;
 } crdef_t;
 
-// killough 5/2/98: table-driven approach
+/* killough 5/2/98: table-driven approach */
 static const crdef_t crdefs[] = {
   {"CRBRICK",  &colrngs[CR_BRICK ]},
   {"CRTAN",    &colrngs[CR_TAN   ]},
@@ -121,16 +121,16 @@ static const crdef_t crdefs[] = {
   {NULL}
 };
 
-// haleyjd: DOSDoom-style single translucency lookup-up table
-// generation code. This code has a 32k (plus a bit more) 
-// footprint but allows a much wider range of translucency effects
-// than BOOM-style translucency. This will be used for particles, 
-// for variable mapthing trans levels, and for screen patches.
+/* haleyjd: DOSDoom-style single translucency lookup-up table */
+/* generation code. This code has a 32k (plus a bit more) */
+/* footprint but allows a much wider range of translucency effects */
+/* than BOOM-style translucency. This will be used for particles, */
+/* for variable mapthing trans levels, and for screen patches. */
 
-// haleyjd: Updated 06/21/08 to use 32k lookup, mainly to fix
-// additive translucency. Note this code is included in Odamex and
-// so it can be considered GPL as used here, rather than BSD. But,
-// I don't care either way. It is effectively dual-licensed I suppose.
+/* haleyjd: Updated 06/21/08 to use 32k lookup, mainly to fix */
+/* additive translucency. Note this code is included in Odamex and */
+/* so it can be considered GPL as used here, rather than BSD. But, */
+/* I don't care either way. It is effectively dual-licensed I suppose. */
 
 unsigned int Col2RGB8[65][256];
 byte RGB32k[32][32][32];
@@ -146,10 +146,10 @@ void V_InitFlexTranTable(void)
     int r, g, b, x, y, pos;
     const unsigned char *palette = V_GetPlaypal();
 
-    // mark that we've initialized the flex tran table
+    /* mark that we've initialized the flex tran table */
     flexTranInit = true;
 
-    // build RGB table
+    /* build RGB table */
     for(r = 0; r < 32; r++)
     {
       for(g = 0; g < 32; g++)
@@ -162,7 +162,7 @@ void V_InitFlexTranTable(void)
       }
     }
 
-    // build lookup table
+    /* build lookup table */
     for(x = 0; x < 65; x++)
     {
       pos = 0;
@@ -179,7 +179,7 @@ void V_InitFlexTranTable(void)
   }
 }
 
-// killough 5/2/98: tiny engine driven by table above
+/* killough 5/2/98: tiny engine driven by table above */
 void V_InitColorTranslation(void)
 {
   register const crdef_t *p;
@@ -193,26 +193,26 @@ void V_InitColorTranslation(void)
       byte *temp = malloc(256);
       memcpy (temp, *p->map, 256);
       if (gamemission == chex)
-        memcpy (temp+112, *p->map+176, 16); // green range
+        memcpy (temp+112, *p->map+176, 16); /* green range */
       else if (gamemission == hacx)
-        memcpy (temp+192, *p->map+176, 16); // blue range
+        memcpy (temp+192, *p->map+176, 16); /* blue range */
       *p->map = temp;
     }
   }
 }
 
-//
-// V_CopyRect
-//
-// Copies a source rectangle in a screen buffer to a destination
-// rectangle in another screen buffer. Source origin in srcx,srcy,
-// destination origin in destx,desty, common size in width and height.
-// Source buffer specfified by srcscrn, destination buffer by destscrn.
-//
-// Marks the destination rectangle on the screen dirty.
-//
-// No return.
-//
+
+/* V_CopyRect */
+
+/* Copies a source rectangle in a screen buffer to a destination */
+/* rectangle in another screen buffer. Source origin in srcx,srcy, */
+/* destination origin in destx,desty, common size in width and height. */
+/* Source buffer specfified by srcscrn, destination buffer by destscrn. */
+
+/* Marks the destination rectangle on the screen dirty. */
+
+/* No return. */
+
 static void FUNC_V_CopyRect(int srcscrn, int destscrn,
                 int x, int y, int width, int height,
                 enum patch_translation_e flags)
@@ -291,7 +291,7 @@ static void FUNC_V_FillFlat(int lump, int scrn, int x, int y, int width, int hei
 
   lump += firstflat;
 
-  // killough 4/17/98:
+  /* killough 4/17/98: */
   data = W_CacheLumpNum(lump);
 
   if (V_GetMode() == VID_MODE8) {
@@ -359,18 +359,18 @@ static void FUNC_V_DrawBackground(const char* flatname, int scrn)
   V_FillFlatName(flatname, scrn, 0, 0, SCREENWIDTH, SCREENHEIGHT, VPT_NONE);
 }
 
-//
-// V_Init
-//
-// Allocates the 4 full screen buffers in low DOS memory
-// No return
-//
+
+/* V_Init */
+
+/* Allocates the 4 full screen buffers in low DOS memory */
+/* No return */
+
 
 void V_Init (void)
 {
   int  i;
 
-  // reset the all
+  /* reset the all */
   for (i = 0; i<NUM_SCREENS; i++) {
     screens[i].data = NULL;
     screens[i].not_on_heap = false;
@@ -382,18 +382,18 @@ void V_Init (void)
   }
 }
 
-//
-// V_DrawMemPatch
-//
-// CPhipps - unifying patch drawing routine, handles all cases and combinations
-//  of stretching, flipping and translating
-//
-// This function is big, hopefully not too big that gcc can't optimise it well.
-// In fact it packs pretty well, there is no big performance lose for all this merging;
-// the inner loops themselves are just the same as they always were
-// (indeed, laziness of the people who wrote the 'clones' of the original V_DrawPatch
-//  means that their inner loops weren't so well optimised, so merging code may even speed them).
-//
+
+/* V_DrawMemPatch */
+
+/* CPhipps - unifying patch drawing routine, handles all cases and combinations */
+/*  of stretching, flipping and translating */
+
+/* This function is big, hopefully not too big that gcc can't optimise it well. */
+/* In fact it packs pretty well, there is no big performance lose for all this merging; */
+/* the inner loops themselves are just the same as they always were */
+/* (indeed, laziness of the people who wrote the 'clones' of the original V_DrawPatch */
+/*  means that their inner loops weren't so well optimised, so merging code may even speed them). */
+
 static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
         int cm, enum patch_translation_e flags)
 {
@@ -412,14 +412,14 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
     x -= patch->leftoffset;
   }
 
-  // CPhipps - auto-no-stretch if not high-res
+  /* CPhipps - auto-no-stretch if not high-res */
   if ((flags & VPT_STRETCH_MASK) && SCREEN_320x200)
     flags &= ~VPT_STRETCH_MASK;
 
-  // e6y: wide-res
+  /* e6y: wide-res */
   params = &stretch_params[flags & VPT_ALIGN_MASK];
 
-  // CPhipps - null translation pointer => no translation
+  /* CPhipps - null translation pointer => no translation */
   if (!trans)
     flags &= ~VPT_TRANS;
 
@@ -429,13 +429,13 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
     int    w = patch->width;
 
     if (y<0 || y+patch->height > ((flags & VPT_STRETCH) ? 200 :  SCREENHEIGHT)) {
-      // killough 1/19/98: improved error message:
+      /* killough 1/19/98: improved error message: */
       lprintf(LO_WARN, "V_DrawMemPatch8: Patch (%d,%d)-(%d,%d) exceeds LFB in vertical direction (horizontal is clipped)\n"
               "Bad V_DrawMemPatch8 (flags=%u)", x, y, x+patch->width, y+patch->height, flags);
       return;
     }
 
-    w--; // CPhipps - note: w = width-1 now, speeds up flipping
+    w--; /* CPhipps - note: w = width-1 now, speeds up flipping */
 
     for (col=0 ; col<=w ; desttop++, col++, x++) {
       int i;
@@ -447,10 +447,10 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
       if (x >= SCREENWIDTH)
         break;
 
-      // step through the posts in a column
+      /* step through the posts in a column */
       for (i=0; i<column->numPosts; i++) {
         const rpost_t *post = &column->posts[i];
-        // killough 2/21/98: Unrolled and performance-tuned
+        /* killough 2/21/98: Unrolled and performance-tuned */
 
         const byte *source = column->pixels + post->topdelta;
         byte *dest = desttop + post->topdelta*screens[scrn].byte_pitch;
@@ -478,7 +478,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
               dest += screens[scrn].byte_pitch;
             } while (--count);
         } else {
-          // CPhipps - merged translation code here
+          /* CPhipps - merged translation code here */
           if ((count-=4)>=0)
             do {
               register byte s0,s1;
@@ -508,11 +508,11 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
     }
   }
   else {
-    // CPhipps - move stretched patch drawing code here
-    //         - reformat initialisers, move variables into inner blocks
+    /* CPhipps - move stretched patch drawing code here */
+    /*         - reformat initialisers, move variables into inner blocks */
 
     int   col;
-    int   w = (patch->width << 16) - 1; // CPhipps - -1 for faster flipping
+    int   w = (patch->width << 16) - 1; /* CPhipps - -1 for faster flipping */
     int   left, right, top, bottom;
     int   DXI, DYI;
     R_DrawColumn_f colfunc;
@@ -535,7 +535,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
       colfunc = R_GetDrawColumnFunc(RDC_PIPELINE_STANDARD, drawvars.filterpatch, RDRAW_FILTER_NONE);
     }
 
-    //e6y: predefined arrays are used
+    /*e6y: predefined arrays are used */
     if (!(flags & VPT_STRETCH_MASK))
     {
       DXI = 1 << 16;
@@ -551,7 +551,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
       DXI = params->video->xstep;
       DYI = params->video->ystep;
 
-      //FIXME: Is it needed only for F_BunnyScroll?
+      /*FIXME: Is it needed only for F_BunnyScroll? */
 
       left = (x < 0 || x > 320 ? (x * params->video->width) / 320 : params->video->x1lookup[x]);
       top =  (y < 0 || y > 200 ? (y * params->video->height) / 200 : params->video->y1lookup[y]);
@@ -578,7 +578,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
     dcvars.edgetype = drawvars.patch_edges;
 
     if (drawvars.filterpatch == RDRAW_FILTER_LINEAR) {
-      // bias the texture u coordinate
+      /* bias the texture u coordinate */
       if (patch->flags&PATCH_ISNOTTILEABLE)
         col = -(FRACUNIT>>1);
       else
@@ -595,7 +595,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
       const rcolumn_t *prevcolumn = R_GetPatchColumn(patch, colindex-1);
       const rcolumn_t *nextcolumn = R_GetPatchColumn(patch, colindex+1);
 
-      // ignore this column if it's to the left of our clampRect
+      /* ignore this column if it's to the left of our clampRect */
       if (dcvars.x < 0)
         continue;
       if (dcvars.x >= SCREENWIDTH)
@@ -603,12 +603,12 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
 
       dcvars.texu = ((flags & VPT_FLIP) ? ((patch->width<<FRACBITS)-col) : col) % (patch->width<<FRACBITS);
 
-      // step through the posts in a column
+      /* step through the posts in a column */
       for (i=0; i<column->numPosts; i++) {
         const rpost_t *post = &column->posts[i];
         int yoffset = 0;
 
-        //e6y
+        /*e6y */
         if (!(flags & VPT_STRETCH_MASK))
         {
           dcvars.yl = y + post->topdelta;
@@ -616,10 +616,10 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
         }
         else
         {
-          // e6y
-          // More accurate patch drawing from Eternity.
-          // Predefined arrays are used instead of dynamic calculation 
-          // of the top and bottom screen coordinates of a column.
+          /* e6y */
+          /* More accurate patch drawing from Eternity. */
+          /* Predefined arrays are used instead of dynamic calculation */
+          /* of the top and bottom screen coordinates of a column. */
 
           int tmpy;
           
@@ -643,7 +643,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
           continue;
 
         if (dcvars.yh >= bottom) {
-          //dcvars.yh = bottom-1;
+          /*dcvars.yh = bottom-1; */
           dcvars.edgeslope &= ~RDRAW_EDGESLOPE_BOT_MASK;
         }
         if (dcvars.yh >= SCREENHEIGHT) {
@@ -668,7 +668,7 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
 
         dcvars.texturemid = -((dcvars.yl-centery)*dcvars.iscale);
 
-        //e6y
+        /*e6y */
         dcvars.dy = params->deltay1;
         dcvars.flags |= DRAW_COLUMN_ISPATCH; 
 
@@ -681,11 +681,11 @@ static void V_DrawMemPatch(int x, int y, int scrn, const rpatch_t *patch,
   }
 }
 
-// CPhipps - some simple, useful wrappers for that function, for drawing patches from wads
+/* CPhipps - some simple, useful wrappers for that function, for drawing patches from wads */
 
-// CPhipps - GNU C only suppresses generating a copy of a function if it is
-// static inline; other compilers have different behaviour.
-// This inline is _only_ for the function below
+/* CPhipps - GNU C only suppresses generating a copy of a function if it is */
+/* static inline; other compilers have different behaviour. */
+/* This inline is _only_ for the function below */
 
 static void FUNC_V_DrawNumPatch(int x, int y, int scrn, int lump,
          int cm, enum patch_translation_e flags)
@@ -709,9 +709,9 @@ static unsigned short *Palettes16 = NULL;
 static unsigned int *Palettes32 = NULL;
 static int currentPaletteIndex = 0;
 
-//
-// V_UpdateTrueColorPalette
-//
+
+/* V_UpdateTrueColorPalette */
+
 void V_UpdateTrueColorPalette(video_mode_t mode) {
   int i, w, p;
   byte r,g,b;
@@ -723,7 +723,7 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
   int pplump = W_GetNumForName("PLAYPAL");
   int gtlump = (W_CheckNumForName)("GAMMATBL",ns_prboom);
   const byte *pal = W_CacheLumpNum(pplump);
-  // opengl doesn't use the gamma
+  /* opengl doesn't use the gamma */
   const byte *const gtable = 
     (const byte *)W_CacheLumpNum(gtlump) + 
     (V_GetMode() == VID_MODEGL ? 0 : 256*(usegamma))
@@ -745,7 +745,7 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
   
   if (mode == VID_MODE32) {
     if (!Palettes32) {
-      // set int palette
+      /* set int palette */
       Palettes32 = malloc(numPals*256*sizeof(int)*VID_NUMCOLORWEIGHTS);
       for (p=0; p<numPals; p++) {
         for (i=0; i<256; i++) {
@@ -753,8 +753,8 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
           g = gtable[pal[(256*p+i)*3+1]];
           b = gtable[pal[(256*p+i)*3+2]];
           
-          // ideally, we should always round up, but very bright colors
-          // overflow the blending adds, so they don't get rounded.
+          /* ideally, we should always round up, but very bright colors */
+          /* overflow the blending adds, so they don't get rounded. */
           roundUpR = (r > dontRoundAbove) ? 0 : 0.5f;
           roundUpG = (g > dontRoundAbove) ? 0 : 0.5f;
           roundUpB = (b > dontRoundAbove) ? 0 : 0.5f;
@@ -775,7 +775,7 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
   }
   else if (mode == VID_MODE16) {
     if (!Palettes16) {
-      // set short palette
+      /* set short palette */
       Palettes16 = malloc(numPals*256*sizeof(short)*VID_NUMCOLORWEIGHTS);
       for (p=0; p<numPals; p++) {
         for (i=0; i<256; i++) {
@@ -783,8 +783,8 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
           g = gtable[pal[(256*p+i)*3+1]];
           b = gtable[pal[(256*p+i)*3+2]];
           
-          // ideally, we should always round up, but very bright colors
-          // overflow the blending adds, so they don't get rounded.
+          /* ideally, we should always round up, but very bright colors */
+          /* overflow the blending adds, so they don't get rounded. */
           roundUpR = (r > dontRoundAbove) ? 0 : 0.5f;
           roundUpG = (g > dontRoundAbove) ? 0 : 0.5f;
           roundUpB = (b > dontRoundAbove) ? 0 : 0.5f;
@@ -805,7 +805,7 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
   }
   else if (mode == VID_MODE15) {
     if (!Palettes15) {
-      // set short palette
+      /* set short palette */
       Palettes15 = malloc(numPals*256*sizeof(short)*VID_NUMCOLORWEIGHTS);
       for (p=0; p<numPals; p++) {
         for (i=0; i<256; i++) {
@@ -813,8 +813,8 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
           g = gtable[pal[(256*p+i)*3+1]];
           b = gtable[pal[(256*p+i)*3+2]];
           
-          // ideally, we should always round up, but very bright colors
-          // overflow the blending adds, so they don't get rounded.
+          /* ideally, we should always round up, but very bright colors */
+          /* overflow the blending adds, so they don't get rounded. */
           roundUpR = (r > dontRoundAbove) ? 0 : 0.5f;
           roundUpG = (g > dontRoundAbove) ? 0 : 0.5f;
           roundUpB = (b > dontRoundAbove) ? 0 : 0.5f;
@@ -839,9 +839,9 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
 }
 
 
-//---------------------------------------------------------------------------
-// V_DestroyTrueColorPalette
-//---------------------------------------------------------------------------
+/*--------------------------------------------------------------------------- */
+/* V_DestroyTrueColorPalette */
+/*--------------------------------------------------------------------------- */
 static void V_DestroyTrueColorPalette(video_mode_t mode) {
   if (mode == VID_MODE15) {
     if (Palettes15) free(Palettes15);
@@ -866,11 +866,11 @@ void V_DestroyUnusedTrueColorPalettes(void) {
   if (V_GetMode() != VID_MODE32) V_DestroyTrueColorPalette(VID_MODE32);  
 }
 
-//
-// V_SetPalette
-//
-// CPhipps - New function to set the palette to palette number pal.
-// Handles loading of PLAYPAL and calls I_SetPalette
+
+/* V_SetPalette */
+
+/* CPhipps - New function to set the palette to palette number pal. */
+/* Handles loading of PLAYPAL and calls I_SetPalette */
 
 void V_SetPalette(int pal)
 {
@@ -880,8 +880,8 @@ void V_SetPalette(int pal)
   } else {
     I_SetPalette(pal);
     if (V_GetMode() == VID_MODE15 || V_GetMode() == VID_MODE16 || V_GetMode() == VID_MODE32) {
-      // V_SetPalette can be called as part of the gamma setting before
-      // we've loaded any wads, which prevents us from reading the palette - POPE
+      /* V_SetPalette can be called as part of the gamma setting before */
+      /* we've loaded any wads, which prevents us from reading the palette - POPE */
       if (W_CheckNumForName("PLAYPAL") >= 0) {
         V_UpdateTrueColorPalette(V_GetMode());
       }
@@ -889,10 +889,10 @@ void V_SetPalette(int pal)
   }
 }
 
-//
-// V_FillRect
-//
-// CPhipps - New function to fill a rectangle with a given colour
+
+/* V_FillRect */
+
+/* CPhipps - New function to fill a rectangle with a given colour */
 static void V_FillRect8(int scrn, int x, int y, int width, int height, byte colour)
 {
   byte* dest = screens[scrn].data + x + y*screens[scrn].byte_pitch;
@@ -982,9 +982,9 @@ V_PlotPixelWu_f V_PlotPixelWu = NULL_PlotPixelWu;
 V_DrawLine_f V_DrawLine = NULL_DrawLine;
 V_DrawLineWu_f V_DrawLineWu = NULL_DrawLineWu;
 
-//
-// V_InitMode
-//
+
+/* V_InitMode */
+
 void V_InitMode(video_mode_t mode) {
   if (mode == VID_MODEGL)
     mode = VID_MODE8;
@@ -1053,16 +1053,16 @@ void V_InitMode(video_mode_t mode) {
   R_FilterInit();
 }
 
-//
-// V_GetMode
-//
+
+/* V_GetMode */
+
 video_mode_t V_GetMode(void) {
   return current_videomode;
 }
 
-//
-// V_GetModePixelDepth
-//
+
+/* V_GetModePixelDepth */
+
 int V_GetModePixelDepth(video_mode_t mode) {
   switch (mode) {
     case VID_MODE8: return 1;
@@ -1073,9 +1073,9 @@ int V_GetModePixelDepth(video_mode_t mode) {
   }
 }
 
-//
-// V_GetNumPixelBits
-//
+
+/* V_GetNumPixelBits */
+
 int V_GetNumPixelBits(void) {
   switch (current_videomode) {
     case VID_MODE8: return 8;
@@ -1086,26 +1086,26 @@ int V_GetNumPixelBits(void) {
   }
 }
 
-//
-// V_GetPixelDepth
-//
+
+/* V_GetPixelDepth */
+
 int V_GetPixelDepth(void) {
   return V_GetModePixelDepth(current_videomode);
 }
 
-//
-// V_AllocScreen
-//
+
+/* V_AllocScreen */
+
 void V_AllocScreen(screeninfo_t *scrn) {
   if (!scrn->not_on_heap)
     if ((scrn->byte_pitch * scrn->height) > 0)
-      //e6y: Clear the screen to black.
+      /*e6y: Clear the screen to black. */
       scrn->data = calloc(scrn->byte_pitch*scrn->height, 1);
 }
 
-//
-// V_AllocScreens
-//
+
+/* V_AllocScreens */
+
 void V_AllocScreens(void) {
   int i;
 
@@ -1113,9 +1113,9 @@ void V_AllocScreens(void) {
     V_AllocScreen(&screens[i]);
 }
 
-//
-// V_FreeScreen
-//
+
+/* V_FreeScreen */
+
 void V_FreeScreen(screeninfo_t *scrn) {
   if (!scrn->not_on_heap) {
     free(scrn->data);
@@ -1123,9 +1123,9 @@ void V_FreeScreen(screeninfo_t *scrn) {
   }
 }
 
-//
-// V_FreeScreens
-//
+
+/* V_FreeScreens */
+
 void V_FreeScreens(void) {
   int i;
 
@@ -1151,15 +1151,15 @@ static void V_PlotPixel32(int scrn, int x, int y, byte color) {
 
 #define PUTDOT(xx,yy,cc) V_PlotPixel(0,xx,yy,(byte)cc)
 
-//
-// WRAP_V_DrawLine()
-//
-// Draw a line in the frame buffer.
-// Classic Bresenham w/ whatever optimizations needed for speed
-//
-// Passed the frame coordinates of line, and the color to be drawn
-// Returns nothing
-//
+
+/* WRAP_V_DrawLine() */
+
+/* Draw a line in the frame buffer. */
+/* Classic Bresenham w/ whatever optimizations needed for speed */
+
+/* Passed the frame coordinates of line, and the color to be drawn */
+/* Returns nothing */
+
 static void WRAP_V_DrawLine(fline_t* fl, int color)
 {
   register int x;
@@ -1172,10 +1172,10 @@ static void WRAP_V_DrawLine(fline_t* fl, int color)
   register int ay;
   register int d;
 
-#ifdef RANGECHECK         // killough 2/22/98
+#ifdef RANGECHECK         /* killough 2/22/98 */
   static int fuck = 0;
 
-  // For debugging only
+  /* For debugging only */
   if
   (
        fl->a.x < 0 || fl->a.x >= SCREENWIDTH
@@ -1184,7 +1184,7 @@ static void WRAP_V_DrawLine(fline_t* fl, int color)
     || fl->b.y < 0 || fl->b.y >= SCREENHEIGHT
   )
   {
-    //jff 8/3/98 use logical output routine
+    /*jff 8/3/98 use logical output routine */
     lprintf(LO_DEBUG, "fuck %d \r", fuck++);
     return;
   }
@@ -1238,21 +1238,21 @@ static void WRAP_V_DrawLine(fline_t* fl, int color)
 /* fudge: only 8-bit rendering is used, so this only has to be right for 32-bit pixels */
 #define RGB2COLOR(r, g, b) (((r) << 16) | ((g) << 8) | (b))
 
-// Given 65536, we need 2048; 65536 / 2048 == 32 == 2^5
-// Why 2048? ANG90 == 0x40000000 which >> 19 == 0x800 == 2048.
-// The trigonometric correction is based on an angle from 0 to 90.
+/* Given 65536, we need 2048; 65536 / 2048 == 32 == 2^5 */
+/* Why 2048? ANG90 == 0x40000000 which >> 19 == 0x800 == 2048. */
+/* The trigonometric correction is based on an angle from 0 to 90. */
 #define wu_fineshift 5
 
 #define wu_weightbits 6
 
-// Given 64 levels in the Col2RGB8 table, 65536 / 64 == 1024 == 2^10
+/* Given 64 levels in the Col2RGB8 table, 65536 / 64 == 1024 == 2^10 */
 #define wu_fixedshift (16-wu_weightbits)
 
-//
-// V_PlotPixelWu
-//
-// haleyjd 06/13/09: Pixel plotter for Wu line drawing.
-//
+
+/* V_PlotPixelWu */
+
+/* haleyjd 06/13/09: Pixel plotter for Wu line drawing. */
+
 static void V_PlotPixelWu8(int scrn, int x, int y, byte color, int weight)
 {
   unsigned int bg_color = screens[scrn].data[x+screens[scrn].byte_pitch*y];
@@ -1298,20 +1298,20 @@ static void V_PlotPixelWu32(int scrn, int x, int y, byte color, int weight)
     (unsigned int)RGB2COLOR(r, g, b);
 }
 
-//
-// WRAP_V_DrawLineWu
-//
-// haleyjd 06/12/09: Wu line drawing for the automap, with trigonometric
-// brightness correction by SoM. I call this the Wu-McGranahan line drawing
-// algorithm.
-//
+
+/* WRAP_V_DrawLineWu */
+
+/* haleyjd 06/12/09: Wu line drawing for the automap, with trigonometric */
+/* brightness correction by SoM. I call this the Wu-McGranahan line drawing */
+/* algorithm. */
+
 void WRAP_V_DrawLineWu(fline_t *fl, int color)
 {
   unsigned short erroracc, erroradj, erroracctmp;
   int dx, dy, xdir = 1;
   int x, y;   
 
-  // swap end points if necessary
+  /* swap end points if necessary */
   if(fl->a.y > fl->b.y)
   {
     fpoint_t tmp = fl->a;
@@ -1320,7 +1320,7 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
     fl->b = tmp;
   }
 
-  // determine change in x, y and direction of travel
+  /* determine change in x, y and direction of travel */
   dx = fl->b.x - fl->a.x;
   dy = fl->b.y - fl->a.y;
 
@@ -1330,15 +1330,15 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
     xdir = -xdir;      
   }   
 
-  // detect special cases -- horizontal, vertical, and 45 degrees;
-  // revert to Bresenham
+  /* detect special cases -- horizontal, vertical, and 45 degrees; */
+  /* revert to Bresenham */
   if(dx == 0 || dy == 0 || dx == dy)
   {
     V_DrawLine(fl, color);
     return;
   }
 
-  // draw first pixel
+  /* draw first pixel */
   PUTDOT(fl->a.x, fl->a.y, color);
 
   x = fl->a.x;
@@ -1346,7 +1346,7 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
 
   if(dy > dx)
   {
-    // line is y-axis major.
+    /* line is y-axis major. */
     erroracc = 0; 
     erroradj = (unsigned short)(((unsigned int)dx << 16) / (unsigned int)dy);
 
@@ -1356,13 +1356,13 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
 
       erroracc += erroradj;
 
-      // if error has overflown, advance x coordinate
+      /* if error has overflown, advance x coordinate */
       if(erroracc <= erroracctmp)
         x += xdir;
 
-      y += 1; // advance y
+      y += 1; /* advance y */
 
-      // the trick is in the trig!
+      /* the trick is in the trig! */
       V_PlotPixelWu(0, x, y, (byte)color, 
         finecosine[erroracc >> wu_fineshift] >> wu_fixedshift);
       V_PlotPixelWu(0, x + xdir, y, (byte)color, 
@@ -1371,7 +1371,7 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
   }
   else
   {
-    // line is x-axis major.
+    /* line is x-axis major. */
     erroracc = 0;
     erroradj = (unsigned short)(((unsigned int)dy << 16) / (unsigned int)dx);
 
@@ -1381,13 +1381,13 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
 
       erroracc += erroradj;
 
-      // if error has overflown, advance y coordinate
+      /* if error has overflown, advance y coordinate */
       if(erroracc <= erroracctmp)
         y += 1;
 
-      x += xdir; // advance x
+      x += xdir; /* advance x */
 
-      // the trick is in the trig!
+      /* the trick is in the trig! */
       V_PlotPixelWu(0, x, y, (byte)color, 
         finecosine[erroracc >> wu_fineshift] >> wu_fixedshift);
       V_PlotPixelWu(0, x, y + 1, (byte)color, 
@@ -1395,7 +1395,7 @@ void WRAP_V_DrawLineWu(fline_t *fl, int color)
     }
   }
 
-  // draw last pixel
+  /* draw last pixel */
   PUTDOT(fl->b.x, fl->b.y, color);
 }
 
@@ -1441,16 +1441,16 @@ void V_FillBorder(int lump, byte color)
   {
     if (bordtop > 0)
     {
-      // Top
+      /* Top */
       V_FillFlat(lump, 0, 0, 0, SCREENWIDTH, bordtop, VPT_NONE);
-      // Bottom
+      /* Bottom */
       V_FillFlat(lump, 0, 0, SCREENHEIGHT - bordbottom, SCREENWIDTH, bordbottom, VPT_NONE);
     }
     if (bordleft > 0)
     {
-      // Left
+      /* Left */
       V_FillFlat(lump, 0, 0, bordtop, bordleft, SCREENHEIGHT - bordbottom - bordtop, VPT_NONE);
-      // Right
+      /* Right */
       V_FillFlat(lump, 0, SCREENWIDTH - bordright, bordtop, bordright, SCREENHEIGHT - bordbottom - bordtop, VPT_NONE);
     }
   }
@@ -1458,30 +1458,30 @@ void V_FillBorder(int lump, byte color)
   {
     if (bordtop > 0)
     {
-      // Top
+      /* Top */
       V_FillRect(0, 0, 0, SCREENWIDTH, bordtop, color);
-      // Bottom
+      /* Bottom */
       V_FillRect(0, 0, SCREENHEIGHT - bordbottom, SCREENWIDTH, bordbottom, color);
     }
     if (bordleft > 0)
     {
-      // Left
+      /* Left */
       V_FillRect(0, 0, bordtop, bordleft, SCREENHEIGHT - bordbottom - bordtop, color);
-      // Right
+      /* Right */
       V_FillRect(0, SCREENWIDTH - bordright, bordtop, bordright, SCREENHEIGHT - bordbottom - bordtop, color);
     }
   }
 }
 
-// DWF 2012-05-10
-// Euclid's algorithm to find the greatest common divisor.
+/* DWF 2012-05-10 */
+/* Euclid's algorithm to find the greatest common divisor. */
 static unsigned int gcd (unsigned int n, unsigned int d) { return (d ? gcd(d, n%d) : n); }
 
-// DWF 2012-05-10
-// Reduce aspect ratio fractions to make the log messages nicer.  Even if
-// integer math were still being used for FPS scaling, this would not
-// necessarily speed it up, but it does no harm.
-// Order of parameters (numerator, denominator) doesn't matter.
+/* DWF 2012-05-10 */
+/* Reduce aspect ratio fractions to make the log messages nicer.  Even if */
+/* integer math were still being used for FPS scaling, this would not */
+/* necessarily speed it up, but it does no harm. */
+/* Order of parameters (numerator, denominator) doesn't matter. */
 static void ReduceFraction (unsigned *num1, unsigned *num2)
 {
   unsigned int g;
@@ -1491,8 +1491,8 @@ static void ReduceFraction (unsigned *num1, unsigned *num2)
   *num2 /= g;
 }
 
-// DWF 2012-05-01
-// C substitute for C++ std::swap.
+/* DWF 2012-05-01 */
+/* C substitute for C++ std::swap. */
 static void swap(unsigned int *num1, unsigned int *num2)
 {
   unsigned int temp = *num1;
@@ -1500,8 +1500,8 @@ static void swap(unsigned int *num1, unsigned int *num2)
   *num2 = temp;
 }
 
-// DWF 2012-05-01
-// Set global variables for video scaling.
+/* DWF 2012-05-01 */
+/* Set global variables for video scaling. */
 void SetRatio(int width, int height)
 {
   lprintf(LO_INFO, "SetRatio: width/height parameters %dx%d\n", width, height);
@@ -1510,8 +1510,8 @@ void SetRatio(int width, int height)
   ratio_scale = height;
   ReduceFraction(&ratio_multiplier, &ratio_scale);
 
-  // The terms storage aspect ratio, pixel aspect ratio, and display aspect
-  // ratio came from Wikipedia.  SAR x PAR = DAR
+  /* The terms storage aspect ratio, pixel aspect ratio, and display aspect */
+  /* ratio came from Wikipedia.  SAR x PAR = DAR */
   lprintf(LO_INFO, "SetRatio: storage aspect ratio %u:%u\n", ratio_multiplier, ratio_scale);
   if ((width == 320 && height == 200) || (width == 640 && height == 400))
   {
@@ -1525,11 +1525,11 @@ void SetRatio(int width, int height)
   }
   lprintf(LO_INFO, "SetRatio: display aspect ratio %u:%u\n", ratio_multiplier, ratio_scale);
 
-  // If user wants to force aspect ratio, let them.
+  /* If user wants to force aspect ratio, let them. */
   {
     unsigned int new_multiplier = ratio_multiplier;
     unsigned int new_scale = ratio_scale;
-    // Hardcoded to match render_aspects_list
+    /* Hardcoded to match render_aspects_list */
     switch (render_aspect)
     {
     case 0:
@@ -1566,8 +1566,8 @@ void SetRatio(int width, int height)
   gl_ratio = RMUL * ratio_multiplier / ratio_scale;
   lprintf(LO_INFO, "SetRatio: gl_ratio %f\n", gl_ratio);
 
-  // Calculate modified multiplier following the pattern of the old
-  // BaseRatioSizes table in PrBoom-Plus 2.5.1.3.
+  /* Calculate modified multiplier following the pattern of the old */
+  /* BaseRatioSizes table in PrBoom-Plus 2.5.1.3. */
   swap(&ratio_multiplier, &ratio_scale);
   ratio_multiplier *= 4;
   ratio_scale *= 3;
@@ -1586,7 +1586,7 @@ void SetRatio(int width, int height)
   }
   lprintf(LO_INFO, "SetRatio: multiplier %u/%u\n", ratio_multiplier, ratio_scale);
 
-  // The rest is carried over from CheckRatio in PrBoom-Plus 2.5.1.3.
+  /* The rest is carried over from CheckRatio in PrBoom-Plus 2.5.1.3. */
   if (tallscreen)
   {
     WIDE_SCREENWIDTH = SCREENWIDTH;
@@ -1607,7 +1607,7 @@ void SetRatio(int width, int height)
   patches_scalex = MAX(1, patches_scalex);
   patches_scaley = patches_scalex;
 
-  //custom scaling when "not adjusted" is used
+  /*custom scaling when "not adjusted" is used */
   if (render_patches_scalex > 0)
   {
     patches_scalex = MIN(render_patches_scalex, patches_scalex);
@@ -1675,21 +1675,21 @@ void V_GetWideRect(int *x, int *y, int *w, int *h, enum patch_translation_e flag
   *y += params->deltay1;
 }
 
-// 
-// V_BestColor
-//
-// Adapted from zdoom -- thanks to Randy Heit.
-//
-// This always assumes a 256-color palette;
-// it's intended for use in startup functions to match hard-coded
-// color values to the best fit in the game's palette (allows
-// cross-game usage among other things).
-//
+
+/* V_BestColor */
+
+/* Adapted from zdoom -- thanks to Randy Heit. */
+
+/* This always assumes a 256-color palette; */
+/* it's intended for use in startup functions to match hard-coded */
+/* color values to the best fit in the game's palette (allows */
+/* cross-game usage among other things). */
+
 int V_BestColor(const unsigned char *palette, int r, int g, int b)
 {
   int color;
   
-  // use color 0 as a worst-case match for any color
+  /* use color 0 as a worst-case match for any color */
   int bestcolor = 0;
   int bestdist = 257 * 257 + 257 * 257 + 257 * 257;
 
@@ -1705,7 +1705,7 @@ int V_BestColor(const unsigned char *palette, int r, int g, int b)
 
     if (dist < bestdist)
     {
-      // exact match
+      /* exact match */
       if (dist == 0)
         return color;
 
@@ -1717,7 +1717,7 @@ int V_BestColor(const unsigned char *palette, int r, int g, int b)
   return bestcolor;
 }
 
-// Alt-Enter: fullscreen <-> windowed
+/* Alt-Enter: fullscreen <-> windowed */
 void V_ToggleFullscreen(void)
 {
   if (desired_fullscreen == use_fullscreen)

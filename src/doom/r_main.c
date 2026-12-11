@@ -55,11 +55,11 @@
 #include "r_demo.h"
 #include "r_fps.h"
 #include "port.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
-// e6y
-// Now they are variables. Depends from render_doom_lightmaps variable.
-// Unify colour maping logic by cph is removed, because of bugs.
+/* e6y */
+/* Now they are variables. Depends from render_doom_lightmaps variable. */
+/* Unify colour maping logic by cph is removed, because of bugs. */
 int LIGHTLEVELS   = 32;
 int LIGHTSEGSHIFT = 3;
 int LIGHTBRIGHT   = 2;
@@ -69,19 +69,19 @@ int r_frame_count;
 
 int r_have_internal_hires = false;
 
-// Fineangles in the SCREENWIDTH wide window.
+/* Fineangles in the SCREENWIDTH wide window. */
 #define FIELDOFVIEW 2048
 
-// killough: viewangleoffset is a legacy from the pre-v1.2 days, when Doom
-// had Left/Mid/Right viewing. +/-ANG90 offsets were placed here on each
-// node, by d_net.c, to set up a L/M/R session.
+/* killough: viewangleoffset is a legacy from the pre-v1.2 days, when Doom */
+/* had Left/Mid/Right viewing. +/-ANG90 offsets were placed here on each */
+/* node, by d_net.c, to set up a L/M/R session. */
 
 int viewangleoffset;
 int viewpitchoffset;
-int validcount = 1;         // increment every time a check is made
+int validcount = 1;         /* increment every time a check is made */
 const lighttable_t *fixedcolormap;
 int      centerx, centery;
-// e6y: wide-res
+/* e6y: wide-res */
 int wide_centerx;
 int wide_offsetx;
 int wide_offset2x;
@@ -93,9 +93,9 @@ fixed_t  focallengthy;
 fixed_t  globaluclip, globaldclip;
 fixed_t  centerxfrac, centeryfrac;
 fixed_t  yaspectmul;
-fixed_t  viewheightfrac; //e6y: for correct cliping of things
+fixed_t  viewheightfrac; /*e6y: for correct cliping of things */
 fixed_t  projection;
-// proff 11/06/98: Added for high-res
+/* proff 11/06/98: Added for high-res */
 fixed_t  projectiony;
 fixed_t  skyiscale;
 fixed_t  viewx, viewy, viewz;
@@ -103,7 +103,7 @@ angle_t  viewangle;
 fixed_t  viewcos, viewsin;
 fixed_t  viewtancos, viewtansin;
 player_t *viewplayer;
-// e6y: Added for more precise flats drawing
+/* e6y: Added for more precise flats drawing */
 fixed_t viewfocratio;
 
 int r_nearclip = 5;
@@ -116,28 +116,28 @@ float projMatrix[16];
 extern const lighttable_t **walllights;
 extern const lighttable_t **walllightsnext;
 
-//
-// precalculated math tables
-//
+
+/* precalculated math tables */
+
 
 angle_t clipangle;
 
-// The viewangletox[viewangle + FINEANGLES/4] lookup
-// maps the visible view angles to screen X coordinates,
-// flattening the arc to a flat projection plane.
-// There will be many angles mapped to the same X.
+/* The viewangletox[viewangle + FINEANGLES/4] lookup */
+/* maps the visible view angles to screen X coordinates, */
+/* flattening the arc to a flat projection plane. */
+/* There will be many angles mapped to the same X. */
 
 int viewangletox[FINEANGLES/2];
 
-// The xtoviewangleangle[] table maps a screen pixel
-// to the lowest viewangle that maps back to x ranges
-// from clipangle to -clipangle.
+/* The xtoviewangleangle[] table maps a screen pixel */
+/* to the lowest viewangle that maps back to x ranges */
+/* from clipangle to -clipangle. */
 
-// e6y: resolution limitation is removed
-angle_t *xtoviewangle;   // killough 2/8/98
+/* e6y: resolution limitation is removed */
+angle_t *xtoviewangle;   /* killough 2/8/98 */
 
-// killough 3/20/98: Support dynamic colormaps, e.g. deep water
-// killough 4/4/98: support dynamic number of them as well
+/* killough 3/20/98: Support dynamic colormaps, e.g. deep water */
+/* killough 4/4/98: support dynamic number of them as well */
 
 int numcolormaps;
 const lighttable_t *(*c_scalelight)[LIGHTLEVELS_MAX][MAXLIGHTSCALE];
@@ -149,23 +149,23 @@ const lighttable_t **colormaps;
 /* cph - allow crappy fake contrast to be disabled */
 int fake_contrast;
 
-// killough 3/20/98, 4/4/98: end dynamic colormaps
+/* killough 3/20/98, 4/4/98: end dynamic colormaps */
 
-//e6y: for Boom colormaps in OpenGL mode
+/*e6y: for Boom colormaps in OpenGL mode */
 dboolean use_boom_cm;
-int boom_cm;         // current colormap
+int boom_cm;         /* current colormap */
 int frame_fixedcolormap = 0;
 
-int extralight;                           // bumped light from gun blasts
+int extralight;                           /* bumped light from gun blasts */
 
-//
-// R_PointOnSide
-// Traverse BSP (sub) tree,
-//  check point against partition plane.
-// Returns side 0 (front) or 1 (back).
-//
-// killough 5/2/98: reformatted
-//
+
+/* R_PointOnSide */
+/* Traverse BSP (sub) tree, */
+/*  check point against partition plane. */
+/* Returns side 0 (front) or 1 (back). */
+
+/* killough 5/2/98: reformatted */
+
 
 PUREFUNC int R_PointOnSide(fixed_t x, fixed_t y, const node_t *node)
 {
@@ -178,13 +178,13 @@ PUREFUNC int R_PointOnSide(fixed_t x, fixed_t y, const node_t *node)
   x -= node->x;
   y -= node->y;
 
-  // Try to quickly decide by looking at sign bits.
+  /* Try to quickly decide by looking at sign bits. */
   if ((node->dy ^ node->dx ^ x ^ y) < 0)
-    return (node->dy ^ x) < 0;  // (left is negative)
+    return (node->dy ^ x) < 0;  /* (left is negative) */
   return FixedMul(y, node->dx>>FRACBITS) >= FixedMul(node->dy>>FRACBITS, x);
 }
 
-// killough 5/2/98: reformatted
+/* killough 5/2/98: reformatted */
 
 PUREFUNC int R_PointOnSegSide(fixed_t x, fixed_t y, const seg_t *line)
 {
@@ -202,38 +202,38 @@ PUREFUNC int R_PointOnSegSide(fixed_t x, fixed_t y, const seg_t *line)
   x -= lx;
   y -= ly;
 
-  // Try to quickly decide by looking at sign bits.
+  /* Try to quickly decide by looking at sign bits. */
   if ((ldy ^ ldx ^ x ^ y) < 0)
-    return (ldy ^ x) < 0;          // (left is negative)
+    return (ldy ^ x) < 0;          /* (left is negative) */
   return FixedMul(y, ldx>>FRACBITS) >= FixedMul(ldy>>FRACBITS, x);
 }
 
-//
-// R_PointToAngle
-// To get a global angle from cartesian coordinates,
-//  the coordinates are flipped until they are in
-//  the first octant of the coordinate system, then
-//  the y (<=x) is scaled and divided by x to get a
-//  tangent (slope) value which is looked up in the
-//  tantoangle[] table. The +1 size of tantoangle[]
-//  is to handle the case when x==y without additional
-//  checking.
-//
-// killough 5/2/98: reformatted, cleaned up
+
+/* R_PointToAngle */
+/* To get a global angle from cartesian coordinates, */
+/*  the coordinates are flipped until they are in */
+/*  the first octant of the coordinate system, then */
+/*  the y (<=x) is scaled and divided by x to get a */
+/*  tangent (slope) value which is looked up in the */
+/*  tantoangle[] table. The +1 size of tantoangle[] */
+/*  is to handle the case when x==y without additional */
+/*  checking. */
+
+/* killough 5/2/98: reformatted, cleaned up */
 
 angle_t R_PointToAngleSlope(fixed_t x1, fixed_t y1, fixed_t x, fixed_t y, slope_div_fn slope_div)
 {
   return (y -= y1, (x -= x1) || y) ?
     x >= 0 ?
       y >= 0 ?
-        (x > y) ? tantoangle[slope_div(y,x)] :                      // octant 0
-                ANG90-1-tantoangle[slope_div(x,y)] :                // octant 1
-        x > (y = -y) ? 0-tantoangle[slope_div(y,x)] :               // octant 8
-                       ANG270+tantoangle[slope_div(x,y)] :          // octant 7
-      y >= 0 ? (x = -x) > y ? ANG180-1-tantoangle[slope_div(y,x)] : // octant 3
-                            ANG90 + tantoangle[slope_div(x,y)] :    // octant 2
-        (x = -x) > (y = -y) ? ANG180+tantoangle[slope_div(y,x)] :   // octant 4
-                              ANG270-1-tantoangle[slope_div(x,y)] : // octant 5
+        (x > y) ? tantoangle[slope_div(y,x)] :                      /* octant 0 */
+                ANG90-1-tantoangle[slope_div(x,y)] :                /* octant 1 */
+        x > (y = -y) ? 0-tantoangle[slope_div(y,x)] :               /* octant 8 */
+                       ANG270+tantoangle[slope_div(x,y)] :          /* octant 7 */
+      y >= 0 ? (x = -x) > y ? ANG180-1-tantoangle[slope_div(y,x)] : /* octant 3 */
+                            ANG90 + tantoangle[slope_div(x,y)] :    /* octant 2 */
+        (x = -x) > (y = -y) ? ANG180+tantoangle[slope_div(y,x)] :   /* octant 4 */
+                              ANG270-1-tantoangle[slope_div(x,y)] : /* octant 5 */
     0;
 }
 
@@ -249,14 +249,14 @@ angle_t R_PointToAngleEx(fixed_t x, fixed_t y)
 
 angle_t R_PointToAngleEx2(fixed_t x1, fixed_t y1, fixed_t x, fixed_t y)
 {
-  // [crispy] fix overflows for very long distances
+  /* [crispy] fix overflows for very long distances */
   int64_t y_viewy = (int64_t)y - y1;
   int64_t x_viewx = (int64_t)x - x1;
 
-  // [crispy] the worst that could happen is e.g. INT_MIN-INT_MAX = 2*INT_MIN
+  /* [crispy] the worst that could happen is e.g. INT_MIN-INT_MAX = 2*INT_MIN */
   if (x_viewx < INT_MIN || x_viewx > INT_MAX ||y_viewy < INT_MIN || y_viewy > INT_MAX)
   {
-    // [crispy] preserving the angle by halfing the distance in both directions
+    /* [crispy] preserving the angle by halfing the distance in both directions */
     x = (int)(x_viewx / 2 + x1);
     y = (int)(y_viewy / 2 + y1);
   }
@@ -265,22 +265,22 @@ angle_t R_PointToAngleEx2(fixed_t x1, fixed_t y1, fixed_t x, fixed_t y)
 }
 
 
-//-----------------------------------------------------------------------------
-//
-// ! Returns the pseudoangle between the line p1 to (infinity, p1.y) and the 
-// line from p1 to p2. The pseudoangle has the property that the ordering of 
-// points by true angle anround p1 and ordering of points by pseudoangle are the 
-// same.
-//
-// For clipping exact angles are not needed. Only the ordering matters.
-// This is about as fast as the fixed point R_PointToAngle2 but without
-// the precision issues associated with that function.
-//
-//-----------------------------------------------------------------------------
+/*----------------------------------------------------------------------------- */
+
+/* ! Returns the pseudoangle between the line p1 to (infinity, p1.y) and the */
+/* line from p1 to p2. The pseudoangle has the property that the ordering of */
+/* points by true angle anround p1 and ordering of points by pseudoangle are the */
+/* same. */
+
+/* For clipping exact angles are not needed. Only the ordering matters. */
+/* This is about as fast as the fixed point R_PointToAngle2 but without */
+/* the precision issues associated with that function. */
+
+/*----------------------------------------------------------------------------- */
 
 angle_t R_PointToPseudoAngle (fixed_t x, fixed_t y)
 {
-  // Note: float won't work here as it's less precise than the BAM values being passed as parameters
+  /* Note: float won't work here as it's less precise than the BAM values being passed as parameters */
   double vecx = (double)x - viewx;
   double vecy = (double)y - viewy;
 
@@ -299,31 +299,31 @@ angle_t R_PointToPseudoAngle (fixed_t x, fixed_t y)
   }
 }
 
-//
-// R_InitTextureMapping
-//
-// killough 5/2/98: reformatted
+
+/* R_InitTextureMapping */
+
+/* killough 5/2/98: reformatted */
 
 static void R_InitTextureMapping (void)
 {
   int i,x;
   FieldOfView = FIELDOFVIEW;
 
-  // For widescreen displays, increase the FOV so that the middle part of the
-  // screen that would be visible on a 4:3 display has the requested FOV.
+  /* For widescreen displays, increase the FOV so that the middle part of the */
+  /* screen that would be visible on a 4:3 display has the requested FOV. */
   if (wide_centerx != centerx)
-  { // wide_centerx is what centerx would be if the display was not widescreen
+  { /* wide_centerx is what centerx would be if the display was not widescreen */
     FieldOfView = (int)(atan((double)centerx * tan((double)FieldOfView * M_PI / FINEANGLES) / (double)wide_centerx) * FINEANGLES / M_PI);
     if (FieldOfView > 160 * FINEANGLES / 360)
       FieldOfView = 160 * FINEANGLES / 360;
   }
 
-  // Use tangent table to generate viewangletox:
-  //  viewangletox will give the next greatest x
-  //  after the view angle.
-  //
-  // Calc focallength
-  //  so FIELDOFVIEW angles covers SCREENWIDTH.
+  /* Use tangent table to generate viewangletox: */
+  /*  viewangletox will give the next greatest x */
+  /*  after the view angle. */
+
+  /* Calc focallength */
+  /*  so FIELDOFVIEW angles covers SCREENWIDTH. */
 
   focallength = FixedDiv(centerxfrac, finetangent[FINEANGLES/4 + FieldOfView/2]);
   focallengthy = Scale(centerxfrac, yaspectmul, finetangent[FINEANGLES/4 + FieldOfView/2]);
@@ -350,9 +350,9 @@ static void R_InitTextureMapping (void)
       viewangletox[i] = t;
     }
 
-  // Scan viewangletox[] to generate xtoviewangle[]:
-  //  xtoviewangle will give the smallest view angle
-  //  that maps to x.
+  /* Scan viewangletox[] to generate xtoviewangle[]: */
+  /*  xtoviewangle will give the smallest view angle */
+  /*  that maps to x. */
 
   for (x=0; x<=viewwidth; x++)
     {
@@ -361,7 +361,7 @@ static void R_InitTextureMapping (void)
       xtoviewangle[x] = (i<<ANGLETOFINESHIFT)-ANG90;
     }
 
-  // Take out the fencepost cases from viewangletox.
+  /* Take out the fencepost cases from viewangletox. */
   for (i=0; i<FINEANGLES/2; i++)
     if (viewangletox[i] == -1)
       viewangletox[i] = 0;
@@ -372,11 +372,11 @@ static void R_InitTextureMapping (void)
   clipangle = xtoviewangle[0];
 }
 
-//
-// R_InitLightTables
-// Only inits the zlight table,
-//  because the scalelight table changes with view size.
-//
+
+/* R_InitLightTables */
+/* Only inits the zlight table, */
+/*  because the scalelight table changes with view size. */
+
 
 #define DISTMAP 2
 
@@ -384,7 +384,7 @@ static void R_InitLightTables (void)
 {
   int i;
 
-  // killough 4/4/98: dynamic colormaps
+  /* killough 4/4/98: dynamic colormaps */
   c_zlight = malloc(sizeof(*c_zlight) * numcolormaps);
   c_scalelight = malloc(sizeof(*c_scalelight) * numcolormaps);
 
@@ -392,18 +392,18 @@ static void R_InitLightTables (void)
   LIGHTSEGSHIFT = (render_doom_lightmaps ? 4 : 3);
   LIGHTBRIGHT   = (render_doom_lightmaps ? 1 : 2);
 
-  // Calculate the light levels to use
-  //  for each level / distance combination.
+  /* Calculate the light levels to use */
+  /*  for each level / distance combination. */
   for (i=0; i< LIGHTLEVELS; i++)
     {
-      // SoM: the LIGHTBRIGHT constant must be used to scale the start offset of 
-      // the colormaps, otherwise the levels are staggered and become slightly 
-      // darker.
+      /* SoM: the LIGHTBRIGHT constant must be used to scale the start offset of */
+      /* the colormaps, otherwise the levels are staggered and become slightly */
+      /* darker. */
       int j, startmap = ((LIGHTLEVELS-LIGHTBRIGHT-i)*2)*NUMCOLORMAPS/LIGHTLEVELS;
       for (j=0; j<MAXLIGHTZ; j++)
         {
-    // CPhipps - use 320 here instead of SCREENWIDTH, otherwise hires is
-    //           brighter than normal res
+    /* CPhipps - use 320 here instead of SCREENWIDTH, otherwise hires is */
+    /*           brighter than normal res */
           int scale = FixedDiv ((320/2*FRACUNIT), (j+1)<<LIGHTZSHIFT);
           int t, level = startmap - (scale >>= LIGHTSCALESHIFT)/DISTMAP;
 
@@ -413,20 +413,20 @@ static void R_InitLightTables (void)
             if (level >= NUMCOLORMAPS)
               level = NUMCOLORMAPS-1;
 
-          // killough 3/20/98: Initialize multiple colormaps
+          /* killough 3/20/98: Initialize multiple colormaps */
           level *= 256;
-          for (t=0; t<numcolormaps; t++)         // killough 4/4/98
+          for (t=0; t<numcolormaps; t++)         /* killough 4/4/98 */
             c_zlight[t][i][j] = colormaps[t] + level;
         }
     }
 }
 
-//
-// R_SetViewSize
-// Do not really change anything here,
-//  because it might be in the middle of a refresh.
-// The change will take effect next refresh.
-//
+
+/* R_SetViewSize */
+/* Do not really change anything here, */
+/*  because it might be in the middle of a refresh. */
+/* The change will take effect next refresh. */
+
 
 dboolean setsizeneeded;
 int     setblocks;
@@ -548,9 +548,9 @@ void R_SetupViewScaling(void)
   }
   stretch_params = stretch_params_table[render_stretch_hud];
 
-  // SoM: ANYRES
-  // Moved stuff, reformatted a bit
-  // haleyjd 04/03/05: removed unnecessary FixedDiv calls
+  /* SoM: ANYRES */
+  /* Moved stuff, reformatted a bit */
+  /* haleyjd 04/03/05: removed unnecessary FixedDiv calls */
 
   video.xstep = ((320 << FRACBITS) / 320 / patches_scalex) + 1;
   video.ystep = ((200 << FRACBITS) / 200 / patches_scaley) + 1;
@@ -559,15 +559,15 @@ void R_SetupViewScaling(void)
   video_full.xstep   = ((320 << FRACBITS) / SCREENWIDTH) + 1;
   video_full.ystep   = ((200 << FRACBITS) / SCREENHEIGHT) + 1;
 
-  // SoM: ok, assemble the realx1/x2 arrays differently. To start, we are using floats
-  // to do the scaling which is 100 times more accurate, secondly, I realized that the
-  // reason the old single arrays were causing problems was they was only calculating the 
-  // top-left corner of the scaled pixels. Calculating widths through these arrays is wrong
-  // because the scaling will change the final scaled widths depending on what their unscaled
-  // screen coords were. Thusly, all rectangles should be converted to unscaled x1, y1, x2, y2
-  // coords, scaled, and then converted back to x, y, w, h
-  //
-  // e6y: wide-res
+  /* SoM: ok, assemble the realx1/x2 arrays differently. To start, we are using floats */
+  /* to do the scaling which is 100 times more accurate, secondly, I realized that the */
+  /* reason the old single arrays were causing problems was they was only calculating the */
+  /* top-left corner of the scaled pixels. Calculating widths through these arrays is wrong */
+  /* because the scaling will change the final scaled widths depending on what their unscaled */
+  /* screen coords were. Thusly, all rectangles should be converted to unscaled x1, y1, x2, y2 */
+  /* coords, scaled, and then converted back to x, y, w, h */
+
+  /* e6y: wide-res */
 
   video.width = 320 * patches_scalex;
   video.height = 200 * patches_scaley;
@@ -727,9 +727,9 @@ void R_BuildModelViewMatrix(void)
   m[15] = m[3] * x + m[7] * y + m[11] * z + m[15];
 }
 
-//
-// R_ExecuteSetViewSize
-//
+
+/* R_ExecuteSetViewSize */
+
 
 void R_ExecuteSetViewSize (void)
 {
@@ -746,7 +746,7 @@ void R_ExecuteSetViewSize (void)
       viewheight = SCREENHEIGHT;
       freelookviewheight = viewheight;
     }
-// proff 09/24/98: Added for high-res
+/* proff 09/24/98: Added for high-res */
   else if (setblocks == 10)
     {
       scaledviewwidth = SCREENWIDTH;
@@ -755,7 +755,7 @@ void R_ExecuteSetViewSize (void)
     }
   else
     {
-// proff 08/17/98: Changed for high-res
+/* proff 08/17/98: Changed for high-res */
       scaledviewwidth = setblocks*SCREENWIDTH/10;
       viewheight = (setblocks*(SCREENHEIGHT-ST_SCALED_HEIGHT)/10) & ~7;
       freelookviewheight = setblocks*SCREENHEIGHT/10;
@@ -763,7 +763,7 @@ void R_ExecuteSetViewSize (void)
 
   viewwidth = scaledviewwidth;
 
-  viewheightfrac = viewheight<<FRACBITS;//e6y
+  viewheightfrac = viewheight<<FRACBITS;/*e6y */
 
   centery = viewheight/2;
   centerx = viewwidth/2;
@@ -781,13 +781,13 @@ void R_ExecuteSetViewSize (void)
     cheight = SCREENHEIGHT;
   }
 
-  // e6y: wide-res
+  /* e6y: wide-res */
   projection = wide_centerx<<FRACBITS;
 
-// proff 11/06/98: Added for high-res
-  // calculate projectiony using int_64_t math to avoid overflow when SCREENWIDTH>4228
+/* proff 11/06/98: Added for high-res */
+  /* calculate projectiony using int_64_t math to avoid overflow when SCREENWIDTH>4228 */
   projectiony = (fixed_t)((((int_64_t)cheight * centerx * 320) / 200) / SCREENWIDTH * FRACUNIT);
-  // e6y: this is a precalculated value for more precise flats drawing (see R_MapPlane)
+  /* e6y: this is a precalculated value for more precise flats drawing (see R_MapPlane) */
   viewfocratio = projectiony / wide_centerx;
 
   R_SetupViewScaling();
@@ -796,24 +796,24 @@ void R_ExecuteSetViewSize (void)
 
   R_InitTextureMapping();
 
-  // psprite scales
-  // proff 08/17/98: Changed for high-res
-  // proff 11/06/98: Added for high-res
-  // e6y: wide-res
+  /* psprite scales */
+  /* proff 08/17/98: Changed for high-res */
+  /* proff 11/06/98: Added for high-res */
+  /* e6y: wide-res */
   pspritexscale = (wide_centerx << FRACBITS) / 160;
   pspriteyscale = (((cheight*viewwidth)/SCREENWIDTH) << FRACBITS) / 200;
   pspriteiscale = FixedDiv (FRACUNIT, pspritexscale);
 
-  //e6y: added for GL
+  /*e6y: added for GL */
   pspritexscale_f = (float)wide_centerx/160.0f;
   pspriteyscale_f = (((float)cheight*viewwidth)/(float)SCREENWIDTH) / 200.0f;
 
   skyiscale = (fixed_t)(((uint_64_t)FRACUNIT * SCREENWIDTH * 200) / (viewwidth * SCREENHEIGHT));
 
-	// [RH] Sky height fix for screens not 200 (or 240) pixels tall
+	/* [RH] Sky height fix for screens not 200 (or 240) pixels tall */
 	R_InitSkyMap();
 
-  // thing clipping
+  /* thing clipping */
   for (i=0 ; i<viewwidth ; i++)
     screenheightarray[i] = viewheight;
 
@@ -823,11 +823,11 @@ void R_ExecuteSetViewSize (void)
       distscale[i] = FixedDiv(FRACUNIT,cosadj);
     }
 
-  // e6y
-  // Calculate the light levels to use
-  //  for each level / scale combination.
-  // Calculate the light levels to use
-  //  for each level / scale combination.
+  /* e6y */
+  /* Calculate the light levels to use */
+  /*  for each level / scale combination. */
+  /* Calculate the light levels to use */
+  /*  for each level / scale combination. */
   for (i=0; i<LIGHTLEVELS; i++)
   {
     int j, startmap = ((LIGHTLEVELS-LIGHTBRIGHT-i)*2)*NUMCOLORMAPS/LIGHTLEVELS;
@@ -841,26 +841,26 @@ void R_ExecuteSetViewSize (void)
       if (level >= NUMCOLORMAPS)
         level = NUMCOLORMAPS-1;
 
-      // killough 3/20/98: initialize multiple colormaps
+      /* killough 3/20/98: initialize multiple colormaps */
       level *= 256;
 
-      for (t=0; t<numcolormaps; t++)     // killough 4/4/98
+      for (t=0; t<numcolormaps; t++)     /* killough 4/4/98 */
         c_scalelight[t][i][j] = colormaps[t] + level;
     }
   }
 }
 
-//
-// R_Init
-//
+
+/* R_Init */
+
 
 extern int screenblocks;
 
 void R_Init (void)
 {
-  // CPhipps - R_DrawColumn isn't constant anymore, so must
-  //  initialise in code
-  // current column draw function
+  /* CPhipps - R_DrawColumn isn't constant anymore, so must */
+  /*  initialise in code */
+  /* current column draw function */
   lprintf(LO_INFO, "\nR_LoadTrigTables: ");
   R_LoadTrigTables();
   lprintf(LO_INFO, "\nR_InitData: ");
@@ -878,16 +878,16 @@ void R_Init (void)
   R_InitPatches();
 }
 
-//
-// R_PointInSubsector
-//
-// killough 5/2/98: reformatted, cleaned up
+
+/* R_PointInSubsector */
+
+/* killough 5/2/98: reformatted, cleaned up */
 
 subsector_t *R_PointInSubsector(fixed_t x, fixed_t y)
 {
   int nodenum = numnodes-1;
 
-  // special case for trivial maps (single subsector, no nodes)
+  /* special case for trivial maps (single subsector, no nodes) */
   if (numnodes == 0)
     return subsectors;
 
@@ -896,9 +896,9 @@ subsector_t *R_PointInSubsector(fixed_t x, fixed_t y)
   return &subsectors[nodenum & ~NF_SUBSECTOR];
 }
 
-//
-// R_SetupFreelook
-//
+
+/* R_SetupFreelook */
+
 
 void R_SetupFreelook(void)
 {
@@ -928,9 +928,9 @@ void R_SetupFreelook(void)
   }
 }
 
-//
-// R_SetupMatrix
-//
+
+/* R_SetupMatrix */
+
 
 void R_SetupMatrix(void)
 {
@@ -948,9 +948,9 @@ void R_SetupMatrix(void)
   R_BuildModelViewMatrix();
 }
 
-//
-// R_SetupFrame
-//
+
+/* R_SetupFrame */
+
 
 static void R_SetupFrame (player_t *player)
 {
@@ -970,7 +970,7 @@ static void R_SetupFrame (player_t *player)
 
   R_SetupFreelook();
 
-  // killough 3/20/98, 4/4/98: select colormap based on player status
+  /* killough 3/20/98, 4/4/98: select colormap based on player status */
 
   if (player->mo->subsector->sector->heightsec != -1)
     {
@@ -983,14 +983,14 @@ static void R_SetupFrame (player_t *player)
   else
     cm = 0;
 
-  //e6y: save previous and current colormap
+  /*e6y: save previous and current colormap */
   boom_cm = cm;
 
   fullcolormap = colormaps[cm];
   zlight = c_zlight[cm];
   scalelight = c_scalelight[cm];
 
-  //e6y
+  /*e6y */
   frame_fixedcolormap = player->fixedcolormap;
   if (frame_fixedcolormap < 0 || frame_fixedcolormap > NUMCOLORMAPS)
   {
@@ -999,10 +999,10 @@ static void R_SetupFrame (player_t *player)
 
   if (player->fixedcolormap)
     {
-      // killough 3/20/98: localize scalelightfixed (readability/optimization)
+      /* killough 3/20/98: localize scalelightfixed (readability/optimization) */
       static const lighttable_t *scalelightfixed[MAXLIGHTSCALE];
 
-      fixedcolormap = fullcolormap   // killough 3/20/98: use fullcolormap
+      fixedcolormap = fullcolormap   /* killough 3/20/98: use fullcolormap */
         + player->fixedcolormap*256*sizeof(lighttable_t);
 
       walllights = scalelightfixed;
@@ -1022,9 +1022,9 @@ static void R_SetupFrame (player_t *player)
   validcount++;
 }
 
-//
-// R_ShowStats
-//
+
+/* R_ShowStats */
+
 int rendered_visplanes, rendered_segs, rendered_vissprites;
 dboolean rendering_stats;
 int renderer_fps = 0;
@@ -1056,9 +1056,9 @@ void R_ClearStats(void)
   rendered_vissprites = 0;
 }
 
-//
-// R_RenderView
-//
+
+/* R_RenderView */
+
 void R_RenderPlayerView (player_t* player)
 {
   dboolean automap = (automapmode & am_active) && !(automapmode & am_overlay);
@@ -1067,7 +1067,7 @@ void R_RenderPlayerView (player_t* player)
 
   R_SetupFrame (player);
 
-  // Clear buffers.
+  /* Clear buffers. */
   R_ClearClipSegs ();
   R_ClearDrawSegs ();
   R_ClearPlanes ();
@@ -1077,17 +1077,17 @@ void R_RenderPlayerView (player_t* player)
   {
   } else {
     if (flashing_hom)
-    { // killough 2/10/98: add flashing red HOM indicators
+    { /* killough 2/10/98: add flashing red HOM indicators */
       unsigned char color=(gametic % 20) < 9 ? 0xb0 : 0;
       V_FillRect(0, viewwindowx, viewwindowy, viewwidth, viewheight, color);
       R_DrawViewBorder();
     }
   }
 
-  // check for new console commands.
+  /* check for new console commands. */
 
 
-  // The head node is the last node output.
+  /* The head node is the last node output. */
   R_RenderBSPNode (numnodes-1);
 
 
@@ -1096,14 +1096,14 @@ void R_RenderPlayerView (player_t* player)
 
   R_ResetColumnBuffer();
 
-  // Check for new console commands.
+  /* Check for new console commands. */
 
   if (V_GetMode() != VID_MODEGL) {
     R_DrawMasked ();
     R_ResetColumnBuffer();
   }
 
-  // Check for new console commands.
+  /* Check for new console commands. */
 
   if (V_GetMode() == VID_MODEGL && !automap) {
   }

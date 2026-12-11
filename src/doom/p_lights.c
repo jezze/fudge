@@ -33,27 +33,27 @@
  *
  *-----------------------------------------------------------------------------*/
 
-#include "doomstat.h" //jff 5/18/98
+#include "doomstat.h" /*jff 5/18/98 */
 #include "doomdef.h"
 #include "m_random.h"
 #include "r_main.h"
 #include "p_spec.h"
 #include "p_tick.h"
 
-//////////////////////////////////////////////////////////
-//
-// Lighting action routines, called once per tick
-//
-//////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////// */
 
-//
-// T_FireFlicker()
-//
-// Firelight flicker action routine, called once per tick
-//
-// Passed a fireflicker_t structure containing light levels and timing
-// Returns nothing
-//
+/* Lighting action routines, called once per tick */
+
+/*//////////////////////////////////////////////////////// */
+
+
+/* T_FireFlicker() */
+
+/* Firelight flicker action routine, called once per tick */
+
+/* Passed a fireflicker_t structure containing light levels and timing */
+/* Returns nothing */
+
 void T_FireFlicker (fireflicker_t* flick)
 {
   int amount;
@@ -71,14 +71,14 @@ void T_FireFlicker (fireflicker_t* flick)
   flick->count = 4;
 }
 
-//
-// T_LightFlash()
-//
-// Broken light flashing action routine, called once per tick
-//
-// Passed a lightflash_t structure containing light levels and timing
-// Returns nothing
-//
+
+/* T_LightFlash() */
+
+/* Broken light flashing action routine, called once per tick */
+
+/* Passed a lightflash_t structure containing light levels and timing */
+/* Returns nothing */
+
 void T_LightFlash (lightflash_t* flash)
 {
   if (--flash->count)
@@ -97,14 +97,14 @@ void T_LightFlash (lightflash_t* flash)
 
 }
 
-//
-// T_StrobeFlash()
-//
-// Strobe light flashing action routine, called once per tick
-//
-// Passed a strobe_t structure containing light levels and timing
-// Returns nothing
-//
+
+/* T_StrobeFlash() */
+
+/* Strobe light flashing action routine, called once per tick */
+
+/* Passed a strobe_t structure containing light levels and timing */
+/* Returns nothing */
+
 void T_StrobeFlash (strobe_t*   flash)
 {
   if (--flash->count)
@@ -122,21 +122,21 @@ void T_StrobeFlash (strobe_t*   flash)
   }
 }
 
-//
-// T_Glow()
-//
-// Glowing light action routine, called once per tick
-//
-// Passed a glow_t structure containing light levels and timing
-// Returns nothing
-//
+
+/* T_Glow() */
+
+/* Glowing light action routine, called once per tick */
+
+/* Passed a glow_t structure containing light levels and timing */
+/* Returns nothing */
+
 
 void T_Glow(glow_t* g)
 {
   switch(g->direction)
   {
     case -1:
-      // light dims
+      /* light dims */
       g->sector->lightlevel -= GLOWSPEED;
       if (g->sector->lightlevel <= g->minlight)
       {
@@ -146,7 +146,7 @@ void T_Glow(glow_t* g)
       break;
 
     case 1:
-      // light brightens
+      /* light brightens */
       g->sector->lightlevel += GLOWSPEED;
       if (g->sector->lightlevel >= g->maxlight)
       {
@@ -157,30 +157,30 @@ void T_Glow(glow_t* g)
   }
 }
 
-//////////////////////////////////////////////////////////
-//
-// Sector lighting type spawners
-//
-// After the map has been loaded, each sector is scanned
-// for specials that spawn thinkers
-//
-//////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////// */
 
-//
-// P_SpawnFireFlicker()
-//
-// Spawns a fire flicker lighting thinker
-//
-// Passed the sector that spawned the thinker
-// Returns nothing
-//
+/* Sector lighting type spawners */
+
+/* After the map has been loaded, each sector is scanned */
+/* for specials that spawn thinkers */
+
+/*//////////////////////////////////////////////////////// */
+
+
+/* P_SpawnFireFlicker() */
+
+/* Spawns a fire flicker lighting thinker */
+
+/* Passed the sector that spawned the thinker */
+/* Returns nothing */
+
 void P_SpawnFireFlicker (sector_t*  sector)
 {
   fireflicker_t*  flick;
 
-  // Note that we are resetting sector attributes.
-  // Nothing special about it during gameplay.
-  sector->special &= ~31; //jff 3/14/98 clear non-generalized sector type
+  /* Note that we are resetting sector attributes. */
+  /* Nothing special about it during gameplay. */
+  sector->special &= ~31; /*jff 3/14/98 clear non-generalized sector type */
 
   flick = Z_Malloc ( sizeof(*flick), PU_LEVSPEC, 0);
 
@@ -194,20 +194,20 @@ void P_SpawnFireFlicker (sector_t*  sector)
   flick->count = 4;
 }
 
-//
-// P_SpawnLightFlash()
-//
-// Spawns a broken light flash lighting thinker
-//
-// Passed the sector that spawned the thinker
-// Returns nothing
-//
+
+/* P_SpawnLightFlash() */
+
+/* Spawns a broken light flash lighting thinker */
+
+/* Passed the sector that spawned the thinker */
+/* Returns nothing */
+
 void P_SpawnLightFlash (sector_t* sector)
 {
   lightflash_t* flash;
 
-  // nothing special about it during gameplay
-  sector->special &= ~31; //jff 3/14/98 clear non-generalized sector type
+  /* nothing special about it during gameplay */
+  sector->special &= ~31; /*jff 3/14/98 clear non-generalized sector type */
 
   flash = Z_Malloc ( sizeof(*flash), PU_LEVSPEC, 0);
 
@@ -224,16 +224,16 @@ void P_SpawnLightFlash (sector_t* sector)
   flash->count = (P_Random(pr_lights)&flash->maxtime)+1;
 }
 
-//
-// P_SpawnStrobeFlash
-//
-// Spawns a blinking light thinker
-//
-// Passed the sector that spawned the thinker, speed of blinking
-// and whether blinking is to by syncrhonous with other sectors
-//
-// Returns nothing
-//
+
+/* P_SpawnStrobeFlash */
+
+/* Spawns a blinking light thinker */
+
+/* Passed the sector that spawned the thinker, speed of blinking */
+/* and whether blinking is to by syncrhonous with other sectors */
+
+/* Returns nothing */
+
 void P_SpawnStrobeFlash
 ( sector_t* sector,
   int   fastOrSlow,
@@ -256,8 +256,8 @@ void P_SpawnStrobeFlash
   if (flash->minlight == flash->maxlight)
     flash->minlight = 0;
 
-  // nothing special about it during gameplay
-  sector->special &= ~31; //jff 3/14/98 clear non-generalized sector type
+  /* nothing special about it during gameplay */
+  sector->special &= ~31; /*jff 3/14/98 clear non-generalized sector type */
 
   if (!inSync)
     flash->count = (P_Random(pr_lights)&7)+1;
@@ -265,14 +265,14 @@ void P_SpawnStrobeFlash
     flash->count = 1;
 }
 
-//
-// P_SpawnGlowingLight()
-//
-// Spawns a glowing light (smooth oscillation from min to max) thinker
-//
-// Passed the sector that spawned the thinker
-// Returns nothing
-//
+
+/* P_SpawnGlowingLight() */
+
+/* Spawns a glowing light (smooth oscillation from min to max) thinker */
+
+/* Passed the sector that spawned the thinker */
+/* Returns nothing */
+
 void P_SpawnGlowingLight(sector_t*  sector)
 {
   glow_t* g;
@@ -288,37 +288,37 @@ void P_SpawnGlowingLight(sector_t*  sector)
   g->thinker.function = T_Glow;
   g->direction = -1;
 
-  sector->special &= ~31; //jff 3/14/98 clear non-generalized sector type
+  sector->special &= ~31; /*jff 3/14/98 clear non-generalized sector type */
 }
 
-//////////////////////////////////////////////////////////
-//
-// Linedef lighting function handlers
-//
-//////////////////////////////////////////////////////////
+/*//////////////////////////////////////////////////////// */
 
-//
-// EV_StartLightStrobing()
-//
-// Start strobing lights (usually from a trigger)
-//
-// Passed the line that activated the strobing
-// Returns true
-//
-// jff 2/12/98 added int return value, fixed return
-//
+/* Linedef lighting function handlers */
+
+/*//////////////////////////////////////////////////////// */
+
+
+/* EV_StartLightStrobing() */
+
+/* Start strobing lights (usually from a trigger) */
+
+/* Passed the line that activated the strobing */
+/* Returns true */
+
+/* jff 2/12/98 added int return value, fixed return */
+
 int EV_StartLightStrobing(line_t* line)
 {
   int   secnum;
   sector_t* sec;
 
   secnum = -1;
-  // start lights strobing in all sectors tagged same as line
+  /* start lights strobing in all sectors tagged same as line */
   while ((secnum = P_FindSectorFromLineTag(line,secnum)) >= 0)
   {
     sec = &sectors[secnum];
-    // if already doing a lighting function, don't start a second
-    if (P_SectorActive(lighting_special,sec)) //jff 2/22/98
+    /* if already doing a lighting function, don't start a second */
+    if (P_SectorActive(lighting_special,sec)) /*jff 2/22/98 */
       continue;
 
     P_SpawnStrobeFlash (sec,SLOWDARK, 0);
@@ -326,28 +326,28 @@ int EV_StartLightStrobing(line_t* line)
   return 1;
 }
 
-//
-// EV_TurnTagLightsOff()
-//
-// Turn line's tagged sector's lights to min adjacent neighbor level
-//
-// Passed the line that activated the lights being turned off
-// Returns true
-//
-// jff 2/12/98 added int return value, fixed return
-//
+
+/* EV_TurnTagLightsOff() */
+
+/* Turn line's tagged sector's lights to min adjacent neighbor level */
+
+/* Passed the line that activated the lights being turned off */
+/* Returns true */
+
+/* jff 2/12/98 added int return value, fixed return */
+
 int EV_TurnTagLightsOff(line_t* line)
 {
   int j;
 
-  // search sectors for those with same tag as activating line
+  /* search sectors for those with same tag as activating line */
 
-  // killough 10/98: replaced inefficient search with fast search
+  /* killough 10/98: replaced inefficient search with fast search */
   for (j = -1; (j = P_FindSectorFromLineTag(line,j)) >= 0;)
     {
       sector_t *sector = sectors + j, *tsec;
       int i, min = sector->lightlevel;
-      // find min neighbor light level
+      /* find min neighbor light level */
       for (i = 0;i < sector->linecount; i++)
   if ((tsec = getNextSector(sector->lines[i], sector)) &&
       tsec->lightlevel < min)
@@ -357,30 +357,30 @@ int EV_TurnTagLightsOff(line_t* line)
   return 1;
 }
 
-//
-// EV_LightTurnOn()
-//
-// Turn sectors tagged to line lights on to specified or max neighbor level
-//
-// Passed the activating line, and a level to set the light to
-// If level passed is 0, the maximum neighbor lighting is used
-// Returns true
-//
-// jff 2/12/98 added int return value, fixed return
-//
+
+/* EV_LightTurnOn() */
+
+/* Turn sectors tagged to line lights on to specified or max neighbor level */
+
+/* Passed the activating line, and a level to set the light to */
+/* If level passed is 0, the maximum neighbor lighting is used */
+/* Returns true */
+
+/* jff 2/12/98 added int return value, fixed return */
+
 int EV_LightTurnOn(line_t *line, int bright)
 {
   int i;
 
-  // search all sectors for ones with same tag as activating line
+  /* search all sectors for ones with same tag as activating line */
 
-  // killough 10/98: replace inefficient search with fast search
+  /* killough 10/98: replace inefficient search with fast search */
   for (i = -1; (i = P_FindSectorFromLineTag(line,i)) >= 0;)
     {
       sector_t *temp, *sector = sectors+i;
-      int j, tbright = bright; //jff 5/17/98 search for maximum PER sector
+      int j, tbright = bright; /*jff 5/17/98 search for maximum PER sector */
 
-      // bright = 0 means to search for highest light level surrounding sector
+      /* bright = 0 means to search for highest light level surrounding sector */
 
       if (!bright)
   for (j = 0;j < sector->linecount; j++)
@@ -390,8 +390,8 @@ int EV_LightTurnOn(line_t *line, int bright)
 
       sector->lightlevel = tbright;
 
-      //jff 5/17/98 unless compatibility optioned
-      //then maximum near ANY tagged sector
+      /*jff 5/17/98 unless compatibility optioned */
+      /*then maximum near ANY tagged sector */
       if (comp[comp_model])
   bright = tbright;
     }
@@ -415,12 +415,12 @@ int EV_LightTurnOnPartway(line_t *line, fixed_t level)
 {
   int i;
 
-  if (level < 0)          // clip at extremes
+  if (level < 0)          /* clip at extremes */
     level = 0;
   if (level > FRACUNIT)
     level = FRACUNIT;
 
-  // search all sectors for ones with same tag as activating line
+  /* search all sectors for ones with same tag as activating line */
   for (i = -1; (i = P_FindSectorFromLineTag(line,i)) >= 0;)
     {
       sector_t *temp, *sector = sectors+i;
@@ -435,7 +435,7 @@ int EV_LightTurnOnPartway(line_t *line, fixed_t level)
         min = temp->lightlevel;
     }
 
-      sector->lightlevel =   // Set level in-between extremes
+      sector->lightlevel =   /* Set level in-between extremes */
   (level * bright + (FRACUNIT-level) * min) >> FRACBITS;
     }
   return 1;

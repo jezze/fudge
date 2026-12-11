@@ -57,7 +57,7 @@ typedef enum overrun_list_s
   OVERFLOW_DONUT,
   OVERFLOW_MISSEDBACKSIDE,
 
-  OVERFLOW_MAX //last
+  OVERFLOW_MAX /*last */
 } overrun_list_t;
 
 extern int overflows_enabled;
@@ -67,15 +67,15 @@ extern const char *overflow_cfgname[OVERFLOW_MAX];
 #define EMULATE(overflow) (overflows_enabled && (overflows[overflow].footer ? overflows[overflow].footer_emulate : overflows[overflow].emulate))
 #define PROCESS(overflow) (overflows_enabled && (overflows[overflow].warn || EMULATE(overflow)))
 
-// e6y
-//
-// intercepts overrun emulation
-// See more information on:
-// doomworld.com/vb/doom-speed-demos/35214-spechits-reject-and-intercepts-overflow-lists
-//
-// Thanks to Simon Howard (fraggle) for refactor the intercepts
-// overrun code so that it should work properly on big endian machines
-// as well as little endian machines.
+/* e6y */
+
+/* intercepts overrun emulation */
+/* See more information on: */
+/* doomworld.com/vb/doom-speed-demos/35214-spechits-reject-and-intercepts-overflow-lists */
+
+/* Thanks to Simon Howard (fraggle) for refactor the intercepts */
+/* overrun code so that it should work properly on big endian machines */
+/* as well as little endian machines. */
 
 #define MAXINTERCEPTS_ORIGINAL 128
 
@@ -89,17 +89,17 @@ typedef struct
 extern intercepts_overrun_t intercepts_overrun[];
 void InterceptsOverrun(int num_intercepts, intercept_t *intercept);
 
-//
-// playeringame overrun emulation
-//
+
+/* playeringame overrun emulation */
+
 
 int PlayeringameOverrun(const mapthing_t* mthing);
 
-//
-// spechit overrun emulation
-//
 
-// Spechit overrun magic value.
+/* spechit overrun emulation */
+
+
+/* Spechit overrun magic value. */
 #define DEFAULT_SPECHIT_MAGIC 0x01C09C98
 
 typedef struct spechit_overrun_param_s
@@ -121,19 +121,19 @@ extern unsigned int spechit_baseaddr;
 
 void SpechitOverrun(spechit_overrun_param_t *params);
 
-//
-// reject overrun emulation
-//
+
+/* reject overrun emulation */
+
 
 void RejectOverrun(int rejectlump, const byte **rejectmatrix, int totallines);
 
-//
-// donut overrun emulation (linedef action 9)
-//
+
+/* donut overrun emulation (linedef action 9) */
+
 
 int DonutOverrun(fixed_t *pfloorheight, short *pfloorpic);
 
 int MissedBackSideOverrun(line_t *line);
 sector_t* GetSectorAtNullAddress(void);
 
-#endif // __G_OVERFLOW__
+#endif /* __G_OVERFLOW__ */

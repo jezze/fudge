@@ -46,8 +46,8 @@
 #include "v_video.h"
 #include "p_spec.h"
 #include "am_map.h"
-#include "d_deh.h"    // Ty 03/27/98 - externalizations
-#include "lprintf.h"  // jff 08/03/98 - declaration of lprintf
+#include "d_deh.h"    /* Ty 03/27/98 - externalizations */
+#include "lprintf.h"  /* jff 08/03/98 - declaration of lprintf */
 #include "g_game.h"
 #include "r_fps.h"
 #include "r_demo.h"
@@ -56,33 +56,33 @@
 
 extern dboolean gamekeydown[];
 
-//jff 1/7/98 default automap colors added
-int mapcolor_back;    // map background
-int mapcolor_grid;    // grid lines color
-int mapcolor_wall;    // normal 1s wall color
-int mapcolor_fchg;    // line at floor height change color
-int mapcolor_cchg;    // line at ceiling height change color
-int mapcolor_clsd;    // line at sector with floor=ceiling color
-int mapcolor_rkey;    // red key color
-int mapcolor_bkey;    // blue key color
-int mapcolor_ykey;    // yellow key color
-int mapcolor_rdor;    // red door color  (diff from keys to allow option)
-int mapcolor_bdor;    // blue door color (of enabling one but not other )
-int mapcolor_ydor;    // yellow door color
-int mapcolor_tele;    // teleporter line color
-int mapcolor_secr;    // secret sector boundary color
-int mapcolor_exit;    // jff 4/23/98 add exit line color
-int mapcolor_unsn;    // computer map unseen line color
-int mapcolor_flat;    // line with no floor/ceiling changes
-int mapcolor_sprt;    // general sprite color
-int mapcolor_item;    // item sprite color
-int mapcolor_frnd;    // friendly sprite color
-int mapcolor_enemy;   // enemy sprite color
-int mapcolor_hair;    // crosshair color
-int mapcolor_sngl;    // single player arrow color
-int mapcolor_plyr[4] = { 112, 88, 64, 32 }; // colors for player arrows in multiplayer
+/*jff 1/7/98 default automap colors added */
+int mapcolor_back;    /* map background */
+int mapcolor_grid;    /* grid lines color */
+int mapcolor_wall;    /* normal 1s wall color */
+int mapcolor_fchg;    /* line at floor height change color */
+int mapcolor_cchg;    /* line at ceiling height change color */
+int mapcolor_clsd;    /* line at sector with floor=ceiling color */
+int mapcolor_rkey;    /* red key color */
+int mapcolor_bkey;    /* blue key color */
+int mapcolor_ykey;    /* yellow key color */
+int mapcolor_rdor;    /* red door color  (diff from keys to allow option) */
+int mapcolor_bdor;    /* blue door color (of enabling one but not other ) */
+int mapcolor_ydor;    /* yellow door color */
+int mapcolor_tele;    /* teleporter line color */
+int mapcolor_secr;    /* secret sector boundary color */
+int mapcolor_exit;    /* jff 4/23/98 add exit line color */
+int mapcolor_unsn;    /* computer map unseen line color */
+int mapcolor_flat;    /* line with no floor/ceiling changes */
+int mapcolor_sprt;    /* general sprite color */
+int mapcolor_item;    /* item sprite color */
+int mapcolor_frnd;    /* friendly sprite color */
+int mapcolor_enemy;   /* enemy sprite color */
+int mapcolor_hair;    /* crosshair color */
+int mapcolor_sngl;    /* single player arrow color */
+int mapcolor_plyr[4] = { 112, 88, 64, 32 }; /* colors for player arrows in multiplayer */
 
-//jff 3/9/98 add option to not show secret sectors until entered
+/*jff 3/9/98 add option to not show secret sectors until entered */
 int map_secret_after;
 
 int map_always_updates;
@@ -106,32 +106,32 @@ const char *map_things_appearance_list[map_things_appearance_max] =
   "scaled",
 };
 
-// drawing stuff
+/* drawing stuff */
 #define FB    0
 
-// scale on entry
+/* scale on entry */
 #define INITSCALEMTOF (.2*FRACUNIT)
-// how much the automap moves window per tic in frame-buffer coordinates
-// moves 140 pixels in 1 second
+/* how much the automap moves window per tic in frame-buffer coordinates */
+/* moves 140 pixels in 1 second */
 #define F_PANINC  (gamekeydown[key_speed] ? map_scroll_speed * 2 : map_scroll_speed)
-// how much zoom-in per tic
-// goes to 2x in 1 second
+/* how much zoom-in per tic */
+/* goes to 2x in 1 second */
 #define M_ZOOMIN        ((int) ((float)FRACUNIT * (1.00f + F_PANINC / 200.0f)))
-// how much zoom-out per tic
-// pulls out to 0.5x in 1 second
+/* how much zoom-out per tic */
+/* pulls out to 0.5x in 1 second */
 #define M_ZOOMOUT       ((int) ((float)FRACUNIT / (1.00f + F_PANINC / 200.0f)))
 
-#define PLAYERRADIUS    (16*(1<<MAPBITS)) // e6y
+#define PLAYERRADIUS    (16*(1<<MAPBITS)) /* e6y */
 
-// translates between frame-buffer and map distances
+/* translates between frame-buffer and map distances */
 #define FTOM(x) FixedMul(((x)<<16),scale_ftom)
-// e6y: int64 version to avoid overflows
-//#define MTOF(x) (FixedMul((x),scale_mtof)>>16)
+/* e6y: int64 version to avoid overflows */
+/*#define MTOF(x) (FixedMul((x),scale_mtof)>>16) */
 #define MTOF(x) (fixed_t)((((int_64_t)(x) * scale_mtof) >> FRACBITS)>>FRACBITS)
-// translates between frame-buffer and map coordinates
+/* translates between frame-buffer and map coordinates */
 #define CXMTOF(x)  (f_x + MTOF((x)-m_x))
 #define CYMTOF(y)  (f_y + (f_h - MTOF((y)-m_y)))
-// precise versions
+/* precise versions */
 #define MTOF_F(x) (((float)(x)*scale_mtof)/(float)FRACUNIT/(float)FRACUNIT)
 #define CXMTOF_F(x)  ((float)f_x + MTOF_F((x)-m_x))
 #define CYMTOF_F(y)  ((float)f_y + (f_h - MTOF_F((y)-m_y)))
@@ -141,20 +141,20 @@ typedef struct
     mpoint_t a, b;
 } mline_t;
 
-//
-// The vector graphics for the automap.
-//  A line drawing of the player pointing right,
-//   starting from the middle.
-//
+
+/* The vector graphics for the automap. */
+/*  A line drawing of the player pointing right, */
+/*   starting from the middle. */
+
 #define R ((8*PLAYERRADIUS)/7)
 mline_t player_arrow[] =
 {
-  { { -R+R/8, 0 }, { R, 0 } }, // -----
-  { { R, 0 }, { R-R/2, R/4 } },  // ----->
+  { { -R+R/8, 0 }, { R, 0 } }, /* ----- */
+  { { R, 0 }, { R-R/2, R/4 } },  /* -----> */
   { { R, 0 }, { R-R/2, -R/4 } },
-  { { -R+R/8, 0 }, { -R-R/8, R/4 } }, // >---->
+  { { -R+R/8, 0 }, { -R-R/8, R/4 } }, /* >----> */
   { { -R+R/8, 0 }, { -R-R/8, -R/4 } },
-  { { -R+3*R/8, 0 }, { -R+R/8, R/4 } }, // >>--->
+  { { -R+3*R/8, 0 }, { -R+R/8, R/4 } }, /* >>---> */
   { { -R+3*R/8, 0 }, { -R+R/8, -R/4 } }
 };
 #undef R
@@ -162,26 +162,26 @@ mline_t player_arrow[] =
 
 #define R ((8*PLAYERRADIUS)/7)
 mline_t cheat_player_arrow[] =
-{ // killough 3/22/98: He's alive, Jim :)
-  { { -R+R/8, 0 }, { R, 0 } }, // -----
-  { { R, 0 }, { R-R/2, R/4 } },  // ----->
+{ /* killough 3/22/98: He's alive, Jim :) */
+  { { -R+R/8, 0 }, { R, 0 } }, /* ----- */
+  { { R, 0 }, { R-R/2, R/4 } },  /* -----> */
   { { R, 0 }, { R-R/2, -R/4 } },
-  { { -R+R/8, 0 }, { -R-R/8, R/4 } }, // >---->
+  { { -R+R/8, 0 }, { -R-R/8, R/4 } }, /* >----> */
   { { -R+R/8, 0 }, { -R-R/8, -R/4 } },
-  { { -R+3*R/8, 0 }, { -R+R/8, R/4 } }, // >>--->
+  { { -R+3*R/8, 0 }, { -R+R/8, R/4 } }, /* >>---> */
   { { -R+3*R/8, 0 }, { -R+R/8, -R/4 } },
-  { { -R/10-R/6, R/4}, {-R/10-R/6, -R/4} },  // J
+  { { -R/10-R/6, R/4}, {-R/10-R/6, -R/4} },  /* J */
   { { -R/10-R/6, -R/4}, {-R/10-R/6-R/8, -R/4} },
   { { -R/10-R/6-R/8, -R/4}, {-R/10-R/6-R/8, -R/8} },
-  { { -R/10, R/4}, {-R/10, -R/4}},           // F
+  { { -R/10, R/4}, {-R/10, -R/4}},           /* F */
   { { -R/10, R/4}, {-R/10+R/8, R/4}},
-  { { -R/10+R/4, R/4}, {-R/10+R/4, -R/4}},   // F
+  { { -R/10+R/4, R/4}, {-R/10+R/4, -R/4}},   /* F */
   { { -R/10+R/4, R/4}, {-R/10+R/4+R/8, R/4}},
 };
 #undef R
 #define NUMCHEATPLYRLINES (sizeof(cheat_player_arrow)/sizeof(mline_t))
 
-//jff 1/5/98 new symbol for keys on automap
+/*jff 1/5/98 new symbol for keys on automap */
 #define R (FRACUNIT)
 mline_t cross_mark[] =
 {
@@ -190,7 +190,7 @@ mline_t cross_mark[] =
 };
 #undef R
 #define NUMCROSSMARKLINES (sizeof(cross_mark)/sizeof(mline_t))
-//jff 1/5/98 end of new symbol
+/*jff 1/5/98 end of new symbol */
 
 #define R (FRACUNIT)
 mline_t thintriangle_guy[] =
@@ -202,66 +202,66 @@ mline_t thintriangle_guy[] =
 #undef R
 #define NUMTHINTRIANGLEGUYLINES (sizeof(thintriangle_guy)/sizeof(mline_t))
 
-int ddt_cheating = 0;         // killough 2/7/98: make global, rename to ddt_*
+int ddt_cheating = 0;         /* killough 2/7/98: make global, rename to ddt_* */
 
-static int leveljuststarted = 1;       // kluge until AM_LevelInit() is called
+static int leveljuststarted = 1;       /* kluge until AM_LevelInit() is called */
 
-enum automapmode_e automapmode; // Mode that the automap is in
+enum automapmode_e automapmode; /* Mode that the automap is in */
 
-// location of window on screen
+/* location of window on screen */
 static int  f_x;
 static int  f_y;
 
-// size of window on screen
+/* size of window on screen */
 static int  f_w;
 static int  f_h;
 
-static mpoint_t m_paninc;    // how far the window pans each tic (map coords)
-static fixed_t mtof_zoommul; // how far the window zooms each tic (map coords)
-static fixed_t ftom_zoommul; // how far the window zooms each tic (fb coords)
+static mpoint_t m_paninc;    /* how far the window pans each tic (map coords) */
+static fixed_t mtof_zoommul; /* how far the window zooms each tic (map coords) */
+static fixed_t ftom_zoommul; /* how far the window zooms each tic (fb coords) */
 static fixed_t curr_mtof_zoommul;
 
-static fixed_t m_x, m_y;     // LL x,y window location on the map (map coords)
-static fixed_t m_x2, m_y2;   // UR x,y window location on the map (map coords)
+static fixed_t m_x, m_y;     /* LL x,y window location on the map (map coords) */
+static fixed_t m_x2, m_y2;   /* UR x,y window location on the map (map coords) */
 
 static fixed_t prev_m_x, prev_m_y;
 
-//
-// width/height of window on map (map coords)
-//
+
+/* width/height of window on map (map coords) */
+
 static fixed_t  m_w;
 static fixed_t  m_h;
 
-// based on level size
+/* based on level size */
 static fixed_t  min_x;
 static fixed_t  min_y;
 static fixed_t  max_x;
 static fixed_t  max_y;
 
-static fixed_t  max_w;          // max_x-min_x,
-static fixed_t  max_h;          // max_y-min_y
+static fixed_t  max_w;          /* max_x-min_x, */
+static fixed_t  max_h;          /* max_y-min_y */
 
-static fixed_t  min_scale_mtof; // used to tell when to stop zooming out
-static fixed_t  max_scale_mtof; // used to tell when to stop zooming in
+static fixed_t  min_scale_mtof; /* used to tell when to stop zooming out */
+static fixed_t  max_scale_mtof; /* used to tell when to stop zooming in */
 
-// old stuff for recovery later
+/* old stuff for recovery later */
 static fixed_t old_m_w, old_m_h;
 static fixed_t old_m_x, old_m_y;
 
-// used by MTOF to scale from map-to-frame-buffer coords
+/* used by MTOF to scale from map-to-frame-buffer coords */
 static fixed_t scale_mtof = (fixed_t)INITSCALEMTOF;
-// used by FTOM to scale from frame-buffer-to-map coords (=1/scale_mtof)
+/* used by FTOM to scale from frame-buffer-to-map coords (=1/scale_mtof) */
 static fixed_t scale_ftom;
 static fixed_t prev_scale_mtof = (fixed_t)INITSCALEMTOF;
 
-static player_t *plr;           // the player represented by an arrow
+static player_t *plr;           /* the player represented by an arrow */
 
-// killough 2/22/98: Remove limit on automap marks,
-// and make variables external for use in savegames.
+/* killough 2/22/98: Remove limit on automap marks, */
+/* and make variables external for use in savegames. */
 
-markpoint_t *markpoints = NULL;    // where the points are
-int markpointnum = 0; // next point to be assigned (also number of points now)
-int markpointnum_max = 0;       // killough 2/22/98
+markpoint_t *markpoints = NULL;    /* where the points are */
+int markpointnum = 0; /* next point to be assigned (also number of points now) */
+int markpointnum_max = 0;       /* killough 2/22/98 */
 
 static dboolean stopped = true;
 
@@ -284,13 +284,13 @@ static void AM_SetFPointFloatValue(fpoint_t *p)
 {
 }
 
-//
-// AM_activateNewScale()
-//
-// Changes the map scale after zooming or translating
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_activateNewScale() */
+
+/* Changes the map scale after zooming or translating */
+
+/* Passed nothing, returns nothing */
+
 static void AM_activateNewScale(void)
 {
   m_x += m_w/2;
@@ -303,14 +303,14 @@ static void AM_activateNewScale(void)
   m_y2 = m_y + m_h;
 }
 
-//
-// AM_saveScaleAndLoc()
-//
-// Saves the current center and zoom
-// Affects the variables that remember old scale and loc
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_saveScaleAndLoc() */
+
+/* Saves the current center and zoom */
+/* Affects the variables that remember old scale and loc */
+
+/* Passed nothing, returns nothing */
+
 static void AM_saveScaleAndLoc(void)
 {
   old_m_x = m_x;
@@ -319,14 +319,14 @@ static void AM_saveScaleAndLoc(void)
   old_m_h = m_h;
 }
 
-//
-// AM_restoreScaleAndLoc()
-//
-// restores the center and zoom from locally saved values
-// Affects global variables for location and scale
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_restoreScaleAndLoc() */
+
+/* restores the center and zoom from locally saved values */
+/* Affects global variables for location and scale */
+
+/* Passed nothing, returns nothing */
+
 static void AM_restoreScaleAndLoc(void)
 {
   m_w = old_m_w;
@@ -338,13 +338,13 @@ static void AM_restoreScaleAndLoc(void)
   }
   else
   {
-    m_x = (viewx >> FRACTOMAPBITS) - m_w/2;//e6y
-    m_y = (viewy >> FRACTOMAPBITS) - m_h/2;//e6y
+    m_x = (viewx >> FRACTOMAPBITS) - m_w/2;/*e6y */
+    m_y = (viewy >> FRACTOMAPBITS) - m_h/2;/*e6y */
   }
   m_x2 = m_x + m_w;
   m_y2 = m_y + m_h;
 
-  // Change the scaling multipliers
+  /* Change the scaling multipliers */
   scale_mtof = FixedDiv(f_w<<FRACBITS, m_w);
   scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
 }
@@ -367,18 +367,18 @@ void AM_setMarkParams(int num)
   }
 }
 
-//
-// AM_addMark()
-//
-// Adds a marker at the current location
-// Affects global variables for marked points
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_addMark() */
+
+/* Adds a marker at the current location */
+/* Affects global variables for marked points */
+
+/* Passed nothing, returns nothing */
+
 static void AM_addMark(void)
 {
-  // killough 2/22/98:
-  // remove limit on automap marks
+  /* killough 2/22/98: */
+  /* remove limit on automap marks */
 
   if (markpointnum >= markpointnum_max)
     markpoints = realloc(markpoints,
@@ -391,14 +391,14 @@ static void AM_addMark(void)
   markpointnum++;
 }
 
-//
-// AM_findMinMaxBoundaries()
-//
-// Determines bounding box of all vertices,
-// sets global variables controlling zoom range.
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_findMinMaxBoundaries() */
+
+/* Determines bounding box of all vertices, */
+/* sets global variables controlling zoom range. */
+
+/* Passed nothing, returns nothing */
+
 static void AM_findMinMaxBoundaries(void)
 {
   int i;
@@ -421,8 +421,8 @@ static void AM_findMinMaxBoundaries(void)
       max_y = vertexes[i].y;
   }
 
-  max_w = (max_x >>= FRACTOMAPBITS) - (min_x >>= FRACTOMAPBITS);//e6y
-  max_h = (max_y >>= FRACTOMAPBITS) - (min_y >>= FRACTOMAPBITS);//e6y
+  max_w = (max_x >>= FRACTOMAPBITS) - (min_x >>= FRACTOMAPBITS);/*e6y */
+  max_h = (max_y >>= FRACTOMAPBITS) - (min_y >>= FRACTOMAPBITS);/*e6y */
 
   a = FixedDiv(f_w<<FRACBITS, max_w);
   b = FixedDiv(f_h<<FRACBITS, max_h);
@@ -431,13 +431,13 @@ static void AM_findMinMaxBoundaries(void)
   max_scale_mtof = FixedDiv(f_h<<FRACBITS, 2*PLAYERRADIUS);
 }
 
-//
-// AM_changeWindowLoc()
-//
-// Moves the map window by the global variables m_paninc.x, m_paninc.y
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_changeWindowLoc() */
+
+/* Moves the map window by the global variables m_paninc.x, m_paninc.y */
+
+/* Passed nothing, returns nothing */
+
 static void AM_changeWindowLoc(void)
 {
   fixed_t incx, incy;
@@ -483,9 +483,9 @@ static void AM_changeWindowLoc(void)
   m_y2 = m_y + m_h;
 }
 
-//
-// AM_SetScale
-//
+
+/* AM_SetScale */
+
 void AM_SetScale(void)
 {
   AM_findMinMaxBoundaries();
@@ -495,9 +495,9 @@ void AM_SetScale(void)
   scale_ftom = FixedDiv(FRACUNIT, scale_mtof);
 }
 
-//
-// AM_SetPosition
-//
+
+/* AM_SetPosition */
+
 void AM_SetPosition(void)
 {
   if (automapmode & am_overlay)
@@ -519,22 +519,22 @@ void AM_SetPosition(void)
   }
   else
   {
-    //default
+    /*default */
     f_x = f_y = 0;
-    f_w = SCREENWIDTH;           // killough 2/7/98: get rid of finit_ vars
-    f_h = SCREENHEIGHT-ST_SCALED_HEIGHT;// to allow runtime setting of width/height
+    f_w = SCREENWIDTH;           /* killough 2/7/98: get rid of finit_ vars */
+    f_h = SCREENHEIGHT-ST_SCALED_HEIGHT;/* to allow runtime setting of width/height */
   }
 }
 
-//
-// AM_initVariables()
-//
-// Initialize the variables for the automap
-//
-// Affects the automap global variables
-// Status bar is notified that the automap has been entered
-// Passed nothing, returns nothing
-//
+
+/* AM_initVariables() */
+
+/* Initialize the variables for the automap */
+
+/* Affects the automap global variables */
+/* Status bar is notified that the automap has been entered */
+/* Passed nothing, returns nothing */
+
 static void AM_initVariables(void)
 {
   int pnum;
@@ -549,25 +549,25 @@ static void AM_initVariables(void)
   m_w = FTOM(f_w);
   m_h = FTOM(f_h);
 
-  // find player to center on initially
+  /* find player to center on initially */
   if (!playeringame[pnum = consoleplayer])
   for (pnum=0;pnum<MAXPLAYERS;pnum++)
     if (playeringame[pnum])
   break;
 
   plr = &players[pnum];
-  m_x = (plr->mo->x >> FRACTOMAPBITS) - m_w/2;//e6y
-  m_y = (plr->mo->y >> FRACTOMAPBITS) - m_h/2;//e6y
+  m_x = (plr->mo->x >> FRACTOMAPBITS) - m_w/2;/*e6y */
+  m_y = (plr->mo->y >> FRACTOMAPBITS) - m_h/2;/*e6y */
   AM_Ticker();
   AM_changeWindowLoc();
 
-  // for saving & restoring
+  /* for saving & restoring */
   old_m_x = m_x;
   old_m_y = m_y;
   old_m_w = m_w;
   old_m_h = m_h;
 
-  // inform the status bar of the change
+  /* inform the status bar of the change */
   ST_Responder(&st_notify);
 }
 
@@ -577,45 +577,45 @@ void AM_SetResolution(void)
   AM_SetScale();
 }
 
-//
-// AM_loadPics()
-//
+
+/* AM_loadPics() */
+
 static void AM_loadPics(void)
 {
-  // cph - mark numbers no longer needed cached
+  /* cph - mark numbers no longer needed cached */
 }
 
-//
-// AM_unloadPics()
-//
+
+/* AM_unloadPics() */
+
 static void AM_unloadPics(void)
 {
-  // cph - mark numbers no longer needed cached
+  /* cph - mark numbers no longer needed cached */
 }
 
-//
-// AM_clearMarks()
-//
-// Sets the number of marks to 0, thereby clearing them from the display
-//
-// Affects the global variable markpointnum
-// Passed nothing, returns nothing
-//
+
+/* AM_clearMarks() */
+
+/* Sets the number of marks to 0, thereby clearing them from the display */
+
+/* Affects the global variable markpointnum */
+/* Passed nothing, returns nothing */
+
 void AM_clearMarks(void)
 {
   markpointnum = 0;
 }
 
-//
-// AM_LevelInit()
-//
-// Initialize the automap at the start of a new level
-// should be called at the start of every level
-//
-// Passed nothing, returns nothing
-// Affects automap's global variables
-//
-// CPhipps - get status bar height from status bar code
+
+/* AM_LevelInit() */
+
+/* Initialize the automap at the start of a new level */
+/* should be called at the start of every level */
+
+/* Passed nothing, returns nothing */
+/* Affects automap's global variables */
+
+/* CPhipps - get status bar height from status bar code */
 static void AM_LevelInit(void)
 {
   leveljuststarted = 0;
@@ -624,13 +624,13 @@ static void AM_LevelInit(void)
   AM_SetScale();
 }
 
-//
-// AM_Stop()
-//
-// Cease automap operations, unload patches, notify status bar
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_Stop() */
+
+/* Cease automap operations, unload patches, notify status bar */
+
+/* Passed nothing, returns nothing */
+
 void AM_Stop (void)
 {
   static event_t st_notify = { 0, ev_keyup, AM_MSGEXITED, 0 };
@@ -641,16 +641,16 @@ void AM_Stop (void)
   stopped = true;
 }
 
-//
-// AM_Start()
-//
-// Start up automap operations,
-//  if a new level, or game start, (re)initialize level variables
-//  init map variables
-//  load mark patches
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_Start() */
+
+/* Start up automap operations, */
+/*  if a new level, or game start, (re)initialize level variables */
+/*  init map variables */
+/*  load mark patches */
+
+/* Passed nothing, returns nothing */
+
 void AM_Start(void)
 {
   static int lastlevel = -1, lastepisode = -1;
@@ -669,13 +669,13 @@ void AM_Start(void)
   AM_loadPics();
 }
 
-//
-// AM_minOutWindowScale()
-//
-// Set the window scale to the maximum size
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_minOutWindowScale() */
+
+/* Set the window scale to the maximum size */
+
+/* Passed nothing, returns nothing */
+
 static void AM_minOutWindowScale(void)
 {
   scale_mtof = min_scale_mtof;
@@ -683,13 +683,13 @@ static void AM_minOutWindowScale(void)
   AM_activateNewScale();
 }
 
-//
-// AM_maxOutWindowScale(void)
-//
-// Set the window scale to the minimum size
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_maxOutWindowScale(void) */
+
+/* Set the window scale to the minimum size */
+
+/* Passed nothing, returns nothing */
+
 static void AM_maxOutWindowScale(void)
 {
   scale_mtof = max_scale_mtof;
@@ -697,25 +697,25 @@ static void AM_maxOutWindowScale(void)
   AM_activateNewScale();
 }
 
-//
-// AM_Responder()
-//
-// Handle events (user inputs) in automap mode
-//
-// Passed an input event, returns true if its handled
-//
+
+/* AM_Responder() */
+
+/* Handle events (user inputs) in automap mode */
+
+/* Passed an input event, returns true if its handled */
+
 dboolean AM_Responder
 ( event_t*  ev )
 {
   int rc;
   static int bigstate=0;
-  int ch;                                                       // phares
+  int ch;                                                       /* phares */
 
   rc = false;
 
   if (!(automapmode & am_active))
   {
-    if (ev->type == ev_keydown && ev->data1 == key_map)         // phares
+    if (ev->type == ev_keydown && ev->data1 == key_map)         /* phares */
     {
       AM_Start ();
       rc = true;
@@ -724,9 +724,9 @@ dboolean AM_Responder
   else if (ev->type == ev_keydown)
   {
     rc = true;
-    ch = ev->data1;                                             // phares
-    if (ch == key_map_right)                                    //    |
-      if (!(automapmode & am_follow))                           //    V
+    ch = ev->data1;                                             /* phares */
+    if (ch == key_map_right)                                    /*    | */
+      if (!(automapmode & am_follow))                           /*    V */
         m_paninc.x = FTOM(F_PANINC);
       else
         rc = false;
@@ -775,14 +775,14 @@ dboolean AM_Responder
     }
     else if (ch == key_map_follow)
     {
-      automapmode ^= am_follow;     // CPhipps - put all automap mode stuff into one enum
-      // Ty 03/27/98 - externalized
+      automapmode ^= am_follow;     /* CPhipps - put all automap mode stuff into one enum */
+      /* Ty 03/27/98 - externalized */
       plr->message = (automapmode & am_follow) ? s_AMSTR_FOLLOWON : s_AMSTR_FOLLOWOFF;
     }
     else if (ch == key_map_grid)
     {
-      automapmode ^= am_grid;      // CPhipps
-      // Ty 03/27/98 - *not* externalized
+      automapmode ^= am_grid;      /* CPhipps */
+      /* Ty 03/27/98 - *not* externalized */
       plr->message = (automapmode & am_grid) ? s_AMSTR_GRIDON : s_AMSTR_GRIDOFF;
     }
     else if (ch == key_map_mark)
@@ -794,9 +794,9 @@ dboolean AM_Responder
     }
     else if (ch == key_map_clear)
     {
-      AM_clearMarks();  // Ty 03/27/98 - *not* externalized
-      plr->message = s_AMSTR_MARKSCLEARED;                      //    ^
-    }                                                           //    |
+      AM_clearMarks();  /* Ty 03/27/98 - *not* externalized */
+      plr->message = s_AMSTR_MARKSCLEARED;                      /*    ^ */
+    }                                                           /*    | */
     else if (ch == key_map_rotate) {
       automapmode ^= am_rotate;
       plr->message = (automapmode & am_rotate) ? s_AMSTR_ROTATEON : s_AMSTR_ROTATEOFF;
@@ -808,7 +808,7 @@ dboolean AM_Responder
       AM_initVariables();
       plr->message = (automapmode & am_overlay) ? s_AMSTR_OVERLAYON : s_AMSTR_OVERLAYOFF;
     }
-    else                                                        // phares
+    else                                                        /* phares */
     {
       rc = false;
     }
@@ -847,16 +847,16 @@ dboolean AM_Responder
   return rc;
 }
 
-//
-// AM_rotate()
-//
-// Rotation in 2D.
-// Used to rotate player arrow line character.
-//
-// Passed the coordinates of a point, and an angle
-// Returns the coordinates rotated by the angle
-//
-// CPhipps - made static & enhanced for automap rotation
+
+/* AM_rotate() */
+
+/* Rotation in 2D. */
+/* Used to rotate player arrow line character. */
+
+/* Passed the coordinates of a point, and an angle */
+/* Returns the coordinates rotated by the angle */
+
+/* CPhipps - made static & enhanced for automap rotation */
 
 static void AM_rotate(fixed_t* x,  fixed_t* y, angle_t a)
 {
@@ -895,13 +895,13 @@ void AM_rotatePoint(mpoint_t *p)
   p->x = tmpx;
 }
 
-//
-// AM_changeWindowScale()
-//
-// Automap zooming
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_changeWindowScale() */
+
+/* Automap zooming */
+
+/* Passed nothing, returns nothing */
+
 static void AM_changeWindowScale(void)
 {
   if (movement_smooth)
@@ -935,13 +935,13 @@ static void AM_changeWindowScale(void)
     AM_activateNewScale();
 }
 
-//
-// AM_doFollowPlayer()
-//
-// Turn on follow mode - the map scrolls opposite to player motion
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_doFollowPlayer() */
+
+/* Turn on follow mode - the map scrolls opposite to player motion */
+
+/* Passed nothing, returns nothing */
+
 static void AM_doFollowPlayer(void)
 {
   m_x = (viewx >> FRACTOMAPBITS) - m_w/2;
@@ -950,13 +950,13 @@ static void AM_doFollowPlayer(void)
   m_y2 = m_y + m_h;
 }
 
-//
-// AM_Ticker()
-//
-// Updates on gametic - enter follow mode, zoom, or change map location
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_Ticker() */
+
+/* Updates on gametic - enter follow mode, zoom, or change map location */
+
+/* Passed nothing, returns nothing */
+
 void AM_Ticker (void)
 {
   prev_scale_mtof = scale_mtof;
@@ -964,19 +964,19 @@ void AM_Ticker (void)
   prev_m_y = m_y;
 }
 
-//
-// AM_clipMline()
-//
-// Automap clipping of lines.
-//
-// Based on Cohen-Sutherland clipping algorithm but with a slightly
-// faster reject and precalculated slopes. If the speed is needed,
-// use a hash algorithm to handle the common cases.
-//
-// Passed the line's coordinates on map and in the frame buffer performs
-// clipping on them in the lines frame coordinates.
-// Returns true if any part of line was not clipped
-//
+
+/* AM_clipMline() */
+
+/* Automap clipping of lines. */
+
+/* Based on Cohen-Sutherland clipping algorithm but with a slightly */
+/* faster reject and precalculated slopes. If the speed is needed, */
+/* use a hash algorithm to handle the common cases. */
+
+/* Passed the line's coordinates on map and in the frame buffer performs */
+/* clipping on them in the lines frame coordinates. */
+/* Returns true if any part of line was not clipped */
+
 static dboolean AM_clipMline
 ( mline_t*  ml,
   fline_t*  fl )
@@ -1007,7 +1007,7 @@ static dboolean AM_clipMline
   else if ((mx) >= f_x + f_w) (oc) |= RIGHT;
 
 
-  // do trivial rejects and outcodes
+  /* do trivial rejects and outcodes */
   if (ml->a.y > m_y2)
   outcode1 = TOP;
   else if (ml->a.y < m_y)
@@ -1019,7 +1019,7 @@ static dboolean AM_clipMline
   outcode2 = BOTTOM;
 
   if (outcode1 & outcode2)
-  return false; // trivially outside
+  return false; /* trivially outside */
 
   if (ml->a.x < m_x)
   outcode1 |= LEFT;
@@ -1032,9 +1032,9 @@ static dboolean AM_clipMline
   outcode2 |= RIGHT;
 
   if (outcode1 & outcode2)
-  return false; // trivially outside
+  return false; /* trivially outside */
 
-  // transform to frame-buffer coordinates.
+  /* transform to frame-buffer coordinates. */
   fl->a.x = CXMTOF(ml->a.x);
   fl->a.y = CYMTOF(ml->a.y);
   fl->b.x = CXMTOF(ml->b.x);
@@ -1056,19 +1056,19 @@ static dboolean AM_clipMline
 
   while (outcode1 | outcode2)
   {
-    // may be partially inside box
-    // find an outside point
+    /* may be partially inside box */
+    /* find an outside point */
     if (outcode1)
       outside = outcode1;
     else
       outside = outcode2;
 
-    // clip to each side
+    /* clip to each side */
     if (outside & TOP)
     {
       dy = fl->a.y - fl->b.y;
       dx = fl->b.x - fl->a.x;
-      // 'int64' math to avoid overflows on long lines
+      /* 'int64' math to avoid overflows on long lines */
       tmp.x = fl->a.x + (fixed_t)(((int_64_t)dx*(fl->a.y-f_y))/dy);
       tmp.y = f_y;
       if (am_frame.precise)
@@ -1134,38 +1134,38 @@ static dboolean AM_clipMline
     }
 
     if (outcode1 & outcode2)
-      return false; // trivially outside
+      return false; /* trivially outside */
   }
 
   return true;
 }
 #undef DOOUTCODE
 
-//
-// AM_drawMline()
-//
-// Clip lines, draw visible parts of lines.
-//
-// Passed the map coordinates of the line, and the color to draw it
-// Color -1 is special and prevents drawing. Color 247 is special and
-// is translated to black, allowing Color 0 to represent feature disable
-// in the defaults file.
-// Returns nothing.
-//
+
+/* AM_drawMline() */
+
+/* Clip lines, draw visible parts of lines. */
+
+/* Passed the map coordinates of the line, and the color to draw it */
+/* Color -1 is special and prevents drawing. Color 247 is special and */
+/* is translated to black, allowing Color 0 to represent feature disable */
+/* in the defaults file. */
+/* Returns nothing. */
+
 static void AM_drawMline
 ( mline_t*  ml,
   int   color )
 {
   static fline_t fl;
 
-  if (color==-1)  // jff 4/3/98 allow not drawing any sort of line
-    return;       // by setting its color to -1
-  if (color==247) // jff 4/3/98 if color is 247 (xparent), use black
+  if (color==-1)  /* jff 4/3/98 allow not drawing any sort of line */
+    return;       /* by setting its color to -1 */
+  if (color==247) /* jff 4/3/98 if color is 247 (xparent), use black */
     color=0;
 
   if (AM_clipMline(ml, &fl))
   {
-    // draws it on frame buffer using fb coords
+    /* draws it on frame buffer using fb coords */
     if (map_use_multisamling)
       V_DrawLineWu(&fl, color);
     else
@@ -1173,14 +1173,14 @@ static void AM_drawMline
   }
 }
 
-//
-// AM_drawGrid()
-//
-// Draws blockmap aligned grid lines.
-//
-// Passed the color to draw the grid lines
-// Returns nothing
-//
+
+/* AM_drawGrid() */
+
+/* Draws blockmap aligned grid lines. */
+
+/* Passed the color to draw the grid lines */
+/* Returns nothing */
+
 static void AM_drawGrid(int color)
 {
   fixed_t x, y;
@@ -1190,8 +1190,8 @@ static void AM_drawGrid(int color)
   fixed_t minx, miny;
   int gridsize = map_grid_size << MAPBITS;
 
-  // [RH] Calculate a minimum for how long the grid lines should be so that
-  // they cover the screen at any rotation.
+  /* [RH] Calculate a minimum for how long the grid lines should be so that */
+  /* they cover the screen at any rotation. */
   minlen = M_DoubleToInt(sqrt ((float)m_w*(float)m_w + (float)m_h*(float)m_h));
   extx = (minlen - m_w) / 2;
   exty = (minlen - m_h) / 2;
@@ -1199,18 +1199,18 @@ static void AM_drawGrid(int color)
   minx = m_x;
   miny = m_y;
 
-  // Fix vanilla automap grid bug: losing grid lines near the map boundary
-  // due to unnecessary addition of MAPBLOCKUNITS to start
-  // Proper math is to just subtract the remainder; AM_drawMLine will take care
-  // of clipping if an extra line is offscreen.
+  /* Fix vanilla automap grid bug: losing grid lines near the map boundary */
+  /* due to unnecessary addition of MAPBLOCKUNITS to start */
+  /* Proper math is to just subtract the remainder; AM_drawMLine will take care */
+  /* of clipping if an extra line is offscreen. */
 
-  // Figure out start of vertical gridlines
+  /* Figure out start of vertical gridlines */
   start = minx - extx;
   if ((start - (bmaporgx>>FRACTOMAPBITS)) % gridsize)
     start -= ((start - (bmaporgx>>FRACTOMAPBITS)) % gridsize);
   end = minx + minlen - extx;
 
-  // draw vertical gridlines
+  /* draw vertical gridlines */
   for (x = start; x < end; x += gridsize)
   {
     ml.a.x = x;
@@ -1230,13 +1230,13 @@ static void AM_drawGrid(int color)
     AM_drawMline(&ml, color);
   }
 
-  // Figure out start of horizontal gridlines
+  /* Figure out start of horizontal gridlines */
   start = miny - exty;
   if ((start - (bmaporgy>>FRACTOMAPBITS)) % gridsize)
     start -= ((start - (bmaporgy>>FRACTOMAPBITS)) % gridsize);
   end = miny + minlen - exty;
 
-  // draw horizontal gridlines
+  /* draw horizontal gridlines */
   for (y = start; y < end; y += gridsize)
   {
     ml.a.x = minx - extx;
@@ -1257,20 +1257,20 @@ static void AM_drawGrid(int color)
   }
 }
 
-//
-// AM_DoorColor()
-//
-// Returns the 'color' or key needed for a door linedef type
-//
-// Passed the type of linedef, returns:
-//   -1 if not a keyed door
-//    0 if a red key required
-//    1 if a blue key required
-//    2 if a yellow key required
-//    3 if a multiple keys required
-//
-// jff 4/3/98 add routine to get color of generalized keyed door
-//
+
+/* AM_DoorColor() */
+
+/* Returns the 'color' or key needed for a door linedef type */
+
+/* Passed the type of linedef, returns: */
+/*   -1 if not a keyed door */
+/*    0 if a red key required */
+/*    1 if a blue key required */
+/*    2 if a yellow key required */
+/*    3 if a multiple keys required */
+
+/* jff 4/3/98 add routine to get color of generalized keyed door */
+
 static int AM_DoorColor(int type)
 {
   if (GenLockedBase <= type && type< GenDoorBase)
@@ -1278,10 +1278,10 @@ static int AM_DoorColor(int type)
     type -= GenLockedBase;
     type = (type & LockedKey) >> LockedKeyShift;
     if (!type || type==7)
-      return 3;  //any or all keys
+      return 3;  /*any or all keys */
     else return (type-1)%3;
   }
-  switch (type)  // closed keyed door
+  switch (type)  /* closed keyed door */
   {
     case 26: case 32: case 99: case 133:
       /*bluekey*/
@@ -1293,32 +1293,32 @@ static int AM_DoorColor(int type)
       /*redkey*/
       return 0;
     default:
-      return -1; //not a keyed door
+      return -1; /*not a keyed door */
   }
 }
 
-//
-// Determines visible lines, draws them.
-// This is LineDef based, not LineSeg based.
-//
-// jff 1/5/98 many changes in this routine
-// backward compatibility not needed, so just changes, no ifs
-// addition of clauses for:
-//    doors opening, keyed door id, secret sectors,
-//    teleports, exit lines, key things
-// ability to suppress any of added features or lines with no height changes
-//
-// support for gamma correction in automap abandoned
-//
-// jff 4/3/98 changed mapcolor_xxxx=0 as control to disable feature
-// jff 4/3/98 changed mapcolor_xxxx=-1 to disable drawing line completely
-//
+
+/* Determines visible lines, draws them. */
+/* This is LineDef based, not LineSeg based. */
+
+/* jff 1/5/98 many changes in this routine */
+/* backward compatibility not needed, so just changes, no ifs */
+/* addition of clauses for: */
+/*    doors opening, keyed door id, secret sectors, */
+/*    teleports, exit lines, key things */
+/* ability to suppress any of added features or lines with no height changes */
+
+/* support for gamma correction in automap abandoned */
+
+/* jff 4/3/98 changed mapcolor_xxxx=0 as control to disable feature */
+/* jff 4/3/98 changed mapcolor_xxxx=-1 to disable drawing line completely */
+
 static void AM_drawWalls(void)
 {
   int i;
   static mline_t l;
 
-  // draw the unclipped visible portions of all lines
+  /* draw the unclipped visible portions of all lines */
   for (i=0;i<numlines;i++)
   {
     if (lines[i].bbox[BOXLEFT] >> FRACTOMAPBITS > am_frame.bbox[BOXRIGHT] ||
@@ -1345,7 +1345,7 @@ static void AM_drawWalls(void)
       AM_SetMPointFloatValue(&l.b);
     }
 
-    // if line has been seen or IDDT has been used
+    /* if line has been seen or IDDT has been used */
     if (ddt_cheating || (lines[i].flags & ML_MAPPED))
     {
       if ((lines[i].flags & ML_DONTDRAW) && !ddt_cheating)
@@ -1403,8 +1403,8 @@ static void AM_drawWalls(void)
 
       if (!lines[i].backsector)
       {
-        // jff 1/10/98 add new color for 1S secret sector boundary
-        if (mapcolor_secr && //jff 4/3/98 0 is disable
+        /* jff 1/10/98 add new color for 1S secret sector boundary */
+        if (mapcolor_secr && /*jff 4/3/98 0 is disable */
             (
              (
               map_secret_after &&
@@ -1418,40 +1418,40 @@ static void AM_drawWalls(void)
              )
             )
           )
-          AM_drawMline(&l, mapcolor_secr); // line bounding secret sector
-        else                               //jff 2/16/98 fixed bug
-          AM_drawMline(&l, mapcolor_wall); // special was cleared
+          AM_drawMline(&l, mapcolor_secr); /* line bounding secret sector */
+        else                               /*jff 2/16/98 fixed bug */
+          AM_drawMline(&l, mapcolor_wall); /* special was cleared */
       }
       else /* now for 2S lines */
       {
-        // jff 1/10/98 add color change for all teleporter types
+        /* jff 1/10/98 add color change for all teleporter types */
         if
         (
             mapcolor_tele && !(lines[i].flags & ML_SECRET) &&
             (lines[i].special == 39 || lines[i].special == 97 ||
             lines[i].special == 125 || lines[i].special == 126)
         )
-        { // teleporters
+        { /* teleporters */
           AM_drawMline(&l, mapcolor_tele);
         }
-        else if (lines[i].flags & ML_SECRET)    // secret door
+        else if (lines[i].flags & ML_SECRET)    /* secret door */
         {
-          AM_drawMline(&l, mapcolor_wall);      // wall color
+          AM_drawMline(&l, mapcolor_wall);      /* wall color */
         }
         else if
         (
             mapcolor_clsd &&
-            !(lines[i].flags & ML_SECRET) &&    // non-secret closed door
+            !(lines[i].flags & ML_SECRET) &&    /* non-secret closed door */
             ((lines[i].backsector->floorheight==lines[i].backsector->ceilingheight) ||
             (lines[i].frontsector->floorheight==lines[i].frontsector->ceilingheight))
         )
         {
-          AM_drawMline(&l, mapcolor_clsd);      // non-secret closed door
-        } //jff 1/6/98 show secret sector 2S lines
+          AM_drawMline(&l, mapcolor_clsd);      /* non-secret closed door */
+        } /*jff 1/6/98 show secret sector 2S lines */
         else if
         (
-            mapcolor_secr && //jff 2/16/98 fixed bug
-            (                    // special was cleared after getting it
+            mapcolor_secr && /*jff 2/16/98 fixed bug */
+            (                    /* special was cleared after getting it */
               (map_secret_after &&
                (
                 (P_WasSecret(lines[i].frontsector)
@@ -1460,8 +1460,8 @@ static void AM_drawWalls(void)
                  && !P_IsSecret(lines[i].backsector))
                )
               )
-              ||  //jff 3/9/98 add logic to not show secret til after entered
-              (   // if map_secret_after is true
+              ||  /*jff 3/9/98 add logic to not show secret til after entered */
+              (   /* if map_secret_after is true */
                 !map_secret_after &&
                  (P_WasSecret(lines[i].frontsector) ||
                   P_WasSecret(lines[i].backsector))
@@ -1469,27 +1469,27 @@ static void AM_drawWalls(void)
             )
         )
         {
-          AM_drawMline(&l, mapcolor_secr); // line bounding secret sector
-        } //jff 1/6/98 end secret sector line change
+          AM_drawMline(&l, mapcolor_secr); /* line bounding secret sector */
+        } /*jff 1/6/98 end secret sector line change */
         else if (lines[i].backsector->floorheight !=
                   lines[i].frontsector->floorheight)
         {
-          AM_drawMline(&l, mapcolor_fchg); // floor level change
+          AM_drawMline(&l, mapcolor_fchg); /* floor level change */
         }
         else if (lines[i].backsector->ceilingheight !=
                   lines[i].frontsector->ceilingheight)
         {
-          AM_drawMline(&l, mapcolor_cchg); // ceiling level change
+          AM_drawMline(&l, mapcolor_cchg); /* ceiling level change */
         }
         else if (mapcolor_flat && ddt_cheating)
         {
-          AM_drawMline(&l, mapcolor_flat); //2S lines that appear only in IDDT
+          AM_drawMline(&l, mapcolor_flat); /*2S lines that appear only in IDDT */
         }
       }
-    } // now draw the lines only visible because the player has computermap
-    else if (plr->powers[pw_allmap]) // computermap visible lines
+    } /* now draw the lines only visible because the player has computermap */
+    else if (plr->powers[pw_allmap]) /* computermap visible lines */
     {
-      if (!(lines[i].flags & ML_DONTDRAW)) // invisible flag lines do not show
+      if (!(lines[i].flags & ML_DONTDRAW)) /* invisible flag lines do not show */
       {
         if
         (
@@ -1509,16 +1509,16 @@ static void AM_drawWalls(void)
   }
 }
 
-//
-// AM_drawLineCharacter()
-//
-// Draws a vector graphic according to numerous parameters
-//
-// Passed the structure defining the vector graphic shape, the number
-// of vectors in it, the scale to draw it at, the angle to draw it at,
-// the color to draw it with, and the map coordinates to draw it at.
-// Returns nothing
-//
+
+/* AM_drawLineCharacter() */
+
+/* Draws a vector graphic according to numerous parameters */
+
+/* Passed the structure defining the vector graphic shape, the number */
+/* of vectors in it, the scale to draw it at, the angle to draw it at, */
+/* the color to draw it with, and the map coordinates to draw it at. */
+/* Returns nothing */
+
 static void AM_drawLineCharacter
 ( mline_t*  lineguy,
   int   lineguylines,
@@ -1531,7 +1531,7 @@ static void AM_drawLineCharacter
   int   i;
   mline_t l;
 
-  if (automapmode & am_rotate) angle -= viewangle - ANG90; // cph
+  if (automapmode & am_rotate) angle -= viewangle - ANG90; /* cph */
 
   for (i=0;i<lineguylines;i++)
   {
@@ -1596,14 +1596,14 @@ INLINE static void AM_GetMobjPosition(mobj_t *mo, mpoint_t *p, angle_t *angle)
   p->y = p->y >> FRACTOMAPBITS;
 }
 
-//
-// AM_drawPlayers()
-//
-// Draws the player arrow in single player,
-// or all the player arrows in a netgame.
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_drawPlayers() */
+
+/* Draws the player arrow in single player, */
+/* or all the player arrows in a netgame. */
+
+/* Passed nothing, returns nothing */
+
 static void AM_drawPlayers(void)
 {
   int   i;
@@ -1650,7 +1650,7 @@ static void AM_drawPlayers(void)
 
       AM_drawLineCharacter (player_arrow, NUMPLYRLINES, scale, angle,
           p->powers[pw_invisibility] ? 246 /* *close* to black */
-          : mapcolor_plyr[i], //jff 1/6/98 use default color
+          : mapcolor_plyr[i], /*jff 1/6/98 use default color */
           pt.x, pt.y);
     }
   }
@@ -1664,14 +1664,14 @@ static void AM_DrawNiceThings(void)
 {
 }
 
-//
-// AM_drawThings()
-//
-// Draws the things on the automap in double IDDT cheat mode
-//
-// Passed colors and colorrange, no longer used
-// Returns nothing
-//
+
+/* AM_drawThings() */
+
+/* Draws the things on the automap in double IDDT cheat mode */
+
+/* Passed colors and colorrange, no longer used */
+/* Returns nothing */
+
 static void AM_drawThings(void)
 {
   int   i;
@@ -1681,14 +1681,14 @@ static void AM_drawThings(void)
   if (ddt_cheating != 2)
     return;
 
-  // for all sectors
+  /* for all sectors */
   for (i=0;i<numsectors;i++)
   {
-   // e6y
-   // Two-pass method for better usability of automap:
-   // The first one will draw all things except enemies
-   // The second one is for enemies only
-   // Stop after first pass if the current sector has no enemies
+   /* e6y */
+   /* Two-pass method for better usability of automap: */
+   /* The first one will draw all things except enemies */
+   /* The second one is for enemies only */
+   /* Stop after first pass if the current sector has no enemies */
    int pass;
    int enemies = 0;
 
@@ -1704,13 +1704,13 @@ static void AM_drawThings(void)
    for (pass = 0; pass < 2; pass += (enemies ? 1 : 2))
    {
     t = sectors[i].thinglist;
-    while (t) // for all things in that sector
+    while (t) /* for all things in that sector */
     {
       mpoint_t p;
       angle_t angle;
       fixed_t scale;
 
-      //e6y: stop if all enemies from current sector already has been drawn
+      /*e6y: stop if all enemies from current sector already has been drawn */
       if (pass == 1 && enemies == 0)
         break;
       if (pass == ((t->flags & (MF_COUNTKILL | MF_CORPSE)) == MF_COUNTKILL ?
@@ -1721,7 +1721,7 @@ static void AM_drawThings(void)
       }
 
       if (map_things_appearance == map_things_appearance_scaled)
-        scale = (BETWEEN(4<<FRACBITS, 256<<FRACBITS, t->radius)>>FRACTOMAPBITS);// * 16 / 20;
+        scale = (BETWEEN(4<<FRACBITS, 256<<FRACBITS, t->radius)>>FRACTOMAPBITS);/* * 16 / 20; */
       else
         scale = 16<<MAPBITS;
 
@@ -1732,18 +1732,18 @@ static void AM_drawThings(void)
       else
         AM_SetMPointFloatValue(&p);
 
-      //jff 1/5/98 case over doomednum of thing being drawn
+      /*jff 1/5/98 case over doomednum of thing being drawn */
       if (mapcolor_rkey || mapcolor_ykey || mapcolor_bkey)
       {
         int color = -1;
         switch(t->info->doomednum)
         {
-          //jff 1/5/98 treat keys special
-          case 38: case 13: //jff  red key
+          /*jff 1/5/98 treat keys special */
+          case 38: case 13: /*jff  red key */
             color = mapcolor_rkey != -1? mapcolor_rkey : mapcolor_sprt; break;
-          case 39: case 6: //jff yellow key
+          case 39: case 6: /*jff yellow key */
             color = mapcolor_ykey != -1? mapcolor_ykey : mapcolor_sprt; break;
-          case 40: case 5: //jff blue key
+          case 40: case 5: /*jff blue key */
             color = mapcolor_bkey != -1? mapcolor_bkey : mapcolor_sprt; break;
         }
 
@@ -1755,8 +1755,8 @@ static void AM_drawThings(void)
           continue;
         }
       }
-      //jff 1/5/98 end added code for keys
-      //jff previously entire code
+      /*jff 1/5/98 end added code for keys */
+      /*jff previously entire code */
       AM_drawLineCharacter(thintriangle_guy, NUMTHINTRIANGLEGUYLINES,
         scale, angle,
         t->flags & MF_FRIEND && !t->player ? mapcolor_frnd : 
@@ -1771,31 +1771,31 @@ static void AM_drawThings(void)
   }
 }
 
-//
-// AM_drawMarks()
-//
-// Draw the marked locations on the automap
-//
-// Passed nothing, returns nothing
-//
-// killough 2/22/98:
-// Rewrote AM_drawMarks(). Removed limit on marks.
-//
+
+/* AM_drawMarks() */
+
+/* Draw the marked locations on the automap */
+
+/* Passed nothing, returns nothing */
+
+/* killough 2/22/98: */
+/* Rewrote AM_drawMarks(). Removed limit on marks. */
+
 static void AM_drawMarks(void)
 {
   int i;
   char namebuf[16] = "AMMNUM0";
 
 
-  for (i = 0; i < markpointnum; i++) // killough 2/22/98: remove automap mark limit
+  for (i = 0; i < markpointnum; i++) /* killough 2/22/98: remove automap mark limit */
   {
     if (markpoints[i].x != -1)
     {
       int k, w;
       mpoint_t p;
       
-      p.x = markpoints[i].x;// - m_x + prev_m_x;
-      p.y = markpoints[i].y;// - m_y + prev_m_y;
+      p.x = markpoints[i].x;/* - m_x + prev_m_x; */
+      p.y = markpoints[i].y;/* - m_y + prev_m_y; */
 
       if (automapmode & am_rotate)
         AM_rotatePoint(&p);
@@ -1848,15 +1848,15 @@ static void AM_drawMarks(void)
   }
 }
 
-//
-// AM_drawCrosshair()
-//
-// Draw the single point crosshair representing map center
-//
-// Passed the color to draw the pixel with
-// Returns nothing
-//
-// CPhipps - made static inline, and use the general pixel plotter function
+
+/* AM_drawCrosshair() */
+
+/* Draw the single point crosshair representing map center */
+
+/* Passed the color to draw the pixel with */
+/* Returns nothing */
+
+/* CPhipps - made static inline, and use the general pixel plotter function */
 
 static void AM_drawCrosshair(int color)
 {
@@ -1891,11 +1891,11 @@ void M_ChangeMapMultisamling(void)
   }
 }
 
-//=============================================================================
-//
-// AM_drawSubsectors
-//
-//=============================================================================
+/*============================================================================= */
+
+/* AM_drawSubsectors */
+
+/*============================================================================= */
 
 void AM_drawSubsectors(void)
 {
@@ -1938,36 +1938,36 @@ static void AM_setFrameVariables(void)
   am_frame.precise = (V_GetMode() == VID_MODEGL);
 }
 
-//
-// AM_Drawer()
-//
-// Draws the entire automap
-//
-// Passed nothing, returns nothing
-//
+
+/* AM_Drawer() */
+
+/* Draws the entire automap */
+
+/* Passed nothing, returns nothing */
+
 
 void AM_Drawer (void)
 {
-  // CPhipps - all automap modes put into one enum
+  /* CPhipps - all automap modes put into one enum */
   if (!(automapmode & am_active))
     return;
 
   if (automapmode & am_follow)
     AM_doFollowPlayer();
 
-  // Change the zoom if necessary
+  /* Change the zoom if necessary */
   if (ftom_zoommul != FRACUNIT)
     AM_changeWindowScale();
 
-  // Change x,y location
+  /* Change x,y location */
   if (m_paninc.x || m_paninc.y)
     AM_changeWindowLoc();
 
   AM_setFrameVariables();
 
 
-  if (!(automapmode & am_overlay)) // cph - If not overlay mode, clear background for the automap
-    V_FillRect(FB, f_x, f_y, f_w, f_h, (byte)mapcolor_back); //jff 1/5/98 background default color
+  if (!(automapmode & am_overlay)) /* cph - If not overlay mode, clear background for the automap */
+    V_FillRect(FB, f_x, f_y, f_w, f_h, (byte)mapcolor_back); /*jff 1/5/98 background default color */
 
   if (map_textured)
   {
@@ -1975,11 +1975,11 @@ void AM_Drawer (void)
   }
 
   if (automapmode & am_grid)
-    AM_drawGrid(mapcolor_grid);      //jff 1/7/98 grid default color
+    AM_drawGrid(mapcolor_grid);      /*jff 1/7/98 grid default color */
   AM_drawWalls();
   AM_drawPlayers();
-  AM_drawThings(); //jff 1/5/98 default double IDDT sprite
-  AM_drawCrosshair(mapcolor_hair);   //jff 1/7/98 default crosshair color
+  AM_drawThings(); /*jff 1/5/98 default double IDDT sprite */
+  AM_drawCrosshair(mapcolor_hair);   /*jff 1/7/98 default crosshair color */
   
 
   AM_drawMarks();

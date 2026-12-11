@@ -33,14 +33,14 @@
 #ifndef __HULIB__
 #define __HULIB__
 
-// We are referring to patches.
+/* We are referring to patches. */
 #include "r_defs.h"
-#include "v_video.h"  //jff 2/16/52 include color range defs
+#include "v_video.h"  /*jff 2/16/52 include color range defs */
 
 
 /* background and foreground screen numbers
  * different from other modules. */
-//e6y #define BG      1
+/*e6y #define BG      1 */
 #define FG      0
 
 /* font stuff
@@ -61,93 +61,93 @@
  *  (parent of Scrolling Text and Input Text widgets) */
 typedef struct
 {
-  // left-justified position of scrolling text window
+  /* left-justified position of scrolling text window */
   int   x;
   int   y;
   int   w;
   int   val;
 
-  const patchnum_t* f;                    // font
-  int   sc;                             // start character
-  //const char *cr;                       //jff 2/16/52 output color range
-  // Proff - Made this an int again. Needed for OpenGL
-  int   cm;                         //jff 2/16/52 output color range
+  const patchnum_t* f;                    /* font */
+  int   sc;                             /* start character */
+  /*const char *cr;                       //jff 2/16/52 output color range */
+  /* Proff - Made this an int again. Needed for OpenGL */
+  int   cm;                         /*jff 2/16/52 output color range */
 
-  // killough 1/23/98: Support multiple lines:
+  /* killough 1/23/98: Support multiple lines: */
   #define MAXLINES 25
 
   int   linelen;
-  char  l[HU_MAXLINELENGTH*MAXLINES+1]; // line of text
-  int   len;                            // current line length
+  char  l[HU_MAXLINELENGTH*MAXLINES+1]; /* line of text */
+  int   len;                            /* current line length */
 
-  // whether this line needs to be udpated
+  /* whether this line needs to be udpated */
   int   needsupdate;
 
-  // e6y: wide-res
+  /* e6y: wide-res */
   enum patch_translation_e flags;
 } hu_textline_t;
 
 
 
-// Scrolling Text window widget
-//  (child of Text Line widget)
+/* Scrolling Text window widget */
+/*  (child of Text Line widget) */
 typedef struct
 {
-  hu_textline_t l[HU_MAXLINES]; // text lines to draw
-  int     h;                    // height in lines
-  int     cl;                   // current line number
+  hu_textline_t l[HU_MAXLINES]; /* text lines to draw */
+  int     h;                    /* height in lines */
+  int     cl;                   /* current line number */
 
-  // pointer to dboolean stating whether to update window
+  /* pointer to dboolean stating whether to update window */
   dboolean*    on;
-  dboolean   laston;             // last value of *->on.
+  dboolean   laston;             /* last value of *->on. */
 
 } hu_stext_t;
 
-//jff 2/26/98 new widget to display last hud_msg_lines of messages
-// Message refresh window widget
+/*jff 2/26/98 new widget to display last hud_msg_lines of messages */
+/* Message refresh window widget */
 typedef struct
 {
-  hu_textline_t l[HU_MAXMESSAGES]; // text lines to draw
-  int     nl;                          // height in lines
-  int     nr;                          // total height in rows
-  int     cl;                          // current line number
+  hu_textline_t l[HU_MAXMESSAGES]; /* text lines to draw */
+  int     nl;                          /* height in lines */
+  int     nr;                          /* total height in rows */
+  int     cl;                          /* current line number */
 
-  int x,y,w,h;                         // window position and size
-  const patchnum_t *bg;                  // patches for background
+  int x,y,w,h;                         /* window position and size */
+  const patchnum_t *bg;                  /* patches for background */
 
-  // pointer to dboolean stating whether to update window
+  /* pointer to dboolean stating whether to update window */
   dboolean*    on;
-  dboolean   laston;             // last value of *->on.
+  dboolean   laston;             /* last value of *->on. */
 
 } hu_mtext_t;
 
 
 
-// Input Text Line widget
-//  (child of Text Line widget)
+/* Input Text Line widget */
+/*  (child of Text Line widget) */
 typedef struct
 {
-  hu_textline_t l;    // text line to input on
+  hu_textline_t l;    /* text line to input on */
 
-  // left margin past which I am not to delete characters
+  /* left margin past which I am not to delete characters */
   int     lm;
 
-  // pointer to dboolean stating whether to update window
+  /* pointer to dboolean stating whether to update window */
   dboolean*    on;
-  dboolean   laston;   // last value of *->on;
+  dboolean   laston;   /* last value of *->on; */
 
 } hu_itext_t;
 
 
-//
-// Widget creation, access, and update routines
-//
 
-//
-// textline code
-//
+/* Widget creation, access, and update routines */
 
-// clear a line of text
+
+
+/* textline code */
+
+
+/* clear a line of text */
 void HUlib_clearTextLine(hu_textline_t *t);
 
 void HUlib_initTextLine
@@ -157,25 +157,25 @@ void HUlib_initTextLine
   int y,
   const patchnum_t *f,
   int sc,
-  int cm,    //jff 2/16/98 add color range parameter
+  int cm,    /*jff 2/16/98 add color range parameter */
   enum patch_translation_e flags
 );
 
-// returns success
+/* returns success */
 dboolean HUlib_addCharToTextLine(hu_textline_t *t, char ch);
 
-// draws tline
+/* draws tline */
 void HUlib_drawTextLine(hu_textline_t *l, dboolean drawcursor);
 
-// erases text line
+/* erases text line */
 void HUlib_eraseTextLine(hu_textline_t *l);
 
 
-//
-// Scrolling Text window widget routines
-//
 
-// initialize an stext widget
+/* Scrolling Text window widget routines */
+
+
+/* initialize an stext widget */
 void HUlib_initSText
 ( hu_stext_t* s,
   int   x,
@@ -183,30 +183,30 @@ void HUlib_initSText
   int   h,
   const patchnum_t* font,
   int   startchar,
-  int cm,   //jff 2/16/98 add color range parameter
+  int cm,   /*jff 2/16/98 add color range parameter */
   enum patch_translation_e flags,
   dboolean*  on );
 
-// add a text message to an stext widget
+/* add a text message to an stext widget */
 void HUlib_addMessageToSText(hu_stext_t* s, const char* prefix, const char* msg);
 
-// draws stext
+/* draws stext */
 void HUlib_drawSText(hu_stext_t* s);
 
-// erases all stext lines
+/* erases all stext lines */
 void HUlib_eraseSText(hu_stext_t* s);
 
-//jff 2/26/98 message refresh widget
-// initialize refresh text widget
+/*jff 2/26/98 message refresh widget */
+/* initialize refresh text widget */
 void HUlib_initMText(hu_mtext_t *m, int x, int y, int w, int h, const patchnum_t* font,
          int startchar, int cm, const patchnum_t* bgfont, enum patch_translation_e flags, dboolean *on);
 
-//jff 2/26/98 message refresh widget
-// add a text message to refresh text widget
+/*jff 2/26/98 message refresh widget */
+/* add a text message to refresh text widget */
 void HUlib_addMessageToMText(hu_mtext_t* m, const char* prefix, const char* msg);
 
-//jff 2/26/98 new routine to display a background on which
-// the list of last hud_msg_lines are displayed
+/*jff 2/26/98 new routine to display a background on which */
+/* the list of last hud_msg_lines are displayed */
 void HUlib_drawMBg
 ( int x,
   int y,
@@ -215,43 +215,43 @@ void HUlib_drawMBg
   const patchnum_t* bgp
 );
 
-//jff 2/26/98 message refresh widget
-// draws mtext
+/*jff 2/26/98 message refresh widget */
+/* draws mtext */
 void HUlib_drawMText(hu_mtext_t* m);
 
-//jff 4/28/98 erases behind message list
+/*jff 4/28/98 erases behind message list */
 void HUlib_eraseMText(hu_mtext_t* m);
 
-// Input Text Line widget routines
+/* Input Text Line widget routines */
 void HUlib_initIText
 ( hu_itext_t* it,
   int   x,
   int   y,
   const patchnum_t* font,
   int   startchar,
-  int cm,   //jff 2/16/98 add color range parameter
+  int cm,   /*jff 2/16/98 add color range parameter */
   enum patch_translation_e flags,
   dboolean*  on );
 
-// resets line and left margin
+/* resets line and left margin */
 void HUlib_resetIText(hu_itext_t* it);
 
-// left of left-margin
+/* left of left-margin */
 void HUlib_addPrefixToIText
 ( hu_itext_t* it,
   char*   str );
 
-// whether eaten
+/* whether eaten */
 dboolean HUlib_keyInIText
 ( hu_itext_t* it,
   unsigned char ch );
 
 void HUlib_drawIText(hu_itext_t* it);
 
-// erases all itext lines
+/* erases all itext lines */
 void HUlib_eraseIText(hu_itext_t* it);
 
-//e6y
+/*e6y */
 void HUlib_setTextXCenter(hu_textline_t* t);
 
 #endif

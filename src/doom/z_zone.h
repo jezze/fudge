@@ -43,14 +43,14 @@
 #define __attribute__(x)
 #endif
 
-// Include system definitions so that prototypes become
-// active before macro replacements below are in effect.
+/* Include system definitions so that prototypes become */
+/* active before macro replacements below are in effect. */
 
 #include "config.h"
 #include "port.h"
 
-// ZONE MEMORY
-// PU - purge tags.
+/* ZONE MEMORY */
+/* PU - purge tags. */
 
 enum {PU_FREE, PU_STATIC, PU_SOUND, PU_MUSIC, PU_LEVEL, PU_LEVSPEC, PU_CACHE,
       /* Must always be last -- killough */ PU_MAX};
@@ -74,7 +74,7 @@ void Z_Close(void);
 void *(Z_Calloc)(size_t n, size_t n2, int tag, void **user DA(const char *, int));
 void *(Z_Realloc)(void *p, size_t n, int tag, void **user DA(const char *, int));
 char *(Z_Strdup)(const char *s, int tag, void **user DA(const char *, int));
-void (Z_CheckHeap)(DAC(const char *,int));   // killough 3/22/98: add file/line info
+void (Z_CheckHeap)(DAC(const char *,int));   /* killough 3/22/98: add file/line info */
 void Z_DumpHistory(char *);
 
 #ifdef INSTRUMENTED
@@ -96,7 +96,7 @@ void Z_DumpHistory(char *);
  * directly, for efficiency. Except we do need a wrapper to handle out of memory
  * errors... damn, ok, we'll leave it for now.
  */
-// Remove all definitions before including system definitions
+/* Remove all definitions before including system definitions */
 
 #undef malloc
 #undef free

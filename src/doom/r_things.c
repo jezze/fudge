@@ -42,29 +42,29 @@
 #include "v_video.h"
 #include "p_pspr.h"
 #include "lprintf.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
 #define BASEYCENTER 100
 
-static int *clipbot = NULL; // killough 2/8/98: // dropoff overflow
-static int *cliptop = NULL; // change to MAX_*  // dropoff overflow
+static int *clipbot = NULL; /* killough 2/8/98: // dropoff overflow */
+static int *cliptop = NULL; /* change to MAX_*  // dropoff overflow */
 
-//
-// Sprite rotation 0 is facing the viewer,
-//  rotation 1 is one angle turn CLOCKWISE around the axis.
-// This is not the same as the angle,
-//  which increases counter clockwise (protractor).
-// There was a lot of stuff grabbed wrong, so I changed it...
-//
+
+/* Sprite rotation 0 is facing the viewer, */
+/*  rotation 1 is one angle turn CLOCKWISE around the axis. */
+/* This is not the same as the angle, */
+/*  which increases counter clockwise (protractor). */
+/* There was a lot of stuff grabbed wrong, so I changed it... */
+
 
 fixed_t pspriteiscale;
-// proff 11/06/98: Added for high-res
+/* proff 11/06/98: Added for high-res */
 fixed_t pspritexscale;
 fixed_t pspriteyscale;
 
-static const lighttable_t **spritelights;        // killough 1/25/98 made static
+static const lighttable_t **spritelights;        /* killough 1/25/98 made static */
 
-//e6y: added for GL
+/*e6y: added for GL */
 float pspriteyscale_f;
 float pspritexscale_f;
 
@@ -95,18 +95,18 @@ static drawseg_xrange_item_t *drawsegs_xrange;
 static unsigned int drawsegs_xrange_size = 0;
 static int drawsegs_xrange_count = 0;
 
-// constant arrays
-//  used for psprite clipping and initializing clipping
+/* constant arrays */
+/*  used for psprite clipping and initializing clipping */
 
-// e6y: resolution limitation is removed
-int *negonearray;        // killough 2/8/98: // dropoff overflow
-int *screenheightarray;  // change to MAX_* // dropoff overflow
+/* e6y: resolution limitation is removed */
+int *negonearray;        /* killough 2/8/98: // dropoff overflow */
+int *screenheightarray;  /* change to MAX_* // dropoff overflow */
 
-//
-// INITIALIZATION FUNCTIONS
-//
 
-// variables used to look up and range check thing_t sprites patches
+/* INITIALIZATION FUNCTIONS */
+
+
+/* variables used to look up and range check thing_t sprites patches */
 
 spritedef_t *sprites;
 int numsprites;
@@ -132,10 +132,10 @@ void R_InitSpritesRes(void)
   cliptop = clipbot + SCREENWIDTH;
 }
 
-//
-// R_InstallSpriteLump
-// Local function for R_InitSprites.
-//
+
+/* R_InstallSpriteLump */
+/* Local function for R_InitSprites. */
+
 
 static void R_InstallSpriteLump(int lump, unsigned frame,
                                 char rot, dboolean flipped)
@@ -162,7 +162,7 @@ static void R_InstallSpriteLump(int lump, unsigned frame,
     maxframe = frame;
 
   if (rotation == 0)
-    {    // the lump should be used for all rotations
+    {    /* the lump should be used for all rotations */
       int r;
       for (r = 14; r >= 0; r -= 2)
         if (sprtemp[frame].lump[r] == -1)
@@ -172,12 +172,12 @@ static void R_InstallSpriteLump(int lump, unsigned frame,
             {
               sprtemp[frame].flip |= (1 << r);
             }
-            sprtemp[frame].rotate = false; //jff 4/24/98 if any subbed, rotless
+            sprtemp[frame].rotate = false; /*jff 4/24/98 if any subbed, rotless */
           }
       return;
     }
 
-  // the lump is only used for one rotation
+  /* the lump is only used for one rotation */
 
   if (rotation <= 8)
   {
@@ -195,33 +195,33 @@ static void R_InstallSpriteLump(int lump, unsigned frame,
       {
         sprtemp[frame].flip |= (1 << rotation);
       }
-      sprtemp[frame].rotate = true; //jff 4/24/98 only change if rot used
+      sprtemp[frame].rotate = true; /*jff 4/24/98 only change if rot used */
     }
 }
 
-//
-// R_InitSpriteDefs
-// Pass a null terminated list of sprite names
-// (4 chars exactly) to be used.
-//
-// Builds the sprite rotation matrixes to account
-// for horizontally flipped sprites.
-//
-// Will report an error if the lumps are inconsistent.
-// Only called at startup.
-//
-// Sprite lump names are 4 characters for the actor,
-//  a letter for the frame, and a number for the rotation.
-//
-// A sprite that is flippable will have an additional
-//  letter/number appended.
-//
-// The rotation character can be 0 to signify no rotations.
-//
-// 1/25/98, 1/31/98 killough : Rewritten for performance
-//
-// Empirically verified to have excellent hash
-// properties across standard Doom sprites:
+
+/* R_InitSpriteDefs */
+/* Pass a null terminated list of sprite names */
+/* (4 chars exactly) to be used. */
+
+/* Builds the sprite rotation matrixes to account */
+/* for horizontally flipped sprites. */
+
+/* Will report an error if the lumps are inconsistent. */
+/* Only called at startup. */
+
+/* Sprite lump names are 4 characters for the actor, */
+/*  a letter for the frame, and a number for the rotation. */
+
+/* A sprite that is flippable will have an additional */
+/*  letter/number appended. */
+
+/* The rotation character can be 0 to signify no rotations. */
+
+/* 1/25/98, 1/31/98 killough : Rewritten for performance */
+
+/* Empirically verified to have excellent hash */
+/* properties across standard Doom sprites: */
 
 #define R_SpriteNameHash(s) ((unsigned)((s)[0]-((s)[1]*3-(s)[3]*2-(s)[2])*2))
 
@@ -234,7 +234,7 @@ static void R_InitSpriteDefs(const char * const * namelist)
   if (!numentries || !*namelist)
     return;
 
-  // count the number of sprite names
+  /* count the number of sprite names */
   for (i=0; namelist[i]; i++)
     ;
 
@@ -242,23 +242,23 @@ static void R_InitSpriteDefs(const char * const * namelist)
 
   sprites = Z_Calloc(numsprites, sizeof(*sprites), PU_STATIC, NULL);
 
-  // Create hash table based on just the first four letters of each sprite
-  // killough 1/31/98
+  /* Create hash table based on just the first four letters of each sprite */
+  /* killough 1/31/98 */
 
-  hash = malloc(sizeof(*hash)*numentries); // allocate hash table
+  hash = malloc(sizeof(*hash)*numentries); /* allocate hash table */
 
-  for (i=0; (size_t)i<numentries; i++)             // initialize hash table as empty
+  for (i=0; (size_t)i<numentries; i++)             /* initialize hash table as empty */
     hash[i].index = -1;
 
-  for (i=0; (size_t)i<numentries; i++)             // Prepend each sprite to hash chain
-    {                                      // prepend so that later ones win
+  for (i=0; (size_t)i<numentries; i++)             /* Prepend each sprite to hash chain */
+    {                                      /* prepend so that later ones win */
       int j = R_SpriteNameHash(lumpinfo[i+firstspritelump].name) % numentries;
       hash[i].next = hash[j].index;
       hash[j].index = i;
     }
 
-  // scan all the lump names for each of the names,
-  //  noting the highest frame letter.
+  /* scan all the lump names for each of the names, */
+  /*  noting the highest frame letter. */
 
   for (i=0 ; i<numsprites ; i++)
     {
@@ -280,8 +280,8 @@ static void R_InitSpriteDefs(const char * const * namelist)
             {
               register lumpinfo_t *lump = lumpinfo + j + firstspritelump;
 
-              // Fast portable comparison -- killough
-              // (using int pointer cast is nonportable):
+              /* Fast portable comparison -- killough */
+              /* (using int pointer cast is nonportable): */
 
               if (!((lump->name[0] ^ spritename[0]) |
                     (lump->name[1] ^ spritename[1]) |
@@ -301,8 +301,8 @@ static void R_InitSpriteDefs(const char * const * namelist)
             }
           while ((j = hash[j].next) >= 0);
 
-          // check the frames that were found for completeness
-          if ((sprites[i].numframes = ++maxframe))  // killough 1/31/98
+          /* check the frames that were found for completeness */
+          if ((sprites[i].numframes = ++maxframe))  /* killough 1/31/98 */
             {
               int frame;
               for (frame = 0; frame < maxframe; frame++)
@@ -310,18 +310,18 @@ static void R_InitSpriteDefs(const char * const * namelist)
                 switch (sprtemp[frame].rotate)
                   {
                   case -1:
-                    // no rotations were found for that frame at all
-                    //I_Error ("R_InitSprites: No patches found "
-                    //         "for %.8s frame %c", namelist[i], frame+'A');
+                    /* no rotations were found for that frame at all */
+                    /*I_Error ("R_InitSprites: No patches found " */
+                    /*         "for %.8s frame %c", namelist[i], frame+'A'); */
                     break;
 
                   case 0:
-                    // only the first rotation is needed
+                    /* only the first rotation is needed */
                     for (rot = 1; rot < 16; rot++)
                     {
                       sprtemp[frame].lump[rot] = sprtemp[frame].lump[0];
                     }
-                    // If the frame is flipped, they all should be
+                    /* If the frame is flipped, they all should be */
                     if (sprtemp[frame].flip & 1)
                     {
                       sprtemp[frame].flip = 0xFFFF;
@@ -329,7 +329,7 @@ static void R_InitSpriteDefs(const char * const * namelist)
                     break;
 
                   case 1:
-                    // must have all 8 frames
+                    /* must have all 8 frames */
                     for (rot = 0; rot < 8; rot++)
                     {
                       if (sprtemp[frame].lump[rot * 2 + 1] == -1)
@@ -371,7 +371,7 @@ static void R_InitSpriteDefs(const char * const * namelist)
                 }
               }
 
-              // allocate space for the frames present and copy sprtemp to it
+              /* allocate space for the frames present and copy sprtemp to it */
               sprites[i].spriteframes =
                 Z_Malloc (maxframe * sizeof(spriteframe_t), PU_STATIC, NULL);
               memcpy (sprites[i].spriteframes, sprtemp,
@@ -379,70 +379,70 @@ static void R_InitSpriteDefs(const char * const * namelist)
             }
         }
     }
-  free(hash);             // free hash table
+  free(hash);             /* free hash table */
 }
 
-//
-// GAME FUNCTIONS
-//
 
-static vissprite_t *vissprites, **vissprite_ptrs;  // killough
+/* GAME FUNCTIONS */
+
+
+static vissprite_t *vissprites, **vissprite_ptrs;  /* killough */
 static int num_vissprite, num_vissprite_alloc, num_vissprite_ptrs;
 
-//
-// R_InitSprites
-// Called at program start.
-//
+
+/* R_InitSprites */
+/* Called at program start. */
+
 
 void R_InitSprites(const char * const *namelist)
 {
   int i;
-  for (i=0; i<SCREENWIDTH; i++)    // killough 2/8/98
+  for (i=0; i<SCREENWIDTH; i++)    /* killough 2/8/98 */
     negonearray[i] = -1;
   R_InitSpriteDefs(namelist);
 }
 
-//
-// R_ClearSprites
-// Called at frame start.
-//
+
+/* R_ClearSprites */
+/* Called at frame start. */
+
 
 void R_ClearSprites (void)
 {
-  num_vissprite = 0;            // killough
+  num_vissprite = 0;            /* killough */
 }
 
-//
-// R_NewVisSprite
-//
+
+/* R_NewVisSprite */
+
 
 static vissprite_t *R_NewVisSprite(void)
 {
-  if (num_vissprite >= num_vissprite_alloc)             // killough
+  if (num_vissprite >= num_vissprite_alloc)             /* killough */
     {
       size_t num_vissprite_alloc_prev = num_vissprite_alloc;
 
       num_vissprite_alloc = num_vissprite_alloc ? num_vissprite_alloc*2 : 128;
       vissprites = realloc(vissprites,num_vissprite_alloc*sizeof(*vissprites));
       
-      //e6y: set all fields to zero
+      /*e6y: set all fields to zero */
       memset(vissprites + num_vissprite_alloc_prev, 0,
         (num_vissprite_alloc - num_vissprite_alloc_prev)*sizeof(*vissprites));
     }
  return vissprites + num_vissprite++;
 }
 
-//
-// R_DrawMaskedColumn
-// Used for sprites and masked mid textures.
-// Masked means: partly transparent, i.e. stored
-//  in posts/runs of opaque pixels.
-//
 
-int   *mfloorclip;   // dropoff overflow
-int   *mceilingclip; // dropoff overflow
+/* R_DrawMaskedColumn */
+/* Used for sprites and masked mid textures. */
+/* Masked means: partly transparent, i.e. stored */
+/*  in posts/runs of opaque pixels. */
+
+
+int   *mfloorclip;   /* dropoff overflow */
+int   *mceilingclip; /* dropoff overflow */
 fixed_t spryscale;
-int_64_t sprtopscreen; // R_WiggleFix
+int_64_t sprtopscreen; /* R_WiggleFix */
 
 void R_DrawMaskedColumn(
   const rpatch_t *patch,
@@ -454,15 +454,15 @@ void R_DrawMaskedColumn(
 )
 {
   int     i;
-  int_64_t     topscreen; // R_WiggleFix
-  int_64_t     bottomscreen; // R_WiggleFix
+  int_64_t     topscreen; /* R_WiggleFix */
+  int_64_t     bottomscreen; /* R_WiggleFix */
   fixed_t basetexturemid = dcvars->texturemid;
 
-  dcvars->texheight = patch->height; // killough 11/98
+  dcvars->texheight = patch->height; /* killough 11/98 */
   for (i=0; i<column->numPosts; i++) {
       const rpost_t *post = &column->posts[i];
 
-      // calculate unclipped screen coordinates for post
+      /* calculate unclipped screen coordinates for post */
       topscreen = sprtopscreen + spryscale*post->topdelta;
       bottomscreen = topscreen + spryscale*post->length;
 
@@ -475,7 +475,7 @@ void R_DrawMaskedColumn(
       if (dcvars->yl <= mceilingclip[dcvars->x])
         dcvars->yl = mceilingclip[dcvars->x]+1;
 
-      // killough 3/2/98, 3/27/98: Failsafe against overflow/crash:
+      /* killough 3/2/98, 3/27/98: Failsafe against overflow/crash: */
       if (dcvars->yl <= dcvars->yh && dcvars->yh < viewheight)
         {
           dcvars->source = column->pixels + post->topdelta;
@@ -485,11 +485,11 @@ void R_DrawMaskedColumn(
           dcvars->texturemid = basetexturemid - (post->topdelta<<FRACBITS);
 
           dcvars->edgeslope = post->slope;
-          // Drawn by either R_DrawColumn
-          //  or (SHADOW) R_DrawFuzzColumn.
-          dcvars->drawingmasked = 1; // POPE
+          /* Drawn by either R_DrawColumn */
+          /*  or (SHADOW) R_DrawFuzzColumn. */
+          dcvars->drawingmasked = 1; /* POPE */
           colfunc (dcvars);
-          dcvars->drawingmasked = 0; // POPE
+          dcvars->drawingmasked = 0; /* POPE */
         }
     }
   dcvars->texturemid = basetexturemid;
@@ -502,11 +502,11 @@ static void R_SetSpritelights(int lightlevel)
 }
 
 
-//
-// R_DrawVisSprite
-//  mfloorclip and mceilingclip should also be set.
-//
-// CPhipps - new wad lump handling, *'s to const*'s
+
+/* R_DrawVisSprite */
+/*  mfloorclip and mceilingclip should also be set. */
+
+/* CPhipps - new wad lump handling, *'s to const*'s */
 static void R_DrawVisSprite(vissprite_t *vis)
 {
   int      texturecolumn;
@@ -529,13 +529,13 @@ static void R_DrawVisSprite(vissprite_t *vis)
   }
 
   dcvars.colormap = vis->colormap;
-  dcvars.nextcolormap = dcvars.colormap; // for filtering -- POPE
+  dcvars.nextcolormap = dcvars.colormap; /* for filtering -- POPE */
 
-  // killough 4/11/98: rearrange and handle translucent sprites
-  // mixed with translucent/non-translucenct 2s normals
+  /* killough 4/11/98: rearrange and handle translucent sprites */
+  /* mixed with translucent/non-translucenct 2s normals */
 
-  if (!dcvars.colormap)   // NULL colormap = shadow draw
-    colfunc = R_GetDrawColumnFunc(RDC_PIPELINE_FUZZ, filter, filterz);    // killough 3/14/98
+  if (!dcvars.colormap)   /* NULL colormap = shadow draw */
+    colfunc = R_GetDrawColumnFunc(RDC_PIPELINE_FUZZ, filter, filterz);    /* killough 3/14/98 */
   else
     if (vis->mobjflags & MF_TRANSLATION)
       {
@@ -544,15 +544,15 @@ static void R_DrawVisSprite(vissprite_t *vis)
           ((vis->mobjflags & MF_TRANSLATION) >> (MF_TRANSSHIFT-8) );
       }
     else
-      if (vis->mobjflags & MF_TRANSLUCENT && general_translucency) // phares
+      if (vis->mobjflags & MF_TRANSLUCENT && general_translucency) /* phares */
         {
           colfunc = R_GetDrawColumnFunc(RDC_PIPELINE_TRANSLUCENT, filter, filterz);
-          tranmap = main_tranmap;       // killough 4/11/98
+          tranmap = main_tranmap;       /* killough 4/11/98 */
         }
       else
-        colfunc = R_GetDrawColumnFunc(RDC_PIPELINE_STANDARD, filter, filterz); // killough 3/14/98, 4/11/98
+        colfunc = R_GetDrawColumnFunc(RDC_PIPELINE_STANDARD, filter, filterz); /* killough 3/14/98, 4/11/98 */
 
-// proff 11/06/98: Changed for high-res
+/* proff 11/06/98: Changed for high-res */
   dcvars.iscale = FixedDiv (FRACUNIT, vis->scale);
   dcvars.texturemid = vis->texturemid;
   frac = vis->startfrac;
@@ -561,7 +561,7 @@ static void R_DrawVisSprite(vissprite_t *vis)
   spryscale = vis->scale;
   sprtopscreen = centeryfrac - FixedMul(dcvars.texturemid,spryscale);
 
-  // check to see if weapon is a vissprite
+  /* check to see if weapon is a vissprite */
   if(vis->mobjflags & MF_PLAYERSPRITE)
   {
     dcvars.texturemid += FixedMul(((centery - viewheight/2)<<FRACBITS), dcvars.iscale);
@@ -582,27 +582,27 @@ static void R_DrawVisSprite(vissprite_t *vis)
         R_GetPatchColumnClamped(patch, texturecolumn+1)
       );
     }
-  R_UnlockPatchNum(vis->patch+firstspritelump); // cph - release lump
+  R_UnlockPatchNum(vis->patch+firstspritelump); /* cph - release lump */
 }
 
 int r_near_clip_plane = MINZ;
 
 void R_SetClipPlanes(void)
 {
-  // thing is behind view plane?
+  /* thing is behind view plane? */
   {
     r_near_clip_plane = MINZ;
   }
 }
 
-//
-// R_ProjectSprite
-// Generates a vissprite for a thing if it might be visible.
-//
+
+/* R_ProjectSprite */
+/* Generates a vissprite for a thing if it might be visible. */
+
 
 static void R_ProjectSprite (mobj_t* thing, int lightlevel)
 {
-  fixed_t   gzt, gzb;               // killough 3/27/98
+  fixed_t   gzt, gzb;               /* killough 3/27/98 */
   fixed_t   tx;
   fixed_t   xscale;
   int       x1;
@@ -613,10 +613,10 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
   dboolean   flip;
   vissprite_t *vis;
   fixed_t   iscale;
-  int heightsec;      // killough 3/27/98
+  int heightsec;      /* killough 3/27/98 */
 
-  // transform the origin point
-  //e6y
+  /* transform the origin point */
+  /*e6y */
   fixed_t tr_x, tr_y;
   fixed_t fx, fy, fz;
   fixed_t gxt, gyt;
@@ -645,7 +645,7 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
 
   tz = gxt-gyt;
 
-  // thing is behind view plane?
+  /* thing is behind view plane? */
   if (tz < r_near_clip_plane)
     return;
 
@@ -655,11 +655,11 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
   gyt = FixedMul(tr_y,viewcos);
   tx = -(gyt+gxt);
 
-  // too far off the side?
+  /* too far off the side? */
   if (D_abs(tx)>(tz<<2))
     return;
 
-    // decide which patch to use for sprite relative to player
+    /* decide which patch to use for sprite relative to player */
 #ifdef RANGECHECK
   if ((unsigned) thing->sprite >= (unsigned)numsprites)
     I_Error ("R_ProjectSprite: Invalid sprite number %i", thing->sprite);
@@ -681,7 +681,7 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
 
   if (sprframe->rotate)
     {
-      // choose a different rotation based on player view
+      /* choose a different rotation based on player view */
       angle_t rot;
       angle_t ang = R_PointToAngle2(viewx, viewy, fx, fy);
       if (sprframe->lump[0] == sprframe->lump[1])
@@ -698,7 +698,7 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     }
   else
     {
-      // use single rotation for all views
+      /* use single rotation for all views */
       lump = sprframe->lump[0];
       flip = (dboolean)(sprframe->flip & 1);
     }
@@ -726,11 +726,11 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     R_UnlockPatchNum(lump+firstspritelump);
   }
 
-  // off the side?
+  /* off the side? */
   if (x1 > viewwidth || x2 < 0)
     return;
 
-  // [RH] Reject sprites that are off the top or bottom of the screen
+  /* [RH] Reject sprites that are off the top or bottom of the screen */
   tz2 = FixedMul(tr_x, viewtancos) + FixedMul(tr_y, viewtansin);
   if (FixedMul(globaluclip, tz2) > viewz - gzb ||
     FixedMul(globaldclip, tz2) < viewz - gzt)
@@ -738,13 +738,13 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     return;
   }
 
-    // killough 3/27/98: exclude things totally separated
-    // from the viewer, by either water or fake ceilings
-    // killough 4/11/98: improve sprite clipping for underwater/fake ceilings
+    /* killough 3/27/98: exclude things totally separated */
+    /* from the viewer, by either water or fake ceilings */
+    /* killough 4/11/98: improve sprite clipping for underwater/fake ceilings */
 
   heightsec = thing->subsector->sector->heightsec;
 
-  if (heightsec != -1)   // only clip things which are in special sectors
+  if (heightsec != -1)   /* only clip things which are in special sectors */
     {
       int phs = viewplayer->mo->subsector->sector->heightsec;
       if (phs != -1 && viewz < sectors[phs].floorheight ?
@@ -758,27 +758,27 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
         return;
     }
 
-  //e6y FIXME!!!
+  /*e6y FIXME!!! */
   if (thing == players[displayplayer].mo && walkcamera.type != 2)
-//  if (thing->player && thing->player == &players[displayplayer] && walkcamera.type != 2)
+/*  if (thing->player && thing->player == &players[displayplayer] && walkcamera.type != 2) */
     return;
 
-  // store information in a vissprite
+  /* store information in a vissprite */
   vis = R_NewVisSprite ();
 
   vis->gx = fx;
   vis->gy = fy;
   vis->gz = fz;
 
-  //vis->isplayersprite = false; // e6y
+  /*vis->isplayersprite = false; // e6y */
 
-  // killough 3/27/98: save sector for special clipping later
+  /* killough 3/27/98: save sector for special clipping later */
   vis->heightsec = heightsec;
 
   vis->mobjflags = thing->flags;
-// proff 11/06/98: Changed for high-res
+/* proff 11/06/98: Changed for high-res */
   vis->scale = FixedDiv(projectiony, tz);
-  vis->gzt = gzt;                          // killough 3/27/98
+  vis->gzt = gzt;                          /* killough 3/27/98 */
   vis->texturemid = vis->gzt - viewz;
   vis->x1 = x1 < 0 ? 0 : x1;
   vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;
@@ -801,15 +801,15 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
 
   R_SetSpritelights(lightlevel);
 
-  // get light level
+  /* get light level */
   if (thing->flags & MF_SHADOW)
-      vis->colormap = NULL;             // shadow draw
+      vis->colormap = NULL;             /* shadow draw */
   else if (fixedcolormap)
-    vis->colormap = fixedcolormap;      // fixed map
+    vis->colormap = fixedcolormap;      /* fixed map */
   else if (thing->frame & FF_FULLBRIGHT)
-    vis->colormap = fullcolormap;     // full bright  // killough 3/20/98
+    vis->colormap = fullcolormap;     /* full bright  // killough 3/20/98 */
   else
-    {      // diminished light
+    {      /* diminished light */
       int index = (int)(((int_64_t)xscale * 160 / wide_centerx) >> LIGHTSCALESHIFT);
       if (index >= MAXLIGHTSCALE)
         index = MAXLIGHTSCALE - 1;
@@ -817,11 +817,11 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     }
 }
 
-//
-// R_AddSprites
-// During BSP traversal, this adds sprites by sector.
-//
-// killough 9/18/98: add lightlevel as parameter, fixing underwater lighting
+
+/* R_AddSprites */
+/* During BSP traversal, this adds sprites by sector. */
+
+/* killough 9/18/98: add lightlevel as parameter, fixing underwater lighting */
 void R_AddSprites(subsector_t* subsec, int lightlevel)
 {
   sector_t* sec=subsec->sector;
@@ -830,7 +830,7 @@ void R_AddSprites(subsector_t* subsec, int lightlevel)
   if (compatibility_level <= boom_202_compatibility)
     lightlevel = sec->lightlevel;
 
-  // Handle all things in sector.
+  /* Handle all things in sector. */
 
   {
     for (thing = sec->thinglist; thing; thing = thing->snext)
@@ -840,10 +840,10 @@ void R_AddSprites(subsector_t* subsec, int lightlevel)
   }
 }
 
-//
-// R_AddAllAliveMonstersSprites
-// Add all alive monsters.
-//
+
+/* R_AddAllAliveMonstersSprites */
+/* Add all alive monsters. */
+
 void R_AddAllAliveMonstersSprites(void)
 {
   int i;
@@ -865,7 +865,7 @@ void R_AddAllAliveMonstersSprites(void)
   }
 }
 
-// [crispy] apply bobbing (or centering) to the player's weapon sprite
+/* [crispy] apply bobbing (or centering) to the player's weapon sprite */
 static void R_ApplyWeaponBob (fixed_t *sx, dboolean bobx, fixed_t *sy, dboolean boby)
 {
 	const angle_t angle = (128 * leveltime) & FINEMASK;
@@ -882,7 +882,7 @@ static void R_ApplyWeaponBob (fixed_t *sx, dboolean bobx, fixed_t *sy, dboolean 
 
 	if (sy)
 	{
-		*sy = 32 * FRACUNIT; // [crispy] WEAPONTOP
+		*sy = 32 * FRACUNIT; /* [crispy] WEAPONTOP */
 
 		if (boby)
 		{
@@ -891,9 +891,9 @@ static void R_ApplyWeaponBob (fixed_t *sx, dboolean bobx, fixed_t *sy, dboolean 
 	}
 }
 
-//
-// R_DrawPSprite
-//
+
+/* R_DrawPSprite */
+
 
 static void R_DrawPSprite (pspdef_t *psp)
 {
@@ -909,7 +909,7 @@ static void R_DrawPSprite (pspdef_t *psp)
   fixed_t       psp_sx = psp->sx;
   fixed_t       psp_sy = psp->sy;
 
-  // decide which patch to use
+  /* decide which patch to use */
 
 #ifdef RANGECHECK
   if ( (unsigned)psp->state->sprite >= (unsigned)numsprites)
@@ -929,7 +929,7 @@ static void R_DrawPSprite (pspdef_t *psp)
   lump = sprframe->lump[0];
   flip = (dboolean)(sprframe->flip & 1);
 
-  // [crispy] center the weapon sprite horizontally and vertically
+  /* [crispy] center the weapon sprite horizontally and vertically */
   if (weapon_attack_alignment && viewplayer->attackdown && !psp->state->misc1)
   {
       const weaponinfo_t *const winfo = &weaponinfo[viewplayer->readyweapon];
@@ -937,7 +937,7 @@ static void R_DrawPSprite (pspdef_t *psp)
 
       R_ApplyWeaponBob(&psp_sx, weapon_attack_alignment == CENTERWEAPON_BOB, NULL, false);
 
-      // [crispy] don't center vertically during lowering and raising states
+      /* [crispy] don't center vertically during lowering and raising states */
       if (weapon_attack_alignment >= CENTERWEAPON_HORVER &&
           state != winfo->downstate && state != winfo->upstate)
       {
@@ -947,7 +947,7 @@ static void R_DrawPSprite (pspdef_t *psp)
 
   {
     const rpatch_t* patch = R_CachePatchNum(lump+firstspritelump);
-    // calculate edges of the shape
+    /* calculate edges of the shape */
     fixed_t       tx;
     tx = psp_sx-160*FRACUNIT;
 
@@ -962,23 +962,23 @@ static void R_DrawPSprite (pspdef_t *psp)
     R_UnlockPatchNum(lump+firstspritelump);
   }
 
-  // off the side
+  /* off the side */
   if (x2 < 0 || x1 > viewwidth)
     return;
 
-  // store information in a vissprite
+  /* store information in a vissprite */
   vis = &avis;
   vis->mobjflags = MF_PLAYERSPRITE;
-   // killough 12/98: fix psprite positioning problem
+   /* killough 12/98: fix psprite positioning problem */
   vis->texturemid = (BASEYCENTER<<FRACBITS) /* +  FRACUNIT/2 */ -
                     (psp_sy-topoffset);
 
-  // Move the weapon down for 1280x1024.
+  /* Move the weapon down for 1280x1024. */
   vis->texturemid -= psprite_offset;
 
   vis->x1 = x1 < 0 ? 0 : x1;
   vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;
-// proff 11/06/98: Added for high-res
+/* proff 11/06/98: Added for high-res */
   vis->scale = pspriteyscale;
 
   if (flip)
@@ -999,16 +999,16 @@ static void R_DrawPSprite (pspdef_t *psp)
 
   if (viewplayer->powers[pw_invisibility] > 4*32
       || viewplayer->powers[pw_invisibility] & 8)
-    vis->colormap = NULL;                    // shadow draw
+    vis->colormap = NULL;                    /* shadow draw */
   else if (fixedcolormap)
-    vis->colormap = fixedcolormap;           // fixed color
+    vis->colormap = fixedcolormap;           /* fixed color */
   else if (psp->state->frame & FF_FULLBRIGHT)
-    vis->colormap = fullcolormap;            // full bright // killough 3/20/98
+    vis->colormap = fullcolormap;            /* full bright // killough 3/20/98 */
   else
-    // e6y: original code is restored
-    vis->colormap = spritelights[MAXLIGHTSCALE-1];  // local light
+    /* e6y: original code is restored */
+    vis->colormap = spritelights[MAXLIGHTSCALE-1];  /* local light */
 
-  //e6y: interpolation for weapon bobbing
+  /*e6y: interpolation for weapon bobbing */
   if (movement_smooth)
   {
     typedef struct interpolate_s
@@ -1046,16 +1046,16 @@ static void R_DrawPSprite (pspdef_t *psp)
     }
   }
 
-  // proff 11/99: don't use software stuff in OpenGL
+  /* proff 11/99: don't use software stuff in OpenGL */
   if (V_GetMode() != VID_MODEGL)
   {
     R_DrawVisSprite(vis);
   }
 }
 
-//
-// R_DrawPlayerSprites
-//
+
+/* R_DrawPlayerSprites */
+
 
 void R_DrawPlayerSprites(void)
 {
@@ -1065,31 +1065,31 @@ void R_DrawPlayerSprites(void)
   if (walkcamera.type != 0)
     return;
 
-  // get light level
+  /* get light level */
   R_SetSpritelights(viewplayer->mo->subsector->sector->lightlevel);
 
-  // clip to screen bounds
+  /* clip to screen bounds */
   mfloorclip = screenheightarray;
   mceilingclip = negonearray;
 
-  // add all active psprites
+  /* add all active psprites */
   for (i=0, psp=viewplayer->psprites; i<NUMPSPRITES; i++,psp++)
     if (psp->state)
       R_DrawPSprite (psp);
 }
 
-//
-// R_SortVisSprites
-//
-// Rewritten by Lee Killough to avoid using unnecessary
-// linked lists, and to use faster sorting algorithm.
-//
+
+/* R_SortVisSprites */
+
+/* Rewritten by Lee Killough to avoid using unnecessary */
+/* linked lists, and to use faster sorting algorithm. */
+
 
 
 #define bcopyp(d, s, n) memcpy(d, s, (n) * sizeof(void *))
 
 
-// killough 9/2/98: merge sort
+/* killough 9/2/98: merge sort */
 
 static void msort(vissprite_t **s, vissprite_t **t, int n)
 {
@@ -1133,13 +1133,13 @@ void R_SortVisSprites (void)
     {
       int i = num_vissprite;
 
-      // If we need to allocate more pointers for the vissprites,
-      // allocate as many as were allocated for sprites -- killough
-      // killough 9/22/98: allocate twice as many
+      /* If we need to allocate more pointers for the vissprites, */
+      /* allocate as many as were allocated for sprites -- killough */
+      /* killough 9/22/98: allocate twice as many */
 
       if (num_vissprite_ptrs < num_vissprite*2)
         {
-          free(vissprite_ptrs);  // better than realloc -- no preserving needed
+          free(vissprite_ptrs);  /* better than realloc -- no preserving needed */
           vissprite_ptrs = malloc((num_vissprite_ptrs = num_vissprite_alloc*2)
                                   * sizeof *vissprite_ptrs);
         }
@@ -1155,16 +1155,16 @@ void R_SortVisSprites (void)
           vissprite_ptrs[i] = vissprites+i;
       }
 
-      // killough 9/22/98: replace qsort with merge sort, since the keys
-      // are roughly in order to begin with, due to BSP rendering.
+      /* killough 9/22/98: replace qsort with merge sort, since the keys */
+      /* are roughly in order to begin with, due to BSP rendering. */
 
       msort(vissprite_ptrs, vissprite_ptrs + num_vissprite, num_vissprite);
     }
 }
 
-//
-// R_DrawSprite
-//
+
+/* R_DrawSprite */
+
 
 static void R_DrawSprite (vissprite_t* spr)
 {
@@ -1180,23 +1180,23 @@ static void R_DrawSprite (vissprite_t* spr)
   for (x = spr->x1 ; x<=spr->x2 ; x++)
     cliptop[x] = -2;
 
-  // Scan drawsegs from end to start for obscuring segs.
-  // The first drawseg that has a greater scale is the clip seg.
+  /* Scan drawsegs from end to start for obscuring segs. */
+  /* The first drawseg that has a greater scale is the clip seg. */
 
-  // Modified by Lee Killough:
-  // (pointer check was originally nonportable
-  // and buggy, by going past LEFT end of array):
+  /* Modified by Lee Killough: */
+  /* (pointer check was originally nonportable */
+  /* and buggy, by going past LEFT end of array): */
 
-  // e6y: optimization
+  /* e6y: optimization */
   if (drawsegs_xrange_size)
   {
     const drawseg_xrange_item_t *last = &drawsegs_xrange[drawsegs_xrange_count - 1];
     drawseg_xrange_item_t *curr = &drawsegs_xrange[-1];
     while (++curr <= last)
     {
-      // determine if the drawseg obscures the sprite
+      /* determine if the drawseg obscures the sprite */
       if (curr->x1 > spr->x2 || curr->x2 < spr->x1)
-        continue;      // does not cover sprite
+        continue;      /* does not cover sprite */
 
       ds = curr->user;
 
@@ -1214,40 +1214,40 @@ static void R_DrawSprite (vissprite_t* spr)
       if (scale < spr->scale || (lowscale < spr->scale &&
         !R_PointOnSegSide (spr->gx, spr->gy, ds->curline)))
       {
-        if (ds->maskedtexturecol)       // masked mid texture?
+        if (ds->maskedtexturecol)       /* masked mid texture? */
         {
           r1 = ds->x1 < spr->x1 ? spr->x1 : ds->x1;
           r2 = ds->x2 > spr->x2 ? spr->x2 : ds->x2;
           R_RenderMaskedSegRange(ds, r1, r2);
         }
-        continue;               // seg is behind sprite
+        continue;               /* seg is behind sprite */
       }
 
       r1 = ds->x1 < spr->x1 ? spr->x1 : ds->x1;
       r2 = ds->x2 > spr->x2 ? spr->x2 : ds->x2;
 
-      // clip this piece of the sprite
-      // killough 3/27/98: optimized and made much shorter
+      /* clip this piece of the sprite */
+      /* killough 3/27/98: optimized and made much shorter */
 
-      if (ds->silhouette&SIL_BOTTOM && spr->gz < ds->bsilheight) //bottom sil
+      if (ds->silhouette&SIL_BOTTOM && spr->gz < ds->bsilheight) /*bottom sil */
         for (x=r1 ; x<=r2 ; x++)
           if (clipbot[x] == -2)
             clipbot[x] = ds->sprbottomclip[x];
 
-      if (ds->silhouette&SIL_TOP && spr->gzt > ds->tsilheight)   // top sil
+      if (ds->silhouette&SIL_TOP && spr->gzt > ds->tsilheight)   /* top sil */
         for (x=r1 ; x<=r2 ; x++)
           if (cliptop[x] == -2)
             cliptop[x] = ds->sprtopclip[x];
     }
   }
 
-  // killough 3/27/98:
-  // Clip the sprite against deep water and/or fake ceilings.
-  // killough 4/9/98: optimize by adding mh
-  // killough 4/11/98: improve sprite clipping for underwater/fake ceilings
-  // killough 11/98: fix disappearing sprites
+  /* killough 3/27/98: */
+  /* Clip the sprite against deep water and/or fake ceilings. */
+  /* killough 4/9/98: optimize by adding mh */
+  /* killough 4/11/98: improve sprite clipping for underwater/fake ceilings */
+  /* killough 11/98: fix disappearing sprites */
 
-  if (spr->heightsec != -1)  // only things in specially marked sectors
+  if (spr->heightsec != -1)  /* only things in specially marked sectors */
     {
       fixed_t h,mh;
       int phs = viewplayer->mo->subsector->sector->heightsec;
@@ -1255,13 +1255,13 @@ static void R_DrawSprite (vissprite_t* spr)
           (h = centeryfrac - FixedMul(mh-=viewz, spr->scale)) >= 0 &&
           (h >>= FRACBITS) < viewheight) {
         if (mh <= 0 || (phs != -1 && viewz > sectors[phs].floorheight))
-          {                          // clip bottom
+          {                          /* clip bottom */
             for (x=spr->x1 ; x<=spr->x2 ; x++)
               if (clipbot[x] == -2 || h < clipbot[x])
                 clipbot[x] = h;
           }
-        else                        // clip top
-    if (phs != -1 && viewz <= sectors[phs].floorheight) // killough 11/98
+        else                        /* clip top */
+    if (phs != -1 && viewz <= sectors[phs].floorheight) /* killough 11/98 */
       for (x=spr->x1 ; x<=spr->x2 ; x++)
         if (cliptop[x] == -2 || h > cliptop[x])
     cliptop[x] = h;
@@ -1271,21 +1271,21 @@ static void R_DrawSprite (vissprite_t* spr)
           (h = centeryfrac - FixedMul(mh-viewz, spr->scale)) >= 0 &&
           (h >>= FRACBITS) < viewheight) {
         if (phs != -1 && viewz >= sectors[phs].ceilingheight)
-          {                         // clip bottom
+          {                         /* clip bottom */
             for (x=spr->x1 ; x<=spr->x2 ; x++)
               if (clipbot[x] == -2 || h < clipbot[x])
                 clipbot[x] = h;
           }
-        else                       // clip top
+        else                       /* clip top */
           for (x=spr->x1 ; x<=spr->x2 ; x++)
             if (cliptop[x] == -2 || h > cliptop[x])
               cliptop[x] = h;
       }
     }
-  // killough 3/27/98: end special clipping for deep water / fake ceilings
+  /* killough 3/27/98: end special clipping for deep water / fake ceilings */
 
-  // all clipping has been performed, so draw the sprite
-  // check for unclipped columns
+  /* all clipping has been performed, so draw the sprite */
+  /* check for unclipped columns */
 
   for (x = spr->x1 ; x<=spr->x2 ; x++)
     if (clipbot[x] == -2)
@@ -1300,9 +1300,9 @@ static void R_DrawSprite (vissprite_t* spr)
   R_DrawVisSprite (spr);
 }
 
-//
-// R_DrawMasked
-//
+
+/* R_DrawMasked */
+
 
 void R_DrawMasked(void)
 {
@@ -1312,10 +1312,10 @@ void R_DrawMasked(void)
 
   R_SortVisSprites();
 
-  // e6y
-  // Reducing of cache misses in the following R_DrawSprite()
-  // Makes sense for scenes with huge amount of drawsegs.
-  // ~12% of speed improvement on epic.wad map05
+  /* e6y */
+  /* Reducing of cache misses in the following R_DrawSprite() */
+  /* Makes sense for scenes with huge amount of drawsegs. */
+  /* ~12% of speed improvement on epic.wad map05 */
   for(i = 0; i < DS_RANGES_COUNT; i++)
     drawsegs_xranges[i].count = 0;
 
@@ -1339,7 +1339,7 @@ void R_DrawMasked(void)
         drawsegs_xranges[0].items[drawsegs_xranges[0].count].x2 = ds->x2;
         drawsegs_xranges[0].items[drawsegs_xranges[0].count].user = ds;
         
-        // e6y: ~13% of speed improvement on sunder.wad map10
+        /* e6y: ~13% of speed improvement on sunder.wad map10 */
         if (ds->x1 < cx)
         {
           drawsegs_xranges[1].items[drawsegs_xranges[1].count] = 
@@ -1358,7 +1358,7 @@ void R_DrawMasked(void)
     }
   }
 
-  // draw all vissprites back to front
+  /* draw all vissprites back to front */
 
   rendered_vissprites = num_vissprite;
   for (i = num_vissprite ;--i>=0; )
@@ -1384,20 +1384,20 @@ void R_DrawMasked(void)
     R_DrawSprite(vissprite_ptrs[i]);
   }
 
-  // render any remaining masked mid textures
+  /* render any remaining masked mid textures */
 
-  // Modified by Lee Killough:
-  // (pointer check was originally nonportable
-  // and buggy, by going past LEFT end of array):
+  /* Modified by Lee Killough: */
+  /* (pointer check was originally nonportable */
+  /* and buggy, by going past LEFT end of array): */
 
-  //    for (ds=ds_p-1 ; ds >= drawsegs ; ds--)    old buggy code
+  /*    for (ds=ds_p-1 ; ds >= drawsegs ; ds--)    old buggy code */
 
-  for (ds=ds_p ; ds-- > drawsegs ; )  // new -- killough
+  for (ds=ds_p ; ds-- > drawsegs ; )  /* new -- killough */
     if (ds->maskedtexturecol)
       R_RenderMaskedSegRange(ds, ds->x1, ds->x2);
 
-  // draw the psprites on top of everything
-  //  but does not draw on side views
+  /* draw the psprites on top of everything */
+  /*  but does not draw on side views */
   if (!viewangleoffset && !viewpitchoffset)
     R_DrawPlayerSprites ();
 }

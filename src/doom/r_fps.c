@@ -270,7 +270,7 @@ static void R_DoAnInterpolation (int i, fixed_t smoothratio)
     break;
   case INTERP_Vertex:
     adr1 = &((vertex_t*)curipos[i].address)->x;
-////    adr2 = &((vertex_t*)curipos[i].Address)->y;
+/*//    adr2 = &((vertex_t*)curipos[i].Address)->y; */
     break;
   case INTERP_WallPanning:
     adr1 = &((side_t*)curipos[i].address)->rowoffset;
@@ -402,14 +402,14 @@ static void R_StopInterpolation(interpolation_type_e type, void *posptr)
   {
     numinterpolations--;
 
-    // we have +1 in index field of interpolation's parent
+    /* we have +1 in index field of interpolation's parent */
     oldipos[*i - 1][0] = oldipos[numinterpolations][0];
     oldipos[*i - 1][1] = oldipos[numinterpolations][1];
     bakipos[*i - 1][0] = bakipos[numinterpolations][0];
     bakipos[*i - 1][1] = bakipos[numinterpolations][1];
     curipos[*i - 1] = curipos[numinterpolations];
 
-    // swap indexes
+    /* swap indexes */
     posptr_last = curipos[numinterpolations].address;
     j = NULL;
     switch (curipos[numinterpolations].type)
@@ -431,13 +431,13 @@ static void R_StopInterpolation(interpolation_type_e type, void *posptr)
       break;
     }
 
-    // swap
+    /* swap */
     if (j != NULL)
     {
       *j = *i;
     }
 
-    // reset
+    /* reset */
     *i = 0;
   }
 }

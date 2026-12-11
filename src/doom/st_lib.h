@@ -34,118 +34,118 @@
 #ifndef __STLIB__
 #define __STLIB__
 
-// We are referring to patches.
+/* We are referring to patches. */
 #include "r_defs.h"
-#include "v_video.h"  // color ranges
+#include "v_video.h"  /* color ranges */
 
-//
-// Background and foreground screen numbers
-//
+
+/* Background and foreground screen numbers */
+
 #define BG 4
 #define FG 0
 
-//
-// Typedefs of widgets
-//
 
-// Number widget
+/* Typedefs of widgets */
+
+
+/* Number widget */
 
 typedef struct
 {
-  // upper right-hand corner
-  //  of the number (right-justified)
+  /* upper right-hand corner */
+  /*  of the number (right-justified) */
   int   x;
   int   y;
 
-  // max # of digits in number
+  /* max # of digits in number */
   int width;
 
-  // last number value
+  /* last number value */
   int   oldnum;
 
-  // pointer to current value
+  /* pointer to current value */
   int*  num;
 
-  // pointer to dboolean stating
-  //  whether to update number
+  /* pointer to dboolean stating */
+  /*  whether to update number */
   dboolean*  on;
 
-  // list of patches for 0-9
+  /* list of patches for 0-9 */
   const patchnum_t* p;
 
-  // user data
+  /* user data */
   int data;
 } st_number_t;
 
-// Percent widget ("child" of number widget,
-//  or, more precisely, contains a number widget.)
+/* Percent widget ("child" of number widget, */
+/*  or, more precisely, contains a number widget.) */
 typedef struct
 {
-  // number information
+  /* number information */
   st_number_t   n;
 
-  // percent sign graphic
+  /* percent sign graphic */
   const patchnum_t*    p;
 } st_percent_t;
 
-// Multiple Icon widget
+/* Multiple Icon widget */
 typedef struct
 {
-  // center-justified location of icons
+  /* center-justified location of icons */
   int     x;
   int     y;
 
-  // last icon number
+  /* last icon number */
   int     oldinum;
 
-  // pointer to current icon
+  /* pointer to current icon */
   int*    inum;
 
-  // pointer to dboolean stating
-  //  whether to update icon
+  /* pointer to dboolean stating */
+  /*  whether to update icon */
   dboolean*    on;
 
-  // list of icons
+  /* list of icons */
   const patchnum_t*   p;
 
-  // user data
+  /* user data */
   int     data;
 
 } st_multicon_t;
 
-// Binary Icon widget
+/* Binary Icon widget */
 
 typedef struct
 {
-  // center-justified location of icon
+  /* center-justified location of icon */
   int     x;
   int     y;
 
-  // last icon value
+  /* last icon value */
   dboolean oldval;
 
-  // pointer to current icon status
+  /* pointer to current icon status */
   dboolean*    val;
 
-  // pointer to dboolean
-  //  stating whether to update icon
+  /* pointer to dboolean */
+  /*  stating whether to update icon */
   dboolean*    on;
 
-  const patchnum_t*    p;  // icon
-  int     data;   // user data
+  const patchnum_t*    p;  /* icon */
+  int     data;   /* user data */
 } st_binicon_t;
 
-//
-// Widget creation, access, and update routines
-//
 
-// Initializes widget library.
-// More precisely, initialize STMINUS,
-//  everything else is done somewhere else.
-//
+/* Widget creation, access, and update routines */
+
+
+/* Initializes widget library. */
+/* More precisely, initialize STMINUS, */
+/*  everything else is done somewhere else. */
+
 void STlib_init(void);
 
-// Number widget routines
+/* Number widget routines */
 void STlib_initNum
 ( st_number_t* n,
   int x,
@@ -161,7 +161,7 @@ void STlib_updateNum
   dboolean refresh );
 
 
-// Percent widget routines
+/* Percent widget routines */
 void STlib_initPercent
 ( st_percent_t* p,
   int x,
@@ -178,7 +178,7 @@ void STlib_updatePercent
   int refresh );
 
 
-// Multiple Icon widget routines
+/* Multiple Icon widget routines */
 void STlib_initMultIcon
 ( st_multicon_t* mi,
   int x,
@@ -192,7 +192,7 @@ void STlib_updateMultIcon
 ( st_multicon_t* mi,
   dboolean refresh );
 
-// Binary Icon widget routines
+/* Binary Icon widget routines */
 
 void STlib_initBinIcon
 ( st_binicon_t* b,

@@ -59,11 +59,11 @@ typedef struct cheatseq_s {
   const int arg;
   uint_64_t code, mask;
 
-  // settings for this cheat
+  /* settings for this cheat */
   size_t sequence_len;
   size_t deh_sequence_len;
 
-  // state used during the game
+  /* state used during the game */
   size_t chars_read;
   int param_chars_read;
   char parameter_buf[CHEAT_ARGS_MAX];

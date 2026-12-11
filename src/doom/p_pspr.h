@@ -85,7 +85,7 @@ enum
     CENTERWEAPON_HOR,
     CENTERWEAPON_HORVER,
     CENTERWEAPON_BOB,
-    NUM_CENTERWEAPON,
+    NUM_CENTERWEAPON
 };
 
 extern int weapon_preferences[2][NUMWEAPONS+1];      /* killough 5/2/98 */

@@ -100,7 +100,7 @@ dumpFile_t* cyb_DumpStart(const char *file)
 	dumpFile = (dumpFile_t*)malloc(sizeof(dumpFile_t));
 	dumpFile->f = fopen(file, "wb");
 	dumpFile->recordCount = 0;
-	// header
+	/* header */
 	fputc(0x50, dumpFile->f);
 	fputc(0x52, dumpFile->f);
 	fputc(0x42, dumpFile->f);
@@ -132,20 +132,20 @@ void cyb_DumpEncodePlayers(dumpFile_t *d)
 			continue;
 		}
 		fputc(i, d->f);
-		// coordinates
+		/* coordinates */
 		write2bytes(d->f, p->mo->x >> 16);
 		write2bytes(d->f, p->mo->y >> 16);
 		write2bytes(d->f, p->mo->z >> 16);
-		// health and armor
+		/* health and armor */
 		write2bytes(d->f, p->health);
 		write2bytes(d->f, p->armorpoints);
 		fputc(p->armortype, d->f);
-		// all ammo stock
+		/* all ammo stock */
 		for (j = 0; j < NUMAMMO; ++j) {
 			write2bytes(d->f, p->ammo[j]);
 			write2bytes(d->f, p->maxammo[j]);
 		}
-		// powers
+		/* powers */
 		for (j = 0; j < NUMPOWERS; ++j) {
 			write2bytes(d->f, p->powers[j]);
 		}
@@ -217,7 +217,7 @@ void cyb_DumpEncodeThing(dumpFile_t * d, mobj_t *mobj)
 	write2bytes(d->f, mobj->spawnpoint.type);
 }
 
-// Dump real-time thing information
+/* Dump real-time thing information */
 void cyb_DumpEncodeThings(dumpFile_t *d)
 {
 	thinker_t *currentthinker = NULL;
@@ -245,8 +245,8 @@ void cyb_DumpEncodeThings(dumpFile_t *d)
 	}
 }
 
-// cybermind
-// Alternative levelstat with deaths and totaltime count
+/* cybermind */
+/* Alternative levelstat with deaths and totaltime count */
 void cyb_Levelstat2(void)
 {
 	int i;
@@ -283,7 +283,7 @@ void cyb_Levelstat2(void)
 
 	fclose(f);
 
-	// clean-up
+	/* clean-up */
 	for (i = 0; i < MAXPLAYERS; i++)
 	{
 		players[i].deathscount = 0;

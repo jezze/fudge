@@ -47,7 +47,7 @@ extern sector_t *backsector;
 extern drawseg_t *drawsegs;
 extern unsigned maxdrawsegs;
 
-// e6y: resolution limitation is removed
+/* e6y: resolution limitation is removed */
 extern byte *solidcol;
 
 extern drawseg_t *ds_p;

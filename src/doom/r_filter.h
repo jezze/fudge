@@ -41,21 +41,21 @@ extern byte filter_roundedRowMap[4*16];
 
 void R_FilterInit(void);
 
-// Use the dither matrix to determine whether a pixel is on or off based
-// on the overall intensity we're trying to simulate
+/* Use the dither matrix to determine whether a pixel is on or off based */
+/* on the overall intensity we're trying to simulate */
 #define filter_getDitheredPixelLevel(x, y, intensity) \
   ((filter_ditherMatrix[(y)&(DITHER_DIM-1)][(x)&(DITHER_DIM-1)] < (intensity)) ? 1 : 0)
 
-// Choose current pixel or next pixel down based on dither of the fractional
-// texture V coord. texV is not a true fractional texture coord, so it
-// has to be converted using ((texV) - dcvars.yl) >> 8), which was empirically
-// derived. the "-dcvars.yl" is apparently required to offset some minor
-// shaking in coordinate y-axis and prevents dithering seams
+/* Choose current pixel or next pixel down based on dither of the fractional */
+/* texture V coord. texV is not a true fractional texture coord, so it */
+/* has to be converted using ((texV) - dcvars.yl) >> 8), which was empirically */
+/* derived. the "-dcvars.yl" is apparently required to offset some minor */
+/* shaking in coordinate y-axis and prevents dithering seams */
 #define FILTER_GETV(x,y,texV,nextRowTexV) \
   (filter_getDitheredPixelLevel(x, y, (((texV) - yl) >> 8)&0xff) ? ((nextRowTexV)>>FRACBITS) : ((texV)>>FRACBITS))
 
-// Choose current column or next column to the right based on dither of the 
-// fractional texture U coord
+/* Choose current column or next column to the right based on dither of the */
+/* fractional texture U coord */
 #define filter_getDitheredForColumn(x, y, texV, nextRowTexV) \
   dither_sources[(filter_getDitheredPixelLevel(x, y, filter_fracu))][FILTER_GETV(x,y,texV,nextRowTexV)]
 
@@ -87,19 +87,19 @@ void R_FilterInit(void);
 
 byte *filter_getScale2xQuadColors(byte e, byte b, byte f, byte h, byte d);
 
-// This is the horrendous macro version of the function commented out of 
-// r_filter.c. It does a bilinear blend on the four source texels for a 
-// given u and v
+/* This is the horrendous macro version of the function commented out of */
+/* r_filter.c. It does a bilinear blend on the four source texels for a */
+/* given u and v */
 #define filter_getFilteredForColumn32(depthmap, texV, nextRowTexV) ( \
   VID_PAL32( depthmap(nextsource[(nextRowTexV)>>FRACBITS]),   (filter_fracu*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS) ) + \
   VID_PAL32( depthmap(source[(nextRowTexV)>>FRACBITS]),       ((0xffff-filter_fracu)*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS) ) + \
   VID_PAL32( depthmap(source[(texV)>>FRACBITS]),              ((0xffff-filter_fracu)*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS) ) + \
   VID_PAL32( depthmap(nextsource[(texV)>>FRACBITS]),          (filter_fracu*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS) ))
 
-// The 16 bit method of the filtering doesn't really maintain enough 
-// accuracy for discerning viewers, but the alternative requires converting
-// from 32 bit, which is slow and requires both the intPalette and the 
-// shortPalette to be in memory at the same time.
+/* The 16 bit method of the filtering doesn't really maintain enough */
+/* accuracy for discerning viewers, but the alternative requires converting */
+/* from 32 bit, which is slow and requires both the intPalette and the */
+/* shortPalette to be in memory at the same time. */
 #define filter_getFilteredForColumn16(depthmap, texV, nextRowTexV) ( \
   VID_PAL16( depthmap(nextsource[(nextRowTexV)>>FRACBITS]),   (filter_fracu*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS) ) + \
   VID_PAL16( depthmap(source[(nextRowTexV)>>FRACBITS]),       ((0xffff-filter_fracu)*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS) ) + \
@@ -112,15 +112,15 @@ byte *filter_getScale2xQuadColors(byte e, byte b, byte f, byte h, byte d);
   VID_PAL15( depthmap(source[(texV)>>FRACBITS]),              ((0xffff-filter_fracu)*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS) ) + \
   VID_PAL15( depthmap(nextsource[(texV)>>FRACBITS]),          (filter_fracu*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS) ))
 
-// Same as for column but wrapping at 64
+/* Same as for column but wrapping at 64 */
 #define filter_getFilteredForSpan32(depthmap, texU, texV) ( \
   VID_PAL32( depthmap(source[ ((((texU)+FRACUNIT)>>16)&0x3f) | ((((texV)+FRACUNIT)>>10)&0xfc0)]),  (unsigned int)(((texU)&0xffff)*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS)) + \
   VID_PAL32( depthmap(source[ (((texU)>>16)&0x3f) | ((((texV)+FRACUNIT)>>10)&0xfc0)]),             (unsigned int)((0xffff-((texU)&0xffff))*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS)) + \
   VID_PAL32( depthmap(source[ (((texU)>>16)&0x3f) | (((texV)>>10)&0xfc0)]),                        (unsigned int)((0xffff-((texU)&0xffff))*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS)) + \
   VID_PAL32( depthmap(source[ ((((texU)+FRACUNIT)>>16)&0x3f) | (((texV)>>10)&0xfc0)]),             (unsigned int)(((texU)&0xffff)*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS)))
 
-// Use 16 bit addition here since it's a little faster and the defects from
-// such low-accuracy blending are less visible on spans
+/* Use 16 bit addition here since it's a little faster and the defects from */
+/* such low-accuracy blending are less visible on spans */
 #define filter_getFilteredForSpan16(depthmap, texU, texV) ( \
   VID_PAL16( depthmap(source[ ((((texU)+FRACUNIT)>>16)&0x3f) | ((((texV)+FRACUNIT)>>10)&0xfc0)]),  (unsigned int)(((texU)&0xffff)*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS)) + \
   VID_PAL16( depthmap(source[ (((texU)>>16)&0x3f) | ((((texV)+FRACUNIT)>>10)&0xfc0)]),             (unsigned int)((0xffff-((texU)&0xffff))*((texV)&0xffff))>>(32-VID_COLORWEIGHTBITS)) + \
@@ -133,7 +133,7 @@ byte *filter_getScale2xQuadColors(byte e, byte b, byte f, byte h, byte d);
   VID_PAL15( depthmap(source[ (((texU)>>16)&0x3f) | (((texV)>>10)&0xfc0)]),                        (unsigned int)((0xffff-((texU)&0xffff))*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS)) + \
   VID_PAL15( depthmap(source[ ((((texU)+FRACUNIT)>>16)&0x3f) | (((texV)>>10)&0xfc0)]),             (unsigned int)(((texU)&0xffff)*(0xffff-((texV)&0xffff)))>>(32-VID_COLORWEIGHTBITS)))
 
-// do red and blue at once for slight speedup
+/* do red and blue at once for slight speedup */
 
 #define GETBLENDED15_5050(col1, col2) \
   ((((col1&0x7c1f)+(col2&0x7c1f))>>1)&0x7c1f) | \

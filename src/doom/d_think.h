@@ -43,10 +43,10 @@
  *  we will need to handle the various
  *  action functions cleanly.
  */
-// killough 11/98: convert back to C instead of C++
+/* killough 11/98: convert back to C instead of C++ */
 typedef  void (*actionf_t)();
 
-//e6y: for boom's friction code
+/*e6y: for boom's friction code */
 typedef  void (*actionf_v)();
 typedef  void (*actionf_p1)( void* );
 typedef  void (*actionf_p2)( void*, void* );

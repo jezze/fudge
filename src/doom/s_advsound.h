@@ -37,9 +37,9 @@
 #include "p_mobj.h"
 
 
-//
-//MUSINFO lump
-//
+
+/*MUSINFO lump */
+
 
 #define MAX_MUS_ENTRIES 64
 

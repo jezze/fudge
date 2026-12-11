@@ -38,16 +38,16 @@
 
 
 #include "doomtype.h"
-//
-// MISC
-//
+
+/* MISC */
+
 
 dboolean M_WriteFile (char const* name, const void* source, size_t length);
 
 int M_ReadFile (char const* name,byte** buffer);
 
 void M_ScreenShot (void);
-void M_DoScreenShot (const char*); // cph
+void M_DoScreenShot (const char*); /* cph */
 
 void M_LoadDefaults (void);
 
@@ -55,11 +55,11 @@ void M_SaveDefaults (void);
 
 struct default_s *M_LookupDefault(const char *name);     /* killough 11/98 */
 
-// phares 4/21/98:
-// Moved from m_misc.c so m_menu.c could see it.
+/* phares 4/21/98: */
+/* Moved from m_misc.c so m_menu.c could see it. */
 
-// CPhipps - struct to hold a value in a config file
-// Cannot be a union, as it must be initialised
+/* CPhipps - struct to hold a value in a config file */
+/* Cannot be a union, as it must be initialised */
 typedef struct default_s
 {
   const char* name;
@@ -72,11 +72,11 @@ typedef struct default_s
    *  m_menu.c cast it back when they need to change it. Possibly this is
    *  more trouble than it's worth.
    */
-  // Note: casts are now made via unions to avoid discarding qualifier warnings
+  /* Note: casts are now made via unions to avoid discarding qualifier warnings */
   struct {
     int* pi;
     const char** ppsz;
-    //e6y: arrays
+    /*e6y: arrays */
     int* array_size;
     char*** array_data;
     int array_index;
@@ -84,34 +84,34 @@ typedef struct default_s
   struct {
     int i;
     const char* psz;
-    //e6y: arrays
+    /*e6y: arrays */
     int array_size;
     const char** array_data;
-  } defaultvalue; // CPhipps - default value
-  // Limits (for an int)
-  int   minvalue;         // jff 3/3/98 minimum allowed value
-  int   maxvalue;         // jff 3/3/98 maximum allowed value
+  } defaultvalue; /* CPhipps - default value */
+  /* Limits (for an int) */
+  int   minvalue;         /* jff 3/3/98 minimum allowed value */
+  int   maxvalue;         /* jff 3/3/98 maximum allowed value */
   enum {
-    def_none, // Dummy entry
-    def_str,  // A string
-    def_int,  // Integer
-    def_hex,  // Integer (write in hex)
-    def_arr,  // e6y: arrays
-    def_bool = def_int,  // Boolean
-    def_key = def_hex,   // Key code (byte)
-    def_mouseb = def_int,// Mouse button
-    def_colour = def_hex // Colour (256 colour palette entry)
-  } type; // CPhipps - type of entry
-  int   setupscreen;      // phares 4/19/98: setup screen where this appears
+    def_none, /* Dummy entry */
+    def_str,  /* A string */
+    def_int,  /* Integer */
+    def_hex,  /* Integer (write in hex) */
+    def_arr,  /* e6y: arrays */
+    def_bool = def_int,  /* Boolean */
+    def_key = def_hex,   /* Key code (byte) */
+    def_mouseb = def_int,/* Mouse button */
+    def_colour = def_hex /* Colour (256 colour palette entry) */
+  } type; /* CPhipps - type of entry */
+  int   setupscreen;      /* phares 4/19/98: setup screen where this appears */
   int  *current;          /* cph - MBF-like pointer to current value */
-  // cph - removed the help strings from the config file
-  // const char* help;       // jff 3/3/98 description of parameter
-  // CPhipps - remove unused "lousy hack" code
+  /* cph - removed the help strings from the config file */
+  /* const char* help;       // jff 3/3/98 description of parameter */
+  /* CPhipps - remove unused "lousy hack" code */
   struct setup_menu_s *setup_menu;   /* Xref to setup menu item, if any */
 } default_t;
 
 #define IS_STRING(dv) ((dv).type == def_str)
-// CPhipps - What is the max. key code that X will send us?
+/* CPhipps - What is the max. key code that X will send us? */
 #define MAX_KEY 65536
 #define MAX_MOUSEB 4
 

@@ -41,10 +41,10 @@
 #define PL_SKYFLAT (0x80000000)
 
 /* Visplane related. */
-extern int *lastopening; // dropoff overflow
+extern int *lastopening; /* dropoff overflow */
 
-// e6y: resolution limitation is removed
-extern int *floorclip, *ceilingclip; // dropoff overflow
+/* e6y: resolution limitation is removed */
+extern int *floorclip, *ceilingclip; /* dropoff overflow */
 extern fixed_t *yslope, *distscale;
 
 void R_InitVisplanesRes(void);

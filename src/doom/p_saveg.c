@@ -42,21 +42,21 @@
 #include "p_enemy.h"
 #include "lprintf.h"
 #include "s_advsound.h"
-#include "e6y.h"//e6y
+#include "e6y.h"/*e6y */
 
 byte *save_p;
 
-// Pads save_p to a 4-byte boundary
-//  so that the load/save works on SGI&Gecko.
+/* Pads save_p to a 4-byte boundary */
+/*  so that the load/save works on SGI&Gecko. */
 #define PADSAVEP()    do { save_p += (4 - ((int) save_p & 3)) & 3; } while (0)
-//
-// P_ArchivePlayers
-//
+
+/* P_ArchivePlayers */
+
 void P_ArchivePlayers (void)
 {
   int i;
 
-  CheckSaveGame(sizeof(player_t) * MAXPLAYERS); // killough
+  CheckSaveGame(sizeof(player_t) * MAXPLAYERS); /* killough */
   for (i=0 ; i<MAXPLAYERS ; i++)
     if (playeringame[i])
       {
@@ -74,9 +74,9 @@ void P_ArchivePlayers (void)
       }
 }
 
-//
-// P_UnArchivePlayers
-//
+
+/* P_UnArchivePlayers */
+
 void P_UnArchivePlayers (void)
 {
   int i;
@@ -91,7 +91,7 @@ void P_UnArchivePlayers (void)
         memcpy(&players[i], save_p, sizeof(player_t));
         save_p += sizeof(player_t);
 
-        // will be set when unarc thinker
+        /* will be set when unarc thinker */
         players[i].mo = NULL;
         players[i].message = NULL;
         players[i].attacker = NULL;
@@ -104,9 +104,9 @@ void P_UnArchivePlayers (void)
 }
 
 
-//
-// P_ArchiveWorld
-//
+
+/* P_ArchiveWorld */
+
 void P_ArchiveWorld (void)
 {
   int            i;
@@ -115,8 +115,8 @@ void P_ArchiveWorld (void)
   const side_t   *si;
   short          *put;
 
-  // killough 3/22/98: fix bug caused by hoisting save_p too early
-  // killough 10/98: adjust size for changes below
+  /* killough 3/22/98: fix bug caused by hoisting save_p too early */
+  /* killough 10/98: adjust size for changes below */
   size_t size =
     (sizeof(short)*5 + sizeof sec->floorheight + sizeof sec->ceilingheight)
     * numsectors + sizeof(short)*3*numlines + 4 + 2;
@@ -131,16 +131,16 @@ void P_ArchiveWorld (void)
     sizeof(short)*3 + sizeof si->textureoffset + sizeof si->rowoffset;
     }
 
-  CheckSaveGame(size); // killough
+  CheckSaveGame(size); /* killough */
 
-  PADSAVEP();                // killough 3/22/98
+  PADSAVEP();                /* killough 3/22/98 */
 
   put = (short *)save_p;
 
-  // do sectors
+  /* do sectors */
   for (i=0, sec = sectors ; i<numsectors ; i++,sec++)
     {
-      // killough 10/98: save full floor & ceiling heights, including fraction
+      /* killough 10/98: save full floor & ceiling heights, including fraction */
       memcpy(put, &sec->floorheight, sizeof sec->floorheight);
       put = (void *)((char *) put + sizeof sec->floorheight);
       memcpy(put, &sec->ceilingheight, sizeof sec->ceilingheight);
@@ -149,11 +149,11 @@ void P_ArchiveWorld (void)
       *put++ = sec->floorpic;
       *put++ = sec->ceilingpic;
       *put++ = sec->lightlevel;
-      *put++ = sec->special;            // needed?   yes -- transfer types
-      *put++ = sec->tag;                // needed?   need them -- killough
+      *put++ = sec->special;            /* needed?   yes -- transfer types */
+      *put++ = sec->tag;                /* needed?   need them -- killough */
     }
 
-  // do lines
+  /* do lines */
   for (i=0, li = lines ; i<numlines ; i++,li++)
     {
       int j;
@@ -167,8 +167,8 @@ void P_ArchiveWorld (void)
           {
       si = &sides[li->sidenum[j]];
 
-      // killough 10/98: save full sidedef offsets,
-      // preserving fractional scroll offsets
+      /* killough 10/98: save full sidedef offsets, */
+      /* preserving fractional scroll offsets */
 
       memcpy(put, &si->textureoffset, sizeof si->textureoffset);
       put = (void *)((char *) put + sizeof si->textureoffset);
@@ -188,9 +188,9 @@ void P_ArchiveWorld (void)
 
 
 
-//
-// P_UnArchiveWorld
-//
+
+/* P_UnArchiveWorld */
+
 void P_UnArchiveWorld (void)
 {
   int          i;
@@ -198,14 +198,14 @@ void P_UnArchiveWorld (void)
   line_t       *li;
   short        *get;
 
-  PADSAVEP();                // killough 3/22/98
+  PADSAVEP();                /* killough 3/22/98 */
 
   get = (short *) save_p;
 
-  // do sectors
+  /* do sectors */
   for (i=0, sec = sectors ; i<numsectors ; i++,sec++)
     {
-      // killough 10/98: load full floor & ceiling heights, including fractions
+      /* killough 10/98: load full floor & ceiling heights, including fractions */
 
       memcpy(&sec->floorheight, get, sizeof sec->floorheight);
       get = (void *)((char *) get + sizeof sec->floorheight);
@@ -217,13 +217,13 @@ void P_UnArchiveWorld (void)
       sec->lightlevel = *get++;
       sec->special = *get++;
       sec->tag = *get++;
-      sec->ceilingdata = 0; //jff 2/22/98 now three thinker fields, not two
+      sec->ceilingdata = 0; /*jff 2/22/98 now three thinker fields, not two */
       sec->floordata = 0;
       sec->lightingdata = 0;
       sec->soundtarget = 0;
     }
 
-  // do lines
+  /* do lines */
   for (i=0, li = lines ; i<numlines ; i++,li++)
     {
       int j;
@@ -236,7 +236,7 @@ void P_UnArchiveWorld (void)
           {
             side_t *si = &sides[li->sidenum[j]];
 
-      // killough 10/98: load full sidedef offsets, including fractions
+      /* killough 10/98: load full sidedef offsets, including fractions */
 
       memcpy(&si->textureoffset, get, sizeof si->textureoffset);
       get = (void *)((char *) get + sizeof si->textureoffset);
@@ -254,17 +254,17 @@ void P_UnArchiveWorld (void)
   save_p = (byte *) get;
 }
 
-//
-// Thinkers
-//
+
+/* Thinkers */
+
 
 typedef enum {
   tc_end,
   tc_mobj
 } thinkerclass_t;
 
-// phares 9/13/98: Moved this code outside of P_ArchiveThinkers so the
-// thinker indices could be used by the code that saves sector info.
+/* phares 9/13/98: Moved this code outside of P_ArchiveThinkers so the */
+/* thinker indices could be used by the code that saves sector info. */
 
 static int number_of_thinkers;
 
@@ -272,9 +272,9 @@ void P_ThinkerToIndex(void)
 {
   thinker_t *th;
 
-  // killough 2/14/98:
-  // count the number of thinkers, and mark each one with its index, using
-  // the prev field as a placeholder, since it can be restored later.
+  /* killough 2/14/98: */
+  /* count the number of thinkers, and mark each one with its index, using */
+  /* the prev field as a placeholder, since it can be restored later. */
 
   number_of_thinkers = 0;
   for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
@@ -282,12 +282,12 @@ void P_ThinkerToIndex(void)
       th->prev = (thinker_t *) ++number_of_thinkers;
 }
 
-// phares 9/13/98: Moved this code outside of P_ArchiveThinkers so the
-// thinker indices could be used by the code that saves sector info.
+/* phares 9/13/98: Moved this code outside of P_ArchiveThinkers so the */
+/* thinker indices could be used by the code that saves sector info. */
 
 void P_IndexToThinker(void)
 {
-  // killough 2/14/98: restore prev pointers
+  /* killough 2/14/98: restore prev pointers */
   thinker_t *th;
   thinker_t *prev = &thinkercap;
 
@@ -295,16 +295,16 @@ void P_IndexToThinker(void)
     th->prev = prev;
 }
 
-//
-// P_ArchiveThinkers
-//
-// 2/14/98 killough: substantially modified to fix savegame bugs
+
+/* P_ArchiveThinkers */
+
+/* 2/14/98 killough: substantially modified to fix savegame bugs */
 
 void P_ArchiveThinkers (void)
 {
   thinker_t *th;
 
-  CheckSaveGame(sizeof brain);      // killough 3/26/98: Save boss brain state
+  CheckSaveGame(sizeof brain);      /* killough 3/26/98: Save boss brain state */
   memcpy(save_p, &brain, sizeof brain);
   save_p += sizeof brain;
 
@@ -318,7 +318,7 @@ void P_ArchiveThinkers (void)
    */
   CheckSaveGame(number_of_thinkers*(sizeof(mobj_t)-3*sizeof(fixed_t)+4+3*sizeof(void*)) +1);
 
-  // save off the current thinkers
+  /* save off the current thinkers */
   for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
     if (th->function == P_MobjThinker)
       {
@@ -328,17 +328,17 @@ void P_ArchiveThinkers (void)
         PADSAVEP();
         mobj = (mobj_t *)save_p;
 
-        //e6y
+        /*e6y */
         memcpy (mobj, th, sizeof(*mobj));
         save_p += sizeof(*mobj);
 
         mobj->state = (state_t *)(mobj->state - states);
 
-        // killough 2/14/98: convert pointers into indices.
-        // Fixes many savegame problems, by properly saving
-        // target and tracer fields. Note: we store NULL if
-        // the thinker pointed to by these fields is not a
-        // mobj thinker.
+        /* killough 2/14/98: convert pointers into indices. */
+        /* Fixes many savegame problems, by properly saving */
+        /* target and tracer fields. Note: we store NULL if */
+        /* the thinker pointed to by these fields is not a */
+        /* mobj thinker. */
 
         if (mobj->target)
           mobj->target = mobj->target->thinker.function ==
@@ -350,9 +350,9 @@ void P_ArchiveThinkers (void)
             P_MobjThinker ?
             (mobj_t *) mobj->tracer->thinker.prev : NULL;
 
-        // killough 2/14/98: new field: save last known enemy. Prevents
-        // monsters from going to sleep after killing monsters and not
-        // seeing player anymore.
+        /* killough 2/14/98: new field: save last known enemy. Prevents */
+        /* monsters from going to sleep after killing monsters and not */
+        /* seeing player anymore. */
 
         if (mobj->lastenemy)
           mobj->lastenemy = mobj->lastenemy->thinker.function ==
@@ -360,24 +360,24 @@ void P_ArchiveThinkers (void)
             (mobj_t *) mobj->lastenemy->thinker.prev : NULL;
 
 
-        // killough 2/14/98: end changes
+        /* killough 2/14/98: end changes */
 
         if (mobj->player)
           mobj->player = (player_t *)((mobj->player-players) + 1);
       }
 
-  // add a terminating marker
+  /* add a terminating marker */
   *save_p++ = tc_end;
 
-  // killough 9/14/98: save soundtargets
+  /* killough 9/14/98: save soundtargets */
   {
     int i;
-    CheckSaveGame(numsectors * sizeof(mobj_t *));       // killough 9/14/98
+    CheckSaveGame(numsectors * sizeof(mobj_t *));       /* killough 9/14/98 */
     for (i = 0; i < numsectors; i++)
     {
       mobj_t *target = sectors[i].soundtarget;
-      // Fix crash on reload when a soundtarget points to a removed corpse
-      // (prboom bug #1590350)
+      /* Fix crash on reload when a soundtarget points to a removed corpse */
+      /* (prboom bug #1590350) */
       if (target && target->thinker.function == P_MobjThinker)
         target = (mobj_t *) target->thinker.prev;
       else
@@ -402,14 +402,14 @@ static void P_SetNewTarget(mobj_t **mop, mobj_t *targ)
   P_SetTarget(mop, targ);
 }
 
-//
-// P_UnArchiveThinkers
-//
-// 2/14/98 killough: substantially modified to fix savegame bugs
-//
 
-// savegame file stores ints in the corresponding * field; this function
-// safely casts them back to int.
+/* P_UnArchiveThinkers */
+
+/* 2/14/98 killough: substantially modified to fix savegame bugs */
+
+
+/* savegame file stores ints in the corresponding * field; this function */
+/* safely casts them back to int. */
 static int P_GetMobj(mobj_t* mi, size_t s)
 {
   size_t i = (size_t)mi;
@@ -421,22 +421,22 @@ static int P_GetMobj(mobj_t* mi, size_t s)
 void P_UnArchiveThinkers (void)
 {
   thinker_t *th;
-  mobj_t    **mobj_p;    // killough 2/14/98: Translation table
-  size_t    size;        // killough 2/14/98: size of or index into table
+  mobj_t    **mobj_p;    /* killough 2/14/98: Translation table */
+  size_t    size;        /* killough 2/14/98: size of or index into table */
 
   totallive = 0;
-  // killough 3/26/98: Load boss brain state
+  /* killough 3/26/98: Load boss brain state */
   memcpy(&brain, save_p, sizeof brain);
   save_p += sizeof brain;
 
-  // remove all the current thinkers
+  /* remove all the current thinkers */
   for (th = thinkercap.next; th != &thinkercap; )
     {
       thinker_t *next = th->next;
       if (th->function == P_MobjThinker)
       {
         P_RemoveMobj ((mobj_t *) th);
-        P_RemoveThinkerDelayed(th); // fix mobj leak
+        P_RemoveThinkerDelayed(th); /* fix mobj leak */
       }
       else
         Z_Free (th);
@@ -444,29 +444,29 @@ void P_UnArchiveThinkers (void)
     }
   P_InitThinkers ();
 
-  // killough 2/14/98: count number of thinkers by skipping through them
+  /* killough 2/14/98: count number of thinkers by skipping through them */
   {
-    byte *sp = save_p;     // save pointer and skip header
-    for (size = 1; *save_p++ == tc_mobj; size++)  // killough 2/14/98
-      {                     // skip all entries, adding up count
+    byte *sp = save_p;     /* save pointer and skip header */
+    for (size = 1; *save_p++ == tc_mobj; size++)  /* killough 2/14/98 */
+      {                     /* skip all entries, adding up count */
         PADSAVEP();
-        save_p += sizeof(mobj_t);//e6y
+        save_p += sizeof(mobj_t);/*e6y */
       }
 
     if (*--save_p != tc_end)
       I_Error ("P_UnArchiveThinkers: Unknown tclass %i in savegame", *save_p);
 
-    // first table entry special: 0 maps to NULL
-    *(mobj_p = malloc(size * sizeof *mobj_p)) = 0;   // table of pointers
-    save_p = sp;           // restore save pointer
+    /* first table entry special: 0 maps to NULL */
+    *(mobj_p = malloc(size * sizeof *mobj_p)) = 0;   /* table of pointers */
+    save_p = sp;           /* restore save pointer */
   }
 
-  // read in saved thinkers
-  for (size = 1; *save_p++ == tc_mobj; size++)    // killough 2/14/98
+  /* read in saved thinkers */
+  for (size = 1; *save_p++ == tc_mobj; size++)    /* killough 2/14/98 */
     {
       mobj_t *mobj = Z_Malloc(sizeof(mobj_t), PU_LEVEL, NULL);
 
-      // killough 2/14/98 -- insert pointers to thinkers into table, in order:
+      /* killough 2/14/98 -- insert pointers to thinkers into table, in order: */
       mobj_p[size] = mobj;
 
       PADSAVEP();
@@ -482,10 +482,10 @@ void P_UnArchiveThinkers (void)
       P_SetThingPosition (mobj);
       mobj->info = &mobjinfo[mobj->type];
 
-      // killough 2/28/98:
-      // Fix for falling down into a wall after savegame loaded:
-      //      mobj->floorz = mobj->subsector->sector->floorheight;
-      //      mobj->ceilingz = mobj->subsector->sector->ceilingheight;
+      /* killough 2/28/98: */
+      /* Fix for falling down into a wall after savegame loaded: */
+      /*      mobj->floorz = mobj->subsector->sector->floorheight; */
+      /*      mobj->ceilingz = mobj->subsector->sector->ceilingheight; */
 
       mobj->thinker.function = P_MobjThinker;
       P_AddThinker (&mobj->thinker);
@@ -494,11 +494,11 @@ void P_UnArchiveThinkers (void)
         totallive++;
     }
 
-  // killough 2/14/98: adjust target and tracer fields, plus
-  // lastenemy field, to correctly point to mobj thinkers.
-  // NULL entries automatically handled by first table entry.
-  //
-  // killough 11/98: use P_SetNewTarget() to set fields
+  /* killough 2/14/98: adjust target and tracer fields, plus */
+  /* lastenemy field, to correctly point to mobj thinkers. */
+  /* NULL entries automatically handled by first table entry. */
+
+  /* killough 11/98: use P_SetNewTarget() to set fields */
 
   for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
     {
@@ -512,39 +512,39 @@ void P_UnArchiveThinkers (void)
         mobj_p[P_GetMobj(((mobj_t *)th)->lastenemy,size)]);
     }
 
-  {  // killough 9/14/98: restore soundtargets
+  {  /* killough 9/14/98: restore soundtargets */
     int i;
     for (i = 0; i < numsectors; i++)
     {
       mobj_t *target;
       memcpy(&target, save_p, sizeof target);
       save_p += sizeof target;
-      // Must verify soundtarget. See P_ArchiveThinkers.
+      /* Must verify soundtarget. See P_ArchiveThinkers. */
       P_SetNewTarget(&sectors[i].soundtarget, mobj_p[P_GetMobj(target,size)]);
     }
   }
 
-  free(mobj_p);    // free translation table
+  free(mobj_p);    /* free translation table */
 
-  // killough 3/26/98: Spawn icon landings:
+  /* killough 3/26/98: Spawn icon landings: */
   if (gamemode == commercial)
   {
-    // P_SpawnBrainTargets overwrites brain.targeton and brain.easy with zero.
-    struct brain_s brain_tmp = brain; // saving
+    /* P_SpawnBrainTargets overwrites brain.targeton and brain.easy with zero. */
+    struct brain_s brain_tmp = brain; /* saving */
 
     P_SpawnBrainTargets();
 
-    // old demos with save/load tics should not be affected by this fix
+    /* old demos with save/load tics should not be affected by this fix */
     if (!prboom_comp[PC_RESET_MONSTERSPAWNER_PARAMS_AFTER_LOADING].state)
     {
-      brain = brain_tmp; // restoring
+      brain = brain_tmp; /* restoring */
     }
   }
 }
 
-//
-// P_ArchiveSpecials
-//
+
+/* P_ArchiveSpecials */
+
 enum {
   tc_ceiling,
   tc_door,
@@ -553,49 +553,49 @@ enum {
   tc_flash,
   tc_strobe,
   tc_glow,
-  tc_elevator,    //jff 2/22/98 new elevator type thinker
-  tc_scroll,      // killough 3/7/98: new scroll effect thinker
-  tc_pusher,      // phares 3/22/98:  new push/pull effect thinker
-  tc_flicker,     // killough 10/4/98
+  tc_elevator,    /*jff 2/22/98 new elevator type thinker */
+  tc_scroll,      /* killough 3/7/98: new scroll effect thinker */
+  tc_pusher,      /* phares 3/22/98:  new push/pull effect thinker */
+  tc_flicker,     /* killough 10/4/98 */
   tc_endspecials
 } specials_e;
 
-//
-// Things to handle:
-//
-// T_MoveCeiling, (ceiling_t: sector_t * swizzle), - active list
-// T_VerticalDoor, (vldoor_t: sector_t * swizzle),
-// T_MoveFloor, (floormove_t: sector_t * swizzle),
-// T_LightFlash, (lightflash_t: sector_t * swizzle),
-// T_StrobeFlash, (strobe_t: sector_t *),
-// T_Glow, (glow_t: sector_t *),
-// T_PlatRaise, (plat_t: sector_t *), - active list
-// T_MoveElevator, (plat_t: sector_t *), - active list      // jff 2/22/98
-// T_Scroll                                                 // killough 3/7/98
-// T_Pusher                                                 // phares 3/22/98
-// T_FireFlicker                                            // killough 10/4/98
-//
+
+/* Things to handle: */
+
+/* T_MoveCeiling, (ceiling_t: sector_t * swizzle), - active list */
+/* T_VerticalDoor, (vldoor_t: sector_t * swizzle), */
+/* T_MoveFloor, (floormove_t: sector_t * swizzle), */
+/* T_LightFlash, (lightflash_t: sector_t * swizzle), */
+/* T_StrobeFlash, (strobe_t: sector_t *), */
+/* T_Glow, (glow_t: sector_t *), */
+/* T_PlatRaise, (plat_t: sector_t *), - active list */
+/* T_MoveElevator, (plat_t: sector_t *), - active list      // jff 2/22/98 */
+/* T_Scroll                                                 // killough 3/7/98 */
+/* T_Pusher                                                 // phares 3/22/98 */
+/* T_FireFlicker                                            // killough 10/4/98 */
+
 
 void P_ArchiveSpecials (void)
 {
   thinker_t *th;
-  size_t    size = 0;          // killough
+  size_t    size = 0;          /* killough */
 
-  // save off the current thinkers (memory size calculation -- killough)
+  /* save off the current thinkers (memory size calculation -- killough) */
 
   for (th = thinkercap.next ; th != &thinkercap ; th=th->next)
     if (!th->function)
       {
         platlist_t *pl;
-        ceilinglist_t *cl;     //jff 2/22/98 need this for ceilings too now
+        ceilinglist_t *cl;     /*jff 2/22/98 need this for ceilings too now */
         for (pl=activeplats; pl; pl=pl->next)
-          if (pl->plat == (plat_t *) th)   // killough 2/14/98
+          if (pl->plat == (plat_t *) th)   /* killough 2/14/98 */
             {
               size += 4+sizeof(plat_t);
               goto end;
             }
-        for (cl=activeceilings; cl; cl=cl->next) // search for activeceiling
-          if (cl->ceiling == (ceiling_t *) th)   //jff 2/22/98
+        for (cl=activeceilings; cl; cl=cl->next) /* search for activeceiling */
+          if (cl->ceiling == (ceiling_t *) th)   /*jff 2/22/98 */
             {
               size += 4+sizeof(ceiling_t);
               goto end;
@@ -617,27 +617,27 @@ void P_ArchiveSpecials (void)
         th->function==T_FireFlicker? 4+sizeof(fireflicker_t) :
       0;
 
-  CheckSaveGame(size + 1);    // killough; cph: +1 for the tc_endspecials
+  CheckSaveGame(size + 1);    /* killough; cph: +1 for the tc_endspecials */
 
-  // save off the current thinkers
+  /* save off the current thinkers */
   for (th=thinkercap.next; th!=&thinkercap; th=th->next)
     {
       if (!th->function)
         {
           platlist_t *pl;
-          ceilinglist_t *cl;    //jff 2/22/98 add iter variable for ceilings
+          ceilinglist_t *cl;    /*jff 2/22/98 add iter variable for ceilings */
 
-          // killough 2/8/98: fix plat original height bug.
-          // Since acv==NULL, this could be a plat in stasis.
-          // so check the active plats list, and save this
-          // plat (jff: or ceiling) even if it is in stasis.
+          /* killough 2/8/98: fix plat original height bug. */
+          /* Since acv==NULL, this could be a plat in stasis. */
+          /* so check the active plats list, and save this */
+          /* plat (jff: or ceiling) even if it is in stasis. */
 
           for (pl=activeplats; pl; pl=pl->next)
-            if (pl->plat == (plat_t *) th)      // killough 2/14/98
+            if (pl->plat == (plat_t *) th)      /* killough 2/14/98 */
               goto plat;
 
           for (cl=activeceilings; cl; cl=cl->next)
-            if (cl->ceiling == (ceiling_t *) th)      //jff 2/22/98
+            if (cl->ceiling == (ceiling_t *) th)      /*jff 2/22/98 */
               goto ceiling;
 
           continue;
@@ -646,7 +646,7 @@ void P_ArchiveSpecials (void)
       if (th->function == T_MoveCeiling)
         {
           ceiling_t *ceiling;
-        ceiling:                               // killough 2/14/98
+        ceiling:                               /* killough 2/14/98 */
           *save_p++ = tc_ceiling;
           PADSAVEP();
           ceiling = (ceiling_t *)save_p;
@@ -665,7 +665,7 @@ void P_ArchiveSpecials (void)
           memcpy (door, th, sizeof *door);
           save_p += sizeof(*door);
           door->sector = (sector_t *)(door->sector->iSectorID);
-          //jff 1/31/98 archive line remembered by door as well
+          /*jff 1/31/98 archive line remembered by door as well */
           door->line = (line_t *) (door->line ? door->line-lines : -1);
           continue;
         }
@@ -685,7 +685,7 @@ void P_ArchiveSpecials (void)
       if (th->function == T_PlatRaise)
         {
           plat_t *plat;
-        plat:   // killough 2/14/98: added fix for original plat height above
+        plat:   /* killough 2/14/98: added fix for original plat height above */
           *save_p++ = tc_plat;
           PADSAVEP();
           plat = (plat_t *)save_p;
@@ -731,7 +731,7 @@ void P_ArchiveSpecials (void)
           continue;
         }
 
-      // killough 10/4/98: save flickers
+      /* killough 10/4/98: save flickers */
       if (th->function == T_FireFlicker)
         {
           fireflicker_t *flicker;
@@ -744,10 +744,10 @@ void P_ArchiveSpecials (void)
           continue;
         }
 
-      //jff 2/22/98 new case for elevators
+      /*jff 2/22/98 new case for elevators */
       if (th->function == T_MoveElevator)
         {
-          elevator_t *elevator;         //jff 2/22/98
+          elevator_t *elevator;         /*jff 2/22/98 */
           *save_p++ = tc_elevator;
           PADSAVEP();
           elevator = (elevator_t *)save_p;
@@ -757,7 +757,7 @@ void P_ArchiveSpecials (void)
           continue;
         }
 
-      // killough 3/7/98: Scroll effect thinkers
+      /* killough 3/7/98: Scroll effect thinkers */
       if (th->function == T_Scroll)
         {
           *save_p++ = tc_scroll;
@@ -766,7 +766,7 @@ void P_ArchiveSpecials (void)
           continue;
         }
 
-      // phares 3/22/98: Push/Pull effect thinkers
+      /* phares 3/22/98: Push/Pull effect thinkers */
 
       if (th->function == T_Pusher)
         {
@@ -777,20 +777,20 @@ void P_ArchiveSpecials (void)
         }
     }
 
-  // add a terminating marker
+  /* add a terminating marker */
   *save_p++ = tc_endspecials;
 }
 
 
-//
-// P_UnArchiveSpecials
-//
+
+/* P_UnArchiveSpecials */
+
 void P_UnArchiveSpecials (void)
 {
   byte tclass;
 
-  // read in saved thinkers
-  while ((tclass = *save_p++) != tc_endspecials)  // killough 2/14/98
+  /* read in saved thinkers */
+  while ((tclass = *save_p++) != tc_endspecials)  /* killough 2/14/98 */
     switch (tclass)
       {
       case tc_ceiling:
@@ -800,7 +800,7 @@ void P_UnArchiveSpecials (void)
           memcpy (ceiling, save_p, sizeof(*ceiling));
           save_p += sizeof(*ceiling);
           ceiling->sector = &sectors[(int)ceiling->sector];
-          ceiling->sector->ceilingdata = ceiling; //jff 2/22/98
+          ceiling->sector->ceilingdata = ceiling; /*jff 2/22/98 */
 
           if (ceiling->thinker.function)
             ceiling->thinker.function = T_MoveCeiling;
@@ -818,10 +818,10 @@ void P_UnArchiveSpecials (void)
           save_p += sizeof(*door);
           door->sector = &sectors[(int)door->sector];
 
-          //jff 1/31/98 unarchive line remembered by door as well
+          /*jff 1/31/98 unarchive line remembered by door as well */
           door->line = (int)door->line!=-1? &lines[(int)door->line] : NULL;
 
-          door->sector->ceilingdata = door;       //jff 2/22/98
+          door->sector->ceilingdata = door;       /*jff 2/22/98 */
           door->thinker.function = T_VerticalDoor;
           P_AddThinker (&door->thinker);
           break;
@@ -834,7 +834,7 @@ void P_UnArchiveSpecials (void)
           memcpy (floor, save_p, sizeof(*floor));
           save_p += sizeof(*floor);
           floor->sector = &sectors[(int)floor->sector];
-          floor->sector->floordata = floor; //jff 2/22/98
+          floor->sector->floordata = floor; /*jff 2/22/98 */
           floor->thinker.function = T_MoveFloor;
           P_AddThinker (&floor->thinker);
           break;
@@ -847,7 +847,7 @@ void P_UnArchiveSpecials (void)
           memcpy (plat, save_p, sizeof(*plat));
           save_p += sizeof(*plat);
           plat->sector = &sectors[(int)plat->sector];
-          plat->sector->floordata = plat; //jff 2/22/98
+          plat->sector->floordata = plat; /*jff 2/22/98 */
 
           if (plat->thinker.function)
             plat->thinker.function = T_PlatRaise;
@@ -893,7 +893,7 @@ void P_UnArchiveSpecials (void)
           break;
         }
 
-      case tc_flicker:           // killough 10/4/98
+      case tc_flicker:           /* killough 10/4/98 */
         PADSAVEP();
         {
           fireflicker_t *flicker = Z_Malloc (sizeof(*flicker), PU_LEVEL, NULL);
@@ -905,7 +905,7 @@ void P_UnArchiveSpecials (void)
           break;
         }
 
-        //jff 2/22/98 new case for elevators
+        /*jff 2/22/98 new case for elevators */
       case tc_elevator:
         PADSAVEP();
         {
@@ -913,14 +913,14 @@ void P_UnArchiveSpecials (void)
           memcpy (elevator, save_p, sizeof(*elevator));
           save_p += sizeof(*elevator);
           elevator->sector = &sectors[(int)elevator->sector];
-          elevator->sector->floordata = elevator; //jff 2/22/98
-          elevator->sector->ceilingdata = elevator; //jff 2/22/98
+          elevator->sector->floordata = elevator; /*jff 2/22/98 */
+          elevator->sector->ceilingdata = elevator; /*jff 2/22/98 */
           elevator->thinker.function = T_MoveElevator;
           P_AddThinker (&elevator->thinker);
           break;
         }
 
-      case tc_scroll:       // killough 3/7/98: scroll effect thinkers
+      case tc_scroll:       /* killough 3/7/98: scroll effect thinkers */
         {
           scroll_t *scroll = Z_Malloc (sizeof(scroll_t), PU_LEVEL, NULL);
           memcpy (scroll, save_p, sizeof(scroll_t));
@@ -930,7 +930,7 @@ void P_UnArchiveSpecials (void)
           break;
         }
 
-      case tc_pusher:   // phares 3/22/98: new Push/Pull effect thinkers
+      case tc_pusher:   /* phares 3/22/98: new Push/Pull effect thinkers */
         {
           pusher_t *pusher = Z_Malloc (sizeof(pusher_t), PU_LEVEL, NULL);
           memcpy (pusher, save_p, sizeof(pusher_t));
@@ -946,7 +946,7 @@ void P_UnArchiveSpecials (void)
       }
 }
 
-// killough 2/16/98: save/restore random number generator state information
+/* killough 2/16/98: save/restore random number generator state information */
 
 void P_ArchiveRNG(void)
 {
@@ -961,8 +961,8 @@ void P_UnArchiveRNG(void)
   save_p += sizeof rng;
 }
 
-// killough 2/22/98: Save/restore automap state
-// killough 2/22/98: Save/restore automap state
+/* killough 2/22/98: Save/restore automap state */
+/* killough 2/22/98: Save/restore automap state */
 void P_ArchiveMap(void)
 {
   int i, zero = 0, one = 1;
@@ -972,11 +972,11 @@ void P_ArchiveMap(void)
 
   memcpy(save_p, &automapmode, sizeof automapmode);
   save_p += sizeof automapmode;
-  memcpy(save_p, &one, sizeof one);   // CPhipps - used to be viewactive, now
-  save_p += sizeof one;               // that's worked out locally by D_Display
-  memcpy(save_p, &zero, sizeof zero); // CPhipps - used to be followplayer
-  save_p += sizeof zero;              //  that is now part of automapmode
-  memcpy(save_p, &zero, sizeof zero); // CPhipps - used to be automap_grid, ditto
+  memcpy(save_p, &one, sizeof one);   /* CPhipps - used to be viewactive, now */
+  save_p += sizeof one;               /* that's worked out locally by D_Display */
+  memcpy(save_p, &zero, sizeof zero); /* CPhipps - used to be followplayer */
+  save_p += sizeof zero;              /*  that is now part of automapmode */
+  memcpy(save_p, &zero, sizeof zero); /* CPhipps - used to be automap_grid, ditto */
   save_p += sizeof zero;
   memcpy(save_p, &markpointnum, sizeof markpointnum);
   save_p += sizeof markpointnum;

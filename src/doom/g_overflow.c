@@ -96,17 +96,17 @@ static void ShowOverflowWarning(overrun_list_t overflow, int fatal, const char *
   }
 }
 
-// e6y
-//
-// Intercepts Overrun emulation
-// See more information on:
-// doomworld.com/vb/doom-speed-demos/35214-spechits-reject-and-intercepts-overflow-lists
-//
-// Thanks to Simon Howard (fraggle) for refactor the intercepts
-// overrun code so that it should work properly on big endian machines
-// as well as little endian machines.
+/* e6y */
 
-// Overwrite a specific memory location with a value.
+/* Intercepts Overrun emulation */
+/* See more information on: */
+/* doomworld.com/vb/doom-speed-demos/35214-spechits-reject-and-intercepts-overflow-lists */
+
+/* Thanks to Simon Howard (fraggle) for refactor the intercepts */
+/* overrun code so that it should work properly on big endian machines */
+/* as well as little endian machines. */
+
+/* Overwrite a specific memory location with a value. */
 static void InterceptsMemoryOverrun(int location, int value)
 {
   int i, offset;
@@ -116,7 +116,7 @@ static void InterceptsMemoryOverrun(int location, int value)
   i = 0;
   offset = 0;
 
-  // Search down the array until we find the right entry
+  /* Search down the array until we find the right entry */
 
   while (intercepts_overrun[i].len != 0)
   {
@@ -124,8 +124,8 @@ static void InterceptsMemoryOverrun(int location, int value)
     {
       addr = intercepts_overrun[i].addr;
 
-      // Write the value to the memory location.
-      // 16-bit and 32-bit values are written differently.
+      /* Write the value to the memory location. */
+      /* 16-bit and 32-bit values are written differently. */
 
       if (addr != NULL)
       {
@@ -160,12 +160,12 @@ void InterceptsOverrun(int num_intercepts, intercept_t *intercept)
     {
       int location = (num_intercepts - MAXINTERCEPTS_ORIGINAL - 1) * 12;
 
-      // Overwrite memory that is overwritten in Vanilla Doom, using
-      // the values from the intercept structure.
-      //
-      // Note: the ->d.{thing,line} member should really have its
-      // address translated into the correct address value for 
-      // Vanilla Doom.
+      /* Overwrite memory that is overwritten in Vanilla Doom, using */
+      /* the values from the intercept structure. */
+
+      /* Note: the ->d.{thing,line} member should really have its */
+      /* address translated into the correct address value for */
+      /* Vanilla Doom. */
 
       InterceptsMemoryOverrun(location, intercept->frac);
       InterceptsMemoryOverrun(location + 4, intercept->isaline);
@@ -174,16 +174,16 @@ void InterceptsOverrun(int num_intercepts, intercept_t *intercept)
   }
 }
 
-// e6y
-// playeringame overrun emulation
-// it detects and emulates overflows on vex6d.wad\bug_wald(toke).lmp, etc.
-// http://www.doom2.net/doom2/research/runningbody.zip
+/* e6y */
+/* playeringame overrun emulation */
+/* it detects and emulates overflows on vex6d.wad\bug_wald(toke).lmp, etc. */
+/* http://www.doom2.net/doom2/research/runningbody.zip */
 
 int PlayeringameOverrun(const mapthing_t* mthing)
 {
   if (mthing->type == 0 && PROCESS(OVERFLOW_PLYERINGAME))
   {
-    // playeringame[-1] == players[3].didsecret
+    /* playeringame[-1] == players[3].didsecret */
     ShowOverflowWarning(OVERFLOW_PLYERINGAME, (players + 3)->didsecret, "");
 
     if (EMULATE(OVERFLOW_PLYERINGAME))
@@ -194,19 +194,19 @@ int PlayeringameOverrun(const mapthing_t* mthing)
   return false;
 }
 
-//
-// spechit overrun emulation
-//
+
+/* spechit overrun emulation */
+
 
 unsigned int spechit_baseaddr = 0;
 
-// e6y
-// Code to emulate the behavior of Vanilla Doom when encountering an overrun
-// of the spechit array.
-// No more desyncs on compet-n\hr.wad\hr18*.lmp, all strain.wad\map07 demos etc.
-// http://www.doomworld.com/vb/showthread.php?s=&threadid=35214
-// See more information on:
-// doomworld.com/vb/doom-speed-demos/35214-spechits-reject-and-intercepts-overflow-lists
+/* e6y */
+/* Code to emulate the behavior of Vanilla Doom when encountering an overrun */
+/* of the spechit array. */
+/* No more desyncs on compet-n\hr.wad\hr18*.lmp, all strain.wad\map07 demos etc. */
+/* http://www.doomworld.com/vb/showthread.php?s=&threadid=35214 */
+/* See more information on: */
+/* doomworld.com/vb/doom-speed-demos/35214-spechits-reject-and-intercepts-overflow-lists */
 void SpechitOverrun(spechit_overrun_param_t *params)
 {
   int numspechit = *(params->numspechit);
@@ -232,19 +232,19 @@ void SpechitOverrun(spechit_overrun_param_t *params)
       {
         int p;
 
-        // This is the first time we have had an overrun.  Work out
-        // what base address we are going to use.
-        // Allow a spechit value to be specified on the command line.
+        /* This is the first time we have had an overrun.  Work out */
+        /* what base address we are going to use. */
+        /* Allow a spechit value to be specified on the command line. */
 
-        //
-        // Use the specified magic value when emulating spechit overruns.
-        //
+
+        /* Use the specified magic value when emulating spechit overruns. */
+
 
         p = M_CheckParm("-spechit");
         
         if (p > 0)
         {
-          //baseaddr = atoi(myargv[p+1]);
+          /*baseaddr = atoi(myargv[p+1]); */
           M_StrToInt(myargv[p+1], (int*)&spechit_baseaddr);
         }
         else
@@ -253,17 +253,17 @@ void SpechitOverrun(spechit_overrun_param_t *params)
         }
       }
 
-      // Calculate address used in doom2.exe
+      /* Calculate address used in doom2.exe */
 
       addr = spechit_baseaddr + (params->line - lines) * 0x3E;
 
       if (compatibility_level == dosdoom_compatibility || compatibility_level == tasdoom_compatibility)
       {
-        // There are no more desyncs in the following dosdoom demos: 
-        // flsofdth.wad\fod3uv.lmp - http://www.doomworld.com/sda/flsofdth.htm
-        // hr.wad\hf181430.lmp - http://www.doomworld.com/tas/hf181430.zip
-        // hr.wad\hr181329.lmp - http://www.doomworld.com/tas/hr181329.zip
-        // icarus.wad\ic09uv.lmp - http://competn.doom2.net/pub/sda/i-o/icuvlmps.zip
+        /* There are no more desyncs in the following dosdoom demos: */
+        /* flsofdth.wad\fod3uv.lmp - http://www.doomworld.com/sda/flsofdth.htm */
+        /* hr.wad\hf181430.lmp - http://www.doomworld.com/tas/hf181430.zip */
+        /* hr.wad\hr181329.lmp - http://www.doomworld.com/tas/hr181329.zip */
+        /* icarus.wad\ic09uv.lmp - http://competn.doom2.net/pub/sda/i-o/icuvlmps.zip */
 
         switch(numspechit)
         {
@@ -309,19 +309,19 @@ void SpechitOverrun(spechit_overrun_param_t *params)
   }
 }
 
-//
-// reject overrun emulation
-//
 
-// padding the reject table if it is too short
-// totallines must be the number returned by P_GroupLines()
-// an underflow will be padded with zeroes, or a doom.exe z_zone header
-// 
-// e6y
-// reject overrun emulation code
-// It's emulated successfully if the size of overflow no more than 16 bytes.
-// No more desync on teeth-32.wad\teeth-32.lmp.
-// http://www.doomworld.com/vb/showthread.php?s=&threadid=35214
+/* reject overrun emulation */
+
+
+/* padding the reject table if it is too short */
+/* totallines must be the number returned by P_GroupLines() */
+/* an underflow will be padded with zeroes, or a doom.exe z_zone header */
+
+/* e6y */
+/* reject overrun emulation code */
+/* It's emulated successfully if the size of overflow no more than 16 bytes. */
+/* No more desync on teeth-32.wad\teeth-32.lmp. */
+/* http://www.doomworld.com/vb/showthread.php?s=&threadid=35214 */
 
 void RejectOverrun(int rejectlump, const byte **rejectmatrix, int totallines)
 {
@@ -334,20 +334,20 @@ void RejectOverrun(int rejectlump, const byte **rejectmatrix, int totallines)
 
   if (length < required)
   {
-    // allocate a new block and copy the reject table into it; zero the rest
-    // PU_LEVEL => will be freed on level exit
+    /* allocate a new block and copy the reject table into it; zero the rest */
+    /* PU_LEVEL => will be freed on level exit */
     newreject = Z_Malloc(required, PU_LEVEL, NULL);
     *rejectmatrix = memmove(newreject, *rejectmatrix, length);
 
-    // e6y
-    // PrBoom 2.2.5 and 2.2.6 padded a short REJECT with 0xff
-    // This command line switch is needed for all potential demos 
-    // recorded with these versions of PrBoom on maps with too short REJECT
-    // I don't think there are any demos that will need it but yes that seems sensible
+    /* e6y */
+    /* PrBoom 2.2.5 and 2.2.6 padded a short REJECT with 0xff */
+    /* This command line switch is needed for all potential demos */
+    /* recorded with these versions of PrBoom on maps with too short REJECT */
+    /* I don't think there are any demos that will need it but yes that seems sensible */
     pad = prboom_comp[PC_REJECT_PAD_WITH_FF].state ? 0xff : 0;
 
     memset(newreject + length, pad, required - length);
-    // unlock the original lump, it is no longer needed
+    /* unlock the original lump, it is no longer needed */
     W_UnlockLumpNum(rejectlump);
     rejectlump = -1;
 
@@ -357,25 +357,25 @@ void RejectOverrun(int rejectlump, const byte **rejectmatrix, int totallines)
 
       if (EMULATE(OVERFLOW_REJECT))
       {
-        // merged in RejectOverrunAddInt(), and the 4 calls to it, here
+        /* merged in RejectOverrunAddInt(), and the 4 calls to it, here */
         unsigned int rejectpad[4] = {
-          0,        // size, will be filled in using totallines
-          0,        // part of the header of a doom.exe z_zone block
-          50,       // DOOM_CONST_PU_LEVEL
-          0x1d4a11  // DOOM_CONST_ZONEID
+          0,        /* size, will be filled in using totallines */
+          0,        /* part of the header of a doom.exe z_zone block */
+          50,       /* DOOM_CONST_PU_LEVEL */
+          0x1d4a11  /* DOOM_CONST_ZONEID */
         };
         unsigned int i, pad = 0, *src = rejectpad;
         byte *dest = newreject + length;
 
-        rejectpad[0] = ((totallines*4+3)&~3)+24; // doom.exe zone header size
+        rejectpad[0] = ((totallines*4+3)&~3)+24; /* doom.exe zone header size */
 
-        // copy at most 16 bytes from rejectpad
-        // emulating a 32-bit, little-endian architecture (can't memmove)
-        for (i = 0; i < (unsigned int)(required - length) && i < 16; i++) { // 16 hard-coded
-          if (!(i&3)) // get the next 4 bytes to copy when i=0,4,8,12
+        /* copy at most 16 bytes from rejectpad */
+        /* emulating a 32-bit, little-endian architecture (can't memmove) */
+        for (i = 0; i < (unsigned int)(required - length) && i < 16; i++) { /* 16 hard-coded */
+          if (!(i&3)) /* get the next 4 bytes to copy when i=0,4,8,12 */
             pad = *src++;
-          *dest++ = pad & 0xff; // store lowest-significant byte
-          pad >>= 8; // rotate the next byte down
+          *dest++ = pad & 0xff; /* store lowest-significant byte */
+          pad >>= 8; /* rotate the next byte down */
         }
       }
     }
@@ -384,21 +384,21 @@ void RejectOverrun(int rejectlump, const byte **rejectmatrix, int totallines)
   }
 }
 
-//
-// Read Access Violation emulation.
-//
 
-// C:\>debug
-// -d 0:0
-//
-// DOS 6.22:
-// 0000:0000  (57 92 19 00) F4 06 70 00-(16 00)
-// DOS 7.1:
-// 0000:0000  (9E 0F C9 00) 65 04 70 00-(16 00)
-// Win98:
-// 0000:0000  (9E 0F C9 00) 65 04 70 00-(16 00)
-// DOSBox under XP:
-// 0000:0000  (00 00 00 F1) ?? ?? ?? 00-(07 00)
+/* Read Access Violation emulation. */
+
+
+/* C:\>debug */
+/* -d 0:0 */
+
+/* DOS 6.22: */
+/* 0000:0000  (57 92 19 00) F4 06 70 00-(16 00) */
+/* DOS 7.1: */
+/* 0000:0000  (9E 0F C9 00) 65 04 70 00-(16 00) */
+/* Win98: */
+/* 0000:0000  (9E 0F C9 00) 65 04 70 00-(16 00) */
+/* DOSBox under XP: */
+/* 0000:0000  (00 00 00 F1) ?? ?? ?? 00-(07 00) */
 
 #define DOS_MEM_DUMP_SIZE 10
 
@@ -460,9 +460,9 @@ static int GetMemoryValue(unsigned int offset, void *value, int size)
   return false;
 }
 
-//
-// donut overrun emulation (linedef action #9)
-//
+
+/* donut overrun emulation (linedef action #9) */
+
 
 #define DONUT_FLOORPIC_DEFAULT 0x16
 int DonutOverrun(fixed_t *pfloorheight, short *pfloorpic)
@@ -478,7 +478,7 @@ int DonutOverrun(fixed_t *pfloorheight, short *pfloorpic)
         GetMemoryValue(0, pfloorheight, 4);
         GetMemoryValue(8, pfloorpic, 2);
         
-        // bounds-check floorpic
+        /* bounds-check floorpic */
         if ((*pfloorpic) <= 0 || (*pfloorpic) >= numflats)
         {
           *pfloorpic = MIN(numflats - 1, DONUT_FLOORPIC_DEFAULT);
@@ -512,9 +512,9 @@ int MissedBackSideOverrun(line_t *line)
   return false;
 }
 
-//
-// GetSectorAtNullAddress
-//
+
+/* GetSectorAtNullAddress */
+
 sector_t* GetSectorAtNullAddress(void)
 {
   static int null_sector_is_initialized = false;
