@@ -968,7 +968,7 @@ static void load(unsigned int source, char *path)
 
     }
 
-    if (fs_read_full(target, id, &header, ELF64_HEADER_SIZE, 0) < ELF_HEADER_SIZE || !elf_validate((struct elf_header *)&header))
+    if (fs_read_full(target, id, &header, sizeof (struct elf64_header), 0) < ELF_HEADER_SIZE || !elf_validate((struct elf_header *)&header))
         return;
 
     if (header.identify[ELF_IDENTITY_CLASS] != ((sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32))

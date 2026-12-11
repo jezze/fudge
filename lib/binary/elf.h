@@ -1,5 +1,4 @@
 #define ELF_HEADER_SIZE                 52
-#define ELF64_HEADER_SIZE               64
 #define ELF_IDENTITY_CLASS              4
 
 #define ELF_IDENTITY_MAGIC0             0x7F
