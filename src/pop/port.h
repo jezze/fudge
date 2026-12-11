@@ -4,31 +4,26 @@ typedef unsigned short uint16_t;
 typedef signed short int16_t;
 typedef unsigned int uint32_t;
 typedef signed int int32_t;
-typedef unsigned long long uint64_t;
-typedef signed long long int64_t;
+__extension__ typedef unsigned long long uint64_t;
+__extension__ typedef signed long long int64_t;
 typedef __SIZE_TYPE__ size_t;
 typedef __INTPTR_TYPE__ intptr_t;
 typedef __UINTPTR_TYPE__ uintptr_t;
 typedef struct port_file FILE;
 typedef void *jmp_buf[5];
+typedef unsigned char bool;
 
-#ifndef __cplusplus
-#define bool                            _Bool
 #define true                            1
 #define false                           0
-#endif
 #define NULL                            ((void *)0)
 #define INT_MAX                         0x7FFFFFFF
 #define INT16_MIN                       (-32768)
-#define INT64_MAX                       0x7FFFFFFFFFFFFFFFLL
+#define INT64_MAX                       ((int64_t)(~(uint64_t)0 >> 1))
 #define SEEK_SET                        0
 #define SEEK_CUR                        1
 #define SEEK_END                        2
 #define alloca(size)                    __builtin_alloca(size)
 #define setjmp(buffer)                  __builtin_setjmp(buffer)
-#define printf(...)                     ((void)0)
-#define fprintf(...)                    ((void)0)
-#define perror(...)                     ((void)0)
 
 void *memcpy(void *out, const void *in, size_t count);
 void *memmove(void *out, const void *in, size_t count);

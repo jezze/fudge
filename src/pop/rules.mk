@@ -27,9 +27,6 @@ L:=\
     $(DIR_LIB)/compression/compression.a \
     $(DIR_LIB)/fudge/fudge.a \
 
-$(DIR_SRC)/pop/%.o: PP_FLAGS:=$(filter-out -std=c89 -pedantic, $(PP_FLAGS)) -std=c99
-$(DIR_SRC)/pop/%.o: CC_FLAGS:=$(filter-out -std=c89 -pedantic, $(CC_FLAGS)) -std=c99
-
 include $(DIR_MK)/bin.mk
 
 ROOTBIN:=$(ROOTBIN) $(B)

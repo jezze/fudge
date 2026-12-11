@@ -20,13 +20,13 @@ The authors of this program may be contacted at https://forum.princed.org
 
 #include "common.h"
 
-// data:3D1A
+/* data:3D1A */
 sbyte distance_mirror;
 
-// seg003:0000
+/* seg003:0000 */
 void init_game(int level) {
 	if(offscreen_surface) {
-		free_surface(offscreen_surface); // missing in original
+		free_surface(offscreen_surface); /* missing in original */
 		offscreen_surface = NULL;
 	}
 	offscreen_surface = make_offscreen_buffer(&rect_top);
@@ -35,18 +35,18 @@ void init_game(int level) {
 	text_time_total = 0;
 	is_show_time = 0;
 	checkpoint = 0;
-	upside_down = 0; // N.B. upside_down is also reset in set_start_pos()
+	upside_down = 0; /* N.B. upside_down is also reset in set_start_pos() */
 	resurrect_time = 0;
 	if (!dont_reset_time) {
-		rem_min = custom->start_minutes_left;   // 60
-		rem_tick = custom->start_ticks_left;    // 719
-		hitp_beg_lev = custom->start_hitp;      // 3
+		rem_min = custom->start_minutes_left;   /* 60 */
+		rem_tick = custom->start_ticks_left;    /* 719 */
+		hitp_beg_lev = custom->start_hitp;      /* 3 */
 	}
 	need_level1_music = (level == /*1*/ custom->intro_music_level);
 	play_level(level);
 }
 
-// seg003:005C
+/* seg003:005C */
 void play_level(int level_number) {
 	cutscene_ptr_type cutscene_func;
 #ifdef USE_COPYPROT
@@ -62,7 +62,6 @@ void play_level(int level_number) {
 		}
 		if (level_number != current_level) {
 			if (level_number <0 || level_number >15) {
-				printf("Tried to load cutscene for level %d, not in 0..15\n", level_number);
 				quit(1);
 			}
 			cutscene_func = tbl_cutscenes[custom->tbl_cutscenes_by_index[level_number]];
@@ -104,7 +103,7 @@ void play_level(int level_number) {
 		do_startpos();
 		have_sword = /*(level_number != 1)*/ (level_number == 0 || level_number >= custom->have_sword_from_level);
 		find_start_level_door();
-		// busy waiting?
+		/* busy waiting? */
 		while (check_sound_playing() && !do_paused()) idle();
 		stop_sounds();
 		#ifdef USE_REPLAY
@@ -113,13 +112,13 @@ void play_level(int level_number) {
 			if (replay_seek_target == replay_seek_0_next_room ||
 				replay_seek_target == replay_seek_1_next_level
 			)
-				skipping_replay = 0; // resume replay from here
+				skipping_replay = 0; /* resume replay from here */
 		}
 		#endif
 		draw_level_first();
 		show_copyprot(0);
 		level_number = play_level_2();
-		// hacked...
+		/* hacked... */
 #ifdef USE_COPYPROT
 		if (enable_copyprot && level_number == custom->copyprot_level && !demo_mode) {
 			level_number = 15;
@@ -134,15 +133,15 @@ void play_level(int level_number) {
 	}
 }
 
-// seg003:01A3
+/* seg003:01A3 */
 void do_startpos() {
 	word x;
-	// Special event: start at checkpoint
+	/* Special event: start at checkpoint */
 	if (current_level == /*3*/ custom->checkpoint_level && checkpoint) {
 		level.start_dir = /*dir_FF_left*/ custom->checkpoint_respawn_dir;
 		level.start_room = /*2*/ custom->checkpoint_respawn_room;
 		level.start_pos = /*6*/ custom->checkpoint_respawn_tilepos;
-		// Special event: remove loose floor
+		/* Special event: remove loose floor */
 		get_tile(/*7*/ custom->checkpoint_clear_tile_room,
 				/*4*/ custom->checkpoint_clear_tile_col,
 				/*0*/ custom->checkpoint_clear_tile_row);
@@ -153,39 +152,39 @@ void do_startpos() {
 	Char.curr_col = x % SCREEN_TILECOUNTX;
 	Char.curr_row = x / SCREEN_TILECOUNTX;
 	Char.x = x_bump[Char.curr_col + FIRST_ONSCREEN_COLUMN] + TILE_SIZEX;
-	// Start in the opposite direction (and turn into the correct one).
+	/* Start in the opposite direction (and turn into the correct one). */
 	Char.direction = ~ level.start_dir;
 	if (seamless == 0) {
 		if (current_level != 0) {
 			x = hitp_beg_lev;
 		} else {
-			// HP on demo level
+			/* HP on demo level */
 			x = /*4*/ custom->demo_hitp;
 		}
 		hitp_max = hitp_curr = x;
 	}
 	if (/*current_level == 1*/ custom->tbl_entry_pose[current_level] == 1) {
-		// Special event: press button + falling entry
+		/* Special event: press button + falling entry */
 		get_tile(5, 2, 0);
 		trigger_button(0, 0, -1);
-		seqtbl_offset_char(seq_7_fall); // fall
+		seqtbl_offset_char(seq_7_fall); /* fall */
 	} else if (/*current_level == 13*/ custom->tbl_entry_pose[current_level] == 2) {
-		// Special event: running entry
-		seqtbl_offset_char(seq_84_run); // run
+		/* Special event: running entry */
+		seqtbl_offset_char(seq_84_run); /* run */
 	} else {
-		seqtbl_offset_char(seq_5_turn); // turn
+		seqtbl_offset_char(seq_5_turn); /* turn */
 	}
 	set_start_pos();
 }
 
-// seg003:028A
+/* seg003:028A */
 void set_start_pos() {
 	Char.y = y_land[Char.curr_row + 1];
 	Char.alive = -1;
 	Char.charid = charid_0_kid;
 	is_screaming = 0;
 	knock = 0;
-	upside_down = custom->start_upside_down; // 0
+	upside_down = custom->start_upside_down; /* 0 */
 	is_feather_fall = 0;
 	Char.fall_y = 0;
 	Char.fall_x = 0;
@@ -194,24 +193,25 @@ void set_start_pos() {
 	droppedout = 0;
 	play_seq();
 	if (current_level == /*7*/ custom->falling_entry_level && Char.room == /*17*/ custom->falling_entry_room) {
-		// Special event: level 7 falling entry
-		// level 7, room 17: show room below
+		/* Special event: level 7 falling entry */
+		/* level 7, room 17: show room below */
 		goto_other_room(3);
 	}
 	savekid();
 }
 
-// seg003:02E6
+/* seg003:02E6 */
 void find_start_level_door() {
+	short tilepos;
 	get_room_address(Kid.room);
-	for (short tilepos = 0; tilepos < 30; ++tilepos) {
+	for (tilepos = 0; tilepos < 30; ++tilepos) {
 		if ((curr_room_tiles[tilepos] & 0x1F) == tiles_16_level_door_left) {
 			start_level_door(Kid.room, tilepos);
 		}
 	}
 }
 
-// seg003:0326
+/* seg003:0326 */
 void draw_level_first() {
 	next_room = Kid.room;
 	check_the_end();
@@ -231,18 +231,18 @@ void draw_level_first() {
 	auto_screenshot();
 #endif
 
-	// Busy waiting!
+	/* Busy waiting! */
 	start_timer(timer_1, 5);
 	do_simple_wait(1);
 }
 
-// seg003:037B
+/* seg003:037B */
 void redraw_screen(int drawing_different_room) {
-	//remove_flash();
+	/*remove_flash(); */
 	if (drawing_different_room) {
 		draw_rect(&rect_top, color_0_black);
 #ifdef USE_DARK_TRANSITION
-		// Briefly show a dark screen when changing rooms, like in the original game.
+		/* Briefly show a dark screen when changing rooms, like in the original game. */
 		update_screen();
 		SDL_Delay(100);
 #endif
@@ -253,7 +253,7 @@ void redraw_screen(int drawing_different_room) {
 		draw_rect(&rect_top, color_0_black);
 	} else {
 		if (curr_guard_color) {
-			// Moved *before* drawings.
+			/* Moved *before* drawings. */
 			set_chtab_palette(chtab_addrs[id_chtab_5_guard], &guard_palettes[0x30 * curr_guard_color - 0x30], 0x10);
 		}
 		need_drects = 0;
@@ -271,7 +271,7 @@ void redraw_screen(int drawing_different_room) {
 		}
 #ifdef USE_COPYPROT
 		if (current_level == 15) {
-			// letters on potions level
+			/* letters on potions level */
 			current_target_surface = offscreen_surface;
 			for (short i = 0; i < 14; ++i) {
 				if (copyprot_room[i] == drawn_room) {
@@ -291,7 +291,7 @@ void redraw_screen(int drawing_different_room) {
 		}
 		need_drects = 1;
 		if (curr_guard_color) {
-			//set_pal_arr(0x80, 0x10, &guard_palettes[0x30 * curr_guard_color - 0x30], 1);
+			/*set_pal_arr(0x80, 0x10, &guard_palettes[0x30 * curr_guard_color - 0x30], 1); */
 		}
 		if (upside_down) {
 			flip_screen(offscreen_surface);
@@ -322,7 +322,6 @@ void test_timings(test_timing_state_type* state) {
 		state->level_start_counter = SDL_GetPerformanceCounter();
 		state->ticks_left_at_level_start = (rem_min-1)*720 + rem_tick;
 		state->seconds_left_at_level_start = (1.0f / 60.0f) * (5 * state->ticks_left_at_level_start);
-		printf("Seconds left = %f\n", state->seconds_left_at_level_start);
 		state->already_had_first_frame = true;
 	} else if (rem_tick % 12 == 11) {
 		Uint32 current_counter = SDL_GetPerformanceCounter();
@@ -332,23 +331,21 @@ void test_timings(test_timing_state_type* state) {
 		float game_seconds_left = (1.0f / 60.0f) * (5 * ticks_left);
 		float game_seconds_elapsed = state->seconds_left_at_level_start - game_seconds_left;
 
-		printf("rem_min: %d   game elapsed (s): %.2f    actual elapsed (s): %.2f     delta: %.2f\n",
-		       rem_min, game_seconds_elapsed, actual_seconds_elapsed, actual_seconds_elapsed - game_seconds_elapsed);
 	}
 
 }
 #endif
 
-// seg003:04F8
-// Returns a level number:
-// - The current level if it was restarted.
-// - The next level if the level was completed.
+/* seg003:04F8 */
+/* Returns a level number: */
+/* - The current level if it was restarted. */
+/* - The next level if the level was completed. */
 int play_level_2() {
 	reset_timer(timer_1);
 #ifdef CHECK_TIMING
 	test_timing_state_type test_timing_state = {0};
 #endif
-	while (1) { // main loop
+	while (1) { /* main loop */
 #ifdef USE_QUICKSAVE
 		check_quick_op();
 #endif
@@ -360,10 +357,10 @@ int play_level_2() {
 		if (need_replay_cycle) replay_cycle();
 #endif
 		if (Kid.sword == sword_2_drawn) {
-			// speed when fighting (smaller is faster)
+			/* speed when fighting (smaller is faster) */
 			set_timer_length(timer_1, /*6*/ custom->fight_speed);
 		} else {
-			// speed when not fighting (smaller is faster)
+			/* speed when not fighting (smaller is faster) */
 			set_timer_length(timer_1, /*5*/ custom->base_speed);
 		}
 		guardhp_delta = 0;
@@ -372,11 +369,11 @@ int play_level_2() {
 		play_frame();
 
 #ifdef USE_REPLAY
-		// At the exact "end of level" frame, preserve the seed to ensure reproducibility,
-		// regardless of how long the sound is still playing *after* this frame (torch animation modifies the seed!)
+		/* At the exact "end of level" frame, preserve the seed to ensure reproducibility, */
+		/* regardless of how long the sound is still playing *after* this frame (torch animation modifies the seed!) */
 		if (keep_last_seed == 1) {
 			preserved_seed = random_seed;
-			keep_last_seed = -1; // disable repeat
+			keep_last_seed = -1; /* disable repeat */
 		}
 #endif
 
@@ -396,7 +393,7 @@ int play_level_2() {
 
 				#ifdef USE_REPLAY
 				if (keep_last_seed == -1) {
-					random_seed = preserved_seed; // Ensure reproducibility in the next level.
+					random_seed = preserved_seed; /* Ensure reproducibility in the next level. */
 					keep_last_seed = 0;
 				}
 				#endif
@@ -407,21 +404,22 @@ int play_level_2() {
 	}
 }
 
-// seg003:0576
+/* seg003:0576 */
 void redraw_at_char() {
 	short x_top_row;
 	short x_col_left;
 	short x_col_right;
+	short tile_row;
 	if (Char.sword >= sword_2_drawn) {
-		// If char is holding sword, it makes redraw-area bigger.
+		/* If char is holding sword, it makes redraw-area bigger. */
 		if (Char.direction >= dir_0_right) {
 			++char_col_right;
 			if (char_col_right > 9) char_col_right = 9;
-			// char_col_right = MIN(char_col_right + 1, 9);
+			/* char_col_right = MIN(char_col_right + 1, 9); */
 		} else {
 			--char_col_left;
 			if (char_col_left < 0) char_col_left = 0;
-			// char_col_left = MAX(char_col_left - 1, 0);
+			/* char_col_left = MAX(char_col_left - 1, 0); */
 		}
 	}
 	if (Char.charid == charid_0_kid) {
@@ -433,8 +431,9 @@ void redraw_at_char() {
 		x_col_right = char_col_right;
 		x_col_left = char_col_left;
 	}
-	for (short tile_row = x_top_row; tile_row <= char_bottom_row; ++tile_row) {
-		for (short tile_col = x_col_left; tile_col <= x_col_right; ++tile_col) {
+	for (tile_row = x_top_row; tile_row <= char_bottom_row; ++tile_row) {
+		short tile_col;
+		for (tile_col = x_col_left; tile_col <= x_col_right; ++tile_col) {
 			set_redraw_fore(get_tilepos(tile_col, tile_row), 1);
 		}
 	}
@@ -445,18 +444,18 @@ void redraw_at_char() {
 	}
 }
 
-// seg003:0645
+/* seg003:0645 */
 void redraw_at_char2() {
 	short char_action = Char.action;
 	short char_frame = Char.frame;
 	void (* redraw_func)(short, byte) = &set_redraw2;
-	// frames 78..80: grab
+	/* frames 78..80: grab */
 	if (char_frame < frame_78_jumphang || char_frame >= frame_80_jumphang) {
-		// frames 135..149: climb up
+		/* frames 135..149: climb up */
 		if (char_frame >= frame_137_climbing_3 && char_frame < frame_145_climbing_11) {
 			redraw_func = &set_redraw_floor_overlay;
 		} else {
-			// frames 102..106: fall
+			/* frames 102..106: fall */
 			if (char_action != actions_2_hang_climb && char_action != actions_3_in_midair &&
 					char_action != actions_4_in_freefall && char_action != actions_6_hang_straight &&
 					(char_action != actions_5_bumped || char_frame < frame_102_start_fall_1 || char_frame > frame_106_fall)) {
@@ -474,7 +473,7 @@ void redraw_at_char2() {
 	}
 }
 
-// seg003:0706
+/* seg003:0706 */
 void check_knock() {
 	if (knock) {
 		do_knock(Char.room, Char.curr_row - (knock>0));
@@ -482,7 +481,7 @@ void check_knock() {
 	}
 }
 
-// seg003:0735
+/* seg003:0735 */
 void timers() {
 	if (united_with_shadow > 0) {
 		--united_with_shadow;
@@ -504,8 +503,8 @@ void timers() {
 				if (check_sound_playing()) {
 					stop_sounds();
 				}
-				//printf("slow fall ended at: rem_min = %d, rem_tick = %d\n", rem_min, rem_tick);
-				//printf("length = %d ticks\n", is_feather_fall);
+				/*printf("slow fall ended at: rem_min = %d, rem_tick = %d\n", rem_min, rem_tick); */
+				/*printf("length = %d ticks\n", is_feather_fall); */
 	#ifdef USE_REPLAY
 				if (recording) special_move = MOVE_EFFECT_END;
 	#endif
@@ -515,20 +514,20 @@ void timers() {
 		if (is_feather_fall) is_feather_fall++;
 
 		if (is_feather_fall && (!check_sound_playing() || is_feather_fall > 225)) {
-			//printf("slow fall ended at: rem_min = %d, rem_tick = %d\n", rem_min, rem_tick);
-			//printf("length = %d ticks\n", is_feather_fall);
+			/*printf("slow fall ended at: rem_min = %d, rem_tick = %d\n", rem_min, rem_tick); */
+			/*printf("length = %d ticks\n", is_feather_fall); */
 	#ifdef USE_REPLAY
 			if (recording) special_move = MOVE_EFFECT_END;
-			if (!replaying) // during replays, feather effect gets cancelled in do_replay_move()
+			if (!replaying) /* during replays, feather effect gets cancelled in do_replay_move() */
 	#endif
 			is_feather_fall = 0;
 		}
 	}
 
-	// Special event: mouse
+	/* Special event: mouse */
 	if (current_level == /*8*/ custom->mouse_level && Char.room == /*16*/ custom->mouse_room && leveldoor_open) {
 		++leveldoor_open;
-		// time before mouse comes: 150/12=12.5 seconds
+		/* time before mouse comes: 150/12=12.5 seconds */
 		if (leveldoor_open == /*150*/ custom->mouse_delay) {
 			do_mouse();
 		}
@@ -539,26 +538,26 @@ void timers() {
 		if (super_jump_timer == 0 && Kid.frame == frame_79_jumphang) {
 		    if (get_tile(super_jump_room, super_jump_col, super_jump_row) == tiles_11_loose &&
 		            (curr_room_tiles[curr_tilepos] & 0x20) == 0) {
-		        make_loose_fall(1); // knocks the true loose tile above
-		        do_knock(super_jump_room, super_jump_row); // shakes the rest of loose tiles
+		        make_loose_fall(1); /* knocks the true loose tile above */
+		        do_knock(super_jump_room, super_jump_row); /* shakes the rest of loose tiles */
 		    } else if (curr_tile2 == tiles_20_wall || tile_is_floor(curr_tile2)) {
 		        if (super_jump_row < 2) {
 		            Kid.curr_row = super_jump_row + 1;
 		            Kid.y = y_land[super_jump_row + 2] + 10;
 		        }
-		        do_knock(super_jump_room, super_jump_row); // shakes loose tiles in the row
+		        do_knock(super_jump_room, super_jump_row); /* shakes loose tiles in the row */
 		    } else if (!tile_is_floor(curr_tile2)) {
 		        if (super_jump_row == 2) {
 		            Kid.room = level.roomlinks[Kid.room - 1].up;
 		        }
-		        if (Kid.room != 0) { // there is a room above
-					// positions kid for grabbing
+		        if (Kid.room != 0) { /* there is a room above */
+					/* positions kid for grabbing */
 		            Kid.curr_row = super_jump_row + 1;
 		            Kid.y = y_land[super_jump_row + 2] - 10;
 		            Kid.fall_x = 0;
 		            Kid.fall_y = 0;
 		            super_jump_fall = 1;
-		            // gives kid an ability to grab the above front tile
+		            /* gives kid an ability to grab the above front tile */
 		            seqtbl_offset_kid_char(seq_19_fall);
 		            play_seq();
 		        }
@@ -568,7 +567,7 @@ void timers() {
 #endif
 }
 
-// seg003:0798
+/* seg003:0798 */
 void check_mirror() {
 	if (jumped_through_mirror == -1) {
 		jump_through_mirror();
@@ -578,27 +577,28 @@ void check_mirror() {
 			load_frame();
 			check_mirror_image();
 			if (distance_mirror >= 0 && custom->show_mirror_image && Char.room == drawn_room) {
+				word clip_top;
 				load_frame_to_obj();
 				reset_obj_clip();
-				word clip_top = y_clip[Char.curr_row + 1];
+				clip_top = y_clip[Char.curr_row + 1];
 				if (clip_top < obj_y) {
 					obj_clip_top = clip_top;
 					obj_clip_left = (Char.curr_col << 5) + 9;
-					add_objtable(4); // mirror image
+					add_objtable(4); /* mirror image */
 				}
 			}
 		}
 	}
 }
 
-// seg003:080A
+/* seg003:080A */
 void jump_through_mirror() {
 	loadkid();
 	load_frame();
 	check_mirror_image();
 	jumped_through_mirror = 0;
 	Char.charid = charid_1_shadow;
-	play_sound(sound_45_jump_through_mirror); // jump through mirror
+	play_sound(sound_45_jump_through_mirror); /* jump through mirror */
 	saveshad();
 	guardhp_max = guardhp_curr = hitp_max;
 	hitp_curr = 1;
@@ -606,9 +606,9 @@ void jump_through_mirror() {
 	draw_guard_hp(guardhp_curr, guardhp_max);
 }
 
-// seg003:085B
+/* seg003:085B */
 void check_mirror_image() {
-	short xpos = x_bump[Char.curr_col + FIRST_ONSCREEN_COLUMN] + 10; // I think 10 is the offset for mirror collision within a tile
+	short xpos = x_bump[Char.curr_col + FIRST_ONSCREEN_COLUMN] + 10; /* I think 10 is the offset for mirror collision within a tile */
 	short distance = distance_to_edge_weight();
 	if (Char.direction >= dir_0_right) {
 		distance = (~distance) + TILE_SIZEX;
@@ -618,22 +618,22 @@ void check_mirror_image() {
 	Char.direction = ~Char.direction;
 }
 
-// seg003:08AA
+/* seg003:08AA */
 void bump_into_opponent() {
-	// This is called from play_kid_frame, so char=Kid, Opp=Guard
+	/* This is called from play_kid_frame, so char=Kid, Opp=Guard */
 	if (can_guard_see_kid >= 2 &&
-		Char.sword == sword_0_sheathed && // Kid must not be in fighting pose
-		Opp.sword != sword_0_sheathed && // but Guard must
+		Char.sword == sword_0_sheathed && /* Kid must not be in fighting pose */
+		Opp.sword != sword_0_sheathed && /* but Guard must */
 		Opp.action < 2 &&
-		Char.direction != Opp.direction // must be facing toward each other
+		Char.direction != Opp.direction /* must be facing toward each other */
 	) {
 		short distance = char_opp_dist();
 		if (ABS(distance) <= 15) {
 
 			#ifdef FIX_PAINLESS_FALL_ON_GUARD
 			if (fixes->fix_painless_fall_on_guard) {
-				if (Char.fall_y >= 33) return; // don't bump; dead
-				else if (Char.fall_y >= 22) { // medium land
+				if (Char.fall_y >= 33) return; /* don't bump; dead */
+				else if (Char.fall_y >= 22) { /* medium land */
 					take_hp(1);
 					play_sound(sound_16_medium_land);
 				}
@@ -651,15 +651,16 @@ void bump_into_opponent() {
 
 			Char.y = y_land[Char.curr_row + 1];
 			Char.fall_y = 0;
-			seqtbl_offset_char(seq_47_bump); // bump into opponent
+			seqtbl_offset_char(seq_47_bump); /* bump into opponent */
 			play_seq();
 		}
 	}
 }
 
-// seg003:0913
+/* seg003:0913 */
 void pos_guards() {
-	for (short room1 = 0; room1 < ROOMCOUNT; ++room1) {
+	short room1;
+	for (room1 = 0; room1 < ROOMCOUNT; ++room1) {
 		short guard_tile = level.guards_tile[room1];
 		if (guard_tile < 30) {
 			level.guards_x[room1] = x_bump[(guard_tile % 10) + FIRST_ONSCREEN_COLUMN] + TILE_SIZEX;
@@ -668,7 +669,7 @@ void pos_guards() {
 	}
 }
 
-// seg003:0959
+/* seg003:0959 */
 void check_can_guard_see_kid() {
 /*
 Possible results in can_guard_see_kid:
@@ -678,37 +679,39 @@ Possible results in can_guard_see_kid:
 */
 	short kid_frame = Kid.frame;
 	if (Guard.charid == charid_24_mouse) {
-		// If the prince is fighting a guard, and the player does a quickload to a state where the prince is near the mouse, the prince would draw the sword.
-		// The following line prevents this.
+		/* If the prince is fighting a guard, and the player does a quickload to a state where the prince is near the mouse, the prince would draw the sword. */
+		/* The following line prevents this. */
 		can_guard_see_kid = 0;
 		return;
 	}
 	if ((Guard.charid != charid_1_shadow || current_level == 12) &&
-		// frames 217..228: going up on stairs
+		/* frames 217..228: going up on stairs */
 		kid_frame != 0 && (kid_frame < frame_219_exit_stairs_3 || kid_frame >= 229) &&
 		Guard.direction != dir_56_none && Kid.alive < 0 && Guard.alive < 0 && Kid.room == Guard.room && Kid.curr_row == Guard.curr_row
 	) {
+		short left_pos;
+		short right_pos;
 		can_guard_see_kid = 2;
-		short left_pos = x_bump[Kid.curr_col + FIRST_ONSCREEN_COLUMN] + TILE_MIDX;
+		left_pos = x_bump[Kid.curr_col + FIRST_ONSCREEN_COLUMN] + TILE_MIDX;
 #ifdef FIX_DOORTOP_DISABLING_GUARD
 		if (fixes->fix_doortop_disabling_guard) {
-			// When the kid is hanging on the right side of a doortop, Kid.curr_col points at the doortop tile and a guard on the left side will see the prince.
-			// This fixes that.
+			/* When the kid is hanging on the right side of a doortop, Kid.curr_col points at the doortop tile and a guard on the left side will see the prince. */
+			/* This fixes that. */
 			if (Kid.action == actions_2_hang_climb || Kid.action == actions_6_hang_straight) left_pos += TILE_SIZEX;
 		}
 #endif
-		//printf("Kid.curr_col = %d, Kid.action = %d\n", Kid.curr_col, Kid.action);
-		short right_pos = x_bump[Guard.curr_col + FIRST_ONSCREEN_COLUMN] + TILE_MIDX;
+		/*printf("Kid.curr_col = %d, Kid.action = %d\n", Kid.curr_col, Kid.action); */
+		right_pos = x_bump[Guard.curr_col + FIRST_ONSCREEN_COLUMN] + TILE_MIDX;
 		if (left_pos > right_pos) {
 			short temp = left_pos;
 			left_pos = right_pos;
 			right_pos = temp;
 		}
-		// A chomper is on the left side of a tile, so it doesn't count.
+		/* A chomper is on the left side of a tile, so it doesn't count. */
 		if (get_tile_at_kid(left_pos) == tiles_18_chomper) {
 			left_pos += TILE_SIZEX;
 		}
-		// A gate is on the right side of a tile, so it doesn't count.
+		/* A gate is on the right side of a tile, so it doesn't count. */
 		if (get_tile_at_kid(right_pos) == tiles_4_gate
 #ifdef FIX_DOORTOP_DISABLING_GUARD
 			|| (fixes->fix_doortop_disabling_guard && (get_tile_at_kid(right_pos) == tiles_7_doortop_with_floor || get_tile_at_kid(right_pos) == tiles_12_doortop))
@@ -718,14 +721,14 @@ Possible results in can_guard_see_kid:
 		}
 		if (right_pos >= left_pos) {
 			while (left_pos <= right_pos) {
-				// Can't see through these tiles.
+				/* Can't see through these tiles. */
 				if (get_tile_at_kid(left_pos) == tiles_20_wall ||
 					curr_tile2 == tiles_7_doortop_with_floor ||
 					curr_tile2 == tiles_12_doortop
 				) {
 					can_guard_see_kid = 0; return;
 				}
-				// Can see through these, but won't go through them.
+				/* Can see through these, but won't go through them. */
 				if (curr_tile2 == tiles_11_loose ||
 					curr_tile2 == tiles_18_chomper ||
 					(curr_tile2 == tiles_4_gate && curr_room_modif[curr_tilepos] < 112) ||
@@ -741,12 +744,12 @@ Possible results in can_guard_see_kid:
 	}
 }
 
-// seg003:0A99
+/* seg003:0A99 */
 byte get_tile_at_kid(int xpos) {
 	return get_tile(Kid.room, get_tile_div_mod_m7(xpos), Kid.curr_row);
 }
 
-// seg003:0ABA
+/* seg003:0ABA */
 void do_mouse() {
 	loadkid();
 	Char.charid = /*charid_24_mouse*/ custom->mouse_object;
@@ -756,24 +759,24 @@ void do_mouse() {
 	Char.alive = -1;
 	Char.direction = dir_FF_left;
 	guardhp_curr = 1;
-	seqtbl_offset_char(seq_105_mouse_forward); // mouse forward
+	seqtbl_offset_char(seq_105_mouse_forward); /* mouse forward */
 	play_seq();
 	saveshad();
 }
 
-// seg003:0AFC
+/* seg003:0AFC */
 int flash_if_hurt() {
 	if (flash_time != 0) {
 		do_flash(flash_color);
 		return 1;
 	} else if (hitp_delta < 0) {
-		do_flash(color_12_brightred); // red
+		do_flash(color_12_brightred); /* red */
 		return 1;
 	}
-	return 0; // not flashed
+	return 0; /* not flashed */
 }
 
-// seg003:0B1A
+/* seg003:0B1A */
 void remove_flash_if_hurt() {
 	if (flash_time != 0) {
 		--flash_time;

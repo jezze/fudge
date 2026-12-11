@@ -20,23 +20,23 @@ The authors of this program may be contacted at https://forum.princed.org
 
 #include "common.h"
 
-// data:1888
+/* data:1888 */
 extern const word seqtbl_offsets[];
 
-// seg005:000A
+/* seg005:000A */
 void seqtbl_offset_char(short seq_index) {
 	Char.curr_seq = seqtbl_offsets[seq_index];
 }
 
-// seg005:001D
+/* seg005:001D */
 void seqtbl_offset_opp(int seq_index) {
 	Opp.curr_seq = seqtbl_offsets[seq_index];
 }
 
-// seg005:0030
+/* seg005:0030 */
 void do_fall() {
 	if (is_screaming == 0 && Char.fall_y >= 31) {
-		play_sound(sound_1_falling); // falling
+		play_sound(sound_1_falling); /* falling */
 		is_screaming = 1;
 	}
 	if ((word)y_land[Char.curr_row + 1] > (word)Char.y) {
@@ -44,7 +44,7 @@ void do_fall() {
 
 		#ifdef FIX_GLIDE_THROUGH_WALL
 		if (fixes->fix_glide_through_wall) {
-			// Fix for the kid falling through walls after turning around while running (especially when weightless)
+			/* Fix for the kid falling through walls after turning around while running (especially when weightless) */
 			determine_col();
 			get_tile_at_char();
 			if (curr_tile2 == tiles_20_wall ||
@@ -52,17 +52,17 @@ void do_fall() {
 					 Char.direction == dir_FF_left)
 			) {
 				int delta_x = distance_to_edge_weight();
-				//printf("delta_x = %d\n", delta_x);
-				// When falling into a wall or doortop after turning or running, delta_x is likely to be either 8, 11 or 12
-				// Calling in_wall() here produces the desired fix (no glitching through wall), but only when delta_x >= 10
-				// The code below "emulates" in_wall() to always get the same effect as if delta_x == 10
-				// (which distance actually looks/behaves best is a matter of preference)
+				/*printf("delta_x = %d\n", delta_x); */
+				/* When falling into a wall or doortop after turning or running, delta_x is likely to be either 8, 11 or 12 */
+				/* Calling in_wall() here produces the desired fix (no glitching through wall), but only when delta_x >= 10 */
+				/* The code below "emulates" in_wall() to always get the same effect as if delta_x == 10 */
+				/* (which distance actually looks/behaves best is a matter of preference) */
 				#define delta_x_reference 10
 				if (delta_x >= 8) {
 					delta_x = -5 + delta_x - delta_x_reference;
 					Char.x = (byte) char_dx_forward(delta_x);
 
-					Char.fall_x = 0; // not in in_wall(), but we do need to cancel horizontal movement
+					Char.fall_x = 0; /* not in in_wall(), but we do need to cancel horizontal movement */
 				}
 			}
 		}
@@ -72,20 +72,20 @@ void do_fall() {
 
 		#ifdef FIX_JUMP_THROUGH_WALL_ABOVE_GATE
 		if (fixes->fix_jump_through_wall_above_gate) {
-			// At this point, Char.curr_col has not yet been updated since check_bumped()
-			// Basically, Char.curr_col is still set to the column of the wall itself (even though the kid
-			// may have 'bumped' against the wall, with Char.x being offset)
+			/* At this point, Char.curr_col has not yet been updated since check_bumped() */
+			/* Basically, Char.curr_col is still set to the column of the wall itself (even though the kid */
+			/* may have 'bumped' against the wall, with Char.x being offset) */
 
-			// To prevent in_wall() from being called we need to update Char.curr_col here.
-			// (in_wall() only makes things worse, because it tries to 'eject' the kid from the wall the wrong way.
-			// For this reason, the kid can end up behind a closed gate below, like is possible in Level 7)
+			/* To prevent in_wall() from being called we need to update Char.curr_col here. */
+			/* (in_wall() only makes things worse, because it tries to 'eject' the kid from the wall the wrong way. */
+			/* For this reason, the kid can end up behind a closed gate below, like is possible in Level 7) */
 
-			// The fix is calling determine_col() here.
+			/* The fix is calling determine_col() here. */
 
-			// One caveat: the kid can also land on the rightmost edge of a closed gate tile, when doing a running jump
-			// to the left from two floors up. This 'trick' can be used in original PoP, but is 'fixed' by this change.
-			// To still allow this trick to be possible, we can check that we not jumping into a gate tile.
-			// (By the way, strangely enough, in unmodified PoP the trick even works with a tapestry + floor tile...)
+			/* One caveat: the kid can also land on the rightmost edge of a closed gate tile, when doing a running jump */
+			/* to the left from two floors up. This 'trick' can be used in original PoP, but is 'fixed' by this change. */
+			/* To still allow this trick to be possible, we can check that we not jumping into a gate tile. */
+			/* (By the way, strangely enough, in unmodified PoP the trick even works with a tapestry + floor tile...) */
 
 			if (get_tile_at_char() != tiles_4_gate)
 				determine_col();
@@ -97,7 +97,7 @@ void do_fall() {
 		}
 		#ifdef FIX_DROP_THROUGH_TAPESTRY
 		else if (fixes->fix_drop_through_tapestry && get_tile_at_char() == tiles_12_doortop && Char.direction == dir_FF_left) {
-			if (distance_to_edge_weight() >= 8) // only intervene if the kid is actually IN FRONT of the tapestry
+			if (distance_to_edge_weight() >= 8) /* only intervene if the kid is actually IN FRONT of the tapestry */
 				in_wall();
 		}
 		#endif
@@ -110,7 +110,7 @@ void do_fall() {
 	}
 }
 
-// seg005:0090
+/* seg005:0090 */
 void land() {
 	word seq_id;
 	is_screaming = 0;
@@ -133,8 +133,8 @@ void land() {
 
 		#ifdef FIX_LAND_AGAINST_GATE_OR_TAPESTRY
 		else if (fixes->fix_land_against_gate_or_tapestry) {
-			// A closed gate right in front of the landing spot should not behave like an open floor tile, but like a wall
-			// Similar for a tapestry tile (with floor)
+			/* A closed gate right in front of the landing spot should not behave like an open floor tile, but like a wall */
+			/* Similar for a tapestry tile (with floor) */
 			get_tile_infrontof_char();
 			if (Char.direction == dir_FF_left && (
 							(curr_tile2 == tiles_4_gate && can_bump_into_gate()) ||
@@ -147,16 +147,16 @@ void land() {
 		#endif
 		start_chompers();
 	} else {
-		// fell on spikes
+		/* fell on spikes */
 		goto loc_5EE6;
 	}
 	if (Char.alive < 0) {
-		// alive
+		/* alive */
 		if ((distance_to_edge_weight() >= 12 &&
 			get_tile_behind_char() == tiles_2_spike) ||
 			get_tile_at_char() == tiles_2_spike
 		) {
-			// fell on spikes
+			/* fell on spikes */
 			loc_5EE6:
 			if (is_spike_harmful()) {
 				spiked();
@@ -164,66 +164,66 @@ void land() {
 			}
 			#ifdef FIX_SAFE_LANDING_ON_SPIKES
 			else if (fixes->fix_safe_landing_on_spikes && curr_room_modif[curr_tilepos] == 0) {
-				// spikes ARE dangerous, just not out yet.
+				/* spikes ARE dangerous, just not out yet. */
 				spiked();
 				return;
 			}
-			#endif // FIX_SAFE_LANDING_ON_SPIKES
+			#endif /* FIX_SAFE_LANDING_ON_SPIKES */
 		}
 		{
 			if (Char.fall_y < 22) {
-				// fell 1 row
+				/* fell 1 row */
 				loc_5EFD:
 				if (Char.charid >= charid_2_guard || Char.sword == sword_2_drawn) {
 					Char.sword = sword_2_drawn;
-					seq_id = seq_63_guard_active_after_fall; // stand active after landing
+					seq_id = seq_63_guard_active_after_fall; /* stand active after landing */
 				} else {
-					seq_id = seq_17_soft_land; // crouch (soft land)
+					seq_id = seq_17_soft_land; /* crouch (soft land) */
 				}
 				if (Char.charid == charid_0_kid) {
-					play_sound(sound_17_soft_land); // soft land (crouch)
+					play_sound(sound_17_soft_land); /* soft land (crouch) */
 					is_guard_notice = 1;
 				}
 			} else if (Char.fall_y < 33) {
-				// fell 2 rows
+				/* fell 2 rows */
 				if (Char.charid == charid_1_shadow) goto loc_5EFD;
 				if (Char.charid == charid_2_guard) goto loc_5F6C;
-				// kid (or skeleton (bug!))
+				/* kid (or skeleton (bug!)) */
 				if (! take_hp(1)) {
-					// still alive
-					play_sound(sound_16_medium_land); // medium land
+					/* still alive */
+					play_sound(sound_16_medium_land); /* medium land */
 					is_guard_notice = 1;
-					seq_id = seq_20_medium_land; // medium land (lose 1 HP, crouch)
+					seq_id = seq_20_medium_land; /* medium land (lose 1 HP, crouch) */
 				} else {
-					// dead (this was the last HP)
+					/* dead (this was the last HP) */
 					goto loc_5F75;
 				}
 			} else {
-				// fell 3 or more rows
+				/* fell 3 or more rows */
 				goto loc_5F6C;
 			}
 		}
 	} else {
-		// dead
+		/* dead */
 		loc_5F6C:
 		take_hp(100);
 		loc_5F75:
-		play_sound(sound_0_fell_to_death); // prince crashing into the floor
-		seq_id = seq_22_crushed; // dead (after falling)
+		play_sound(sound_0_fell_to_death); /* prince crashing into the floor */
+		seq_id = seq_22_crushed; /* dead (after falling) */
 	}
 	seqtbl_offset_char(seq_id);
 	play_seq();
 	Char.fall_y = 0;
 }
 
-// seg005:01B7
+/* seg005:01B7 */
 void spiked() {
-	// If someone falls into spikes, those spikes become harmless (to others).
+	/* If someone falls into spikes, those spikes become harmless (to others). */
 	curr_room_modif[curr_tilepos] = 0xFF;
 	Char.y = y_land[Char.curr_row + 1];
 	#ifdef FIX_OFFSCREEN_GUARDS_DISAPPEARING
-	// a guard can get teleported to the other side of kid's room
-	// when landing on spikes in another room
+	/* a guard can get teleported to the other side of kid's room */
+	/* when landing on spikes in another room */
 	if (fixes->fix_offscreen_guards_disappearing) {
 		short spike_col = tile_col;
 		if (curr_room != Char.room)	{
@@ -242,22 +242,22 @@ void spiked() {
 	#endif
 	Char.x = char_dx_forward(8);
 	Char.fall_y = 0;
-	play_sound(sound_48_spiked); // something spiked
+	play_sound(sound_48_spiked); /* something spiked */
 	take_hp(100);
-	seqtbl_offset_char(seq_51_spiked); // spiked
+	seqtbl_offset_char(seq_51_spiked); /* spiked */
 	play_seq();
 }
 
-// seg005:0213
+/* seg005:0213 */
 void control() {
 	short char_frame = Char.frame;
 	if (Char.alive >= 0) {
-		if (char_frame == frame_15_stand || // stand
-			char_frame == frame_166_stand_inactive || // stand
-			char_frame == frame_158_stand_with_sword || // stand with sword
-			char_frame == frame_171_stand_with_sword // stand with sword
+		if (char_frame == frame_15_stand || /* stand */
+			char_frame == frame_166_stand_inactive || /* stand */
+			char_frame == frame_158_stand_with_sword || /* stand with sword */
+			char_frame == frame_171_stand_with_sword /* stand with sword */
 		) {
-			seqtbl_offset_char(seq_71_dying); // dying (not stabbed)
+			seqtbl_offset_char(seq_71_dying); /* dying (not stabbed) */
 		}
 	} else {
 		short char_action = Char.action;
@@ -269,28 +269,28 @@ void control() {
 			control_with_sword();
 		} else if (Char.charid >= charid_2_guard) {
 			control_guard_inactive();
-		} else if (char_frame == frame_15_stand || // standing
-			(char_frame>= frame_50_turn && char_frame<53) // end of turning
+		} else if (char_frame == frame_15_stand || /* standing */
+			(char_frame>= frame_50_turn && char_frame<53) /* end of turning */
 		) {
 			control_standing();
-		} else if (char_frame == frame_48_turn) { // a frame in turning
+		} else if (char_frame == frame_48_turn) { /* a frame in turning */
 			control_turning();
-		} else if (char_frame < 4) { // start run
+		} else if (char_frame < 4) { /* start run */
 			control_startrun();
-		} else if (char_frame >= frame_67_start_jump_up_1 && char_frame < frame_70_jumphang) { // start jump up
+		} else if (char_frame >= frame_67_start_jump_up_1 && char_frame < frame_70_jumphang) { /* start jump up */
 			control_jumpup();
-		} else if (char_frame < 15) { // running
+		} else if (char_frame < 15) { /* running */
 			control_running();
-		} else if (char_frame >= frame_87_hanging_1 && char_frame < 100) { // hanging
+		} else if (char_frame >= frame_87_hanging_1 && char_frame < 100) { /* hanging */
 			control_hanging();
-		} else if (char_frame == frame_109_crouch) { // crouching
+		} else if (char_frame == frame_109_crouch) { /* crouching */
 			control_crouched();
 		}
 
 		#ifdef ALLOW_CROUCH_AFTER_CLIMBING
-		// When ducking with down+forward, give time to release the forward control (prevents unintended crouch-hops)
+		/* When ducking with down+forward, give time to release the forward control (prevents unintended crouch-hops) */
 		else if (fixes->enable_crouch_after_climbing && Char.curr_seq >= seqtbl_offsets[seq_50_crouch] &&
-				Char.curr_seq < seqtbl_offsets[seq_49_stand_up_from_crouch]) // while stooping
+				Char.curr_seq < seqtbl_offsets[seq_49_stand_up_from_crouch]) /* while stooping */
 			if (control_forward != CONTROL_IGNORE) control_forward = CONTROL_RELEASED;
 		#endif
 
@@ -309,18 +309,18 @@ void control() {
 	}
 }
 
-// seg005:02EB
+/* seg005:02EB */
 void control_crouched() {
 	if (need_level1_music != 0 && current_level == /*1*/ custom->intro_music_level) {
-		// Special event: music when crouching
+		/* Special event: music when crouching */
 		if (! check_sound_playing()) {
 			if (need_level1_music == 1) {
-				play_sound(sound_25_presentation); // presentation (level 1 start)
+				play_sound(sound_25_presentation); /* presentation (level 1 start) */
 				need_level1_music = 2;
 			} else {
 #ifdef USE_REPLAY
 				if (recording) special_move = MOVE_EFFECT_END;
-				if (!replaying) // during replays, crouch immobilization gets cancelled in do_replay_move()
+				if (!replaying) /* during replays, crouch immobilization gets cancelled in do_replay_move() */
 #endif
 				need_level1_music = 0;
 			}
@@ -329,17 +329,17 @@ void control_crouched() {
 		need_level1_music = 0;
 		if (control_shift2 == CONTROL_HELD && check_get_item()) return;
 		if (control_y != CONTROL_HELD_DOWN) {
-			seqtbl_offset_char(seq_49_stand_up_from_crouch); // stand up from crouch
+			seqtbl_offset_char(seq_49_stand_up_from_crouch); /* stand up from crouch */
 		} else {
 			if (control_forward == CONTROL_HELD) {
-				control_forward = CONTROL_IGNORE; // disable automatic repeat
-				seqtbl_offset_char(seq_79_crouch_hop); // crouch-hop
+				control_forward = CONTROL_IGNORE; /* disable automatic repeat */
+				seqtbl_offset_char(seq_79_crouch_hop); /* crouch-hop */
 			}
 		}
 	}
 }
 
-// seg005:0358
+/* seg005:0358 */
 void control_standing() {
 	if (control_shift2 == CONTROL_HELD && control_shift == CONTROL_HELD && check_get_item()) {
 		return;
@@ -347,7 +347,7 @@ void control_standing() {
 	if (Char.charid != charid_0_kid && control_down == CONTROL_HELD && control_forward == CONTROL_HELD) {
 		draw_sword();
 		return;
-	} //else
+	} /*else */
 	if (have_sword) {
 		if (offguard != 0 && control_shift >= CONTROL_RELEASED) goto loc_6213;
 		if (can_guard_see_kid >= 2) {
@@ -407,9 +407,9 @@ int source_modifier;
 int source_room;
 int source_tilepos;
 
-// seg005:0482
+/* seg005:0482 */
 void up_pressed() {
-	// If there is an open level door nearby, enter it.
+	/* If there is an open level door nearby, enter it. */
 	int leveldoor_tilepos = -1;
 	if (get_tile_at_char() == tiles_16_level_door_left) leveldoor_tilepos = curr_tilepos;
 	else if (get_tile_behind_char() == tiles_16_level_door_left) leveldoor_tilepos = curr_tilepos;
@@ -418,7 +418,7 @@ void up_pressed() {
 		level.start_room != drawn_room &&
 		(
 			fixes->fix_exit_door
-			? curr_room_modif[leveldoor_tilepos] >= 42 // this door must be fully open
+			? curr_room_modif[leveldoor_tilepos] >= 42 /* this door must be fully open */
 			: leveldoor_open
 		)
 	){
@@ -427,17 +427,17 @@ void up_pressed() {
 	}
 
 #ifdef USE_TELEPORTS
-	// If there is a teleport nearby, enter it.
-	// (A teleport is a repurposed left half balcony with a non-zero modifier.)
+	/* If there is a teleport nearby, enter it. */
+	/* (A teleport is a repurposed left half balcony with a non-zero modifier.) */
 	leveldoor_tilepos = -1;
-	// This detection is not perfect...
+	/* This detection is not perfect... */
 	if (get_tile_at_char() == tiles_23_balcony_left) leveldoor_tilepos = curr_tilepos;
 	else if (get_tile_behind_char() == tiles_23_balcony_left) leveldoor_tilepos = curr_tilepos;
 	else if (get_tile_infrontof_char() == tiles_23_balcony_left) leveldoor_tilepos = curr_tilepos;
 	if (leveldoor_tilepos != -1) {
-		// We reuse pickup_obj_type for storing the identifier of the teleporter.
+		/* We reuse pickup_obj_type for storing the identifier of the teleporter. */
 		pickup_obj_type = curr_room_modif[curr_tilepos];
-		// Balconies with zero modifiers remain regular balconies.
+		/* Balconies with zero modifiers remain regular balconies. */
 		if (pickup_obj_type > 0)
 		{
 			source_modifier = pickup_obj_type;
@@ -450,7 +450,7 @@ void up_pressed() {
 	}
 #endif
 
-	// Else just jump up.
+	/* Else just jump up. */
 	{
 		if (control_x == CONTROL_HELD_FORWARD) {
 			standing_jump();
@@ -460,9 +460,9 @@ void up_pressed() {
 	}
 }
 
-// seg005:04C7
+/* seg005:04C7 */
 void down_pressed() {
-	control_down = CONTROL_IGNORE; // disable automatic repeat
+	control_down = CONTROL_IGNORE; /* disable automatic repeat */
 	if (! tile_is_floor(get_tile_infrontof_char()) &&
 		distance_to_edge_weight() < 3
 	) {
@@ -483,7 +483,7 @@ void down_pressed() {
 				curr_room_modif[curr_tilepos] >> 2 >= 6)
 			) {
 				Char.x = char_dx_forward(distance_to_edge_weight() - 9);
-				seqtbl_offset_char(seq_68_climb_down); // climb down
+				seqtbl_offset_char(seq_68_climb_down); /* climb down */
 			} else {
 				crouch();
 			}
@@ -493,22 +493,22 @@ void down_pressed() {
 	}
 }
 
-// seg005:0574
+/* seg005:0574 */
 void go_up_leveldoor() {
 	Char.x = x_bump[tile_col + FIRST_ONSCREEN_COLUMN] + 10;
-	Char.direction = dir_FF_left; // right
-	seqtbl_offset_char(seq_70_go_up_on_level_door); // go up on level door
+	Char.direction = dir_FF_left; /* right */
+	seqtbl_offset_char(seq_70_go_up_on_level_door); /* go up on level door */
 }
 
-// seg005:058F
+/* seg005:058F */
 void control_turning() {
 	if (control_shift >= CONTROL_RELEASED && control_x == CONTROL_HELD_FORWARD && control_y >= CONTROL_RELEASED) {
 #ifdef FIX_TURN_RUN_NEAR_WALL
 		if (fixes->fix_turn_running_near_wall) {
 			int distance = get_edge_distance();
-			// the same logic as the safe-step condition in the forward_pressed() method
+			/* the same logic as the safe-step condition in the forward_pressed() method */
 			if (edge_type == EDGE_TYPE_WALL && curr_tile2 != tiles_18_chomper && distance < 8) {
-				control_forward = CONTROL_HELD; // ensures the value is not CONTROL_IGNORE since control_x == CONTROL_HELD_FORWARD
+				control_forward = CONTROL_HELD; /* ensures the value is not CONTROL_IGNORE since control_x == CONTROL_HELD_FORWARD */
 			} else {
 				seqtbl_offset_char(seq_43_start_run_after_turn);
 			}
@@ -516,14 +516,14 @@ void control_turning() {
 			seqtbl_offset_char(seq_43_start_run_after_turn);
 		}
 #else
-		seqtbl_offset_char(seq_43_start_run_after_turn); // start run and run (after turning)
+		seqtbl_offset_char(seq_43_start_run_after_turn); /* start run and run (after turning) */
 #endif
 	}
 
-	// Added:
-	// When using a joystick, the kid may sometimes jump/duck/turn unintendedly after turning around.
-	// To prevent this: clear the remembered controls, so that if the stick has already moved to another/neutral position,
-	// the kid will not jump, duck, or turn again.
+	/* Added: */
+	/* When using a joystick, the kid may sometimes jump/duck/turn unintendedly after turning around. */
+	/* To prevent this: clear the remembered controls, so that if the stick has already moved to another/neutral position, */
+	/* the kid will not jump, duck, or turn again. */
 	if (is_joyst_mode) {
 		if (control_up == CONTROL_HELD && control_y >= CONTROL_RELEASED) {
 			control_up = CONTROL_RELEASED;
@@ -537,32 +537,32 @@ void control_turning() {
 	}
 }
 
-// seg005:05AD
+/* seg005:05AD */
 void crouch() {
-	seqtbl_offset_char(seq_50_crouch); // crouch
+	seqtbl_offset_char(seq_50_crouch); /* crouch */
 	control_down = release_arrows();
 }
 
-// seg005:05BE
+/* seg005:05BE */
 void back_pressed() {
 	word seq_id;
 	control_backward = release_arrows();
-	// After turn, Kid will draw sword if ...
-	if (have_sword == 0 || // if Kid has sword
-		can_guard_see_kid < 2 || // and can see Guard
-		char_opp_dist() > 0 || // and Guard was behind him
+	/* After turn, Kid will draw sword if ... */
+	if (have_sword == 0 || /* if Kid has sword */
+		can_guard_see_kid < 2 || /* and can see Guard */
+		char_opp_dist() > 0 || /* and Guard was behind him */
 		distance_to_edge_weight() < 2
 	) {
-		seq_id = seq_5_turn; // turn
+		seq_id = seq_5_turn; /* turn */
 	} else {
 		Char.sword = sword_2_drawn;
 		offguard = 0;
-		seq_id = seq_89_turn_draw_sword; // turn and draw sword
+		seq_id = seq_89_turn_draw_sword; /* turn and draw sword */
 	}
 	seqtbl_offset_char(seq_id);
 }
 
-// seg005:060F
+/* seg005:060F */
 void forward_pressed() {
 	short distance;
 	distance = get_edge_distance();
@@ -575,48 +575,49 @@ void forward_pressed() {
 	#endif
 
 	if (edge_type == EDGE_TYPE_WALL && curr_tile2 != tiles_18_chomper && distance < 8) {
-		// If char is near a wall, step instead of run.
+		/* If char is near a wall, step instead of run. */
 		if (control_forward == CONTROL_HELD) {
 			safe_step();
 		}
 	} else {
-		seqtbl_offset_char(seq_1_start_run); // start run and run
+		seqtbl_offset_char(seq_1_start_run); /* start run and run */
 	}
 }
 
-// seg005:0649
+/* seg005:0649 */
 void control_running() {
 	if (control_x == CONTROL_RELEASED && (Char.frame == frame_7_run || Char.frame == frame_11_run)) {
 		control_forward = release_arrows();
-		seqtbl_offset_char(seq_13_stop_run); // stop run
+		seqtbl_offset_char(seq_13_stop_run); /* stop run */
 	} else if (control_x == CONTROL_HELD_BACKWARD) {
 		control_backward = release_arrows();
-		seqtbl_offset_char(seq_6_run_turn); // run-turn
+		seqtbl_offset_char(seq_6_run_turn); /* run-turn */
 	} else if (control_y == CONTROL_HELD_UP && control_up == CONTROL_HELD) {
 		run_jump();
 	} else if (control_down == CONTROL_HELD) {
-		control_down = CONTROL_IGNORE; // disable automatic repeat
-		seqtbl_offset_char(seq_26_crouch_while_running); // crouch while running
+		control_down = CONTROL_IGNORE; /* disable automatic repeat */
+		seqtbl_offset_char(seq_26_crouch_while_running); /* crouch while running */
 	}
 }
 
-// seg005:06A8
+/* seg005:06A8 */
 void safe_step() {
-	control_shift2 = CONTROL_IGNORE; // disable automatic repeat
-	control_forward = CONTROL_IGNORE; // disable automatic repeat
-	short distance = get_edge_distance();
+	short distance;
+	control_shift2 = CONTROL_IGNORE; /* disable automatic repeat */
+	control_forward = CONTROL_IGNORE; /* disable automatic repeat */
+	distance = get_edge_distance();
 	if (distance) {
 		Char.repeat = 1;
-		seqtbl_offset_char(distance + 28); // 29..42: safe step to edge
+		seqtbl_offset_char(distance + 28); /* 29..42: safe step to edge */
 	} else if (edge_type != EDGE_TYPE_WALL && Char.repeat != 0) {
 		Char.repeat = 0;
-		seqtbl_offset_char(seq_44_step_on_edge); // step on edge
+		seqtbl_offset_char(seq_44_step_on_edge); /* step on edge */
 	} else {
-		seqtbl_offset_char(seq_39_safe_step_11); // unsafe step (off ledge)
+		seqtbl_offset_char(seq_39_safe_step_11); /* unsafe step (off ledge) */
 	}
 }
 
-// seg005:06F0
+/* seg005:06F0 */
 int check_get_item() {
 	if (get_tile_at_char() == tiles_10_potion ||
 		curr_tile2 == tiles_22_sword
@@ -636,9 +637,9 @@ int check_get_item() {
 	return 0;
 }
 
-// seg005:073E
+/* seg005:073E */
 void get_item() {
-	if (Char.frame != frame_109_crouch) { // crouching
+	if (Char.frame != frame_109_crouch) { /* crouching */
 		short distance = get_edge_distance();
 		if (edge_type != EDGE_TYPE_FLOOR) {
 			Char.x = char_dx_forward(distance);
@@ -649,14 +650,14 @@ void get_item() {
 		crouch();
 	} else if (curr_tile2 == tiles_22_sword) {
 		do_pickup(-1);
-		seqtbl_offset_char(seq_91_get_sword); // get sword
-	} else { // potion
+		seqtbl_offset_char(seq_91_get_sword); /* get sword */
+	} else { /* potion */
 		do_pickup(curr_room_modif[curr_tilepos] >> 3);
-		seqtbl_offset_char(seq_78_drink); // drink
+		seqtbl_offset_char(seq_78_drink); /* drink */
 #ifdef USE_COPYPROT
 		if (current_level == 15) {
 			for (short index = 0; index < 14; ++index) {
-				// remove letter on potions level
+				/* remove letter on potions level */
 				if (copyprot_room[index] == curr_room &&
 					copyprot_tile[index] == curr_tilepos
 				) {
@@ -669,27 +670,27 @@ void get_item() {
 	}
 }
 
-// seg005:07FF
+/* seg005:07FF */
 void control_startrun() {
 	if (control_y == CONTROL_HELD_UP && control_x == CONTROL_HELD_FORWARD) {
 		standing_jump();
 	}
 }
 
-// seg005:0812
+/* seg005:0812 */
 void control_jumpup() {
 	if (control_x == CONTROL_HELD_FORWARD || control_forward == CONTROL_HELD) {
 		standing_jump();
 	}
 }
 
-// seg005:0825
+/* seg005:0825 */
 void standing_jump() {
-	control_up = control_forward = CONTROL_IGNORE; // disable automatic repeat
-	seqtbl_offset_char(seq_3_standing_jump); // standing jump
+	control_up = control_forward = CONTROL_IGNORE; /* disable automatic repeat */
+	seqtbl_offset_char(seq_3_standing_jump); /* standing jump */
 }
 
-// seg005:0836
+/* seg005:0836 */
 void check_jump_up() {
 	control_up = release_arrows();
 	through_tile = get_tile_above_char();
@@ -707,87 +708,90 @@ void check_jump_up() {
 	}
 }
 
-// seg005:087B
+/* seg005:087B */
 void jump_up_or_grab() {
 	short distance = distance_to_edge_weight();
 	if (distance < 6) {
 		jump_up();
 	} else if (! tile_is_floor(get_tile_behind_char())) {
-		// There is not floor behind char.
+		/* There is not floor behind char. */
 		grab_up_no_floor_behind();
 	} else {
-		// There is floor behind char, go back a bit.
+		/* There is floor behind char, go back a bit. */
 		Char.x = char_dx_forward(distance - TILE_SIZEX);
 		load_fram_det_col();
 		grab_up_with_floor_behind();
 	}
 }
 
-// seg005:08C7
+/* seg005:08C7 */
 void grab_up_no_floor_behind() {
 	get_tile_above_char();
 	Char.x = char_dx_forward(distance_to_edge_weight() - 10);
-	seqtbl_offset_char(seq_16_jump_up_and_grab); // jump up and grab (no floor behind)
+	seqtbl_offset_char(seq_16_jump_up_and_grab); /* jump up and grab (no floor behind) */
 }
 
-// seg005:08E6
+/* seg005:08E6 */
 void jump_up() {
 	word delta_x;
+	short distance;
+	int char_col;
 	control_up = release_arrows();
-	short distance = get_edge_distance();
+	distance = get_edge_distance();
 	if (distance < 4 && edge_type == EDGE_TYPE_WALL) {
 		Char.x = char_dx_forward(distance - 3);
 	}
 	#ifdef FIX_JUMP_DISTANCE_AT_EDGE
-	// When climbing up two floors, turning around and jumping upward, the kid falls down.
-	// This fix makes the workaround of Trick 25 unnecessary.
+	/* When climbing up two floors, turning around and jumping upward, the kid falls down. */
+	/* This fix makes the workaround of Trick 25 unnecessary. */
 	if (fixes->fix_jump_distance_at_edge && distance == 3 && edge_type == EDGE_TYPE_CLOSER) {
 		Char.x = char_dx_forward(-1);
 	}
 	#endif
 	#ifdef USE_SUPER_HIGH_JUMP
-	// kid should be able to grab 2 tiles above from an edge of a floor tile
+	/* kid should be able to grab 2 tiles above from an edge of a floor tile */
 	if (is_feather_fall && !tile_is_floor(get_tile_above_char()) && curr_tile2 != tiles_20_wall) {
 		delta_x = Char.direction == dir_FF_left ? 1 : 3;
 	} else {
 		delta_x = 0;
 	}
-	int char_col = get_tile_div_mod(back_delta_x(delta_x) + dx_weight() - 6);
+	char_col = get_tile_div_mod(back_delta_x(delta_x) + dx_weight() - 6);
 	get_tile(Char.room, char_col, Char.curr_row - 1);
 	if (curr_tile2 != tiles_20_wall && !tile_is_floor(curr_tile2)) {
-		if (fixes->enable_super_high_jump && is_feather_fall) { // super high jump can only happen in feather mode
-			if (curr_room == 0 && Char.curr_row == 0) { // there is no room above
+		if (fixes->enable_super_high_jump && is_feather_fall) { /* super high jump can only happen in feather mode */
+			if (curr_room == 0 && Char.curr_row == 0) { /* there is no room above */
 				seqtbl_offset_char(seq_14_jump_up_into_ceiling);
 			} else {
-				get_tile(Char.room, char_col, Char.curr_row - 2); // the target top tile
-				bool is_top_floor = tile_is_floor(curr_tile2) || curr_tile2 == tiles_20_wall;
+				bool is_top_floor;
+				get_tile(Char.room, char_col, Char.curr_row - 2); /* the target top tile */
+				is_top_floor = tile_is_floor(curr_tile2) || curr_tile2 == tiles_20_wall;
 				if (is_top_floor && curr_tile2 == tiles_11_loose && (curr_room_tiles[curr_tilepos] & 0x20) == 0) {
-					is_top_floor = false; // a regular loose floor above should not be treated as a floor
+					is_top_floor = false; /* a regular loose floor above should not be treated as a floor */
 				}
-				// kid should jump slightly higher if the top tile is not a floor
+				/* kid should jump slightly higher if the top tile is not a floor */
 				super_jump_timer = is_top_floor ? 22 : 24;
 				super_jump_room = curr_room;
 				super_jump_col = tile_col;
 				super_jump_row = tile_row;
-				seqtbl_offset_char(seq_48_super_high_jump); // jump up 2 rows with nothing above
+				seqtbl_offset_char(seq_48_super_high_jump); /* jump up 2 rows with nothing above */
 			}
 		} else {
-			seqtbl_offset_char(seq_28_jump_up_with_nothing_above); // jump up with nothing above
+			seqtbl_offset_char(seq_28_jump_up_with_nothing_above); /* jump up with nothing above */
 		}
 	} else {
-		seqtbl_offset_char(seq_14_jump_up_into_ceiling); // jump up with wall or floor above
+		seqtbl_offset_char(seq_14_jump_up_into_ceiling); /* jump up with wall or floor above */
 	}
 	#else
 	get_tile(Char.room, get_tile_div_mod(back_delta_x(0) + dx_weight() - 6), Char.curr_row - 1);
 	if (curr_tile2 != tiles_20_wall && ! tile_is_floor(curr_tile2)) {
-		seqtbl_offset_char(seq_28_jump_up_with_nothing_above); // jump up with nothing above
+		seqtbl_offset_char(seq_28_jump_up_with_nothing_above); /* jump up with nothing above */
 	} else {
-		seqtbl_offset_char(seq_14_jump_up_into_ceiling); // jump up with wall or floor above
+		seqtbl_offset_char(seq_14_jump_up_into_ceiling); /* jump up with wall or floor above */
 	}
 	#endif
 }
 
-// seg005:0968
+/* seg005:0968 */
 void control_hanging() {
 	if (Char.alive < 0) {
 		if (grab_timer == 0 && control_y == CONTROL_HELD) {
@@ -797,18 +801,18 @@ void control_hanging() {
 #else
 		} else if (control_shift == CONTROL_HELD) {
 #endif
-			// hanging against a wall or a doortop
+			/* hanging against a wall or a doortop */
 			if (Char.action != actions_6_hang_straight &&
 				(get_tile_at_char() == tiles_20_wall ||
-				(Char.direction == dir_FF_left && ( // facing left
+				(Char.direction == dir_FF_left && ( /* facing left */
 					curr_tile2 == tiles_7_doortop_with_floor ||
 					curr_tile2 == tiles_12_doortop
 				)))
 			) {
 				if (grab_timer == 0) {
-					play_sound(sound_8_bumped); // touching a wall (hang against wall)
+					play_sound(sound_8_bumped); /* touching a wall (hang against wall) */
 				}
-				seqtbl_offset_char(seq_25_hang_against_wall); // hang against wall (straight)
+				seqtbl_offset_char(seq_25_hang_against_wall); /* hang against wall (straight) */
 			} else {
 				if (! tile_is_floor(get_tile_above_char())) {
 					hang_fall();
@@ -822,9 +826,9 @@ void control_hanging() {
 	}
 }
 
-// seg005:09DF
+/* seg005:09DF */
 void can_climb_up() {
-	short seq_id = seq_10_climb_up; // climb up
+	short seq_id = seq_10_climb_up; /* climb up */
 	control_up = control_shift2 = release_arrows();
 #ifdef USE_SUPER_HIGH_JUMP
 	if (fixes->enable_super_high_jump) {
@@ -837,12 +841,12 @@ void can_climb_up() {
 		(curr_tile2 == tiles_4_gate && Char.direction != dir_0_right &&
 		curr_room_modif[curr_tilepos] >> 2 < 6)
 	) {
-		seq_id = seq_73_climb_up_to_closed_gate; // climb up to closed gate and down
+		seq_id = seq_73_climb_up_to_closed_gate; /* climb up to closed gate and down */
 	}
 	seqtbl_offset_char(seq_id);
 }
 
-// seg005:0A46
+/* seg005:0A46 */
 void hang_fall() {
 	control_down = release_arrows();
 #ifdef USE_SUPER_HIGH_JUMP
@@ -853,31 +857,31 @@ void hang_fall() {
 	if (! tile_is_floor(get_tile_behind_char()) &&
 		! tile_is_floor(get_tile_at_char())
 	) {
-		seqtbl_offset_char(seq_23_release_ledge_and_fall); // release ledge and fall
+		seqtbl_offset_char(seq_23_release_ledge_and_fall); /* release ledge and fall */
 	} else {
 		if (get_tile_at_char() == tiles_20_wall ||
-			(Char.direction < dir_0_right && ( // looking left
+			(Char.direction < dir_0_right && ( /* looking left */
 				curr_tile2 == tiles_7_doortop_with_floor ||
 				curr_tile2 == tiles_12_doortop
 			))
 		) {
 			Char.x = char_dx_forward(-7);
 		}
-		seqtbl_offset_char(seq_11_release_ledge_and_land); // end of climb down
+		seqtbl_offset_char(seq_11_release_ledge_and_land); /* end of climb down */
 	}
 }
 
-// seg005:0AA8
+/* seg005:0AA8 */
 void grab_up_with_floor_behind() {
 	short distance = distance_to_edge_weight();
 
-	// The global variable edge_type (which we need!) gets set as a side effect of get_edge_distance()
+	/* The global variable edge_type (which we need!) gets set as a side effect of get_edge_distance() */
 	short edge_distance = get_edge_distance();
-	//printf("Distance to edge weight: %d\tedge type: %d\tedge distance: %d\n", distance, edge_type, edge_distance);
+	/*printf("Distance to edge weight: %d\tedge type: %d\tedge distance: %d\n", distance, edge_type, edge_distance); */
 
 	#ifdef FIX_EDGE_DISTANCE_CHECK_WHEN_CLIMBING
-	// When climbing to a higher floor, the game unnecessarily checks how far away the edge below is;
-	// This contributes to sometimes "teleporting" considerable distances when climbing from firm ground
+	/* When climbing to a higher floor, the game unnecessarily checks how far away the edge below is; */
+	/* This contributes to sometimes "teleporting" considerable distances when climbing from firm ground */
 	#define JUMP_STRAIGHT_CONDITION (fixes->fix_edge_distance_check_when_climbing)						\
 									? (distance < 4 && edge_type != EDGE_TYPE_WALL)									\
 									: (distance < 4 && edge_distance < 4 && edge_type != EDGE_TYPE_WALL)
@@ -887,21 +891,22 @@ void grab_up_with_floor_behind() {
 
 	if (JUMP_STRAIGHT_CONDITION) {
 		Char.x = char_dx_forward(distance);
-		seqtbl_offset_char(seq_8_jump_up_and_grab_straight); // jump up and grab (when?)
+		seqtbl_offset_char(seq_8_jump_up_and_grab_straight); /* jump up and grab (when?) */
 	} else {
 		Char.x = char_dx_forward(distance - 4);
-		seqtbl_offset_char(seq_24_jump_up_and_grab_forward); // jump up and grab (with floor behind)
+		seqtbl_offset_char(seq_24_jump_up_and_grab_forward); /* jump up and grab (with floor behind) */
 	}
 }
 
-// seg005:0AF7
+/* seg005:0AF7 */
 void run_jump() {
 	short pos_adjustment;
 	if (Char.frame >= frame_7_run) {
-		// Align Kid to edge of floor.
+		short tiles_forward;
+		/* Align Kid to edge of floor. */
 		short xpos = char_dx_forward(4);
 		short col = get_tile_div_mod_m7(xpos);
-		for (short tiles_forward = 0; tiles_forward < 2; ++tiles_forward) { // Iterate through current tile and the next two tiles looking for a tile the player should jump from
+		for (tiles_forward = 0; tiles_forward < 2; ++tiles_forward) { /* Iterate through current tile and the next two tiles looking for a tile the player should jump from */
 			col += dir_front[Char.direction + 1];
 			get_tile(Char.room, col, Char.curr_row);
 			if (curr_tile2 == tiles_2_spike || ! tile_is_floor(curr_tile2)) {
@@ -914,53 +919,53 @@ void run_jump() {
 				break;
 			}
 		}
-		control_up = release_arrows(); // disable automatic repeat
-		seqtbl_offset_char(seq_4_run_jump); // run-jump
+		control_up = release_arrows(); /* disable automatic repeat */
+		seqtbl_offset_char(seq_4_run_jump); /* run-jump */
 	}
 }
 
-// sseg005:0BB5
+/* sseg005:0BB5 */
 void back_with_sword() {
 	short frame = Char.frame;
 	if (frame == frame_158_stand_with_sword || frame == frame_170_stand_with_sword || frame == frame_171_stand_with_sword) {
-		control_backward = CONTROL_IGNORE; // disable automatic repeat
-		seqtbl_offset_char(seq_57_back_with_sword); // back with sword
+		control_backward = CONTROL_IGNORE; /* disable automatic repeat */
+		seqtbl_offset_char(seq_57_back_with_sword); /* back with sword */
 	}
 }
 
-// seg005:0BE3
+/* seg005:0BE3 */
 void forward_with_sword() {
 	short frame = Char.frame;
 	if (frame == frame_158_stand_with_sword || frame == frame_170_stand_with_sword || frame == frame_171_stand_with_sword) {
-		control_forward = CONTROL_IGNORE; // disable automatic repeat
+		control_forward = CONTROL_IGNORE; /* disable automatic repeat */
 		if (Char.charid != charid_0_kid) {
-			seqtbl_offset_char(seq_56_guard_forward_with_sword); // forward with sword (Guard)
+			seqtbl_offset_char(seq_56_guard_forward_with_sword); /* forward with sword (Guard) */
 		} else {
-			seqtbl_offset_char(seq_86_forward_with_sword); // forward with sword (Kid)
+			seqtbl_offset_char(seq_86_forward_with_sword); /* forward with sword (Kid) */
 		}
 	}
 }
 
-// seg005:0C1D
+/* seg005:0C1D */
 void draw_sword() {
-	word seq_id = seq_55_draw_sword; // draw sword
+	word seq_id = seq_55_draw_sword; /* draw sword */
 	control_forward = control_shift2 = release_arrows();
 #ifdef FIX_UNINTENDED_SWORD_STRIKE
 	if (fixes->fix_unintended_sword_strike) {
-		ctrl1_shift2 = CONTROL_IGNORE; // prevent restoring control_shift2 to CONTROL_HELD in rest_ctrl_1()
+		ctrl1_shift2 = CONTROL_IGNORE; /* prevent restoring control_shift2 to CONTROL_HELD in rest_ctrl_1() */
 	}
 #endif
 	if (Char.charid == charid_0_kid) {
-		play_sound(sound_19_draw_sword); // taking out the sword
+		play_sound(sound_19_draw_sword); /* taking out the sword */
 		offguard = 0;
 	} else if (Char.charid != charid_1_shadow) {
-		seq_id = seq_90_en_garde; // stand active
+		seq_id = seq_90_en_garde; /* stand active */
 	}
 	Char.sword = sword_2_drawn;
 	seqtbl_offset_char(seq_id);
 }
 
-// seg005:0C67
+/* seg005:0C67 */
 void control_with_sword() {
 	if (Char.action < actions_2_hang_climb) {
 		if (get_tile_at_char() == tiles_11_loose || can_guard_see_kid >= 2) {
@@ -970,7 +975,7 @@ void control_with_sword() {
 				return;
 			} else if (distance < 0) {
 				if ((word)distance < (word)-4) {
-					seqtbl_offset_char(seq_60_turn_with_sword); // turn with sword (after switching places)
+					seqtbl_offset_char(seq_60_turn_with_sword); /* turn with sword (after switching places) */
 					return;
 				} else {
 					swordfight();
@@ -982,10 +987,10 @@ void control_with_sword() {
 				holding_sword = 0;
 			}
 			if (Char.charid < charid_2_guard) {
-				// frame 171: stand with sword
+				/* frame 171: stand with sword */
 				if (Char.frame == frame_171_stand_with_sword) {
 					Char.sword = sword_0_sheathed;
-					seqtbl_offset_char(seq_92_put_sword_away); // put sword away (Guard died)
+					seqtbl_offset_char(seq_92_put_sword_away); /* put sword away (Guard died) */
 				}
 			} else {
 				swordfight();
@@ -994,14 +999,14 @@ void control_with_sword() {
 	}
 }
 
-// seg005:0CDB
+/* seg005:0CDB */
 void swordfight() {
 	short seq_id;
 	short frame = Char.frame;
 	short charid = Char.charid;
-	// frame 161: parry
+	/* frame 161: parry */
 	if (frame == frame_161_parry && control_shift2 >= 0) {
-		seqtbl_offset_char(seq_57_back_with_sword); // back with sword (when parrying)
+		seqtbl_offset_char(seq_57_back_with_sword); /* back with sword (when parrying) */
 		return;
 	} else if (control_shift2 == CONTROL_HELD) {
 		if (charid == charid_0_kid) {
@@ -1012,17 +1017,17 @@ void swordfight() {
 	}
 	if (control_down == CONTROL_HELD) {
 		if (frame == frame_158_stand_with_sword || frame == frame_170_stand_with_sword || frame == frame_171_stand_with_sword) {
-			control_down = CONTROL_IGNORE; // disable automatic repeat
+			control_down = CONTROL_IGNORE; /* disable automatic repeat */
 			Char.sword = sword_0_sheathed;
 			if (charid == charid_0_kid) {
 				offguard = 1;
 				guard_refrac = 9;
 				holding_sword = 0;
-				seq_id = seq_93_put_sword_away_fast; // put sword away fast (down pressed)
+				seq_id = seq_93_put_sword_away_fast; /* put sword away fast (down pressed) */
 			} else if (charid == charid_1_shadow) {
-				seq_id = seq_92_put_sword_away; // put sword away
+				seq_id = seq_92_put_sword_away; /* put sword away */
 			} else {
-				seq_id = seq_87_guard_become_inactive; // stand inactive (when Kid leaves sight)
+				seq_id = seq_87_guard_become_inactive; /* stand inactive (when Kid leaves sight) */
 			}
 			seqtbl_offset_char(seq_id);
 		}
@@ -1035,44 +1040,44 @@ void swordfight() {
 	}
 }
 
-// seg005:0DB0
+/* seg005:0DB0 */
 void sword_strike() {
 	short frame;
 	short seq_id;
 	frame = Char.frame;
-	if (frame == frame_157_walk_with_sword || // walk with sword
-		frame == frame_158_stand_with_sword || // stand with sword
-		frame == frame_170_stand_with_sword || // stand with sword
-		frame == frame_171_stand_with_sword || // stand with sword
-		frame == frame_165_walk_with_sword // walk with sword
+	if (frame == frame_157_walk_with_sword || /* walk with sword */
+		frame == frame_158_stand_with_sword || /* stand with sword */
+		frame == frame_170_stand_with_sword || /* stand with sword */
+		frame == frame_171_stand_with_sword || /* stand with sword */
+		frame == frame_165_walk_with_sword /* walk with sword */
 	) {
 		if (Char.charid == charid_0_kid) {
-			seq_id = seq_75_strike; // strike with sword (Kid)
+			seq_id = seq_75_strike; /* strike with sword (Kid) */
 		} else {
-			seq_id = seq_58_guard_strike; // strike with sword (Guard)
+			seq_id = seq_58_guard_strike; /* strike with sword (Guard) */
 		}
-	} else if (frame == frame_150_parry || frame == frame_161_parry) { // parry
-		seq_id = seq_66_strike_after_parry; // strike with sword after parrying
+	} else if (frame == frame_150_parry || frame == frame_161_parry) { /* parry */
+		seq_id = seq_66_strike_after_parry; /* strike with sword after parrying */
 	} else {
 		return;
 	}
-	control_shift2 = CONTROL_IGNORE; // disable automatic repeat
+	control_shift2 = CONTROL_IGNORE; /* disable automatic repeat */
 	seqtbl_offset_char(seq_id);
 }
 
-// seg005:0E0F
+/* seg005:0E0F */
 void parry() {
 	short char_frame = Char.frame;
 	short opp_frame = Opp.frame;
 	short char_charid = Char.charid;
-	short seq_id = seq_62_parry; // defend (parry) with sword
+	short seq_id = seq_62_parry; /* defend (parry) with sword */
 	short do_play_seq = 0;
 	if (
-		char_frame == frame_158_stand_with_sword || // stand with sword
-		char_frame == frame_170_stand_with_sword || // stand with sword
-		char_frame == frame_171_stand_with_sword || // stand with sword
-		char_frame == frame_168_back || // back?
-		char_frame == frame_165_walk_with_sword // walk with sword
+		char_frame == frame_158_stand_with_sword || /* stand with sword */
+		char_frame == frame_170_stand_with_sword || /* stand with sword */
+		char_frame == frame_171_stand_with_sword || /* stand with sword */
+		char_frame == frame_168_back || /* back? */
+		char_frame == frame_165_walk_with_sword /* walk with sword */
 	) {
 		if (char_opp_dist() >= 32 && char_charid != charid_0_kid) {
 			back_with_sword();
@@ -1083,7 +1088,7 @@ void parry() {
 				opp_frame != frame_152_strike_2 &&
 				opp_frame != frame_162_block_to_strike
 			) {
-				if (opp_frame == frame_153_strike_3) { // strike
+				if (opp_frame == frame_153_strike_3) { /* strike */
 					do_play_seq = 1;
 				} else
 				if (char_charid != charid_0_kid) {
@@ -1096,9 +1101,9 @@ void parry() {
 		}
 	} else {
 		if (char_frame != frame_167_blocked) return;
-		seq_id = seq_61_parry_after_strike; // parry after striking with sword
+		seq_id = seq_61_parry_after_strike; /* parry after striking with sword */
 	}
-	control_up = CONTROL_IGNORE; // disable automatic repeat
+	control_up = CONTROL_IGNORE; /* disable automatic repeat */
 	seqtbl_offset_char(seq_id);
 	if (do_play_seq) {
 		play_seq();
@@ -1107,26 +1112,27 @@ void parry() {
 
 #ifdef USE_TELEPORTS
 void teleport() {
-	// Ideally these variables should be global and be initialized in up_pressed().
-	//int source_modifier = pickup_obj_type;
-	//int source_room = Char.room;
-	//int source_tilepos = Char.curr_row * 10 + Char.curr_col - 1;
+	/* Ideally these variables should be global and be initialized in up_pressed(). */
+	/*int source_modifier = pickup_obj_type; */
+	/*int source_room = Char.room; */
+	/*int source_tilepos = Char.curr_row * 10 + Char.curr_col - 1; */
 
 	bool found = false;
-	int dest_room, dest_tilepos;
+	int dest_room;
+	int dest_tilepos;
 
-	// Find the pair of the teleport which the prince entered.
+	/* Find the pair of the teleport which the prince entered. */
 	for (dest_room = 1; dest_room <= 24; dest_room++) {
-		// It must be in a different room.
-		//if (dest_room == source_room) continue;
+		/* It must be in a different room. */
+		/*if (dest_room == source_room) continue; */
 
 		get_room_address(dest_room);
 
 		for (dest_tilepos = 0; dest_tilepos < 30; dest_tilepos++) {
-			// Skip over the source teleport.
+			/* Skip over the source teleport. */
 			if (dest_room == source_room && dest_tilepos == source_tilepos) continue;
 
-			// The pair is a balcony tile with the same modifier.
+			/* The pair is a balcony tile with the same modifier. */
 			if (get_curr_tile(dest_tilepos) == tiles_23_balcony_left && curr_modifier == source_modifier) {
 				found = true;
 				goto exit;
@@ -1136,15 +1142,15 @@ void teleport() {
 	exit:
 
 	if (found) {
-		// We found a pair. Put the kid there.
-		// Based on do_startpos().
+		/* We found a pair. Put the kid there. */
+		/* Based on do_startpos(). */
 		Char.room = dest_room;
 		Char.curr_col = dest_tilepos % 10;
 		Char.curr_row = dest_tilepos / 10;
-		Char.x = x_bump[Char.curr_col + 5] + 14 + 7; // Center on the destination teleport.
+		Char.x = x_bump[Char.curr_col + 5] + 14 + 7; /* Center on the destination teleport. */
 		Char.y = y_land[Char.curr_row + 1];
 		next_room = Char.room;
-		clear_coll_rooms(); // Without this, the prince will sometimes end up at the wrong place.
+		clear_coll_rooms(); /* Without this, the prince will sometimes end up at the wrong place. */
 #ifdef FIX_DISAPPEARING_GUARD_B
 		if (next_room != drawn_room)
 #endif
@@ -1157,8 +1163,8 @@ void teleport() {
 		seqtbl_offset_char(seq_5_turn);
 		play_sound(sound_45_jump_through_mirror);
 	} else {
-		// No pair found.
-		//show_dialog("Error: This teleport has no pair.");
+		/* No pair found. */
+		/*show_dialog("Error: This teleport has no pair."); */
 		char message[80];
 		int modifier = pickup_obj_type;
 		cstring_write_fmt(message, sizeof(message), 0, "Error: There is no other teleport with modifier %i.\\0", &modifier);

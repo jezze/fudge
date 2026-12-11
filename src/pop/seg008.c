@@ -20,59 +20,59 @@ The authors of this program may be contacted at https://forum.princed.org
 
 #include "common.h"
 
-// data:27E0
+/* data:27E0 */
 add_table_type ptr_add_table = add_backtable;
 
-// data:259C
+/* data:259C */
 const piece tile_table[31] = {
-{   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0}, // 0x00 empty
-{  41,   1,   0,  42,   1,   2, 145,   0,  43,   0,   0,   0}, // 0x01 floor
-{ 127,   1,   0, 133,   1,   2, 145,   0,  43,   0,   0,   0}, // 0x02 spike
-{  92,   1,   0,  93,   1,   2,   0,  94,  43,  95,   1,   0}, // 0x03 pillar
-{  46,   1,   0,  47,   1,   2,   0,  48,  43,  49,   3,   0}, // 0x04 door
-{  41,   1,   1,  35,   1,   3, 145,   0,  36,   0,   0,   0}, // 0x05 stuck floor
-{  41,   1,   0,  42,   1,   2, 145,   0,  96,   0,   0,   0}, // 0x06 close button
-{  46,   1,   0,   0,   0,   2,   0,   0,  43,  49,   3,   0}, // 0x07 door top with floor
-{  86,   1,   0,  87,   1,   2,   0,   0,  43,  88,   1,   0}, // 0x08 big pillar bottom
-{   0,   0,   0,  89,   0,   3,   0,  90,   0,  91,   1,   3}, // 0x09 big pillar top
-{  41,   1,   0,  42,   1,   2, 145,   0,  43,  12,   2,  -3}, // 0x0A potion
-{   0,   1,   0,   0,   0,   0, 145,   0,   0,   0,   0,   0}, // 0x0B loose floor
-{   0,   0,   0,   0,   0,   2,   0,   0,  85,  49,   3,   0}, // 0x0C door top
-{  75,   1,   0,  42,   1,   2,   0,   0,  43,  77,   0,   0}, // 0x0D mirror
-{  97,   1,   0,  98,   1,   2, 145,   0,  43, 100,   0,   0}, // 0x0E debris
-{ 147,   1,   0,  42,   1,   1, 145,   0, 149,   0,   0,   0}, // 0x0F open button
-{  41,   1,   0,  37,   0,   0,   0,  38,  43,   0,   0,   0}, // 0x10 leveldoor left
-{   0,   0,   0,  39,   1,   2,   0,  40,  43,   0,   0,   0}, // 0x11 leveldoor right
-{   0,   0,   0,  42,   1,   2, 145,   0,  43,   0,   0,   0}, // 0x12 chomper
-{  41,   1,   0,  42,   1,   2,   0,   0,  43,   0,   0,   0}, // 0x13 torch
-{   0,   0,   0,   1,   1,   2,   0,   2,   0,   0,   0,   0}, // 0x14 wall
-{  30,   1,   0,  31,   1,   2,   0,   0,  43,   0,   0,   0}, // 0x15 skeleton
-{  41,   1,   0,  42,   1,   2, 145,   0,  43,   0,   0,   0}, // 0x16 sword
-{  41,   1,   0,  10,   0,   0,   0,  11,  43,   0,   0,   0}, // 0x17 balcony left
-{   0,   0,   0,  12,   1,   2,   0,  13,  43,   0,   0,   0}, // 0x18 balcony right
-{  92,   1,   0,  42,   1,   2, 145,   0,  43,  95,   1,   0}, // 0x19 lattice pillar
-{   1,   0,   0,   0,   0,   0,   0,   0,   2,   9,   0, -53}, // 0x1A lattice down
-{   3,   0, -10,   0,   0,   0,   0,   0,   0,   9,   0, -53}, // 0x1B lattice small
-{   4,   0, -10,   0,   0,   0,   0,   0,   0,   9,   0, -53}, // 0x1C lattice left
-{   5,   0, -10,   0,   0,   0,   0,   0,   0,   9,   0, -53}, // 0x1D lattice right
-{  97,   1,   0,  98,   1,   2,   0,   0,  43, 100,   0,   0}, // 0x1E debris with torch
+{   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0}, /* 0x00 empty */
+{  41,   1,   0,  42,   1,   2, 145,   0,  43,   0,   0,   0}, /* 0x01 floor */
+{ 127,   1,   0, 133,   1,   2, 145,   0,  43,   0,   0,   0}, /* 0x02 spike */
+{  92,   1,   0,  93,   1,   2,   0,  94,  43,  95,   1,   0}, /* 0x03 pillar */
+{  46,   1,   0,  47,   1,   2,   0,  48,  43,  49,   3,   0}, /* 0x04 door */
+{  41,   1,   1,  35,   1,   3, 145,   0,  36,   0,   0,   0}, /* 0x05 stuck floor */
+{  41,   1,   0,  42,   1,   2, 145,   0,  96,   0,   0,   0}, /* 0x06 close button */
+{  46,   1,   0,   0,   0,   2,   0,   0,  43,  49,   3,   0}, /* 0x07 door top with floor */
+{  86,   1,   0,  87,   1,   2,   0,   0,  43,  88,   1,   0}, /* 0x08 big pillar bottom */
+{   0,   0,   0,  89,   0,   3,   0,  90,   0,  91,   1,   3}, /* 0x09 big pillar top */
+{  41,   1,   0,  42,   1,   2, 145,   0,  43,  12,   2,  -3}, /* 0x0A potion */
+{   0,   1,   0,   0,   0,   0, 145,   0,   0,   0,   0,   0}, /* 0x0B loose floor */
+{   0,   0,   0,   0,   0,   2,   0,   0,  85,  49,   3,   0}, /* 0x0C door top */
+{  75,   1,   0,  42,   1,   2,   0,   0,  43,  77,   0,   0}, /* 0x0D mirror */
+{  97,   1,   0,  98,   1,   2, 145,   0,  43, 100,   0,   0}, /* 0x0E debris */
+{ 147,   1,   0,  42,   1,   1, 145,   0, 149,   0,   0,   0}, /* 0x0F open button */
+{  41,   1,   0,  37,   0,   0,   0,  38,  43,   0,   0,   0}, /* 0x10 leveldoor left */
+{   0,   0,   0,  39,   1,   2,   0,  40,  43,   0,   0,   0}, /* 0x11 leveldoor right */
+{   0,   0,   0,  42,   1,   2, 145,   0,  43,   0,   0,   0}, /* 0x12 chomper */
+{  41,   1,   0,  42,   1,   2,   0,   0,  43,   0,   0,   0}, /* 0x13 torch */
+{   0,   0,   0,   1,   1,   2,   0,   2,   0,   0,   0,   0}, /* 0x14 wall */
+{  30,   1,   0,  31,   1,   2,   0,   0,  43,   0,   0,   0}, /* 0x15 skeleton */
+{  41,   1,   0,  42,   1,   2, 145,   0,  43,   0,   0,   0}, /* 0x16 sword */
+{  41,   1,   0,  10,   0,   0,   0,  11,  43,   0,   0,   0}, /* 0x17 balcony left */
+{   0,   0,   0,  12,   1,   2,   0,  13,  43,   0,   0,   0}, /* 0x18 balcony right */
+{  92,   1,   0,  42,   1,   2, 145,   0,  43,  95,   1,   0}, /* 0x19 lattice pillar */
+{   1,   0,   0,   0,   0,   0,   0,   0,   2,   9,   0, -53}, /* 0x1A lattice down */
+{   3,   0, -10,   0,   0,   0,   0,   0,   0,   9,   0, -53}, /* 0x1B lattice small */
+{   4,   0, -10,   0,   0,   0,   0,   0,   0,   9,   0, -53}, /* 0x1C lattice left */
+{   5,   0, -10,   0,   0,   0,   0,   0,   0,   9,   0, -53}, /* 0x1D lattice right */
+{  97,   1,   0,  98,   1,   2,   0,   0,  43, 100,   0,   0}, /* 0x1E debris with torch */
 };
 
-// data:4334
+/* data:4334 */
 short drawn_row;
-// data:4352
+/* data:4352 */
 short draw_bottom_y;
-// data:4326
+/* data:4326 */
 short draw_main_y;
-// data:34D0
+/* data:34D0 */
 short drawn_col;
 
-// data:6592
+/* data:6592 */
 byte tile_left;
-// data:4CCC
+/* data:4CCC */
 byte modifier_left;
 
-// seg008:0006
+/* seg008:0006 */
 void redraw_room() {
 	free_peels();
 	memset(table_counts, 0, sizeof(table_counts));
@@ -81,7 +81,7 @@ void redraw_room() {
 	clear_tile_wipes();
 }
 
-// seg008:0035
+/* seg008:0035 */
 void load_room_links() {
 	room_BR = 0;
 	room_BL = 0;
@@ -123,8 +123,9 @@ void load_room_links() {
 	}
 }
 
-// seg008:0125
+/* seg008:0125 */
 void draw_room() {
+	word saved_room;
 	load_leftroom();
 	for (drawn_row = 3; drawn_row--; ) { /*2,1,0*/
 		load_rowbelow();
@@ -135,7 +136,7 @@ void draw_room() {
 			draw_tile();
 		}
 	}
-	word saved_room = drawn_room;
+	saved_room = drawn_room;
 	drawn_room = room_A;
 	load_room_links();
 	load_leftroom();
@@ -151,7 +152,7 @@ void draw_room() {
 	load_room_links();
 }
 
-// seg008:01C7
+/* seg008:01C7 */
 void draw_tile() {
 	draw_tile_floorright();
 	draw_tile_anim_topright();
@@ -164,7 +165,7 @@ void draw_tile() {
 	draw_tile_fore();
 }
 
-// seg008:01F2
+/* seg008:01F2 */
 void draw_tile_aboveroom() {
 	draw_tile_floorright();
 	draw_tile_anim_topright();
@@ -174,7 +175,7 @@ void draw_tile_aboveroom() {
 	draw_tile_fore();
 }
 
-// seg008:0211
+/* seg008:0211 */
 void redraw_needed(short tilepos) {
 	if (wipe_frames[tilepos]) {
 		--wipe_frames[tilepos];
@@ -217,7 +218,7 @@ void redraw_needed(short tilepos) {
 	}
 }
 
-// seg008:02C1
+/* seg008:02C1 */
 void redraw_needed_above(int column) {
 	if (redraw_frames_above[column] != 0) {
 		--redraw_frames_above[column];
@@ -236,8 +237,10 @@ void redraw_needed_above(int column) {
 	}
 }
 
-// seg008:02FE
+/* seg008:02FE */
 int get_tile_to_draw(int room, int column, int row, byte* ptr_tiletype, byte* ptr_modifier, byte tile_room0) {
+	byte tiletype;
+	byte modifier;
 	word tilepos = tbl_line[row] + column;
 	if (column == -1) {
 		*ptr_tiletype = leftroom_[row].tiletype;
@@ -249,9 +252,9 @@ int get_tile_to_draw(int room, int column, int row, byte* ptr_tiletype, byte* pt
 		*ptr_modifier = 0;
 		*ptr_tiletype = tile_room0;
 	}
-	// Is this a pressed button?
-	byte tiletype = (*ptr_tiletype) & 0x1F;
-	byte modifier = *ptr_modifier;
+	/* Is this a pressed button? */
+	tiletype = (*ptr_tiletype) & 0x1F;
+	modifier = *ptr_modifier;
 	if (tiletype == tiles_6_closer) {
 		if (get_doorlink_timer(modifier) > 1) {
 			*ptr_tiletype = tiles_5_stuck;
@@ -264,71 +267,71 @@ int get_tile_to_draw(int room, int column, int row, byte* ptr_tiletype, byte* pt
 	}
 #ifdef USE_FAKE_TILES
 	else if (tiletype == tiles_0_empty) {
-		if (modifier == 4 || modifier == 12) {     // display a fake floor
+		if (modifier == 4 || modifier == 12) {     /* display a fake floor */
 			*ptr_tiletype = tiles_1_floor;
-			*ptr_modifier = (modifier == 12) ? 1 : 0; // 12: noblue option
+			*ptr_modifier = (modifier == 12) ? 1 : 0; /* 12: noblue option */
 		}
-		else if (modifier == 5 || modifier == 13) {   // display a fake wall
+		else if (modifier == 5 || modifier == 13) {   /* display a fake wall */
 			*ptr_tiletype = tiles_20_wall;
-			*ptr_modifier = (modifier == 13) ? 0x80 : 0; // 13: noblue option
+			*ptr_modifier = (modifier == 13) ? 0x80 : 0; /* 13: noblue option */
 		}
-		else if (modifier == 50) {   // display a fake wall (pattern: no walls left or right)
+		else if (modifier == 50) {   /* display a fake wall (pattern: no walls left or right) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 0;
 		}
-		else if (modifier == 51) {   // display a fake wall (pattern: wall only to the right)
+		else if (modifier == 51) {   /* display a fake wall (pattern: wall only to the right) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 1;
 		}
-		else if (modifier == 52) {   // display a fake wall (pattern: wall only to the left)
+		else if (modifier == 52) {   /* display a fake wall (pattern: wall only to the left) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 2;
 		}
-		else if (modifier == 53) {   // display a fake wall (pattern: wall on both sides)
+		else if (modifier == 53) {   /* display a fake wall (pattern: wall on both sides) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 3;
 		}
 	}
 	else if (tiletype == tiles_1_floor) {
-		if (modifier == 6 || modifier == 14) {   // display nothing (invisible floor)
+		if (modifier == 6 || modifier == 14) {   /* display nothing (invisible floor) */
 			*ptr_tiletype = tiles_0_empty;
-			*ptr_modifier = (modifier == 14) ? 1 : 0; // modifier should be '0' for noblue, instead of '1'
+			*ptr_modifier = (modifier == 14) ? 1 : 0; /* modifier should be '0' for noblue, instead of '1' */
 		}
-		else if (modifier == 5 || modifier == 13) {   // display a fake wall
+		else if (modifier == 5 || modifier == 13) {   /* display a fake wall */
 			*ptr_tiletype = tiles_20_wall;
-			*ptr_modifier = (modifier == 13) ? 0x80 : 0; // 13: noblue option
+			*ptr_modifier = (modifier == 13) ? 0x80 : 0; /* 13: noblue option */
 		}
-		else if (modifier == 50) {   // display a fake wall (pattern: no walls left or right (noblue))
+		else if (modifier == 50) {   /* display a fake wall (pattern: no walls left or right (noblue)) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 0;
 		}
-		else if (modifier == 51) {   // display a fake wall (pattern: wall only to the right)
+		else if (modifier == 51) {   /* display a fake wall (pattern: wall only to the right) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 1;
 		}
-		else if (modifier == 52) {   // display a fake wall (pattern: wall only to the left)
+		else if (modifier == 52) {   /* display a fake wall (pattern: wall only to the left) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 2;
 		}
-		else if (modifier == 53) {   // display a fake wall (pattern: wall on both sides)
+		else if (modifier == 53) {   /* display a fake wall (pattern: wall on both sides) */
 			*ptr_tiletype = tiles_20_wall;
 			*ptr_modifier = 3;
 		}
 	}
 	else if (tiletype == tiles_20_wall) {
-		// Walls are a bit strange, because a lot of modifier information is discarded in load_alter_mod() (seg008.c)
-		// Also, the "noblue" info for the wall tile is moved to the --most significant-- modifier bit there.
+		/* Walls are a bit strange, because a lot of modifier information is discarded in load_alter_mod() (seg008.c) */
+		/* Also, the "noblue" info for the wall tile is moved to the --most significant-- modifier bit there. */
 
-		// load_alter_mod() has been tweaked to retain more information (now stored in the most significant 4 bytes)
-		// Modifiers 2-7 are now accessible to define various fake tiles
-		// Modifiers 9-15 'loop back' onto 2-7 (identical tiles), EXCEPT they also have the "noblue" bit set
-		if (((modifier >> 4) & 7) == 4) {     // display a floor (invisible wall)
+		/* load_alter_mod() has been tweaked to retain more information (now stored in the most significant 4 bytes) */
+		/* Modifiers 2-7 are now accessible to define various fake tiles */
+		/* Modifiers 9-15 'loop back' onto 2-7 (identical tiles), EXCEPT they also have the "noblue" bit set */
+		if (((modifier >> 4) & 7) == 4) {     /* display a floor (invisible wall) */
 			*ptr_tiletype = tiles_1_floor;
-			*ptr_modifier = (modifier >> 7); // modifier should be '1' for noblue option
+			*ptr_modifier = (modifier >> 7); /* modifier should be '1' for noblue option */
 		}
-		else if (((modifier >> 4) & 7) == 6) {   // display empty tile (invisible wall)
+		else if (((modifier >> 4) & 7) == 6) {   /* display empty tile (invisible wall) */
 			*ptr_tiletype = tiles_0_empty;
-			*ptr_modifier = (modifier >> 7) ? 1 : 0; // modifier should be '0' for noblue, instead of '1'
+			*ptr_modifier = (modifier >> 7) ? 1 : 0; /* modifier should be '0' for noblue, instead of '1' */
 		}
 	}
 #endif
@@ -342,33 +345,35 @@ int get_tile_to_draw(int room, int column, int row, byte* ptr_tiletype, byte* pt
 	return *ptr_tiletype;
 }
 
-// data:24C6
+/* data:24C6 */
 const word col_xh[] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36};
-// seg008:03BB
+/* seg008:03BB */
 void load_curr_and_left_tile() {
 	word tiletype = tiles_20_wall;
 	if (drawn_row == 2) {
-		tiletype = custom->drawn_tile_top_level_edge; // floor at top of level (default: tiles_1_floor)
+		tiletype = custom->drawn_tile_top_level_edge; /* floor at top of level (default: tiles_1_floor) */
 	}
 	get_tile_to_draw(drawn_room, drawn_col, drawn_row, &curr_tile, &curr_modifier, tiletype);
 	get_tile_to_draw(drawn_room, drawn_col - 1, drawn_row, &tile_left, &modifier_left, tiletype);
 	draw_xh = col_xh[drawn_col];
 }
 
-// seg008:041A
+/* seg008:041A */
 void load_leftroom() {
+	word row;
 	get_room_address(room_L);
-	for (word row = 0; row < 3; ++row) {
-		// wall at left of level (drawn_tile_left_level_edge), default: tiles_20_wall
+	for (row = 0; row < 3; ++row) {
+		/* wall at left of level (drawn_tile_left_level_edge), default: tiles_20_wall */
 		get_tile_to_draw(room_L, 9, row, &leftroom_[row].tiletype, &leftroom_[row].modifier, custom->drawn_tile_left_level_edge);
 	}
 }
 
-// seg008:0460
+/* seg008:0460 */
 void load_rowbelow() {
 	word row_below;
 	word room;
 	word room_left;
+	word column;
 	if (drawn_row == 2) {
 		room = room_B;
 		room_left = room_BL;
@@ -379,16 +384,16 @@ void load_rowbelow() {
 		row_below = drawn_row + 1;
 	}
 	get_room_address(room);
-	for (word column = 1; column < 10; ++column) {
+	for (column = 1; column < 10; ++column) {
 		get_tile_to_draw(room, column - 1, row_below, &row_below_left_[column].tiletype, &row_below_left_[column].modifier, tiles_0_empty);
 	}
 	get_room_address(room_left);
-	// wall at left of level
+	/* wall at left of level */
 	get_tile_to_draw(room_left, 9, row_below, &row_below_left_[0].tiletype, &row_below_left_[0].modifier, tiles_20_wall);
 	get_room_address(drawn_room);
 }
 
-// seg008:04FA
+/* seg008:04FA */
 void draw_tile_floorright() {
 	if (can_see_bottomleft() == 0) return;
 	draw_tile_topright();
@@ -396,7 +401,7 @@ void draw_tile_floorright() {
 	add_backtable(id_chtab_6_environment, 42 /*floor right part*/, draw_xh, 0, tile_table[tiles_1_floor].right_y + draw_main_y, blitters_9_black, 1);
 }
 
-// seg008:053A
+/* seg008:053A */
 int can_see_bottomleft() {
 	return curr_tile == tiles_0_empty ||
 		curr_tile == tiles_9_bigpillar_top ||
@@ -406,7 +411,7 @@ int can_see_bottomleft() {
 
 const byte doortop_fram_top[] = {0, 81, 83, 0};
 
-// seg008:055A
+/* seg008:055A */
 void draw_tile_topright() {
 	byte tiletype = row_below_left_[drawn_col].tiletype;
 	if (tiletype == tiles_7_doortop_with_floor || tiletype == tiles_12_doortop) {
@@ -417,9 +422,9 @@ void draw_tile_topright() {
 	} else {
 		int id = tile_table[tiletype].topright_id;
 #ifdef USE_TELEPORTS
-		// Use teleport graphics:
-		// * for the left half of a balcony, if it has a non-zero modifier.
-		// * for the right half of a balcony, if it has modifier == 1.
+		/* Use teleport graphics: */
+		/* * for the left half of a balcony, if it has a non-zero modifier. */
+		/* * for the right half of a balcony, if it has modifier == 1. */
 		if (
 			(tiletype == tiles_23_balcony_left && row_below_left_[drawn_col].modifier != 0)
 			|| (tiletype == tiles_24_balcony_right && row_below_left_[drawn_col].modifier == 1)
@@ -433,15 +438,16 @@ void draw_tile_topright() {
 
 const byte door_fram_top[] = {60, 61, 62, 63, 64, 65, 66, 67};
 
-// seg008:05D1
+/* seg008:05D1 */
 void draw_tile_anim_topright() {
 	if (	(curr_tile == tiles_0_empty ||
 		curr_tile == tiles_9_bigpillar_top ||
 		curr_tile == tiles_12_doortop)
 		&& row_below_left_[drawn_col].tiletype == tiles_4_gate
 	) {
+		word modifier;
 		add_backtable(id_chtab_6_environment, 68 /*gate top mask*/, draw_xh, 0, draw_bottom_y, blitters_40h_mono, 0);
-		word modifier = row_below_left_[drawn_col].modifier;
+		modifier = row_below_left_[drawn_col].modifier;
 		if (modifier > 188) modifier = 188;
 		add_backtable(id_chtab_6_environment, door_fram_top[(modifier>>2) % 8], draw_xh, 0, draw_bottom_y, blitters_2_or, 0);
 	}
@@ -452,7 +458,7 @@ const sbyte blueline_fram_y[] = {0, -20, -20, 0};
 const byte blueline_fram3[] = {44, 44, 45, 45};
 const byte doortop_fram_bot[] = {78, 80, 82, 0};
 
-// seg008:066A
+/* seg008:066A */
 void draw_tile_right() {
 	byte id;
 	byte blit;
@@ -462,9 +468,9 @@ void draw_tile_right() {
 		default:
 			id = tile_table[tile_left].right_id;
 #ifdef USE_TELEPORTS
-			// Use teleport graphics:
-			// * for the left half of a balcony, if it has a non-zero modifier.
-			// * for the right half of a balcony, if it has modifier == 1.
+			/* Use teleport graphics: */
+			/* * for the left half of a balcony, if it has a non-zero modifier. */
+			/* * for the right half of a balcony, if it has modifier == 1. */
 			if (tile_left == tiles_23_balcony_left && modifier_left != 0) {
 				id += 4;
 			} else if (tile_left == tiles_24_balcony_right && modifier_left == 1) {
@@ -517,7 +523,7 @@ void draw_tile_right() {
 const byte spikes_fram_right[] = {0, 134, 135, 136, 137, 138, 137, 135, 134, 0};
 const byte loose_fram_right[] = {42, 71, 42, 72, 72, 42, 42, 42, 72, 72, 72, 0};
 
-// seg008:08A0
+/* seg008:08A0 */
 int get_spike_frame(byte modifier) {
 	if (modifier & 0x80) {
 		return 5;
@@ -526,7 +532,7 @@ int get_spike_frame(byte modifier) {
 	}
 }
 
-// seg008:08B5
+/* seg008:08B5 */
 void draw_tile_anim_right() {
 	switch (tile_left) {
 		case tiles_2_spike:
@@ -548,7 +554,7 @@ void draw_tile_anim_right() {
 #ifdef USE_COLORED_TORCHES
 				int color;
 				if (drawn_col == 0) {
-					// Torch is in the rightmost column of the left-side room.
+					/* Torch is in the rightmost column of the left-side room. */
 					color = torch_colors[room_L][drawn_row * 10 + 9];
 				} else {
 					color = torch_colors[drawn_room][drawn_row * 10 + drawn_col - 1];
@@ -557,7 +563,7 @@ void draw_tile_anim_right() {
 					blit = blitters_colored_flame + (color & 0x3F);
 				}
 #endif
-				// images 1..9 are the flames
+				/* images 1..9 are the flames */
 				add_backtable(id_chtab_1_flameswordpotion, modifier_left + 1, draw_xh + 1, 0, draw_main_y - 40, blit, 0);
 			}
 		break;
@@ -566,7 +572,7 @@ void draw_tile_anim_right() {
 
 const byte wall_fram_bottom[] = {7, 9, 5, 3};
 
-// seg008:0971
+/* seg008:0971 */
 void draw_tile_bottom(word arg_0) {
 	byte id = 0;
 	byte blit = blitters_0_no_transp;
@@ -580,7 +586,7 @@ void draw_tile_bottom(word arg_0) {
 			break;
 		case tiles_12_doortop:
 			blit = blitters_2_or;
-			// fallthrough!
+			/* fallthrough! */
 		default:
 			id = tile_table[curr_tile].bottom_id;
 			break;
@@ -595,7 +601,7 @@ void draw_tile_bottom(word arg_0) {
 
 const byte loose_fram_bottom[] = {43, 73, 43, 74, 74, 43, 43, 43, 74, 74, 74, 0};
 
-// seg008:0A38
+/* seg008:0A38 */
 void draw_loose(int arg_0) {
 	word id;
 	if (curr_tile == tiles_11_loose) {
@@ -607,12 +613,12 @@ void draw_loose(int arg_0) {
 
 const byte loose_fram_left[] = {41, 69, 41, 70, 70, 41, 41, 41, 70, 70, 70, 0};
 
-// seg008:0A8E
+/* seg008:0A8E */
 void draw_tile_base() {
 	word id;
 	word ybottom = draw_main_y;
 #ifdef USE_SUPER_HIGH_JUMP
-	// Latice tiles are drawn in the draw_tile_fore() method.
+	/* Latice tiles are drawn in the draw_tile_fore() method. */
 	if (fixes->enable_super_high_jump) {
 		if ((curr_tile >= tiles_26_lattice_down && curr_tile <= tiles_29_lattice_right) ||
 			(tile_left == tiles_26_lattice_down && curr_tile == tiles_12_doortop)) {
@@ -621,12 +627,12 @@ void draw_tile_base() {
 	}
 #endif
 	if (tile_left == tiles_26_lattice_down && curr_tile == tiles_12_doortop) {
-		id = 6; // Lattice + door A
+		id = 6; /* Lattice + door A */
 		ybottom += 3;
 	} else if (curr_tile == tiles_11_loose) {
 		id = loose_fram_left[get_loose_frame(curr_modifier)];
 	} else if (curr_tile == tiles_15_opener && tile_left == tiles_0_empty && custom->tbl_level_type[current_level] == 0) {
-		id = 148; // left half of open button with no floor to the left
+		id = 148; /* left half of open button with no floor to the left */
 	} else {
 		id = tile_table[curr_tile].base_id;
 	}
@@ -640,28 +646,28 @@ const byte chomper_fram_bot[] = {101, 102, 103, 104, 105, 0};
 const byte chomper_fram_top[] = {0, 0, 111, 112, 113, 0};
 const byte chomper_fram_y[] = {0, 0, 0x25, 0x2F, 0x32};
 
-// seg008:0B2B
+/* seg008:0B2B */
 void draw_tile_anim() {
 	word chomper_num;
 	word pot_size = 0;
-	word color = 12; // red
+	word color = 12; /* red */
 	switch (curr_tile) {
 		case tiles_2_spike:
 			ptr_add_table(id_chtab_6_environment, spikes_fram_left[get_spike_frame(curr_modifier)], draw_xh, 0, draw_main_y - 2, blitters_10h_transp, 0);
 			break;
 		case tiles_10_potion:
 			switch((curr_modifier & 0xF8) >> 3) {
-				case 0: // empty
+				case 0: /* empty */
 					return;
-				case 5: // hurt
-				case 6: // open
-					color = 9; // blue
+				case 5: /* hurt */
+				case 6: /* open */
+					color = 9; /* blue */
 					break;
-				case 3: // slow fall
-				case 4: // upside down
-					color = 10; // green
-					// fallthrough!
-				case 2: // life
+				case 3: /* slow fall */
+				case 4: /* upside down */
+					color = 10; /* green */
+					/* fallthrough! */
+				case 2: /* life */
 					pot_size = 1;
 					break;
 			}
@@ -674,7 +680,7 @@ void draw_tile_anim() {
 		case tiles_18_chomper:
 			chomper_num = chomper_fram1[MIN(curr_modifier & 0x7F, 6)];
 			add_backtable(id_chtab_6_environment, chomper_fram_bot[chomper_num], draw_xh, 0, draw_main_y, blitters_10h_transp, 0);
-			if (curr_modifier & 0x80) { // blood
+			if (curr_modifier & 0x80) { /* blood */
 				add_backtable(id_chtab_6_environment, chomper_num + 114, draw_xh + 1, 4, draw_main_y - 6, blitters_4Ch_mono_12, 0);
 			}
 			add_backtable(id_chtab_6_environment, chomper_fram_top[chomper_num], draw_xh, 0, draw_main_y - chomper_fram_y[chomper_num], blitters_10h_transp, 0);
@@ -686,7 +692,7 @@ const byte spikes_fram_fore[] = {0, 139, 140, 141, 142, 143, 142, 140, 139, 0};
 const byte chomper_fram_for[] = {106, 107, 108, 109, 110, 0};
 const byte wall_fram_main[] = {8, 10, 6, 4};
 
-// seg008:0D15
+/* seg008:0D15 */
 void draw_tile_fore() {
 	word ybottom;
 	byte xh;
@@ -716,8 +722,8 @@ void draw_tile_fore() {
 			}
 			break;
 #ifdef USE_SUPER_HIGH_JUMP
-		// Draw front parts of lattice in the foretable
-		// so prince is not in front of it while jumping.
+		/* Draw front parts of lattice in the foretable */
+		/* so prince is not in front of it while jumping. */
 		case tiles_26_lattice_down:
 		case tiles_27_lattice_small:
 		case tiles_28_lattice_left:
@@ -725,7 +731,7 @@ void draw_tile_fore() {
 			if (fixes->enable_super_high_jump) {
 				add_foretable(id_chtab_6_environment, tile_table[curr_tile].base_id, draw_xh, 0, tile_table[curr_tile].base_y + draw_main_y, blitters_10h_transp, 0);
 			}
-			// fallthrough!
+			/* fallthrough! */
 		default:
 			if (fixes->enable_super_high_jump && tile_left == tiles_26_lattice_down && curr_tile == tiles_12_doortop) {
 				add_foretable(id_chtab_6_environment, 6, draw_xh, 0, tile_table[curr_tile].base_y + draw_main_y + 3, blitters_10h_transp, 0);
@@ -736,14 +742,14 @@ void draw_tile_fore() {
 			id = tile_table[curr_tile].fore_id;
 			if (id == 0) return;
 			if (curr_tile == tiles_10_potion) {
-				// large pots are drawn for potion types 2, 3, 4
+				/* large pots are drawn for potion types 2, 3, 4 */
 				potion_type = (curr_modifier & 0xF8) >> 3;
-				if (potion_type < 5 && potion_type >= 2) id = 13; // small pot = 12, large pot = 13
+				if (potion_type < 5 && potion_type >= 2) id = 13; /* small pot = 12, large pot = 13 */
 			}
 			xh = tile_table[curr_tile].fore_x + draw_xh;
 			ybottom = tile_table[curr_tile].fore_y + draw_main_y;
 			if (curr_tile == tiles_10_potion) {
-				// potions look different in the dungeon and the palace
+				/* potions look different in the dungeon and the palace */
 				if (custom->tbl_level_type[current_level] != 0) id += 2;
 				add_foretable(id_chtab_1_flameswordpotion, id, xh, 6, ybottom, blitters_10h_transp, 0);
 			} else {
@@ -757,9 +763,9 @@ void draw_tile_fore() {
 	}
 }
 
-// seg008:0FF6
+/* seg008:0FF6 */
 int get_loose_frame(byte modifier) {
-	// Don't display garbled tiles if the delay is greater than the default.
+	/* Don't display garbled tiles if the delay is greater than the default. */
 	if ((modifier & 0x80) || custom->loose_floor_delay > 11) {
 		modifier &= 0x7F;
 		if (modifier > 10) {
@@ -769,40 +775,41 @@ int get_loose_frame(byte modifier) {
 	return modifier;
 }
 
-// Get an image, with index and NULL checks.
+/* Get an image, with index and NULL checks. */
 image_type* get_image(short chtab_id, int id) {
+	chtab_type* chtab;
 	if (chtab_id < 0 || chtab_id > COUNT(chtab_addrs)) {
-		printf("Tried to use chtab %d not in 0..%d\n", chtab_id, (int)COUNT(chtab_addrs));
 		return NULL;
 	}
-	chtab_type* chtab = chtab_addrs[chtab_id];
+	chtab = chtab_addrs[chtab_id];
 	if (chtab == NULL) {
-		printf("Tried to use null chtab %d\n", chtab_id);
 		return NULL;
 	}
 	if (id < 0 || id >= chtab->n_images) {
-		if (id != 255) printf("Tried to use image %d of chtab %d, not in 0..%d\n", id, chtab_id, chtab->n_images-1);
 		return NULL;
 	}
 	return chtab->images[id];
 }
 
-// seg008:10A8
+/* seg008:10A8 */
 int add_backtable(short chtab_id, int id, sbyte xh, sbyte xl, int ybottom, int blit, byte peel) {
+	word index;
+	back_table_type* backtable_item;
+	image_type* image;
 	if (id == 0) {
 		return 0;
 	}
-	word index = backtable_count;
+	index = backtable_count;
 	if (index >= 200) {
 		show_dialog("BackTable Overflow");
-		return 0; // added
+		return 0; /* added */
 	}
-	back_table_type* backtable_item = &backtable[index];
+	backtable_item = &backtable[index];
 	backtable_item->xh = xh;
 	backtable_item->xl = xl;
 	backtable_item->chtab_id = chtab_id;
 	backtable_item->id = id - 1;
-	image_type* image = get_image(chtab_id, id - 1);
+	image = get_image(chtab_id, id - 1);
 	if (image == NULL) {
 		return 0;
 	}
@@ -815,20 +822,23 @@ int add_backtable(short chtab_id, int id, sbyte xh, sbyte xl, int ybottom, int b
 	return 1;
 }
 
-// seg008:1017
+/* seg008:1017 */
 int add_foretable(short chtab_id, int id, sbyte xh, sbyte xl, int ybottom, int blit, byte peel) {
+	word index;
+	back_table_type* foretable_item;
+	image_type* image;
 	if (id == 0) return 0;
-	word index = foretable_count;
+	index = foretable_count;
 	if (index >= 200) {
 		show_dialog("ForeTable Overflow");
-		return 0; // added
+		return 0; /* added */
 	}
-	back_table_type* foretable_item = &foretable[index];
+	foretable_item = &foretable[index];
 	foretable_item->xh = xh;
 	foretable_item->xl = xl;
 	foretable_item->chtab_id = chtab_id;
 	foretable_item->id = id - 1;
-	image_type* image = get_image(chtab_id, id - 1);
+	image = get_image(chtab_id, id - 1);
 	if (image == NULL) {
 		return 0;
 	}
@@ -841,22 +851,25 @@ int add_foretable(short chtab_id, int id, sbyte xh, sbyte xl, int ybottom, int b
 	return 1;
 }
 
-// seg008:113A
+/* seg008:113A */
 int add_midtable(short chtab_id, int id, sbyte xh, sbyte xl, int ybottom, int blit, byte peel) {
+	word index;
+	midtable_type* midtable_item;
+	image_type* image;
 	if (id == 0) {
 		return 0;
 	}
-	word index = midtable_count;
+	index = midtable_count;
 	if (index >= 50) {
 		show_dialog("MidTable Overflow");
-		return 0; // added
+		return 0; /* added */
 	}
-	midtable_type* midtable_item = &midtable[index];
+	midtable_item = &midtable[index];
 	midtable_item->xh = xh;
 	midtable_item->xl = xl;
 	midtable_item->chtab_id = chtab_id;
 	midtable_item->id = id - 1;
-	image_type* image = get_image(chtab_id, id - 1);
+	image = get_image(chtab_id, id - 1);
 	if (image == NULL) {
 		return 0;
 	}
@@ -877,12 +890,12 @@ int add_midtable(short chtab_id, int id, sbyte xh, sbyte xl, int ybottom, int bl
 	return 1;
 }
 
-// seg008:1208
+/* seg008:1208 */
 void add_peel(int left,int right,int top,int height) {
 	rect_type rect;
 	if (peels_count >= 50) {
 		show_dialog("Peels OverFlow");
-		return /*0*/; // added
+		return /*0*/; /* added */
 	}
 	rect.left = left;
 	rect.right = right;
@@ -892,14 +905,15 @@ void add_peel(int left,int right,int top,int height) {
 	peels_count++;
 }
 
-// seg008:1254
+/* seg008:1254 */
 void add_wipetable(sbyte layer,short left,short bottom,sbyte height,short width,sbyte color) {
+	wipetable_type* wipetable_item;
 	word index = wipetable_count;
 	if (index >= 300) {
 		show_dialog("WipeTable Overflow");
-		return /*0*/; // added
+		return /*0*/; /* added */
 	}
-	wipetable_type* wipetable_item = &wipetable[index];
+	wipetable_item = &wipetable[index];
 	wipetable_item->left = left;
 	wipetable_item->bottom = bottom + 1;
 	wipetable_item->height = height;
@@ -912,10 +926,11 @@ void add_wipetable(sbyte layer,short left,short bottom,sbyte height,short width,
 	++wipetable_count;
 }
 
-// seg008:12BB
+/* seg008:12BB */
 void draw_table(int which_table) {
+	short index;
 	short count = table_counts[which_table];
-	for (short index = 0; index < count; ++index) {
+	for (index = 0; index < count; ++index) {
 		if (which_table == 3) {
 			draw_mid(index);
 		} else {
@@ -924,17 +939,18 @@ void draw_table(int which_table) {
 	}
 }
 
-// seg008:12FE
+/* seg008:12FE */
 void draw_wipes(int which) {
+	word index;
 	word count = wipetable_count;
-	for (word index = 0; index < count; ++index) {
+	for (index = 0; index < count; ++index) {
 		if (which == wipetable[index].layer) {
 			draw_wipe(index);
 		}
 	}
 }
 
-// seg008:133B
+/* seg008:133B */
 void draw_back_fore(int which_table,int index) {
 	image_type* image;
 	image_type* mask;
@@ -957,27 +973,37 @@ void draw_back_fore(int which_table,int index) {
 
 
 SDL_Surface* hflip(SDL_Surface* input) {
+	int target_x;
+	int source_x;
 	int width = input->w;
 	int height = input->h;
 
-	// The simplest way to create a surface with same format as input:
+	/* The simplest way to create a surface with same format as input: */
 	SDL_Surface* output = SDL_ConvertSurface(input, input->format, 0);
 	SDL_SetSurfacePalette(output, input->format->palette);
-	// The copied image will be overwritten anyway.
+	/* The copied image will be overwritten anyway. */
 	if (output == NULL) {
 		sdlperror("hflip: SDL_ConvertSurface");
 		quit(1);
 	}
 
 	SDL_SetSurfaceBlendMode(input, SDL_BLENDMODE_NONE);
-	// Temporarily turn off alpha and colorkey on input. So we overwrite the output image.
+	/* Temporarily turn off alpha and colorkey on input. So we overwrite the output image. */
 	SDL_SetColorKey(input, SDL_FALSE, 0);
 	SDL_SetColorKey(output, SDL_FALSE, 0);
 	SDL_SetSurfaceAlphaMod(input, 255);
 
-	for (int source_x = 0, target_x = width-1; source_x < width; ++source_x, --target_x) {
-		SDL_Rect srcrect = {source_x, 0, 1, height};
-		SDL_Rect dstrect = {target_x, 0, 1, height};
+	for (source_x = 0, target_x = width-1; source_x < width; ++source_x, --target_x) {
+		SDL_Rect srcrect;
+		SDL_Rect dstrect;
+		srcrect.x = source_x;
+		srcrect.y = 0;
+		srcrect.w = 1;
+		srcrect.h = height;
+		dstrect.x = target_x;
+		dstrect.y = 0;
+		dstrect.w = 1;
+		dstrect.h = height;
 		if (SDL_BlitSurface(input/*32*/, &srcrect, output, &dstrect) != 0) {
 			sdlperror("hflip: SDL_BlitSurface");
 			quit(1);
@@ -988,10 +1014,10 @@ SDL_Surface* hflip(SDL_Surface* input) {
 }
 
 
-// seg008:140C
+/* seg008:140C */
 void draw_mid(int index) {
 	image_type*mask;
-//	word image_flipped;
+/*	word image_flipped; */
 
 	word blit_flip = 0;
 	word need_free_image = 0;
@@ -1021,7 +1047,7 @@ void draw_mid(int index) {
 	}
 	if (blit_flip) {
 		xpos -= image->w/*width*/;
-		// for this version:
+		/* for this version: */
 		need_free_image = 1;
 		image = hflip(image);
 	}
@@ -1029,14 +1055,14 @@ void draw_mid(int index) {
 	if (midtable_entry->peel) {
 		add_peel(round_xpos_to_byte(xpos, 0), round_xpos_to_byte(image->w/*width*/ + xpos, 1), ypos, image->h/*height*/);
 	}
-	//printf("Midtable: drawing (chtab %d, image %d) at (x=%d, y=%d)\n",chtab_id,image_id,xpos,ypos); // debug
+	/*printf("Midtable: drawing (chtab %d, image %d) at (x=%d, y=%d)\n",chtab_id,image_id,xpos,ypos); // debug */
 	draw_image(image, mask, xpos, ypos, blit);
 
 	if (chtab_flip_clip[chtab_id]) {
 		reset_clip_rect();
 	}
 	if (need_free_image) {
-		//free(image);
+		/*free(image); */
 		SDL_FreeSurface(image);
 	}
 	if (need_free_mask) {
@@ -1044,7 +1070,7 @@ void draw_mid(int index) {
 	}
 }
 
-// seg008:167B
+/* seg008:167B */
 void draw_image(image_type* image,image_type* mask,int xpos,int ypos,int blit) {
 	rect_type rect;
 	switch (blit) {
@@ -1076,7 +1102,7 @@ void draw_image(image_type* image,image_type* mask,int xpos,int ypos,int blit) {
 	}
 }
 
-// seg008:1730
+/* seg008:1730 */
 void draw_wipe(int index) {
 	rect_type rect;
 	wipetable_type* ptr = &wipetable[index];
@@ -1090,62 +1116,65 @@ void draw_wipe(int index) {
 	}
 }
 
-// data:4E8C
+/* data:4E8C */
 word gate_top_y;
-// data:4CB6
+/* data:4CB6 */
 word gate_openness;
-// data:436C
+/* data:436C */
 word gate_bottom_y;
 
-// seg008:178E
+/* seg008:178E */
 void calc_gate_pos() {
 	gate_top_y = draw_bottom_y - 62;
 	gate_openness = (MIN(modifier_left, 188) >> 2) + 1;
 	gate_bottom_y = draw_main_y - gate_openness;
 }
 
-// data:2785
+/* data:2785 */
 const byte door_fram_slice[] = {67, 59, 58, 57, 56, 55, 54, 53, 52};
-// seg008:17B7
+/* seg008:17B7 */
 void draw_gate_back() {
+	short ybottom;
+	word gate_frame;
 	calc_gate_pos();
 	if (gate_bottom_y + 12 < draw_main_y) {
 		add_backtable(id_chtab_6_environment, 50 /*gate bottom with B*/, draw_xh, 0, gate_bottom_y, blitters_0_no_transp, 0);
 	} else {
-		// The following line (erroneously) erases the top-right of the tile below-left (because it is drawn non-transparently).
-		// -- But it draws something that was already drawn! (in draw_tile_right()).
+		/* The following line (erroneously) erases the top-right of the tile below-left (because it is drawn non-transparently). */
+		/* -- But it draws something that was already drawn! (in draw_tile_right()). */
 		add_backtable(id_chtab_6_environment, tile_table[tiles_4_gate].right_id, draw_xh, 0,
 		              tile_table[tiles_4_gate].right_y + draw_main_y, blitters_0_no_transp, 0);
-		// And this line tries to fix it. But it fails if it was a gate or a pillar.
+		/* And this line tries to fix it. But it fails if it was a gate or a pillar. */
 		if (can_see_bottomleft()) draw_tile_topright();
 #ifdef FIX_GATE_DRAWING_BUG
 		if (fixes->fix_gate_drawing_bug) {
-			draw_tile_anim_topright(); // redraw the erased top-right section of the gate below-left
+			draw_tile_anim_topright(); /* redraw the erased top-right section of the gate below-left */
 		}
 #endif
-		// The following 3 lines draw things that are drawn after this anyway.
+		/* The following 3 lines draw things that are drawn after this anyway. */
 		draw_tile_bottom(0);
 		draw_loose(0);
 		draw_tile_base();
 		add_backtable(id_chtab_6_environment, 51 /*gate bottom*/, draw_xh, 0, gate_bottom_y - 2, blitters_10h_transp, 0);
 	}
-	short ybottom = gate_bottom_y - 12;
+	ybottom = gate_bottom_y - 12;
 	if (ybottom < 192) {
 		for (; ybottom >= 0 && ybottom > 7 && ybottom - 7 > gate_top_y; ybottom -= 8) {
 			add_backtable(id_chtab_6_environment, 52 /*gate slice 8px*/, draw_xh, 0, ybottom, blitters_0_no_transp, 0);
 		}
 	}
-	word gate_frame = ybottom - gate_top_y + 1;
+	gate_frame = ybottom - gate_top_y + 1;
 	if (gate_frame > 0 && gate_frame < 9) {
 		add_backtable(id_chtab_6_environment, door_fram_slice[gate_frame], draw_xh, 0, ybottom, blitters_0_no_transp, 0);
 	}
 }
 
-// seg008:18BE
+/* seg008:18BE */
 void draw_gate_fore() {
+	short ybottom;
 	calc_gate_pos();
 	add_foretable(id_chtab_6_environment, 51 /*gate bottom*/, draw_xh, 0, gate_bottom_y - 2, blitters_10h_transp, 0);
-	short ybottom = gate_bottom_y - 12;
+	ybottom = gate_bottom_y - 12;
 	if (ybottom < 192) {
 		for (; ybottom >= 0 && ybottom > 7 && ybottom - 7 > gate_top_y; ybottom -= 8) {
 			add_foretable(id_chtab_6_environment, 52 /*gate slice 8px*/, draw_xh, 0, ybottom, blitters_10h_transp, 0);
@@ -1153,27 +1182,29 @@ void draw_gate_fore() {
 	}
 }
 
-// seg008:1937
+/* seg008:1937 */
 void alter_mods_allrm() {
+	word room;
 
 #ifdef USE_COLORED_TORCHES
 	memset(torch_colors, 0, sizeof(torch_colors));
 #endif
 
-	// level.used_rooms is 25 on some levels. Limit it to the actual number of rooms.
+	/* level.used_rooms is 25 on some levels. Limit it to the actual number of rooms. */
 	if (level.used_rooms > 24) level.used_rooms = 24;
 
-	for (word room = 1; room <= level.used_rooms; room++) {
+	for (room = 1; room <= level.used_rooms; room++) {
+		word tilepos;
 		get_room_address(room);
 		room_L = level.roomlinks[room-1].left;
 		room_R = level.roomlinks[room-1].right;
-		for (word tilepos = 0; tilepos < 30; tilepos++) {
+		for (tilepos = 0; tilepos < 30; tilepos++) {
 			load_alter_mod(tilepos);
 		}
 	}
 }
 
-// seg008:198E
+/* seg008:198E */
 void load_alter_mod(int tilepos) {
 	word wall_to_right;
 	word wall_to_left;
@@ -1194,11 +1225,11 @@ void load_alter_mod(int tilepos) {
 			*curr_tile_modif <<= 3;
 #ifdef USE_COPYPROT
 			if (current_level == 15) {
-				// Copy protection
+				/* Copy protection */
 				if (copyprot_room[copyprot_plac] == loaded_room &&
 					copyprot_tile[copyprot_plac] == tilepos
 				) {
-					*curr_tile_modif = 6 << 3; // place open potion
+					*curr_tile_modif = 6 << 3; /* place open potion */
 				}
 			}
 #endif
@@ -1208,41 +1239,42 @@ void load_alter_mod(int tilepos) {
 		case tiles_20_wall:
 		{
 			byte stored_modif = *curr_tile_modif;
-			//*curr_tile_modif <<= 7; // original: "no blue" mod becomes most significant bit
+			/**curr_tile_modif <<= 7; // original: "no blue" mod becomes most significant bit */
 			if (stored_modif == 1) *curr_tile_modif = 0x80;
 			else *curr_tile_modif = (stored_modif << 4);
-			// retain three bits more information:
-			// most significant bit:       1 ==> "no blue"
-			// next 3 bits:                for displaying various fake tiles (invisible walls)
-			// ..
-			// least significant 2 bits:   wall to left/right?
+			/* retain three bits more information: */
+			/* most significant bit:       1 ==> "no blue" */
+			/* next 3 bits:                for displaying various fake tiles (invisible walls) */
+			/* .. */
+			/* least significant 2 bits:   wall to left/right? */
 		}
-			// fallthrough: not done yet, just moving to another scope
+			/* fallthrough: not done yet, just moving to another scope */
 			goto label_wall_continued;
 
 #ifdef USE_FAKE_TILES
-		// Need to deal with the possibility that certain tiles can impersonate walls
+		/* Need to deal with the possibility that certain tiles can impersonate walls */
 		case tiles_0_empty:
 		case tiles_1_floor:
 			if ((*curr_tile_modif & 7) != 5) break;
-			// if tile is a fake wall, fall through
+			/* if tile is a fake wall, fall through */
 #endif
 
 			label_wall_continued:
 		{
-			// Here, ahead of time, we define the condition for a neighbouring tile to be seen as a wall connection
+			int adj_tile_modif;
+			/* Here, ahead of time, we define the condition for a neighbouring tile to be seen as a wall connection */
 			#ifndef USE_FAKE_TILES
-			#define read_adj_tile_modif_in_curr_room()      // nop; access to modifier of adjacent tiles is not needed
-			#define read_adj_tile_modif_in_external_room()  // nop
+			#define read_adj_tile_modif_in_curr_room()      /* nop; access to modifier of adjacent tiles is not needed */
+			#define read_adj_tile_modif_in_external_room()  /* nop */
 			#define WALL_CONNECTION_CONDITION (adj_tile == tiles_20_wall)
 
-			#else // #ifdef USE_FAKE_TILES
-			// When determining wall connections for fake walls, we need access to the tile modifier of adjacent tiles
+			#else /* #ifdef USE_FAKE_TILES */
+			/* When determining wall connections for fake walls, we need access to the tile modifier of adjacent tiles */
 			#define read_adj_tile_modif_in_curr_room() \
-			int adj_tile_modif = curr_room_modif[adj_tile_index];
+			adj_tile_modif = curr_room_modif[adj_tile_index];
 			#define read_adj_tile_modif_in_external_room() \
-			int adj_tile_modif = level.bg[adj_tile_index];
-			// Now redefine the condition for what tiletype / modifier combination counts as a valid "wall"
+			adj_tile_modif = level.bg[adj_tile_index];
+			/* Now redefine the condition for what tiletype / modifier combination counts as a valid "wall" */
 			#define WALL_CONNECTION_CONDITION (                                                                       \
 				(adj_tile == tiles_20_wall && adj_tile_modif != 4 && (adj_tile_modif >> 4) != 4 &&                    \
 				             adj_tile_modif != 6 && (adj_tile_modif >> 4) != 6) ||                                    \
@@ -1253,14 +1285,15 @@ void load_alter_mod(int tilepos) {
 			#endif
 
 			if (graphics_mode != gmCga && graphics_mode != gmHgaHerc) {
+				int adj_tile_index;
+				int adj_tile;
 				wall_to_right = 1;
 				wall_to_left = 1;
-				int adj_tile_index, adj_tile;
 				if (tilepos % 10 == 0) {
 					if (room_L) {
 						adj_tile_index = 30*(room_L-1)+tilepos+9;
 						adj_tile = (level.fg[adj_tile_index] & 0x1F);
-						read_adj_tile_modif_in_external_room(); // only executed when fake tiles are enabled
+						read_adj_tile_modif_in_external_room(); /* only executed when fake tiles are enabled */
 						wall_to_left = WALL_CONNECTION_CONDITION;
 					}
 				} else {
@@ -1319,15 +1352,16 @@ void load_alter_mod(int tilepos) {
 	}
 }
 
-// seg008:1AF8
+/* seg008:1AF8 */
 void draw_moving() {
 	draw_mobs();
 	draw_people();
 	redraw_needed_tiles();
 }
 
-// seg008:1B06
+/* seg008:1B06 */
 void redraw_needed_tiles() {
+	word saved_drawn_room;
 	load_leftroom();
 	draw_objtable_items_at_tile(30);
 	for (drawn_row = 3; drawn_row--; ) {
@@ -1339,7 +1373,7 @@ void redraw_needed_tiles() {
 			redraw_needed(tbl_line[drawn_row] + drawn_col);
 		}
 	}
-	word saved_drawn_room = drawn_room;
+	saved_drawn_room = drawn_room;
 	drawn_room = room_A;
 	load_room_links();
 	load_leftroom();
@@ -1356,12 +1390,12 @@ void redraw_needed_tiles() {
 	draw_objtable_items_at_tile(-1);
 }
 
-// seg008:1BCB
+/* seg008:1BCB */
 void draw_tile_wipe(byte height) {
 	add_wipetable(0, draw_xh*8, draw_bottom_y, height, 4*8, 0);
 }
 
-// seg008:1BEB
+/* seg008:1BEB */
 void draw_tables() {
 	drects_count = 0;
 	current_target_surface = offscreen_surface;
@@ -1370,36 +1404,37 @@ void draw_tables() {
 	}
 	restore_peels();
 	draw_wipes(0);
-	draw_table(0); // backtable
-	//printf("midtable_count = %d\n", midtable_count); // debug
-#ifdef FIX_BLACK_RECT // I'm not sure if this is the best way to fix this.
+	draw_table(0); /* backtable */
+	/*printf("midtable_count = %d\n", midtable_count); // debug */
+#ifdef FIX_BLACK_RECT /* I'm not sure if this is the best way to fix this. */
 	draw_wipes(1);
 #endif
-	draw_table(3); // midtable
+	draw_table(3); /* midtable */
 	draw_wipes(1);
-	draw_table(1); // foretable
+	draw_table(1); /* foretable */
 	current_target_surface = onscreen_surface_;
 	show_copyprot(1);
 }
 
-// seg008:1C4E
+/* seg008:1C4E */
 void restore_peels() {
 	peel_type* peel;
 	while (peels_count) {
 		peels_count--;
 		peel = peels_table[peels_count];
 		if (need_drects) {
-			add_drect(&peel->rect); // ?
+			add_drect(&peel->rect); /* ? */
 		}
 		restore_peel(peel);
 	}
 	peels_count = 0;
 }
 
-// seg008:1C8F
+/* seg008:1C8F */
 void add_drect(rect_type *source) {
-	for (short index = 0; index < drects_count; ++index) {
-		rect_type target_rect; // Dummy output argument, we care only about whether the intersection is non-empty.
+	short index;
+	for (index = 0; index < drects_count; ++index) {
+		rect_type target_rect; /* Dummy output argument, we care only about whether the intersection is non-empty. */
 		if (intersect_rect(&target_rect, shrink2_rect(&target_rect, source, -1, -1), &drects[index])) {
 			rect_type* current_drect = &drects[index];
 			union_rect(current_drect, current_drect, source);
@@ -1408,14 +1443,15 @@ void add_drect(rect_type *source) {
 	}
 	if (drects_count >= 30){
 		show_dialog("DRects Overflow");
-		return /*0*/; // added
+		return /*0*/; /* added */
 	}
 	drects[drects_count] = *source;
 	drects_count++;
 }
 
-// seg008:1D29
+/* seg008:1D29 */
 void draw_leveldoor() {
+	short y;
 	short ybottom = draw_main_y - 13;
 	leveldoor_right = (draw_xh<<3)+48;
 	if (custom->tbl_level_type[current_level]) leveldoor_right += 8;
@@ -1426,13 +1462,13 @@ void draw_leveldoor() {
 		}
 		else {
 			short leveldoor_width = (custom->tbl_level_type[current_level] == 0) ? 39 : 48;
-			sbyte x_low = (custom->tbl_level_type[current_level] == 0) ? 2 : 0; // dungeon level doors are shifted 2px to the right
+			sbyte x_low = (custom->tbl_level_type[current_level] == 0) ? 2 : 0; /* dungeon level doors are shifted 2px to the right */
 			add_wipetable(0, 8*(draw_xh + 1) + x_low, ybottom - 4, 45, leveldoor_width, 0);
 		}
 	}
 	leveldoor_ybottom = ybottom - (modifier_left & 3) - 48;
-	short y = ybottom - modifier_left;
-	do { // runs at least once
+	y = ybottom - modifier_left;
+	do { /* runs at least once */
 		add_backtable(id_chtab_6_environment, 33 /*level door bottom*/, draw_xh + 1, 0, leveldoor_ybottom, blitters_0_no_transp, 0);
 		if (y > leveldoor_ybottom) leveldoor_ybottom += 4;
 		else break;
@@ -1440,9 +1476,9 @@ void draw_leveldoor() {
 	add_backtable(id_chtab_6_environment, 34 /*level door top*/, draw_xh + 1, 0, draw_main_y - 64, blitters_0_no_transp, 0);
 }
 
-// seg008:1E0C
+/* seg008:1E0C */
 void get_room_address(int room) {
-	//if (room < 0 || room > 24) printf("Tried to access room %d, not in 0..24.\n", room);
+	/*if (room < 0 || room > 24) printf("Tried to access room %d, not in 0..24.\n", room); */
 	loaded_room = (word) room;
 	if (room) {
 		curr_room_tiles = &level.fg[(room-1)*30];
@@ -1450,15 +1486,15 @@ void get_room_address(int room) {
 	}
 }
 
-// data:286A
+/* data:286A */
 const word floor_left_overlay[] = {32, 151, 151, 150, 150, 151, 32, 32};
 
-// seg008:1E3A
+/* seg008:1E3A */
 void draw_floor_overlay() {
 #ifdef FIX_BIGPILLAR_CLIMB
 	if (tile_left != tiles_0_empty) {
-		// Bug: When climbing up to a floor with a big pillar top behind, turned right, Kid sees through floor.
-		// The bigpillar_top tile should be treated similarly to an empty tile here.
+		/* Bug: When climbing up to a floor with a big pillar top behind, turned right, Kid sees through floor. */
+		/* The bigpillar_top tile should be treated similarly to an empty tile here. */
 		if (!fixes->fix_bigpillar_climb || (tile_left != tiles_9_bigpillar_top)) {
 			return;
 		}
@@ -1471,14 +1507,13 @@ void draw_floor_overlay() {
 		curr_tile == tiles_5_stuck ||
 		curr_tile == tiles_19_torch
 	) {
-		// frames 137..144: climb
-		// index overflow here?
+		/* frames 137..144: climb */
+		/* index overflow here? */
 		if (Kid.frame >= frame_137_climbing_3 && Kid.frame <= frame_144_climbing_10) {
 			add_midtable(id_chtab_6_environment, floor_left_overlay[Kid.frame - 137], draw_xh, 0, (curr_tile == tiles_5_stuck) + draw_main_y, blitters_10h_transp, 0);
 		} else {
-			// triggered by 02-random-broken
-			printf("draw_floor_overlay: attempted to draw floor overlay with frame %d not in 137..144\n", Kid.frame);
-			//quit(1);
+			/* triggered by 02-random-broken */
+			/*quit(1); */
 		}
 		ptr_add_table = &add_midtable;
 		draw_tile_bottom(0);
@@ -1488,7 +1523,7 @@ void draw_floor_overlay() {
 	}
 }
 
-// seg008:1EB5
+/* seg008:1EB5 */
 void draw_other_overlay() {
 	byte tiletype;
 	byte modifier;
@@ -1507,7 +1542,7 @@ void draw_other_overlay() {
 	ptr_add_table = &add_backtable;
 }
 
-// seg008:1F48
+/* seg008:1F48 */
 void draw_tile2() {
 	draw_tile_right();
 	draw_tile_anim_right();
@@ -1517,35 +1552,38 @@ void draw_tile2() {
 	draw_loose(0);
 }
 
-// seg008:1F67
+/* seg008:1F67 */
 void draw_objtable_items_at_tile(byte tilepos) {
-	//printf("draw_objtable_items_at_tile(%d)\n",tilepos); // debug
+	/*printf("draw_objtable_items_at_tile(%d)\n",tilepos); // debug */
 	short obj_count = objtable_count;
 	if (obj_count) {
+		short obj_index;
 		n_curr_objs = 0;
-		for (short obj_index = obj_count - 1; obj_index >= 0; --obj_index) {
+		for (obj_index = obj_count - 1; obj_index >= 0; --obj_index) {
 			if (objtable[obj_index].tilepos == tilepos) {
 				curr_objs[n_curr_objs] = obj_index;
 				n_curr_objs++;
 			}
 		}
 		if (n_curr_objs) {
+			short obj_index;
 			sort_curr_objs();
-			for (short obj_index = 0; obj_index < n_curr_objs; ++obj_index) {
+			for (obj_index = 0; obj_index < n_curr_objs; ++obj_index) {
 				draw_objtable_item(curr_objs[obj_index]);
 			}
 		}
 	}
 }
 
-// seg008:1FDE
+/* seg008:1FDE */
 void sort_curr_objs() {
 	short swapped;
-	// bubble sort
+	/* bubble sort */
 	short last = n_curr_objs - 1;
 	do {
+		short index;
 		swapped = 0;
-		for (short index = 0; index < last; ++index) {
+		for (index = 0; index < last; ++index) {
 			if (compare_curr_objs(index, index + 1)) {
 				short temp = curr_objs[index];
 				curr_objs[index] = curr_objs[index + 1];
@@ -1553,15 +1591,16 @@ void sort_curr_objs() {
 				swapped = 1;
 			}
 		}
-		// --last ?
+		/* --last ? */
 	} while (swapped);
 }
 
-// seg008:203C
+/* seg008:203C */
 int compare_curr_objs(int index1,int index2) {
+	short obj_index2;
 	short obj_index1 = curr_objs[index1];
 	if (objtable[obj_index1].obj_type == 1) return 1;
-	short obj_index2 = curr_objs[index2];
+	obj_index2 = curr_objs[index2];
 	if (objtable[obj_index2].obj_type == 1) return 0;
 	if (objtable[obj_index1].obj_type == 0x80 &&
 		objtable[obj_index2].obj_type == 0x80
@@ -1573,30 +1612,30 @@ int compare_curr_objs(int index1,int index2) {
 	return 1;
 }
 
-// seg008:20CA
+/* seg008:20CA */
 void draw_objtable_item(int index) {
 	switch (load_obj_from_objtable(index)) {
-		case 0: // Kid
-		case 4: // mirror image
-			//printf("index = %d, obj_id = %d\n", index, obj_id); // debug
+		case 0: /* Kid */
+		case 4: /* mirror image */
+			/*printf("index = %d, obj_id = %d\n", index, obj_id); // debug */
 			if (obj_id == 0xFF) return;
-			// the Kid blinks a bit after uniting with shadow
+			/* the Kid blinks a bit after uniting with shadow */
 			if (united_with_shadow && (united_with_shadow % 2) == 0) goto shadow;
-			// fallthrough!
-		case 2: // Guard
-		case 3: // sword
-		case 5: // hurt splash
+			/* fallthrough! */
+		case 2: /* Guard */
+		case 3: /* sword */
+		case 5: /* hurt splash */
 			add_midtable(obj_chtab, obj_id + 1, obj_xh, obj_xl, obj_y, blitters_10h_transp, 1);
 		break;
-		case 1: // shadow
+		case 1: /* shadow */
 		shadow:
 			if (united_with_shadow == 2) {
-				play_sound(sound_41_end_level_music); // united with shadow
+				play_sound(sound_41_end_level_music); /* united with shadow */
 			}
 			add_midtable(obj_chtab, obj_id + 1, obj_xh, obj_xl, obj_y, blitters_2_or, 1);
 			add_midtable(obj_chtab, obj_id + 1, obj_xh, obj_xl + 1, obj_y, blitters_3_xor, 1);
 		break;
-		case 0x80: // loose floor
+		case 0x80: /* loose floor */
 			obj_direction = dir_FF_left;
 			add_midtable(obj_chtab, loose_fram_left[obj_id], obj_xh, obj_xl, obj_y - 3, blitters_10h_transp, 1);
 			add_midtable(obj_chtab, loose_fram_bottom[obj_id], obj_xh, obj_xl, obj_y, 0, 1);
@@ -1605,7 +1644,7 @@ void draw_objtable_item(int index) {
 	}
 }
 
-// seg008:2228
+/* seg008:2228 */
 int load_obj_from_objtable(int index) {
 	objtable_type* curr_obj = &objtable[index];
 	obj_xh = obj_x = curr_obj->xh;
@@ -1621,7 +1660,7 @@ int load_obj_from_objtable(int index) {
 	return curr_obj->obj_type;
 }
 
-// seg008:228A
+/* seg008:228A */
 void draw_people() {
 	check_mirror();
 	draw_kid();
@@ -1630,7 +1669,7 @@ void draw_people() {
 	draw_hp();
 }
 
-// seg008:22A2
+/* seg008:22A2 */
 void draw_kid() {
 	if (Kid.room != 0 && Kid.room == drawn_room) {
 		add_kid_to_objtable();
@@ -1641,7 +1680,7 @@ void draw_kid() {
 	}
 }
 
-// seg008:22C9
+/* seg008:22C9 */
 void draw_guard() {
 	if (Guard.direction != dir_56_none && Guard.room == drawn_room) {
 		add_guard_to_objtable();
@@ -1652,9 +1691,9 @@ void draw_guard() {
 	}
 }
 
-// seg008:22F0
+/* seg008:22F0 */
 void add_kid_to_objtable() {
-	//printf("add_kid_to_objtable\n");
+	/*printf("add_kid_to_objtable\n"); */
 	loadkid();
 	load_fram_det_col();
 	load_frame_to_obj();
@@ -1664,10 +1703,10 @@ void add_kid_to_objtable() {
 	redraw_at_char();
 	redraw_at_char2();
 	clip_char();
-	add_objtable(0); // Kid
+	add_objtable(0); /* Kid */
 }
 
-// seg008:2324
+/* seg008:2324 */
 void add_guard_to_objtable() {
 	word obj_type;
 	loadshad();
@@ -1680,28 +1719,29 @@ void add_guard_to_objtable() {
 	redraw_at_char2();
 	clip_char();
 	if (Char.charid == charid_1_shadow) {
-		// Special event: shadow is clipped: may appear only right from the mirror
+		/* Special event: shadow is clipped: may appear only right from the mirror */
 		if (current_level == /*4*/ custom->mirror_level && Char.room == /*4*/ custom->mirror_room) {
 			obj_clip_left = 137;
-			obj_clip_left += (custom->mirror_column - 4) * 32; // added
+			obj_clip_left += (custom->mirror_column - 4) * 32; /* added */
 		}
-		obj_type = 1; // shadow
+		obj_type = 1; /* shadow */
 	} else {
-		obj_type = 2; // Guard
+		obj_type = 2; /* Guard */
 	}
 	add_objtable(obj_type);
 }
 
-// seg008:2388
+/* seg008:2388 */
 void add_objtable(byte obj_type) {
-	//printf("in add_objtable: objtable_count = %d\n",objtable_count); // debug
+	objtable_type* entry_addr;
+	/*printf("in add_objtable: objtable_count = %d\n",objtable_count); // debug */
 	word index = objtable_count++;
-	//printf("in add_objtable: objtable_count = %d\n",objtable_count); // debug
+	/*printf("in add_objtable: objtable_count = %d\n",objtable_count); // debug */
 	if (index >= 50) {
 		show_dialog("ObjTable Overflow");
-		return /*0*/; // added
+		return /*0*/; /* added */
 	}
-	objtable_type* entry_addr = &objtable[index];
+	entry_addr = &objtable[index];
 	entry_addr->obj_type = obj_type;
 	x_to_xh_and_xl(obj_x, &entry_addr->xh, &entry_addr->xl);
 	entry_addr->y = obj_y;
@@ -1715,33 +1755,33 @@ void add_objtable(byte obj_type) {
 	mark_obj_tile_redraw(index);
 }
 
-// seg008:2423
+/* seg008:2423 */
 void mark_obj_tile_redraw(int index) {
-	//printf("mark_obj_tile_redraw: obj_tile = %d\n", obj_tile); // debug
+	/*printf("mark_obj_tile_redraw: obj_tile = %d\n", obj_tile); // debug */
 	objtable[index].tilepos = obj_tilepos;
 	if (obj_tilepos < 30) {
 		tile_object_redraw[obj_tilepos] = 1;
 	}
 }
 
-// seg008:2448
+/* seg008:2448 */
 void load_frame_to_obj() {
 	word chtab_base = id_chtab_2_kid;
 	reset_obj_clip();
 	load_frame();
 	obj_direction = Char.direction;
 	obj_id = cur_frame.image;
-	// top 6 bits of sword are the chtab
+	/* top 6 bits of sword are the chtab */
 	obj_chtab = chtab_base + (cur_frame.sword >> 6);
 	obj_x = (char_dx_forward(cur_frame.dx) << 1) - 116;
 	obj_y = cur_frame.dy + Char.y;
 	if ((sbyte)(cur_frame.flags ^ obj_direction) >= 0) {
-		// 0x80: even/odd pixel
+		/* 0x80: even/odd pixel */
 		++obj_x;
 	}
 }
 
-// seg008:24A8
+/* seg008:24A8 */
 void show_time() {
 	char sprintf_temp[40];
 	word rem_sec;
@@ -1755,17 +1795,17 @@ void show_time() {
 		(!(fixes->enable_freeze_time_during_end_music && next_level != current_level)) &&
 		#endif
 		#ifdef ALLOW_INFINITE_TIME
-		// prevent overflow
+		/* prevent overflow */
 		(!(rem_min == INT16_MIN && rem_tick == 1)) &&
 		#endif
 		rem_min != 0 &&
 		(current_level < /*13*/ custom->victory_stops_time_level || (current_level == /*13*/ custom->victory_stops_time_level && leveldoor_open == 0)) &&
 		current_level < 15
 	) {
-		// Time passes
+		/* Time passes */
 		--rem_tick;
 		if (rem_tick == 0) {
-			rem_tick = 719; // 720=12*60 ticks = 1 minute
+			rem_tick = 719; /* 720=12*60 ticks = 1 minute */
 			--rem_min;
 #ifndef ALLOW_INFINITE_TIME
 			if (rem_min != 0 && (rem_min <= 5 || rem_min % 5 == 0)) {
@@ -1807,7 +1847,7 @@ void show_time() {
 #ifdef ALLOW_INFINITE_TIME
 			if (rem_min < 0) {
 				if (~rem_min == 0) {
-					// don't display time elapsed in the first minute
+					/* don't display time elapsed in the first minute */
 					text_time_remaining = 0;
 					text_time_total = 0;
 					sprintf_temp[0] = '\0';
@@ -1821,7 +1861,7 @@ void show_time() {
 				display_text_bottom(sprintf_temp);
 			}
 
-			else if (rem_min == 0) // may also be negative, don't report "expired" in that case!
+			else if (rem_min == 0) /* may also be negative, don't report "expired" in that case! */
 #endif
 
 			display_text_bottom("TIME HAS EXPIRED!");
@@ -1830,19 +1870,21 @@ void show_time() {
 	}
 }
 
-// seg008:25A8
+/* seg008:25A8 */
 void show_level() {
+char sprintf_temp[32];
+byte disp_level;
 #ifdef FIX_LEVEL_14_RESTARTING
 	text_time_remaining = text_time_total = 0;
 #endif
-	char sprintf_temp[32];
-	byte disp_level = current_level;
+	disp_level = current_level;
 	if (disp_level != 0 && disp_level < /*14*/ custom->hide_level_number_from_level && seamless == 0) {
+		unsigned int level;
 		if (disp_level == 13) {
 			disp_level = /*12*/ custom->level_13_level_number;
 		}
 		text_time_remaining = text_time_total = 24;
-		unsigned int level = disp_level;
+		level = disp_level;
 		cstring_write_fmt(sprintf_temp, sizeof(sprintf_temp), 0, "LEVEL %u\\0", &level);
 		display_text_bottom(sprintf_temp);
 		is_show_time = 1;
@@ -1850,12 +1892,12 @@ void show_level() {
 	seamless = 0;
 }
 
-// seg008:2602
+/* seg008:2602 */
 short calc_screen_x_coord(short logical_x) {
 	return logical_x*320/280;
 }
 
-// seg008:2627
+/* seg008:2627 */
 void free_peels() {
 	while (peels_count > 0) {
 		--peels_count;
@@ -1864,7 +1906,7 @@ void free_peels() {
 }
 
 
-// seg008:2644
+/* seg008:2644 */
 void display_text_bottom(const char* text) {
 	draw_rect(&rect_bottom_text, color_0_black);
 	show_text(&rect_bottom_text, halign_center, valign_bottom, text);
@@ -1873,7 +1915,7 @@ void display_text_bottom(const char* text) {
 #endif
 }
 
-// seg008:266D
+/* seg008:266D */
 void erase_bottom_text(int arg_0) {
 	draw_rect(&rect_bottom_text, color_0_black);
 	if (arg_0) {
@@ -1885,27 +1927,27 @@ void erase_bottom_text(int arg_0) {
 #endif
 }
 
-// Dungeon wall drawing algorithm by HTamas
+/* Dungeon wall drawing algorithm by HTamas */
 
 #define RSET_WALL              7
 
-#define RES_WALL_FACE_MAIN     1    //(face stack main.bmp)
-#define RES_WALL_FACE_TOP      2    //(face stack top.bmp)
-#define RES_WALL_CENTRE_BASE   3    //(centre stack base.bmp)
-#define RES_WALL_CENTRE_MAIN   4    //(centre stack main.bmp)
-#define RES_WALL_RIGHT_BASE    5    //(right stack base.bmp)
-#define RES_WALL_RIGHT_MAIN    6    //(right stack main.bmp)
-#define RES_WALL_SINGLE_BASE   7    //(single stack base.bmp)
-#define RES_WALL_SINGLE_MAIN   8    //(single stack main.bmp)
-#define RES_WALL_LEFT_BASE     9    //(left stack base.bmp)
-#define RES_WALL_LEFT_MAIN    10    //(left stack main.bmp)
-#define RES_WALL_DIVIDER1     11    //(divider01.bmp, the broad divider)
-#define RES_WALL_DIVIDER2     12    //(divider02.bmp, the narrow divider)
-#define RES_WALL_RNDBLOCK     13    //(random block.bmp)
-#define RES_WALL_MARK_TL      14    //(mark01.bmp, top left mark)
-#define RES_WALL_MARK_BL      15    //(mark02.bmp, bottom left mark)
-#define RES_WALL_MARK_TR      16    //(mark03.bmp, top right mark)
-#define RES_WALL_MARK_BR      17    //(mark04.bmp, bottom right mark)
+#define RES_WALL_FACE_MAIN     1    /*(face stack main.bmp) */
+#define RES_WALL_FACE_TOP      2    /*(face stack top.bmp) */
+#define RES_WALL_CENTRE_BASE   3    /*(centre stack base.bmp) */
+#define RES_WALL_CENTRE_MAIN   4    /*(centre stack main.bmp) */
+#define RES_WALL_RIGHT_BASE    5    /*(right stack base.bmp) */
+#define RES_WALL_RIGHT_MAIN    6    /*(right stack main.bmp) */
+#define RES_WALL_SINGLE_BASE   7    /*(single stack base.bmp) */
+#define RES_WALL_SINGLE_MAIN   8    /*(single stack main.bmp) */
+#define RES_WALL_LEFT_BASE     9    /*(left stack base.bmp) */
+#define RES_WALL_LEFT_MAIN    10    /*(left stack main.bmp) */
+#define RES_WALL_DIVIDER1     11    /*(divider01.bmp, the broad divider) */
+#define RES_WALL_DIVIDER2     12    /*(divider02.bmp, the narrow divider) */
+#define RES_WALL_RNDBLOCK     13    /*(random block.bmp) */
+#define RES_WALL_MARK_TL      14    /*(mark01.bmp, top left mark) */
+#define RES_WALL_MARK_BL      15    /*(mark02.bmp, bottom left mark) */
+#define RES_WALL_MARK_TR      16    /*(mark03.bmp, top right mark) */
+#define RES_WALL_MARK_BR      17    /*(mark04.bmp, bottom right mark) */
 
 #define BLIT_NO_TRANS          0
 #define BLIT_OR                2
@@ -1928,35 +1970,37 @@ void erase_bottom_text(int arg_0) {
 #define WALL_MODIFIER_WWW     3
 
 
-// seg008:268F
+/* seg008:268F */
 void wall_pattern(int which_part,int which_table) {
+	dword saved_prng_state;
+	word is_dungeon;
 	word bottom_divider; word middle_divider; byte bottom_divider_offset; byte middle_divider_offset;
-	// save the value for the sprite insertion method, so that it can be restored
+	/* save the value for the sprite insertion method, so that it can be restored */
 	add_table_type saved_sim = ptr_add_table;
-	// set the sprite insertion method based on the arguments
+	/* set the sprite insertion method based on the arguments */
 	if (which_table == 0) {
 		ptr_add_table = &add_backtable;
 	} else {
 		ptr_add_table = &add_foretable;
 	}
-	// save the state of the pseudorandom number generator
-	dword saved_prng_state = random_seed;
-	// set the new seed
+	/* save the state of the pseudorandom number generator */
+	saved_prng_state = random_seed;
+	/* set the new seed */
 	random_seed = drawn_room + tbl_line[drawn_row] + drawn_col;
-	prandom(1); // fetch a random number and discard it
-	word is_dungeon = (custom->tbl_level_type[current_level] < DESIGN_PALACE) || custom->enable_wda_in_palace;
+	prandom(1); /* fetch a random number and discard it */
+	is_dungeon = (custom->tbl_level_type[current_level] < DESIGN_PALACE) || custom->enable_wda_in_palace;
 	if ( (!is_dungeon) && (graphics_mode== GRAPHICS_VGA) ) {
-		// I haven't traced the palace WDA
-		//[...]
+		/* I haven't traced the palace WDA */
+		/*[...] */
 		if (which_part) {
-			// Draw solid colours for the bricks
+			/* Draw solid colours for the bricks */
 			add_wipetable(which_table, 8*(draw_xh)    , draw_main_y - 40, 20, 4*8, palace_wall_colors[44 * drawn_row +      drawn_col]);
 			add_wipetable(which_table, 8*(draw_xh)    , draw_main_y - 19, 21, 2*8, palace_wall_colors[44 * drawn_row + 11 + drawn_col]);
 			add_wipetable(which_table, 8*(draw_xh + 2), draw_main_y - 19, 21, 2*8, palace_wall_colors[44 * drawn_row + 12 + drawn_col]);
 			add_wipetable(which_table, 8*(draw_xh)    , draw_main_y     , 19, 1*8, palace_wall_colors[44 * drawn_row + 22 + drawn_col]);
 			add_wipetable(which_table, 8*(draw_xh + 1), draw_main_y     , 19, 3*8, palace_wall_colors[44 * drawn_row + 23 + drawn_col]);
 			
-			// Draw the dividing decals between bricks
+			/* Draw the dividing decals between bricks */
 			ptr_add_table(id_chtab_7_environmentwall, prandom(2) +  3, draw_xh + 3, 0, draw_main_y - 53, blitters_46h_mono_6, 0);
 			ptr_add_table(id_chtab_7_environmentwall, prandom(2) +  6, draw_xh    , 0, draw_main_y - 34, blitters_46h_mono_6, 0);
 			ptr_add_table(id_chtab_7_environmentwall, prandom(2) +  9, draw_xh    , 0, draw_main_y - 13, blitters_46h_mono_6, 0);
@@ -1965,18 +2009,19 @@ void wall_pattern(int which_part,int which_table) {
 		add_wipetable(which_table, 8*draw_xh    , draw_bottom_y   ,  3, 4*8, palace_wall_colors[44 * drawn_row + 33 + drawn_col]);
 		ptr_add_table(id_chtab_7_environmentwall, prandom(2) + 15, draw_xh    , 0, draw_bottom_y   , blitters_46h_mono_6, 0);
 	} else {
-		middle_divider = prandom(1); // 0 = thick middle brick divider, 1 = thin middle brick divider
-		middle_divider_offset = prandom(4); // Horizontal render offset for middle brick divider
+		byte bg_modifier;
+		middle_divider = prandom(1); /* 0 = thick middle brick divider, 1 = thin middle brick divider */
+		middle_divider_offset = prandom(4); /* Horizontal render offset for middle brick divider */
 		
-		// Same as above but for bottom brick dividers
+		/* Same as above but for bottom brick dividers */
 		bottom_divider = prandom(1);
 		bottom_divider_offset = prandom(4);
 
-		// store the background modifier for the current tile in a local variable
-		// apparently, for walls, the modifier stores whether there are adjacent walls
-		byte bg_modifier = curr_modifier & 0x7F;
+		/* store the background modifier for the current tile in a local variable */
+		/* apparently, for walls, the modifier stores whether there are adjacent walls */
+		bg_modifier = curr_modifier & 0x7F;
 		switch (bg_modifier) {
-			case WALL_MODIFIER_WWW: // left and right tiles are walls
+			case WALL_MODIFIER_WWW: /* left and right tiles are walls */
 				if (which_part != 0) {
 					if (prandom(4) == 0) {
 						ptr_add_table(RSET_WALL, RES_WALL_RNDBLOCK, draw_xh, 0, draw_bottom_y - 42, BLIT_NO_TRANS, 0);
@@ -1995,7 +2040,7 @@ void wall_pattern(int which_part,int which_table) {
 					}
 				}
 				break;
-			case WALL_MODIFIER_SWS: // left and right tiles are not walls
+			case WALL_MODIFIER_SWS: /* left and right tiles are not walls */
 				if (is_dungeon) {
 					if (which_part != 0) {
 						if (prandom(6) == 0) {
@@ -2004,7 +2049,7 @@ void wall_pattern(int which_part,int which_table) {
 					}
 				}
 				break;
-			case WALL_MODIFIER_SWW: // right tile is a wall, but not left
+			case WALL_MODIFIER_SWW: /* right tile is a wall, but not left */
 				if (which_part != 0) {
 					if (prandom(4) == 0) {
 						ptr_add_table(RSET_WALL, RES_WALL_RNDBLOCK, draw_xh, 0, draw_bottom_y - 42, BLIT_NO_TRANS, 0);
@@ -2020,7 +2065,7 @@ void wall_pattern(int which_part,int which_table) {
 					}
 				}
 				break;
-			case WALL_MODIFIER_WWS: // left tile is a wall, but not right
+			case WALL_MODIFIER_WWS: /* left tile is a wall, but not right */
 				if (which_part != 0) {
 					ptr_add_table(RSET_WALL, RES_WALL_DIVIDER1 + middle_divider, draw_xh + 1, middle_divider_offset, draw_bottom_y - 21, BLIT_TRANS, 0);
 				}
@@ -2043,10 +2088,10 @@ void wall_pattern(int which_part,int which_table) {
 }
 
 void draw_left_mark (word decal_variant, word arg2, word arg1) {
-	static const word LPOS[] = {58, 41, 37, 20, 16}; // Vertical render offset for all brick decal variants (last entry seems to be unused)
+	static const word LPOS[] = {58, 41, 37, 20, 16}; /* Vertical render offset for all brick decal variants (last entry seems to be unused) */
 	word image_id = RES_WALL_MARK_TL;
 	word lv2 = 0;
-	if (decal_variant % 2) { // Variants alternate between bottomleft and topleft decals
+	if (decal_variant % 2) { /* Variants alternate between bottomleft and topleft decals */
 		image_id = RES_WALL_MARK_BL;
 	}
 	if (decal_variant > 3) {
@@ -2058,9 +2103,9 @@ void draw_left_mark (word decal_variant, word arg2, word arg1) {
 }
 
 void draw_right_mark (word decal_variant, word arg1) {
-	static const word RPOS[] = {52, 42, 31, 21}; // Vertical render offset for all brick decal variants (last entry seems to be unused)
+	static const word RPOS[] = {52, 42, 31, 21}; /* Vertical render offset for all brick decal variants (last entry seems to be unused) */
 	word image_id = RES_WALL_MARK_TR;
-	if (decal_variant % 2) { // Variants alternate between bottomright and topright decals
+	if (decal_variant % 2) { /* Variants alternate between bottomright and topright decals */
 		image_id = RES_WALL_MARK_BR;
 	}
 	if (decal_variant < 2) {

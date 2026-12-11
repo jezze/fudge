@@ -32,16 +32,16 @@ CREDITS:
 #define MAX_MIDI_CHANNELS 16
 #define MAX_OPL_VOICES 18
 
-// OPL3 supports more channels (voices) than OPL2: you could increase the number of used voices (try it!)
-// However, released notes can linger longer, so for some tracks it will sound too 'washed out'.
-// For example, listen to these sounds with 18 voices enabled:
-// * The potion music in Potion1.mff and Potion2.mff
-// * The hourglass summoning sound in Jaffar.mff
+/* OPL3 supports more channels (voices) than OPL2: you could increase the number of used voices (try it!) */
+/* However, released notes can linger longer, so for some tracks it will sound too 'washed out'. */
+/* For example, listen to these sounds with 18 voices enabled: */
+/* * The potion music in Potion1.mff and Potion2.mff */
+/* * The hourglass summoning sound in Jaffar.mff */
 #define NUM_OPL_VOICES 9
 
-extern short midi_playing; // seg009.c
-extern SDL_AudioSpec* digi_audiospec; // seg009.c
-extern int digi_unavailable; // seg009.c
+extern short midi_playing; /* seg009.c */
+extern SDL_AudioSpec* digi_audiospec; /* seg009.c */
+extern int digi_unavailable; /* seg009.c */
 
 static opl3_chip opl_chip;
 static void* instruments_data;
@@ -55,28 +55,34 @@ static int last_used_voice;
 static int num_midi_tracks;
 static parsed_midi_type parsed_midi;
 static midi_track_type* midi_tracks;
-static int64_t midi_current_pos; // in MIDI ticks
-static unsigned int midi_tick_fraction; // fudge: time into the current tick, in 1/10000 output frames
-static int ticks_to_next_pause; // in MIDI ticks
+static int64_t midi_current_pos; /* in MIDI ticks */
+static unsigned int midi_tick_fraction; /* fudge: time into the current tick, in 1/10000 output frames */
+static int ticks_to_next_pause; /* in MIDI ticks */
 static dword us_per_beat;
 static dword ticks_per_beat;
 static int mixing_freq;
 static sbyte midi_semitones_higher;
-static int current_midi_tempo_modifier; // fudge: per mille instead of a float
+static int current_midi_tempo_modifier; /* fudge: per mille instead of a float */
 
-// Tempo adjustments for specific songs:
-// * PV scene, with 'Story 3 Jaffar enters':
-//   Speed must be exactly right, otherwise it will not line up with the flashing animation in the cutscene.
-//   The 'Jaffar enters' song has tempo 705882 (maybe this tempo was carefully fine-tuned)?
-// * Intro music: playback speed must match the title appearances/transitions.
+/* Tempo adjustments for specific songs: */
+/* * PV scene, with 'Story 3 Jaffar enters': */
+/*   Speed must be exactly right, otherwise it will not line up with the flashing animation in the cutscene. */
+/*   The 'Jaffar enters' song has tempo 705882 (maybe this tempo was carefully fine-tuned)? */
+/* * Intro music: playback speed must match the title appearances/transitions. */
 const int midi_tempo_modifiers[58] = {
-		[sound_53_story_3_Jaffar_comes] = -30, // 3% speedup
-		[sound_54_intro_music] = 30, // 3% slowdown
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0,
+		-30, /* sound_53_story_3_Jaffar_comes: 3% speedup */
+		30 /* sound_54_intro_music: 3% slowdown */
 };
 
-// fudge: the OPL F-number of each note in the lowest octave (MIDI notes 0 to 11) times 65536, so a note's
-// F-number is a shift instead of powf(2, octaves_from_A4) * 440 * (1 << 20) / 49716; this gives the same
-// block and F-number as the float version for every note from 90 semitones below A4 to 79 above
+/* fudge: the OPL F-number of each note in the lowest octave (MIDI notes 0 to 11) times 65536, so a note's */
+/* F-number is a shift instead of powf(2, octaves_from_A4) * 440 * (1 << 20) / 49716; this gives the same */
+/* block and F-number as the float version for every note from 90 semitones below A4 to 79 above */
 static const int note_f_numbers[12] = {
 		11300921, 11972909, 12684855, 13439136, 14238269, 15084920,
 		15981916, 16932250, 17939094, 19005809, 20135953, 21333299,
@@ -93,26 +99,27 @@ static void get_note_block_and_f(int note, int* block, int* f) {
 	*f = (f_number >> *block) & 1023;
 }
 
-// The hardcoded instrument is used as a fallback, if instrument data is not available for some reason.
+/* The hardcoded instrument is used as a fallback, if instrument data is not available for some reason. */
 static instrument_type hardcoded_instrument = {
 		0x13, 0x09, 0x04, {{0x02, 0x8D, 0xD7, 0x37, 0x00}, {0x03, 0x03, 0xF5, 0x18, 0x00}}, 0x00, {0x00, 0x00},
 };
 
-// Read a variable length integer (max 4 bytes).
+/* Read a variable length integer (max 4 bytes). */
 static dword midi_read_variable_length(byte** buffer_position) {
 	dword result = 0;
 	byte* pos = *buffer_position;
 	int i;
 	for (i = 0; i < 4; ++i) {
 		result = (result << 7) | (pos[i] & 0x7F);
-		if ((pos[i] & 0x80) == 0) break; // The most significant bit being 0 means that this is the last u8.
+		if ((pos[i] & 0x80) == 0) break; /* The most significant bit being 0 means that this is the last u8. */
 	}
-	*buffer_position += i+1; // Advance the pointer, so we know where the next field starts.
+	*buffer_position += i+1; /* Advance the pointer, so we know where the next field starts. */
 	return result;
 }
 
 void free_parsed_midi(parsed_midi_type* parsed_midi) {
-	for (int i = 0; i < parsed_midi->num_tracks; ++i) {
+	int i;
+	for (i = 0; i < parsed_midi->num_tracks; ++i) {
 		free(parsed_midi->tracks[i].events);
 	}
 	free(parsed_midi->tracks);
@@ -120,113 +127,114 @@ void free_parsed_midi(parsed_midi_type* parsed_midi) {
 }
 
 bool parse_midi(midi_raw_chunk_type* midi, parsed_midi_type* parsed_midi) {
+	word midi_format;
+	word num_tracks;
+	int division;
+	midi_raw_chunk_type* next_track_chunk;
+	byte last_event_type;
+	int track_index;
 	parsed_midi->ticks_per_beat = 24;
 	if (memcmp(midi->chunk_type, "MThd", 4) != 0) {
-		printf("Warning: Tried to play a midi sound without the 'MThd' chunk header.\n");
 		return 0;
 	}
 	if (SDL_SwapBE32(midi->chunk_length) != 6) {
-		printf("Warning: Midi file with an invalid header length (expected 6, is %d)\n",
-		       SDL_SwapBE32(midi->chunk_length));
 		return 0;
 	}
-	word midi_format = SDL_SwapBE16(midi->header.format);
+	midi_format = SDL_SwapBE16(midi->header.format);
 	if (midi_format >= 2) {
-		printf("Warning: Unsupported midi format %d (only type 0 or 1 files are supported)\n", midi_format);
 		return 0;
 	}
-	word num_tracks = SDL_SwapBE16(midi->header.num_tracks);
+	num_tracks = SDL_SwapBE16(midi->header.num_tracks);
 	if (num_tracks < 1) {
-		printf("Warning: Midi sound does not have any tracks.\n");
 		return 0;
 	}
-	int division = SDL_SwapBE16(midi->header.time_division);
+	division = SDL_SwapBE16(midi->header.time_division);
 	if (division < 0) {
-		division = (-(division / 256)) * (division & 0xFF); // Translate time delta from the alternative SMTPE format.
+		division = (-(division / 256)) * (division & 0xFF); /* Translate time delta from the alternative SMTPE format. */
 	}
 	parsed_midi->ticks_per_beat = division;
 
 	parsed_midi->tracks = calloc(1, num_tracks * sizeof(midi_track_type));
 	parsed_midi->num_tracks = num_tracks;
-	midi_raw_chunk_type* next_track_chunk = (midi_raw_chunk_type*) midi->header.tracks; // The first track chunk starts after the header chunk.
-	byte last_event_type = 0;
-	for (int track_index = 0; track_index < num_tracks; ++track_index) {
+	next_track_chunk = (midi_raw_chunk_type*) (&midi->header + 1); /* The first track chunk starts after the header chunk. */
+	last_event_type = 0;
+	for (track_index = 0; track_index < num_tracks; ++track_index) {
+		midi_track_type* track;
+		byte* buffer_position;
 		midi_raw_chunk_type* track_chunk = next_track_chunk;
 		if (memcmp(track_chunk->chunk_type, "MTrk", 4) != 0) {
-			printf("Warning: midi track without 'MTrk' chunk header.\n");
 			free(parsed_midi->tracks);
 			memset(&parsed_midi, 0, sizeof(parsed_midi));
 			return 0;
 		}
-		next_track_chunk = (midi_raw_chunk_type*) (track_chunk->data + (dword) SDL_SwapBE32(track_chunk->chunk_length));
-		midi_track_type* track = &parsed_midi->tracks[track_index];
-		byte* buffer_position = track_chunk->data;
+		next_track_chunk = (midi_raw_chunk_type*) ((byte*) &track_chunk->header + (dword) SDL_SwapBE32(track_chunk->chunk_length));
+		track = &parsed_midi->tracks[track_index];
+		buffer_position = (byte*) &track_chunk->header;
 		for (;;) {
+			void* new_track_events;
+			midi_event_type* event;
+			int num_channel_event_params;
 			++track->num_events;
-			void* new_track_events = realloc(track->events, track->num_events * sizeof(midi_event_type));
+			new_track_events = realloc(track->events, track->num_events * sizeof(midi_event_type));
 			if (new_track_events == NULL) {
-				printf("parse_midi: realloc failed!");
 				quit(1);
 			}
 			track->events = new_track_events;
 
-			midi_event_type* event = &track->events[track->num_events - 1];
+			event = &track->events[track->num_events - 1];
 			event->delta_time = midi_read_variable_length(&buffer_position);
 			event->event_type = *buffer_position;
 			if (event->event_type & 0x80) {
 				if (event->event_type < 0xF8) last_event_type = event->event_type;
 				++buffer_position;
 			} else {
-				event->event_type = last_event_type; // Implicit use of the previous event type.
+				event->event_type = last_event_type; /* Implicit use of the previous event type. */
 			}
-			// Determine the event type and parse the event.
-			int num_channel_event_params = 1;
+			/* Determine the event type and parse the event. */
+			num_channel_event_params = 1;
 			switch (event->event_type & 0xF0) {
-				case 0x80: // note off
-				case 0x90: // note on
-				case 0xA0: // aftertouch
-				case 0xB0: // controller
-				case 0xE0: // pitch bend
-					num_channel_event_params = 2; //fallthrough
-				case 0xC0: // program change
-				case 0xD0: { // channel aftertouch
-					// Read the channel event.
-					event->channel.channel = event->event_type & 0x0F;
+				case 0x80: /* note off */
+				case 0x90: /* note on */
+				case 0xA0: /* aftertouch */
+				case 0xB0: /* controller */
+				case 0xE0: /* pitch bend */
+					num_channel_event_params = 2; /*fallthrough */
+				case 0xC0: /* program change */
+				case 0xD0: { /* channel aftertouch */
+					/* Read the channel event. */
+					event->u.channel.channel = event->event_type & 0x0F;
 					event->event_type &= 0xF0;
-					event->channel.param1 = *buffer_position++;
+					event->u.channel.param1 = *buffer_position++;
 					if (num_channel_event_params == 2) {
-						event->channel.param2 = *buffer_position++;
+						event->u.channel.param2 = *buffer_position++;
 					}
 				}
 					break;
 				default:
-					// Not a channel event.
+					/* Not a channel event. */
 					switch (event->event_type) {
-						case 0xF0: // SysEx
-						case 0xF7: // SysEx split
-							// Read SysEx event
-							event->sysex.length = midi_read_variable_length(&buffer_position);
-							event->sysex.data = buffer_position;
-							buffer_position += event->sysex.length;
+						case 0xF0: /* SysEx */
+						case 0xF7: /* SysEx split */
+							/* Read SysEx event */
+							event->u.sysex.length = midi_read_variable_length(&buffer_position);
+							event->u.sysex.data = buffer_position;
+							buffer_position += event->u.sysex.length;
 							break;
-						case 0xFF: // Meta event
-							event->meta.type = *buffer_position++;
-							event->meta.length = midi_read_variable_length(&buffer_position);
-							event->meta.data = buffer_position;
-							buffer_position += event->meta.length;
+						case 0xFF: /* Meta event */
+							event->u.meta.type = *buffer_position++;
+							event->u.meta.length = midi_read_variable_length(&buffer_position);
+							event->u.meta.data = buffer_position;
+							buffer_position += event->u.meta.length;
 							break;
 						default:
-							printf("Warning: unknown midi event type 0x%02x (track %d, event %d)\n",
-							       event->event_type, track_index, track->num_events - 1);
 							free_parsed_midi(parsed_midi);
 							return 0;
 					}
 			}
-			if (event->event_type == 0xFF /* meta event */ && event->meta.type == 0x2F /* end of track */) {
+			if (event->event_type == 0xFF /* meta event */ && event->u.meta.type == 0x2F /* end of track */) {
 				break;
 			}
 			if (buffer_position >= (byte*) next_track_chunk) {
-				printf("Error parsing MIDI events (track %d)\n", track_index);
 				free_parsed_midi(parsed_midi);
 				return 0;
 			}
@@ -235,7 +243,7 @@ bool parse_midi(midi_raw_chunk_type* midi, parsed_midi_type* parsed_midi) {
 
 	}
 
-//	printf("Midi file looks good...\n");
+/*	printf("Midi file looks good...\n"); */
 	return 1;
 }
 
@@ -261,8 +269,8 @@ static void opl_write_reg_masked(word reg, byte value, byte mask) {
 }
 
 
-// Reference: https://www.fit.vutbr.cz/~arnost/opl/opl3.html#appendixA
-//static u8 adlib_op[] = {0, 1, 2, 8, 9, 10, 16, 17, 18};
+/* Reference: https://www.fit.vutbr.cz/~arnost/opl/opl3.html#appendixA */
+/*static u8 adlib_op[] = {0, 1, 2, 8, 9, 10, 16, 17, 18}; */
 static byte sbpro_op[] = { 0,  1,  2,   6,  7,  8,  12, 13, 14, 18, 19, 20,  24, 25, 26,  30, 31, 32};
 
 static word reg_pair_offsets[] = {0x000,0x001,0x002,0x003,0x004,0x005,
@@ -281,8 +289,9 @@ static word opl_reg_pair_offset(byte voice, byte op) {
 }
 
 static void opl_write_instrument(instrument_type* instrument, byte voice) {
+	byte operator_index;
 	opl_write_reg(0xC0 + reg_single_offsets[voice], instrument->FB_conn | 0x30 /* OPL3: L+R speaker enable */);
-	for (byte operator_index = 0; operator_index < 2; ++operator_index) {
+	for (operator_index = 0; operator_index < 2; ++operator_index) {
 		operator_type* operator = &instrument->operators[operator_index];
 		word op_reg = opl_reg_pair_offset(voice, operator_index);
 		opl_write_reg(0x20 + op_reg, operator->mul);
@@ -294,12 +303,13 @@ static void opl_write_instrument(instrument_type* instrument, byte voice) {
 }
 
 static void midi_note_off(midi_event_type* event) {
-	byte note = event->channel.param1;
-	byte channel = event->channel.channel;
-	for (int voice = 0; voice < NUM_OPL_VOICES; ++voice) {
+	int voice;
+	byte note = event->u.channel.param1;
+	byte channel = event->u.channel.channel;
+	for (voice = 0; voice < NUM_OPL_VOICES; ++voice) {
 		if (voice_channel[voice] == channel && voice_note[voice] == note) {
-			opl_write_reg_masked(0xB0 + reg_single_offsets[voice], 0, 0x20); // release key
-			voice_note[voice] = 0; // This voice is now free to be re-used.
+			opl_write_reg_masked(0xB0 + reg_single_offsets[voice], 0, 0x20); /* release key */
+			voice_note[voice] = 0; /* This voice is now free to be re-used. */
 			break;
 		}
 	}
@@ -314,20 +324,21 @@ static instrument_type* get_instrument(int id) {
 }
 
 static void midi_note_on(midi_event_type* event) {
-	byte note = event->channel.param1;
-	byte velocity = event->channel.param2;
-	byte channel = event->channel.channel;
+	byte note = event->u.channel.param1;
+	byte velocity = event->u.channel.param2;
+	byte channel = event->u.channel.channel;
 	int instrument_id = channel_instrument[channel];
 	instrument_type* instrument = get_instrument(instrument_id);
 
 	if (velocity == 0) {
 		midi_note_off(event);
 	} else {
-		// Find a free OPL voice.
+		int i;
+		/* Find a free OPL voice. */
 		int voice = -1;
 		int test_voice = last_used_voice;
-		for (int i = 0; i < NUM_OPL_VOICES; ++i) {
-			// Don't use the same voice immediately again: that note is probably still be in the release phase.
+		for (i = 0; i < NUM_OPL_VOICES; ++i) {
+			/* Don't use the same voice immediately again: that note is probably still be in the release phase. */
 			++test_voice;
 			test_voice %= NUM_OPL_VOICES;
 			if (voice_note[test_voice] == 0) {
@@ -337,9 +348,14 @@ static void midi_note_on(midi_event_type* event) {
 		}
 		last_used_voice = voice;
 		if (voice >= 0) {
-//			printf("voice %d\n", voice);
+int block;
+int f;
+word reg_offset;
+int instr_volume;
+int carrier_volume;
+/*			printf("voice %d\n", voice); */
 
-			// Set the correct instrument for this voice.
+			/* Set the correct instrument for this voice. */
 			if (voice_instrument[voice] != instrument_id) {
 				opl_write_instrument(instrument, voice);
 				voice_instrument[voice] = instrument_id;
@@ -347,29 +363,26 @@ static void midi_note_on(midi_event_type* event) {
 			voice_note[voice] = note;
 			voice_channel[voice] = channel;
 
-			// Calculate frequency for a MIDI note: note number 69 = A4 = 440 Hz.
-			// However, Prince of Persia treats notes as one octave (12 semitones) lower than that, by default.
-			// A special MIDI SysEx event is used to change the frequency of all notes.
-			int block, f;
-			get_note_block_and_f((int)event->channel.param1 - 12 + midi_semitones_higher, &block, &f);
-			word reg_offset = reg_single_offsets[voice];
-//			opl_write_reg_masked(0xB0 + reg_offset, 0, 0x20); // Turn note off first (should not be necessary)
+			/* Calculate frequency for a MIDI note: note number 69 = A4 = 440 Hz. */
+			/* However, Prince of Persia treats notes as one octave (12 semitones) lower than that, by default. */
+			/* A special MIDI SysEx event is used to change the frequency of all notes. */
+			get_note_block_and_f((int)event->u.channel.param1 - 12 + midi_semitones_higher, &block, &f);
+			reg_offset = reg_single_offsets[voice];
+/*			opl_write_reg_masked(0xB0 + reg_offset, 0, 0x20); // Turn note off first (should not be necessary) */
 			opl_write_reg(0xA0 + reg_offset, f & 0xFF);
 			opl_write_reg(0xB0 + reg_offset, 0x20 | (block << 2) | (f >> 8));
 
-			// The modulator always uses its own base volume level.
+			/* The modulator always uses its own base volume level. */
 			opl_write_reg_masked(0x40 + opl_reg_pair_offset(voice, 0), instrument->operators[0].ksl_tl, 0x3F);
 
-			// The carrier volume level is calculated as a combination of its base volume and the MIDI note velocity.
-			//PRINCE.EXE disassembly: seg009:6C3C
-			int instr_volume = instrument->operators[1].ksl_tl & 0x3F;
-			int carrier_volume = ((instr_volume + 64) * 225) / (velocity + 161);
+			/* The carrier volume level is calculated as a combination of its base volume and the MIDI note velocity. */
+			/*PRINCE.EXE disassembly: seg009:6C3C */
+			instr_volume = instrument->operators[1].ksl_tl & 0x3F;
+			carrier_volume = ((instr_volume + 64) * 225) / (velocity + 161);
 			if (carrier_volume < 64) carrier_volume = 64;
 			if (carrier_volume > 127) carrier_volume = 127;
 			carrier_volume -= 64;
 			opl_write_reg_masked(0x40 + opl_reg_pair_offset(voice, 1), carrier_volume, 0x3F);
-		} else {
-			printf("skipping note, not enough OPL voices\n");
 		}
 
 	}
@@ -378,39 +391,39 @@ static void midi_note_on(midi_event_type* event) {
 
 static void process_midi_event(midi_event_type* event) {
 	switch (event->event_type) {
-		case 0x80: // note off
+		case 0x80: /* note off */
 			midi_note_off(event);
 			break;
-		case 0x90: // note on
+		case 0x90: /* note on */
 			midi_note_on(event);
 			break;
-		case 0xC0: // program change
-			channel_instrument[event->channel.channel] = event->channel.param1;
+		case 0xC0: /* program change */
+			channel_instrument[event->u.channel.channel] = event->u.channel.param1;
 			break;
-		case 0xF0: // SysEx event:
-			if (event->sysex.length == 7) {
-				byte* data = event->sysex.data;
+		case 0xF0: /* SysEx event: */
+			if (event->u.sysex.length == 7) {
+				byte* data = event->u.sysex.data;
 				if (data[2] == 0x34 && (data[3] == 0 || data[3] == 1) && data[4] == 0) {
-					midi_semitones_higher = data[5]; // Make all notes higher by this amount.
+					midi_semitones_higher = data[5]; /* Make all notes higher by this amount. */
 				}
 			}
 			break;
-		case 0xFF: // Meta event
-			switch(event->meta.type) {
+		case 0xFF: /* Meta event */
+			switch(event->u.meta.type) {
 				default: break;
-				case 0x51: // set tempo
+				case 0x51: /* set tempo */
 				{
-					byte* data = event->meta.data;
+					byte* data = event->u.meta.data;
 					int new_tempo = (data[0]<<16) | (data[1]<<8) | (data[2]);
-					new_tempo += new_tempo / 1000 * current_midi_tempo_modifier; // tempo adjustment for specific songs
+					new_tempo += new_tempo / 1000 * current_midi_tempo_modifier; /* tempo adjustment for specific songs */
 					us_per_beat = new_tempo;
 				}
 					break;
-				case 0x54: // SMTPE offset
+				case 0x54: /* SMTPE offset */
 					break;
-				case 0x58: // time signature
+				case 0x58: /* time signature */
 					break;
-				case 0x2F: // end of track
+				case 0x2F: /* end of track */
 					break;
 			}
 			break;
@@ -422,25 +435,30 @@ static void process_midi_event(midi_event_type* event) {
 
 
 void midi_callback(void *userdata, Uint8 *stream, int len) {
+	int frames_needed;
 	if (!midi_playing || len <= 0) return;
-	int frames_needed = len / 4;
+	frames_needed = len / 4;
 	while (frames_needed > 0) {
 		if (ticks_to_next_pause > 0) {
-			// Fill the audio buffer (we have already processed the MIDI events up till this point)
-			// fudge: time is counted in 1/10000 output frames instead of 64-bit microseconds and floats.
-			// A tick lasts us_per_beat / ticks_per_beat us; only the ticks this call can reach are multiplied,
-			// so nothing overflows 32 bits.
+			short* temp_buffer;
+			unsigned int elapsed_units;
+			int ticks_elapsed;
+			/* Fill the audio buffer (we have already processed the MIDI events up till this point) */
+			/* fudge: time is counted in 1/10000 output frames instead of 64-bit microseconds and floats. */
+			/* A tick lasts us_per_beat / ticks_per_beat us; only the ticks this call can reach are multiplied, */
+			/* so nothing overflows 32 bits. */
 			unsigned int frame_units_per_tick = MAX(1u, us_per_beat * (unsigned int)(mixing_freq / 100) / ticks_per_beat);
 			unsigned int needed_units = frames_needed * 10000u;
 			int advance_frames = frames_needed;
 			if ((unsigned int)ticks_to_next_pause <= (needed_units + midi_tick_fraction) / frame_units_per_tick + 1) {
 				int units_to_pause = (int)(ticks_to_next_pause * frame_units_per_tick) - (int)midi_tick_fraction;
-				advance_frames = MIN(frames_needed, MAX(0, (units_to_pause + 9999) / 10000)); // round up.
+				advance_frames = MIN(frames_needed, MAX(0, (units_to_pause + 9999) / 10000)); /* round up. */
 			}
-			short* temp_buffer = malloc(advance_frames * 4 + 4);
+			temp_buffer = malloc(advance_frames * 4 + 4);
 			OPL3_GenerateStream(&opl_chip, temp_buffer, advance_frames);
 			if (is_sound_on && enable_music) {
-				for (int sample = 0; sample < advance_frames * 2; ++sample) {
+				int sample;
+				for (sample = 0; sample < advance_frames * 2; ++sample) {
 					((short*)stream)[sample] += temp_buffer[sample];
 				}
 			}
@@ -448,9 +466,9 @@ void midi_callback(void *userdata, Uint8 *stream, int len) {
 
 			frames_needed -= advance_frames;
 			stream += advance_frames * 4;
-			// Advance the current MIDI tick position, keeping the part of a tick that has elapsed.
-			unsigned int elapsed_units = advance_frames * 10000u + midi_tick_fraction;
-			int ticks_elapsed = (int)(elapsed_units / frame_units_per_tick);
+			/* Advance the current MIDI tick position, keeping the part of a tick that has elapsed. */
+			elapsed_units = advance_frames * 10000u + midi_tick_fraction;
+			ticks_elapsed = (int)(elapsed_units / frame_units_per_tick);
 			midi_tick_fraction = elapsed_units % frame_units_per_tick;
 			if (ticks_elapsed > ticks_to_next_pause) {
 				midi_tick_fraction += (ticks_elapsed - ticks_to_next_pause) * frame_units_per_tick;
@@ -459,9 +477,10 @@ void midi_callback(void *userdata, Uint8 *stream, int len) {
 			midi_current_pos += ticks_elapsed;
 			ticks_to_next_pause -= ticks_elapsed;
 		} else {
-			// Need to process MIDI events on one or more tracks.
+			int track_index;
+			/* Need to process MIDI events on one or more tracks. */
 			int num_finished_tracks = 0;
-			for (int track_index = 0; track_index < num_midi_tracks; ++track_index) {
+			for (track_index = 0; track_index < num_midi_tracks; ++track_index) {
 				midi_track_type* track = &midi_tracks[track_index];
 
 				while (midi_current_pos >= track->next_pause_tick) {
@@ -469,10 +488,10 @@ void midi_callback(void *userdata, Uint8 *stream, int len) {
 					if (events_left > 0) {
 						midi_event_type* event = &track->events[track->event_index];
 						track->event_index++;
-//						print_midi_event(track_index, track->event_index-1, event);
+/*						print_midi_event(track_index, track->event_index-1, event); */
 						process_midi_event(event);
 
-						// Need to look ahead: must delay processing of the next event, if there is a pause.
+						/* Need to look ahead: must delay processing of the next event, if there is a pause. */
 						if (events_left > 1) {
 							midi_event_type* next_event = &track->events[track->event_index];
 							if (next_event->delta_time != 0) {
@@ -480,40 +499,40 @@ void midi_callback(void *userdata, Uint8 *stream, int len) {
 							}
 						}
 					} else {
-						// reached the last event in this track.
+						/* reached the last event in this track. */
 						++num_finished_tracks;
 						break;
 					}
 				}
 			}
 			if (num_finished_tracks >= num_midi_tracks) {
-				// All tracks have finished. Fill the remaining samples with silence and stop playback.
+				/* All tracks have finished. Fill the remaining samples with silence and stop playback. */
 				SDL_memset(stream, 0, frames_needed * 4);
-//				printf("midi_callback(): sound ended\n");
+/*				printf("midi_callback(): sound ended\n"); */
 				SDL_LockAudio();
 				midi_playing = 0;
 				free_parsed_midi(&parsed_midi);
 				SDL_UnlockAudio();
 				return;
 			} else {
-				// Need to delay (let the OPL chip do its work) until one of the tracks needs to process a MIDI event again.
+				int i;
+				/* Need to delay (let the OPL chip do its work) until one of the tracks needs to process a MIDI event again. */
 				int64_t first_next_pause_tick = INT64_MAX;
-				for (int i = 0; i < num_midi_tracks; ++i) {
+				for (i = 0; i < num_midi_tracks; ++i) {
 					midi_track_type* track = &midi_tracks[i];
 					if (track->event_index >= track->num_events || midi_current_pos >= track->next_pause_tick) continue;
 					first_next_pause_tick = MIN(first_next_pause_tick, track->next_pause_tick);
 				}
 				if (first_next_pause_tick == INT64_MAX) {
-					printf("MIDI: Couldn't figure out how long to delay (this is a bug)\n");
 					quit(1);
 				}
 				ticks_to_next_pause = (int)(first_next_pause_tick - midi_current_pos);
 				if (ticks_to_next_pause < 0) {
-					printf("Tried to delay a negative amount of time (this is a bug)\n"); // This should never happen?
+ /* This should never happen? */
 					quit(1);
 				}
-//				printf("                             delaying %d ticks = %.3f s\n",
-//				       ticks_to_next_pause, (((us_per_beat / ticks_per_beat) * (dword)ticks_to_next_pause) / 1e6f));
+/*				printf("                             delaying %d ticks = %.3f s\n", */
+/*				       ticks_to_next_pause, (((us_per_beat / ticks_per_beat) * (dword)ticks_to_next_pause) / 1e6f)); */
 			}
 		}
 	}
@@ -522,7 +541,7 @@ void midi_callback(void *userdata, Uint8 *stream, int len) {
 
 void stop_midi() {
 	if (!midi_playing) return;
-//	SDL_PauseAudio(1);
+/*	SDL_PauseAudio(1); */
 	SDL_LockAudio();
 	midi_playing = 0;
 	free_parsed_midi(&parsed_midi);
@@ -534,22 +553,20 @@ void free_midi_resources(void) {
 }
 
 void init_midi() {
+	int size;
+	dat_type* dathandle;
 	static bool initialized = false;
 	if (initialized) return;
 	initialized = true;
 
-	instruments = &hardcoded_instrument; // unused if instruments can be loaded normally.
-	int size;
-	dat_type* dathandle = open_dat("PRINCE.DAT", 0);
+	instruments = &hardcoded_instrument; /* unused if instruments can be loaded normally. */
+	dathandle = open_dat("PRINCE.DAT", 0);
 	instruments_data = load_from_opendats_alloc(1, "bin", NULL, &size);
-	if (!instruments_data) {
-		printf("Missing MIDI instruments data (resource 1)\n");
-	} else {
+	if (instruments_data) {
 		num_instruments = *(byte*)instruments_data;
 		if (size == 1 + num_instruments*(int)sizeof(instrument_type)) {
 			instruments = (instrument_type*) ((byte*)instruments_data+1);
 		} else {
-			printf("MIDI instruments data (resource 1) is not the expected size\n");
 			num_instruments = 1;
 		}
 	}
@@ -557,26 +574,27 @@ void init_midi() {
 }
 
 void play_midi_sound(sound_buffer_type* buffer) {
+	int voice;
+	int channel;
 	stop_midi();
 	if (buffer == NULL) return;
 	init_digi();
 	if (digi_unavailable) return;
 	init_midi();
 
-	if (!parse_midi((midi_raw_chunk_type*) &buffer->midi, &parsed_midi)) {
-		printf("Error reading MIDI music\n");
+	if (!parse_midi((midi_raw_chunk_type*) &buffer->u.midi, &parsed_midi)) {
 		return;
 	}
 
-	// Initialize the OPL chip.
+	/* Initialize the OPL chip. */
 	opl_reset(digi_audiospec->freq);
-	opl_write_reg(0x105, 0x01); // OPL3 enable (note: the PoP1 Adlib sounds don't actually use OPL3 extensions)
-	for (int voice = 0; voice < NUM_OPL_VOICES; ++voice) {
+	opl_write_reg(0x105, 0x01); /* OPL3 enable (note: the PoP1 Adlib sounds don't actually use OPL3 extensions) */
+	for (voice = 0; voice < NUM_OPL_VOICES; ++voice) {
 		opl_write_instrument(&instruments[0], voice);
 		voice_instrument[voice] = 0;
 		voice_note[voice] = 0;
 	}
-	for (int channel = 0; channel < MAX_MIDI_CHANNELS; channel++) {
+	for (channel = 0; channel < MAX_MIDI_CHANNELS; channel++) {
 		channel_instrument[channel] = channel;
 	}
 
@@ -586,7 +604,7 @@ void play_midi_sound(sound_buffer_type* buffer) {
 	midi_tracks = parsed_midi.tracks;
 	num_midi_tracks = parsed_midi.num_tracks;
 	midi_semitones_higher = 0;
-	us_per_beat = 500000; // default tempo (500000 us/beat == 120 bpm)
+	us_per_beat = 500000; /* default tempo (500000 us/beat == 120 bpm) */
 	current_midi_tempo_modifier = midi_tempo_modifiers[current_sound];
 	ticks_per_beat = parsed_midi.ticks_per_beat;
 	mixing_freq = digi_audiospec->freq;

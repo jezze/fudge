@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 The authors of this program may be contacted at https://forum.princed.org
 */
 
-// SEG000.C
+/* SEG000.C */
 void pop_main(void);
 void init_game_main(void);
 void start_game(void);
@@ -77,11 +77,11 @@ void show_splash(void);
 #ifdef USE_QUICKSAVE
 void check_quick_op(void);
 void restore_room_after_quick_load(void);
-#endif // USE_QUICKSAVE
+#endif /* USE_QUICKSAVE */
 const char* get_writable_file_path(char* custom_path_buffer, size_t max_len, const char* file_name);
 void redefine_key(const char* name, int* key);
 
-// SEG001.C
+/* SEG001.C */
 int proc_cutscene_frame(int wait_frames);
 void play_both_seq(void);
 void draw_proom_drects(void);
@@ -129,7 +129,7 @@ void show_hof_text(rect_type* rect,int x_align,int y_align, const char* text);
 int fade_in_1(void);
 int fade_out_1(void);
 
-// SEG002.C
+/* SEG002.C */
 void do_init_shad(const byte* source,int seq_index);
 void get_guard_hp(void);
 void check_shadow(void);
@@ -182,7 +182,7 @@ void autocontrol_shadow_level5(void);
 void autocontrol_shadow_level6(void);
 void autocontrol_shadow_level12(void);
 
-// SEG003.C
+/* SEG003.C */
 void init_game(int level);
 void play_level(int level_number);
 void do_startpos(void);
@@ -206,7 +206,7 @@ void do_mouse(void);
 int flash_if_hurt(void);
 void remove_flash_if_hurt(void);
 
-// SEG004.C
+/* SEG004.C */
 void check_collisions(void);
 void move_coll_to_prev(void);
 void get_row_collision_data(short row,sbyte* row_coll_room_ptr,byte* row_coll_flags_ptr);
@@ -234,7 +234,7 @@ int check_chomped_here(void);
 int dist_from_wall_forward(byte tiletype);
 int dist_from_wall_behind(byte tiletype);
 
-// SEG005.C
+/* SEG005.C */
 void seqtbl_offset_char(short seq_index);
 void seqtbl_offset_opp(int seq_index);
 void do_fall(void);
@@ -277,7 +277,7 @@ void parry(void);
 void teleport();
 #endif
 
-// SEG006.C
+/* SEG006.C */
 int get_tile(int room,int col,int row);
 int find_room_of_tile(void);
 int get_tilepos(int tile_col,int tile_row);
@@ -362,7 +362,7 @@ void inc_curr_row(void);
 bool check_grab_run_jump(void);
 #endif
 
-// SEG007.C
+/* SEG007.C */
 void process_trobs(void);
 void animate_tile(void);
 short is_trob_in_drawn_room(void);
@@ -440,7 +440,7 @@ void check_loose_fall_on_kid(void);
 void fell_on_your_head(void);
 void play_door_sound_if_visible(int sound_id);
 
-// SEG008.C
+/* SEG008.C */
 void redraw_room(void);
 void load_room_links(void);
 void draw_room(void);
@@ -516,10 +516,10 @@ void draw_left_mark (word arg3, word arg2, word arg1);
 void draw_right_mark (word arg2, word arg1);
 image_type* get_image(short chtab_id, int id);
 
-// SEG009.C
+/* SEG009.C */
 void sdlperror(const char* header);
 bool file_exists(const char* filename);
-// fudge: paths are resolved against the data directory in port.c
+/* fudge: paths are resolved against the data directory in port.c */
 #define locate_file(filename) (filename)
 
 int read_key(void);
@@ -605,7 +605,7 @@ void do_simple_wait(int timer_index);
 void process_events(void);
 void idle(void);
 void init_copyprot_dialog(void);
-int showmessage(char *text,int arg_4,void *arg_0);
+int showmessage(char *text);
 dialog_type* make_dialog_info(dialog_settings_type* settings, rect_type* dialog_rect,
                                             rect_type* text_rect, peel_type* dialog_peel);
 void calc_dialog_peel_rect(dialog_type* dialog);
@@ -630,13 +630,10 @@ int has_timer_stopped(int index);
 sound_buffer_type* load_sound(int index);
 void free_sound(sound_buffer_type* buffer);
 
-// SEQTABLE.C
+/* SEQTABLE.C */
 void apply_seqtbl_patches(void);
-#ifdef CHECK_SEQTABLE_MATCHES_ORIGINAL
-void check_seqtable_matches_original();
-#endif
 
-// OPTIONS.C
+/* OPTIONS.C */
 void turn_fixes_and_enhancements_on_off(byte new_state);
 void turn_custom_options_on_off(byte new_state);
 void set_options_to_default(void);
@@ -645,7 +642,7 @@ void check_mod_param(void);
 void load_mod_options(void);
 void load_dos_exe_modifications(const char* folder_name);
 
-// REPLAY.C
+/* REPLAY.C */
 #ifdef USE_REPLAY
 void start_with_replay_file(const char *filename);
 void init_record_replay(void);
@@ -665,14 +662,14 @@ void key_press_while_recording(int* key_ptr);
 void key_press_while_replaying(int* key_ptr);
 #endif
 
-// lighting.c
+/* lighting.c */
 #ifdef USE_LIGHTING
 void init_lighting(void);
 void redraw_lighting(void);
 void update_lighting(const rect_type* source_rect_ptr);
 #endif
 
-// screenshot.c
+/* screenshot.c */
 #ifdef USE_SCREENSHOT
 void save_screenshot(void);
 void auto_screenshot(void);
@@ -681,7 +678,7 @@ void init_screenshot(void);
 void save_level_screenshot(bool want_extras);
 #endif
 
-// menu.c
+/* menu.c */
 #ifdef USE_MENU
 void init_menu(void);
 void menu_scroll(int y);
@@ -693,7 +690,7 @@ void load_ingame_settings(void);
 void menu_was_closed(void);
 #endif
 
-// midi.c
+/* midi.c */
 void stop_midi(void);
 void init_midi(void);
 void midi_callback(void *userdata, Uint8 *stream, int len);

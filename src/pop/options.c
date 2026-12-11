@@ -20,7 +20,7 @@ The authors of this program may be contacted at https://forum.princed.org
 
 #include "common.h"
 
-// fudge: no SDLPoP.ini, mods or PRINCE.EXE modifications, only the defaults.
+/* fudge: no SDLPoP.ini, mods or PRINCE.EXE modifications, only the defaults. */
 
 void turn_fixes_and_enhancements_on_off(byte new_state) {
 	use_fixes_and_enhancements = new_state;
@@ -56,8 +56,8 @@ void set_options_to_default() {
 #ifdef USE_LIGHTING
 	enable_lighting = 0;
 #endif
-	// By default, all the fixes are used, unless otherwise specified.
-	// So, if one of these options is omitted from the INI file, they default to true.
+	/* By default, all the fixes are used, unless otherwise specified. */
+	/* So, if one of these options is omitted from the INI file, they default to true. */
 	memset(&fixes_saved, 1, sizeof(fixes_saved));
 	custom_saved = custom_defaults;
 	turn_fixes_and_enhancements_on_off(0);

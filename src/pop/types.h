@@ -24,7 +24,7 @@ The authors of this program may be contacted at https://forum.princed.org
 #include "sdl.h"
 
 #if SDL_BYTEORDER != SDL_LIL_ENDIAN
-//#error This program is not (yet) prepared for big endian CPUs, please contact the author.
+/*#error This program is not (yet) prepared for big endian CPUs, please contact the author. */
 #endif
 
 #if SDL_BYTEORDER == SDL_BIG_ENDIAN
@@ -39,10 +39,10 @@ The authors of this program may be contacted at https://forum.princed.org
   #define Amsk 0xff000000
 #endif
 
-// This macro is from SDL_types.h / SDL_stdinc.h .
-// It used to be #undefined at the end of that file, but since some time in 2006 it's kept available.
-// And SDL's definition changed in SDL 2.0.6, which caused a warning at this redefinition.
-// So we should just use the macro from SDL and not define our own.
+/* This macro is from SDL_types.h / SDL_stdinc.h . */
+/* It used to be #undefined at the end of that file, but since some time in 2006 it's kept available. */
+/* And SDL's definition changed in SDL 2.0.6, which caused a warning at this redefinition. */
+/* So we should just use the macro from SDL and not define our own. */
 /* Make sure the types really have the right sizes */
 /*
 #define SDL_COMPILE_TIME_ASSERT(name, x)               \
@@ -117,17 +117,17 @@ enum tiles {
 	tiles_3_pillar = 3,
 	tiles_4_gate = 4,
 	tiles_5_stuck = 5,
-	tiles_6_closer = 6, // a.k.a. drop button
-	tiles_7_doortop_with_floor = 7, // a.k.a. tapestry
+	tiles_6_closer = 6, /* a.k.a. drop button */
+	tiles_7_doortop_with_floor = 7, /* a.k.a. tapestry */
 	tiles_8_bigpillar_bottom = 8,
 	tiles_9_bigpillar_top = 9,
 	tiles_10_potion = 10,
 	tiles_11_loose = 11,
-	tiles_12_doortop = 12, // a.k.a. tapestry top
+	tiles_12_doortop = 12, /* a.k.a. tapestry top */
 	tiles_13_mirror = 13,
-	tiles_14_debris = 14, // a.k.a. broken floor
-	tiles_15_opener = 15, // a.k.a. raise button
-	tiles_16_level_door_left = 16, // a.k.a. exit door
+	tiles_14_debris = 14, /* a.k.a. broken floor */
+	tiles_15_opener = 15, /* a.k.a. raise button */
+	tiles_16_level_door_left = 16, /* a.k.a. exit door */
 	tiles_17_level_door_right = 17,
 	tiles_18_chomper = 18,
 	tiles_19_torch = 19,
@@ -137,7 +137,7 @@ enum tiles {
 	tiles_23_balcony_left = 23,
 	tiles_24_balcony_right = 24,
 	tiles_25_lattice_pillar = 25,
-	tiles_26_lattice_down = 26, // a.k.a. lattice support
+	tiles_26_lattice_down = 26, /* a.k.a. lattice support */
 	tiles_27_lattice_small = 27,
 	tiles_28_lattice_left = 28,
 	tiles_29_lattice_right = 29,
@@ -159,20 +159,18 @@ enum chtabs {
 
 enum blitters {
 	blitters_0_no_transp = 0,
-	// It seems to me that the "or" blitter can be safely replaced with the "transparent" blitter.
+	/* It seems to me that the "or" blitter can be safely replaced with the "transparent" blitter. */
 	blitters_2_or = 2,
-	blitters_3_xor = 3, // used for the shadow
+	blitters_3_xor = 3, /* used for the shadow */
 	blitters_white = 8,
 	blitters_9_black = 9,
 	blitters_10h_transp = 0x10,
 	/* 0x40..0x4F will draw a monochrome image with color 0..15 */
 	blitters_40h_mono = 0x40,
-	blitters_46h_mono_6 = 0x46, // used for palace wall patterns
-	blitters_4Ch_mono_12 = 0x4C, // used for chomper blood
-#ifdef USE_COLORED_TORCHES
+	blitters_46h_mono_6 = 0x46, /* used for palace wall patterns */
+	blitters_4Ch_mono_12 = 0x4C, /* used for chomper blood */
 	blitters_colored_flame = 0x100,
-	blitters_colored_flame_last = 0x13F,
-#endif
+	blitters_colored_flame_last = 0x13F
 };
 
 enum full_image_id {
@@ -238,12 +236,12 @@ typedef struct level_type {
 } level_type;
 SDL_COMPILE_TIME_ASSERT(level_size, sizeof(level_type) == 2305);
 
-// Unused fields are cleared in reset_level_unused_fields().
+/* Unused fields are cleared in reset_level_unused_fields(). */
 
-// On the original levels, roomxs[] and roomys[] contain the x/y coordinates of the rooms. They were used by Mechner's level editor.
+/* On the original levels, roomxs[] and roomys[] contain the x/y coordinates of the rooms. They were used by Mechner's level editor. */
 
-// fill_2[] is used by RoomShaker: If you place a Debug Start in RoomShaker,
-// the start_* fields will contain the location of the Debug Start, and fill_2[] will contain the location of the Player Start.
+/* fill_2[] is used by RoomShaker: If you place a Debug Start in RoomShaker, */
+/* the start_* fields will contain the location of the Debug Start, and fill_2[] will contain the location of the Player Start. */
 
 #pragma pack(pop)
 
@@ -258,8 +256,8 @@ typedef struct chtab_type {
 	word n_images;
 	word chtab_palette_bits;
 	word has_palette_bits;
-	// This is a variable-size array, with n_images elements.
-	image_type* images[];
+	/* Points just past the struct, to n_images elements. */
+	image_type** images;
 } chtab_type;
 
 typedef struct full_image_type {
@@ -296,7 +294,7 @@ typedef struct char_type {
 	sbyte curr_row;
 	byte action;
 	sbyte fall_x;
-	sbyte fall_y; //Falling speed, but also used to check falling distance (less than 22 = one row, less than 33 = two rows)
+	sbyte fall_y; /*Falling speed, but also used to check falling distance (less than 22 = one row, less than 33 = two rows) */
 	byte room;
 	byte repeat;
 	byte charid;
@@ -349,17 +347,17 @@ typedef struct objtable_type {
 typedef struct frame_type {
 	byte image;
 
-	// 0x3F: sword image
-	// 0xC0: chtab
+	/* 0x3F: sword image */
+	/* 0xC0: chtab */
 	byte sword;
 
 	sbyte dx;
 	sbyte dy;
 
-	// 0x1F: weight x
-	// 0x20: thin
-	// 0x40: needs floor
-	// 0x80: even/odd pixel
+	/* 0x1F: weight x */
+	/* 0x20: thin */
+	/* 0x40: needs floor */
+	/* 0x80: even/odd pixel */
 	byte flags;
 } frame_type;
 
@@ -367,7 +365,7 @@ enum frame_flags {
 	FRAME_WEIGHT_X = 0x1F,
 	FRAME_THIN = 0x20,
 	FRAME_NEEDS_FLOOR = 0x40,
-	FRAME_EVEN_ODD_PIXEL = 0x80,
+	FRAME_EVEN_ODD_PIXEL = 0x80
 };
 
 typedef struct trob_type {
@@ -400,7 +398,7 @@ enum actions {
 	actions_5_bumped        = 5,
 	actions_6_hang_straight = 6,
 	actions_7_turn          = 7,
-	actions_99_hurt         = 99,
+	actions_99_hurt         = 99
 };
 
 typedef struct sword_table_type {
@@ -425,17 +423,19 @@ SDL_COMPILE_TIME_ASSERT(dat_res_size, sizeof(dat_res_type) == 8);
 
 typedef struct dat_table_type {
 	Uint16 res_count;
-	dat_res_type entries[];
 } dat_table_type;
 SDL_COMPILE_TIME_ASSERT(dat_table_size, sizeof(dat_table_type) == 2);
+/* The res_count entries follow the struct. */
+#define DAT_TABLE_ENTRIES(table) ((dat_res_type*)((table) + 1))
 
 typedef struct image_data_type {
 	Uint16 height;
 	Uint16 width;
 	Uint16 flags;
-	byte data[];
 } image_data_type;
 SDL_COMPILE_TIME_ASSERT(image_data_size, sizeof(image_data_type) == 6);
+/* The pixel data follows the struct. */
+#define IMAGE_DATA(image) ((byte*)((image) + 1))
 #pragma pack(pop)
 
 typedef struct dat_type {
@@ -443,7 +443,7 @@ typedef struct dat_type {
 	FILE* handle;
 	char filename[POP_MAX_PATH];
 	dat_table_type* dat_table;
-	// handle and dat_table are NULL if the DAT is a directory.
+	/* handle and dat_table are NULL if the DAT is a directory. */
 } dat_type;
 
 typedef void (*cutscene_ptr_type)(void);
@@ -491,9 +491,13 @@ typedef struct rawfont_type {
 	short height_below_baseline;
 	short space_between_lines;
 	short space_between_chars;
-	word offsets[];
 } rawfont_type;
 SDL_COMPILE_TIME_ASSERT(rawfont_type, sizeof(rawfont_type) == 10);
+/* One entry per character follows the struct; packed, so it may be unaligned. */
+typedef struct rawfont_offset_type {
+	word value;
+} rawfont_offset_type;
+#define RAWFONT_OFFSETS(font) ((rawfont_offset_type*)((font) + 1))
 #pragma pack(pop)
 
 #endif
@@ -511,58 +515,55 @@ enum sound_type {
 	sound_chunk = 3,
 	sound_music = 4,
 	sound_ogg = 5,
-	sound_digi_converted = 6,
+	sound_digi_converted = 6
 };
 
 #pragma pack(push,1)
 
 typedef struct note_type {
-	word frequency; // 0x00 or 0x01 = rest, 0x12 = end
+	word frequency; /* 0x00 or 0x01 = rest, 0x12 = end */
 	byte length;
 } note_type;
 SDL_COMPILE_TIME_ASSERT(note_type, sizeof(note_type) == 3);
 
-typedef struct speaker_type { // IBM
+typedef struct speaker_type { /* IBM */
 	word tempo;
-	note_type notes[];
 } speaker_type;
 SDL_COMPILE_TIME_ASSERT(speaker_type, sizeof(speaker_type) == 2);
+/* The notes follow the struct. */
+#define SPEAKER_NOTES(speaker) ((note_type*)((speaker) + 1))
 
-typedef struct digi_type { // wave in 1.0 and 1.1
+typedef struct digi_type { /* wave in 1.0 and 1.1 */
 	word sample_rate;
 	word sample_count;
 	word unknown;
-	byte sample_size; // =8
-	byte samples[];
+	byte sample_size; /* =8 */
 } digi_type;
 SDL_COMPILE_TIME_ASSERT(digi_type, sizeof(digi_type) == 7);
 
-typedef struct digi_new_type { // wave in 1.3 and 1.4 (and PoP2)
+typedef struct digi_new_type { /* wave in 1.3 and 1.4 (and PoP2) */
 	word sample_rate;
-	byte sample_size; // =8
+	byte sample_size; /* =8 */
 	word sample_count;
 	word unknown;
 	word unknown2;
-	byte samples[];
 } digi_new_type;
 SDL_COMPILE_TIME_ASSERT(digi_new_type, sizeof(digi_new_type) == 9);
+/* The samples follow the struct (digi_type or digi_new_type). */
+#define DIGI_SAMPLES(digi) ((byte*)((digi) + 1))
 
 typedef struct midi_type {
 	char chunk_type[4];
 	dword chunk_length;
-	union {
-		struct {
-			word format;
-			word num_tracks;
-			word delta;
-			byte tracks[0];
-		} header;
-		byte data[0];
-	};
+	struct {
+		word format;
+		word num_tracks;
+		word delta;
+	} header;
 } midi_type;
 
 typedef struct ogg_type {
-	//byte sample_size; // =16
+	/*byte sample_size; // =16 */
 	int total_length;
 	byte* file_contents;
 	void* decoder;
@@ -570,7 +571,7 @@ typedef struct ogg_type {
 
 typedef struct converted_audio_type {
 	int length;
-	short * samples; //FIXME: crash in PSP when using flexible arrays (??)
+	short * samples; /*FIXME: crash in PSP when using flexible arrays (??) */
 } converted_audio_type;
 
 typedef struct sound_buffer_type {
@@ -582,22 +583,18 @@ typedef struct sound_buffer_type {
 		midi_type midi;
 		ogg_type ogg;
 		converted_audio_type converted;
-	};
+	} u;
 } sound_buffer_type;
 
 
 typedef struct midi_raw_chunk_type {
 	char chunk_type[4];
 	dword chunk_length;
-	union {
-		struct {
-			word format;
-			word num_tracks;
-			word time_division;
-			byte tracks[0];
-		} header;
-		byte data[0];
-	};
+	struct {
+		word format;
+		word num_tracks;
+		word time_division;
+	} header;
 } midi_raw_chunk_type;
 
 #pragma pack(pop)
@@ -620,7 +617,7 @@ typedef struct midi_event_type {
 			dword length;
 			byte* data;
 		} meta;
-	};
+	} u;
 
 } midi_event_type;
 
@@ -661,7 +658,7 @@ SDL_COMPILE_TIME_ASSERT(instrument_type, sizeof(instrument_type) == 16);
 
 #pragma pack(pop)
 
-struct dialog_type; // (declaration only)
+struct dialog_type; /* (declaration only) */
 typedef struct dialog_settings_type {
 	void (* method_1) (struct dialog_type *dialog);
 	void (* method_2_frame) (struct dialog_type *dialog);
@@ -714,10 +711,10 @@ enum soundids {
 	sound_28_death_in_fight = 28,
 	sound_29_meet_Jaffar = 29,
 	sound_30_big_potion = 30,
-	//sound_31 = 31,
+	/*sound_31 = 31, */
 	sound_32_shadow_music = 32,
 	sound_33_small_potion = 33,
-	//sound_34 = 34,
+	/*sound_34 = 34, */
 	sound_35_cutscene_8_9 = 35,
 	sound_36_out_of_time = 36,
 	sound_37_victory = 37,
@@ -725,7 +722,7 @@ enum soundids {
 	sound_39_low_weight = 39,
 	sound_40_cutscene_12_short_time = 40,
 	sound_41_end_level_music = 41,
-	//sound_42 = 42,
+	/*sound_42 = 42, */
 	sound_43_victory_Jaffar = 43,
 	sound_44_skel_alive = 44,
 	sound_45_jump_through_mirror = 45,
@@ -739,14 +736,14 @@ enum soundids {
 	sound_53_story_3_Jaffar_comes = 53,
 	sound_54_intro_music = 54,
 	sound_55_story_1_absence = 55,
-	sound_56_ending_music = 56,
+	sound_56_ending_music = 56
 };
 
 #define NUM_TIMERS 3
 enum timerids {
 	timer_0 = 0,
 	timer_1 = 1,
-	timer_2 = 2,
+	timer_2 = 2
 };
 
 enum frameids {
@@ -975,12 +972,12 @@ enum frameids {
 	frame_237_sheathe = 237,
 	frame_238_sheathe = 238,
 	frame_239_sheathe = 239,
-	frame_240_sheathe = 240,
+	frame_240_sheathe = 240
 };
 
 enum altset2ids {
-	alt2frame_54_Vstand = 54,
-	//... incomplete
+	alt2frame_54_Vstand = 54
+	/*... incomplete */
 };
 
 enum seqids {
@@ -1086,9 +1083,7 @@ enum seqids {
 	seq_111_princess_stand_up_PV2 = 111,
 	seq_112_princess_crouch_down_PV2 = 112,
 	seq_114_mouse_stand = 114,
-#ifdef USE_TELEPORTS
-	seq_teleport = 115,
-#endif
+	seq_teleport = 115
 };
 
 enum seqtbl_instructions {
@@ -1106,7 +1101,7 @@ enum seqtbl_instructions {
 	SEQ_SOUND = 0xF2,
 	SEQ_END_LEVEL = 0xF1,
 	SEQ_GET_ITEM = 0xF3,
-	SEQ_DIE = 0xF6,
+	SEQ_DIE = 0xF6
 };
 
 enum seqtbl_sounds {
@@ -1114,7 +1109,7 @@ enum seqtbl_sounds {
 	SND_FOOTSTEP = 1,
 	SND_BUMP = 2,
 	SND_DRINK = 3,
-	SND_LEVEL = 4,
+	SND_LEVEL = 4
 };
 
 enum colorids {
@@ -1133,59 +1128,33 @@ enum colorids {
 	color_12_brightred = 12,
 	color_13_brightmagenta = 13,
 	color_14_brightyellow = 14,
-	color_15_brightwhite = 15,
+	color_15_brightwhite = 15
 };
 
 #ifdef USE_REPLAY
 enum replay_special_moves {
-	MOVE_RESTART_LEVEL = 1, // player pressed Ctrl+A
-	MOVE_EFFECT_END = 2,    // music stops, causing the end of feather effect or level 1 crouch immobilization
+	MOVE_RESTART_LEVEL = 1, /* player pressed Ctrl+A */
+	MOVE_EFFECT_END = 2    /* music stops, causing the end of feather effect or level 1 crouch immobilization */
 };
 
 enum replay_seek_targets {
 	replay_seek_0_next_room = 0,
 	replay_seek_1_next_level = 1,
-	replay_seek_2_end = 2,
+	replay_seek_2_end = 2
 };
 #endif
 
 #define COUNT(array) ((int) (sizeof(array)/sizeof(array[0])) )
 
-// These are or'ed with SDL_SCANCODE_* constants in last_key_scancode.
+/* These are or'ed with SDL_SCANCODE_* constants in last_key_scancode. */
 enum key_modifiers {
 	WITH_SHIFT = 0x8000,
 	WITH_CTRL  = 0x4000,
-	WITH_ALT   = 0x2000,
+	WITH_ALT   = 0x2000
 };
 
-#define MAX_OPTION_VALUE_NAME_LENGTH 20
-typedef struct key_value_type {
-	char key[MAX_OPTION_VALUE_NAME_LENGTH];
-	int value;
-} key_value_type;
 
-typedef struct names_list_type {
-	byte type; // 0 = names list, 1 = key/value pair list
-	union {
-		struct {
-			const char (* data)[][MAX_OPTION_VALUE_NAME_LENGTH];
-			word count;
-		} names;
-		struct {
-			key_value_type* data;
-			word count;
-		} kv_pairs;
-	};
-} names_list_type;
-
-// Macros for declaring and initializing a names_list_type (for names lists and key/value pair lists).
-#define NAMES_LIST(listname, ...) const char listname[][MAX_OPTION_VALUE_NAME_LENGTH] = __VA_ARGS__; \
-names_list_type listname##_list = {.type=0, .names = {&listname, COUNT(listname)}}
-
-#define KEY_VALUE_LIST(listname, ...) const key_value_type listname[] = __VA_ARGS__; \
-names_list_type listname##_list = {.type=1, .kv_pairs= {(key_value_type*)&listname, COUNT(listname)}}
-
-//misaligned data == CRASH!! on PSP
+/*misaligned data == CRASH!! on PSP */
 #ifndef __PSP__
 #pragma pack(push,1)
 #endif
@@ -1328,7 +1297,7 @@ typedef struct custom_options_type {
 	byte tbl_entry_pose[16];
 	sbyte tbl_seamless_exit[16];
 
-	// guard skills
+	/* guard skills */
 	word strikeprob   [NUM_GUARD_SKILLS];
 	word restrikeprob [NUM_GUARD_SKILLS];
 	word blockprob    [NUM_GUARD_SKILLS];
@@ -1337,15 +1306,15 @@ typedef struct custom_options_type {
 	word refractimer  [NUM_GUARD_SKILLS];
 	word extrastrength[NUM_GUARD_SKILLS];
 
-	// shadow's starting positions
+	/* shadow's starting positions */
 	byte init_shad_6[8];
 	byte init_shad_5[8];
 	byte init_shad_12[8];
-	// automatic moves
-	auto_move_type demo_moves[25]; // prince on demo level
-	auto_move_type shad_drink_move[8]; // shadow on level 5
+	/* automatic moves */
+	auto_move_type demo_moves[25]; /* prince on demo level */
+	auto_move_type shad_drink_move[8]; /* shadow on level 5 */
 
-	// speeds
+	/* speeds */
 	byte base_speed;
 	byte fight_speed;
 	byte chomper_speed;
@@ -1362,7 +1331,7 @@ typedef struct directory_listing_type directory_listing_type;
 
 #define FEATHER_FALL_LENGTH 18.75
 
-// Types of gamepad input
+/* Types of gamepad input */
 enum
 {
 	JOYINPUT_DPAD_LEFT,
@@ -1379,67 +1348,67 @@ enum
 	JOYINPUT_NUM
 };
 
-// Bit-flags used for the key_state and joy_button_states arrays
+/* Bit-flags used for the key_state and joy_button_states arrays */
 enum
 {
-	KEYSTATE_HELD = (1<<0), // Key is currently held down
-	KEYSTATE_HELD_NEW = (1<<1), // Key has been pressed since last gameplay update
+	KEYSTATE_HELD = (1<<0), /* Key is currently held down */
+	KEYSTATE_HELD_NEW = (1<<1) /* Key has been pressed since last gameplay update */
 };
 
-// Enum used for input variables like control_up, control_forward, control_shift2, and etc
+/* Enum used for input variables like control_up, control_forward, control_shift2, and etc */
 enum
 {
-	// for all control_* variables:
+	/* for all control_* variables: */
 	CONTROL_RELEASED = 0,
-	// for control_shift, control_forward, control_backward, control_up, control_down, control_shift2:
+	/* for control_shift, control_forward, control_backward, control_up, control_down, control_shift2: */
 	CONTROL_IGNORE = 1,
 	CONTROL_HELD = -1,
-	// for control_x in seg000.c:
+	/* for control_x in seg000.c: */
 	CONTROL_HELD_LEFT = -1,
 	CONTROL_HELD_RIGHT = 1,
-	// for control_x elsewhere:
+	/* for control_x elsewhere: */
 	CONTROL_HELD_FORWARD = -1,
 	CONTROL_HELD_BACKWARD = 1,
-	// for control_y:
+	/* for control_y: */
 	CONTROL_HELD_UP = -1,
-	CONTROL_HELD_DOWN = 1,
+	CONTROL_HELD_DOWN = 1
 };
 
 enum
 {
-	EDGE_TYPE_CLOSER, // closer/sword/potion
-	EDGE_TYPE_WALL,   // wall/gate/tapestry/mirror/chomper
-	EDGE_TYPE_FLOOR,  // floor (nothing near char)
+	EDGE_TYPE_CLOSER, /* closer/sword/potion */
+	EDGE_TYPE_WALL,   /* wall/gate/tapestry/mirror/chomper */
+	EDGE_TYPE_FLOOR  /* floor (nothing near char) */
 };
 
-#define TILE_SIZEX 14 // Horizontal size of tile in the internal coordinate system (a tile is 32 pixels wide in screen space)
-#define TILE_MIDX 7 // Middle horizontal point of a tile
-#define TILE_RIGHTX 13 // Right-most point of a tile
-#define TILE_SIZEY 63 // Vertical size of a tile (this also matches the pixel height of tiles in screen space)
-#define SCREENSPACE_X 58 // Position of the left-most pixel in screenspace in the internal coordinate system
-#define SCREEN_TILECOUNTX 10 // Quantity of columns of tiles visible in a room
-#define SCREEN_TILECOUNTY 3 // Quantity of rows of tiles visible in a room
-#define FIRST_ONSCREEN_COLUMN 5 // Used for referencing the first column visible in screen space in the x_bump array
+#define TILE_SIZEX 14 /* Horizontal size of tile in the internal coordinate system (a tile is 32 pixels wide in screen space) */
+#define TILE_MIDX 7 /* Middle horizontal point of a tile */
+#define TILE_RIGHTX 13 /* Right-most point of a tile */
+#define TILE_SIZEY 63 /* Vertical size of a tile (this also matches the pixel height of tiles in screen space) */
+#define SCREENSPACE_X 58 /* Position of the left-most pixel in screenspace in the internal coordinate system */
+#define SCREEN_TILECOUNTX 10 /* Quantity of columns of tiles visible in a room */
+#define SCREEN_TILECOUNTY 3 /* Quantity of rows of tiles visible in a room */
+#define FIRST_ONSCREEN_COLUMN 5 /* Used for referencing the first column visible in screen space in the x_bump array */
 #define FALLING_SPEED_MAX 33
 #define FALLING_SPEED_ACCEL 3
 #define FALLING_SPEED_MAX_FEATHER 4
 #define FALLING_SPEED_ACCEL_FEATHER 1
-#define ROOMCOUNT 24 // Max quantity of rooms for any level
-#define SCREEN_GAMEPLAY_HEIGHT 192 // Portion of the screen space dedicated to gameplay graphics
-#define JOY_AXIS_NUM 6 // Max quantity of analogue inputs on a gamepad/joystick
+#define ROOMCOUNT 24 /* Max quantity of rooms for any level */
+#define SCREEN_GAMEPLAY_HEIGHT 192 /* Portion of the screen space dedicated to gameplay graphics */
+#define JOY_AXIS_NUM 6 /* Max quantity of analogue inputs on a gamepad/joystick */
 #define TROBS_MAX 30
 
-// text alignment
+/* text alignment */
 enum
 {
-	// horizontal
+	/* horizontal */
 	halign_left = -1,
 	halign_center = 0,
 	halign_right = +1,
-	// vertical
+	/* vertical */
 	valign_top = -1,
 	valign_middle = 0,
-	valign_bottom = +1,
+	valign_bottom = +1
 };
 
 #endif
