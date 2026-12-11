@@ -1,4 +1,5 @@
 {
+  scope "instance"
   defaults {
     width "1024"
     height "768"
@@ -8,5 +9,87 @@
     video-service "video/0"
     wm-service "wm"
     audio-service "mixer"
+    config-service "config"
   }
+  sections [
+    {
+      label "Sound"
+      fields [
+        {
+          path "enabled"
+          label "Sound"
+          type "choice"
+          default "on"
+          options [
+            { value "on" label "On" }
+            { value "off" label "Off" }
+          ]
+        }
+        {
+          path "volume"
+          label "Volume"
+          type "choice"
+          default "100"
+          options [
+            { value "0" label "0%" }
+            { value "10" label "10%" }
+            { value "20" label "20%" }
+            { value "30" label "30%" }
+            { value "40" label "40%" }
+            { value "50" label "50%" }
+            { value "60" label "60%" }
+            { value "70" label "70%" }
+            { value "80" label "80%" }
+            { value "90" label "90%" }
+            { value "100" label "100%" }
+          ]
+        }
+      ]
+    }
+    {
+      label "Controls"
+      fields [
+        {
+          path "key-up"
+          label "Up"
+          default "cursorup"
+        }
+        {
+          path "key-down"
+          label "Down"
+          default "cursordown"
+        }
+        {
+          path "key-left"
+          label "Left"
+          default "cursorleft"
+        }
+        {
+          path "key-right"
+          label "Right"
+          default "cursorright"
+        }
+        {
+          path "key-a"
+          label "A"
+          default "z"
+        }
+        {
+          path "key-b"
+          label "B"
+          default "x"
+        }
+        {
+          path "key-start"
+          label "Start"
+          default "enter"
+        }
+        {
+          path "key-select"
+          label "Select"
+          default "backspace"
+        }
+      ]
+    }
+  ]
 }

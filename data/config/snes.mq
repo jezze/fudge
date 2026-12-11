@@ -1,0 +1,16 @@
+{
+  enabled "on"
+  volume "100"
+  key-up "cursorup"
+  key-down "cursordown"
+  key-left "cursorleft"
+  key-right "cursorright"
+  key-a "x"
+  key-b "z"
+  key-x "s"
+  key-y "a"
+  key-l "d"
+  key-r "c"
+  key-start "enter"
+  key-select "rshift"
+}

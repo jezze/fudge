@@ -1,0 +1,12 @@
+{
+  enabled "on"
+  volume "100"
+  key-up "cursorup"
+  key-down "cursordown"
+  key-left "cursorleft"
+  key-right "cursorright"
+  key-a "z"
+  key-b "x"
+  key-start "enter"
+  key-select "backspace"
+}

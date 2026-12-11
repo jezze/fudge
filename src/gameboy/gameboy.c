@@ -6,6 +6,101 @@
 
 #define SCREENS                         16
 #define SCREENSIZE                      (LCD_WIDTH * LCD_HEIGHT * 4)
+#define VOLUME_FULL                     100
+#define KEYNAMES                        60
+#define BUTTONS                         8
+
+struct keyname
+{
+
+    unsigned int key;
+    char *name;
+
+};
+
+struct button
+{
+
+    char *option;
+    unsigned int fallback;
+    unsigned int value;
+    unsigned int key;
+
+};
+
+static struct keyname keynames[KEYNAMES] = {
+    {KEYS_KEY_A, "a"},
+    {KEYS_KEY_B, "b"},
+    {KEYS_KEY_C, "c"},
+    {KEYS_KEY_D, "d"},
+    {KEYS_KEY_E, "e"},
+    {KEYS_KEY_F, "f"},
+    {KEYS_KEY_G, "g"},
+    {KEYS_KEY_H, "h"},
+    {KEYS_KEY_I, "i"},
+    {KEYS_KEY_J, "j"},
+    {KEYS_KEY_K, "k"},
+    {KEYS_KEY_L, "l"},
+    {KEYS_KEY_M, "m"},
+    {KEYS_KEY_N, "n"},
+    {KEYS_KEY_O, "o"},
+    {KEYS_KEY_P, "p"},
+    {KEYS_KEY_Q, "q"},
+    {KEYS_KEY_R, "r"},
+    {KEYS_KEY_S, "s"},
+    {KEYS_KEY_T, "t"},
+    {KEYS_KEY_U, "u"},
+    {KEYS_KEY_V, "v"},
+    {KEYS_KEY_W, "w"},
+    {KEYS_KEY_X, "x"},
+    {KEYS_KEY_Y, "y"},
+    {KEYS_KEY_Z, "z"},
+    {KEYS_KEY_1, "1"},
+    {KEYS_KEY_2, "2"},
+    {KEYS_KEY_3, "3"},
+    {KEYS_KEY_4, "4"},
+    {KEYS_KEY_5, "5"},
+    {KEYS_KEY_6, "6"},
+    {KEYS_KEY_7, "7"},
+    {KEYS_KEY_8, "8"},
+    {KEYS_KEY_9, "9"},
+    {KEYS_KEY_0, "0"},
+    {KEYS_KEY_ENTER, "enter"},
+    {KEYS_KEY_SPACE, "space"},
+    {KEYS_KEY_BACKSPACE, "backspace"},
+    {KEYS_KEY_TAB, "tab"},
+    {KEYS_KEY_LSHIFT, "lshift"},
+    {KEYS_KEY_RSHIFT, "rshift"},
+    {KEYS_KEY_LCONTROL, "lcontrol"},
+    {KEYS_KEY_RCONTROL, "rcontrol"},
+    {KEYS_KEY_LALT, "lalt"},
+    {KEYS_KEY_RALT, "ralt"},
+    {KEYS_KEY_CURSORUP, "cursorup"},
+    {KEYS_KEY_CURSORDOWN, "cursordown"},
+    {KEYS_KEY_CURSORLEFT, "cursorleft"},
+    {KEYS_KEY_CURSORRIGHT, "cursorright"},
+    {KEYS_KEY_HOME, "home"},
+    {KEYS_KEY_END, "end"},
+    {KEYS_KEY_PAGEUP, "pageup"},
+    {KEYS_KEY_PAGEDOWN, "pagedown"},
+    {KEYS_KEY_INSERT, "insert"},
+    {KEYS_KEY_DELETE, "delete"},
+    {KEYS_KEY_COMMA, "comma"},
+    {KEYS_KEY_PERIOD, "period"},
+    {KEYS_KEY_SLASH, "slash"},
+    {KEYS_KEY_SEMICOLON, "semicolon"}
+};
+
+static struct button buttons[BUTTONS] = {
+    {"key-up", KEYS_KEY_CURSORUP, JOYPAD_UP},
+    {"key-down", KEYS_KEY_CURSORDOWN, JOYPAD_DOWN},
+    {"key-left", KEYS_KEY_CURSORLEFT, JOYPAD_LEFT},
+    {"key-right", KEYS_KEY_CURSORRIGHT, JOYPAD_RIGHT},
+    {"key-a", KEYS_KEY_Z, JOYPAD_A},
+    {"key-b", KEYS_KEY_X, JOYPAD_B},
+    {"key-start", KEYS_KEY_ENTER, JOYPAD_START},
+    {"key-select", KEYS_KEY_BACKSPACE, JOYPAD_SELECT}
+};
 
 static unsigned char rom[0x80000];
 static unsigned char cart_ram[0x20000];
@@ -19,6 +114,8 @@ static unsigned int video;
 static unsigned int keyboard;
 static unsigned int timer;
 static unsigned int wm;
+static unsigned int config;
+static unsigned int volume = VOLUME_FULL;
 static unsigned int fullscreen;
 static unsigned int wanted;
 static unsigned int screentarget;
@@ -78,49 +175,13 @@ static void setbutton(unsigned int id, unsigned int pressed)
 {
 
     unsigned char mask = 0;
+    unsigned int i;
 
-    switch (id)
+    for (i = 0; i < BUTTONS; i++)
     {
 
-    case KEYS_KEY_CURSORUP:
-        mask = JOYPAD_UP;
-
-        break;
-
-    case KEYS_KEY_CURSORLEFT:
-        mask = JOYPAD_LEFT;
-
-        break;
-
-    case KEYS_KEY_CURSORRIGHT:
-        mask = JOYPAD_RIGHT;
-
-        break;
-
-    case KEYS_KEY_CURSORDOWN:
-        mask = JOYPAD_DOWN;
-
-        break;
-
-    case KEYS_KEY_ENTER:
-        mask = JOYPAD_START;
-
-        break;
-
-    case KEYS_KEY_BACKSPACE:
-        mask = JOYPAD_SELECT;
-
-        break;
-
-    case KEYS_KEY_Z:
-        mask = JOYPAD_A;
-
-        break;
-
-    case KEYS_KEY_X:
-        mask = JOYPAD_B;
-
-        break;
+        if (buttons[i].key == id)
+            mask = buttons[i].value;
 
     }
 
@@ -165,8 +226,10 @@ static void ontimertick(struct message *message)
         for (i = 0; i < AUDIO_SAMPLES * 2; i++)
         {
 
-            sounddata[i * 2] = sound[i];
-            sounddata[i * 2 + 1] = sound[i] >> 8;
+            short sample = sound[i] * (int)volume / VOLUME_FULL;
+
+            sounddata[i * 2] = sample;
+            sounddata[i * 2 + 1] = sample >> 8;
 
         }
 
@@ -356,6 +419,56 @@ static void load(unsigned int target, unsigned int id)
 
 }
 
+static unsigned int findkey(char *name, unsigned int fallback)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < KEYNAMES; i++)
+    {
+
+        if (cstring_match(name, keynames[i].name))
+            return keynames[i].key;
+
+    }
+
+    return fallback;
+
+}
+
+static void readconfig(void)
+{
+
+    unsigned int i;
+
+    volume = (cstring_length(config_getstring("volume"))) ? config_getdecimal("volume") : VOLUME_FULL;
+
+    if (volume > VOLUME_FULL)
+        volume = VOLUME_FULL;
+
+    if (cstring_match(config_getstring("enabled"), "off"))
+        volume = 0;
+
+    for (i = 0; i < BUTTONS; i++)
+        buttons[i].key = findkey(config_getstring(buttons[i].option), buttons[i].fallback);
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    readconfig();
+
+}
+
+static void onchange(struct message *message)
+{
+
+    if (message->source == config)
+        channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+
+}
+
 static void setupaudio(void)
 {
 
@@ -435,7 +548,9 @@ static void onpath(struct message *message)
     timer = channel_lookup(config_getstring("timer-service"));
     video = channel_lookup(config_getstring("video-service"));
     wm = channel_lookup(config_getstring("wm-service"));
+    config = channel_lookup(config_getstring("config-service"));
 
+    readconfig();
     buffer_write(path, 128, message->data, message->length, 0);
 
     if (!keyboard || !timer || !video)
@@ -460,9 +575,15 @@ static void onpath(struct message *message)
     else
         enterfullscreen();
 
+    if (config)
+        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("gameboy"), "gameboy");
+
     channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
     run();
     channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    if (config)
+        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
     if (fullscreen)
         leavefullscreen();
@@ -478,6 +599,8 @@ void init(void)
 {
 
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
+    channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_PATH, onpath);
 
 }
