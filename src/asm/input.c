@@ -285,6 +285,7 @@ static void clean(struct line *source, struct line *line)
 
     unsigned int comment = core_arch()->comment;
     unsigned int quoted = 0;
+    unsigned int blank = 1;
     unsigned int i;
 
     line->count = 0;
@@ -344,11 +345,14 @@ static void clean(struct line *source, struct line *line)
 
         }
 
-        if (c == comment)
+        if (c == comment || (c == '/' && blank))
             break;
 
         if (c == '"')
             quoted = 1;
+
+        if (c != ' ' && c != '\t')
+            blank = 0;
 
         line->data[line->count++] = c;
 
