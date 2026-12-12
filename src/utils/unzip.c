@@ -146,6 +146,50 @@ static unsigned int safename(char *name)
 
 }
 
+static unsigned int makedirectories(unsigned int target, unsigned int directory, char *path, unsigned int length)
+{
+
+    unsigned int parent = directory;
+    unsigned int start = 0;
+
+    while (start < length)
+    {
+
+        unsigned int end = buffer_eachbyte(path + start, length - start, '/', 0);
+        unsigned int count = (end) ? end - 1 : length - start;
+
+        if (count)
+        {
+
+            char component[RECORD_NAMESIZE];
+            unsigned int id;
+
+            if (count >= RECORD_NAMESIZE)
+                return 0;
+
+            buffer_write(component, RECORD_NAMESIZE, path + start, count, 0);
+
+            component[count] = '\0';
+            id = fs_walk(target, parent, component);
+
+            if (!id)
+                id = fs_create(target, parent, RECORD_TYPE_DIRECTORY, component, count);
+
+            if (!id || !isdirectory(target, id))
+                return 0;
+
+            parent = id;
+
+        }
+
+        start += count + 1;
+
+    }
+
+    return parent;
+
+}
+
 static unsigned int writefile(unsigned int source, unsigned int target, unsigned int directory, char *name, unsigned char *output, unsigned int count)
 {
 
@@ -156,17 +200,12 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
     if (length)
     {
 
-        char parentpath[PATHSIZE];
-
-        buffer_write(parentpath, PATHSIZE, name, length, 0);
-
-        parentpath[length] = '\0';
-        parent = fs_walk(target, directory, parentpath);
+        parent = makedirectories(target, directory, name, length);
 
         if (!parent)
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", parentpath);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", name);
 
             return 0;
 
