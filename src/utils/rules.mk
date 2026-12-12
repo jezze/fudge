@@ -697,7 +697,7 @@ L:=\
     $(DIR_LIB)/socket/socket.a \
     $(DIR_LIB)/net/net.a \
 
-$(DIR_SRC)/utils/tls.o: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS)
+$(DIR_SRC)/utils/tls.s: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS)
 
 include $(DIR_MK)/bin.mk
 

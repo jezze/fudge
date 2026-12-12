@@ -300,7 +300,7 @@ O:=\
 
 SSL_FLAGS:=-I$(DIR_LIB)/ssl/port -I$(DIR_LIB)/ssl/inc
 
-$(DIR_LIB)/ssl/%.o: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS) -I$(DIR_LIB)/ssl/src
-$(DIR_LIB)/ssl/port/string.o: CC_FLAGS:=$(CC_FLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
+$(DIR_LIB)/ssl/%.s: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS) -I$(DIR_LIB)/ssl/src
+$(DIR_LIB)/ssl/port/string.s: CC_FLAGS:=$(CC_FLAGS) -fno-builtin -fno-tree-loop-distribute-patterns
 
 include $(DIR_MK)/lib.mk

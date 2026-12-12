@@ -94,8 +94,8 @@ L:=\
 
 DOOM_WARNINGS:=-Wno-misleading-indentation -Wno-pointer-sign -Wno-switch -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-value -Wno-unused-function -Wno-stringop-overflow -Wno-missing-braces -Wno-format
 
-$(DIR_SRC)/doom/%.o: PP_FLAGS:=$(PP_FLAGS) -DHAVE_CONFIG_H
-$(DIR_SRC)/doom/%.o: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS)) $(CC_FLAGS_FPU) -fcommon -fno-short-enums $(DOOM_WARNINGS)
+$(DIR_SRC)/doom/%.s: PP_FLAGS:=$(PP_FLAGS) -DHAVE_CONFIG_H
+$(DIR_SRC)/doom/%.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS)) $(CC_FLAGS_FPU) -fcommon -fno-short-enums $(DOOM_WARNINGS)
 
 include $(DIR_MK)/bin.mk
 
