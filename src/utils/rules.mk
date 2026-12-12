@@ -1,4 +1,16 @@
 B:=\
+    $(DIR_SRC)/utils/ar \
+
+O:=\
+    $(DIR_SRC)/utils/ar.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
     $(DIR_SRC)/utils/audiosrv \
 
 O:=\
@@ -40,6 +52,18 @@ B:=\
 
 O:=\
     $(DIR_SRC)/utils/battery.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
+    $(DIR_SRC)/utils/build \
+
+O:=\
+    $(DIR_SRC)/utils/build.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

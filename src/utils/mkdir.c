@@ -5,6 +5,59 @@
 
 static unsigned int paths;
 
+static unsigned int isdirectory(unsigned int target, unsigned int id)
+{
+
+    struct record record;
+
+    return fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY;
+
+}
+
+static unsigned int makeparents(unsigned int target, char *path, unsigned int length)
+{
+
+    unsigned int parent = fs_walk(target, 0, "");
+    unsigned int start = buffer_eachbyte(path, length, ':', 0);
+
+    while (start < length)
+    {
+
+        unsigned int end = buffer_eachbyte(path + start, length - start, '/', 0);
+        unsigned int count = (end) ? end - 1 : length - start;
+
+        if (count)
+        {
+
+            char component[RECORD_NAMESIZE];
+            unsigned int id;
+
+            if (count >= RECORD_NAMESIZE)
+                return 0;
+
+            buffer_write(component, RECORD_NAMESIZE, path + start, count, 0);
+
+            component[count] = '\0';
+            id = fs_walk(target, parent, component);
+
+            if (!id)
+                id = fs_create(target, parent, RECORD_TYPE_DIRECTORY, component, count);
+
+            if (!id || !isdirectory(target, id))
+                return 0;
+
+            parent = id;
+
+        }
+
+        start += count + 1;
+
+    }
+
+    return parent;
+
+}
+
 static void makedirectory(unsigned int source, char *input)
 {
 
@@ -25,6 +78,16 @@ static void makedirectory(unsigned int source, char *input)
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+
+        return;
+
+    }
+
+    if (cstring_match(config_getstring("parents"), "on"))
+    {
+
+        if (!makeparents(target, path, length))
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
 
         return;
 
@@ -68,7 +131,7 @@ static void onterm(struct message *message)
 {
 
     if (!paths)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: mkdir <path>...\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: mkdir [-parents on] <path>...\n");
 
 }
 

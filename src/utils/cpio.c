@@ -544,10 +544,16 @@ static void onpath(struct message *message)
 
         pathoffsets[npaths] = pathcount;
         pathcount += buffer_write(pathdata, PATHDATASIZE, message->data, length, pathcount);
+        npaths++;
 
     }
 
-    npaths++;
+    else
+    {
+
+        npaths = PATHS + 1;
+
+    }
 
 }
 

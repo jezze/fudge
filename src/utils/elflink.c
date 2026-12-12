@@ -2405,7 +2405,7 @@ static unsigned int createfile(char *path, struct file *file)
 
         unsigned int count = fs_read_full(file->target, file->id, magic, ELFHEADERSIZE, 0);
 
-        if ((count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE)) || (count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE))
+        if ((count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE)) || (!relocatable && count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE))
             return fail("Refusing to overwrite an object file or archive: ", path);
 
         if ((fs_stat(file->target, file->id, &record) && record.type == RECORD_TYPE_DIRECTORY) || !fs_remove(file->target, file->parent, file->id))
