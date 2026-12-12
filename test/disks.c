@@ -51,7 +51,7 @@ static unsigned int writeback(char *path)
 
     unsigned int target = fs_auth(path);
     unsigned int parent = (target) ? fs_walk(target, 0, "tfat:") : 0;
-    unsigned int id = (parent) ? fs_create(target, parent, "written.txt", 11) : 0;
+    unsigned int id = (parent) ? fs_create(target, parent, RECORD_TYPE_NORMAL, "written.txt", 11) : 0;
     unsigned int offset;
 
     if (!id)
@@ -112,12 +112,12 @@ static void onmain(struct message *message)
     {
 
         if (!check(paths[i]))
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s did not read back\n", paths[i]);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s did not read back\n", paths[i]);
 
     }
 
     if (!writeback("tfat:written.txt"))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "tfat:written.txt did not read back\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "tfat:written.txt did not read back\n");
 
 }
 

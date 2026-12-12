@@ -40,7 +40,7 @@ static void onmain(struct message *message)
         if (!target || !finish(target))
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sequential spawn %u failed\n", &i);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sequential spawn %u failed\n", &i);
 
             return;
 
@@ -56,7 +56,7 @@ static void onmain(struct message *message)
         if (!targets[started])
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "concurrent spawn %u failed\n", &started);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "concurrent spawn %u failed\n", &started);
 
             break;
 
@@ -68,7 +68,7 @@ static void onmain(struct message *message)
     {
 
         if (!finish(targets[i]))
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "concurrent task %u gave no status\n", &i);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "concurrent task %u gave no status\n", &i);
 
     }
 

@@ -16,10 +16,10 @@ static void onmain(struct message *message)
     unsigned int length = cstring_write_fmt(wanted, OUTPUTSIZE, 0, "verify ok %u\n", &bytes);
 
     if (count != length || !buffer_match(output, wanted, length))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "pipe gave: %w\n", output, &count);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "pipe gave: %w\n", output, &count);
 
     if (!system_run(message->source, "initrd:test/emit -bytes 100 &"))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "background pipe into the log did not run\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "background pipe into the log did not run\n");
 
 }
 

@@ -39,7 +39,7 @@ static void onmain(struct message *message)
     }
 
     if (started < HELPERS)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "only %u helpers started\n", &started);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "only %u helpers started\n", &started);
 
     while (done < started && (current = channel_poll(0, 0)))
     {
@@ -49,8 +49,8 @@ static void onmain(struct message *message)
         if (i == started)
             continue;
 
-        if (current->type == MESSAGE_TYPE_ERROR)
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%w", current->data, &current->length);
+        if (current->type == MESSAGE_TYPE_NOTIFY)
+            channel_send(message->source, MESSAGE_TYPE_NOTIFY, current->length, current->data);
 
         if (current->type == MESSAGE_TYPE_STATUS)
             done++;

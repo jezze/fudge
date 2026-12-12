@@ -58,7 +58,7 @@ static void onmain(struct message *message)
         if (!targets[started])
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u spawn failed\n", &started);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sender %u spawn failed\n", &started);
 
             break;
 
@@ -90,7 +90,7 @@ static void onmain(struct message *message)
             buffer_copy(&value, current->data, sizeof (unsigned int));
 
             if (value != next[i])
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u sent %u, expected %u\n", &i, &value, &next[i]);
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sender %u sent %u, expected %u\n", &i, &value, &next[i]);
 
             next[i] = value + 1;
 
@@ -100,7 +100,7 @@ static void onmain(struct message *message)
             status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
 
             if (!status || status->code != MESSAGE_STATUS_OK)
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u did not exit cleanly\n", &i);
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sender %u did not exit cleanly\n", &i);
 
             done++;
 
@@ -114,7 +114,7 @@ static void onmain(struct message *message)
     {
 
         if (next[i] != COUNT)
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sender %u: %u of its messages arrived\n", &i, &next[i]);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sender %u: %u of its messages arrived\n", &i, &next[i]);
 
     }
 

@@ -133,7 +133,7 @@ static unsigned int run(unsigned int id, char *name)
     {
 
         struct message_status *status;
-        struct message_error *error;
+        struct message_notify *notify;
 
         if (message->type == MESSAGE_TYPE_TIMEREXPIRE && expired(message, id))
         {
@@ -168,11 +168,11 @@ static unsigned int run(unsigned int id, char *name)
 
             break;
 
-        case MESSAGE_TYPE_ERROR:
-            error = message_validate(MESSAGE_TYPE_ERROR, message->data, message->length);
+        case MESSAGE_TYPE_NOTIFY:
+            notify = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
 
-            if (error)
-                report(name, error->text, cstring_length(error->text));
+            if (notify)
+                report(name, notify->text, cstring_length(notify->text));
 
             break;
 

@@ -19,7 +19,7 @@ static void onmain(struct message *message)
     while (sent < total)
     {
 
-        struct block *block = page_tryalloc();
+        struct block *block = page_address(call_pagealloc());
         unsigned int count = (total - sent < PAGE_SIZE) ? total - sent : PAGE_SIZE;
         unsigned int i;
 
@@ -49,7 +49,7 @@ static void onmain(struct message *message)
         {
 
             page_free(block);
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "source could not give at byte %u\n", &sent);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "source could not give at byte %u\n", &sent);
 
             return;
 

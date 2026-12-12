@@ -44,7 +44,7 @@ static void ondata(struct message *message)
 
             unsigned int at = position + i;
 
-            channel_send_fmt(owner, MESSAGE_TYPE_ERROR, "sink got a wrong byte at %u\n", &at);
+            channel_notify(owner, MESSAGE_NOTIFY_ERROR, "sink got a wrong byte at %u\n", &at);
 
         }
 
@@ -72,7 +72,7 @@ static void onterm(struct message *message)
     unsigned int total = config_getdecimal("bytes") * ((cstring_match(config_getstring("mode"), "double")) ? 2 : 1);
 
     if (position != total)
-        channel_send_fmt(owner, MESSAGE_TYPE_ERROR, "sink got %u bytes, expected %u\n", &position, &total);
+        channel_notify(owner, MESSAGE_NOTIFY_ERROR, "sink got %u bytes, expected %u\n", &position, &total);
 
 }
 

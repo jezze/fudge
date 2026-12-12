@@ -86,7 +86,7 @@ static void onmain(struct message *message)
 
     unsigned int target = fs_auth("mem:");
     unsigned int parent = (target) ? fs_walk(target, 0, "mem:") : 0;
-    unsigned int id = (parent) ? fs_create(target, parent, "ramp.wav", 8) : 0;
+    unsigned int id = (parent) ? fs_create(target, parent, RECORD_TYPE_NORMAL, "ramp.wav", 8) : 0;
 
     if (!channel_lookup("mixer"))
     {
@@ -100,14 +100,14 @@ static void onmain(struct message *message)
     if (!id || !writeramp(target, id))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "mem:ramp.wav could not be written\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "mem:ramp.wav could not be written\n");
 
         return;
 
     }
 
     if (!system_run(message->source, "sound mem:ramp.wav"))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "sound did not exit cleanly\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sound did not exit cleanly\n");
 
 }
 

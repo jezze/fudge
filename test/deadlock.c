@@ -37,7 +37,7 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
 
         return;
 
@@ -55,7 +55,7 @@ static void onmain(struct message *message)
     channel_poll(peer, MESSAGE_TYPE_STATUS);
 
     if (failed || echoes != WINDOW)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u sends failed, %u of %u echoes came back\n", &failed, &echoes, &i);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u sends failed, %u of %u echoes came back\n", &failed, &echoes, &i);
 
 }
 

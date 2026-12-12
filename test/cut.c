@@ -82,7 +82,7 @@ static void onmain(struct message *message)
         if (!targets[i])
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s spawn failed\n", names[i]);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s spawn failed\n", names[i]);
 
             return;
 
@@ -113,9 +113,9 @@ static void onmain(struct message *message)
         switch (current->type)
         {
 
-        case MESSAGE_TYPE_ERROR:
+        case MESSAGE_TYPE_NOTIFY:
             if (!killed)
-                channel_send(message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
+                channel_send(message->source, MESSAGE_TYPE_NOTIFY, current->length, current->data);
 
             break;
 
@@ -129,7 +129,7 @@ static void onmain(struct message *message)
             status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
 
             if (i == 1 && (!status || status->code != MESSAGE_STATUS_ABORTED))
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "stage was not aborted\n");
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "stage was not aborted\n");
 
             if (i == 1)
                 call_kill(targets[2]);
@@ -145,7 +145,7 @@ static void onmain(struct message *message)
     for (i = 0; i < TRIES && (count = readfree()) != before; i++);
 
     if (count != before)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "only %u of %u pages came back\n", &count, &before);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "only %u of %u pages came back\n", &count, &before);
 
 }
 

@@ -35,7 +35,7 @@ static void onmain(struct message *message)
     if (!old || !finish(old))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "first peer did not run\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "first peer did not run\n");
 
         return;
 
@@ -46,27 +46,27 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
 
         return;
 
     }
 
     if (peer == old)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "new peer got the old peer's inode\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "new peer got the old peer's inode\n");
 
     for (i = 0; i <= MESSAGE_SLOTS && channel_send(old, MESSAGE_TYPE_DATA, sizeof (unsigned int), &value); i++);
 
     if (i > MESSAGE_SLOTS)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "exited peer still takes mail\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "exited peer still takes mail\n");
 
     value = 1;
 
     if (!channel_request(peer, MESSAGE_TYPE_DATA, sizeof (unsigned int), &value, MESSAGE_TYPE_DATA, sizeof (unsigned int), &value) || value != 1)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "new peer got the stale mail\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "new peer got the stale mail\n");
 
     if (!finish(peer))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer gave no status\n");
 
 }
 

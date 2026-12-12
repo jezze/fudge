@@ -12,7 +12,7 @@ static void onmain(struct message *message)
     if (!helper)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "spawn failed\n");
 
         return;
 
@@ -27,8 +27,15 @@ static void onmain(struct message *message)
         if (current->source != helper)
             continue;
 
-        if (current->type == MESSAGE_TYPE_ERROR && current->length >= 24 && buffer_match(current->data, "Control message too long", 24))
-            errors++;
+        if (current->type == MESSAGE_TYPE_NOTIFY)
+        {
+
+            struct message_notify *notify = message_validate(MESSAGE_TYPE_NOTIFY, current->data, current->length);
+
+            if (notify && buffer_match(notify->text, "Control message too long", 24))
+                errors++;
+
+        }
 
         if (current->type == MESSAGE_TYPE_PATH)
             sent++;
@@ -39,7 +46,7 @@ static void onmain(struct message *message)
     }
 
     if (errors != 1 || sent)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u errors, %u too long messages sent\n", &errors, &sent);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u errors, %u too long messages sent\n", &errors, &sent);
 
 }
 

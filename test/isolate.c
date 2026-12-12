@@ -159,8 +159,8 @@ static unsigned int runhelpers(unsigned int source)
         if (i == started)
             continue;
 
-        if (current->type == MESSAGE_TYPE_ERROR)
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%w", current->data, &current->length);
+        if (current->type == MESSAGE_TYPE_NOTIFY)
+            channel_send(source, MESSAGE_TYPE_NOTIFY, current->length, current->data);
 
         if (current->type == MESSAGE_TYPE_STATUS)
             done++;
@@ -217,14 +217,14 @@ static void checkisolated(unsigned int source, unsigned int expected)
             nisolated++;
 
             if (cores.holding[i])
-                channel_send_fmt(source, MESSAGE_TYPE_ERROR, "isolated core %u holds %u tasks\n", &cores.ids[i], &cores.holding[i]);
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "isolated core %u holds %u tasks\n", &cores.ids[i], &cores.holding[i]);
 
         }
 
     }
 
     if (nisolated != expected)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%u cores isolated, expected %u\n", &nisolated, &expected);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%u cores isolated, expected %u\n", &nisolated, &expected);
 
 }
 
@@ -260,34 +260,34 @@ static void onmain(struct message *message)
     startspinners(&spinners, last);
 
     if (spinners.count < last)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "only %u spinners started\n", &spinners.count);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "only %u spinners started\n", &spinners.count);
 
     for (i = 1; i < cores.count; i++)
     {
 
         if (!request(smp, MESSAGE_TYPE_COREISOLATE, cores.ids[i]))
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "core %u was not isolated\n", &cores.ids[i]);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "core %u was not isolated\n", &cores.ids[i]);
 
     }
 
     if (request(smp, MESSAGE_TYPE_COREISOLATE, cores.ids[0]))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "the last active core %u was isolated\n", &cores.ids[0]);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "the last active core %u was isolated\n", &cores.ids[0]);
 
     if (request(smp, MESSAGE_TYPE_COREISOLATE, cores.ids[1]))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "core %u was isolated twice\n", &cores.ids[1]);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "core %u was isolated twice\n", &cores.ids[1]);
 
     if (request(smp, MESSAGE_TYPE_CORERESTORE, cores.ids[0]))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "the active core %u was restored\n", &cores.ids[0]);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "the active core %u was restored\n", &cores.ids[0]);
 
     if (request(smp, MESSAGE_TYPE_COREISOLATE, CORES))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "a core that does not exist was isolated\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a core that does not exist was isolated\n");
 
     checkisolated(message->source, last);
 
     killspinners(&spinners);
 
     if (runhelpers(message->source) < HELPERS)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "helpers did not start with one core\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "helpers did not start with one core\n");
 
     checkisolated(message->source, last);
 
@@ -295,12 +295,12 @@ static void onmain(struct message *message)
     {
 
         if (!request(smp, MESSAGE_TYPE_CORERESTORE, cores.ids[i]))
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "core %u was not restored\n", &cores.ids[i]);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "core %u was not restored\n", &cores.ids[i]);
 
     }
 
     if (runhelpers(message->source) < HELPERS)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "helpers did not start after restoring\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "helpers did not start after restoring\n");
 
     checkisolated(message->source, 0);
 

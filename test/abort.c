@@ -24,7 +24,7 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
 
         return;
 
@@ -33,19 +33,19 @@ static void onmain(struct message *message)
     if (!channel_request(peer, MESSAGE_TYPE_DATA, sizeof (unsigned int), &value, MESSAGE_TYPE_DATA, sizeof (unsigned int), &value))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer not alive\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer not alive\n");
 
         return;
 
     }
 
     if (call_kill(peer) != MESSAGE_OK)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "kill failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "kill failed\n");
 
     if (!(current = channel_poll(peer, MESSAGE_TYPE_STATUS)))
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer gave no status\n");
 
         return;
 
@@ -54,7 +54,7 @@ static void onmain(struct message *message)
     status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
 
     if (!status || status->code != MESSAGE_STATUS_ABORTED)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "status was not an abort\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "status was not an abort\n");
 
 }
 

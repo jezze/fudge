@@ -19,7 +19,7 @@ static void onmain(struct message *message)
     if (!id || !fs_stat(target, id, &record) || record.size <= PAGE_SIZE * PAGE_TASKLIMIT)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s is missing or not larger than %u pages\n", PATH, &record.size);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s is missing or not larger than %u pages\n", PATH, &record.size);
 
         return;
 
@@ -54,7 +54,7 @@ static void onmain(struct message *message)
     }
 
     if (offset != record.size || wrong)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "read %u of %u bytes, %u pages differ\n", &offset, &record.size, &wrong);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "read %u of %u bytes, %u pages differ\n", &offset, &record.size, &wrong);
 
 }
 

@@ -62,7 +62,7 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
 
         return;
 
@@ -74,13 +74,13 @@ static void onmain(struct message *message)
     while (received < WINDOW && channel_process());
 
     if (received != WINDOW)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u of %u echoes\n", &received, &i);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u of %u echoes\n", &received, &i);
 
     if (disorder)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u echoes out of order, first was %u where %u was due\n", &disorder, &firstvalue, &firstexpected);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u echoes out of order, first was %u where %u was due\n", &disorder, &firstvalue, &firstexpected);
 
     if (!finish(peer))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer gave no status\n");
 
 }
 

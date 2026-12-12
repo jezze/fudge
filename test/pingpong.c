@@ -35,7 +35,7 @@ static void onmain(struct message *message)
     if (!peer)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
 
         return;
 
@@ -54,7 +54,7 @@ static void onmain(struct message *message)
         if (!channel_send(peer, MESSAGE_TYPE_DATA, count, sent))
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "round %u send failed\n", &i);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "round %u send failed\n", &i);
 
             break;
 
@@ -65,7 +65,7 @@ static void onmain(struct message *message)
         if (!echo || echo->length != count || !buffer_match(sent, echo->data, count))
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "round %u echo differs\n", &i);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "round %u echo differs\n", &i);
 
             break;
 
@@ -74,7 +74,7 @@ static void onmain(struct message *message)
     }
 
     if (!finish(peer))
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "peer gave no status\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer gave no status\n");
 
 }
 

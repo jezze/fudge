@@ -65,7 +65,7 @@ static void onmain(struct message *message)
         if (!targets[i])
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s spawn failed\n", names[i]);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s spawn failed\n", names[i]);
 
             return;
 
@@ -95,8 +95,8 @@ static void onmain(struct message *message)
         switch (current->type)
         {
 
-        case MESSAGE_TYPE_ERROR:
-            channel_send(message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
+        case MESSAGE_TYPE_NOTIFY:
+            channel_send(message->source, MESSAGE_TYPE_NOTIFY, current->length, current->data);
 
             break;
 
@@ -104,7 +104,7 @@ static void onmain(struct message *message)
             status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
 
             if (!status || status->code != MESSAGE_STATUS_OK)
-                channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s did not exit cleanly\n", names[i]);
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s did not exit cleanly\n", names[i]);
 
             done++;
 

@@ -7,7 +7,7 @@ static void check(unsigned int source, char *path, char *expected)
     char *value = config_getstring(path);
 
     if (!cstring_match(value, expected))
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "%s is \"%s\", not \"%s\"\n", path, value, expected);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s is \"%s\", not \"%s\"\n", path, value, expected);
 
 }
 
@@ -15,7 +15,7 @@ static void store(unsigned int source, char *text, unsigned int expected)
 {
 
     if (config_store(text, cstring_length(text)) != expected)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "storing %s was not %s\n", text, (expected) ? "taken" : "refused");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "storing %s was not %s\n", text, (expected) ? "taken" : "refused");
 
 }
 
@@ -38,10 +38,10 @@ static void checkstore(unsigned int source)
     check(source, "list", "");
 
     if (!cstring_match(held, "x"))
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "a held string changed to \"%s\"\n", held);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "a held string changed to \"%s\"\n", held);
 
     if (config_getdecimal("a") != 1)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "a is not the number 1\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "a is not the number 1\n");
 
     store(source, "{ ip4-route2 \"z\" }", 1);
     check(source, "ip4-route2", "z");
@@ -75,7 +75,7 @@ static void checkservice(unsigned int source)
     if (!service || !peer)
     {
 
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "spawn failed\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "spawn failed\n");
 
         return;
 
@@ -95,12 +95,12 @@ static void checkservice(unsigned int source)
         message = channel_poll(peer, MESSAGE_TYPE_DATA);
 
         if (!message || message->length != 2 || !buffer_match(message->data, "z ", 2))
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the peer did not get its own config\n");
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "the peer did not get its own config\n");
 
         message = channel_poll(peer, MESSAGE_TYPE_DATA);
 
         if (!message || message->length != 3 || !buffer_match(message->data, "z w", 3))
-            channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the peer did not get the config it follows\n");
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "the peer did not get the config it follows\n");
 
     }
 
@@ -109,12 +109,12 @@ static void checkservice(unsigned int source)
     message = channel_poll(service, 0);
 
     if (!message || message->type != MESSAGE_TYPE_CONFIG || message->length < 6 || !buffer_match(message->data, "{ wm {", 6))
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the wm config did not come under its name\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the wm config did not come under its name\n");
 
     message = channel_poll(service, 0);
 
     if (!message || message->type != MESSAGE_TYPE_QUERYRESPONSE)
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the response did not follow the configs\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the response did not follow the configs\n");
 
     channel_send(peer, MESSAGE_TYPE_TERM, 0, 0);
     channel_send(service, MESSAGE_TYPE_TERM, 0, 0);
@@ -128,7 +128,7 @@ static void option(unsigned int source, char *program, char *prefix, unsigned in
     unsigned int matches = config_findoption(program, prefix, found, 128);
 
     if (matches != expected || !cstring_match(found, names))
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "-%s for %s found \"%s\", not \"%s\"\n", prefix, program, found, names);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "-%s for %s found \"%s\", not \"%s\"\n", prefix, program, found, names);
 
 }
 
@@ -149,7 +149,7 @@ static void checkoptions(unsigned int source)
     option(source, "echo", "x", 0, "");
 
     if (count < 17 || !buffer_match(text, "Options for doom:", 17))
-        channel_send_fmt(source, MESSAGE_TYPE_ERROR, "the usage of doom was not written\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the usage of doom was not written\n");
 
 }
 

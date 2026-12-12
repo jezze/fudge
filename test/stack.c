@@ -91,13 +91,13 @@ static void onmain(struct message *message)
     unsigned int sum = descend(DEPTH);
 
     if (sum != expected)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "recursion gave %u, expected %u\n", &sum, &expected);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "recursion gave %u, expected %u\n", &sum, &expected);
 
     if (!skip())
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "large frame did not read back\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "large frame did not read back\n");
 
     if (!fill())
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "bss did not read back\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "bss did not read back\n");
 
 }
 

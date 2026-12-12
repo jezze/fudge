@@ -46,7 +46,7 @@ static void onmain(struct message *message)
     if (!source || !tr)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "spawn failed\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "spawn failed\n");
 
         return;
 
@@ -118,8 +118,8 @@ static void onmain(struct message *message)
 
             break;
 
-        case MESSAGE_TYPE_ERROR:
-            channel_send(message->source, MESSAGE_TYPE_ERROR, current->length, current->data);
+        case MESSAGE_TYPE_NOTIFY:
+            channel_send(message->source, MESSAGE_TYPE_NOTIFY, current->length, current->data);
 
             break;
 
@@ -133,10 +133,10 @@ static void onmain(struct message *message)
     }
 
     if (position != bytes || wrong)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%u of %u bytes, %u wrong\n", &position, &bytes, &wrong);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u of %u bytes, %u wrong\n", &position, &bytes, &wrong);
 
     if (!reported || first != reported)
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "the first page was copied: given at %u, arrived at %u\n", &reported, &first);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "the first page was copied: given at %u, arrived at %u\n", &reported, &first);
 
 }
 

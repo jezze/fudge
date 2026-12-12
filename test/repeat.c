@@ -41,7 +41,7 @@ static void onmain(struct message *message)
     if (!expected)
     {
 
-        channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s gave nothing\n", commands[index]);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s gave nothing\n", commands[index]);
 
         return;
 
@@ -57,7 +57,7 @@ static void onmain(struct message *message)
 
             flatten(first, expected);
             flatten(output, count);
-            channel_send_fmt(message->source, MESSAGE_TYPE_ERROR, "%s differed in round %u: first [%w] now [%w]\n", commands[index], &round, first, &expected, output, &count);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s differed in round %u: first [%w] now [%w]\n", commands[index], &round, first, &expected, output, &count);
 
             return;
 
