@@ -37,6 +37,7 @@ src/utils/clipboard
 src/utils/configsrv
 src/utils/complete
 src/utils/cp
+src/utils/cpio
 src/utils/crc
 src/utils/date
 src/utils/dhcpsrv
