@@ -45,6 +45,7 @@ src/utils/dns
 src/utils/donut
 src/utils/dump
 src/utils/echo
+src/utils/elflink
 src/utils/elfload
 src/utils/elfunload
 src/utils/exit

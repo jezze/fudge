@@ -1,5 +1,7 @@
 {
   defaults {
+    map ""
+    relocatable "off"
     script ""
   }
 }

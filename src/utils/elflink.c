@@ -5,7 +5,7 @@
 
 #define NONE                            0xFFFFFFFF
 #define ORPHAN                          0xFFFFFFFE
-#define PATHS                           16
+#define PATHS                           256
 #define OBJECTS                         512
 #define SECTIONS                        4096
 #define SYMBOLS                         8192
@@ -53,6 +53,9 @@
 #define SEGMENT_X                       1
 #define SEGMENT_W                       2
 #define SEGMENT_R                       4
+#define ELF_SECTION_FLAG_INFOLINK       0x40
+#define BIND_GLOBAL                     1
+#define TYPE_SECTION                    3
 #define ELF_RELOC_RISCV_RVCBRANCH       44
 #define ELF_RELOC_RISCV_RVCJUMP         45
 #define DEFAULTSCRIPT                   "ENTRY(_start) SECTIONS { . = 0x08048000; .text : { *(.text .text.*) } .rodata : ALIGN(4096) { *(.rodata .rodata.*) } .data : ALIGN(4096) { *(.data .data.*) } .bss : { *(.bss .bss.* COMMON) } }"
@@ -61,6 +64,7 @@ struct file
 {
 
     unsigned int target;
+    unsigned int parent;
     unsigned int id;
 
 };
@@ -74,6 +78,8 @@ struct object
     unsigned int shcount;
     unsigned int firstsection;
     unsigned int symtab;
+    unsigned int firstlocal;
+    unsigned int nlocals;
 
 };
 
@@ -114,6 +120,7 @@ struct elfsymbol
 
     unsigned int name;
     unsigned int bind;
+    unsigned int type;
     unsigned int shindex;
     unsigned long value;
     unsigned long size;
@@ -170,6 +177,10 @@ struct output
     unsigned int offset;
     unsigned int segment;
     unsigned int shname;
+    unsigned int shindex;
+    unsigned int relocations;
+    unsigned int reloffset;
+    unsigned int relname;
 
 };
 
@@ -301,9 +312,21 @@ static unsigned int shcount;
 static unsigned int shoffset;
 static unsigned int shstroffset;
 static unsigned int shstrname;
-static unsigned int outtarget;
-static unsigned int outparent;
-static unsigned int outid;
+static struct file output;
+static unsigned int symtabname;
+static unsigned int strtabname;
+static struct file mapfile;
+static unsigned int relocatable;
+static unsigned int nlocals;
+static unsigned int symtaboffset;
+static unsigned int strtaboffset;
+static unsigned int nstrtab;
+static unsigned char outbuffer[CHUNKSIZE];
+static unsigned int outcount;
+static unsigned int outposition;
+static unsigned int outfailed;
+static struct file *outfile;
+static unsigned int sorted[SYMBOLS];
 static unsigned int writecursor;
 
 static unsigned int fail(char *message, char *text)
@@ -610,6 +633,7 @@ static void readsymbol(unsigned int index, struct elfsymbol *symbol)
 
         symbol->name = entry.name;
         symbol->bind = entry.info >> 4;
+        symbol->type = entry.info & 0xF;
         symbol->shindex = entry.shindex;
         symbol->value = entry.value;
         symbol->size = entry.size;
@@ -625,6 +649,7 @@ static void readsymbol(unsigned int index, struct elfsymbol *symbol)
 
         symbol->name = entry.name;
         symbol->bind = entry.info >> 4;
+        symbol->type = entry.info & 0xF;
         symbol->shindex = entry.shindex;
         symbol->value = entry.value;
         symbol->size = entry.size;
@@ -927,6 +952,11 @@ static unsigned int loadobject(unsigned int file, unsigned int base, unsigned in
 
     if (!loadtable(nobjects - 1))
         return 0;
+
+    object->nlocals = (object->symtab != NONE && sections[nsections - count + object->symtab].info) ? sections[nsections - count + object->symtab].info - 1 : 0;
+
+    if (object->nlocals >= tablecount && tablecount)
+        object->nlocals = tablecount - 1;
 
     for (i = 1; i < tablecount; i++)
     {
@@ -2125,7 +2155,7 @@ static void placeinput(struct output *output, unsigned int index, unsigned int s
         dot += section->size;
         order[norder++] = i;
 
-        if (section->type != ELF_SECTION_TYPE_NOBITS && section->size)
+        if (section->type != ELF_SECTION_TYPE_NOBITS)
             output->type = ELF_SECTION_TYPE_PROGBITS;
 
     }
@@ -2303,6 +2333,17 @@ static unsigned int buildsegments(void)
 
 }
 
+static unsigned int addshstring(char *prefix, char *name)
+{
+
+    unsigned int offset = nshstrings;
+
+    nshstrings += cstring_write_fmt(shstrings, SHSTRINGSIZE, nshstrings, "%s%s\\0", prefix, name);
+
+    return offset;
+
+}
+
 static void assignoffsets(void)
 {
 
@@ -2336,24 +2377,98 @@ static void assignoffsets(void)
             continue;
 
         output->offset = segments[output->segment].offset + (output->address - segments[output->segment].address);
-        output->shname = nshstrings;
-        nshstrings += cstring_write_fmt(shstrings, SHSTRINGSIZE, nshstrings, "%s\\0", &pool[output->name]);
-        shcount++;
+        output->shname = addshstring("", &pool[output->name]);
+        output->shindex = shcount++;
 
     }
 
-    shstrname = nshstrings;
-    nshstrings += cstring_write_fmt(shstrings, SHSTRINGSIZE, nshstrings, ".shstrtab\\0");
+    shstrname = addshstring("", ".shstrtab");
     shcount++;
     shstroffset = position;
     shoffset = alignup(position + nshstrings, 8);
 
 }
 
+static unsigned int createfile(char *path, struct file *file)
+{
+
+    char *name = path + fs_dirlength(path);
+    unsigned char magic[ELFHEADERSIZE];
+    struct record record;
+
+    file->target = fs_auth(path);
+    file->parent = (file->target) ? fs_walkparent(file->target, path) : 0;
+    file->id = (file->parent) ? fs_walk(file->target, file->parent, name) : 0;
+
+    if (file->id)
+    {
+
+        unsigned int count = fs_read_full(file->target, file->id, magic, ELFHEADERSIZE, 0);
+
+        if ((count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE)) || (count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE))
+            return fail("Refusing to overwrite an object file or archive: ", path);
+
+        if ((fs_stat(file->target, file->id, &record) && record.type == RECORD_TYPE_DIRECTORY) || !fs_remove(file->target, file->parent, file->id))
+            return fail("File could not be replaced: ", path);
+
+    }
+
+    file->id = (file->parent) ? fs_create(file->target, file->parent, name, cstring_length(name)) : 0;
+
+    if (!file->id)
+        return fail("File could not be created: ", path);
+
+    return 1;
+
+}
+
 static unsigned int writeout(void *buffer, unsigned int count, unsigned int offset)
 {
 
-    return fs_write_all(outtarget, outid, buffer, count, offset) == count;
+    return fs_write_all(output.target, output.id, buffer, count, offset) == count;
+
+}
+
+static void flush(void)
+{
+
+    if (outcount && fs_write_all(outfile->target, outfile->id, outbuffer, outcount, outposition) != outcount)
+        outfailed = 1;
+
+    outposition += outcount;
+    outcount = 0;
+
+}
+
+static void begin(struct file *file, unsigned int position)
+{
+
+    outfile = file;
+    outposition = position;
+    outcount = 0;
+
+}
+
+static void put(void *buffer, unsigned int count)
+{
+
+    unsigned char *bytes = buffer;
+    unsigned int done = 0;
+
+    while (done < count)
+    {
+
+        unsigned int chunk = (count - done < CHUNKSIZE - outcount) ? count - done : CHUNKSIZE - outcount;
+
+        buffer_copy(&outbuffer[outcount], bytes + done, chunk);
+
+        outcount += chunk;
+        done += chunk;
+
+        if (outcount == CHUNKSIZE)
+            flush();
+
+    }
 
 }
 
@@ -2952,7 +3067,7 @@ static unsigned int writesections(void)
         if (!readfile(object->file, data, section->size, section->offset))
             return fail("Could not read: ", &pool[object->name]);
 
-        if (!relocatesection(order[i]))
+        if (!relocatable && !relocatesection(order[i]))
             return 0;
 
         if (!writezeros(offset) || !writeout(data, section->size, offset))
@@ -2978,11 +3093,11 @@ static unsigned int writeheader32(unsigned long start)
     header.identify[ELF_IDENTITY_CLASS] = elfclass;
     header.identify[ELF_IDENTITY_CLASS + 1] = elfdata;
     header.identify[ELF_IDENTITY_CLASS + 2] = 1;
-    header.type = ELF_TYPE_EXECUTABLE;
+    header.type = (relocatable) ? ELF_TYPE_RELOCATABLE : ELF_TYPE_EXECUTABLE;
     header.machine = machine;
     header.version = 1;
     header.entry = start;
-    header.phoffset = sizeof (struct elf_header);
+    header.phoffset = (nsegments) ? sizeof (struct elf_header) : 0;
     header.shoffset = shoffset;
     header.flags = elfflags;
     header.size = sizeof (struct elf_header);
@@ -2994,6 +3109,8 @@ static unsigned int writeheader32(unsigned long start)
 
     if (!writeout(&header, sizeof (struct elf_header), 0))
         return 0;
+
+    writecursor = sizeof (struct elf_header);
 
     for (i = 0; i < nsegments; i++)
     {
@@ -3014,7 +3131,7 @@ static unsigned int writeheader32(unsigned long start)
 
     }
 
-    writecursor = header.phoffset + nsegments * sizeof (struct elf_programheader);
+    writecursor += nsegments * sizeof (struct elf_programheader);
 
     return 1;
 
@@ -3032,11 +3149,11 @@ static unsigned int writeheader64(unsigned long start)
     header.identify[ELF_IDENTITY_CLASS] = elfclass;
     header.identify[ELF_IDENTITY_CLASS + 1] = elfdata;
     header.identify[ELF_IDENTITY_CLASS + 2] = 1;
-    header.type = ELF_TYPE_EXECUTABLE;
+    header.type = (relocatable) ? ELF_TYPE_RELOCATABLE : ELF_TYPE_EXECUTABLE;
     header.machine = machine;
     header.version = 1;
     header.entry = start;
-    header.phoffset = sizeof (struct elf64_header);
+    header.phoffset = (nsegments) ? sizeof (struct elf64_header) : 0;
     header.shoffset = shoffset;
     header.flags = elfflags;
     header.size = sizeof (struct elf64_header);
@@ -3048,6 +3165,8 @@ static unsigned int writeheader64(unsigned long start)
 
     if (!writeout(&header, sizeof (struct elf64_header), 0))
         return 0;
+
+    writecursor = sizeof (struct elf64_header);
 
     for (i = 0; i < nsegments; i++)
     {
@@ -3068,62 +3187,102 @@ static unsigned int writeheader64(unsigned long start)
 
     }
 
-    writecursor = header.phoffset + nsegments * sizeof (struct elf64_programheader);
+    writecursor += nsegments * sizeof (struct elf64_programheader);
 
     return 1;
 
 }
 
-static unsigned int writesectionheader(unsigned int index, unsigned int name, unsigned int type, unsigned long flags, unsigned long address, unsigned int offset, unsigned long size, unsigned long align)
+static unsigned int writesectionheader(unsigned int index, struct section *header)
 {
 
     if (elfclass == ELF_IDENTITY_CLASS_64)
     {
 
-        struct elf64_sectionheader header;
+        struct elf64_sectionheader entry;
 
-        buffer_clear(&header, sizeof (struct elf64_sectionheader));
+        buffer_clear(&entry, sizeof (struct elf64_sectionheader));
 
-        header.name = name;
-        header.type = type;
-        header.flags = flags;
-        header.address = address;
-        header.offset = offset;
-        header.size = size;
-        header.align = align;
+        entry.name = header->name;
+        entry.type = header->type;
+        entry.flags = header->flags;
+        entry.address = header->address;
+        entry.offset = header->offset;
+        entry.size = header->size;
+        entry.link = header->link;
+        entry.info = header->info;
+        entry.align = header->align;
+        entry.esize = header->esize;
 
-        return writeout(&header, sizeof (struct elf64_sectionheader), shoffset + index * sizeof (struct elf64_sectionheader));
+        return writeout(&entry, sizeof (struct elf64_sectionheader), shoffset + index * sizeof (struct elf64_sectionheader));
 
     }
 
     else
     {
 
-        struct elf_sectionheader header;
+        struct elf_sectionheader entry;
 
-        buffer_clear(&header, sizeof (struct elf_sectionheader));
+        buffer_clear(&entry, sizeof (struct elf_sectionheader));
 
-        header.name = name;
-        header.type = type;
-        header.flags = flags;
-        header.address = address;
-        header.offset = offset;
-        header.size = size;
-        header.align = align;
+        entry.name = header->name;
+        entry.type = header->type;
+        entry.flags = header->flags;
+        entry.address = header->address;
+        entry.offset = header->offset;
+        entry.size = header->size;
+        entry.link = header->link;
+        entry.info = header->info;
+        entry.align = header->align;
+        entry.esize = header->esize;
 
-        return writeout(&header, sizeof (struct elf_sectionheader), shoffset + index * sizeof (struct elf_sectionheader));
+        return writeout(&entry, sizeof (struct elf_sectionheader), shoffset + index * sizeof (struct elf_sectionheader));
 
     }
+
+}
+
+static unsigned int reltype(void)
+{
+
+    return (machine == ELF_MACHINE_386 || machine == ELF_MACHINE_ARM) ? ELF_SECTION_TYPE_REL : ELF_SECTION_TYPE_RELA;
+
+}
+
+static unsigned int relsize(void)
+{
+
+    if (elfclass == ELF_IDENTITY_CLASS_64)
+        return sizeof (struct elf64_relocation);
+
+    return (reltype() == ELF_SECTION_TYPE_RELA) ? sizeof (struct elf_relocationa) : sizeof (struct elf_relocation);
+
+}
+
+static unsigned int symsize(void)
+{
+
+    return (elfclass == ELF_IDENTITY_CLASS_64) ? sizeof (struct elf64_symbol) : sizeof (struct elf_symbol);
+
+}
+
+static unsigned int wordsize(void)
+{
+
+    return (elfclass == ELF_IDENTITY_CLASS_64) ? 8 : 4;
 
 }
 
 static unsigned int writesectionheaders(void)
 {
 
+    struct section header;
     unsigned int index = 1;
     unsigned int i;
 
-    if (!writeout(shstrings, nshstrings, shstroffset) || !writesectionheader(0, 0, ELF_SECTION_TYPE_NULL, 0, 0, 0, 0, 0))
+    buffer_clear(&header, sizeof (struct section));
+
+    if (!writeout(shstrings, nshstrings, shstroffset) || !writesectionheader(0, &header))
         return 0;
 
     for (i = 0; i < noutputs; i++)
@@ -3134,47 +3293,584 @@ static unsigned int writesectionheaders(void)
         if (!isemitted(output))
             continue;
 
-        if (!writesectionheader(index, output->shname, output->type, output->flags & (ELF_SECTION_FLAG_ALLOC | ELF_SECTION_FLAG_WRITE | ELF_SECTION_FLAG_EXEC), output->address, output->offset, output->size, output->align))
-            return 0;
+        header.name = output->shname;
+        header.type = output->type;
+        header.flags = output->flags & (ELF_SECTION_FLAG_ALLOC | ELF_SECTION_FLAG_WRITE | ELF_SECTION_FLAG_EXEC);
+        header.address = output->address;
+        header.offset = output->offset;
+        header.size = output->size;
+        header.align = output->align;
 
-        index++;
+        if (!writesectionheader(index++, &header))
+            return 0;
 
     }
 
-    return writesectionheader(index, shstrname, ELF_SECTION_TYPE_STRTAB, 0, 0, shstroffset, nshstrings, 1);
+    buffer_clear(&header, sizeof (struct section));
+
+    for (i = 0; relocatable && i < noutputs; i++)
+    {
+
+        struct output *output = &outputs[i];
+
+        if (!isemitted(output) || !output->relocations)
+            continue;
+
+        header.name = output->relname;
+        header.type = reltype();
+        header.flags = ELF_SECTION_FLAG_INFOLINK;
+        header.offset = output->reloffset;
+        header.size = output->relocations * relsize();
+        header.link = shcount - 3;
+        header.info = output->shindex;
+        header.align = wordsize();
+        header.esize = relsize();
+
+        if (!writesectionheader(index++, &header))
+            return 0;
+
+    }
+
+    if (relocatable)
+    {
+
+        header.name = symtabname;
+        header.type = ELF_SECTION_TYPE_SYMTAB;
+        header.flags = 0;
+        header.offset = symtaboffset;
+        header.size = (1 + nlocals + nsymbols) * symsize();
+        header.link = shcount - 2;
+        header.info = 1 + nlocals;
+        header.align = wordsize();
+        header.esize = symsize();
+
+        if (!writesectionheader(index++, &header))
+            return 0;
+
+        buffer_clear(&header, sizeof (struct section));
+
+        header.name = strtabname;
+        header.type = ELF_SECTION_TYPE_STRTAB;
+        header.offset = strtaboffset;
+        header.size = nstrtab;
+        header.align = 1;
+
+        if (!writesectionheader(index++, &header))
+            return 0;
+
+    }
+
+    buffer_clear(&header, sizeof (struct section));
+
+    header.name = shstrname;
+    header.type = ELF_SECTION_TYPE_STRTAB;
+    header.offset = shstroffset;
+    header.size = nshstrings;
+    header.align = 1;
+
+    return writesectionheader(index, &header);
 
 }
 
-static unsigned int createoutput(char *path)
+static unsigned int isrelocation(struct section *relocations, unsigned int local)
 {
 
-    char *name = path + fs_dirlength(path);
-    unsigned char magic[ELFHEADERSIZE];
-    struct record record;
+    return (relocations->type == ELF_SECTION_TYPE_REL || relocations->type == ELF_SECTION_TYPE_RELA) && relocations->info == local && relocations->esize;
 
-    outtarget = fs_auth(path);
-    outparent = (outtarget) ? fs_walkparent(outtarget, path) : 0;
-    outid = (outparent) ? fs_walk(outtarget, outparent, name) : 0;
+}
 
-    if (outid)
+static void countrelocations(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nobjects; i++)
     {
 
-        unsigned int count = fs_read_full(outtarget, outid, magic, ELFHEADERSIZE, 0);
-
-        if ((count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE)) || (count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE))
-            return fail("Refusing to overwrite an object file or archive: ", path);
-
-        if ((fs_stat(outtarget, outid, &record) && record.type == RECORD_TYPE_DIRECTORY) || !fs_remove(outtarget, outparent, outid))
-            return fail("File could not be replaced: ", path);
+        objects[i].firstlocal = nlocals;
+        nlocals += objects[i].nlocals;
 
     }
 
-    outid = (outparent) ? fs_create(outtarget, outparent, name, cstring_length(name)) : 0;
+    for (i = 0; i < norder; i++)
+    {
 
-    if (!outid)
-        return fail("File could not be created: ", path);
+        struct section *section = &sections[order[i]];
+        struct object *object = &objects[section->object];
+        unsigned int j;
+
+        for (j = 0; j < object->shcount; j++)
+        {
+
+            struct section *relocations = &sections[object->firstsection + j];
+
+            if (isrelocation(relocations, order[i] - object->firstsection))
+                outputs[section->output].relocations += relocations->size / relocations->esize;
+
+        }
+
+    }
+
+}
+
+static unsigned int assignrelocatable(void)
+{
+
+    unsigned int position = PAGESIZE;
+    unsigned long first = 0;
+    unsigned long end = 0;
+    unsigned int i;
+
+    nshstrings = 1;
+    shcount = 1;
+    shstrings[0] = '\0';
+
+    for (i = 0; i < noutputs; i++)
+    {
+
+        struct output *output = &outputs[i];
+
+        if (!isemitted(output))
+            continue;
+
+        if (shcount == 1)
+            first = output->address;
+        else if (output->address < end)
+            return fail("Output section overlaps the previous one: ", &pool[output->name]);
+
+        output->offset = PAGESIZE + (output->address - first);
+        output->shname = addshstring("", &pool[output->name]);
+        output->shindex = shcount++;
+        end = output->address + output->size;
+
+        if (output->type != ELF_SECTION_TYPE_NOBITS && output->offset + output->size > position)
+            position = output->offset + output->size;
+
+    }
+
+    if (shcount == 1)
+        return fail("Nothing to link", "");
+
+    for (i = 0; i < noutputs; i++)
+    {
+
+        struct output *output = &outputs[i];
+
+        if (!isemitted(output) || !output->relocations)
+            continue;
+
+        position = alignup(position, wordsize());
+        output->reloffset = position;
+        output->relname = addshstring((reltype() == ELF_SECTION_TYPE_REL) ? ".rel" : ".rela", &pool[output->name]);
+        position += output->relocations * relsize();
+        shcount++;
+
+    }
+
+    symtaboffset = alignup(position, wordsize());
+    strtaboffset = symtaboffset + (1 + nlocals + nsymbols) * symsize();
+    nstrtab = 1;
+
+    for (i = 0; i < nsymbols; i++)
+        nstrtab += cstring_length(&pool[symbols[i].name]) + 1;
+
+    symtabname = addshstring("", ".symtab");
+    strtabname = addshstring("", ".strtab");
+    shstrname = addshstring("", ".shstrtab");
+    shcount += 3;
+    shstroffset = strtaboffset + nstrtab;
+    shoffset = alignup(shstroffset + nshstrings, 8);
 
     return 1;
+
+}
+
+static unsigned int outputsymbol(unsigned int index, unsigned int symbol)
+{
+
+    struct object *object = &objects[index];
+    struct elfsymbol entry;
+    unsigned int global;
+    char *name;
+
+    if (!symbol || symbol >= tablecount)
+        return 0;
+
+    readsymbol(symbol, &entry);
+
+    if (entry.bind == BIND_LOCAL)
+        return (symbol - 1 < object->nlocals) ? 1 + object->firstlocal + symbol - 1 : 0;
+
+    name = &strings[entry.name];
+    global = findsymbol(name, cstring_length(name));
+
+    return (global == NONE) ? 0 : 1 + nlocals + global;
+
+}
+
+static void putrelocation(unsigned long offset, unsigned int type, unsigned int symbol, unsigned long addend)
+{
+
+    if (elfclass == ELF_IDENTITY_CLASS_64)
+    {
+
+        struct elf64_relocation entry;
+
+        entry.offset = offset;
+        entry.type = type;
+        entry.symbol = symbol;
+        entry.addend = addend;
+
+        put(&entry, sizeof (struct elf64_relocation));
+
+    }
+
+    else
+    {
+
+        struct elf_relocationa entry;
+
+        entry.offset = offset;
+        entry.info = (symbol << 8) | type;
+        entry.addend = addend;
+
+        put(&entry, relsize());
+
+    }
+
+}
+
+static unsigned int writerelocations(unsigned int index)
+{
+
+    struct output *target = &outputs[index];
+    unsigned int i;
+
+    begin(&output, target->reloffset);
+
+    for (i = 0; i < norder; i++)
+    {
+
+        struct section *section = &sections[order[i]];
+        struct object *object = &objects[section->object];
+        unsigned int j;
+
+        if (section->output != index)
+            continue;
+
+        if (!loadtable(section->object))
+            return 0;
+
+        for (j = 0; j < object->shcount; j++)
+        {
+
+            struct section *relocations = &sections[object->firstsection + j];
+            unsigned int perchunk;
+            unsigned int total;
+            unsigned int k;
+
+            if (!isrelocation(relocations, order[i] - object->firstsection) || relocations->esize > CHUNKSIZE)
+                continue;
+
+            perchunk = CHUNKSIZE / relocations->esize;
+            total = relocations->size / relocations->esize;
+
+            for (k = 0; k < total; k++)
+            {
+
+                struct relocation relocation;
+
+                if (!(k % perchunk) && !readfile(object->file, chunk, ((total - k < perchunk) ? total - k : perchunk) * relocations->esize, relocations->offset + k * relocations->esize))
+                    return fail("Could not read: ", &pool[object->name]);
+
+                readrelocation(&chunk[(k % perchunk) * relocations->esize], relocations->type == ELF_SECTION_TYPE_RELA, &relocation);
+                putrelocation(section->address - target->address + relocation.offset, relocation.type, outputsymbol(section->object, relocation.symbol), relocation.addend);
+
+            }
+
+        }
+
+    }
+
+    flush();
+
+    return !outfailed;
+
+}
+
+static void putsymbol(unsigned int name, unsigned int info, unsigned int shindex, unsigned long value, unsigned long size)
+{
+
+    if (elfclass == ELF_IDENTITY_CLASS_64)
+    {
+
+        struct elf64_symbol entry;
+
+        buffer_clear(&entry, sizeof (struct elf64_symbol));
+
+        entry.name = name;
+        entry.info = info;
+        entry.shindex = shindex;
+        entry.value = value;
+        entry.size = size;
+
+        put(&entry, sizeof (struct elf64_symbol));
+
+    }
+
+    else
+    {
+
+        struct elf_symbol entry;
+
+        buffer_clear(&entry, sizeof (struct elf_symbol));
+
+        entry.name = name;
+        entry.info = info;
+        entry.shindex = shindex;
+        entry.value = value;
+        entry.size = size;
+
+        put(&entry, sizeof (struct elf_symbol));
+
+    }
+
+}
+
+static unsigned int writesymbols(void)
+{
+
+    unsigned int name = 1;
+    unsigned int i;
+
+    begin(&output, symtaboffset);
+    putsymbol(0, 0, 0, 0, 0);
+
+    for (i = 0; i < nobjects; i++)
+    {
+
+        struct object *object = &objects[i];
+        unsigned int j;
+
+        if (!loadtable(i))
+            return 0;
+
+        for (j = 1; j <= object->nlocals; j++)
+        {
+
+            struct elfsymbol symbol;
+            unsigned int section;
+
+            readsymbol(j, &symbol);
+
+            section = object->firstsection + symbol.shindex;
+
+            if (symbol.shindex && symbol.shindex < object->shcount && issectionkept(section))
+                putsymbol(0, (BIND_LOCAL << 4) | ((symbol.type == TYPE_SECTION) ? 0 : symbol.type), outputs[sections[section].output].shindex, sections[section].address - outputs[sections[section].output].address + symbol.value, symbol.size);
+            else
+                putsymbol(0, (BIND_LOCAL << 4) | symbol.type, ELF_SECTION_INDEX_ABS, (symbol.shindex == ELF_SECTION_INDEX_ABS) ? symbol.value : 0, 0);
+
+        }
+
+    }
+
+    for (i = 0; i < nsymbols; i++)
+    {
+
+        struct symbol *symbol = &symbols[i];
+        unsigned int info = ((symbol->weak) ? BIND_WEAK : BIND_GLOBAL) << 4;
+
+        if (symbol->kind == SYMBOL_DEFINED && issectionkept(symbol->section))
+            putsymbol(name, info, outputs[sections[symbol->section].output].shindex, sections[symbol->section].address - outputs[sections[symbol->section].output].address + symbol->value, 0);
+        else if (symbol->kind == SYMBOL_ABSOLUTE || symbol->kind == SYMBOL_SCRIPT)
+            putsymbol(name, info, ELF_SECTION_INDEX_ABS, symbol->value, 0);
+        else
+            putsymbol(name, info, ELF_SECTION_INDEX_UNDEFINED, 0, 0);
+
+        name += cstring_length(&pool[symbol->name]) + 1;
+
+    }
+
+    flush();
+    begin(&output, strtaboffset);
+    put("", 1);
+
+    for (i = 0; i < nsymbols; i++)
+        put(&pool[symbols[i].name], cstring_length(&pool[symbols[i].name]) + 1);
+
+    flush();
+
+    return !outfailed;
+
+}
+
+static char maptype(struct symbol *symbol)
+{
+
+    struct section *section = &sections[symbol->section];
+    char type;
+
+    switch (symbol->kind)
+    {
+
+    case SYMBOL_UNDEFINED:
+        return (symbol->weak) ? 'w' : 'U';
+
+    case SYMBOL_DEFINED:
+        if (!issectionkept(symbol->section))
+            return 'U';
+
+        if (outputs[section->output].flags & ELF_SECTION_FLAG_EXEC)
+            type = 'T';
+        else if (outputs[section->output].type == ELF_SECTION_TYPE_NOBITS)
+            type = 'B';
+        else if (outputs[section->output].flags & ELF_SECTION_FLAG_WRITE)
+            type = 'D';
+        else
+            type = 'R';
+
+        return (symbol->weak) ? 'W' : type;
+
+    }
+
+    return 'A';
+
+}
+
+static unsigned int isundefined(struct symbol *symbol)
+{
+
+    char type = maptype(symbol);
+
+    return type == 'U' || type == 'w';
+
+}
+
+static unsigned int maplater(unsigned int index1, unsigned int index2)
+{
+
+    struct symbol *symbol1 = &symbols[index1];
+    struct symbol *symbol2 = &symbols[index2];
+    unsigned int name1 = symbol1->name;
+    unsigned int name2 = symbol2->name;
+
+    if (isundefined(symbol1) != isundefined(symbol2))
+        return isundefined(symbol2);
+
+    if (!isundefined(symbol1) && symbolvalue(symbol1) != symbolvalue(symbol2))
+        return symbolvalue(symbol1) > symbolvalue(symbol2);
+
+    if (maptype(symbol1) != maptype(symbol2))
+        return maptype(symbol1) > maptype(symbol2);
+
+    while (pool[name1] && pool[name1] == pool[name2])
+    {
+
+        name1++;
+        name2++;
+
+    }
+
+    return (unsigned char)pool[name1] > (unsigned char)pool[name2];
+
+}
+
+static void putmapline(struct symbol *symbol)
+{
+
+    unsigned int width = wordsize() * 2;
+    unsigned long value = symbolvalue(symbol);
+    char line[24];
+    unsigned int i;
+
+    for (i = 0; i < width; i++)
+        line[i] = (isundefined(symbol)) ? ' ' : "0123456789abcdef"[(value >> ((width - 1 - i) * 4)) & 0xF];
+
+    line[width] = ' ';
+    line[width + 1] = maptype(symbol);
+    line[width + 2] = ' ';
+
+    put(line, width + 3);
+    put(&pool[symbol->name], cstring_length(&pool[symbol->name]));
+    put("\n", 1);
+
+}
+
+static unsigned int writemap(char *path)
+{
+
+    unsigned int count = 0;
+    unsigned int gap;
+    unsigned int i;
+
+    if (!createfile(path, &mapfile))
+        return 0;
+
+    for (i = 0; i < nsymbols; i++)
+    {
+
+        if (relocatable || maptype(&symbols[i]) != 'U')
+            sorted[count++] = i;
+
+    }
+
+    for (gap = count / 2; gap; gap /= 2)
+    {
+
+        for (i = gap; i < count; i++)
+        {
+
+            unsigned int current = sorted[i];
+            unsigned int j;
+
+            for (j = i; j >= gap && maplater(sorted[j - gap], current); j -= gap)
+                sorted[j] = sorted[j - gap];
+
+            sorted[j] = current;
+
+        }
+
+    }
+
+    begin(&mapfile, 0);
+
+    for (i = 0; i < count; i++)
+        putmapline(&symbols[sorted[i]]);
+
+    flush();
+
+    return !outfailed || fail("Could not write: ", path);
+
+}
+
+static unsigned int writeoutput(unsigned long start)
+{
+
+    unsigned int i;
+
+    if (!((elfclass == ELF_IDENTITY_CLASS_64) ? writeheader64(start) : writeheader32(start)) || !writesections())
+        return 0;
+
+    for (i = 0; i < noutputs; i++)
+    {
+
+        if (isemitted(&outputs[i]) && outputs[i].type != ELF_SECTION_TYPE_NOBITS && !writezeros(outputs[i].offset + outputs[i].size))
+            return 0;
+
+    }
+
+    for (i = 0; relocatable && i < noutputs; i++)
+    {
+
+        if (isemitted(&outputs[i]) && outputs[i].relocations && !writerelocations(i))
+            return 0;
+
+    }
+
+    if (relocatable && !writesymbols())
+        return 0;
+
+    return writesectionheaders();
 
 }
 
@@ -3182,22 +3878,29 @@ static unsigned int link(void)
 {
 
     char *outpath = &pool[paths[npaths - 1]];
-    unsigned long start;
-    unsigned int index;
-    unsigned int i;
+    char *mappath = config_getstring("map");
+    unsigned long start = 0;
+    unsigned int index = NONE;
+
+    relocatable = cstring_match(config_getstring("relocatable"), "on");
 
     if (!loadscript())
         return 0;
 
-    index = addsymbol(&pool[entry], cstring_length(&pool[entry]));
+    if (!relocatable)
+    {
 
-    if (index == NONE)
-        return fail("Too many symbols", "");
+        index = addsymbol(&pool[entry], cstring_length(&pool[entry]));
+
+        if (index == NONE)
+            return fail("Too many symbols", "");
+
+    }
 
     if (!loadinputs())
         return 0;
 
-    if (!checkundefined() || !createcommons())
+    if ((!relocatable && !checkundefined()) || !createcommons())
         return 0;
 
     placesections();
@@ -3208,42 +3911,51 @@ static unsigned int link(void)
     if (poolfull)
         return fail("Out of memory", "");
 
-    if (symbols[index].kind == SYMBOL_UNDEFINED)
-        return fail("Entry symbol not found: ", &pool[entry]);
-
-    start = symbolvalue(&symbols[index]);
-
-    if (!buildsegments())
-        return 0;
-
-    assignoffsets();
-
-    if (!createoutput(outpath))
-        return 0;
-
-    if (!((elfclass == ELF_IDENTITY_CLASS_64) ? writeheader64(start) : writeheader32(start)) || !writesections())
+    if (relocatable)
     {
 
-        fs_remove(outtarget, outparent, outid);
+        countrelocations();
 
-        return fail("Could not link: ", outpath);
+        if (!assignrelocatable())
+            return 0;
 
     }
 
-    for (i = 0; i < nsegments; i++)
+    else
     {
 
-        if (writecursor < segments[i].offset + segments[i].filesize && !writezeros(segments[i].offset + segments[i].filesize))
-            break;
+        if (symbols[index].kind == SYMBOL_UNDEFINED)
+            return fail("Entry symbol not found: ", &pool[entry]);
+
+        start = symbolvalue(&symbols[index]);
+
+        if (!buildsegments())
+            return 0;
+
+        assignoffsets();
 
     }
 
-    if (i < nsegments || !writesectionheaders())
+    if (!createfile(outpath, &output))
+        return 0;
+
+    if (!writeoutput(start))
     {
 
-        fs_remove(outtarget, outparent, outid);
+        fs_remove(output.target, output.parent, output.id);
 
         return fail("Could not write: ", outpath);
+
+    }
+
+    if (cstring_length(mappath))
+    {
+
+        char path[PATHSIZE];
+
+        fs_absolute(path, PATHSIZE, config_getstring("pwd"), mappath);
+
+        return writemap(path);
 
     }
 
@@ -3269,7 +3981,7 @@ static void onterm(struct message *message)
     if (npaths < 2 || npaths > PATHS)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: elflink [-script <file>] <input>... <output>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: elflink [-script <file>] [-map <file>] [-relocatable on] <input>... <output>\n");
 
         return;
 
