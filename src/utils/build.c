@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define BINPATH                         "initrd:bin"
 #define PATHSIZE                        1024
 #define LINESIZE                        0x10000
 #define WORDS                           2048
@@ -154,10 +153,7 @@ static unsigned int runline(void)
 
     }
 
-    target = fs_spawn_relative(program, BINPATH);
-
-    if (!target)
-        target = fs_spawn(program);
+    target = fs_spawn_command(program);
 
     if (!target)
     {

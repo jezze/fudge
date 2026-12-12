@@ -471,14 +471,36 @@ unsigned int fs_spawn_relative(char *path, char *parent)
     if (target)
     {
 
-        unsigned int id = fs_walk(target, fs_walk(target, 0, parent), path);
+        unsigned int directory = fs_walk(target, 0, parent);
 
-        if (id)
-            return spawn(target, id);
+        if (directory)
+        {
+
+            unsigned int id = fs_walk(target, directory, path);
+
+            if (id)
+                return spawn(target, id);
+
+        }
 
     }
 
     return 0;
+
+}
+
+unsigned int fs_spawn_command(char *name)
+{
+
+    unsigned int target = fs_spawn_relative(name, "initrd:bin");
+
+    if (!target)
+        target = fs_spawn_relative(name, "root:bin");
+
+    if (!target)
+        target = fs_spawn(name);
+
+    return target;
 
 }
 

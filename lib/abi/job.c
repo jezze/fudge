@@ -202,7 +202,7 @@ static void setpipe(struct job *job, unsigned int index, struct message_pipe *pi
 
 }
 
-unsigned int job_spawn(struct job *job, char *bindir)
+unsigned int job_spawn(struct job *job)
 {
 
     unsigned int i;
@@ -212,10 +212,7 @@ unsigned int job_spawn(struct job *job, char *bindir)
 
         struct job_command *command = &job->commands[i];
 
-        command->target = fs_spawn_relative(command->program, bindir);
-
-        if (!command->target)
-            command->target = fs_spawn(command->program);
+        command->target = fs_spawn_command(command->program);
 
         if (!command->target)
         {

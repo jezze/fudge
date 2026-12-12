@@ -17,3 +17,4 @@ unsigned int fs_write(unsigned int target, unsigned int id, void *buffer, unsign
 unsigned int fs_write_all(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset);
 unsigned int fs_spawn(char *path);
 unsigned int fs_spawn_relative(char *path, char *parent);
+unsigned int fs_spawn_command(char *name);

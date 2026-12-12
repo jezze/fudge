@@ -1,7 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define BINPATH                         "initrd:bin"
 #define SCRIPTSIZE                      0x4000
 #define TOKEN_END                       1
 #define TOKEN_WORD                      2
@@ -751,7 +750,7 @@ static void run(char *pwd)
         if (!job.ncommands || showhelp(&job))
             continue;
 
-        if (!job_spawn(&job, BINPATH))
+        if (!job_spawn(&job))
         {
 
             channel_notify(output, MESSAGE_NOTIFY_ERROR, "%s\n", job.error);

@@ -3,6 +3,7 @@
 
 #define INPUTSIZE                       256
 #define BINPATH                         "initrd:bin"
+#define ROOTBINPATH                     "root:bin"
 
 static char input[INPUTSIZE];
 static unsigned int inputcount;
@@ -77,7 +78,22 @@ static void addmatch(struct record *record)
 
 }
 
-static void scandirectory(char *directory, char *prefix, unsigned int prefixcount)
+static unsigned int hasfile(char *directory, struct record *record)
+{
+
+    unsigned int length = (record->length < RECORD_NAMESIZE) ? record->length : RECORD_NAMESIZE;
+    char path[INPUTSIZE * 2];
+    unsigned int target;
+
+    cstring_write_fmt(path, INPUTSIZE * 2, 0, "%s/%w\\0", directory, record->name, &length);
+
+    target = fs_auth(path);
+
+    return target && fs_walk(target, 0, path);
+
+}
+
+static void scandirectory(char *directory, char *skip, char *prefix, unsigned int prefixcount)
 {
 
     unsigned int target = fs_auth(directory);
@@ -104,7 +120,7 @@ static void scandirectory(char *directory, char *prefix, unsigned int prefixcoun
 
                     struct record *record = (struct record *)(data + i);
 
-                    if (record->length >= prefixcount && buffer_match(record->name, prefix, prefixcount))
+                    if (record->length >= prefixcount && buffer_match(record->name, prefix, prefixcount) && !(skip && hasfile(skip, record)))
                         addmatch(record);
 
                     offset = record->offset;
@@ -154,17 +170,24 @@ static void onterm(struct message *message)
 
         cstring_write_fmt(path, INPUTSIZE, 0, "%w\\0", input + start, &dircount);
         fs_absolute(directory, INPUTSIZE * 2, config_getstring("pwd"), path);
+        scandirectory(directory, 0, input + split, prefixcount);
+
+    }
+
+    else if (command)
+    {
+
+        scandirectory(BINPATH, 0, input + split, prefixcount);
+        scandirectory(ROOTBINPATH, BINPATH, input + split, prefixcount);
 
     }
 
     else
     {
 
-        cstring_write_fmt(directory, INPUTSIZE * 2, 0, "%s\\0", (command) ? BINPATH : config_getstring("pwd"));
+        scandirectory(config_getstring("pwd"), 0, input + split, prefixcount);
 
     }
-
-    scandirectory(directory, input + split, prefixcount);
 
     if (nmatches == 1)
     {
