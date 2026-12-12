@@ -20,6 +20,7 @@
 #define MODE_READ                       0
 #define MODE_WRITE                      1
 #define PERMISSION                      0644
+#define PERMISSION_DIRECTORY            0x800001ED
 #define DMDIR                           0x80000000
 #define QTDIR                           0x80
 #define OFFSET_ROPEN_QIDTYPE            7
@@ -525,22 +526,27 @@ static unsigned int writenode(unsigned int id, unsigned int offset, unsigned int
 
 }
 
-static unsigned int createnode(unsigned int parent, char *name, unsigned int length)
+static unsigned int createnode(unsigned int parent, unsigned int type, char *name, unsigned int length)
 {
 
     unsigned int id = walk(parent, name, length);
+    unsigned int directory = type == RECORD_TYPE_DIRECTORY;
     char *base = getpath(parent);
     char child[PATHSIZE];
     char filename[RECORD_NAMESIZE];
+    struct record record;
 
-    if (id || !base || !length || length >= RECORD_NAMESIZE || buffer_findbyte(name, length, '/') < length || !joinpath(child, base, name, length) || !walkpath(base))
-        return id;
+    if (id)
+        return (stat(id, &record) && record.type == type) ? id : 0;
+
+    if ((type != RECORD_TYPE_NORMAL && !directory) || !base || !length || length >= RECORD_NAMESIZE || buffer_findbyte(name, length, '/') < length || !joinpath(child, base, name, length) || !walkpath(base))
+        return 0;
 
     buffer_write(filename, RECORD_NAMESIZE, name, length, 0);
 
     filename[length] = '\0';
 
-    if (exchange(p9p_mktcreate(transfer, TAG, FID, filename, PERMISSION, MODE_WRITE)) == P9P_RCREATE)
+    if (exchange(p9p_mktcreate(transfer, TAG, FID, filename, (directory) ? PERMISSION_DIRECTORY : PERMISSION, (directory) ? MODE_READ : MODE_WRITE)) == P9P_RCREATE)
         id = addnode(child);
 
     clunk();
@@ -586,7 +592,7 @@ static void serve(struct message *message)
 
             struct message_createresponse response;
 
-            response.id = createnode((createrequest->parent) ? createrequest->parent : ROOT, (char *)(createrequest + 1), createrequest->count);
+            response.id = createnode((createrequest->parent) ? createrequest->parent : ROOT, createrequest->type, (char *)(createrequest + 1), createrequest->count);
 
             channel_send(message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 

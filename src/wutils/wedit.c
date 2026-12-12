@@ -191,7 +191,7 @@ static unsigned int replacefile(unsigned int target, unsigned int parent, char *
     if (id && !fs_remove(target, parent, id))
         return 0;
 
-    id = fs_create(target, parent, name, cstring_length(name));
+    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     return id && fs_write_all(target, id, savedata, count, 0) == count;
 

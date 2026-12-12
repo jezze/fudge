@@ -465,6 +465,7 @@ struct message_createrequest
 {
 
     unsigned int parent;
+    unsigned int type;
     unsigned int count;
 
 };

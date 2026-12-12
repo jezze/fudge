@@ -1131,7 +1131,7 @@ static unsigned int createimage(struct image *image, unsigned int first)
 
         cstring_write_fmt(image->name, NAMESIZE, 0, "browser%u\\0", &i);
 
-        image->id = fs_create(image->target, image->parent, image->name, cstring_length(image->name));
+        image->id = fs_create(image->target, image->parent, RECORD_TYPE_NORMAL, image->name, cstring_length(image->name));
 
     }
 

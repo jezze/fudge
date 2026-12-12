@@ -739,7 +739,7 @@ static unsigned int createscreen(void)
 
         cstring_write_fmt(screenname, 32, 0, "doomscreen%u\\0", &i);
 
-        screenid = fs_create(screentarget, parent, screenname, cstring_length(screenname));
+        screenid = fs_create(screentarget, parent, RECORD_TYPE_NORMAL, screenname, cstring_length(screenname));
 
     }
 

@@ -150,7 +150,7 @@ static void onpath(struct message *message)
 
     }
 
-    id = (cstring_length(name)) ? fs_create(target, parent, name, cstring_length(name)) : 0;
+    id = (cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
 
     if (!id)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);

@@ -1,5 +1,5 @@
 unsigned int fs_auth(char *path);
-unsigned int fs_create(unsigned int target, unsigned int parent, void *buffer, unsigned int count);
+unsigned int fs_create(unsigned int target, unsigned int parent, unsigned int type, void *buffer, unsigned int count);
 unsigned int fs_absolute(char *out, unsigned int size, char *pwd, char *path);
 unsigned int fs_dirlength(char *path);
 unsigned int fs_map(unsigned int target, unsigned int id);

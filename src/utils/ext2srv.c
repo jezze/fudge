@@ -1685,82 +1685,118 @@ static unsigned int walk(unsigned int id, char *path, unsigned int length)
 
 }
 
+static void adddirectorycount(unsigned int id)
+{
+
+    unsigned int igroup = (id - 1) / sb.nodeCountGroup;
+    struct ext2_blockgroup bg;
+
+    readblockgroup(&bg, igroup);
+
+    bg.directoryCount++;
+
+    writeblockgroup(&bg, igroup);
+
+}
+
+static void dropnode(struct ext2_node *node, unsigned int id)
+{
+
+    if (node->pointer[0])
+        freeblock(node->pointer[0]);
+
+    buffer_clear(node, sizeof (struct ext2_node));
+    simplewrite(node, id, 0);
+    freenode(id, 0);
+
+}
+
+static unsigned int createnode(unsigned int parentid, unsigned int type, char *name, unsigned int length)
+{
+
+    unsigned int directory = type == RECORD_TYPE_DIRECTORY;
+    struct ext2_node parent;
+    struct ext2_node node;
+    unsigned int id;
+
+    simpleread(&parent, parentid);
+
+    if ((parent.type & 0xF000) != 0x4000 || (type != RECORD_TYPE_NORMAL && !directory))
+        return 0;
+
+    id = matchentry(&parent, name, length);
+
+    if (id)
+    {
+
+        simpleread(&node, id);
+
+        return ((node.type & 0xF000) == ((directory) ? 0x4000 : 0x8000)) ? id : 0;
+
+    }
+
+    if (parent.flags & EXT2_NODE_INDEX)
+        return 0;
+
+    id = allocnode((parentid - 1) / sb.nodeCountGroup);
+
+    if (!id)
+        return 0;
+
+    buffer_clear(&node, sizeof (struct ext2_node));
+
+    node.type = (directory) ? 0x41ED : 0x81A4;
+    node.hardCount = (directory) ? 2 : 1;
+
+    simplewrite(&node, id, 1);
+
+    if (directory)
+    {
+
+        if (!addentry(&node, id, id, 1, 2, ".") || !addentry(&node, id, parentid, 2, 2, ".."))
+        {
+
+            dropnode(&node, id);
+
+            return 0;
+
+        }
+
+        simplewrite(&node, id, 0);
+
+    }
+
+    if (!addentry(&parent, parentid, id, length, (directory) ? 2 : 1, name))
+    {
+
+        dropnode(&node, id);
+
+        return 0;
+
+    }
+
+    if (directory)
+    {
+
+        parent.hardCount++;
+
+        adddirectorycount(id);
+
+    }
+
+    simplewrite(&parent, parentid, 0);
+
+    return id;
+
+}
+
 static void oncreaterequest(struct message *message)
 {
 
     struct message_createrequest *request = message_validate(MESSAGE_TYPE_CREATEREQUEST, message->data, message->length);
     struct message_createresponse response;
-    struct ext2_node parent;
 
-    response.id = 0;
-
-    if (request && mode == EXT2_MOUNT_WRITE)
-    {
-
-        simpleread(&parent, request->parent);
-
-        switch (parent.type & 0xF000)
-        {
-
-        case 0x4000:
-            {
-
-                unsigned int igroup = (request->parent - 1) / sb.nodeCountGroup;
-                unsigned int id = matchentry(&parent, (char *)(request + 1), request->count);
-
-                if (id)
-                {
-
-                    response.id = id;
-
-                    break;
-
-                }
-
-                if (parent.flags & EXT2_NODE_INDEX)
-                    break;
-
-                id = allocnode(igroup);
-
-                if (id)
-                {
-
-                    struct ext2_node node;
-
-                    buffer_clear(&node, sizeof (struct ext2_node));
-
-                    node.type = 0x81A4;
-                    node.hardCount = 1;
-
-                    simplewrite(&node, id, 1);
-
-                    if (addentry(&parent, request->parent, id, request->count, 1, (char *)(request + 1)))
-                    {
-
-                        simplewrite(&parent, request->parent, 0);
-
-                        response.id = id;
-
-                    }
-
-                    else
-                    {
-
-                        buffer_clear(&node, sizeof (struct ext2_node));
-                        simplewrite(&node, id, 0);
-                        freenode(id, 0);
-
-                    }
-
-                }
-
-            }
-
-            break;
-
-        }
-
-    }
+    response.id = (request && mode == EXT2_MOUNT_WRITE) ? createnode(request->parent, request->type, (char *)(request + 1), request->count) : 0;
 
     channel_send(message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 

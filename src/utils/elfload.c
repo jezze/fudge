@@ -881,7 +881,7 @@ static unsigned int copyfile(unsigned int target, unsigned int id, char *name)
     if (!memtarget || memid)
         return memid;
 
-    memid = fs_create(memtarget, fs_walkparent(memtarget, name), name + fs_dirlength(name), cstring_length(name + fs_dirlength(name)));
+    memid = fs_create(memtarget, fs_walkparent(memtarget, name), RECORD_TYPE_NORMAL, name + fs_dirlength(name), cstring_length(name + fs_dirlength(name)));
 
     if (!memid)
         return 0;

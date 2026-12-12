@@ -153,7 +153,7 @@ static void writefile(unsigned int source, unsigned int starget, unsigned int si
 
     }
 
-    id = fs_create(target, parent, base, cstring_length(base));
+    id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
 
     if (!id)
     {

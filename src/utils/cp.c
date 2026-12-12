@@ -103,7 +103,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
 
     }
 
-    id = fs_create(dtarget, parent, name, cstring_length(name));
+    id = fs_create(dtarget, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     if (!id)
     {

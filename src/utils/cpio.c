@@ -272,7 +272,7 @@ static void createarchive(void)
 
     }
 
-    archiveid = fs_create(archivetarget, parent, base, cstring_length(base));
+    archiveid = fs_create(archivetarget, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
 
     if (!archiveid)
     {
@@ -322,6 +322,47 @@ static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned in
 
 }
 
+static unsigned int makedirectories(unsigned int target, unsigned int directory, unsigned int length)
+{
+
+    unsigned int parent = directory;
+    unsigned int start = 0;
+    unsigned int i;
+
+    for (i = 0; i <= length; i++)
+    {
+
+        if (i < length && name[i] != '/')
+            continue;
+
+        if (i > start)
+        {
+
+            char component[RECORD_NAMESIZE];
+            unsigned int count = buffer_write(component, RECORD_NAMESIZE - 1, name + start, i - start, 0);
+            unsigned int id;
+
+            component[count] = '\0';
+            id = fs_walk(target, parent, component);
+
+            if (!id)
+                id = fs_create(target, parent, RECORD_TYPE_DIRECTORY, component, count);
+
+            if (!id || !isdirectory(target, id))
+                return 0;
+
+            parent = id;
+
+        }
+
+        start = i + 1;
+
+    }
+
+    return parent;
+
+}
+
 static void writefile(unsigned int starget, unsigned int sid, unsigned int offset, unsigned int size, unsigned int target, unsigned int directory)
 {
 
@@ -342,17 +383,12 @@ static void writefile(unsigned int starget, unsigned int sid, unsigned int offse
     if (length)
     {
 
-        char parentpath[PATHSIZE];
-
-        buffer_write(parentpath, PATHSIZE, name, length, 0);
-
-        parentpath[length] = '\0';
-        parent = fs_walk(target, directory, parentpath);
+        parent = makedirectories(target, directory, length - 1);
 
         if (!parent)
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", parentpath);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %w\n", name, &length);
 
             return;
 
@@ -371,7 +407,7 @@ static void writefile(unsigned int starget, unsigned int sid, unsigned int offse
 
     }
 
-    id = fs_create(target, parent, base, cstring_length(base));
+    id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
 
     if (!id)
     {
@@ -440,7 +476,17 @@ static void walk(char *archive, unsigned int starget, unsigned int sid, unsigned
 
         }
 
-        else if ((mode & MODE_TYPE) != MODE_DIRECTORY)
+        else if ((mode & MODE_TYPE) == MODE_DIRECTORY)
+        {
+
+            if (!safename(name))
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsafe name skipped: %s\n", name);
+            else if (!makedirectories(target, directory, namesize - 1))
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", name);
+
+        }
+
+        else
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported entry skipped: %s\n", name);

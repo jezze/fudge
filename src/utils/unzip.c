@@ -60,7 +60,7 @@ static unsigned int createmem(void)
 
         cstring_write_fmt(name, 32, 0, "unzip%u\\0", &i);
 
-        memid = fs_create(memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     }
 
@@ -195,7 +195,7 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
 
         }
 
-        id = fs_create(target, parent, base, cstring_length(base));
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
 
         if (!id)
         {

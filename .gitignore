@@ -63,6 +63,7 @@ src/utils/log
 src/utils/ls
 src/utils/mapimage
 src/utils/md5
+src/utils/mkdir
 src/utils/motd
 src/utils/mq
 src/utils/mv

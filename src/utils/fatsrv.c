@@ -1174,40 +1174,90 @@ static unsigned int createlongname(unsigned int first, struct fat_entry *entry, 
 
 }
 
-static unsigned int createfile(unsigned int parent, char *name, unsigned int length)
+static void writedots(unsigned int cluster, unsigned int parentcluster, struct fat_entry *entry)
+{
+
+    unsigned char *sector = readsector(clustersector(cluster));
+    struct fat_entry dot;
+
+    buffer_copy(&dot, entry, sizeof (struct fat_entry));
+    buffer_copy(dot.name, ".          ", 11);
+    buffer_copy(sector, &dot, sizeof (struct fat_entry));
+    buffer_copy(dot.name, "..         ", 11);
+    fat_write16(&dot.clusterhigh, parentcluster >> 16);
+    fat_write16(&dot.clusterlow, parentcluster);
+    buffer_copy(sector + sizeof (struct fat_entry), &dot, sizeof (struct fat_entry));
+    writesector(clustersector(cluster));
+
+}
+
+static unsigned int addentry(unsigned int first, struct fat_entry *entry, char *name, unsigned int length)
+{
+
+    unsigned int offset;
+
+    if (!makeshortname(entry, name, length))
+        return createlongname(first, entry, name, length);
+
+    offset = findfree(first, 1);
+
+    if (offset == 0xFFFFFFFF)
+        return 0;
+
+    return putdirentry(first, offset, entry);
+
+}
+
+static unsigned int createfile(unsigned int parent, unsigned int type, char *name, unsigned int length)
 {
 
     unsigned int id = findentry(parent, name, length);
+    struct fat_entry directory;
+    struct fat_entry entry;
+    unsigned int cluster = 0;
 
-    if (!id)
+    if (id)
     {
 
-        struct fat_entry directory;
-        struct fat_entry entry;
-        unsigned int first;
-        unsigned int offset;
+        getnode(id, &entry);
 
-        getnode(parent, &directory);
+        return (gettype(&entry) == type) ? id : 0;
 
-        if (gettype(&directory) != RECORD_TYPE_DIRECTORY)
+    }
+
+    getnode(parent, &directory);
+
+    if (gettype(&directory) != RECORD_TYPE_DIRECTORY || (type != RECORD_TYPE_NORMAL && type != RECORD_TYPE_DIRECTORY))
+        return 0;
+
+    buffer_clear(&entry, sizeof (struct fat_entry));
+    setcreated(&entry);
+
+    entry.attributes = FAT_ATTRIBUTE_ARCHIVE;
+
+    if (type == RECORD_TYPE_DIRECTORY)
+    {
+
+        cluster = allocate();
+
+        if (!cluster)
             return 0;
 
-        buffer_clear(&entry, sizeof (struct fat_entry));
+        entry.attributes = FAT_ATTRIBUTE_DIRECTORY;
 
-        entry.attributes = FAT_ATTRIBUTE_ARCHIVE;
-        first = getcluster(&directory);
+        fat_write16(&entry.clusterhigh, cluster >> 16);
+        fat_write16(&entry.clusterlow, cluster);
+        writedots(cluster, (parent == ROOT) ? 0 : (fat_read16(&directory.clusterhigh) << 16) | fat_read16(&directory.clusterlow), &entry);
 
-        setcreated(&entry);
+    }
 
-        if (!makeshortname(&entry, name, length))
-            return createlongname(first, &entry, name, length);
+    id = addentry(getcluster(&directory), &entry, name, length);
 
-        offset = findfree(first, 1);
+    if (!id && cluster)
+    {
 
-        if (offset == 0xFFFFFFFF)
-            return 0;
-
-        return putdirentry(first, offset, &entry);
+        setcluster(cluster, 0);
+        addfree(1, 0);
 
     }
 
@@ -1455,7 +1505,7 @@ static void oncreaterequest(struct message *message)
     struct message_createrequest *request = message_validate(MESSAGE_TYPE_CREATEREQUEST, message->data, message->length);
     struct message_createresponse response;
 
-    response.id = (request) ? createfile((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->count) : 0;
+    response.id = (request) ? createfile((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count) : 0;
 
     channel_send(message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 

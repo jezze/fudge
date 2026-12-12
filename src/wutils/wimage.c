@@ -85,7 +85,7 @@ static void createmem(void)
 
         cstring_write_fmt(memnames[slot], 32, 0, "wimage%u\\0", &i);
 
-        memids[slot] = fs_create(memtarget, memparent, memnames[slot], cstring_length(memnames[slot]));
+        memids[slot] = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, memnames[slot], cstring_length(memnames[slot]));
 
     }
 
@@ -399,7 +399,7 @@ static unsigned int writefile(unsigned int target, unsigned int parent, char *na
     if (id && !fs_remove(target, parent, id))
         return 0;
 
-    id = fs_create(target, parent, name, cstring_length(name));
+    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     if (!id)
         return 0;

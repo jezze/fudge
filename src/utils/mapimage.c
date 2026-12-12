@@ -402,7 +402,7 @@ static unsigned int findtarget(unsigned int target, char *path)
 
         parent = fs_walkparent(target, path);
 
-        return (parent && cstring_length(name)) ? fs_create(target, parent, name, cstring_length(name)) : 0;
+        return (parent && cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
 
     }
 

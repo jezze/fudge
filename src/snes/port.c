@@ -118,7 +118,7 @@ unsigned int port_init(void)
 
         cstring_write_fmt(name, 32, 0, "snes%u\\0", &i);
 
-        memid = fs_create(memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     }
 

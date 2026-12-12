@@ -182,7 +182,7 @@ static unsigned int savefile(char *path, char *buffer, unsigned int count)
 
         char *name = path + fs_dirlength(path);
 
-        id = fs_create(target, parent, name, cstring_length(name));
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
         return id && fs_write_all(target, id, buffer, count, 0) == count;
 

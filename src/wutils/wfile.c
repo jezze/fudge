@@ -408,7 +408,7 @@ static void writeclipboard(char *data, unsigned int count)
         if (id && !fs_remove(target, parent, id))
             return;
 
-        id = fs_create(target, parent, name, cstring_length(name));
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
         if (id && count)
             fs_write_all(target, id, data, count, 0);

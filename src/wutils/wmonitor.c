@@ -272,7 +272,7 @@ static unsigned int createmarker(void)
 
         cstring_write_fmt(name, GRAPHNAMESIZE, 0, "monitor%u\\0", &i);
 
-        markerid = fs_create(memtarget, memparent, name, cstring_length(name));
+        markerid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
         instance = i;
 
     }
@@ -290,7 +290,7 @@ static void creategraph(struct graph *graph, char *kind, unsigned int index, cha
 
     graph->scale = scale;
 
-    graph->id = fs_create(memtarget, memparent, graph->name, cstring_length(graph->name));
+    graph->id = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, graph->name, cstring_length(graph->name));
 
     if (graph->id && fs_write(memtarget, graph->id, &zero, 4, GRAPHSIZE - 4) == 4)
         graph->pixels = fs_mmap(memtarget, graph->id, 0);

@@ -26,6 +26,8 @@ struct file
     unsigned int last;
     unsigned int cachen;
     unsigned int cachepage;
+    unsigned int parent;
+    unsigned int type;
     unsigned int length;
     char name[MEMSRV_NAMESIZE];
 
@@ -56,6 +58,33 @@ static struct file *getfile(unsigned int id)
     struct file *file = getused(id);
 
     return (file && file->linked) ? file : 0;
+
+}
+
+static struct file *getdata(unsigned int id)
+{
+
+    struct file *file = getfile(id);
+
+    return (file && file->type == RECORD_TYPE_NORMAL) ? file : 0;
+
+}
+
+static unsigned int isdirectory(unsigned int id)
+{
+
+    struct file *file = getfile(id);
+
+    return id == ROOT || (file && file->type == RECORD_TYPE_DIRECTORY);
+
+}
+
+static unsigned int getparent(unsigned int id)
+{
+
+    struct file *file = getfile(id);
+
+    return (file) ? file->parent : ROOT;
 
 }
 
@@ -311,7 +340,7 @@ static void release(struct file *file)
 
 }
 
-static unsigned int findfile(char *name, unsigned int length)
+static unsigned int findfile(unsigned int parent, char *name, unsigned int length)
 {
 
     unsigned int i;
@@ -319,7 +348,7 @@ static unsigned int findfile(char *name, unsigned int length)
     for (i = 0; i < MEMSRV_FILES; i++)
     {
 
-        if (files[i].linked && files[i].length == length && buffer_match(files[i].name, name, length))
+        if (files[i].linked && files[i].parent == parent && files[i].length == length && buffer_match(files[i].name, name, length))
             return getid(&files[i]);
 
     }
@@ -339,10 +368,12 @@ static unsigned int walk(unsigned int id, char *path, unsigned int length)
         char *cp = path + offset;
         unsigned int cl = buffer_findbyte(cp, length - offset, '/');
 
-        if (cl == 0 || (cl == 2 && cp[0] == '.' && cp[1] == '.'))
+        if (cl == 0)
             id = ROOT;
+        else if (cl == 2 && cp[0] == '.' && cp[1] == '.')
+            id = getparent(id);
         else if (cl != 1 || cp[0] != '.')
-            id = (id == ROOT) ? findfile(cp, cl) : 0;
+            id = (isdirectory(id)) ? findfile(id, cp, cl) : 0;
 
         if (!id)
             return 0;
@@ -372,7 +403,7 @@ static unsigned int stat(unsigned int id, struct record *record)
     if (file)
     {
 
-        record_init(record, id, RECORD_TYPE_NORMAL, file->size, 0, file->length, file->name);
+        record_init(record, id, file->type, file->size, 0, file->length, file->name);
 
         return sizeof (struct record);
 
@@ -382,7 +413,7 @@ static unsigned int stat(unsigned int id, struct record *record)
 
 }
 
-static unsigned int readrecords(struct record *records, unsigned int count, unsigned int offset)
+static unsigned int readrecords(unsigned int id, struct record *records, unsigned int count, unsigned int offset)
 {
 
     unsigned int index = 0;
@@ -394,7 +425,7 @@ static unsigned int readrecords(struct record *records, unsigned int count, unsi
 
         struct record *record = &records[n / sizeof (struct record)];
 
-        if (i > 1 && !files[i - 2].linked)
+        if (i > 1 && (!files[i - 2].linked || files[i - 2].parent != id))
             continue;
 
         if (index++ < offset)
@@ -404,9 +435,9 @@ static unsigned int readrecords(struct record *records, unsigned int count, unsi
             break;
 
         if (i == 0)
-            record_init(record, ROOT, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
+            record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
         else if (i == 1)
-            record_init(record, ROOT, RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
+            record_init(record, getparent(id), RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
         else
             stat(getid(&files[i - 2]), record);
 
@@ -439,6 +470,8 @@ static struct file *pickfile(unsigned int growsdown)
             file->ntasks = 0;
             file->size = 0;
             file->cachepage = NONE;
+            file->parent = 0;
+            file->type = RECORD_TYPE_NORMAL;
             file->length = 0;
 
             return file;
@@ -451,12 +484,29 @@ static struct file *pickfile(unsigned int growsdown)
 
 }
 
-static unsigned int create(unsigned int parent, char *name, unsigned int length)
+static unsigned int haschildren(unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < MEMSRV_FILES; i++)
+    {
+
+        if (files[i].linked && files[i].parent == id)
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int create(unsigned int parent, unsigned int type, char *name, unsigned int length)
 {
 
     struct file *file;
 
-    if (parent != ROOT || !length || length > MEMSRV_NAMESIZE || buffer_findbyte(name, length, '/') < length || walk(ROOT, name, length))
+    if (!isdirectory(parent) || (type != RECORD_TYPE_NORMAL && type != RECORD_TYPE_DIRECTORY) || !length || length > MEMSRV_NAMESIZE || buffer_findbyte(name, length, '/') < length || (length <= 2 && buffer_match(name, "..", length)) || findfile(parent, name, length))
         return 0;
 
     file = pickfile(0);
@@ -465,6 +515,8 @@ static unsigned int create(unsigned int parent, char *name, unsigned int length)
         return 0;
 
     file->linked = 1;
+    file->parent = parent;
+    file->type = type;
     file->length = length;
 
     buffer_copy(file->name, name, length);
@@ -501,7 +553,7 @@ static unsigned int remove(unsigned int parent, unsigned int id)
 
     struct file *file = getfile(id);
 
-    if (parent != ROOT || !file)
+    if (!file || file->parent != parent || (file->type == RECORD_TYPE_DIRECTORY && haschildren(id)))
         return 0;
 
     file->linked = 0;
@@ -515,7 +567,7 @@ static unsigned int remove(unsigned int parent, unsigned int id)
 static unsigned long map(unsigned int source, unsigned int id, unsigned int size)
 {
 
-    struct file *file = getfile(id);
+    struct file *file = getdata(id);
     struct task *task = pool_gettask(kernel_getinodetask(source));
 
     if (!file || !task)
@@ -717,7 +769,7 @@ static unsigned int oncreaterequest(unsigned int source, unsigned int count, voi
     if (request)
     {
 
-        response.id = create(request->parent, (char *)(request + 1), request->count);
+        response.id = create((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count);
 
         return kernel_place(server.inode, source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 
@@ -736,7 +788,7 @@ static unsigned int onmaprequest(unsigned int source, unsigned int count, void *
     if (request)
     {
 
-        struct file *file = getfile(request->id);
+        struct file *file = getdata(request->id);
 
         response.address = (file && pin(file)) ? getaddress(file->first) : 0;
 
@@ -802,8 +854,8 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
         if (!borrowed)
             return MESSAGE_FAILED;
 
-        if (request->id == ROOT)
-            total = readrecords(borrowed, length, request->offset);
+        if (isdirectory(request->id))
+            total = readrecords(request->id, borrowed, length, request->offset);
         else if (file)
             total = readdata(file, borrowed, length, request->offset);
 
@@ -882,7 +934,7 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
     if (request)
     {
 
-        struct file *file = getfile(request->id);
+        struct file *file = getdata(request->id);
         void *borrowed = page_borrow(source, request->page);
 
         response.count = (file && borrowed) ? writedata(file, borrowed, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, request->offset) : 0;
@@ -985,7 +1037,7 @@ unsigned long memsrv_getbase(unsigned int target, unsigned int id)
 
     spinlock_acquire(&spinlock);
 
-    paddress = (target == server.inode) ? findpage(getfile(id), 0) : 0;
+    paddress = (target == server.inode) ? findpage(getdata(id), 0) : 0;
 
     spinlock_release(&spinlock);
 
@@ -1056,7 +1108,7 @@ unsigned int memsrv_copy(unsigned int target, unsigned int source, unsigned int 
     spinlock_acquire(&spinlock);
 
     tfile = getused(target);
-    sfile = getfile(source);
+    sfile = getdata(source);
 
     if (tfile && sfile)
         done = copyfile(tfile, sfile, count, toffset, soffset);

@@ -279,7 +279,7 @@ static void writestate(struct mq_text key, struct mq_text value)
     {
 
         char *name = path + fs_dirlength(path);
-        unsigned int id = fs_create(target, parent, name, cstring_length(name));
+        unsigned int id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
         if (id)
             fs_write_all(target, id, value.start, value.length, 0);

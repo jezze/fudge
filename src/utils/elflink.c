@@ -2413,7 +2413,7 @@ static unsigned int createfile(char *path, struct file *file)
 
     }
 
-    file->id = (file->parent) ? fs_create(file->target, file->parent, name, cstring_length(name)) : 0;
+    file->id = (file->parent) ? fs_create(file->target, file->parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
 
     if (!file->id)
         return fail("File could not be created: ", path);

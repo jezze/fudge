@@ -94,7 +94,7 @@ static struct file createfile(char *path)
 
     }
 
-    file.id = (file.parent) ? fs_create(file.target, file.parent, name, cstring_length(name)) : 0;
+    file.id = (file.parent) ? fs_create(file.target, file.parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
 
     return file;
 

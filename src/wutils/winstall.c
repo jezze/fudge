@@ -45,7 +45,7 @@ static unsigned int createfile(unsigned int target, char *path)
     if (id && !fs_remove(target, parent, id))
         return 0;
 
-    return fs_create(target, parent, name, cstring_length(name));
+    return fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
 }
 

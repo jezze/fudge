@@ -36,7 +36,7 @@ unsigned int fs_auth(char *path)
 
 }
 
-unsigned int fs_create(unsigned int target, unsigned int parent, void *buffer, unsigned int count)
+unsigned int fs_create(unsigned int target, unsigned int parent, unsigned int type, void *buffer, unsigned int count)
 {
 
     struct {struct message_createrequest request; char name[RECORD_NAMESIZE];} message;
@@ -49,6 +49,7 @@ unsigned int fs_create(unsigned int target, unsigned int parent, void *buffer, u
     buffer_copy(message.name, buffer, count);
 
     message.request.parent = parent;
+    message.request.type = type;
     message.request.count = count;
 
     return (channel_request(target, MESSAGE_TYPE_CREATEREQUEST, sizeof (message), &message, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response)) ? response.id : 0;
@@ -425,7 +426,7 @@ static unsigned int spawn(unsigned int target, unsigned int id)
 
         cstring_write_fmt(name, SPAWNNAMESIZE, 0, "spawn%u\\0", &i);
 
-        memid = fs_create(memtarget, memparent, name, cstring_length(name));
+        memid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     }
 

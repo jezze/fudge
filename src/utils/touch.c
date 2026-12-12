@@ -34,7 +34,7 @@ static void touch(unsigned int source, char *path)
 
         }
 
-        if (!cstring_length(name) || !fs_create(target, parent, name, cstring_length(name)))
+        if (!cstring_length(name) || !fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)))
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
     }
