@@ -1844,63 +1844,6 @@ int sscanf(const char *in, const char *fmt, ...)
 
 }
 
-#if defined(__i386__) || defined(__x86_64__)
-double sqrt(double x)
-{
-
-    double result;
-
-    __asm__ ("fsqrt" : "=t" (result) : "0" (x));
-
-    return result;
-
-}
-
-double sin(double x)
-{
-
-    double result;
-
-    __asm__ ("fsin" : "=t" (result) : "0" (x));
-
-    return result;
-
-}
-
-double cos(double x)
-{
-
-    double result;
-
-    __asm__ ("fcos" : "=t" (result) : "0" (x));
-
-    return result;
-
-}
-
-double tan(double x)
-{
-
-    double result;
-
-    __asm__ ("fptan\n\tfstp %%st(0)" : "=t" (result) : "0" (x));
-
-    return result;
-
-}
-
-double atan2(double y, double x)
-{
-
-    double result;
-
-    __asm__ ("fpatan" : "=t" (result) : "0" (x), "u" (y) : "st(1)");
-
-    return result;
-
-}
-
-#else
 #define PI                              3.14159265358979323846
 #define LN2                             0.69314718055994530942
 
@@ -2031,7 +1974,6 @@ double atan2(double y, double x)
 
 }
 
-#endif
 
 double atan(double x)
 {
@@ -2063,30 +2005,6 @@ double floor(double x)
 
 }
 
-#if defined(__i386__) || defined(__x86_64__)
-/* x to the power y as 2 to the power y * log2(x), only for a positive x */
-double pow(double x, double y)
-{
-
-    double exponent;
-    double whole;
-    double result;
-
-    if (x <= 0)
-        return 0;
-
-    __asm__ ("fyl2x" : "=t" (exponent) : "0" (x), "u" (y) : "st(1)");
-
-    whole = floor(exponent);
-
-    __asm__ ("f2xm1" : "=t" (result) : "0" (exponent - whole));
-    __asm__ ("fscale" : "=t" (result) : "0" (result + 1.0), "u" (whole));
-
-    return result;
-
-}
-
-#else
 /* the natural logarithm of x scaled into [1, 2), from the series of 2 atanh((x - 1) / (x + 1)) */
 static double logarithm(double x)
 {
@@ -2164,10 +2082,8 @@ double pow(double x, double y)
 
 }
 
-#endif
 
-#if !defined(__i386__) && !defined(__x86_64__)
-/* conversions between 64-bit integers and doubles, which 32-bit FPUs without them leave to these: the two halves each convert exactly */
+/* conversions between 64-bit integers and doubles, which compilers for 32-bit targets may leave to these: the two halves of an integer each convert exactly */
 double __floatundidf(uint64_t n)
 {
 
@@ -2182,13 +2098,25 @@ double __floatdidf(int64_t n)
 
 }
 
+/* from the bits of the double, since converting a double to an integer of any width may itself end up here */
 uint64_t __fixunsdfdi(double x)
 {
 
-    unsigned int high = (unsigned int)(x / 4294967296.0);
-    unsigned int low = (unsigned int)(x - (double)high * 4294967296.0);
+    union {double value; uint64_t bits;} number;
+    unsigned int exponent;
+    uint64_t mantissa;
 
-    return ((uint64_t)high << 32) | low;
+    number.value = x;
+    exponent = (unsigned int)(number.bits >> 52) & 0x7FF;
+    mantissa = (number.bits & (((uint64_t)1 << 52) - 1)) | ((uint64_t)1 << 52);
+
+    if ((number.bits >> 63) || exponent < 1023)
+        return 0;
+
+    if (exponent >= 1023 + 64)
+        return ~(uint64_t)0;
+
+    return (exponent >= 1075) ? mantissa << (exponent - 1075) : mantissa >> (1075 - exponent);
 
 }
 
@@ -2198,7 +2126,92 @@ int64_t __fixdfdi(double x)
     return (x < 0) ? -(int64_t)__fixunsdfdi(-x) : (int64_t)__fixunsdfdi(x);
 
 }
-#endif
+
+int64_t __fixsfdi(float x)
+{
+
+    return __fixdfdi(x);
+
+}
+
+/* 64-bit shifts by a variable count, which compilers for 32-bit targets may leave to these: done on the two halves */
+uint64_t __ashldi3(uint64_t n, int count)
+{
+
+    unsigned int low = (unsigned int)n;
+    unsigned int high = (unsigned int)(n >> 32);
+
+    if (count >= 32)
+    {
+
+        high = low << (count - 32);
+        low = 0;
+
+    }
+
+    else if (count)
+    {
+
+        high = (high << count) | (low >> (32 - count));
+        low <<= count;
+
+    }
+
+    return ((uint64_t)high << 32) | low;
+
+}
+
+uint64_t __lshrdi3(uint64_t n, int count)
+{
+
+    unsigned int low = (unsigned int)n;
+    unsigned int high = (unsigned int)(n >> 32);
+
+    if (count >= 32)
+    {
+
+        low = high >> (count - 32);
+        high = 0;
+
+    }
+
+    else if (count)
+    {
+
+        low = (low >> count) | (high << (32 - count));
+        high >>= count;
+
+    }
+
+    return ((uint64_t)high << 32) | low;
+
+}
+
+int64_t __ashrdi3(int64_t n, int count)
+{
+
+    unsigned int low = (unsigned int)n;
+    int high = (int)(n >> 32);
+
+    if (count >= 32)
+    {
+
+        low = (unsigned int)(high >> (count - 32));
+        high >>= 31;
+
+    }
+
+    else if (count)
+    {
+
+        low = (low >> count) | ((unsigned int)high << (32 - count));
+        high >>= count;
+
+    }
+
+    return (int64_t)(((uint64_t)(unsigned int)high << 32) | low);
+
+}
 
 uint64_t __udivdi3(uint64_t n, uint64_t d)
 {
