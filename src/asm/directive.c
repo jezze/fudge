@@ -14,7 +14,7 @@
 #define IF_DONE                         2
 #define IF_PARENT                       4
 #define DIRECTIVEHASH                   256
-#define DIRECTIVES                      67
+#define DIRECTIVES                      68
 
 struct directive
 {
@@ -349,6 +349,115 @@ static void strings(struct line *line, unsigned int terminate)
 
         if (terminate)
             section_emitbyte(0);
+
+    } while (line_accept(line, ','));
+
+    directive_checkend(line);
+
+}
+
+static unsigned int base64value(unsigned int c)
+{
+
+    if (c >= 'A' && c <= 'Z')
+        return c - 'A';
+
+    if (c >= 'a' && c <= 'z')
+        return c - 'a' + 26;
+
+    if (c >= '0' && c <= '9')
+        return c - '0' + 52;
+
+    if (c == '+')
+        return 62;
+
+    if (c == '/')
+        return 63;
+
+    return 64;
+
+}
+
+static void base64(struct line *line, unsigned int arg)
+{
+
+    section_setnormal(0);
+
+    do
+    {
+
+        unsigned int bits = 0;
+        unsigned int nbits = 0;
+        unsigned int count = 0;
+        unsigned int padding = 0;
+
+        if (!line_accept(line, '"'))
+        {
+
+            core_error("Expected string");
+
+            return;
+
+        }
+
+        while (line->offset < line->end && line_peek(line) != '"')
+        {
+
+            unsigned int c = line_peek(line);
+            unsigned int value = base64value(c);
+
+            line->offset++;
+            count++;
+
+            if (c == '=')
+            {
+
+                padding++;
+
+                continue;
+
+            }
+
+            if (value == 64 || padding)
+            {
+
+                core_error("Invalid base64 string");
+
+                return;
+
+            }
+
+            bits = ((bits << 6) | value) & 0x3FFF;
+            nbits += 6;
+
+            if (nbits >= 8)
+            {
+
+                nbits -= 8;
+
+                section_emitbyte((bits >> nbits) & 0xFF);
+
+            }
+
+        }
+
+        if (count % 4 || padding > 2)
+        {
+
+            core_error("Invalid base64 string");
+
+            return;
+
+        }
+
+        if (!line_accept(line, '"'))
+        {
+
+            core_error("Unterminated string");
+
+            return;
+
+        }
 
     } while (line_accept(line, ','));
 
@@ -1226,6 +1335,7 @@ static struct directive directives[DIRECTIVES] = {
     {".ascii", handlestring, 0, 0},
     {".asciz", handlestring, 1, 0},
     {".string", handlestring, 1, 0},
+    {".base64", base64, 0, 0},
     {".zero", skip, 0, 0},
     {".skip", skip, 0, 0},
     {".space", skip, 0, 0},
