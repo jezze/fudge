@@ -2130,6 +2130,42 @@ static struct quantity evaluatefunction(struct evaluator *evaluator, unsigned in
 
 }
 
+static int metricmilli(int milli, int hundredthsmm)
+{
+
+    return milli / 2540 * 96 * hundredthsmm + milli % 2540 * 96 * hundredthsmm / 2540;
+
+}
+
+static int absolutemilli(char *unit, unsigned int length, int milli)
+{
+
+    if (matchword(unit, length, "in"))
+        return milli * 96;
+
+    if (matchword(unit, length, "pc"))
+        return milli * 16;
+
+    if (matchword(unit, length, "cm"))
+        return metricmilli(milli, 1000);
+
+    if (matchword(unit, length, "mm"))
+        return metricmilli(milli, 100);
+
+    if (matchword(unit, length, "q") || matchword(unit, length, "Q"))
+        return metricmilli(milli, 25);
+
+    return 0;
+
+}
+
+static unsigned int isabsoluteunit(char *unit, unsigned int length)
+{
+
+    return matchword(unit, length, "in") || matchword(unit, length, "pc") || matchword(unit, length, "cm") || matchword(unit, length, "mm") || matchword(unit, length, "q") || matchword(unit, length, "Q");
+
+}
+
 static struct quantity evaluatevalue(struct evaluator *evaluator)
 {
 
@@ -2229,6 +2265,9 @@ static struct quantity evaluatevalue(struct evaluator *evaluator)
 
     if (matchword(text, unit, "pt"))
         return quantity(number.milli * 4 / 3, 0, 1);
+
+    if (isabsoluteunit(text, unit))
+        return quantity(absolutemilli(text, unit, number.milli), 0, 1);
 
     if (matchword(text, unit, "deg"))
         return quantity(number.milli, 0, 0);
@@ -2429,14 +2468,8 @@ static struct lengthvalue parselength(struct context *context, char *text, unsig
     if (viewportbase(context, unit, unitlength))
         return lengthvalue(roundmilli(number.milli / 100 * viewportbase(context, unit, unitlength)), CSS_UNIT_PX, 1);
 
-    if (matchword(unit, unitlength, "cm"))
-        return lengthvalue(roundmilli(number.milli * 38), CSS_UNIT_PX, 1);
-
-    if (matchword(unit, unitlength, "mm"))
-        return lengthvalue(roundmilli(number.milli * 38 / 10), CSS_UNIT_PX, 1);
-
-    if (matchword(unit, unitlength, "in"))
-        return lengthvalue(roundmilli(number.milli * 96), CSS_UNIT_PX, 1);
+    if (isabsoluteunit(unit, unitlength))
+        return lengthvalue(roundmilli(absolutemilli(unit, unitlength, number.milli)), CSS_UNIT_PX, 1);
 
     return lengthvalue(0, CSS_UNIT_PX, 0);
 
@@ -2892,7 +2925,7 @@ static unsigned int setfontsize(struct context *context, char *text, unsigned in
 
         struct lengthvalue value = parselength(context, text, length, context->parent->fontsize);
 
-        if (!value.valid || value.length.unit == CSS_UNIT_AUTO || value.length.unit == CSS_UNIT_NONE)
+        if (!value.valid || value.length.unit == CSS_UNIT_AUTO || value.length.unit == CSS_UNIT_NONE || value.length.value < 0)
             return 0;
 
         size = (value.length.unit == CSS_UNIT_PERCENT) ? (unsigned int)roundmilli(value.length.value * (int)context->parent->fontsize / 100) : (unsigned int)value.length.value;
@@ -2919,6 +2952,7 @@ static unsigned int setlineheight(struct context *context, char *text, unsigned 
 
         context->style->lineheight = 0;
         context->style->lineheightfactor = 0;
+        context->style->lineheightset = 0;
 
         return 1;
 
@@ -2931,6 +2965,7 @@ static unsigned int setlineheight(struct context *context, char *text, unsigned 
 
         context->style->lineheight = 0;
         context->style->lineheightfactor = (number.milli > 10000) ? 10000 : number.milli;
+        context->style->lineheightset = 1;
 
         return 1;
 
@@ -2942,6 +2977,7 @@ static unsigned int setlineheight(struct context *context, char *text, unsigned 
         return 0;
 
     context->style->lineheightfactor = 0;
+    context->style->lineheightset = 1;
     context->style->lineheight = (value.length.unit == CSS_UNIT_PERCENT) ? roundmilli(value.length.value * (int)context->style->fontsize / 100) : value.length.value;
 
     return 1;
@@ -2996,6 +3032,7 @@ static void setfont(struct context *context, char *value)
     context->style->italic = 0;
     context->style->lineheight = 0;
     context->style->lineheightfactor = 0;
+    context->style->lineheightset = 0;
 
     for (i = 0; i < size; i++)
     {
@@ -3416,7 +3453,7 @@ static void setsides(struct context *context, unsigned int property, char *value
 
             struct lengthvalue length = parselength(context, text, span->length, style->fontsize);
 
-            if (!length.valid || length.length.unit == CSS_UNIT_NONE || (property == PROP_PADDING && length.length.unit == CSS_UNIT_AUTO))
+            if (!length.valid || length.length.unit == CSS_UNIT_NONE || (property == PROP_PADDING && (length.length.unit == CSS_UNIT_AUTO || length.length.value < 0)))
                 return;
 
         }
@@ -3473,7 +3510,10 @@ static void setlength(struct context *context, struct css_length *length, char *
 
     struct lengthvalue parsed = parselength(context, value, cstring_length(value), context->style->fontsize);
 
-    if (parsed.valid && !(noauto && parsed.length.unit == CSS_UNIT_AUTO))
+    if (parsed.valid && parsed.length.value < 0 && cstring_length(value) > 5 && buffer_match(value, "calc(", 5))
+        parsed.length.value = 0;
+
+    if (parsed.valid && parsed.length.value >= 0 && !(noauto && parsed.length.unit == CSS_UNIT_AUTO))
         copylength(length, &parsed.length);
 
 }
@@ -4787,12 +4827,14 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
         style->italic = from->italic;
         style->lineheight = from->lineheight;
         style->lineheightfactor = from->lineheightfactor;
+        style->lineheightset = from->lineheightset;
 
         break;
 
     case PROP_LINEHEIGHT:
         style->lineheight = from->lineheight;
         style->lineheightfactor = from->lineheightfactor;
+        style->lineheightset = from->lineheightset;
 
         break;
 
@@ -6385,6 +6427,7 @@ static void apply(struct context *context, unsigned int property, char *value)
     case PROP_OVERFLOWWRAP:
     case PROP_WORDWRAP:
         style->breaking = (matchword(value, length, "anywhere")) ? style->breaking | CSS_BREAK_OVERFLOWWRAP : style->breaking & ~CSS_BREAK_OVERFLOWWRAP;
+        style->breaking = (matchword(value, length, "break-word")) ? style->breaking | CSS_BREAK_BREAKWORD : style->breaking & ~CSS_BREAK_BREAKWORD;
 
         break;
 
@@ -6994,7 +7037,7 @@ static void apply(struct context *context, unsigned int property, char *value)
 
             struct lengthvalue parsedlength = parselength(context, value, length, style->fontsize);
 
-            if (parsedlength.valid && parsedlength.length.unit <= CSS_UNIT_PERCENT)
+            if (parsedlength.valid && parsedlength.length.unit <= CSS_UNIT_PERCENT && parsedlength.length.value >= 0)
                 copylength(&style->padding[property - PROP_PADDINGTOP], &parsedlength.length);
 
         }
@@ -7942,6 +7985,7 @@ static void quirktable(struct css_style *style, struct css_style *initial)
     style->keyword = initial->keyword;
     style->lineheight = initial->lineheight;
     style->lineheightfactor = initial->lineheightfactor;
+    style->lineheightset = initial->lineheightset;
     style->bold = initial->bold;
     style->italic = initial->italic;
     style->align = initial->align;
@@ -7963,6 +8007,7 @@ static void inherit(struct css_style *style, struct css_style *parent)
     style->collapse = parent->collapse;
     style->lineheight = parent->lineheight;
     style->lineheightfactor = parent->lineheightfactor;
+    style->lineheightset = parent->lineheightset;
     style->bold = parent->bold;
     style->italic = parent->italic;
     style->align = parent->align;

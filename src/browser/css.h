@@ -112,6 +112,7 @@
 #define CSS_CLEAR_RIGHT                 2
 #define CSS_BREAK_WORDBREAK             1
 #define CSS_BREAK_OVERFLOWWRAP          2
+#define CSS_BREAK_BREAKWORD             4
 #define CSS_VALIGN_BASELINE             0
 #define CSS_VALIGN_TOP                  1
 #define CSS_VALIGN_MIDDLE               2
@@ -216,6 +217,7 @@ struct css_style
     unsigned short fontsize;
     unsigned short lineheight;
     unsigned short lineheightfactor;
+    unsigned char lineheightset;
     unsigned short gradient;
     unsigned short grid;
     struct css_gridline gridlines[CSS_GRIDLINES];

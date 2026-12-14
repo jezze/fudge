@@ -230,7 +230,7 @@ static struct metrics getmetrics(struct layout *layout, struct css_style *style)
     metrics.spacing = style->letterspacing;
     metrics.casing = (style->transform == CSS_TRANSFORM_UPPERCASE) ? FONT_UPPERCASE : (style->transform == CSS_TRANSFORM_LOWERCASE) ? FONT_LOWERCASE : 0;
     metrics.space = (font_getglyph(layout->fonts, metrics.choice, ' ')->advance + 32) / 64 + metrics.spacing;
-    lineheight = (style->lineheight) ? style->lineheight : font_getlineheight(layout->fonts, metrics.choice);
+    lineheight = (style->lineheightset) ? style->lineheight : font_getlineheight(layout->fonts, metrics.choice);
     halfleading = (lineheight - metrics.glyphheight) / 2;
     metrics.ascent = halfleading + metrics.glyphascent;
     metrics.descent = lineheight - metrics.ascent;
@@ -937,7 +937,7 @@ static void placeword(struct layout *layout, struct flow *flow, struct text *tex
 
     while (text->wrap && width > flow->right - flow->left && dropline(layout, flow));
 
-    while (text->wrap && (!layout->minimum || text->breaking) && isempty(layout, flow) && width > flow->right - flow->left && end - start > 1)
+    while (text->wrap && ((text->breaking & (CSS_BREAK_WORDBREAK | CSS_BREAK_OVERFLOWWRAP)) || (!layout->minimum && (text->breaking & CSS_BREAK_BREAKWORD))) && isempty(layout, flow) && width > flow->right - flow->left && end - start > 1)
     {
 
         unsigned int split = fitbytes(layout, &text->metrics, data + start, end - start, flow->right - flow->left);
@@ -1922,7 +1922,7 @@ static void layoutnode(struct layout *layout, struct flow *flow, unsigned int no
     if (isabsolute(style))
     {
 
-        queueabsolute(layout, node, flow->x, flow->y);
+        queueabsolute(layout, node, flow->x, flow->y + ((isempty(layout, flow)) ? flow->pending : 0));
 
         return;
 
