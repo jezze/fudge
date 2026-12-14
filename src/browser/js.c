@@ -17830,6 +17830,25 @@ void js_setimportmap(struct js_engine *js, char *text, unsigned int count)
 void js_run(struct js_engine *js, char *source, unsigned int count)
 {
 
+    unsigned int start = 0;
+
+    while (start < count && isspace(source[start]))
+        start++;
+
+    if (start + 9 <= count && buffer_match(source + start, "<![CDATA[", 9))
+    {
+
+        source += start + 9;
+        count -= start + 9;
+
+        while (count && isspace(source[count - 1]))
+            count--;
+
+        if (count >= 3 && buffer_match(source + count - 3, "]]>", 3))
+            count -= 3;
+
+    }
+
     js->steps = 0;
 
     runsource(js, source, count);

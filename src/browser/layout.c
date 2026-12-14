@@ -35,6 +35,7 @@ struct flow
     unsigned int node;
     unsigned int type;
     unsigned int collapsed;
+    unsigned int cleared;
     unsigned int deferred[FLOWDEFERRED];
     unsigned int deferredcount;
 
@@ -1641,16 +1642,25 @@ static void layoutblockchild(struct layout *layout, struct flow *flow, unsigned 
 
     struct css_style *style = getstyle(layout, node);
     int availw = flow->boxright - flow->boxleft;
+    unsigned int collapsed = flow->collapsed;
+    unsigned int fragments = layout->fragmentcount;
+    int margin;
+    int before;
+    int clear;
     int top;
 
     flushline(layout, flow, 0);
 
-    top = (flow->collapsed) ? flow->y : flow->y + collapse(flow->pending, collapse(resolve(&style->margin[CSS_TOP], availw), leadingmargin(layout, node, availw)));
+    margin = collapse(flow->pending, collapse(resolve(&style->margin[CSS_TOP], availw), leadingmargin(layout, node, availw)));
+    before = flow->y;
+    top = (collapsed) ? flow->y : flow->y + margin;
     flow->collapsed = 0;
     layout->trailing = 0;
 
+    clear = (style->clear) ? clearance(layout, style->clear, flow->y) : 0;
+
     if (style->clear)
-        top = max(top, clearance(layout, style->clear, flow->y));
+        top = max(top, clear);
 
     if ((style->width.unit == CSS_UNIT_FIT || (getnode(layout, node)->tag == HTML_TAG_BUTTON && style->width.unit == CSS_UNIT_AUTO)) && !isreplaced(layout, node))
     {
@@ -1679,6 +1689,21 @@ static void layoutblockchild(struct layout *layout, struct flow *flow, unsigned 
     }
 
     flow->pending = collapse(layout->trailing, resolve(&style->margin[CSS_BOTTOM], availw));
+
+    if (flow->y == top && layout->fragmentcount == fragments && !collapsed && !flow->cleared && !style->clear && !style->overflow && style->display != CSS_DISPLAY_TABLE)
+    {
+
+        flow->y = before;
+        flow->pending = collapse(margin, flow->pending);
+
+    }
+
+    else
+    {
+
+        flow->cleared = flow->y == top && style->clear && clear > before + margin;
+
+    }
 
     fitline(layout, flow);
 
@@ -2084,6 +2109,7 @@ static void initflow(struct layout *layout, struct flow *flow, unsigned int node
     flow->itemstart = layout->itemcount;
     flow->space = 0;
     flow->collapsed = 0;
+    flow->cleared = 0;
     flow->node = node;
     flow->type = FLOW_NORMAL;
     flow->deferredcount = 0;
@@ -2150,6 +2176,36 @@ static unsigned int isrow(struct layout *layout, unsigned int node)
             return 0;
 
         cells += display == CSS_DISPLAY_CELL;
+
+    }
+
+    return cells > 0;
+
+}
+
+static unsigned int hostscells(struct layout *layout, unsigned int node)
+{
+
+    struct css_style *style = getstyle(layout, node);
+    unsigned int cells = 0;
+    unsigned int child;
+
+    if (style->display != CSS_DISPLAY_BLOCK || style->flexbox || style->gridbox || isreplaced(layout, node))
+        return 0;
+
+    for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
+    {
+
+        if (getnode(layout, child)->type == HTML_NODE_TEXT && !isblank(layout, child))
+            return 0;
+
+        if (!iscell(layout, child))
+            continue;
+
+        if (getstyle(layout, child)->display != CSS_DISPLAY_CELL)
+            return 0;
+
+        cells++;
 
     }
 
@@ -2402,7 +2458,7 @@ static int computecolumns(struct layout *layout, unsigned int node, struct colum
     if (getstyle(layout, node)->tablefixed && getstyle(layout, node)->display == CSS_DISPLAY_TABLE && stretch)
         return fixedcolumns(layout, node, columns, availw);
 
-    if (isrow(layout, node))
+    if (isrow(layout, node) || hostscells(layout, node))
     {
 
         measurerow(layout, node, columns, minwidths, maxwidths, fixed, availw);
@@ -5077,6 +5133,13 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     }
 
+    else if (hostscells(layout, node))
+    {
+
+        computecolumns(layout, node, &columns, cw, 0);
+
+    }
+
     else if (style->display == CSS_DISPLAY_TABLE || style->display == CSS_DISPLAY_ROW)
     {
 
@@ -5145,7 +5208,7 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     }
 
-    else if (style->display == CSS_DISPLAY_TABLE && isrow(layout, node))
+    else if ((style->display == CSS_DISPLAY_TABLE && isrow(layout, node)) || hostscells(layout, node))
     {
 
         int boxx = box->x;
@@ -5153,6 +5216,7 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
         layoutrow(layout, &flow, node, &columns);
 
+        flow.y += columns.spacing;
         box->x = boxx;
         box->y = boxy;
 

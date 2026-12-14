@@ -3294,7 +3294,7 @@ static unsigned int parsedisplay(char *text, unsigned int length)
     if (matchword(text, length, "list-item"))
         return CSS_DISPLAY_LISTITEM;
 
-    if (matchword(text, length, "none"))
+    if (matchword(text, length, "none") || matchword(text, length, "table-column") || matchword(text, length, "table-column-group"))
         return CSS_DISPLAY_NONE;
 
     if (matchword(text, length, "table"))
