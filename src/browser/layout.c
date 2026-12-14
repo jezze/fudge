@@ -399,6 +399,40 @@ static unsigned int isempty(struct layout *layout, struct flow *flow)
 
 }
 
+static struct band findspan(struct layout *layout, struct flow *flow, int top, int bottom)
+{
+
+    struct band band;
+    unsigned int i;
+
+    band.left = flow->boxleft;
+    band.right = flow->boxright;
+    band.below = top;
+
+    for (i = layout->floatbase; i < layout->floatcount; i++)
+    {
+
+        struct layout_float *current = &layout->floats[i];
+
+        if (bottom <= current->top || top >= current->bottom || current->right <= flow->boxleft || current->left >= flow->boxright)
+            continue;
+
+        if (current->side == CSS_FLOAT_LEFT)
+            band.left = max(band.left, current->right);
+        else
+            band.right = min(band.right, current->left);
+
+        if (band.below == top || current->bottom < band.below)
+            band.below = current->bottom;
+
+    }
+
+    band.right = max(band.right, band.left);
+
+    return band;
+
+}
+
 static struct band findband(struct layout *layout, struct flow *flow, int y)
 {
 
@@ -1582,6 +1616,7 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
     int gap = (flow->type == FLOW_FLEXROW && !isempty(layout, flow)) ? container->columngap : 0;
     unsigned int wrap = container->whitespace == CSS_WHITESPACE_NORMAL || container->whitespace == CSS_WHITESPACE_PRELINE;
     unsigned int fragmentstart;
+    unsigned int first;
     int height;
     int ascent;
 
@@ -1599,6 +1634,8 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
 
     while (ml + width + mr > flow->right - flow->left && dropline(layout, flow));
 
+    first = isempty(layout, flow);
+
     startline(layout, flow);
 
     flow->x += spacewidth + gap;
@@ -1609,6 +1646,36 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
     height = placesized(layout, node, flow->x, flow->y + mt, ml, mr, width);
 
     layout->atomicdepth--;
+
+    if (first && flow->type == FLOW_NORMAL && !layout->measuring)
+    {
+
+        struct band band = findspan(layout, flow, flow->y, flow->y + mt + height + mb);
+        unsigned int tries;
+
+        for (tries = 0; tries < LAYOUT_FLOATS && band.right - band.left < ml + width + mr && band.below > flow->y; tries++)
+        {
+
+            translate(layout, node, fragmentstart, layout->fragmentcount, 0, band.below - flow->y, 1);
+
+            flow->y = band.below;
+            band = findspan(layout, flow, flow->y, flow->y + mt + height + mb);
+
+        }
+
+        if (band.left != flow->left && band.right - band.left >= ml + width + mr)
+        {
+
+            translate(layout, node, fragmentstart, layout->fragmentcount, band.left - flow->left, 0, 1);
+
+            flow->x += band.left - flow->left;
+
+        }
+
+        flow->left = band.left;
+        flow->right = band.right;
+
+    }
 
     ascent = mt + height + mb;
 
@@ -1676,8 +1743,54 @@ static void layoutblockchild(struct layout *layout, struct flow *flow, unsigned 
     {
 
         struct band band = findband(layout, flow, top);
+        unsigned int fragmentcount = layout->fragmentcount;
+        unsigned int textcount = layout->textcount;
+        unsigned int absolutecount = layout->absolutecount;
+        unsigned int marker = layout->marker;
+        int extent = layout->extent;
+        int height = layoutblock(layout, node, band.left, top, band.right - band.left);
+        unsigned int tries;
 
-        flow->y = top + layoutblock(layout, node, band.left, top, band.right - band.left);
+        for (tries = 0; tries < LAYOUT_FLOATS && flow->type == FLOW_NORMAL && !layout->measuring; tries++)
+        {
+
+            struct band span = findspan(layout, flow, top, top + max(height, 1));
+            int outer = layout->boxes[node].w + min(resolve(&style->margin[CSS_LEFT], availw), 0) + min(resolve(&style->margin[CSS_RIGHT], availw), 0);
+            unsigned int full = span.left == flow->boxleft && span.right == flow->boxright;
+            unsigned int fits = full || (style->width.unit == CSS_UNIT_AUTO && span.right > span.left) || outer <= span.right - span.left;
+
+            if (span.left == band.left && span.right == band.right && fits)
+                break;
+
+            if (!fits && span.below <= top)
+                break;
+
+            layout->fragmentcount = fragmentcount;
+            layout->textcount = textcount;
+            layout->absolutecount = absolutecount;
+            layout->marker = marker;
+            layout->extent = extent;
+
+            if (fits)
+            {
+
+                band = span;
+
+            }
+
+            else
+            {
+
+                top = span.below;
+                band = findband(layout, flow, top);
+
+            }
+
+            height = layoutblock(layout, node, band.left, top, band.right - band.left);
+
+        }
+
+        flow->y = top + height;
 
     }
 
