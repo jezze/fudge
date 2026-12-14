@@ -2201,6 +2201,181 @@ static void measurerow(struct layout *layout, unsigned int row, struct columns *
 
 }
 
+static unsigned int istagged(struct layout *layout, unsigned int node, char *name)
+{
+
+    return getnode(layout, node)->type == HTML_NODE_ELEMENT && cstring_match(html_getstring(layout->document, getnode(layout, node)->name), name);
+
+}
+
+static void setfixed(struct columns *columns, int widths[COLUMNS], unsigned int column, unsigned int span, int width)
+{
+
+    unsigned int i;
+
+    for (i = column; i < column + span && i < COLUMNS; i++)
+    {
+
+        if (widths[i] < 0)
+            widths[i] = width / (int)span;
+
+    }
+
+    if (column + span > columns->count)
+        columns->count = (column + span < COLUMNS) ? column + span : COLUMNS;
+
+}
+
+static unsigned int addcolumns(struct layout *layout, unsigned int node, struct columns *columns, int widths[COLUMNS], unsigned int column, int availw)
+{
+
+    struct css_style *style = getstyle(layout, node);
+    char *spanattr = html_getattribute(layout->document, node, "span");
+    unsigned int span = (spanattr && cstring_isdigit(spanattr[0])) ? cstring_read_value(spanattr, cstring_length(spanattr), 10) : 1;
+    int width = (style->width.unit == CSS_UNIT_PX || style->width.unit == CSS_UNIT_PERCENT) ? resolve(&style->width, availw) : -1;
+    unsigned int i;
+
+    span = (span) ? span : 1;
+    span = (span < COLUMNS - column) ? span : COLUMNS - column;
+
+    for (i = column; i < column + span; i++)
+        widths[i] = width;
+
+    if (column + span > columns->count)
+        columns->count = column + span;
+
+    return column + span;
+
+}
+
+static int fixedcolumns(struct layout *layout, unsigned int node, struct columns *columns, int availw)
+{
+
+    int widths[COLUMNS];
+    unsigned int row = 0;
+    unsigned int column = 0;
+    unsigned int unset = 0;
+    int sum = 0;
+    int space;
+    int total;
+    unsigned int child;
+    unsigned int i;
+
+    for (i = 0; i < COLUMNS; i++)
+        widths[i] = -1;
+
+    for (child = getnode(layout, node)->first; child && column < COLUMNS; child = getnode(layout, child)->next)
+    {
+
+        unsigned int col;
+        unsigned int cols = 0;
+
+        if (istagged(layout, child, "col"))
+            column = addcolumns(layout, child, columns, widths, column, availw);
+
+        if (!istagged(layout, child, "colgroup"))
+            continue;
+
+        for (col = getnode(layout, child)->first; col && column < COLUMNS; col = getnode(layout, col)->next)
+        {
+
+            if (istagged(layout, col, "col"))
+            {
+
+                column = addcolumns(layout, col, columns, widths, column, availw);
+                cols++;
+
+            }
+
+        }
+
+        if (!cols)
+            column = addcolumns(layout, child, columns, widths, column, availw);
+
+    }
+
+    for (child = getnode(layout, node)->first; child && !row; child = getnode(layout, child)->next)
+    {
+
+        unsigned int display = (iscell(layout, child)) ? getstyle(layout, child)->display : CSS_DISPLAY_NONE;
+
+        if (display == CSS_DISPLAY_ROW)
+            row = child;
+
+        if (display != CSS_DISPLAY_ROWGROUP)
+            continue;
+
+        for (row = getnode(layout, child)->first; row; row = getnode(layout, row)->next)
+        {
+
+            if (iscell(layout, row) && getstyle(layout, row)->display == CSS_DISPLAY_ROW)
+                break;
+
+        }
+
+    }
+
+    column = 0;
+
+    for (child = (row) ? getnode(layout, row)->first : 0; child && column < COLUMNS; child = getnode(layout, child)->next)
+    {
+
+        struct css_style *style;
+        unsigned int span;
+        int width;
+
+        if (!iscell(layout, child))
+            continue;
+
+        style = getstyle(layout, child);
+        span = getspan(layout, child, COLUMNS - column);
+        width = (style->width.unit == CSS_UNIT_PX || style->width.unit == CSS_UNIT_PERCENT) ? resolve(&style->width, availw) + ((style->borderbox) ? 0 : style->borderwidth[CSS_LEFT] + style->borderwidth[CSS_RIGHT] + resolve(&style->padding[CSS_LEFT], availw) + resolve(&style->padding[CSS_RIGHT], availw)) : -1;
+
+        if (width >= 0)
+            setfixed(columns, widths, column, span, width);
+        else if (column + span > columns->count)
+            columns->count = (column + span < COLUMNS) ? column + span : COLUMNS;
+
+        column += span;
+
+    }
+
+    if (!columns->count)
+        return 0;
+
+    for (i = 0; i < columns->count; i++)
+    {
+
+        if (widths[i] < 0)
+            unset++;
+        else
+            sum += widths[i];
+
+    }
+
+    space = max(availw - columns->spacing * ((int)columns->count + 1), 0);
+
+    for (i = 0; i < columns->count; i++)
+    {
+
+        if (widths[i] < 0)
+            columns->widths[i] = max(space - sum, 0) / (int)unset;
+        else if (!unset && sum < space)
+            columns->widths[i] = (sum) ? widths[i] + (space - sum) * widths[i] / sum : space / (int)columns->count;
+        else
+            columns->widths[i] = widths[i];
+
+    }
+
+    total = columns->spacing * ((int)columns->count + 1);
+
+    for (i = 0; i < columns->count; i++)
+        total += columns->widths[i];
+
+    return total;
+
+}
+
 static int computecolumns(struct layout *layout, unsigned int node, struct columns *columns, int availw, unsigned int stretch)
 {
 
@@ -2223,6 +2398,9 @@ static int computecolumns(struct layout *layout, unsigned int node, struct colum
     columns->spacing = (columns->collapse) ? 0 : getstyle(layout, node)->spacing;
     columns->overlap = 0;
     columns->shared = 0;
+
+    if (getstyle(layout, node)->tablefixed && getstyle(layout, node)->display == CSS_DISPLAY_TABLE && stretch)
+        return fixedcolumns(layout, node, columns, availw);
 
     if (isrow(layout, node))
     {
@@ -4913,6 +5091,9 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
         }
 
+        if (style->tablefixed && (style->width.unit == CSS_UNIT_PX || style->width.unit == CSS_UNIT_PERCENT) && width > cw)
+            cw = width;
+
     }
 
     cw = max(cw, resolve(&style->minwidth, availw) - ((style->borderbox) ? extra : 0));
@@ -5061,7 +5242,9 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     layout->natural = bt + pt + contentheight + pb + bb;
 
-    if (box->definite)
+    if (box->definite && (style->display == CSS_DISPLAY_CELL || style->display == CSS_DISPLAY_ROW || style->display == CSS_DISPLAY_TABLE))
+        contentheight = max(contentheight, box->definite - 1);
+    else if (box->definite)
         contentheight = box->definite - 1;
 
     if (style->maxheight.unit == CSS_UNIT_PX)

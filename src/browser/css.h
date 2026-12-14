@@ -173,6 +173,7 @@ struct css_style
     unsigned char keyword;
     unsigned char spacing;
     unsigned char collapse;
+    unsigned char tablefixed;
     unsigned char reverse;
     unsigned char stacked;
     unsigned char opacity;

@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      153
+#define PROPERTIES                      154
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -134,6 +134,7 @@
 #define PROP_FILTER                     150
 #define PROP_CONTAINER                  151
 #define PROP_CONTAINERTYPE              152
+#define PROP_TABLELAYOUT                153
 #define ALIASES                         30
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
@@ -377,7 +378,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type"
+    "container", "container-type", "table-layout"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -4884,6 +4885,11 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
         break;
 
+    case PROP_TABLELAYOUT:
+        style->tablefixed = from->tablefixed;
+
+        break;
+
     case PROP_FLOAT:
         style->floating = from->floating;
 
@@ -6661,6 +6667,11 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_BORDERCOLLAPSE:
         style->collapse = matchword(value, length, "collapse");
+
+        break;
+
+    case PROP_TABLELAYOUT:
+        style->tablefixed = matchword(value, length, "fixed");
 
         break;
 
