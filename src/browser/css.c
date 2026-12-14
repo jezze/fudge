@@ -8781,6 +8781,24 @@ static void parseblock(struct parser *parser, unsigned int start, unsigned int e
 
         }
 
+        if (offset + 9 <= end && buffer_match(text + offset, "<![CDATA[", 9))
+        {
+
+            parser->offset += 9;
+
+            continue;
+
+        }
+
+        if (offset + 3 <= end && buffer_match(text + offset, "]]>", 3))
+        {
+
+            parser->offset += 3;
+
+            continue;
+
+        }
+
         if (text[offset] == '}' || text[offset] == ';')
         {
 

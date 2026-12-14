@@ -5073,7 +5073,9 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     box->w = bl + pl + cw + pr + br;
     box->h = bt + pt + contentheight + pb + bb;
 
-    if (layout->extent > 0)
+    if (layout->extent <= 0 && bl + pl + pr + br > 0)
+        layout->extent = box->x + bl + pl + pr + br;
+    else if (layout->extent > 0)
         layout->extent += pr + br;
 
     if (sized || (capped && layout->wrapped != wrapped))
