@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      154
+#define PROPERTIES                      159
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -135,6 +135,11 @@
 #define PROP_CONTAINER                  151
 #define PROP_CONTAINERTYPE              152
 #define PROP_TABLELAYOUT                153
+#define PROP_CLIP                       154
+#define PROP_WORDSPACING                155
+#define PROP_COUNTERRESET               156
+#define PROP_COUNTERINCREMENT           157
+#define PROP_COUNTERSET                 158
 #define ALIASES                         30
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
@@ -202,6 +207,11 @@
 #define PHASES                          3
 #define GRADIENTARGS                    8
 #define CONTENTSIZE                     128
+#define COUNTERS                        64
+#define COUNTERNAME                     32
+#define COUNTERTEXT                     128
+#define ROMANSYMBOLS                    13
+#define ALPHADIGITS                     16
 
 struct parser
 {
@@ -311,6 +321,17 @@ struct content
     char text[CONTENTSIZE];
     unsigned int length;
     unsigned int valid;
+    char raw[CONTENTSIZE];
+    unsigned int counted;
+
+};
+
+struct counter
+{
+
+    char name[COUNTERNAME];
+    int value;
+    unsigned int owner;
 
 };
 
@@ -329,6 +350,9 @@ struct context
     int containerwidth;
     unsigned int scheme;
     unsigned int base;
+    char counterreset[COUNTERTEXT];
+    char counterincrement[COUNTERTEXT];
+    char counterset[COUNTERTEXT];
 
 };
 
@@ -378,7 +402,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -390,6 +414,8 @@ static char *aliases[ALIASES][2] = {
     {"inline-size", "width"}, {"block-size", "height"}, {"min-inline-size", "min-width"}, {"max-inline-size", "max-width"}, {"min-block-size", "min-height"}, {"max-block-size", "max-height"},
     {"grid-row-gap", "row-gap"}, {"grid-column-gap", "column-gap"}
 };
+static struct counter counters[COUNTERS];
+static unsigned int countercount;
 static struct namedcolor colors[COLORS] = {
     {"aliceblue", 0xF0F8FF}, {"antiquewhite", 0xFAEBD7}, {"aqua", 0x00FFFF}, {"aquamarine", 0x7FFFD4}, {"azure", 0xF0FFFF}, {"beige", 0xF5F5DC},
     {"bisque", 0xFFE4C4}, {"black", 0x000000}, {"blanchedalmond", 0xFFEBCD}, {"blue", 0x0000FF}, {"blueviolet", 0x8A2BE2}, {"brown", 0xA52A2A},
@@ -2941,6 +2967,78 @@ static unsigned int setfontsize(struct context *context, char *text, unsigned in
 
 }
 
+static void setclip(struct context *context, char *text, unsigned int length)
+{
+
+    unsigned int offset = 5;
+    unsigned int clipauto = 0;
+    short values[CSS_SIDES];
+    unsigned int side;
+
+    if (matchword(text, length, "auto"))
+    {
+
+        context->style->clipping = 0;
+
+        return;
+
+    }
+
+    if (length < 6 || !buffer_match(text, "rect(", 5) || text[length - 1] != ')')
+        return;
+
+    length--;
+
+    for (side = 0; side < CSS_SIDES; side++)
+    {
+
+        unsigned int start;
+        struct lengthvalue value;
+
+        while (offset < length && (isspace(text[offset]) || text[offset] == ','))
+            offset++;
+
+        start = offset;
+
+        while (offset < length && !isspace(text[offset]) && text[offset] != ',')
+            offset++;
+
+        if (offset == start)
+            return;
+
+        if (matchword(text + start, offset - start, "auto"))
+        {
+
+            clipauto |= 1 << side;
+            values[side] = 0;
+
+            continue;
+
+        }
+
+        value = parselength(context, text + start, offset - start, context->style->fontsize);
+
+        if (!value.valid || value.length.unit != CSS_UNIT_PX)
+            return;
+
+        values[side] = value.length.value;
+
+    }
+
+    while (offset < length && isspace(text[offset]))
+        offset++;
+
+    if (offset != length)
+        return;
+
+    context->style->clipping = 1;
+    context->style->clipauto = clipauto;
+
+    for (side = 0; side < CSS_SIDES; side++)
+        context->style->clip[side] = values[side];
+
+}
+
 static unsigned int setlineheight(struct context *context, char *text, unsigned int length)
 {
 
@@ -4932,6 +5030,16 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
         break;
 
+    case PROP_CLIP:
+        style->clipping = from->clipping;
+        style->clipauto = from->clipauto;
+        style->clip[CSS_TOP] = from->clip[CSS_TOP];
+        style->clip[CSS_RIGHT] = from->clip[CSS_RIGHT];
+        style->clip[CSS_BOTTOM] = from->clip[CSS_BOTTOM];
+        style->clip[CSS_LEFT] = from->clip[CSS_LEFT];
+
+        break;
+
     case PROP_FLOAT:
         style->floating = from->floating;
 
@@ -4999,6 +5107,11 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_LETTERSPACING:
         style->letterspacing = from->letterspacing;
+
+        break;
+
+    case PROP_WORDSPACING:
+        style->wordspacing = from->wordspacing;
 
         break;
 
@@ -5867,6 +5980,18 @@ static void setaspect(struct context *context, char *value, unsigned int length)
 
 }
 
+static void setwordspacing(struct context *context, char *value, unsigned int length)
+{
+
+    struct lengthvalue parsed = parselength(context, value, length, context->style->fontsize);
+
+    if (matchword(value, length, "normal"))
+        context->style->wordspacing = 0;
+    else if (parsed.valid && parsed.length.unit == CSS_UNIT_PX)
+        context->style->wordspacing = parsed.length.value;
+
+}
+
 static void setletterspacing(struct context *context, char *value, unsigned int length)
 {
 
@@ -6172,6 +6297,206 @@ static unsigned int readcontentstring(struct content *content, char *text, unsig
 
 }
 
+static unsigned int formatroman(char *out, unsigned int size, int value, unsigned int upper)
+{
+
+    char *symbols[ROMANSYMBOLS] = {"m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"};
+    int values[ROMANSYMBOLS] = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+    unsigned int count = 0;
+    unsigned int i;
+
+    for (i = 0; i < ROMANSYMBOLS; i++)
+    {
+
+        while (value >= values[i] && count + 2 < size)
+        {
+
+            unsigned int j;
+
+            for (j = 0; symbols[i][j]; j++)
+                out[count++] = (upper) ? symbols[i][j] - 'a' + 'A' : symbols[i][j];
+
+            value -= values[i];
+
+        }
+
+    }
+
+    return count;
+
+}
+
+static unsigned int formatalpha(char *out, unsigned int size, int value, char first)
+{
+
+    char reversed[ALPHADIGITS];
+    unsigned int count = 0;
+    unsigned int i;
+
+    while (value > 0 && count < ALPHADIGITS)
+    {
+
+        value--;
+        reversed[count++] = first + value % 26;
+        value /= 26;
+
+    }
+
+    for (i = 0; i < count && i < size; i++)
+        out[i] = reversed[count - 1 - i];
+
+    return i;
+
+}
+
+static unsigned int formatcounter(char *out, unsigned int size, int value, char *style, unsigned int length)
+{
+
+    if (matchword(style, length, "none"))
+        return 0;
+
+    if (matchword(style, length, "disc"))
+        return cstring_write(out, size, "\xe2\x80\xa2", 0);
+
+    if (matchword(style, length, "circle"))
+        return cstring_write(out, size, "\xe2\x97\xa6", 0);
+
+    if (matchword(style, length, "square"))
+        return cstring_write(out, size, "\xe2\x96\xaa", 0);
+
+    if (value > 0 && value < 4000 && (matchword(style, length, "lower-roman") || matchword(style, length, "upper-roman")))
+        return formatroman(out, size, value, matchword(style, length, "upper-roman"));
+
+    if (value > 0 && (matchword(style, length, "lower-alpha") || matchword(style, length, "lower-latin")))
+        return formatalpha(out, size, value, 'a');
+
+    if (value > 0 && (matchword(style, length, "upper-alpha") || matchword(style, length, "upper-latin")))
+        return formatalpha(out, size, value, 'A');
+
+    if (matchword(style, length, "decimal-leading-zero") && value >= 0 && value < 10)
+        return cstring_write_fmt(out, size, 0, "0%i", &value);
+
+    return cstring_write_fmt(out, size, 0, "%i", &value);
+
+}
+
+static unsigned int findcounter(char *name, unsigned int length, unsigned int below)
+{
+
+    unsigned int i;
+
+    for (i = below; i > 0; i--)
+    {
+
+        if (cstring_length(counters[i - 1].name) == length && buffer_match(counters[i - 1].name, name, length))
+            return i;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int readcontentcounter(struct context *context, char *text, unsigned int offset, unsigned int end)
+{
+
+    unsigned int all = buffer_match(text + offset, "counters(", 9);
+    unsigned int close = findclose(text, offset + ((all) ? 8 : 7), end);
+    unsigned int start = skipspace(text, offset + ((all) ? 9 : 8), close);
+    unsigned int stop = readident(text, start, close);
+    char *separator = "";
+    unsigned int separatorlength = 0;
+    char *style = "decimal";
+    unsigned int stylelength = 7;
+    unsigned int next = skipspace(text, stop, close);
+    char buffer[CONTENTSIZE];
+    unsigned int found;
+
+    context->content->counted = 1;
+
+    if (all && next < close && text[next] == ',')
+    {
+
+        unsigned int quote;
+
+        next = skipspace(text, next + 1, close);
+        quote = next;
+
+        if (quote < close && (text[quote] == '"' || text[quote] == '\''))
+        {
+
+            next = quote + 1;
+
+            while (next < close && text[next] != text[quote])
+                next++;
+
+            separator = text + quote + 1;
+            separatorlength = next - quote - 1;
+            next = skipspace(text, next + 1, close);
+
+        }
+
+    }
+
+    if (next < close && text[next] == ',')
+    {
+
+        unsigned int begin = skipspace(text, next + 1, close);
+
+        style = text + begin;
+        stylelength = readident(text, begin, close) - begin;
+
+    }
+
+    found = findcounter(text + start, stop - start, countercount);
+
+    if (!found)
+    {
+
+        addcontent(context->content, buffer, formatcounter(buffer, CONTENTSIZE, 0, style, stylelength));
+
+        return close + 1;
+
+    }
+
+    if (all)
+    {
+
+        unsigned int levels[COUNTERS];
+        unsigned int count = 0;
+        unsigned int i;
+
+        while (found && count < COUNTERS)
+        {
+
+            levels[count++] = found;
+            found = findcounter(text + start, stop - start, found - 1);
+
+        }
+
+        for (i = count; i > 0; i--)
+        {
+
+            addcontent(context->content, buffer, formatcounter(buffer, CONTENTSIZE, counters[levels[i - 1] - 1].value, style, stylelength));
+
+            if (i > 1)
+                addcontent(context->content, separator, separatorlength);
+
+        }
+
+    }
+
+    else
+    {
+
+        addcontent(context->content, buffer, formatcounter(buffer, CONTENTSIZE, counters[found - 1].value, style, stylelength));
+
+    }
+
+    return close + 1;
+
+}
+
 static unsigned int readcontentattribute(struct context *context, char *text, unsigned int offset, unsigned int end)
 {
 
@@ -6205,7 +6530,17 @@ static void setcontent(struct context *context, char *value, unsigned int length
     unsigned int offset = 0;
 
     content->length = 0;
+    content->counted = 0;
     content->valid = !matchword(value, length, "none") && !matchword(value, length, "normal");
+
+    if (length < CONTENTSIZE && value != content->raw)
+    {
+
+        buffer_copy(content->raw, value, length);
+
+        content->raw[length] = '\0';
+
+    }
 
     while (offset < length && content->valid)
     {
@@ -6216,6 +6551,8 @@ static void setcontent(struct context *context, char *value, unsigned int length
             offset = readcontentstring(content, value, offset, length);
         else if (offset + 5 < length && buffer_match(value + offset, "attr(", 5))
             offset = readcontentattribute(context, value, offset, length);
+        else if ((offset + 8 < length && buffer_match(value + offset, "counter(", 8)) || (offset + 9 < length && buffer_match(value + offset, "counters(", 9)))
+            offset = readcontentcounter(context, value, offset, length);
         else if (c == '(')
             offset = findclose(value, offset, length) + 1;
         else
@@ -6718,6 +7055,29 @@ static void apply(struct context *context, unsigned int property, char *value)
 
         break;
 
+    case PROP_CLIP:
+        setclip(context, value, length);
+
+        break;
+
+    case PROP_COUNTERRESET:
+        if (length < COUNTERTEXT)
+            cstring_write_fmt(context->counterreset, COUNTERTEXT, 0, "%w\\0", value, &length);
+
+        break;
+
+    case PROP_COUNTERINCREMENT:
+        if (length < COUNTERTEXT)
+            cstring_write_fmt(context->counterincrement, COUNTERTEXT, 0, "%w\\0", value, &length);
+
+        break;
+
+    case PROP_COUNTERSET:
+        if (length < COUNTERTEXT)
+            cstring_write_fmt(context->counterset, COUNTERTEXT, 0, "%w\\0", value, &length);
+
+        break;
+
     case PROP_FLOAT:
         if (matchword(value, length, "none"))
             style->floating = CSS_FLOAT_NONE;
@@ -6787,6 +7147,11 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_LETTERSPACING:
         setletterspacing(context, value, length);
+
+        break;
+
+    case PROP_WORDSPACING:
+        setwordspacing(context, value, length);
 
         break;
 
@@ -8018,6 +8383,7 @@ static void inherit(struct css_style *style, struct css_style *parent)
     style->transform = parent->transform;
     style->opacity = parent->opacity;
     style->letterspacing = parent->letterspacing;
+    style->wordspacing = parent->wordspacing;
     style->breaking = parent->breaking;
     style->textshadow = parent->textshadow;
     style->textshadowx = parent->textshadowx;
@@ -8168,6 +8534,112 @@ static unsigned int hasgenerated(unsigned int tag)
 
 }
 
+static unsigned int containsnode(struct html_document *document, unsigned int owner, unsigned int node)
+{
+
+    if (!owner)
+        return 1;
+
+    for (; node; node = document->nodes[node].parent)
+    {
+
+        if (node == owner)
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static void popcounters(struct html_document *document, unsigned int node)
+{
+
+    while (countercount && !containsnode(document, counters[countercount - 1].owner, node))
+        countercount--;
+
+}
+
+static void changecounters(char *list, unsigned int mode, unsigned int owner)
+{
+
+    unsigned int length = cstring_length(list);
+    unsigned int offset = skipspace(list, 0, length);
+
+    if (matchword(list, length, "none"))
+        return;
+
+    while (offset < length)
+    {
+
+        unsigned int start = offset;
+        unsigned int stop = readident(list, start, length);
+        int amount = (mode == PROP_COUNTERINCREMENT) ? 1 : 0;
+        unsigned int found;
+
+        if (stop == start || stop - start >= COUNTERNAME)
+            return;
+
+        offset = skipspace(list, stop, length);
+
+        if (offset < length && (cstring_isdigit(list[offset]) || list[offset] == '-' || list[offset] == '+'))
+        {
+
+            unsigned int sign = offset;
+            unsigned int digits = (list[offset] == '-' || list[offset] == '+') ? offset + 1 : offset;
+
+            offset = digits;
+
+            while (offset < length && cstring_isdigit(list[offset]))
+                offset++;
+
+            amount = (int)cstring_read_value(list + digits, offset - digits, 10);
+
+            if (list[sign] == '-')
+                amount = -amount;
+
+            offset = skipspace(list, offset, length);
+
+        }
+
+        found = findcounter(list + start, stop - start, countercount);
+
+        if (mode == PROP_COUNTERRESET && found && counters[found - 1].owner != owner)
+            found = 0;
+
+        if (!found && countercount < COUNTERS)
+        {
+
+            buffer_copy(counters[countercount].name, list + start, stop - start);
+
+            counters[countercount].name[stop - start] = '\0';
+            counters[countercount].value = 0;
+            counters[countercount].owner = (mode == PROP_COUNTERRESET) ? owner : 0;
+            found = ++countercount;
+
+        }
+
+        if (!found)
+            return;
+
+        if (mode == PROP_COUNTERINCREMENT)
+            counters[found - 1].value += amount;
+        else
+            counters[found - 1].value = amount;
+
+    }
+
+}
+
+static void processcounters(struct context *context, unsigned int owner)
+{
+
+    changecounters(context->counterreset, PROP_COUNTERRESET, owner);
+    changecounters(context->counterincrement, PROP_COUNTERINCREMENT, owner);
+    changecounters(context->counterset, PROP_COUNTERSET, owner);
+
+}
+
 static void computepseudo(struct css_sheet *sheet, struct html_document *document, struct context *context, struct css_style *styles, unsigned int pseudo)
 {
 
@@ -8187,8 +8659,12 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
     pseudocontext.style = &style;
     pseudocontext.parent = context->style;
     pseudocontext.content = &content;
+    pseudocontext.counterreset[0] = '\0';
+    pseudocontext.counterincrement[0] = '\0';
+    pseudocontext.counterset[0] = '\0';
     content.length = 0;
     content.valid = 0;
+    content.counted = 0;
 
     inherit(&style, context->style);
 
@@ -8203,6 +8679,11 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
 
     if (!content.valid || style.display == CSS_DISPLAY_NONE)
         return;
+
+    processcounters(&pseudocontext, context->node);
+
+    if (content.counted)
+        setcontent(&pseudocontext, content.raw, cstring_length(content.raw));
 
     blockify(&style, context->style);
     finish(&style);
@@ -9048,6 +9529,7 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
     html_dropgenerated(document);
     initstyle(&root);
 
+    countercount = 0;
     sheet->customtotal = 0;
     sheet->gradientcount = 0;
     sheet->urltextcount = 0;
@@ -9089,7 +9571,16 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
         if (document->nodes[node].tag == HTML_TAG_TABLE && context.style->align == CSS_ALIGN_WEBKITCENTER)
             context.style->align = CSS_ALIGN_LEFT;
 
+        popcounters(document, node);
+
+        context.counterreset[0] = '\0';
+        context.counterincrement[0] = '\0';
+        context.counterset[0] = '\0';
+
         computeelement(sheet, document, &context, node);
+
+        if (context.style->display != CSS_DISPLAY_NONE)
+            processcounters(&context, parentelement(document, node));
 
         if (node == document->html)
             context.rootsize = context.style->fontsize;

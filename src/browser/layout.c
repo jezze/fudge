@@ -230,7 +230,7 @@ static struct metrics getmetrics(struct layout *layout, struct css_style *style)
     metrics.glyphheight = metrics.glyphascent + font_getdescent(layout->fonts, metrics.choice);
     metrics.spacing = style->letterspacing;
     metrics.casing = (style->transform == CSS_TRANSFORM_UPPERCASE) ? FONT_UPPERCASE : (style->transform == CSS_TRANSFORM_LOWERCASE) ? FONT_LOWERCASE : 0;
-    metrics.space = (font_getglyph(layout->fonts, metrics.choice, ' ')->advance + 32) / 64 + metrics.spacing;
+    metrics.space = (font_getglyph(layout->fonts, metrics.choice, ' ')->advance + 32) / 64 + metrics.spacing + style->wordspacing;
     lineheight = (style->lineheightset) ? style->lineheight : font_getlineheight(layout->fonts, metrics.choice);
     halfleading = (lineheight - metrics.glyphheight) / 2;
     metrics.ascent = halfleading + metrics.glyphascent;

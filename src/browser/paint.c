@@ -926,7 +926,7 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
         {
 
             if (!space)
-                pen += font_getglyph(layout->fonts, choice, ' ')->advance + style->letterspacing * 64;
+                pen += font_getglyph(layout->fonts, choice, ' ')->advance + (style->letterspacing + style->wordspacing) * 64;
 
             previous = 0;
             space = 1;
@@ -1130,6 +1130,28 @@ static void setclip(struct paint_canvas *canvas, struct layout *layout, unsigned
 
             while (parent && layout->styles[parent].position == CSS_POSITION_STATIC)
                 parent = document->nodes[parent].parent;
+
+        }
+
+        if (style->clipping && box->placed && (style->position == CSS_POSITION_ABSOLUTE || style->position == CSS_POSITION_FIXED))
+        {
+
+            left = box->x + ((style->clipauto & (1 << CSS_LEFT)) ? 0 : style->clip[CSS_LEFT]);
+            top = box->y + ((style->clipauto & (1 << CSS_TOP)) ? 0 : style->clip[CSS_TOP]);
+            right = box->x + ((style->clipauto & (1 << CSS_RIGHT)) ? box->w : style->clip[CSS_RIGHT]);
+            bottom = box->y + ((style->clipauto & (1 << CSS_BOTTOM)) ? box->h : style->clip[CSS_BOTTOM]);
+
+            if (canvas->clipleft < left)
+                canvas->clipleft = left;
+
+            if (canvas->cliptop < top)
+                canvas->cliptop = top;
+
+            if (canvas->clipright > right)
+                canvas->clipright = right;
+
+            if (canvas->clipbottom > bottom)
+                canvas->clipbottom = bottom;
 
         }
 

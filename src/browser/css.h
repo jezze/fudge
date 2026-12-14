@@ -175,6 +175,9 @@ struct css_style
     unsigned char spacing;
     unsigned char collapse;
     unsigned char tablefixed;
+    unsigned char clipping;
+    unsigned char clipauto;
+    short clip[CSS_SIDES];
     unsigned char reverse;
     unsigned char stacked;
     unsigned char opacity;
@@ -232,6 +235,7 @@ struct css_style
     short zindex;
     short valignoffset;
     short letterspacing;
+    short wordspacing;
     short shadowx;
     short shadowy;
     short shadowblur;
