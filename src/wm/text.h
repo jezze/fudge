@@ -1,4 +1,5 @@
 #define TEXT_GLYPHS                     256
+#define TEXT_EXTRAS                     32
 #define TEXT_ATLASSIZE                  256
 
 struct text_atlas

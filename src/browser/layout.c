@@ -1363,6 +1363,21 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
     }
 
+    if (!picture && sized && !hasheight && getnode(layout, node)->tag == HTML_TAG_IMG && style->display != CSS_DISPLAY_INLINEBLOCK)
+    {
+
+        int ratiowidth = (int)attributesize(layout, node, "width", 0);
+        int ratioheight = (int)attributesize(layout, node, "height", 0);
+
+        if (style->aspect && style->borderbox)
+            height = max((width + bl + br) * 1000 / (int)style->aspect - bt - bb, 0);
+        else if (style->aspect)
+            height = width * 1000 / (int)style->aspect;
+        else if (ratiowidth && ratioheight)
+            height = width * ratioheight / ratiowidth;
+
+    }
+
     if (picture)
     {
 
@@ -2587,6 +2602,21 @@ static int padded(struct css_style *style, int availw)
 
 }
 
+static int clampsize(struct css_style *style, int size, int availw)
+{
+
+    int extra = (style->borderbox) ? 0 : padded(style, availw);
+
+    if (style->minwidth.unit == CSS_UNIT_PX || style->minwidth.unit == CSS_UNIT_PERCENT)
+        size = max(size, resolve(&style->minwidth, availw) + extra);
+
+    if (style->maxwidth.unit == CSS_UNIT_PX || style->maxwidth.unit == CSS_UNIT_PERCENT)
+        size = min(size, resolve(&style->maxwidth, availw) + extra);
+
+    return max(size, 0);
+
+}
+
 static int basesize(struct layout *layout, unsigned int node, int availw, unsigned int usebasis)
 {
 
@@ -2603,13 +2633,7 @@ static int basesize(struct layout *layout, unsigned int node, int availw, unsign
     else
         size = measure(layout, node, availw);
 
-    if (style->minwidth.unit == CSS_UNIT_PX || style->minwidth.unit == CSS_UNIT_PERCENT)
-        size = max(size, resolve(&style->minwidth, availw) + extra);
-
-    if (style->maxwidth.unit == CSS_UNIT_PX || style->maxwidth.unit == CSS_UNIT_PERCENT)
-        size = min(size, resolve(&style->maxwidth, availw) + extra);
-
-    return max(size, 0);
+    return clampsize(style, size, availw);
 
 }
 
@@ -4080,7 +4104,7 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
         item->mr = resolve(&childstyle->margin[CSS_RIGHT], availw);
         item->mt = resolve(&childstyle->margin[CSS_TOP], availw);
         item->mb = resolve(&childstyle->margin[CSS_BOTTOM], availw);
-        item->size = (align == CSS_FLEX_STRETCH && !layout->measuring && childstyle->width.unit != CSS_UNIT_PX && childstyle->width.unit != CSS_UNIT_PERCENT && !isreplaced(layout, child)) ? max(availw - item->ml - item->mr, 0) : min(basesize(layout, child, availw, 0), max(availw - item->ml - item->mr, 0));
+        item->size = (align == CSS_FLEX_STRETCH && !layout->measuring && childstyle->width.unit != CSS_UNIT_PX && childstyle->width.unit != CSS_UNIT_PERCENT && !isreplaced(layout, child)) ? clampsize(childstyle, availw - item->ml - item->mr, availw) : min(basesize(layout, child, availw, 0), max(availw - item->ml - item->mr, 0));
 
         if (y > flow->y)
             y += gap;

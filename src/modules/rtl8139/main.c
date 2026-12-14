@@ -87,6 +87,8 @@
 #define HEADER_BAR                      (1 << 13)
 #define HEADER_PAM                      (1 << 14)
 #define HEADER_MAR                      (1 << 15)
+#define RXSIZE                          8192
+#define RXFRAMES                        256
 
 struct header
 {
@@ -163,31 +165,22 @@ static void handleirq(unsigned int irq)
     if (status & REG_ISR_ROK)
     {
 
-        unsigned short end = io_inw(io + REG_CBR);
-        unsigned short limit = (end < rxp) ? 8192 : end;
+        unsigned int frames;
 
-        while (rxp < limit)
+        io_outw(io + REG_ISR, REG_ISR_ROK);
+
+        for (frames = 0; frames < RXFRAMES && !(io_inb(io + REG_CR) & REG_CR_REMPTY); frames++)
         {
 
             struct header *header = (struct header *)(rx + rxp);
 
             ethernet_notifydata(&ethernetinterface, header + 1, header->length);
 
-            rxp += (header->length + 4 + 3) & ~3;
-
-            if (rxp >= 8192)
-            {
-
-                rxp -= 8192;
-                limit = end;
-
-            }
+            rxp = (rxp + ((header->length + 4 + 3) & ~3)) % RXSIZE;
 
             io_outw(io + REG_CAPR, rxp - 16);
 
         }
-
-        io_outw(io + REG_ISR, REG_ISR_ROK);
 
     }
 

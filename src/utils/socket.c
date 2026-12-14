@@ -111,6 +111,7 @@ static void onqueryrequest(struct message *message)
         char *optmode = config_getstring("mode");
         unsigned char buffer[MESSAGE_SIZE];
         unsigned int count;
+        unsigned int filled;
 
         requester = message->source;
 
@@ -135,15 +136,29 @@ static void onqueryrequest(struct message *message)
             socket_connect_tcp(ethernet, &local, &remote, &gateway);
             socket_send_tcp(ethernet, &local, &remote, &gateway, message->length, message->data);
 
-            while (remote.info.tcp.state == TCP_STATE_ESTABLISHED && (count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer, MESSAGE_SIZE)))
+            filled = 0;
+
+            while (remote.info.tcp.state == TCP_STATE_ESTABLISHED && (count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer + filled, MESSAGE_SIZE - filled)))
             {
 
-                channel_send(message->source, MESSAGE_TYPE_DATA, count, buffer);
+                filled += count;
+
+                if (MESSAGE_SIZE - filled < SOCKET_MTUSIZE)
+                {
+
+                    channel_send(message->source, MESSAGE_TYPE_DATA, filled, buffer);
+
+                    filled = 0;
+
+                }
 
                 if (timer)
                     settimeout(timer, timeout);
 
             }
+
+            if (filled)
+                channel_send(message->source, MESSAGE_TYPE_DATA, filled, buffer);
 
         }
 

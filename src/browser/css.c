@@ -8001,12 +8001,16 @@ static void finish(struct css_style *style)
 
 }
 
-static void blockify(struct css_style *style)
+static void blockify(struct css_style *style, struct css_style *parent)
 {
 
     unsigned int outside = style->floating || style->position == CSS_POSITION_ABSOLUTE || style->position == CSS_POSITION_FIXED;
+    unsigned int item = parent->display == CSS_DISPLAY_FLEX || parent->display == CSS_DISPLAY_GRID;
 
     if (outside && (style->display == CSS_DISPLAY_INLINE || style->display == CSS_DISPLAY_INLINEBLOCK))
+        style->display = CSS_DISPLAY_BLOCK;
+
+    if (item && style->display == CSS_DISPLAY_INLINE && !style->contents)
         style->display = CSS_DISPLAY_BLOCK;
 
 }
@@ -8096,7 +8100,7 @@ static void computeelement(struct css_sheet *sheet, struct html_document *docume
     if (context->style->display == CSS_DISPLAY_INLINE && isatomic(document->nodes[node].tag))
         context->style->display = CSS_DISPLAY_INLINEBLOCK;
 
-    blockify(context->style);
+    blockify(context->style, context->parent);
     finish(context->style);
 
 }
@@ -8144,7 +8148,7 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
     if (!content.valid || style.display == CSS_DISPLAY_NONE)
         return;
 
-    blockify(&style);
+    blockify(&style, context->style);
     finish(&style);
 
     generated = html_addgenerated(document, context->node, (pseudo == CSS_PSEUDO_BEFORE) ? HTML_TAG_BEFORE : HTML_TAG_AFTER, content.text, content.length);

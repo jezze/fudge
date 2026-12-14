@@ -4,14 +4,26 @@
 #include "attr.h"
 #include "text.h"
 
+static unsigned short extras[TEXT_EXTRAS] = {
+    0x20AC, 0x0000, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x0000, 0x017D, 0x0000,
+    0x0000, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x0000, 0x017E, 0x0178
+};
+
 struct text_atlas *text_getatlas(struct text_font *font, unsigned int codepoint)
 {
+
+    unsigned int i;
 
     if (codepoint < 0x80 || (codepoint >= 0xA0 && codepoint < TEXT_GLYPHS))
         return &font->atlas[codepoint];
 
-    if (codepoint == 0x20AC)
-        return &font->atlas[0x80];
+    for (i = 0; i < TEXT_EXTRAS; i++)
+    {
+
+        if (extras[i] == codepoint)
+            return &font->atlas[0x80 + i];
+
+    }
 
     return &font->atlas['?'];
 

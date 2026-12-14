@@ -40,6 +40,21 @@
 #define COOKIESIZE                      2048
 #define REFRESHDELAY                    5
 #define AGENTSIZE                       128
+#define PICTURECOLUMNS                  1280
+#define PICTURESIZE                     0x8000
+
+struct shrink
+{
+
+    unsigned int width;
+    unsigned int height;
+    unsigned int columns;
+    unsigned int rows;
+    unsigned int *row;
+    unsigned int *sums;
+    unsigned int *out;
+
+};
 
 struct image
 {
@@ -1204,14 +1219,84 @@ static unsigned int isjpeg(void)
 
 }
 
+static unsigned int readpicturerow(unsigned int jpg, unsigned int *row)
+{
+
+    return (jpg) ? jpeg_readrow(jpeg, row) : png_readrow(&png, row);
+
+}
+
+static unsigned int shrinkpicture(struct shrink *shrink, unsigned int jpg)
+{
+
+    unsigned int r;
+
+    for (r = 0; r < shrink->rows; r++)
+    {
+
+        unsigned int y0 = r * shrink->height / shrink->rows;
+        unsigned int y1 = (r + 1) * shrink->height / shrink->rows;
+        unsigned int *out = shrink->out + r * shrink->columns;
+        unsigned int c;
+        unsigned int y;
+
+        for (c = 0; c < shrink->columns * 4; c++)
+            shrink->sums[c] = 0;
+
+        for (y = y0; y < y1; y++)
+        {
+
+            if (!readpicturerow(jpg, shrink->row))
+                return 0;
+
+            for (c = 0; c < shrink->columns; c++)
+            {
+
+                unsigned int x1 = (c + 1) * shrink->width / shrink->columns;
+                unsigned int *sums = shrink->sums + c * 4;
+                unsigned int x;
+
+                for (x = c * shrink->width / shrink->columns; x < x1; x++)
+                {
+
+                    unsigned int color = shrink->row[x];
+
+                    sums[0] += color >> 24;
+                    sums[1] += (color >> 16) & 0xFF;
+                    sums[2] += (color >> 8) & 0xFF;
+                    sums[3] += color & 0xFF;
+
+                }
+
+            }
+
+        }
+
+        for (c = 0; c < shrink->columns; c++)
+        {
+
+            unsigned int *sums = shrink->sums + c * 4;
+            unsigned int count = (y1 - y0) * ((c + 1) * shrink->width / shrink->columns - c * shrink->width / shrink->columns);
+
+            out[c] = (sums[0] / count) << 24 | (sums[1] / count) << 16 | (sums[2] / count) << 8 | sums[3] / count;
+
+        }
+
+    }
+
+    return 1;
+
+}
+
 static unsigned int decodepicture(struct layout_picture *picture)
 {
 
     unsigned int jpg = isjpeg();
     unsigned int gifs = isgif();
-    unsigned int width;
-    unsigned int height;
+    unsigned int budget = (heapused < HEAPSIZE - PAINT_SCRATCH * 4) ? HEAPSIZE - PAINT_SCRATCH * 4 - heapused : 0;
+    struct shrink shrink;
     unsigned int size;
+    unsigned int work;
     unsigned int extra;
     unsigned char zero = 0;
     unsigned int *pixels;
@@ -1220,19 +1305,34 @@ static unsigned int decodepicture(struct layout_picture *picture)
     if (!heap.id || !((gifs) ? gif_open(&gif, readgif) : (jpg) ? jpeg_open(jpeg, readjpeg) : png_open(&png, readpng)))
         return 0;
 
-    width = (gifs) ? gif.width : (jpg) ? jpeg->width : png.width;
-    height = (gifs) ? gif.height : (jpg) ? jpeg->height : png.height;
+    shrink.width = (gifs) ? gif.width : (jpg) ? jpeg->width : png.width;
+    shrink.height = (gifs) ? gif.height : (jpg) ? jpeg->height : png.height;
 
-    if (!width || !height)
+    if (!shrink.width || !shrink.height || shrink.width > PICTURESIZE || shrink.height > PICTURESIZE)
         return 0;
 
-    size = width * height * 4;
     extra = (jpg) ? jpeg->needed : 0;
+    shrink.columns = (gifs || shrink.width < PICTURECOLUMNS) ? shrink.width : PICTURECOLUMNS;
 
-    if (width > HEAPSIZE / 4 / height || heapused + size > HEAPSIZE || extra > HEAPSIZE - heapused - size)
+    do
+    {
+
+        shrink.rows = shrink.height * shrink.columns / shrink.width;
+        shrink.rows = (shrink.rows) ? shrink.rows : 1;
+        size = shrink.columns * shrink.rows * 4;
+        work = (shrink.columns == shrink.width && shrink.rows == shrink.height) ? 0 : shrink.width * 4 + shrink.columns * 16;
+
+        if (size <= budget && work <= budget - size && extra <= budget - size - work)
+            break;
+
+        shrink.columns = shrink.columns * 3 / 4;
+
+    } while (!gifs && shrink.columns);
+
+    if (!shrink.columns || size > budget || work > budget - size || extra > budget - size - work)
         return 0;
 
-    if (fs_write(heap.target, heap.id, &zero, 1, heapused + size + extra - 1) != 1)
+    if (fs_write(heap.target, heap.id, &zero, 1, heapused + size + work + extra - 1) != 1)
         return 0;
 
     pixels = fs_mmap(heap.target, heap.id, 0);
@@ -1240,25 +1340,24 @@ static unsigned int decodepicture(struct layout_picture *picture)
     if (!pixels)
         return 0;
 
+    shrink.out = pixels + heapused / 4;
+    shrink.row = shrink.out + size / 4;
+    shrink.sums = shrink.row + shrink.width;
+
     if (extra)
-        jpeg_decode(jpeg, (short *)(pixels + (heapused + size) / 4));
+        jpeg_decode(jpeg, (short *)(shrink.out + (size + work) / 4));
 
     if (gifs)
-    {
-
-        y = (gif_decode(&gif, pixels + heapused / 4)) ? height : 0;
-
-    }
-
+        y = (gif_decode(&gif, shrink.out)) ? shrink.height : 0;
+    else if (work)
+        y = (shrinkpicture(&shrink, jpg)) ? shrink.height : 0;
     else
     {
 
-        for (y = 0; y < height; y++)
+        for (y = 0; y < shrink.height; y++)
         {
 
-            unsigned int *row = pixels + heapused / 4 + y * width;
-
-            if (!((jpg) ? jpeg_readrow(jpeg, row) : png_readrow(&png, row)))
+            if (!readpicturerow(jpg, shrink.out + y * shrink.width))
                 break;
 
         }
@@ -1267,15 +1366,15 @@ static unsigned int decodepicture(struct layout_picture *picture)
 
     fs_munmap(heap.target, heap.id);
 
-    if (y < height)
+    if (y < shrink.height)
         return 0;
 
-    picture->width = width;
-    picture->height = height;
-    picture->ratiowidth = width;
-    picture->ratioheight = height;
-    picture->columns = width;
-    picture->rows = height;
+    picture->width = shrink.width;
+    picture->height = shrink.height;
+    picture->ratiowidth = shrink.width;
+    picture->ratioheight = shrink.height;
+    picture->columns = shrink.columns;
+    picture->rows = shrink.rows;
     picture->offset = heapused;
     heapused += size;
 
@@ -2244,10 +2343,123 @@ static unsigned int istag(unsigned int node, char *name)
 
 }
 
+static unsigned int isinput(unsigned int node, char *type)
+{
+
+    char *value = (istag(node, "input")) ? html_getattribute(document, node, "type") : 0;
+
+    return value && cstring_match(value, type);
+
+}
+
+static unsigned int formof(unsigned int node)
+{
+
+    while (node && !istag(node, "form"))
+        node = document->nodes[node].parent;
+
+    return node;
+
+}
+
+static unsigned int findcontrol(unsigned int node)
+{
+
+    unsigned int root;
+    char *target;
+
+    while (node && !istag(node, "label"))
+    {
+
+        if (istag(node, "input"))
+            return node;
+
+        node = document->nodes[node].parent;
+
+    }
+
+    if (!node)
+        return 0;
+
+    target = html_getattribute(document, node, "for");
+    root = (target) ? 0 : node;
+
+    for (node = html_next(document, root, root); node; node = html_next(document, node, root))
+    {
+
+        char *id = (istag(node, "input")) ? html_getattribute(document, node, "id") : 0;
+
+        if (istag(node, "input") && (!target || (id && cstring_match(id, target))))
+            return node;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int activate(unsigned int node)
+{
+
+    unsigned int control = findcontrol(node);
+    char *name = (control) ? html_getattribute(document, control, "name") : 0;
+
+    if (!control || html_getattribute(document, control, "disabled"))
+        return 0;
+
+    if (isinput(control, "checkbox"))
+    {
+
+        if (html_getattribute(document, control, "checked"))
+            html_removeattribute(document, control, "checked");
+        else
+            html_setattribute(document, control, "checked", "checked");
+
+    }
+
+    else if (isinput(control, "radio") && !html_getattribute(document, control, "checked"))
+    {
+
+        for (node = html_next(document, 0, 0); node && name; node = html_next(document, node, 0))
+        {
+
+            char *other = (isinput(node, "radio")) ? html_getattribute(document, node, "name") : 0;
+
+            if (other && cstring_match(other, name) && formof(node) == formof(control))
+                html_removeattribute(document, node, "checked");
+
+        }
+
+        html_setattribute(document, control, "checked", "checked");
+
+    }
+
+    else
+    {
+
+        return 0;
+
+    }
+
+    return control;
+
+}
+
 static unsigned int clicknode(unsigned int node)
 {
 
+    unsigned int control = activate(node);
     unsigned int handled = settings.javascript && js_click(js, node);
+
+    if (control && settings.javascript)
+    {
+
+        js_dispatch(js, control, "input");
+        js_dispatch(js, control, "change");
+
+        handled = 1;
+
+    }
 
     if (handled)
     {
@@ -2278,7 +2490,7 @@ static unsigned int clicknode(unsigned int node)
 
     }
 
-    return handled;
+    return handled || control;
 
 }
 
