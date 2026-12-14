@@ -9,17 +9,25 @@
 
 #define BPP                             4
 #define WIDTH                           640
-#define HEIGHT                          256
+#define HEIGHT                          512
 #define PLANES                          8
 #define COLORS                          256
 #define ROWBYTES                        (WIDTH / 8)
 #define PLANESIZE                       (ROWBYTES * HEIGHT)
 #define FRAMEBUFFER                     0xA0000000
-#define CHIP                            0x00020000
-#define CHIPSIZE                        0x00030000
+#define CHIP                            0x00070000
+#define CHIPSIZE                        0x00051000
 #define COPPERLIST                      CHIP
+#define COPPERLISTS                     2
+#define COPPERLISTSIZE                  0x0800
 #define BITPLANES                       (CHIP + 0x1000)
 #define REG_CUSTOM                      0x00DFF000
+#define REG_VPOSR                       0x004
+#define REG_VPOSR_LOF                   0x8000
+#define REG_VHPOSR                      0x006
+#define BEAMFIRST                       64
+#define BEAMLAST                        200
+#define BEAMTIMEOUT                     0x100000
 #define REG_DMACON                      0x096
 #define REG_DMACON_SET                  0x8000
 #define REG_DMACON_MASTER               0x0200
@@ -38,6 +46,7 @@
 #define REG_BPLCON0_HIRES               0x8000
 #define REG_BPLCON0_COLOR               0x0200
 #define REG_BPLCON0_BPU3                0x0010
+#define REG_BPLCON0_LACE                0x0004
 #define REG_BPLCON1                     0x102
 #define REG_BPLCON2                     0x104
 #define REG_BPLCON3                     0x106
@@ -125,23 +134,61 @@ static void setupnearest(void)
 static void setupcopper(void)
 {
 
-    unsigned int i;
-    unsigned int n = 0;
+    unsigned int field;
 
-    for (i = 0; i < PLANES; i++)
+    for (field = 0; field < COPPERLISTS; field++)
     {
 
-        unsigned long plane = BITPLANES + i * PLANESIZE;
+        unsigned short *list = copperlist + field * COPPERLISTSIZE / 2;
+        unsigned long next = COPPERLIST + ((field + 1) % COPPERLISTS) * COPPERLISTSIZE;
+        unsigned int i;
+        unsigned int n = 0;
 
-        copperlist[n++] = REG_BPL1PTH + i * 4;
-        copperlist[n++] = plane >> 16;
-        copperlist[n++] = REG_BPL1PTH + i * 4 + 2;
-        copperlist[n++] = plane & 0xFFFF;
+        for (i = 0; i < PLANES; i++)
+        {
+
+            unsigned long plane = BITPLANES + i * PLANESIZE + field * ROWBYTES;
+
+            list[n++] = REG_BPL1PTH + i * 4;
+            list[n++] = plane >> 16;
+            list[n++] = REG_BPL1PTH + i * 4 + 2;
+            list[n++] = plane & 0xFFFF;
+
+        }
+
+        list[n++] = REG_COP1LCH;
+        list[n++] = next >> 16;
+        list[n++] = REG_COP1LCL;
+        list[n++] = next & 0xFFFF;
+        list[n++] = 0xFFFF;
+        list[n++] = 0xFFFE;
 
     }
 
-    copperlist[n++] = 0xFFFF;
-    copperlist[n++] = 0xFFFE;
+}
+
+static unsigned int getline(void)
+{
+
+    return ((custom[REG_VPOSR / 2] & 1) << 8) | (custom[REG_VHPOSR / 2] >> 8);
+
+}
+
+static void startcopper(void)
+{
+
+    unsigned int timeout = BEAMTIMEOUT;
+    unsigned int line = getline();
+    unsigned long list;
+
+    while ((line < BEAMFIRST || line > BEAMLAST) && --timeout)
+        line = getline();
+
+    list = COPPERLIST + ((custom[REG_VPOSR / 2] & REG_VPOSR_LOF) ? 0 : COPPERLISTSIZE);
+
+    custom[REG_COP1LCH / 2] = list >> 16;
+    custom[REG_COP1LCL / 2] = list & 0xFFFF;
+    custom[REG_COPJMP1 / 2] = 0;
 
 }
 
@@ -174,12 +221,12 @@ static void setupdisplay(void)
 
     custom[REG_DMACON / 2] = REG_DMACON_BITPLANE | REG_DMACON_COPPER | REG_DMACON_SPRITE;
     custom[REG_FMODE / 2] = REG_FMODE_BPL4X;
-    custom[REG_BPLCON0 / 2] = REG_BPLCON0_HIRES | REG_BPLCON0_BPU3 | REG_BPLCON0_COLOR;
+    custom[REG_BPLCON0 / 2] = REG_BPLCON0_HIRES | REG_BPLCON0_BPU3 | REG_BPLCON0_COLOR | REG_BPLCON0_LACE;
     custom[REG_BPLCON1 / 2] = 0;
     custom[REG_BPLCON2 / 2] = 0;
     custom[REG_BPLCON4 / 2] = 0x0011;
-    custom[REG_BPL1MOD / 2] = 0;
-    custom[REG_BPL2MOD / 2] = 0;
+    custom[REG_BPL1MOD / 2] = ROWBYTES;
+    custom[REG_BPL2MOD / 2] = ROWBYTES;
     custom[REG_DIWSTRT / 2] = 0x2C81;
     custom[REG_DIWSTOP / 2] = 0x2CC1;
     custom[REG_DDFSTRT / 2] = 0x0038;
@@ -187,10 +234,9 @@ static void setupdisplay(void)
 
     setupcolors();
 
-    custom[REG_COP1LCH / 2] = COPPERLIST >> 16;
-    custom[REG_COP1LCL / 2] = COPPERLIST & 0xFFFF;
-    custom[REG_COPJMP1 / 2] = 0;
     custom[REG_DMACON / 2] = REG_DMACON_SET | REG_DMACON_MASTER | REG_DMACON_BITPLANE | REG_DMACON_COPPER;
+
+    startcopper();
 
 }
 

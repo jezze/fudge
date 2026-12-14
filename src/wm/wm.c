@@ -74,10 +74,12 @@
 #define KEYMAPSIZE          0x2000
 #define KEYLEVELS           4
 #define KEYCODESIZE         4
-#define FONT_STEPHEIGHT     320
 #define FONT_LINEHEIGHT     12
 #define FONT_LINESTEP       4
 #define ICON_MINSIZE        12
+#define SCREEN_REFHEIGHT    1080
+#define CURSOR_REFSCALE     100
+#define CURSOR_MAXSCALE     400
 #define MOUSE_MOVEMAX       127
 #define MOUSE_POSITIONMAX   65535
 #define SCROLL_PAGEMIN      16
@@ -242,6 +244,7 @@ struct state
     struct keys plainkeys;
     unsigned int active;
     unsigned int opaque;
+    unsigned int cursorsize;
     unsigned int cursorscale;
     unsigned int fontfactor;
     struct blit_image cursors[BLIT_MOUSES];
@@ -588,8 +591,20 @@ static void loadcursor(unsigned int type, char *name, int hotx, int hoty)
 
 }
 
+static unsigned int getcursorscale(void)
+{
+
+    if (state.cursorsize)
+        return state.cursorsize;
+
+    return util_min(CURSOR_REFSCALE * util_max((state.video[0].blit.region.size.h + SCREEN_REFHEIGHT / 2) / SCREEN_REFHEIGHT, 1), CURSOR_MAXSCALE);
+
+}
+
 static void loadcursors(void)
 {
+
+    state.cursorscale = getcursorscale();
 
     loadcursor(BLIT_MOUSE_ARROW, "arrow", 0, 0);
     loadcursor(BLIT_MOUSE_TEXT, "text", 3, 10);
@@ -928,12 +943,12 @@ static void setwm(void)
 {
 
     char *background = config_getstring("background");
-    unsigned int scale = readnumber(config_getstring("cursor"), 10, 100);
+    unsigned int scale = readnumber(config_getstring("cursor"), 10, 0);
     unsigned int i;
 
     state.layout = (cstring_match(config_getstring("layout"), "tiling")) ? LAYOUT_TILING : LAYOUT_DEFAULT;
     state.opaque = cstring_match(config_getstring("transparency"), "off");
-    state.cursorscale = (scale >= 50 && scale <= 400) ? scale : 100;
+    state.cursorsize = (scale >= 50 && scale <= CURSOR_MAXSCALE) ? scale : 0;
 
     for (i = 0; i < VIDEOS; i++)
         state.video[i].blit.opaque = state.opaque;
@@ -5181,11 +5196,20 @@ static void refreshvideos(void)
 
 }
 
+static unsigned int getfontfactor(unsigned int height)
+{
+
+    unsigned int target = (FONT_LINEHEIGHT + (FONTS - 1) * FONT_LINESTEP) * height / SCREEN_REFHEIGHT;
+
+    return (target > FONT_LINEHEIGHT) ? util_min((target - FONT_LINEHEIGHT + FONT_LINESTEP / 2) / FONT_LINESTEP, FONTS - 1) : 0;
+
+}
+
 static void applyfonts(unsigned int height)
 {
 
     unsigned int size = readnumber(config_getstring("size"), 10, 0);
-    unsigned int factor = (size >= 1 && size <= FONTS) ? size - 1 : util_min(height / FONT_STEPHEIGHT, FONTS - 1);
+    unsigned int factor = (size >= 1 && size <= FONTS) ? size - 1 : getfontfactor(height);
     unsigned int lineheight = FONT_LINEHEIGHT + factor * FONT_LINESTEP;
 
     if (factor == state.fontfactor)
@@ -5249,6 +5273,9 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
     setupvideo(0, videoinfo);
     arrangevideos();
     applyfonts(videoinfo->height);
+
+    if (getcursorscale() != state.cursorscale)
+        loadcursors();
 
     state.active = 0;
     state.mouseposition.x = videoinfo->width / 4;
@@ -5659,6 +5686,7 @@ void init(void)
 
     keys_init(&state.keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     keys_init(&state.plainkeys, KEYS_LAYOUT_QWERTY_US, (void *)0);
+    state.cursorsize = 0;
     state.cursorscale = 100;
     state.fontfactor = FONTS;
     pool_setup();

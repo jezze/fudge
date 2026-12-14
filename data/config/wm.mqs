@@ -57,8 +57,9 @@
           path "cursor"
           label "Cursor size"
           type "choice"
-          default "100"
+          default "auto"
           options [
+            { value "auto" label "Automatic" }
             { value "100" label "100%" }
             { value "150" label "150%" }
             { value "200" label "200%" }
