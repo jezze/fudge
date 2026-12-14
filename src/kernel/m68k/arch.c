@@ -418,7 +418,7 @@ static unsigned int writeback(unsigned short status, unsigned int address, unsig
 static unsigned int accessfault040(struct cpu_frame *frame, struct cpu_fault040 *fault)
 {
 
-    if (fault->ssw & CPU_SSW_ATC && pagefault(fault->fa))
+    if (fault->ssw & CPU_SSW_ATC && (pagefault(fault->fa) || (fault->ssw & CPU_SSW_MA && pagefault((fault->fa & ~MMU_PAGEMASK) + MMU_PAGESIZE))))
     {
 
         cpu_flushtlb();

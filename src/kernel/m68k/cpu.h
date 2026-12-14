@@ -6,6 +6,7 @@
 #define CPU_FORMAT_TYPE                 0xF000
 #define CPU_FORMAT_VECTOR               0x0FFF
 #define CPU_FORMAT_ACCESS060            0x4000
+#define CPU_SSW_MA                      0x0800
 #define CPU_SSW_ATC                     0x0400
 #define CPU_FSLW_MISALIGNED             0x08000000
 #define CPU_FSLW_DESCRIPTOR             0x00001E00
