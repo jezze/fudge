@@ -3199,8 +3199,11 @@ static unsigned int parseflexalign(char *text, unsigned int length)
     if (length > 7 && buffer_match(text, "unsafe ", 7))
         return parseflexalign(text + 7, length - 7);
 
-    if (matchword(text, length, "flex-start") || matchword(text, length, "start") || matchword(text, length, "self-start") || matchword(text, length, "left") || matchword(text, length, "baseline") || matchword(text, length, "first baseline") || matchword(text, length, "last baseline"))
+    if (matchword(text, length, "flex-start") || matchword(text, length, "start") || matchword(text, length, "self-start") || matchword(text, length, "left") || matchword(text, length, "last baseline"))
         return CSS_FLEX_START;
+
+    if (matchword(text, length, "baseline") || matchword(text, length, "first baseline"))
+        return CSS_FLEX_BASELINE;
 
     if (matchword(text, length, "flex-end") || matchword(text, length, "end") || matchword(text, length, "self-end") || matchword(text, length, "right"))
         return CSS_FLEX_END;
@@ -7337,7 +7340,7 @@ static void apply(struct context *context, unsigned int property, char *value)
     case PROP_JUSTIFYCONTENT:
         parsed = parseflexalign(value, length);
 
-        if (parsed != 0xFF && parsed != CSS_FLEX_STRETCH)
+        if (parsed != 0xFF && parsed != CSS_FLEX_STRETCH && parsed != CSS_FLEX_BASELINE)
         {
 
             style->justify = (parsed == CSS_FLEX_AUTO) ? CSS_FLEX_START : parsed;

@@ -125,7 +125,7 @@ static unsigned int isroot(struct layout *layout, unsigned int node);
 static int leadingmargin(struct layout *layout, unsigned int node, int availw);
 static void translate(struct layout *layout, unsigned int node, unsigned int fragmentstart, unsigned int fragmentend, int dx, int dy, unsigned int self);
 static void placefloat(struct layout *layout, struct flow *flow, unsigned int node);
-static int firstbottom(struct layout *layout, unsigned int node);
+static int flexbaseline(struct layout *layout, unsigned int node, unsigned int fragmentstart);
 static unsigned int iswebkitcentered(struct layout *layout, unsigned int node);
 static int measuremin(struct layout *layout, unsigned int node);
 
@@ -1717,10 +1717,10 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
 
     ascent = mt + height + mb;
 
-    if (layout->baselinedepth == layout->atomicdepth + 1)
+    if (flow->type == FLOW_NORMAL && getstyle(layout, node)->flexbox)
+        ascent = min(max(flexbaseline(layout, node, fragmentstart) - flow->y, 0), mt + height + mb);
+    else if (layout->baselinedepth == layout->atomicdepth + 1)
         ascent = min(max(layout->baseline - flow->y, 0), mt + height + mb);
-    else if (flow->type == FLOW_NORMAL && getstyle(layout, node)->flexbox)
-        ascent = min(max(firstbottom(layout, node) - flow->y, 0), mt + height + mb);
 
     additem(layout, node, 1, fragmentstart, layout->fragmentcount, ascent, mt + height + mb - ascent, 0);
 
@@ -1970,10 +1970,19 @@ static unsigned int iswebkitcentered(struct layout *layout, unsigned int node)
 
 }
 
-static int firstbottom(struct layout *layout, unsigned int node)
+static int flexbaseline(struct layout *layout, unsigned int node, unsigned int fragmentstart)
 {
 
     unsigned int child;
+    unsigned int i;
+
+    for (i = fragmentstart; i < layout->fragmentcount; i++)
+    {
+
+        if (layout->fragments[i].type == LAYOUT_FRAGMENT_TEXT)
+            return layout->fragments[i].y + layout->fragments[i].ascent;
+
+    }
 
     for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
     {
@@ -1983,7 +1992,7 @@ static int firstbottom(struct layout *layout, unsigned int node)
 
     }
 
-    return layout->boxes[node].y + layout->boxes[node].h;
+    return layout->boxes[node].y + layout->boxes[node].h + resolve(&getstyle(layout, node)->margin[CSS_BOTTOM], 0);
 
 }
 
@@ -4268,6 +4277,34 @@ static int stretchedbase(struct layout *layout, struct css_style *container, str
 
 }
 
+static int itembaseline(struct layout *layout, struct layout_flexitem *item, int y)
+{
+
+    unsigned int found = 0;
+    int top = 0;
+    int baseline = 0;
+    unsigned int i;
+
+    for (i = item->fragmentstart; i < item->fragmentend; i++)
+    {
+
+        struct layout_fragment *fragment = &layout->fragments[i];
+
+        if (fragment->type == LAYOUT_FRAGMENT_TEXT && (!found || fragment->y < top))
+        {
+
+            found = 1;
+            top = fragment->y;
+            baseline = fragment->y + fragment->ascent;
+
+        }
+
+    }
+
+    return (found) ? baseline - y : item->mt + item->height;
+
+}
+
 static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int node)
 {
 
@@ -4339,6 +4376,9 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
         unsigned int textcount;
         unsigned int absolutecount;
         int cross = 0;
+        int above = 0;
+        int below = 0;
+        unsigned int baselines = 0;
         int x;
 
         for (end = start; end < layout->flexcount; end++)
@@ -4420,6 +4460,27 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
 
         }
 
+        for (i = start; i < end; i++)
+        {
+
+            struct layout_flexitem *item = &layout->flexitems[i];
+
+            if (getalign(style, getstyle(layout, item->node)) == CSS_FLEX_BASELINE)
+            {
+
+                int baseline = itembaseline(layout, item, y);
+
+                above = (baselines) ? max(above, baseline) : baseline;
+                below = (baselines) ? max(below, item->mt + item->height + item->mb - baseline) : item->mt + item->height + item->mb - baseline;
+                baselines++;
+
+            }
+
+        }
+
+        if (baselines)
+            cross = max(cross, above + below);
+
         if (start == base && end == layout->flexcount && (!style->wrap || stretchlines))
             cross = max((fixed >= 0) ? fixed : cross, minimum);
 
@@ -4456,8 +4517,13 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
         {
 
             struct layout_flexitem *item = &layout->flexitems[i];
+            unsigned int align = getalign(style, getstyle(layout, item->node));
+            int shift = (align == CSS_FLEX_BASELINE) ? above - itembaseline(layout, item, y) : 0;
 
-            alignflexitem(layout, item, getalign(style, getstyle(layout, item->node)), cross - item->mt - item->height - item->mb, 0);
+            if (shift)
+                translate(layout, item->node, item->fragmentstart, item->fragmentend, 0, shift, 1);
+            else if (align != CSS_FLEX_BASELINE)
+                alignflexitem(layout, item, align, cross - item->mt - item->height - item->mb, 0);
 
         }
 

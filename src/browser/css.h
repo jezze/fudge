@@ -105,6 +105,7 @@
 #define CSS_FLEX_AROUND                 5
 #define CSS_FLEX_EVENLY                 6
 #define CSS_FLEX_AUTO                   7
+#define CSS_FLEX_BASELINE               8
 #define CSS_FLOAT_NONE                  0
 #define CSS_FLOAT_LEFT                  1
 #define CSS_FLOAT_RIGHT                 2
