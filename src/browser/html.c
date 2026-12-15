@@ -1240,6 +1240,111 @@ unsigned int html_isgenerated(struct html_document *document, unsigned int node)
 
 }
 
+unsigned int html_isfield(struct html_document *document, unsigned int node)
+{
+
+    unsigned int tag = document->nodes[node].tag;
+
+    return tag == HTML_TAG_INPUT || tag == HTML_TAG_SELECT || tag == HTML_TAG_TEXTAREA;
+
+}
+
+unsigned int html_isfieldempty(struct html_document *document, unsigned int node)
+{
+
+    struct html_node *element = &document->nodes[node];
+    char *type = html_getattribute(document, node, "type");
+    char *value;
+    unsigned int child;
+
+    if (element->tag == HTML_TAG_INPUT && type && (cstring_match(type, "checkbox") || cstring_match(type, "radio")))
+        return !html_getattribute(document, node, "checked");
+
+    if (element->tag == HTML_TAG_INPUT)
+    {
+
+        value = html_getattribute(document, node, "value");
+
+        return !value || !value[0];
+
+    }
+
+    if (element->tag == HTML_TAG_SELECT)
+        return 0;
+
+    for (child = element->first; child; child = document->nodes[child].next)
+    {
+
+        if (document->nodes[child].type == HTML_NODE_TEXT && document->nodes[child].length)
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
+unsigned int html_isrequired(struct html_document *document, unsigned int node)
+{
+
+    char *type = html_getattribute(document, node, "type");
+
+    if (!html_isfield(document, node) || !html_getattribute(document, node, "required"))
+        return 0;
+
+    if (document->nodes[node].tag != HTML_TAG_INPUT || !type)
+        return 1;
+
+    return !(cstring_match(type, "hidden") || cstring_match(type, "submit") || cstring_match(type, "image") || cstring_match(type, "reset") || cstring_match(type, "button") || cstring_match(type, "range") || cstring_match(type, "color"));
+
+}
+
+static unsigned int fieldvalidity(struct html_document *document, unsigned int node)
+{
+
+    unsigned int tag = document->nodes[node].tag;
+    char *type = html_getattribute(document, node, "type");
+
+    if (tag != HTML_TAG_INPUT && tag != HTML_TAG_SELECT && tag != HTML_TAG_TEXTAREA && tag != HTML_TAG_BUTTON)
+        return 0;
+
+    if (html_getattribute(document, node, "disabled"))
+        return 0;
+
+    if (tag == HTML_TAG_BUTTON)
+        return (!type || cstring_match(type, "submit")) ? HTML_VALID : 0;
+
+    if (tag == HTML_TAG_INPUT && type && (cstring_match(type, "hidden") || cstring_match(type, "reset") || cstring_match(type, "button")))
+        return 0;
+
+    if (tag != HTML_TAG_SELECT && html_getattribute(document, node, "readonly"))
+        return 0;
+
+    return (html_isrequired(document, node) && html_isfieldempty(document, node)) ? HTML_INVALID : HTML_VALID;
+
+}
+
+unsigned int html_getvalidity(struct html_document *document, unsigned int node)
+{
+
+    char *name = html_getstring(document, document->nodes[node].name);
+    unsigned int current;
+
+    if (!cstring_match(name, "form") && !cstring_match(name, "fieldset"))
+        return fieldvalidity(document, node);
+
+    for (current = html_next(document, node, node); current; current = html_next(document, current, node))
+    {
+
+        if (document->nodes[current].type == HTML_NODE_ELEMENT && fieldvalidity(document, current) == HTML_INVALID)
+            return HTML_INVALID;
+
+    }
+
+    return HTML_VALID;
+
+}
+
 unsigned int html_addgenerated(struct html_document *document, unsigned int parent, unsigned int tag, char *text, unsigned int length)
 {
 

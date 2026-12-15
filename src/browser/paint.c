@@ -780,6 +780,87 @@ static int paintlength(struct css_length *length, int base)
 
 }
 
+static unsigned int gettile(struct layout *layout, unsigned int node, struct paint_area *tile)
+{
+
+    struct layout_box *box = &layout->boxes[node];
+    struct css_style *style = &layout->styles[node];
+    struct layout_picture *picture = &layout->pictures[layout->background[node] - 1];
+    int width = box->w - style->borderwidth[CSS_LEFT] - style->borderwidth[CSS_RIGHT];
+    int height = box->h - style->borderwidth[CSS_TOP] - style->borderwidth[CSS_BOTTOM];
+    unsigned int sized = picture->width && picture->height;
+    int rw = (sized) ? (int)picture->width : (int)picture->ratiowidth;
+    int rh = (sized) ? (int)picture->height : (int)picture->ratioheight;
+    unsigned int mode = style->bgsizemode;
+
+    tile->w = (sized) ? (int)picture->width : width;
+    tile->h = (sized) ? (int)picture->height : height;
+
+    if (width <= 0 || height <= 0)
+        return 0;
+
+    if (!sized && mode == CSS_SIZE_AUTO && rw > 0 && rh > 0)
+        mode = CSS_SIZE_CONTAIN;
+
+    if ((mode == CSS_SIZE_COVER || mode == CSS_SIZE_CONTAIN) && rw > 0 && rh > 0)
+    {
+
+        unsigned int wide = (long)width * rh > (long)height * rw;
+
+        if (wide == (mode == CSS_SIZE_COVER))
+        {
+
+            tile->w = width;
+            tile->h = (int)((long)width * rh / rw);
+
+        }
+
+        else
+        {
+
+            tile->h = height;
+            tile->w = (int)((long)height * rw / rh);
+
+        }
+
+    }
+
+    else if (mode == CSS_SIZE_LENGTH)
+    {
+
+        int w = (style->bgsize[0].unit == CSS_UNIT_AUTO) ? 0 : paintlength(&style->bgsize[0], width);
+        int h = (style->bgsize[1].unit == CSS_UNIT_AUTO) ? 0 : paintlength(&style->bgsize[1], height);
+
+        if (w && h)
+        {
+
+            tile->w = w;
+            tile->h = h;
+
+        }
+
+        else if (w)
+        {
+
+            tile->w = w;
+            tile->h = (rw > 0 && rh > 0) ? (int)((long)w * rh / rw) : height;
+
+        }
+
+        else if (h)
+        {
+
+            tile->h = h;
+            tile->w = (rw > 0 && rh > 0) ? (int)((long)h * rw / rh) : width;
+
+        }
+
+    }
+
+    return tile->w > 0 && tile->h > 0;
+
+}
+
 static void paintbackground(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style, struct corners *corners)
 {
 
@@ -793,47 +874,7 @@ static void paintbackground(struct paint_canvas *canvas, struct layout *layout, 
     int x;
     int y;
 
-    if (!picture->columns || !picture->width || !picture->height || width <= 0 || height <= 0)
-        return;
-
-    tile.w = picture->width;
-    tile.h = picture->height;
-
-    if (style->bgsizemode == CSS_SIZE_COVER || style->bgsizemode == CSS_SIZE_CONTAIN)
-    {
-
-        unsigned int wide = (long)width * picture->height > (long)height * picture->width;
-
-        if (wide == (style->bgsizemode == CSS_SIZE_COVER))
-        {
-
-            tile.w = width;
-            tile.h = (int)((long)width * picture->height / picture->width);
-
-        }
-
-        else
-        {
-
-            tile.h = height;
-            tile.w = (int)((long)height * picture->width / picture->height);
-
-        }
-
-    }
-
-    else if (style->bgsizemode == CSS_SIZE_LENGTH)
-    {
-
-        int w = (style->bgsize[0].unit == CSS_UNIT_AUTO) ? 0 : paintlength(&style->bgsize[0], width);
-        int h = (style->bgsize[1].unit == CSS_UNIT_AUTO) ? 0 : paintlength(&style->bgsize[1], height);
-
-        tile.w = (w) ? w : (h) ? (int)((long)h * picture->width / picture->height) : (int)picture->width;
-        tile.h = (h) ? h : (int)((long)tile.w * picture->height / picture->width);
-
-    }
-
-    if (tile.w <= 0 || tile.h <= 0)
+    if (!picture->columns || !gettile(layout, node, &tile))
         return;
 
     tile.x = left + paintlength(&style->bgposition[0], width - tile.w);
@@ -1270,6 +1311,7 @@ static void paintfragment(struct paint_canvas *canvas, struct layout *layout, st
     unsigned int color = fade(style->color, style->opacity);
     int thickness = (fragment->size + 8) / 16;
     unsigned int clip = owner;
+    unsigned int clipped = 0;
     struct shade shade;
 
     if (style->hidden)
@@ -1294,8 +1336,12 @@ static void paintfragment(struct paint_canvas *canvas, struct layout *layout, st
         }
 
         color = fade(clipstyle->background, style->opacity);
+        clipped = 1;
 
     }
+
+    if (fragment->type == LAYOUT_FRAGMENT_PLACEHOLDER)
+        color = fade(style->placeholder, style->opacity);
 
     if (fragment->type == LAYOUT_FRAGMENT_MARKER)
     {
@@ -1308,8 +1354,11 @@ static void paintfragment(struct paint_canvas *canvas, struct layout *layout, st
 
     painttext(canvas, layout, fragment, style, color, 0);
 
+    if (style->decoration && !clipped)
+        color = fade(style->decorationcolor, style->opacity);
+
     if (style->decoration & CSS_DECORATION_UNDERLINE)
-        fill(canvas, fragment->x, fragment->y + fragment->ascent + thickness, fragment->w, thickness, color);
+        fill(canvas, fragment->x, fragment->y + fragment->ascent + ((style->underlineoffsetset) ? style->underlineoffset : thickness), fragment->w, thickness, color);
 
     if (style->decoration & CSS_DECORATION_LINETHROUGH)
         fill(canvas, fragment->x, fragment->y + fragment->ascent - fragment->size * 3 / 10, fragment->w, thickness, color);
@@ -1447,6 +1496,16 @@ static unsigned int canvasnode(struct layout *layout)
         return document->body;
 
     return 0;
+
+}
+
+unsigned int paint_gettile(struct layout *layout, unsigned int node, struct paint_area *tile)
+{
+
+    if (!layout->background[node] || !layout->boxes[node].placed)
+        return 0;
+
+    return gettile(layout, node, tile);
 
 }
 

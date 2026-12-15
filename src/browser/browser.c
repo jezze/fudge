@@ -1701,6 +1701,28 @@ static unsigned int placesvg(struct layout_picture *picture, unsigned int node, 
 
 }
 
+static unsigned int placebackground(struct layout_picture *picture, unsigned int node, unsigned int needed)
+{
+
+    struct paint_area tile;
+    unsigned int size;
+
+    if (!paint_gettile(layout, node, &tile) || tile.w > 4096 || tile.h > 4096)
+        return needed;
+
+    size = (unsigned int)tile.w * (unsigned int)tile.h * 4;
+
+    if (needed + size > HEAPSIZE)
+        return needed;
+
+    picture->offset = needed;
+    picture->columns = tile.w;
+    picture->rows = tile.h;
+
+    return needed + size;
+
+}
+
 static void rasterize(void)
 {
 
@@ -1725,6 +1747,11 @@ static void rasterize(void)
 
         if (index && sources[index - 1].kind != PICTURE_PNG && !pictures[index - 1].columns)
             needed = placesvg(&pictures[index - 1], node, needed);
+
+        index = layout->background[node];
+
+        if (index && sources[index - 1].kind == PICTURE_SVGFILE && !pictures[index - 1].columns)
+            needed = placebackground(&pictures[index - 1], node, needed);
 
     }
 

@@ -11,6 +11,7 @@
 #define LAYOUT_FRAGMENT_TEXT            0
 #define LAYOUT_FRAGMENT_GENERATED       1
 #define LAYOUT_FRAGMENT_MARKER          2
+#define LAYOUT_FRAGMENT_PLACEHOLDER     3
 
 struct layout_picture
 {

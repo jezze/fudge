@@ -16,6 +16,9 @@
 #define LINE_CENTER                     4
 #define FLOW_FLEXCOLUMN                 2
 #define LABELSIZE                       128
+#define MARKERSIZE                      24
+#define ALPHADIGITS                     8
+#define ROMANS                          13
 #define SCROLLBARWIDTH                  15
 #define ELLIPSIS                        "\xe2\x80\xa6"
 #define CHECKBOXSIZE                    13
@@ -116,8 +119,12 @@ struct label
 
     char text[LABELSIZE];
     unsigned int length;
+    unsigned int placeholder;
 
 };
+
+static unsigned int romanvalues[ROMANS] = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+static char *romannames[ROMANS] = {"m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i"};
 
 static int layoutblock(struct layout *layout, unsigned int node, int x, int top, int availw);
 static void layoutnode(struct layout *layout, struct flow *flow, unsigned int node);
@@ -1190,6 +1197,7 @@ static void getlabel(struct layout *layout, unsigned int node, struct label *lab
     char *text = 0;
 
     label->length = 0;
+    label->placeholder = 0;
 
     if (element->tag == HTML_TAG_IMG)
     {
@@ -1215,7 +1223,25 @@ static void getlabel(struct layout *layout, unsigned int node, struct label *lab
             text = "Reset";
 
         if (!text || !text[0])
+        {
+
             text = html_getattribute(document, node, "placeholder");
+            label->placeholder = 1;
+
+        }
+
+    }
+
+    else if (element->tag == HTML_TAG_TEXTAREA)
+    {
+
+        if (!element->first || (getnode(layout, element->first)->type == HTML_NODE_TEXT && !getnode(layout, element->first)->length))
+        {
+
+            text = html_getattribute(document, node, "placeholder");
+            label->placeholder = 1;
+
+        }
 
     }
 
@@ -1519,12 +1545,17 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     {
 
         unsigned int length = label.length;
+        int labeltop = (getnode(layout, node)->tag == HTML_TAG_TEXTAREA) ? 0 : (height - metrics.glyphheight) / 2;
+        unsigned int index = NONE;
 
         while (length > 1 && measuretext(layout, &metrics, label.text, length, 1) > width)
             length--;
 
         if (height >= metrics.glyphheight)
-            addgenerated(layout, node, label.text, length, &metrics, box->x + bl, top + bt + (height - metrics.glyphheight) / 2);
+            index = addgenerated(layout, node, label.text, length, &metrics, box->x + bl, top + bt + labeltop);
+
+        if (index != NONE && label.placeholder)
+            layout->fragments[index].type = LAYOUT_FRAGMENT_PLACEHOLDER;
 
     }
 
@@ -2224,22 +2255,91 @@ static unsigned int countprevious(struct layout *layout, unsigned int node)
 
 }
 
-static void setmarker(struct layout *layout, unsigned int node, int x, int y)
+static unsigned int writeroman(char *text, unsigned int number, unsigned int upper)
+{
+
+    unsigned int length = 0;
+    unsigned int i;
+
+    for (i = 0; i < ROMANS; i++)
+    {
+
+        while (number >= romanvalues[i])
+        {
+
+            unsigned int k;
+
+            for (k = 0; romannames[i][k]; k++)
+                text[length++] = (upper) ? romannames[i][k] - 'a' + 'A' : romannames[i][k];
+
+            number -= romanvalues[i];
+
+        }
+
+    }
+
+    return length;
+
+}
+
+static unsigned int writealpha(char *text, unsigned int number, unsigned int upper)
+{
+
+    char reversed[ALPHADIGITS];
+    unsigned int count = 0;
+    unsigned int length = 0;
+
+    while (number && count < ALPHADIGITS)
+    {
+
+        reversed[count++] = ((upper) ? 'A' : 'a') + (number - 1) % 26;
+        number = (number - 1) / 26;
+
+    }
+
+    while (count)
+        text[length++] = reversed[--count];
+
+    return length;
+
+}
+
+static unsigned int writemarker(char *text, unsigned int number, unsigned int liststyle)
+{
+
+    unsigned int length;
+
+    if ((liststyle == CSS_LIST_LOWERROMAN || liststyle == CSS_LIST_UPPERROMAN) && number >= 1 && number < 4000)
+        length = writeroman(text, number, liststyle == CSS_LIST_UPPERROMAN);
+    else if ((liststyle == CSS_LIST_LOWERALPHA || liststyle == CSS_LIST_UPPERALPHA) && number >= 1)
+        length = writealpha(text, number, liststyle == CSS_LIST_UPPERALPHA);
+    else if (liststyle == CSS_LIST_DECIMALZERO && number < 10)
+        length = cstring_write_fmt(text, MARKERSIZE - 1, 0, "0%u", &number);
+    else
+        length = cstring_write_fmt(text, MARKERSIZE - 1, 0, "%u", &number);
+
+    text[length++] = '.';
+
+    return length;
+
+}
+
+static int setmarker(struct layout *layout, unsigned int node, int x, int y)
 {
 
     struct css_style *style = getstyle(layout, node);
     struct metrics metrics = getmetrics(layout, style);
     unsigned int index = NONE;
 
-    if (style->liststyle == CSS_LIST_DECIMAL)
+    if (style->liststyle >= CSS_LIST_DECIMAL)
     {
 
         unsigned int parent = getnode(layout, node)->parent;
         char *start = (parent) ? html_getattribute(layout->document, parent, "start") : 0;
         char *value = html_getattribute(layout->document, node, "value");
         unsigned int number = (value) ? cstring_read_value(value, cstring_length(value), 10) : countprevious(layout, node) + ((start) ? cstring_read_value(start, cstring_length(start), 10) - 1 : 0);
-        char text[16];
-        unsigned int length = cstring_write_fmt(text, 16, 0, "%u.", &number);
+        char text[MARKERSIZE];
+        unsigned int length = writemarker(text, number, style->liststyle);
 
         index = addgenerated(layout, node, text, length, &metrics, x, y);
 
@@ -2257,11 +2357,16 @@ static void setmarker(struct layout *layout, unsigned int node, int x, int y)
 
         struct layout_fragment *fragment = &layout->fragments[index];
 
-        fragment->x = x - fragment->w - metrics.space;
+        fragment->x = (style->listinside) ? x : x - fragment->w - metrics.space;
         layout->marker = index + 1;
         layout->markerdepth = layout->atomicdepth;
 
+        if (style->listinside)
+            return (style->liststyle >= CSS_LIST_DECIMAL) ? fragment->w + metrics.space : (int)style->fontsize * 4 / 3 + 1;
+
     }
+
+    return 0;
 
 }
 
@@ -5504,7 +5609,7 @@ static void ellipsize(struct layout *layout, unsigned int index, int right)
 static unsigned int istextfragment(struct layout_fragment *fragment)
 {
 
-    return (fragment->type == LAYOUT_FRAGMENT_TEXT || fragment->type == LAYOUT_FRAGMENT_GENERATED) && fragment->length;
+    return (fragment->type == LAYOUT_FRAGMENT_TEXT || fragment->type == LAYOUT_FRAGMENT_GENERATED || fragment->type == LAYOUT_FRAGMENT_PLACEHOLDER) && fragment->length;
 
 }
 
@@ -5750,7 +5855,7 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     flow.collapsed = isopen(layout, node, CSS_TOP);
 
     if (style->display == CSS_DISPLAY_LISTITEM && style->liststyle != CSS_LIST_NONE)
-        setmarker(layout, node, flow.left, flow.y);
+        flow.x += setmarker(layout, node, flow.left, flow.y);
 
     if (style->display == CSS_DISPLAY_ROW)
     {
@@ -6061,6 +6166,15 @@ static unsigned int findanchor(struct layout *layout, unsigned int node)
 
 }
 
+static unsigned int ishittable(struct layout *layout, unsigned int node)
+{
+
+    struct css_style *style = getstyle(layout, node);
+
+    return !style->nopointer && !style->hidden;
+
+}
+
 static unsigned int hitfragment(struct layout *layout, unsigned int layer, int x, int y)
 {
 
@@ -6070,7 +6184,11 @@ static unsigned int hitfragment(struct layout *layout, unsigned int layer, int x
     {
 
         struct layout_fragment *fragment = &layout->fragments[layout->layerfragments[i]];
+        unsigned int owner = (fragment->type == LAYOUT_FRAGMENT_TEXT) ? getnode(layout, fragment->node)->parent : fragment->node;
         int slop = fragment->h / 4;
+
+        if (!ishittable(layout, owner))
+            continue;
 
         if (x >= fragment->x && x < fragment->x + fragment->w && y >= fragment->y - slop && y < fragment->y + fragment->h + slop)
             return layout->layerfragments[i] + 1;
@@ -6092,7 +6210,7 @@ static unsigned int hitbox(struct layout *layout, unsigned int layer, int x, int
 
         struct layout_box *box = &layout->boxes[node];
 
-        if (layout->layer[node] == layer && box->placed && x >= box->x && x < box->x + box->w && y >= box->y && y < box->y + box->h)
+        if (layout->layer[node] == layer && box->placed && ishittable(layout, node) && x >= box->x && x < box->x + box->w && y >= box->y && y < box->y + box->h)
             found = node;
 
     }

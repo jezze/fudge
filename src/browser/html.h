@@ -49,6 +49,8 @@
 #define HTML_TAG_CANVAS                 37
 #define HTML_TAG_VIDEO                  38
 #define HTML_TAG_IFRAME                 39
+#define HTML_VALID                      1
+#define HTML_INVALID                    2
 
 struct html_node
 {
@@ -105,6 +107,10 @@ unsigned int html_settext(struct html_document *document, unsigned int node, cha
 unsigned int html_treehost(struct html_document *document, unsigned int node);
 unsigned int html_next(struct html_document *document, unsigned int node, unsigned int root);
 unsigned int html_isgenerated(struct html_document *document, unsigned int node);
+unsigned int html_isfield(struct html_document *document, unsigned int node);
+unsigned int html_isfieldempty(struct html_document *document, unsigned int node);
+unsigned int html_isrequired(struct html_document *document, unsigned int node);
+unsigned int html_getvalidity(struct html_document *document, unsigned int node);
 unsigned int html_addgenerated(struct html_document *document, unsigned int parent, unsigned int tag, char *text, unsigned int length);
 void html_linkgenerated(struct html_document *document);
 void html_dropgenerated(struct html_document *document);

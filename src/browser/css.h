@@ -82,6 +82,11 @@
 #define CSS_FIT_NONE                    3
 #define CSS_FIT_SCALEDOWN               4
 #define CSS_LIST_DECIMAL                4
+#define CSS_LIST_LOWERALPHA             5
+#define CSS_LIST_UPPERALPHA             6
+#define CSS_LIST_LOWERROMAN             7
+#define CSS_LIST_UPPERROMAN             8
+#define CSS_LIST_DECIMALZERO            9
 #define CSS_DECORATION_UNDERLINE        1
 #define CSS_DECORATION_LINETHROUGH      2
 #define CSS_TRANSFORM_NONE              0
@@ -127,6 +132,7 @@
 #define CSS_PSEUDO_NONE                 0
 #define CSS_PSEUDO_BEFORE               1
 #define CSS_PSEUDO_AFTER                2
+#define CSS_PSEUDO_PLACEHOLDER          3
 
 struct css_length
 {
@@ -155,10 +161,12 @@ struct css_style
     unsigned char align;
     unsigned char whitespace;
     unsigned char liststyle;
+    unsigned char listinside;
     unsigned char decoration;
     unsigned char bold;
     unsigned char italic;
     unsigned char hidden;
+    unsigned char nopointer;
     unsigned char borderbox;
     unsigned char position;
     unsigned char sticky;
@@ -198,6 +206,8 @@ struct css_style
     unsigned char turned;
     unsigned char outlinewidth;
     short outlineoffset;
+    short underlineoffset;
+    unsigned char underlineoffsetset;
     unsigned int outlinecolor;
     unsigned int textshadow;
     short textshadowx;
@@ -259,6 +269,8 @@ struct css_style
     short insetspread;
     unsigned int insetshadow;
     unsigned int color;
+    unsigned int placeholder;
+    unsigned int decorationcolor;
     unsigned int fill;
     unsigned int background;
     unsigned int bordercolor[CSS_SIDES];

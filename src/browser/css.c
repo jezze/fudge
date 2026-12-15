@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      160
+#define PROPERTIES                      166
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -141,6 +141,12 @@
 #define PROP_COUNTERINCREMENT           157
 #define PROP_COUNTERSET                 158
 #define PROP_OBJECTFIT                  159
+#define PROP_POINTEREVENTS              160
+#define PROP_TEXTDECORATIONCOLOR        161
+#define PROP_TEXTUNDERLINEOFFSET        162
+#define PROP_LISTSTYLEPOSITION          163
+#define PROP_BACKGROUNDPOSITIONX        164
+#define PROP_BACKGROUNDPOSITIONY        165
 #define ALIASES                         36
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
@@ -169,6 +175,15 @@
 #define PART_HAS                        19
 #define PART_NTHOFTYPE                  20
 #define PART_HOST                       21
+#define PART_NTHLASTCHILD               22
+#define PART_NTHLASTOFTYPE              23
+#define PART_ONLYCHILD                  24
+#define PART_ONLYOFTYPE                 25
+#define PART_PLACEHOLDERSHOWN           26
+#define PART_VALID                      27
+#define PART_INVALID                    28
+#define PART_REQUIRED                   29
+#define PART_OPTIONAL                   30
 #define HAS_DESCENDANT                  0
 #define HAS_CHILD                       1
 #define HAS_NEXT                        2
@@ -403,7 +418,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -499,6 +514,8 @@ static char *agent =
     "input[type=checkbox],input[type=radio]{padding:0;border:0;margin:3px 3px 3px 4px}"
     "input[type=radio]{margin:3px 3px 0 5px}"
     "textarea{border:1px solid #767676;padding:2px}"
+    "::placeholder{color:#757575}"
+    "ol[type=\"a\"]{list-style-type:lower-alpha}ol[type=\"A\"]{list-style-type:upper-alpha}ol[type=\"i\"]{list-style-type:lower-roman}ol[type=\"I\"]{list-style-type:upper-roman}ol[type=\"1\"]{list-style-type:decimal}"
     "img{display:inline-block}"
     "nobr{white-space:nowrap}";
 
@@ -1245,10 +1262,10 @@ static unsigned int parsepseudo(struct selectorparser *selectorparser, unsigned 
 
         }
 
-        if (cstring_match(name, "nth-child") || cstring_match(name, "nth-of-type"))
+        if (cstring_match(name, "nth-child") || cstring_match(name, "nth-of-type") || cstring_match(name, "nth-last-child") || cstring_match(name, "nth-last-of-type"))
         {
 
-            part = addpart(sheet, (cstring_match(name, "nth-child")) ? PART_NTHCHILD : PART_NTHOFTYPE, combinator);
+            part = addpart(sheet, (cstring_match(name, "nth-child")) ? PART_NTHCHILD : (cstring_match(name, "nth-of-type")) ? PART_NTHOFTYPE : (cstring_match(name, "nth-last-child")) ? PART_NTHLASTCHILD : PART_NTHLASTOFTYPE, combinator);
 
             if (!part || !parsenth(text, stop + 1, close, part))
                 return 0;
@@ -1283,6 +1300,22 @@ static unsigned int parsepseudo(struct selectorparser *selectorparser, unsigned 
         part = addpart(sheet, PART_DISABLED, combinator);
     else if (cstring_match(name, "empty"))
         part = addpart(sheet, PART_EMPTY, combinator);
+    else if (cstring_match(name, "only-child"))
+        part = addpart(sheet, PART_ONLYCHILD, combinator);
+    else if (cstring_match(name, "only-of-type"))
+        part = addpart(sheet, PART_ONLYOFTYPE, combinator);
+    else if (cstring_match(name, "placeholder-shown"))
+        part = addpart(sheet, PART_PLACEHOLDERSHOWN, combinator);
+    else if (cstring_match(name, "valid"))
+        part = addpart(sheet, PART_VALID, combinator);
+    else if (cstring_match(name, "invalid"))
+        part = addpart(sheet, PART_INVALID, combinator);
+    else if (cstring_match(name, "required"))
+        part = addpart(sheet, PART_REQUIRED, combinator);
+    else if (cstring_match(name, "optional"))
+        part = addpart(sheet, PART_OPTIONAL, combinator);
+    else if (cstring_match(name, "indeterminate"))
+        part = addpart(sheet, PART_NEVER, combinator);
     else if (cstring_match(name, "hover") || cstring_match(name, "focus") || cstring_match(name, "active") || cstring_match(name, "visited") || cstring_match(name, "focus-within") || cstring_match(name, "focus-visible") || cstring_match(name, "target"))
         part = addpart(sheet, PART_NEVER, combinator);
     else
@@ -1485,6 +1518,13 @@ static void setkey(struct css_sheet *sheet, struct css_selector *selector)
 
 }
 
+static unsigned int isplaceholder(char *text, unsigned int length)
+{
+
+    return matchword(text, length, "placeholder") || matchword(text, length, "-webkit-input-placeholder");
+
+}
+
 static unsigned int parsepseudoelement(struct selectorparser *selectorparser, unsigned int offset, unsigned int end)
 {
 
@@ -1496,6 +1536,8 @@ static unsigned int parsepseudoelement(struct selectorparser *selectorparser, un
         selectorparser->pseudo = CSS_PSEUDO_BEFORE;
     else if (matchword(text + start, stop - start, "after"))
         selectorparser->pseudo = CSS_PSEUDO_AFTER;
+    else if (isplaceholder(text + start, stop - start))
+        selectorparser->pseudo = CSS_PSEUDO_PLACEHOLDER;
     else
         return 0;
 
@@ -1514,7 +1556,7 @@ static unsigned int ispseudoelement(char *text, unsigned int offset, unsigned in
     if (text[offset] != ':')
         return 0;
 
-    return matchword(text + start, stop - start, "before") || matchword(text + start, stop - start, "after");
+    return matchword(text + start, stop - start, "before") || matchword(text + start, stop - start, "after") || isplaceholder(text + start, stop - start);
 
 }
 
@@ -3491,8 +3533,23 @@ static unsigned int parseliststyle(char *text, unsigned int length)
     if (matchword(text, length, "square"))
         return CSS_LIST_SQUARE;
 
-    if (matchword(text, length, "decimal") || matchword(text, length, "decimal-leading-zero") || matchword(text, length, "lower-alpha") || matchword(text, length, "upper-alpha") || matchword(text, length, "lower-roman") || matchword(text, length, "upper-roman") || matchword(text, length, "lower-latin") || matchword(text, length, "upper-latin"))
+    if (matchword(text, length, "decimal"))
         return CSS_LIST_DECIMAL;
+
+    if (matchword(text, length, "decimal-leading-zero"))
+        return CSS_LIST_DECIMALZERO;
+
+    if (matchword(text, length, "lower-alpha") || matchword(text, length, "lower-latin"))
+        return CSS_LIST_LOWERALPHA;
+
+    if (matchword(text, length, "upper-alpha") || matchword(text, length, "upper-latin"))
+        return CSS_LIST_UPPERALPHA;
+
+    if (matchword(text, length, "lower-roman"))
+        return CSS_LIST_LOWERROMAN;
+
+    if (matchword(text, length, "upper-roman"))
+        return CSS_LIST_UPPERROMAN;
 
     return 0xFF;
 
@@ -4079,6 +4136,35 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
 
 }
 
+static void setbgaxis(struct context *context, unsigned int axis, char *value, unsigned int length)
+{
+
+    unsigned int vertical = 0;
+    unsigned int keyword = bgkeyword(value, length, &vertical);
+    struct lengthvalue parsed;
+
+    if (keyword)
+    {
+
+        if (vertical != axis && keyword != 50001)
+            return;
+
+        context->style->bgposition[axis].unit = CSS_UNIT_PERCENT;
+        context->style->bgposition[axis].value = keyword - 1;
+        context->style->bgposition[axis].offset = 0;
+        context->style->bgposition[axis].limits = 0;
+
+        return;
+
+    }
+
+    parsed = parselength(context, value, length, context->style->fontsize);
+
+    if (parsed.valid)
+        copylength(&context->style->bgposition[axis], &parsed.length);
+
+}
+
 static void setbgsize(struct context *context, struct span *spans, unsigned int count, char *value)
 {
 
@@ -4284,7 +4370,7 @@ static void setbackground(struct context *context, char *value, unsigned int ima
 
 }
 
-static void setdecoration(struct context *context, char *value)
+static void setdecoration(struct context *context, unsigned int property, char *value)
 {
 
     struct span spans[4];
@@ -4292,10 +4378,14 @@ static void setdecoration(struct context *context, char *value)
     unsigned int decoration = 0;
     unsigned int i;
 
+    if (property == PROP_TEXTDECORATION)
+        context->style->decorationcolor = CSS_CURRENTCOLOR;
+
     for (i = 0; i < count; i++)
     {
 
         char *text = value + spans[i].start;
+        struct colorvalue color;
 
         if (matchword(text, spans[i].length, "underline"))
             decoration |= CSS_DECORATION_UNDERLINE;
@@ -4303,9 +4393,41 @@ static void setdecoration(struct context *context, char *value)
         if (matchword(text, spans[i].length, "line-through"))
             decoration |= CSS_DECORATION_LINETHROUGH;
 
+        if (property != PROP_TEXTDECORATION)
+            continue;
+
+        color = parsecolor(text, spans[i].length);
+
+        if (color.valid)
+            context->style->decorationcolor = color.value;
+
     }
 
     context->style->decoration = decoration;
+
+}
+
+static void setunderlineoffset(struct context *context, char *value, unsigned int length)
+{
+
+    struct lengthvalue parsed;
+
+    if (matchword(value, length, "auto"))
+    {
+
+        context->style->underlineoffsetset = 0;
+
+        return;
+
+    }
+
+    parsed = parselength(context, value, length, context->style->fontsize);
+
+    if (!parsed.valid || parsed.length.unit != CSS_UNIT_PX)
+        return;
+
+    context->style->underlineoffset = parsed.length.value;
+    context->style->underlineoffsetset = 1;
 
 }
 
@@ -5039,8 +5161,24 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
         break;
 
     case PROP_TEXTDECORATION:
+        style->decoration = from->decoration;
+        style->decorationcolor = from->decorationcolor;
+
+        break;
+
     case PROP_TEXTDECORATIONLINE:
         style->decoration = from->decoration;
+
+        break;
+
+    case PROP_TEXTDECORATIONCOLOR:
+        style->decorationcolor = from->decorationcolor;
+
+        break;
+
+    case PROP_TEXTUNDERLINEOFFSET:
+        style->underlineoffset = from->underlineoffset;
+        style->underlineoffsetset = from->underlineoffsetset;
 
         break;
 
@@ -5054,9 +5192,24 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
         break;
 
+    case PROP_POINTEREVENTS:
+        style->nopointer = from->nopointer;
+
+        break;
+
     case PROP_LISTSTYLE:
+        style->liststyle = from->liststyle;
+        style->listinside = from->listinside;
+
+        break;
+
     case PROP_LISTSTYLETYPE:
         style->liststyle = from->liststyle;
+
+        break;
+
+    case PROP_LISTSTYLEPOSITION:
+        style->listinside = from->listinside;
 
         break;
 
@@ -5232,6 +5385,16 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_BACKGROUNDPOSITION:
         copylength(&style->bgposition[0], &from->bgposition[0]);
+        copylength(&style->bgposition[1], &from->bgposition[1]);
+
+        break;
+
+    case PROP_BACKGROUNDPOSITIONX:
+        copylength(&style->bgposition[0], &from->bgposition[0]);
+
+        break;
+
+    case PROP_BACKGROUNDPOSITIONY:
         copylength(&style->bgposition[1], &from->bgposition[1]);
 
         break;
@@ -5429,6 +5592,7 @@ static void initstyle(struct css_style *style)
     buffer_clear(style, sizeof (struct css_style));
 
     style->color = 0xFF000000;
+    style->decorationcolor = CSS_CURRENTCOLOR;
     style->fontsize = 16;
     style->keyword = 1;
     style->liststyle = CSS_LIST_DISC;
@@ -6964,7 +7128,20 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_TEXTDECORATION:
     case PROP_TEXTDECORATIONLINE:
-        setdecoration(context, value);
+        setdecoration(context, property, value);
+
+        break;
+
+    case PROP_TEXTDECORATIONCOLOR:
+        color = parsecolor(value, length);
+
+        if (color.valid)
+            style->decorationcolor = color.value;
+
+        break;
+
+    case PROP_TEXTUNDERLINEOFFSET:
+        setunderlineoffset(context, value, length);
 
         break;
 
@@ -7004,6 +7181,9 @@ static void apply(struct context *context, unsigned int property, char *value)
             unsigned int count = countspans(value, spans, 4);
             unsigned int i;
 
+            if (property == PROP_LISTSTYLE)
+                style->listinside = 0;
+
             for (i = 0; i < count; i++)
             {
 
@@ -7011,6 +7191,11 @@ static void apply(struct context *context, unsigned int property, char *value)
 
                 if (parsed != 0xFF)
                     style->liststyle = parsed;
+
+                if (matchword(value + spans[i].start, spans[i].length, "inside"))
+                    style->listinside = 1;
+                else if (matchword(value + spans[i].start, spans[i].length, "outside"))
+                    style->listinside = 0;
 
             }
 
@@ -7020,6 +7205,16 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_VISIBILITY:
         style->hidden = matchword(value, length, "hidden") || matchword(value, length, "collapse");
+
+        break;
+
+    case PROP_POINTEREVENTS:
+        style->nopointer = matchword(value, length, "none");
+
+        break;
+
+    case PROP_LISTSTYLEPOSITION:
+        style->listinside = matchword(value, length, "inside");
 
         break;
 
@@ -7287,6 +7482,12 @@ static void apply(struct context *context, unsigned int property, char *value)
                 setbgposition(context, spans, count, value);
 
         }
+
+        break;
+
+    case PROP_BACKGROUNDPOSITIONX:
+    case PROP_BACKGROUNDPOSITIONY:
+        setbgaxis(context, property == PROP_BACKGROUNDPOSITIONY, value, length);
 
         break;
 
@@ -7735,6 +7936,26 @@ static unsigned int elementindex(struct html_document *document, unsigned int no
 
 }
 
+static unsigned int lastelementindex(struct html_document *document, unsigned int node, unsigned int sametype)
+{
+
+    unsigned int index = 1;
+    unsigned int next = nextelement(document, node);
+
+    while (next)
+    {
+
+        if (!sametype || (document->nodes[next].tag == document->nodes[node].tag && cstring_match(html_getstring(document, document->nodes[next].name), html_getstring(document, document->nodes[node].name))))
+            index++;
+
+        next = nextelement(document, next);
+
+    }
+
+    return index;
+
+}
+
 static unsigned int islasttype(struct html_document *document, unsigned int node)
 {
 
@@ -7817,6 +8038,36 @@ static unsigned int matchpart(struct matcher *matcher, struct css_part *part, un
 
     case PART_NTHOFTYPE:
         return matchnth((int)part->name, (int)part->value, elementindex(document, node, 1));
+
+    case PART_NTHLASTCHILD:
+        return matchnth((int)part->name, (int)part->value, lastelementindex(document, node, 0));
+
+    case PART_NTHLASTOFTYPE:
+        return matchnth((int)part->name, (int)part->value, lastelementindex(document, node, 1));
+
+    case PART_ONLYCHILD:
+        return !prevelement(document, node) && !nextelement(document, node);
+
+    case PART_ONLYOFTYPE:
+        return elementindex(document, node, 1) == 1 && islasttype(document, node);
+
+    case PART_PLACEHOLDERSHOWN:
+        if (element->tag != HTML_TAG_INPUT && element->tag != HTML_TAG_TEXTAREA)
+            return 0;
+
+        return html_getattribute(document, node, "placeholder") && html_isfieldempty(document, node);
+
+    case PART_VALID:
+        return html_getvalidity(document, node) == HTML_VALID;
+
+    case PART_INVALID:
+        return html_getvalidity(document, node) == HTML_INVALID;
+
+    case PART_REQUIRED:
+        return html_isrequired(document, node);
+
+    case PART_OPTIONAL:
+        return html_isfield(document, node) && !html_isrequired(document, node);
 
     case PART_CHECKED:
         return html_getattribute(document, node, "checked") || html_getattribute(document, node, "selected");
@@ -8502,8 +8753,13 @@ static void inherit(struct css_style *style, struct css_style *parent)
     style->align = parent->align;
     style->whitespace = parent->whitespace;
     style->liststyle = parent->liststyle;
+    style->listinside = parent->listinside;
     style->decoration = parent->decoration;
+    style->decorationcolor = parent->decorationcolor;
+    style->underlineoffset = parent->underlineoffset;
+    style->underlineoffsetset = parent->underlineoffsetset;
     style->hidden = parent->hidden;
+    style->nopointer = parent->nopointer;
     style->transform = parent->transform;
     style->opacity = parent->opacity;
     style->letterspacing = parent->letterspacing;
@@ -8538,6 +8794,9 @@ static void finish(struct css_style *style)
             style->bordercolor[side] = style->color;
 
     }
+
+    if (style->decorationcolor == CSS_CURRENTCOLOR)
+        style->decorationcolor = style->color;
 
     if (style->shadow == CSS_CURRENTCOLOR)
         style->shadow = style->color;
@@ -8816,6 +9075,50 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
 
     if (generated)
         buffer_copy(&styles[generated], &style, sizeof (struct css_style));
+
+}
+
+static void computeplaceholder(struct css_sheet *sheet, struct html_document *document, struct context *context)
+{
+
+    struct match matches[MATCHES];
+    unsigned int count = collect(sheet, document, context->node, context->width, context->containerwidth, context->scheme, CSS_PSEUDO_PLACEHOLDER, matches);
+    struct context pseudocontext;
+    struct content content;
+    struct css_style style;
+    unsigned int phase;
+
+    context->style->placeholder = context->style->color;
+
+    if (!count)
+        return;
+
+    buffer_copy(&pseudocontext, context, sizeof (struct context));
+
+    pseudocontext.style = &style;
+    pseudocontext.parent = context->style;
+    pseudocontext.content = &content;
+    pseudocontext.counterreset[0] = '\0';
+    pseudocontext.counterincrement[0] = '\0';
+    pseudocontext.counterset[0] = '\0';
+    content.length = 0;
+    content.valid = 0;
+    content.counted = 0;
+
+    inherit(&style, context->style);
+
+    for (phase = PHASE_FONT; phase < PHASES; phase++)
+    {
+
+        applyrules(&pseudocontext, sheet, matches, count, CSS_ORIGIN_AGENT, 0, phase);
+        applyrules(&pseudocontext, sheet, matches, count, CSS_ORIGIN_AUTHOR, 0, phase);
+        applyrules(&pseudocontext, sheet, matches, count, CSS_ORIGIN_AUTHOR, 1, phase);
+
+    }
+
+    finish(&style);
+
+    context->style->placeholder = style.color;
 
 }
 
@@ -9716,6 +10019,9 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
             computepseudo(sheet, document, &context, styles, CSS_PSEUDO_AFTER);
 
         }
+
+        if (document->nodes[node].tag == HTML_TAG_INPUT || document->nodes[node].tag == HTML_TAG_TEXTAREA)
+            computeplaceholder(sheet, document, &context);
 
     }
 

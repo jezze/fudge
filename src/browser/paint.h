@@ -28,5 +28,6 @@ struct paint_area
 };
 
 unsigned int paint_getbackground(struct layout *layout);
+unsigned int paint_gettile(struct layout *layout, unsigned int node, struct paint_area *tile);
 struct paint_area paint_getcontent(struct layout *layout, unsigned int node);
 void paint_document(struct paint_canvas *canvas, struct layout *layout);

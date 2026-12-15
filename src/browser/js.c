@@ -5149,6 +5149,21 @@ static unsigned int matchpseudo(struct js_engine *js, unsigned int scope, unsign
     if (equalspan("defined", name, length))
         return 1;
 
+    if (equalspan("placeholder-shown", name, length))
+        return (tag == HTML_TAG_INPUT || tag == HTML_TAG_TEXTAREA) && html_getattribute(document, node, "placeholder") && html_isfieldempty(document, node);
+
+    if (equalspan("valid", name, length))
+        return html_getvalidity(document, node) == HTML_VALID;
+
+    if (equalspan("invalid", name, length))
+        return html_getvalidity(document, node) == HTML_INVALID;
+
+    if (equalspan("required", name, length))
+        return html_isrequired(document, node);
+
+    if (equalspan("optional", name, length))
+        return html_isfield(document, node) && !html_isrequired(document, node);
+
     return 0;
 
 }
