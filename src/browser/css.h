@@ -162,6 +162,7 @@ struct css_style
     unsigned char contents;
     unsigned char wrap;
     unsigned char justify;
+    unsigned char justifyphysical;
     unsigned char alignitems;
     unsigned char alignself;
     unsigned char justifyitems;
@@ -271,6 +272,7 @@ struct css_stop
 
     unsigned int color;
     int position;
+    unsigned int pixels;
 
 };
 

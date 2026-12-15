@@ -1572,7 +1572,7 @@ void html_parse(struct html_document *document, char *source, unsigned int count
     parser.document = document;
     parser.source = source;
     parser.count = count;
-    parser.offset = 0;
+    parser.offset = (count >= 3 && (unsigned char)source[0] == 0xEF && (unsigned char)source[1] == 0xBB && (unsigned char)source[2] == 0xBF) ? 3 : 0;
     parser.depth = 0;
     parser.base = 0;
 

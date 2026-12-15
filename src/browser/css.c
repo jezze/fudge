@@ -3227,6 +3227,19 @@ static unsigned int parseflexalign(char *text, unsigned int length)
 
 }
 
+static unsigned int isphysicalalign(char *text, unsigned int length)
+{
+
+    if (length > 5 && buffer_match(text, "safe ", 5))
+        return isphysicalalign(text + 5, length - 5);
+
+    if (length > 7 && buffer_match(text, "unsafe ", 7))
+        return isphysicalalign(text + 7, length - 7);
+
+    return matchword(text, length, "start") || matchword(text, length, "end") || matchword(text, length, "left") || matchword(text, length, "right");
+
+}
+
 static unsigned int setbasis(struct context *context, char *text, unsigned int length)
 {
 
@@ -3380,7 +3393,7 @@ static void setflex(struct context *context, char *value)
     if (!based)
     {
 
-        style->basis.unit = CSS_UNIT_PX;
+        style->basis.unit = CSS_UNIT_PERCENT;
         style->basis.value = 0;
 
     }
@@ -3782,7 +3795,7 @@ static void parseshape(struct css_gradient *gradient, char *text)
 
 }
 
-static void addstop(struct css_gradient *gradient, unsigned int color, int position)
+static void addstop(struct css_gradient *gradient, unsigned int color, int position, unsigned int pixels)
 {
 
     if (gradient->count < CSS_STOPS)
@@ -3790,6 +3803,7 @@ static void addstop(struct css_gradient *gradient, unsigned int color, int posit
 
         gradient->stops[gradient->count].color = color;
         gradient->stops[gradient->count].position = position;
+        gradient->stops[gradient->count].pixels = pixels;
         gradient->count++;
 
     }
@@ -3821,45 +3835,27 @@ static unsigned int parsestop(struct context *context, struct css_gradient *grad
         color.value = context->style->color;
 
     if (count == 1)
-        addstop(gradient, color.value, -1);
+        addstop(gradient, color.value, -1, 0);
 
     for (i = 1; i < count; i++)
-        addstop(gradient, color.value, parsepercent(token + spans[i].start, spans[i].length, -1));
-
-    return 1;
-
-}
-
-static void spreadstops(struct css_gradient *gradient)
-{
-
-    unsigned int i;
-
-    if (gradient->stops[0].position < 0)
-        gradient->stops[0].position = 0;
-
-    if (gradient->stops[gradient->count - 1].position < 0)
-        gradient->stops[gradient->count - 1].position = 1000;
-
-    for (i = 1; i < gradient->count; i++)
     {
 
-        if (gradient->stops[i].position < 0)
-        {
+        struct css_length position;
 
-            unsigned int next = i;
+        position.unit = CSS_UNIT_NONE;
+        position.value = 0;
+        token[spans[i].start + spans[i].length] = '\0';
 
-            while (gradient->stops[next].position < 0)
-                next++;
+        setlength(context, &position, token + spans[i].start, 1);
 
-            gradient->stops[i].position = gradient->stops[i - 1].position + (gradient->stops[next].position - gradient->stops[i - 1].position) / (int)(next - i + 1);
-
-        }
-
-        if (gradient->stops[i].position < gradient->stops[i - 1].position)
-            gradient->stops[i].position = gradient->stops[i - 1].position;
+        if (position.unit == CSS_UNIT_PX && position.value)
+            addstop(gradient, color.value, position.value, 1);
+        else
+            addstop(gradient, color.value, parsepercent(token + spans[i].start, spans[i].length, -1), 0);
 
     }
+
+    return 1;
 
 }
 
@@ -3927,8 +3923,6 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
 
     if (gradient->count < 2)
         return 0;
-
-    spreadstops(gradient);
 
     return ++sheet->gradientcount;
 
@@ -5279,6 +5273,7 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_JUSTIFYCONTENT:
         style->justify = from->justify;
+        style->justifyphysical = from->justifyphysical;
 
         break;
 
@@ -5316,6 +5311,7 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
     case PROP_PLACECONTENT:
         style->aligncontent = from->aligncontent;
         style->justify = from->justify;
+        style->justifyphysical = from->justifyphysical;
 
         break;
 
@@ -7342,7 +7338,12 @@ static void apply(struct context *context, unsigned int property, char *value)
         parsed = parseflexalign(value, length);
 
         if (parsed != 0xFF && parsed != CSS_FLEX_STRETCH)
+        {
+
             style->justify = (parsed == CSS_FLEX_AUTO) ? CSS_FLEX_START : parsed;
+            style->justifyphysical = isphysicalalign(value, length);
+
+        }
 
         break;
 
@@ -9529,7 +9530,7 @@ void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int co
     parser.layername = 0;
 
     if (!media || evaluatemedia(&parser, media, 0, cstring_length(media)))
-        parseblock(&parser, 0, count);
+        parseblock(&parser, (count >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) ? 3 : 0, count);
 
 }
 

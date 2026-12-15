@@ -3167,7 +3167,7 @@ static void alignflexitem(struct layout *layout, struct layout_flexitem *item, u
     if (space <= 0 && !delta)
         return;
 
-    if (align == CSS_FLEX_STRETCH && !horizontal && style->height.unit != CSS_UNIT_PX && !isreplaced(layout, item->node))
+    if (align == CSS_FLEX_STRETCH && !horizontal && (style->height.unit == CSS_UNIT_AUTO || (style->height.unit == CSS_UNIT_PERCENT && !layout->boxes[item->node].definite)) && !isreplaced(layout, item->node))
         layout->boxes[item->node].h += space;
     else if (delta)
         translate(layout, item->node, item->fragmentstart, item->fragmentend, (horizontal) ? delta : 0, (horizontal) ? 0 : delta, 1);
@@ -4274,7 +4274,7 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
     struct css_style *style = getstyle(layout, node);
     int availw = flow->right - flow->left;
     int gap = getcolumngap(style, availw);
-    unsigned int justify = (style->reverse && style->justify == CSS_FLEX_START) ? CSS_FLEX_END : (style->reverse && style->justify == CSS_FLEX_END) ? CSS_FLEX_START : style->justify;
+    unsigned int justify = (style->reverse && !style->justifyphysical && style->justify == CSS_FLEX_START) ? CSS_FLEX_END : (style->reverse && !style->justifyphysical && style->justify == CSS_FLEX_END) ? CSS_FLEX_START : style->justify;
     int fixed = layout->boxes[node].definite - 1;
     int minimum = flexminimum(layout, node, availw);
     unsigned int base = layout->flexcount;
@@ -5277,6 +5277,19 @@ static int floatbottom(struct layout *layout, unsigned int start, int y)
 
 }
 
+static unsigned int isflexbased(struct layout *layout, unsigned int node)
+{
+
+    unsigned int parent = getnode(layout, node)->parent;
+    struct css_style *container = (parent) ? getstyle(layout, parent) : 0;
+
+    if (!container || !container->flexbox || !container->column || layout->boxes[parent].definite || layout->heightnode == node)
+        return 0;
+
+    return getstyle(layout, node)->basis.unit != CSS_UNIT_AUTO;
+
+}
+
 static int definiteheight(struct layout *layout, unsigned int node, int availw)
 {
 
@@ -5291,7 +5304,7 @@ static int definiteheight(struct layout *layout, unsigned int node, int availw)
     if (style->height.unit == CSS_UNIT_PX)
         return max(style->height.value - inner, 0);
 
-    if (style->height.unit == CSS_UNIT_PERCENT && parent && layout->boxes[parent].definite)
+    if (style->height.unit == CSS_UNIT_PERCENT && parent && layout->boxes[parent].definite && !isflexbased(layout, parent))
         return max(resolve(&style->height, layout->boxes[parent].definite - 1) - inner, 0);
 
     return -1;

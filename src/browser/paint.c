@@ -261,42 +261,6 @@ static unsigned int mixchannel(unsigned int a, unsigned int b, int shift, int t,
 
 }
 
-static unsigned int stopcolor(struct css_gradient *gradient, int t)
-{
-
-    unsigned int i;
-
-    if (t <= gradient->stops[0].position)
-        return gradient->stops[0].color;
-
-    for (i = 1; i < gradient->count; i++)
-    {
-
-        struct css_stop *a = &gradient->stops[i - 1];
-        struct css_stop *b = &gradient->stops[i];
-
-        if (t <= b->position)
-        {
-
-            int range = b->position - a->position;
-            unsigned int ca = (a->color >> 24) ? a->color : (b->color & 0xFFFFFF);
-            unsigned int cb = (b->color >> 24) ? b->color : (a->color & 0xFFFFFF);
-
-            if (range <= 0)
-                return b->color;
-
-            t -= a->position;
-
-            return mixchannel(ca, cb, 24, t, range) | mixchannel(ca, cb, 16, t, range) | mixchannel(ca, cb, 8, t, range) | mixchannel(ca, cb, 0, t, range);
-
-        }
-
-    }
-
-    return gradient->stops[gradient->count - 1].color;
-
-}
-
 struct shade
 {
 
@@ -309,8 +273,83 @@ struct shade
     int cy;
     int rx;
     int ry;
+    int positions[CSS_STOPS];
 
 };
+
+static unsigned int stopcolor(struct shade *shade, int t)
+{
+
+    struct css_gradient *gradient = shade->gradient;
+    unsigned int i;
+
+    if (t <= shade->positions[0])
+        return gradient->stops[0].color;
+
+    for (i = 1; i < gradient->count; i++)
+    {
+
+        struct css_stop *a = &gradient->stops[i - 1];
+        struct css_stop *b = &gradient->stops[i];
+
+        if (t <= shade->positions[i])
+        {
+
+            int range = shade->positions[i] - shade->positions[i - 1];
+            unsigned int ca = (a->color >> 24) ? a->color : (b->color & 0xFFFFFF);
+            unsigned int cb = (b->color >> 24) ? b->color : (a->color & 0xFFFFFF);
+
+            if (range <= 0)
+                return b->color;
+
+            t -= shade->positions[i - 1];
+
+            return mixchannel(ca, cb, 24, t, range) | mixchannel(ca, cb, 16, t, range) | mixchannel(ca, cb, 8, t, range) | mixchannel(ca, cb, 0, t, range);
+
+        }
+
+    }
+
+    return gradient->stops[gradient->count - 1].color;
+
+}
+
+static void spreadstops(struct shade *shade, int length)
+{
+
+    struct css_gradient *gradient = shade->gradient;
+    unsigned int i;
+
+    for (i = 0; i < gradient->count; i++)
+        shade->positions[i] = (gradient->stops[i].pixels) ? ((length > 0) ? gradient->stops[i].position * 1000 / length : 0) : gradient->stops[i].position;
+
+    if (shade->positions[0] < 0)
+        shade->positions[0] = 0;
+
+    if (shade->positions[gradient->count - 1] < 0)
+        shade->positions[gradient->count - 1] = 1000;
+
+    for (i = 1; i < gradient->count; i++)
+    {
+
+        if (shade->positions[i] < 0)
+        {
+
+            unsigned int next = i;
+
+            while (shade->positions[next] < 0)
+                next++;
+
+            shade->positions[i] = shade->positions[i - 1] + (shade->positions[next] - shade->positions[i - 1]) / (int)(next - i + 1);
+
+        }
+
+        if (shade->positions[i] < shade->positions[i - 1])
+            shade->positions[i] = shade->positions[i - 1];
+
+    }
+
+}
 
 static void initshade(struct shade *shade, struct css_gradient *gradient, struct layout_box *box, unsigned int opacity)
 {
@@ -324,6 +363,8 @@ static void initshade(struct shade *shade, struct css_gradient *gradient, struct
     shade->cy = (gradient->radial) ? box->y + box->h * gradient->y / 1000 : box->y + box->h / 2;
     shade->rx = box->w * gradient->width / 1000;
     shade->ry = box->h * gradient->height / 1000;
+
+    spreadstops(shade, (gradient->radial) ? shade->rx : shade->length);
 
 }
 
@@ -352,7 +393,7 @@ static unsigned int shadeat(struct shade *shade, int i, int j)
 
     }
 
-    return fade(stopcolor(shade->gradient, t), shade->opacity);
+    return fade(stopcolor(shade, t), shade->opacity);
 
 }
 
