@@ -73,7 +73,6 @@ struct store
     struct css_sheet sheet;
     struct css_style styles[HTML_NODES];
     struct layout layout;
-    struct js_engine js;
     struct html_document svgdocument;
     struct jpeg jpeg;
     struct font_set fonts;
@@ -147,6 +146,7 @@ static struct font_set *fonts;
 static struct image images[IMAGES];
 static struct image heap;
 static struct image tables;
+static struct image engine;
 static struct layout_picture pictures[PICTURES];
 static struct picturesource sources[PICTURES];
 static struct html_document *svgdocument;
@@ -2718,19 +2718,27 @@ static void loadfonts(void)
 
 }
 
-static unsigned int mapstore(struct image *image)
+static unsigned int mapstore(struct image *image, struct image *jsimage)
 {
 
     struct store *store = (image->id) ? fs_mmap(image->target, image->id, sizeof (struct store)) : 0;
 
-    if (!store)
+    js = (store && jsimage->id) ? fs_mmap(jsimage->target, jsimage->id, sizeof (struct js_engine)) : 0;
+
+    if (!js)
+    {
+
+        if (store)
+            fs_munmap(image->target, image->id);
+
         return 0;
+
+    }
 
     document = &store->document;
     sheet = &store->sheet;
     styles = store->styles;
     layout = &store->layout;
-    js = &store->js;
     svgdocument = &store->svgdocument;
     jpeg = &store->jpeg;
     fonts = &store->fonts;
@@ -2806,9 +2814,9 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/browser.alfi";
         char *url = (starturl[0]) ? starturl : config_getstring("url");
 
-        createimage(&tables, createimage(&heap, createimage(&images[1], createimage(&images[0], 0))));
+        createimage(&engine, createimage(&tables, createimage(&heap, createimage(&images[1], createimage(&images[0], 0)))));
 
-        if (mapstore(&tables))
+        if (mapstore(&tables, &engine))
         {
 
             layout->document = document;
@@ -2857,6 +2865,7 @@ static void onmain(struct message *message)
                 channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
             channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+            fs_munmap(engine.target, engine.id);
             fs_munmap(tables.target, tables.id);
 
         }
@@ -2865,6 +2874,7 @@ static void onmain(struct message *message)
         removeimage(&images[1]);
         removeimage(&heap);
         removeimage(&tables);
+        removeimage(&engine);
 
     }
 
