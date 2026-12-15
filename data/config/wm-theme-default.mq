@@ -7,12 +7,13 @@
     { name "frame-focus"               value "E8888888" }
     { name "inset"                     value "E8181818" }
     { name "inset-raised"              value "E8404040" }
+    { name "inset-accent"              value "E89C5440" }
     { name "background-dark"           value "E82A2A2A" }
     { name "background-normal"         value "E8303030" }
     { name "background-light"          value "E8484848" }
     { name "background-light-hover"    value "E8505050" }
     { name "background-light-focus"    value "E8585858" }
-    { name "background-accent"         value "E8805050" }
+    { name "background-accent"         value "E8B06048" }
     { name "text-normal"               value "E8E0E0E0" }
     { name "text-selected"             value "E8FFFFFF" }
     { name "text-disabled"             value "E8808080" }
