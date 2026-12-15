@@ -1,25 +1,25 @@
 {
   colors
   [
-    { name "shadow"                    value "E80B1017" }
-    { name "frame-normal"              value "E8626971" }
-    { name "frame-hover"               value "E8727982" }
-    { name "frame-focus"               value "E8828992" }
-    { name "inset"                     value "E813191F" }
-    { name "inset-raised"              value "E83B4149" }
+    { name "shadow"                    value "E80E1014" }
+    { name "frame-normal"              value "E865686D" }
+    { name "frame-hover"               value "E875787D" }
+    { name "frame-focus"               value "E885888D" }
+    { name "inset"                     value "E816181C" }
+    { name "inset-raised"              value "E83D4044" }
     { name "inset-accent"              value "E8725371" }
-    { name "background-dark"           value "E8252B32" }
-    { name "background-normal"         value "E82B3138" }
-    { name "background-light"          value "E8424951" }
-    { name "background-light-hover"    value "E84A5159" }
-    { name "background-light-focus"    value "E8525961" }
+    { name "background-dark"           value "E8272A2E" }
+    { name "background-normal"         value "E82D3034" }
+    { name "background-light"          value "E845484C" }
+    { name "background-light-hover"    value "E84D5055" }
+    { name "background-light-focus"    value "E855585D" }
     { name "background-accent"         value "E8825F81" }
-    { name "text-normal"               value "E8DDE0E6" }
+    { name "text-normal"               value "E8DEE0E3" }
     { name "text-selected"             value "E8FFFFFF" }
-    { name "text-disabled"             value "E87A818A" }
+    { name "text-disabled"             value "E87D8085" }
     { name "text-link"                 value "E8CDBFCD" }
-    { name "cursor-shadow"             value "E80B1017" }
-    { name "cursor-body"               value "E81B2128" }
+    { name "cursor-shadow"             value "E80E1014" }
+    { name "cursor-body"               value "E81E2024" }
     { name "cursor-light"              value "E8F0F0F0" }
   ]
 }
