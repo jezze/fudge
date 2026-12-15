@@ -128,6 +128,7 @@ static void placefloat(struct layout *layout, struct flow *flow, unsigned int no
 static int flexbaseline(struct layout *layout, unsigned int node, unsigned int fragmentstart);
 static unsigned int iswebkitcentered(struct layout *layout, unsigned int node);
 static int measuremin(struct layout *layout, unsigned int node);
+static int resolveheight(struct layout *layout, unsigned int node, struct css_length *length, int availw);
 
 static struct css_style *getstyle(struct layout *layout, unsigned int node)
 {
@@ -3173,7 +3174,7 @@ static void alignflexitem(struct layout *layout, struct layout_flexitem *item, u
     struct css_style *style = getstyle(layout, item->node);
     int delta = (align == CSS_FLEX_CENTER) ? half(space) : (align == CSS_FLEX_END) ? space : 0;
 
-    if (space <= 0 && !delta)
+    if (!space || (space < 0 && !delta && (align != CSS_FLEX_STRETCH || horizontal)))
         return;
 
     if (align == CSS_FLEX_STRETCH && !horizontal && (style->height.unit == CSS_UNIT_AUTO || (style->height.unit == CSS_UNIT_PERCENT && !layout->boxes[item->node].definite)) && !isreplaced(layout, item->node))
@@ -3374,13 +3375,7 @@ static void flexsizes(struct layout *layout, unsigned int start, unsigned int en
 static int flexminimum(struct layout *layout, unsigned int node, int availw)
 {
 
-    struct css_style *style = getstyle(layout, node);
-    int vertical = style->borderwidth[CSS_TOP] + style->borderwidth[CSS_BOTTOM] + resolve(&style->padding[CSS_TOP], availw) + resolve(&style->padding[CSS_BOTTOM], availw);
-
-    if (style->minheight.unit != CSS_UNIT_PX)
-        return 0;
-
-    return max(style->minheight.value - ((style->borderbox) ? vertical : 0), 0);
+    return max(resolveheight(layout, node, &getstyle(layout, node)->minheight, availw), 0);
 
 }
 
@@ -3398,7 +3393,14 @@ static unsigned int isstretched(struct layout *layout, struct css_style *contain
 
     struct css_style *style = getstyle(layout, item->node);
 
-    return getalign(container, style) == CSS_FLEX_STRETCH && style->height.unit == CSS_UNIT_AUTO && (!isreplaced(layout, item->node) || isfield(layout, item->node));
+    return (getalign(container, style) == CSS_FLEX_STRETCH || style->minheight.unit == CSS_UNIT_STRETCH) && style->height.unit == CSS_UNIT_AUTO && (!isreplaced(layout, item->node) || isfield(layout, item->node));
+
+}
+
+static unsigned int isrelative(struct css_length *length)
+{
+
+    return length->unit == CSS_UNIT_PERCENT || length->unit == CSS_UNIT_STRETCH;
 
 }
 
@@ -3410,7 +3412,7 @@ static unsigned int haspercentchild(struct layout *layout, unsigned int node)
     for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
     {
 
-        if (getnode(layout, child)->type == HTML_NODE_ELEMENT && getstyle(layout, child)->height.unit == CSS_UNIT_PERCENT)
+        if (getnode(layout, child)->type == HTML_NODE_ELEMENT && (isrelative(&getstyle(layout, child)->height) || isrelative(&getstyle(layout, child)->minheight) || isrelative(&getstyle(layout, child)->maxheight)))
             return 1;
 
     }
@@ -3434,7 +3436,7 @@ static unsigned int wantsstretch(struct layout *layout, struct css_style *contai
     if (!isstretched(layout, container, item))
         return 0;
 
-    return haspercentchild(layout, item->node) || (item->mt + item->height + item->mb < cross && usesheight(layout, item->node));
+    return haspercentchild(layout, item->node) || (item->mt + item->height + item->mb != cross && usesheight(layout, item->node));
 
 }
 
@@ -4484,6 +4486,9 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
         if (start == base && end == layout->flexcount && (!style->wrap || stretchlines))
             cross = max((fixed >= 0) ? fixed : cross, minimum);
 
+        if (start == base && end == layout->flexcount && !style->wrap && fixed < 0 && resolveheight(layout, node, &style->maxheight, availw) >= 0)
+            cross = max(min(cross, resolveheight(layout, node, &style->maxheight, availw)), minimum);
+
         if (!layout->measuring && needsrestretch(layout, style, start, end, cross))
         {
 
@@ -5356,11 +5361,59 @@ static unsigned int isflexbased(struct layout *layout, unsigned int node)
 
 }
 
+static int heightbase(struct layout *layout, unsigned int node)
+{
+
+    unsigned int parent = getnode(layout, node)->parent;
+
+    if (node == layout->document->html || !parent)
+        return layout->viewheight;
+
+    if (layout->boxes[parent].definite && !isflexbased(layout, parent))
+        return layout->boxes[parent].definite - 1;
+
+    return -1;
+
+}
+
+static int stretchmargin(struct layout *layout, unsigned int node, unsigned int side, int availw)
+{
+
+    unsigned int parent = getnode(layout, node)->parent;
+    struct css_style *container = (parent) ? getstyle(layout, parent) : 0;
+
+    if (container && !container->flexbox && !container->gridbox && !container->borderwidth[side] && !resolve(&container->padding[side], availw))
+        return 0;
+
+    return resolve(&getstyle(layout, node)->margin[side], availw);
+
+}
+
+static int resolveheight(struct layout *layout, unsigned int node, struct css_length *length, int availw)
+{
+
+    struct css_style *style = getstyle(layout, node);
+    int vertical = style->borderwidth[CSS_TOP] + style->borderwidth[CSS_BOTTOM] + resolve(&style->padding[CSS_TOP], availw) + resolve(&style->padding[CSS_BOTTOM], availw);
+    int inner = (style->borderbox) ? vertical : 0;
+    int base = heightbase(layout, node);
+
+    if (length->unit == CSS_UNIT_PX)
+        return max(length->value - inner, 0);
+
+    if (length->unit == CSS_UNIT_PERCENT && base >= 0)
+        return max(resolve(length, base) - inner, 0);
+
+    if (length->unit == CSS_UNIT_STRETCH && base >= 0)
+        return max(base - stretchmargin(layout, node, CSS_TOP, availw) - stretchmargin(layout, node, CSS_BOTTOM, availw) - vertical, 0);
+
+    return -1;
+
+}
+
 static int definiteheight(struct layout *layout, unsigned int node, int availw)
 {
 
     struct css_style *style = getstyle(layout, node);
-    unsigned int parent = getnode(layout, node)->parent;
     int vertical = style->borderwidth[CSS_TOP] + style->borderwidth[CSS_BOTTOM] + resolve(&style->padding[CSS_TOP], availw) + resolve(&style->padding[CSS_BOTTOM], availw);
     int inner = (style->borderbox) ? vertical : 0;
 
@@ -5370,8 +5423,8 @@ static int definiteheight(struct layout *layout, unsigned int node, int availw)
     if (style->height.unit == CSS_UNIT_PX)
         return max(style->height.value - inner, 0);
 
-    if (style->height.unit == CSS_UNIT_PERCENT && parent && layout->boxes[parent].definite && !isflexbased(layout, parent))
-        return max(resolve(&style->height, layout->boxes[parent].definite - 1) - inner, 0);
+    if (style->height.unit == CSS_UNIT_PERCENT || style->height.unit == CSS_UNIT_STRETCH)
+        return resolveheight(layout, node, &style->height, availw);
 
     return -1;
 
@@ -5809,11 +5862,11 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     else if (box->definite)
         contentheight = box->definite - 1;
 
-    if (style->maxheight.unit == CSS_UNIT_PX)
-        contentheight = min(contentheight, max(style->maxheight.value - ((style->borderbox) ? bt + bb + pt + pb : 0), 0));
+    if (resolveheight(layout, node, &style->maxheight, availw) >= 0)
+        contentheight = min(contentheight, resolveheight(layout, node, &style->maxheight, availw));
 
-    if (style->minheight.unit == CSS_UNIT_PX)
-        contentheight = max(contentheight, style->minheight.value - ((style->borderbox) ? bt + bb + pt + pb : 0));
+    if (resolveheight(layout, node, &style->minheight, availw) >= 0)
+        contentheight = max(contentheight, resolveheight(layout, node, &style->minheight, availw));
 
     box->w = bl + pl + cw + pr + br;
     box->h = bt + pt + contentheight + pb + bb;

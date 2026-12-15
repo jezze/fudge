@@ -44,6 +44,7 @@
 #define CSS_UNIT_NONE                   3
 #define CSS_UNIT_FIT                    4
 #define CSS_UNIT_MINCONTENT             5
+#define CSS_UNIT_STRETCH                6
 #define CSS_LIMIT_LOW                   1
 #define CSS_LIMIT_HIGH                  2
 #define CSS_CORNERS                     4

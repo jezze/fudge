@@ -3676,6 +3676,30 @@ static void setlength(struct context *context, struct css_length *length, char *
 
 }
 
+static void setheight(struct context *context, struct css_length *length, char *value, unsigned int noauto)
+{
+
+    unsigned int count = cstring_length(value);
+
+    if (matchword(value, count, "stretch") || matchword(value, count, "-webkit-fill-available") || matchword(value, count, "-moz-available"))
+    {
+
+        length->unit = CSS_UNIT_STRETCH;
+        length->value = 0;
+        length->offset = 0;
+        length->limits = 0;
+
+    }
+
+    else
+    {
+
+        setlength(context, length, value, noauto);
+
+    }
+
+}
+
 static unsigned int isgradient(char *text, unsigned int length)
 {
 
@@ -7035,7 +7059,7 @@ static void apply(struct context *context, unsigned int property, char *value)
         break;
 
     case PROP_HEIGHT:
-        setlength(context, &style->height, value, 0);
+        setheight(context, &style->height, value, 0);
 
         break;
 
@@ -7050,12 +7074,12 @@ static void apply(struct context *context, unsigned int property, char *value)
         break;
 
     case PROP_MINHEIGHT:
-        setlength(context, &style->minheight, value, 0);
+        setheight(context, &style->minheight, value, 0);
 
         break;
 
     case PROP_MAXHEIGHT:
-        setlength(context, &style->maxheight, value, 1);
+        setheight(context, &style->maxheight, value, 1);
 
         break;
 
