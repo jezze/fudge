@@ -211,6 +211,20 @@ static int resolve(struct css_length *length, int base)
 
 }
 
+static int getcolumngap(struct css_style *style, int basis)
+{
+
+    return (style->columngapsize.unit == CSS_UNIT_PERCENT) ? max(resolve(&style->columngapsize, basis), 0) : style->columngap;
+
+}
+
+static int getrowgap(struct css_style *style, int basis)
+{
+
+    return (style->rowgapsize.unit == CSS_UNIT_PERCENT) ? max(resolve(&style->rowgapsize, max(basis, 0)), 0) : style->rowgap;
+
+}
+
 static unsigned int isspace(char c)
 {
 
@@ -1096,7 +1110,7 @@ static void addtext(struct layout *layout, struct flow *flow, unsigned int node)
             flow->space = 0;
 
             if (!isempty(layout, flow))
-                flow->x += style->columngap;
+                flow->x += getcolumngap(style, flow->right - flow->left);
 
         }
 
@@ -1328,6 +1342,9 @@ static unsigned int haswidth(struct layout *layout, unsigned int node)
 {
 
     struct css_style *style = getstyle(layout, node);
+
+    if (node == layout->autonode)
+        return 0;
 
     if (style->width.unit == CSS_UNIT_PERCENT)
         return !layout->measuring || node == layout->measured;
@@ -1563,7 +1580,7 @@ static int measure(struct layout *layout, unsigned int node, int availw)
 
     needed = (layout->extent > 0) ? layout->extent - ml - resolve(&style->margin[CSS_RIGHT], availw) : 0;
 
-    if (style->width.unit == CSS_UNIT_PX || (style->width.unit == CSS_UNIT_PERCENT && layout->measuring == 1 && !layout->minimum) || isreplaced(layout, node))
+    if ((node != layout->autonode && (style->width.unit == CSS_UNIT_PX || (style->width.unit == CSS_UNIT_PERCENT && layout->measuring == 1 && !layout->minimum))) || isreplaced(layout, node))
         needed = layout->boxes[node].w;
 
     needed = max(needed, 0);
@@ -1613,7 +1630,7 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
     int mb = resolve(&style->margin[CSS_BOTTOM], availw);
     int width = measure(layout, node, availw);
     int spacewidth = (flow->space && !isempty(layout, flow) && flow->type == FLOW_NORMAL) ? getmetrics(layout, container).space : 0;
-    int gap = (flow->type == FLOW_FLEXROW && !isempty(layout, flow)) ? container->columngap : 0;
+    int gap = (flow->type == FLOW_FLEXROW && !isempty(layout, flow)) ? getcolumngap(container, flow->right - flow->left) : 0;
     unsigned int wrap = container->whitespace == CSS_WHITESPACE_NORMAL || container->whitespace == CSS_WHITESPACE_PRELINE;
     unsigned int fragmentstart;
     unsigned int first;
@@ -3138,7 +3155,23 @@ static int minimumsize(struct layout *layout, unsigned int node, int availw)
     if (style->overflow)
         return 0;
 
-    size = measuremin(layout, node);
+    if (isreplaced(layout, node))
+    {
+
+        size = measuremin(layout, node);
+
+    }
+
+    else
+    {
+
+        unsigned int autonode = layout->autonode;
+
+        layout->autonode = node;
+        size = measuremin(layout, node);
+        layout->autonode = autonode;
+
+    }
 
     if (haswidth(layout, node) && !isreplaced(layout, node))
         size = min(size, resolve(&style->width, availw) + ((style->borderbox) ? 0 : padded(style, availw)));
@@ -3223,15 +3256,45 @@ static void flexsizes(struct layout *layout, unsigned int start, unsigned int en
 
         }
 
-        for (i = start; i < end; i++)
+        if (total <= 0x7FFFFFFF / (unsigned int)((free > 0) ? free : -free))
         {
 
-            struct layout_flexitem *item = &layout->flexitems[i];
-            struct css_style *style = getstyle(layout, item->node);
-            unsigned int weight = (free > 0) ? style->grow : style->shrink * (unsigned int)item->size / 100;
+            unsigned int cumulative = 0;
+            int given = 0;
 
-            if (!item->frozen)
-                item->size = item->size + free * (int)(weight * 1024 / total) / 1024;
+            for (i = start; i < end; i++)
+            {
+
+                struct layout_flexitem *item = &layout->flexitems[i];
+                struct css_style *style = getstyle(layout, item->node);
+                int share;
+
+                if (item->frozen)
+                    continue;
+
+                cumulative += (free > 0) ? style->grow : style->shrink * (unsigned int)item->size / 100;
+                share = free * (int)cumulative / (int)total - given;
+                given += share;
+                item->size += share;
+
+            }
+
+        }
+
+        else
+        {
+
+            for (i = start; i < end; i++)
+            {
+
+                struct layout_flexitem *item = &layout->flexitems[i];
+                struct css_style *style = getstyle(layout, item->node);
+                unsigned int weight = (free > 0) ? style->grow : style->shrink * (unsigned int)item->size / 100;
+
+                if (!item->frozen)
+                    item->size = item->size + free * (int)(weight * 1024 / total) / 1024;
+
+            }
 
         }
 
@@ -3862,8 +3925,8 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
     struct css_style *style = getstyle(layout, node);
     struct css_grid *grid = (style->grid) ? &layout->grids[style->grid - 1] : 0;
     int width = flow->right - flow->left;
-    int columngap = style->columngap;
-    int rowgap = style->rowgap;
+    int columngap = getcolumngap(style, width);
+    int rowgap = getrowgap(style, layout->boxes[node].definite - 1);
     int fixed = layout->boxes[node].definite - 1;
     unsigned int base = layout->flexcount;
     unsigned int ordered = isordered(layout, node);
@@ -4102,7 +4165,7 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
 
     struct css_style *style = getstyle(layout, node);
     int availw = flow->right - flow->left;
-    int gap = style->columngap;
+    int gap = getcolumngap(style, availw);
     unsigned int justify = (style->reverse && style->justify == CSS_FLEX_START) ? CSS_FLEX_END : (style->reverse && style->justify == CSS_FLEX_END) ? CSS_FLEX_START : style->justify;
     int fixed = layout->boxes[node].definite - 1;
     int minimum = flexminimum(layout, node, availw);
@@ -4288,7 +4351,7 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
         start = end;
 
         if (start < layout->flexcount)
-            y += style->rowgap;
+            y += getrowgap(style, layout->boxes[node].definite - 1);
 
     }
 
@@ -4370,16 +4433,98 @@ static unsigned int needsregrow(struct layout *layout, unsigned int base)
 
 }
 
+static int contentheight(struct layout *layout, unsigned int node);
+
+static int childheight(struct layout *layout, unsigned int child)
+{
+
+    struct css_style *style = getstyle(layout, child);
+    int height = layout->boxes[child].h;
+
+    if (style->height.unit == CSS_UNIT_PERCENT && !isreplaced(layout, child))
+    {
+
+        int edges = (style->borderbox) ? 0 : style->borderwidth[CSS_TOP] + style->borderwidth[CSS_BOTTOM] + resolve(&style->padding[CSS_TOP], 0) + resolve(&style->padding[CSS_BOTTOM], 0);
+
+        height = contentheight(layout, child);
+
+        if (style->minheight.unit == CSS_UNIT_PX)
+            height = max(height, style->minheight.value + edges);
+
+    }
+
+    return height;
+
+}
+
+static int contentheight(struct layout *layout, unsigned int node)
+{
+
+    struct css_style *style = getstyle(layout, node);
+    struct layout_box *box = &layout->boxes[node];
+    int top = box->y + style->borderwidth[CSS_TOP] + resolve(&style->padding[CSS_TOP], 0);
+    int bottom = top;
+    unsigned int child;
+    unsigned int i;
+
+    for (child = getnode(layout, node)->first; child; child = getnode(layout, child)->next)
+    {
+
+        struct css_style *childstyle = getstyle(layout, child);
+
+        if (style->flexbox && getnode(layout, child)->type == HTML_NODE_ELEMENT && layout->boxes[child].placed && childstyle->position != CSS_POSITION_ABSOLUTE && childstyle->position != CSS_POSITION_FIXED)
+        {
+
+            int outer = resolve(&childstyle->margin[CSS_TOP], 0) + childheight(layout, child) + resolve(&childstyle->margin[CSS_BOTTOM], 0);
+
+            if (style->column)
+                bottom += outer + ((bottom > top) ? getrowgap(style, 0) : 0);
+            else
+                bottom = max(bottom, top + outer);
+
+            continue;
+
+        }
+
+        if (getnode(layout, child)->type == HTML_NODE_TEXT)
+        {
+
+            for (i = 0; i < layout->fragmentcount; i++)
+            {
+
+                if (layout->fragments[i].node == child)
+                    bottom = max(bottom, layout->fragments[i].y + layout->fragments[i].h);
+
+            }
+
+        }
+
+        else if (layout->boxes[child].placed && childstyle->position != CSS_POSITION_ABSOLUTE && childstyle->position != CSS_POSITION_FIXED)
+        {
+
+            bottom = max(bottom, layout->boxes[child].y + childheight(layout, child) + resolve(&childstyle->margin[CSS_BOTTOM], 0));
+
+        }
+
+    }
+
+    return bottom - box->y + resolve(&style->padding[CSS_BOTTOM], 0) + style->borderwidth[CSS_BOTTOM];
+
+}
+
 static int shrinkfloor(struct layout *layout, struct layout_flexitem *item)
 {
 
     struct css_style *style = getstyle(layout, item->node);
     int floor = (style->minheight.unit == CSS_UNIT_PX) ? style->minheight.value : 0;
 
-    if (style->height.unit == CSS_UNIT_AUTO && !style->overflow && !isreplaced(layout, item->node))
+    if (style->minheight.unit == CSS_UNIT_PX || style->minheight.unit == CSS_UNIT_PERCENT || style->overflow || isreplaced(layout, item->node))
+        return min(floor, item->height);
+
+    if (style->height.unit == CSS_UNIT_AUTO)
         return item->height;
 
-    return min(floor, item->height);
+    return min(item->height, contentheight(layout, item->node));
 
 }
 
@@ -4414,7 +4559,7 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
 
     struct css_style *style = getstyle(layout, node);
     int availw = flow->right - flow->left;
-    int gap = (style->rowgap) ? style->rowgap : style->columngap;
+    int gap = getrowgap(style, layout->boxes[node].definite - 1);
     int fixed = layout->boxes[node].definite - 1;
     int minimum = flexminimum(layout, node, availw);
     unsigned int base = layout->flexcount;
@@ -4453,7 +4598,7 @@ static void layoutflexcolumn(struct layout *layout, struct flow *flow, unsigned 
         item->mb = resolve(&childstyle->margin[CSS_BOTTOM], availw);
         item->size = (align == CSS_FLEX_STRETCH && !layout->measuring && childstyle->width.unit != CSS_UNIT_PX && childstyle->width.unit != CSS_UNIT_PERCENT && !isreplaced(layout, child)) ? clampsize(childstyle, availw - item->ml - item->mr, availw) : min(basesize(layout, child, availw, 0), max(availw - item->ml - item->mr, 0));
 
-        if (y > flow->y)
+        if (layout->flexcount > base + 1)
             y += gap;
 
         outer = placeflexitem(layout, item, flow->left, y);
@@ -5573,6 +5718,7 @@ void layout_document(struct layout *layout, unsigned int width, unsigned int hei
     layout->minimum = 0;
     layout->forcenode = 0;
     layout->heightnode = 0;
+    layout->autonode = 0;
     layout->wrapped = 0;
     layout->wrapedge = 0x7FFFFFFF;
     layout->edgewraps = 0;

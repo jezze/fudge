@@ -3268,6 +3268,9 @@ static void setflex(struct context *context, char *value)
     unsigned int count = countspans(value, spans, FONTTOKENS);
     unsigned int numbers = 0;
     unsigned int based = 0;
+    unsigned short grow;
+    unsigned short shrink;
+    struct css_length basis;
     unsigned int i;
 
     if (count == 1 && matchword(value + spans[0].start, spans[0].length, "none"))
@@ -3303,6 +3306,11 @@ static void setflex(struct context *context, char *value)
 
     }
 
+    grow = style->grow;
+    shrink = style->shrink;
+
+    copylength(&basis, &style->basis);
+
     style->grow = 100;
     style->shrink = 100;
 
@@ -3312,7 +3320,28 @@ static void setflex(struct context *context, char *value)
         char *text = value + spans[i].start;
         struct number number = parsenumber(text, spans[i].length);
 
-        if (number.length == spans[i].length && number.milli >= 0 && numbers < 2)
+        if (number.length == spans[i].length && number.milli == 0 && numbers == 2 && !based)
+        {
+
+            style->basis.unit = CSS_UNIT_PX;
+            style->basis.value = 0;
+            based = 1;
+
+        }
+
+        else if (number.length == spans[i].length && (number.milli < 0 || numbers == 2))
+        {
+
+            style->grow = grow;
+            style->shrink = shrink;
+
+            copylength(&style->basis, &basis);
+
+            return;
+
+        }
+
+        else if (number.length == spans[i].length && number.milli >= 0 && numbers < 2)
         {
 
             unsigned int factor = (number.milli > 655000) ? 65500 : number.milli / 10;
@@ -3324,10 +3353,22 @@ static void setflex(struct context *context, char *value)
 
         }
 
-        else if (setbasis(context, text, spans[i].length))
+        else if (!based && setbasis(context, text, spans[i].length))
         {
 
             based = 1;
+
+        }
+
+        else
+        {
+
+            style->grow = grow;
+            style->shrink = shrink;
+
+            copylength(&style->basis, &basis);
+
+            return;
 
         }
 
@@ -4228,13 +4269,18 @@ static void setdecoration(struct context *context, char *value)
 
 }
 
-static int gaplength(struct context *context, char *text, unsigned int length)
+static int gaplength(struct context *context, char *text, unsigned int length, struct css_length *size)
 {
 
     struct lengthvalue gap = parselength(context, text, length, context->style->fontsize);
 
+    size->unit = CSS_UNIT_NONE;
+
     if (matchword(text, length, "normal"))
         return 0;
+
+    if (gap.valid && gap.length.unit == CSS_UNIT_PERCENT && gap.length.value > 0)
+        copylength(size, &gap.length);
 
     return (gap.valid && gap.length.unit == CSS_UNIT_PX && gap.length.value > 0) ? gap.length.value : 0;
 
@@ -4812,10 +4858,10 @@ static void setgap(struct context *context, char *value, unsigned int rows, unsi
         return;
 
     if (rows)
-        context->style->rowgap = gaplength(context, value + spans[0].start, spans[0].length);
+        context->style->rowgap = gaplength(context, value + spans[0].start, spans[0].length, &context->style->rowgapsize);
 
     if (columns)
-        context->style->columngap = gaplength(context, value + spans[(rows && count > 1) ? 1 : 0].start, spans[(rows && count > 1) ? 1 : 0].length);
+        context->style->columngap = gaplength(context, value + spans[(rows && count > 1) ? 1 : 0].start, spans[(rows && count > 1) ? 1 : 0].length, &context->style->columngapsize);
 
 }
 
@@ -4892,15 +4938,22 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
         style->rowgap = from->rowgap;
         style->columngap = from->columngap;
 
+        copylength(&style->rowgapsize, &from->rowgapsize);
+        copylength(&style->columngapsize, &from->columngapsize);
+
         break;
 
     case PROP_ROWGAP:
         style->rowgap = from->rowgap;
 
+        copylength(&style->rowgapsize, &from->rowgapsize);
+
         break;
 
     case PROP_COLUMNGAP:
         style->columngap = from->columngap;
+
+        copylength(&style->columngapsize, &from->columngapsize);
 
         break;
 
@@ -5331,6 +5384,7 @@ static void initstyle(struct css_style *style)
     style->width.unit = CSS_UNIT_AUTO;
     style->height.unit = CSS_UNIT_AUTO;
     style->minwidth.unit = CSS_UNIT_AUTO;
+    style->minheight.unit = CSS_UNIT_AUTO;
     style->maxwidth.unit = CSS_UNIT_NONE;
     style->maxheight.unit = CSS_UNIT_NONE;
     style->basis.unit = CSS_UNIT_AUTO;
@@ -6994,7 +7048,7 @@ static void apply(struct context *context, unsigned int property, char *value)
         break;
 
     case PROP_MINHEIGHT:
-        setlength(context, &style->minheight, value, 1);
+        setlength(context, &style->minheight, value, 0);
 
         break;
 

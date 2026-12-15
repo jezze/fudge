@@ -229,6 +229,8 @@ struct css_style
     struct css_length shift[2];
     unsigned short rowgap;
     unsigned short columngap;
+    struct css_length rowgapsize;
+    struct css_length columngapsize;
     unsigned short grow;
     unsigned short shrink;
     short order;

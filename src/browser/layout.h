@@ -171,6 +171,7 @@ struct layout
     unsigned int baselinedepth;
     int baseline;
     int forcewidth;
+    unsigned int autonode;
     int forceleft;
     int forceright;
     unsigned int flexcount;
