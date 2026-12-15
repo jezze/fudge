@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      159
+#define PROPERTIES                      160
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -140,7 +140,8 @@
 #define PROP_COUNTERRESET               156
 #define PROP_COUNTERINCREMENT           157
 #define PROP_COUNTERSET                 158
-#define ALIASES                         30
+#define PROP_OBJECTFIT                  159
+#define ALIASES                         36
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
 #define POOL_EXACT                      0
@@ -402,7 +403,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -412,7 +413,8 @@ static char *aliases[ALIASES][2] = {
     {"border-inline-start-width", "border-left-width"}, {"border-inline-end-width", "border-right-width"},
     {"border-start-start-radius", "border-top-left-radius"}, {"border-start-end-radius", "border-top-right-radius"}, {"border-end-start-radius", "border-bottom-left-radius"}, {"border-end-end-radius", "border-bottom-right-radius"},
     {"inline-size", "width"}, {"block-size", "height"}, {"min-inline-size", "min-width"}, {"max-inline-size", "max-width"}, {"min-block-size", "min-height"}, {"max-block-size", "max-height"},
-    {"grid-row-gap", "row-gap"}, {"grid-column-gap", "column-gap"}
+    {"grid-row-gap", "row-gap"}, {"grid-column-gap", "column-gap"},
+    {"-webkit-box-sizing", "box-sizing"}, {"-moz-box-sizing", "box-sizing"}, {"-webkit-box-shadow", "box-shadow"}, {"-webkit-border-radius", "border-radius"}, {"-webkit-transform", "transform"}, {"-o-object-fit", "object-fit"}
 };
 static struct counter counters[COUNTERS];
 static unsigned int countercount;
@@ -4159,6 +4161,9 @@ static void setbackground(struct context *context, char *value, unsigned int ima
     unsigned int count = countspans(value, spans, 12);
     unsigned int color = 0;
     unsigned int gradient = 0;
+    unsigned int layers = 0;
+    unsigned int url = 0;
+    unsigned int top = 0;
     struct span positions[4];
     unsigned int positioncount = 0;
     struct span sizes[2];
@@ -4184,14 +4189,23 @@ static void setbackground(struct context *context, char *value, unsigned int ima
 
             storeurl(context, text, length);
 
+            url = 1;
+            top = (gradient) ? 1 : 0;
+
             continue;
 
         }
 
-        if (!gradient && isgradient(text, length))
+        if (isgradient(text, length))
         {
 
-            gradient = parsegradient(context, text, length);
+            unsigned int parsed = parsegradient(context, text, length);
+
+            if (parsed && !gradient)
+                gradient = parsed;
+
+            if (parsed && parsed == gradient + layers)
+                layers++;
 
             continue;
 
@@ -4265,6 +4279,8 @@ static void setbackground(struct context *context, char *value, unsigned int ima
     }
 
     context->style->gradient = gradient;
+    context->style->gradientlayers = layers;
+    context->style->gradienttop = url && top;
 
 }
 
@@ -4918,6 +4934,8 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
     case PROP_BACKGROUND:
         style->background = from->background;
         style->gradient = from->gradient;
+        style->gradientlayers = from->gradientlayers;
+        style->gradienttop = from->gradienttop;
 
         break;
 
@@ -4928,6 +4946,8 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_BACKGROUNDIMAGE:
         style->gradient = from->gradient;
+        style->gradientlayers = from->gradientlayers;
+        style->gradienttop = from->gradienttop;
 
         break;
 
@@ -5026,6 +5046,11 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_WHITESPACE:
         style->whitespace = from->whitespace;
+
+        break;
+
+    case PROP_OBJECTFIT:
+        style->objectfit = from->objectfit;
 
         break;
 
@@ -6957,6 +6982,20 @@ static void apply(struct context *context, unsigned int property, char *value)
 
         break;
 
+    case PROP_OBJECTFIT:
+        if (matchword(value, length, "fill"))
+            style->objectfit = CSS_FIT_FILL;
+        else if (matchword(value, length, "contain"))
+            style->objectfit = CSS_FIT_CONTAIN;
+        else if (matchword(value, length, "cover"))
+            style->objectfit = CSS_FIT_COVER;
+        else if (matchword(value, length, "none"))
+            style->objectfit = CSS_FIT_NONE;
+        else if (matchword(value, length, "scale-down"))
+            style->objectfit = CSS_FIT_SCALEDOWN;
+
+        break;
+
     case PROP_LISTSTYLE:
     case PROP_LISTSTYLETYPE:
         {
@@ -7551,7 +7590,7 @@ static unsigned int phaseof(unsigned int property)
     if (property == PROP_CUSTOM)
         return PHASE_CUSTOM;
 
-    if (property == PROP_FONTSIZE || property == PROP_FONT || property == PROP_FONTFAMILY)
+    if (property == PROP_FONTSIZE || property == PROP_FONT || property == PROP_FONTFAMILY || property == PROP_FONTSTYLE || property == PROP_FONTWEIGHT)
         return PHASE_FONT;
 
     return PHASE_OTHER;

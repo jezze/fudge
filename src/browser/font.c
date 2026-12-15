@@ -29,6 +29,13 @@ static unsigned int isicon(unsigned int codepoint)
 
 }
 
+static struct font_face *getface(struct font_set *fonts, struct font_choice choice)
+{
+
+    return &fonts->faces[choice.face & (FONT_SLANT - 1)];
+
+}
+
 static int scale(struct font_face *face, struct font_choice choice, int units)
 {
 
@@ -39,12 +46,12 @@ static int scale(struct font_face *face, struct font_choice choice, int units)
 
 }
 
-struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned int mono)
+struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned int mono, unsigned int italic)
 {
 
     struct font_choice choice;
 
-    choice.face = ((mono) ? FONT_MONO : 0) + ((bold) ? FONT_BOLD : 0);
+    choice.face = ((mono) ? FONT_MONO : 0) + ((bold) ? FONT_BOLD : 0) + ((italic) ? FONT_SLANT : 0);
     choice.size = (size < 1) ? 1 : (size > FONT_LARGEST) ? FONT_LARGEST : size;
 
     return choice;
@@ -54,35 +61,35 @@ struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned in
 int font_getascent(struct font_set *fonts, struct font_choice choice)
 {
 
-    return scale(&fonts->faces[choice.face], choice, fonts->faces[choice.face].ttf.ascender);
+    return scale(getface(fonts, choice), choice, getface(fonts, choice)->ttf.ascender);
 
 }
 
 int font_getdescent(struct font_set *fonts, struct font_choice choice)
 {
 
-    return scale(&fonts->faces[choice.face], choice, -fonts->faces[choice.face].ttf.descender);
+    return scale(getface(fonts, choice), choice, -getface(fonts, choice)->ttf.descender);
 
 }
 
 int font_getlineheight(struct font_set *fonts, struct font_choice choice)
 {
 
-    return font_getascent(fonts, choice) + font_getdescent(fonts, choice) + scale(&fonts->faces[choice.face], choice, fonts->faces[choice.face].ttf.linegap);
+    return font_getascent(fonts, choice) + font_getdescent(fonts, choice) + scale(getface(fonts, choice), choice, getface(fonts, choice)->ttf.linegap);
 
 }
 
 int font_getaveragewidth(struct font_set *fonts, struct font_choice choice)
 {
 
-    return scale(&fonts->faces[choice.face], choice, fonts->faces[choice.face].ttf.averagewidth);
+    return scale(getface(fonts, choice), choice, getface(fonts, choice)->ttf.averagewidth);
 
 }
 
 int font_getboxwidth(struct font_set *fonts, struct font_choice choice)
 {
 
-    return scale(&fonts->faces[choice.face], choice, fonts->faces[choice.face].ttf.boxwidth);
+    return scale(getface(fonts, choice), choice, getface(fonts, choice)->ttf.boxwidth);
 
 }
 
@@ -102,9 +109,9 @@ static void clearcache(struct font_set *fonts)
 struct font_glyph *font_getglyph(struct font_set *fonts, struct font_choice choice, unsigned int codepoint)
 {
 
-    unsigned int key = ((mapcodepoint(codepoint) & 0x1FFFFF) << 11) | (choice.size << 2) | choice.face;
+    unsigned int key = ((mapcodepoint(codepoint) & 0x1FFFFF) << 11) | ((choice.face & FONT_SLANT) << 7) | (choice.size << 2) | (choice.face & (FONT_SLANT - 1));
     unsigned int index = (key * 2654435761u) % FONT_ENTRIES;
-    struct font_face *face = &fonts->faces[choice.face];
+    struct font_face *face = getface(fonts, choice);
     struct font_glyph *glyph;
     unsigned int id;
 
@@ -150,7 +157,7 @@ struct font_glyph *font_render(struct font_set *fonts, struct font_choice choice
 {
 
     struct font_glyph *glyph = font_getglyph(fonts, choice, codepoint);
-    struct font_face *face = &fonts->faces[choice.face];
+    struct font_face *face = getface(fonts, choice);
     struct ttf_box box;
 
     if (glyph->rendered)
@@ -171,6 +178,16 @@ struct font_glyph *font_render(struct font_set *fonts, struct font_choice choice
     if (isicon(codepoint) || !ttf_loadoutline(&face->ttf, &fonts->outline, glyph->id))
         return glyph;
 
+    if (choice.face & FONT_SLANT)
+    {
+
+        unsigned int i;
+
+        for (i = 0; i < fonts->outline.pointcount; i++)
+            fonts->outline.points[i].x += fonts->outline.points[i].y / 4;
+
+    }
+
     box = ttf_render(&fonts->raster, &fonts->outline, choice.size, face->ttf.unitsperem, fonts->pool + fonts->poolcount, FONT_POOL - fonts->poolcount);
     glyph->left = box.left;
     glyph->top = box.top;
@@ -185,7 +202,7 @@ struct font_glyph *font_render(struct font_set *fonts, struct font_choice choice
 int font_getkerning(struct font_set *fonts, struct font_choice choice, unsigned int left, unsigned int right)
 {
 
-    struct font_face *face = &fonts->faces[choice.face];
+    struct font_face *face = getface(fonts, choice);
 
     if (!left || !right)
         return 0;

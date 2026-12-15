@@ -1192,7 +1192,7 @@ static void canvastext(struct svg_canvas *canvas, double sx, double sy, struct j
 {
 
     unsigned int size = (unsigned int)(op->a[2] * sy + 0.5);
-    struct font_choice choice = font_choose((size < 1) ? 1 : (size > FONT_LARGEST) ? FONT_LARGEST : size, op->a[5] != 0, 0);
+    struct font_choice choice = font_choose((size < 1) ? 1 : (size > FONT_LARGEST) ? FONT_LARGEST : size, op->a[5] != 0, 0, 0);
     unsigned int length = cstring_length(text);
     int width = 0;
     int pen;

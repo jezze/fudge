@@ -241,7 +241,7 @@ static struct metrics getmetrics(struct layout *layout, struct css_style *style)
     int lineheight;
     int halfleading;
 
-    metrics.choice = font_choose(style->fontsize, style->bold, style->monospace);
+    metrics.choice = font_choose(style->fontsize, style->bold, style->monospace, style->italic);
     metrics.glyphascent = font_getascent(layout->fonts, metrics.choice);
     metrics.glyphheight = metrics.glyphascent + font_getdescent(layout->fonts, metrics.choice);
     metrics.spacing = style->letterspacing;

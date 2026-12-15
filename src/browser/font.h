@@ -1,6 +1,7 @@
 #define FONT_FACES                      4
 #define FONT_MONO                       2
 #define FONT_BOLD                       1
+#define FONT_SLANT                      4
 #define FONT_UPPERCASE                  1
 #define FONT_LOWERCASE                  2
 #define FONT_LARGEST                    96
@@ -52,7 +53,7 @@ struct font_choice
 
 };
 
-struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned int mono);
+struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned int mono, unsigned int italic);
 int font_getascent(struct font_set *fonts, struct font_choice choice);
 int font_getdescent(struct font_set *fonts, struct font_choice choice);
 int font_getlineheight(struct font_set *fonts, struct font_choice choice);

@@ -76,6 +76,11 @@
 #define CSS_LIST_DISC                   1
 #define CSS_LIST_CIRCLE                 2
 #define CSS_LIST_SQUARE                 3
+#define CSS_FIT_FILL                    0
+#define CSS_FIT_CONTAIN                 1
+#define CSS_FIT_COVER                   2
+#define CSS_FIT_NONE                    3
+#define CSS_FIT_SCALEDOWN               4
 #define CSS_LIST_DECIMAL                4
 #define CSS_DECORATION_UNDERLINE        1
 #define CSS_DECORATION_LINETHROUGH      2
@@ -225,6 +230,9 @@ struct css_style
     unsigned short lineheightfactor;
     unsigned char lineheightset;
     unsigned short gradient;
+    unsigned char gradientlayers;
+    unsigned char objectfit;
+    unsigned char gradienttop;
     unsigned short grid;
     struct css_gridline gridlines[CSS_GRIDLINES];
     unsigned int gridarea;

@@ -588,7 +588,45 @@ static void paintinset(struct paint_canvas *canvas, struct layout_box *box, stru
 
 }
 
-static void paintpicture(struct paint_canvas *canvas, struct layout_picture *picture, struct paint_area *area, struct layout_box *box, struct corners *corners, unsigned int opacity)
+static void fitpicture(struct layout_picture *picture, unsigned int fit, struct paint_area *area, struct paint_area *dest)
+{
+
+    int rw = (picture->ratiowidth) ? (int)picture->ratiowidth : (int)picture->columns;
+    int rh = (picture->ratioheight) ? (int)picture->ratioheight : (int)picture->rows;
+    unsigned int wide = area->w * rh > area->h * rw;
+
+    dest->w = area->w;
+    dest->h = area->h;
+
+    if (!rw || !rh || fit == CSS_FIT_FILL)
+    {
+
+        dest->x = area->x;
+        dest->y = area->y;
+
+        return;
+
+    }
+
+    if ((fit == CSS_FIT_CONTAIN || fit == CSS_FIT_SCALEDOWN) == wide)
+        dest->w = area->h * rw / rh;
+    else
+        dest->h = area->w * rh / rw;
+
+    if (fit == CSS_FIT_NONE || (fit == CSS_FIT_SCALEDOWN && (int)picture->width && (int)picture->width < dest->w))
+    {
+
+        dest->w = (picture->width) ? (int)picture->width : rw;
+        dest->h = (picture->height) ? (int)picture->height : rh;
+
+    }
+
+    dest->x = area->x + (area->w - dest->w) / 2;
+    dest->y = area->y + (area->h - dest->h) / 2;
+
+}
+
+static void paintpicture(struct paint_canvas *canvas, struct layout_picture *picture, struct paint_area *area, struct paint_area *clip, struct layout_box *box, struct corners *corners, unsigned int opacity)
 {
 
     int x = area->x;
@@ -597,10 +635,10 @@ static void paintpicture(struct paint_canvas *canvas, struct layout_picture *pic
     int h = area->h;
 
     unsigned int *pixels = canvas->heap + picture->offset / 4;
-    int x0 = (x < canvas->clipleft) ? canvas->clipleft : x;
-    int y0 = (y < canvas->cliptop) ? canvas->cliptop : y;
-    int x1 = (x + w > canvas->clipright) ? canvas->clipright : x + w;
-    int y1 = (y + h > canvas->clipbottom) ? canvas->clipbottom : y + h;
+    int x0 = max(max(x, clip->x), canvas->clipleft);
+    int y0 = max(max(y, clip->y), canvas->cliptop);
+    int x1 = min(min(x + w, clip->x + clip->w), canvas->clipright);
+    int y1 = min(min(y + h, clip->y + clip->h), canvas->clipbottom);
     int i;
     int j;
 
@@ -731,7 +769,7 @@ static void paintbackground(struct paint_canvas *canvas, struct layout *layout, 
             area.h = tile.h;
 
             if (x + tile.w > canvas->clipleft && y + tile.h > canvas->cliptop)
-                paintpicture(canvas, picture, &area, box, corners, style->opacity);
+                paintpicture(canvas, picture, &area, &area, box, corners, style->opacity);
 
             if (!(style->bgrepeat & CSS_REPEAT_X))
                 break;
@@ -754,6 +792,27 @@ static int padding(struct css_length *length)
 {
 
     return (length->unit == CSS_UNIT_PX) ? length->value : 0;
+
+}
+
+static void paintlayers(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style, struct corners *corners)
+{
+
+    unsigned int i;
+
+    if (layout->background[node] && style->gradienttop)
+        paintbackground(canvas, layout, node, box, style, corners);
+
+    if (style->gradient && !style->textclip)
+    {
+
+        for (i = (style->gradientlayers) ? style->gradientlayers : 1; i > 0; i--)
+            paintgradient(canvas, &layout->gradients[style->gradient + i - 2], box, corners, style->opacity);
+
+    }
+
+    if (layout->background[node] && !style->gradienttop)
+        paintbackground(canvas, layout, node, box, style, corners);
 
 }
 
@@ -781,11 +840,8 @@ static void paintbox(struct paint_canvas *canvas, struct layout *layout, unsigne
 
         fill(canvas, box->x + cl, box->y + ct, box->w - cl - cr, box->h - ct - cb, fade(background, style->opacity));
 
-        if (style->gradient && !style->textclip && backdrop)
-            paintgradient(canvas, &layout->gradients[style->gradient - 1], box, &corners, style->opacity);
-
-        if (layout->background[node] && backdrop)
-            paintbackground(canvas, layout, node, box, style, &corners);
+        if (backdrop)
+            paintlayers(canvas, layout, node, box, style, &corners);
 
         if (style->insetshadow)
             paintinset(canvas, box, style);
@@ -817,11 +873,8 @@ static void paintbox(struct paint_canvas *canvas, struct layout *layout, unsigne
 
     }
 
-    if (style->gradient && !style->textclip && backdrop)
-        paintgradient(canvas, &layout->gradients[style->gradient - 1], box, &corners, style->opacity);
-
-    if (layout->background[node] && backdrop)
-        paintbackground(canvas, layout, node, box, style, &corners);
+    if (backdrop)
+        paintlayers(canvas, layout, node, box, style, &corners);
 
     if (bt || bb || bl || br)
     {
@@ -991,6 +1044,50 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
 
 }
 
+static void paintround(struct paint_canvas *canvas, int x, int y, int size, int thickness, unsigned int color)
+{
+
+    int outer = size * size * 4;
+    int inner = (size - thickness * 2 > 0) ? (size - thickness * 2) * (size - thickness * 2) * 4 : -1;
+    int i;
+    int j;
+
+    for (j = 0; j < size; j++)
+    {
+
+        for (i = 0; i < size; i++)
+        {
+
+            unsigned int coverage = 0;
+            int sx;
+            int sy;
+
+            for (sy = 0; sy < 4; sy++)
+            {
+
+                for (sx = 0; sx < 4; sx++)
+                {
+
+                    int dx = (i * 4 + sx) * 4 + 2 - size * 8;
+                    int dy = (j * 4 + sy) * 4 + 2 - size * 8;
+                    int distance = dx * dx + dy * dy;
+
+                    if (distance <= outer * 16 && distance > inner * 16)
+                        coverage++;
+
+                }
+
+            }
+
+            if (coverage)
+                fill(canvas, x + i, y + j, 1, 1, fade(color, coverage * 0xFF / 16));
+
+        }
+
+    }
+
+}
+
 static void paintmarker(struct paint_canvas *canvas, struct layout_fragment *fragment, unsigned int color)
 {
 
@@ -998,22 +1095,10 @@ static void paintmarker(struct paint_canvas *canvas, struct layout_fragment *fra
     int top = fragment->y + fragment->ascent - fragment->h / 4 - size / 2;
     int thickness = (size > 6) ? 2 : 1;
 
-    if (fragment->text == CSS_LIST_CIRCLE)
-    {
-
-        fill(canvas, fragment->x, top, size, thickness, color);
-        fill(canvas, fragment->x, top + size - thickness, size, thickness, color);
-        fill(canvas, fragment->x, top, thickness, size, color);
-        fill(canvas, fragment->x + size - thickness, top, thickness, size, color);
-
-    }
-
-    else
-    {
-
+    if (fragment->text == CSS_LIST_SQUARE)
         fill(canvas, fragment->x, top, size, size, color);
-
-    }
+    else
+        paintround(canvas, fragment->x, top, size, (fragment->text == CSS_LIST_CIRCLE) ? thickness : size, color);
 
 }
 
@@ -1311,7 +1396,14 @@ static void paintboxes(struct paint_canvas *canvas, struct layout *layout, unsig
                 struct corners corners = getcorners(style, box);
 
                 if (picture && picture->columns && canvas->heap)
-                    paintpicture(canvas, picture, &area, box, &corners, style->opacity);
+                {
+
+                    struct paint_area dest;
+
+                    fitpicture(picture, style->objectfit, &area, &dest);
+                    paintpicture(canvas, picture, &dest, &area, box, &corners, style->opacity);
+
+                }
                 else if (document->nodes[node].tag == HTML_TAG_IMG)
                     paintplaceholder(canvas, box);
 
@@ -1455,7 +1547,8 @@ void paint_document(struct paint_canvas *canvas, struct layout *layout)
         area.w = html->w;
         area.h = (html->h > layout->viewheight) ? html->h : layout->viewheight;
 
-        paintgradient(canvas, &layout->gradients[layout->styles[node].gradient - 1], &area, &square, layout->styles[node].opacity);
+        for (i = (layout->styles[node].gradientlayers) ? layout->styles[node].gradientlayers : 1; i > 0; i--)
+            paintgradient(canvas, &layout->gradients[layout->styles[node].gradient + i - 2], &area, &square, layout->styles[node].opacity);
 
     }
 
