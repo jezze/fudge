@@ -1,25 +1,25 @@
 {
   colors
   [
-    { name "shadow"                    value "E80E1014" }
-    { name "frame-normal"              value "E865686D" }
-    { name "frame-hover"               value "E875787D" }
-    { name "frame-focus"               value "E885888D" }
-    { name "inset"                     value "E816181C" }
-    { name "inset-raised"              value "E83D4044" }
-    { name "inset-accent"              value "E8725371" }
-    { name "background-dark"           value "E8272A2E" }
-    { name "background-normal"         value "E82D3034" }
-    { name "background-light"          value "E845484C" }
-    { name "background-light-hover"    value "E84D5055" }
-    { name "background-light-focus"    value "E855585D" }
-    { name "background-accent"         value "E8825F81" }
-    { name "text-normal"               value "E8DEE0E3" }
+    { name "shadow"                    value "E80C1111" }
+    { name "frame-normal"              value "E8636A6A" }
+    { name "frame-hover"               value "E8727A7A" }
+    { name "frame-focus"               value "E8828A8A" }
+    { name "inset"                     value "E813191A" }
+    { name "inset-raised"              value "E83B4242" }
+    { name "inset-accent"              value "E88C4A43" }
+    { name "background-dark"           value "E8252B2C" }
+    { name "background-normal"         value "E82B3232" }
+    { name "background-light"          value "E8434A4A" }
+    { name "background-light-hover"    value "E84B5252" }
+    { name "background-light-focus"    value "E8535A5A" }
+    { name "background-accent"         value "E8A0544C" }
+    { name "text-normal"               value "E8DDE1E1" }
     { name "text-selected"             value "E8FFFFFF" }
-    { name "text-disabled"             value "E87D8085" }
-    { name "text-link"                 value "E8CDBFCD" }
-    { name "cursor-shadow"             value "E80E1014" }
-    { name "cursor-body"               value "E81E2024" }
+    { name "text-disabled"             value "E87A8282" }
+    { name "text-link"                 value "E8D9BBB7" }
+    { name "cursor-shadow"             value "E80C1111" }
+    { name "cursor-body"               value "E81B2122" }
     { name "cursor-light"              value "E8F0F0F0" }
   ]
 }
