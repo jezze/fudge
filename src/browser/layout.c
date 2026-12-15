@@ -1448,6 +1448,26 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
     }
 
+    if (picture && style->maxheight.unit == CSS_UNIT_PX && height > style->maxheight.value - ((style->borderbox) ? bt + bb : 0))
+    {
+
+        height = max(style->maxheight.value - ((style->borderbox) ? bt + bb : 0), 0);
+
+        if (!sized && picture->ratioheight)
+            width = height * (int)picture->ratiowidth / (int)picture->ratioheight;
+
+    }
+
+    if (picture && style->minheight.unit == CSS_UNIT_PX && height < style->minheight.value - ((style->borderbox) ? bt + bb : 0))
+    {
+
+        height = style->minheight.value - ((style->borderbox) ? bt + bb : 0);
+
+        if (!sized && picture->ratioheight)
+            width = height * (int)picture->ratiowidth / (int)picture->ratioheight;
+
+    }
+
     natural = width;
 
     if (style->maxwidth.unit == CSS_UNIT_PX || style->maxwidth.unit == CSS_UNIT_PERCENT)
@@ -4160,6 +4180,59 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
 
 }
 
+static int stretchedbase(struct layout *layout, struct css_style *container, struct layout_flexitem *item, int cross)
+{
+
+    struct css_style *style = getstyle(layout, item->node);
+    struct layout_picture *picture = (layout->picture[item->node]) ? &layout->pictures[layout->picture[item->node] - 1] : 0;
+    int ratiowidth = 0;
+    int ratioheight = 0;
+    int vertical = style->borderwidth[CSS_TOP] + style->borderwidth[CSS_BOTTOM] + resolve(&style->padding[CSS_TOP], 0) + resolve(&style->padding[CSS_BOTTOM], 0);
+    int horizontal = style->borderwidth[CSS_LEFT] + style->borderwidth[CSS_RIGHT] + resolve(&style->padding[CSS_LEFT], 0) + resolve(&style->padding[CSS_RIGHT], 0);
+    int height;
+
+    if (style->width.unit != CSS_UNIT_AUTO || style->height.unit != CSS_UNIT_AUTO || style->basis.unit != CSS_UNIT_AUTO || getalign(container, style) != CSS_FLEX_STRETCH)
+        return -1;
+
+    if (style->margin[CSS_TOP].unit == CSS_UNIT_AUTO || style->margin[CSS_BOTTOM].unit == CSS_UNIT_AUTO)
+        return -1;
+
+    if (picture && isreplaced(layout, item->node))
+    {
+
+        ratiowidth = (int)picture->ratiowidth;
+        ratioheight = (int)picture->ratioheight;
+
+    }
+
+    else if (isembedded(getnode(layout, item->node)->tag) && getnode(layout, item->node)->tag != HTML_TAG_IFRAME)
+    {
+
+        ratiowidth = (int)attributesize(layout, item->node, "width", 300);
+        ratioheight = (int)attributesize(layout, item->node, "height", 150);
+
+    }
+
+    else if (style->aspect && !isreplaced(layout, item->node))
+    {
+
+        ratiowidth = (int)style->aspect;
+        ratioheight = 1000;
+
+    }
+
+    if (!ratiowidth || !ratioheight)
+        return -1;
+
+    height = cross - item->mt - item->mb;
+
+    if (style->aspect && !isreplaced(layout, item->node) && style->borderbox)
+        return max(height * ratiowidth / ratioheight, 0);
+
+    return max(height - vertical, 0) * ratiowidth / ratioheight + horizontal;
+
+}
+
 static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int node)
 {
 
@@ -4203,6 +4276,16 @@ static void layoutflexrow(struct layout *layout, struct flow *flow, unsigned int
         item->mb = resolve(&childstyle->margin[CSS_BOTTOM], availw);
         item->automargins = (childstyle->margin[CSS_LEFT].unit == CSS_UNIT_AUTO) + (childstyle->margin[CSS_RIGHT].unit == CSS_UNIT_AUTO) * 2;
         item->size = basesize(layout, child, availw, !layout->measuring);
+
+        if (fixed >= 0 && !style->wrap)
+        {
+
+            int stretched = stretchedbase(layout, style, item, fixed);
+
+            if (stretched >= 0)
+                item->size = stretched;
+
+        }
 
     }
 
@@ -4983,14 +5066,6 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
 
     }
 
-    if (!haswidth && hasleft && hasright && !isreplaced(layout, absolute->node))
-        width = max(cw - left - right - ml - mr, 0);
-    else
-        width = measure(layout, absolute->node, (haswidth) ? cw : max(cw - left - right, 0));
-
-    x = (hasleft) ? cx + left : (hasright) ? cx + cw - right - ml - width - mr : absolute->x;
-    y = ((hastop) ? cy + resolve(&style->inset[CSS_TOP], ch) : absolute->y) + mt;
-
     heightnode = layout->heightnode;
     forceheight = layout->forceheight;
 
@@ -5009,6 +5084,14 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
         layout->forceheight = max(ch - resolve(&style->inset[CSS_TOP], ch) - resolve(&style->inset[CSS_BOTTOM], ch) - mt - mb, 0);
 
     }
+
+    if (!haswidth && hasleft && hasright && !isreplaced(layout, absolute->node))
+        width = max(cw - left - right - ml - mr, 0);
+    else
+        width = measure(layout, absolute->node, (haswidth) ? cw : max(cw - left - right, 0));
+
+    x = (hasleft) ? cx + left : (hasright) ? cx + cw - right - ml - width - mr : absolute->x;
+    y = ((hastop) ? cy + resolve(&style->inset[CSS_TOP], ch) : absolute->y) + mt;
 
     height = placesized(layout, absolute->node, x, y, ml, mr, width);
     layout->heightnode = heightnode;
