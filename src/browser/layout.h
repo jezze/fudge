@@ -79,6 +79,7 @@ struct layout_flexitem
     unsigned int automargins;
     unsigned int frozen;
     int size;
+    int main;
     int minimum;
     int maximum;
     int ml;

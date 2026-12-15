@@ -2462,6 +2462,9 @@ static struct lengthvalue parselength(struct context *context, char *text, unsig
     if (matchword(text, length, "fit-content") || matchword(text, length, "max-content"))
         return lengthvalue(0, CSS_UNIT_FIT, 1);
 
+    if (matchword(text, length, "min-content"))
+        return lengthvalue(0, CSS_UNIT_MINCONTENT, 1);
+
     if (length > 4 && (buffer_match(text, "calc(", 5) || buffer_match(text, "min(", 4) || buffer_match(text, "max(", 4) || buffer_match(text, "clamp(", 6)))
         return evaluatelength(context, text, length, fontsize);
 
