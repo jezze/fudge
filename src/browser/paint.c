@@ -626,6 +626,105 @@ static void fitpicture(struct layout_picture *picture, unsigned int fit, struct 
 
 }
 
+static int sourceposition(int offset, int source, int size)
+{
+
+    int numerator = (2 * offset + 1) * source;
+    int whole = numerator / (2 * size);
+    int fraction = (numerator - whole * 2 * size) * 256 / (2 * size);
+
+    return whole * 256 + fraction - 128;
+
+}
+
+static unsigned int pixelat(unsigned int *pixels, struct layout_picture *picture, int x, int y)
+{
+
+    x = (x < 0) ? 0 : (x >= (int)picture->columns) ? (int)picture->columns - 1 : x;
+    y = (y < 0) ? 0 : (y >= (int)picture->rows) ? (int)picture->rows - 1 : y;
+
+    return pixels[(unsigned int)y * picture->columns + (unsigned int)x];
+
+}
+
+static unsigned int unpremultiply(unsigned int r, unsigned int g, unsigned int b, unsigned int a, unsigned int weight)
+{
+
+    if (!a)
+        return 0;
+
+    return ((a / weight) << 24) | ((r / a) << 16) | ((g / a) << 8) | (b / a);
+
+}
+
+static unsigned int samplepicture(unsigned int *pixels, struct layout_picture *picture, int sx, int sy, int stepx, int stepy)
+{
+
+    unsigned int r = 0;
+    unsigned int g = 0;
+    unsigned int b = 0;
+    unsigned int a = 0;
+    int count;
+    int u;
+    int v;
+
+    if (stepx <= 256 && stepy <= 256)
+    {
+
+        int x0 = (sx >= 0) ? sx / 256 : -1;
+        int y0 = (sy >= 0) ? sy / 256 : -1;
+        int fx = sx - x0 * 256;
+        int fy = sy - y0 * 256;
+
+        for (v = 0; v < 2; v++)
+        {
+
+            for (u = 0; u < 2; u++)
+            {
+
+                unsigned int color = pixelat(pixels, picture, x0 + u, y0 + v);
+                unsigned int weight = (unsigned int)(((u) ? fx : 256 - fx) * ((v) ? fy : 256 - fy)) * (color >> 24);
+
+                r += ((color >> 16) & 0xFF) * weight;
+                g += ((color >> 8) & 0xFF) * weight;
+                b += (color & 0xFF) * weight;
+                a += weight;
+
+            }
+
+        }
+
+        return unpremultiply(r, g, b, a, 65536);
+
+    }
+
+    count = (max(stepx, stepy) + 255) / 256;
+    count = (count > 3) ? 3 : count;
+
+    for (v = 0; v < count; v++)
+    {
+
+        for (u = 0; u < count; u++)
+        {
+
+            int px = sx + 128 - stepx / 2 + stepx * (2 * u + 1) / (2 * count);
+            int py = sy + 128 - stepy / 2 + stepy * (2 * v + 1) / (2 * count);
+            unsigned int color = pixelat(pixels, picture, (px >= 0) ? px / 256 : -1, (py >= 0) ? py / 256 : -1);
+            unsigned int weight = color >> 24;
+
+            r += ((color >> 16) & 0xFF) * weight;
+            g += ((color >> 8) & 0xFF) * weight;
+            b += (color & 0xFF) * weight;
+            a += weight;
+
+        }
+
+    }
+
+    return unpremultiply(r, g, b, a, (unsigned int)(count * count));
+
+}
+
 static void paintpicture(struct paint_canvas *canvas, struct layout_picture *picture, struct paint_area *area, struct paint_area *clip, struct layout_box *box, struct corners *corners, unsigned int opacity)
 {
 
@@ -649,15 +748,15 @@ static void paintpicture(struct paint_canvas *canvas, struct layout_picture *pic
     {
 
         unsigned int *row = canvas->pixels + (j - canvas->top) * canvas->width;
-        unsigned int *source = pixels + (unsigned int)(j - y) * picture->rows / (unsigned int)h * picture->columns;
         struct insets insets = rowinsets(corners, j - box->y, box->h);
         int left = max(x0, box->x + insets.left);
         int right = min(x1, box->x + box->w - insets.right);
+        int sy = sourceposition(j - y, (int)picture->rows, h);
 
         for (i = left; i < right; i++)
         {
 
-            unsigned int color = fade(source[(unsigned int)(i - x) * picture->columns / (unsigned int)w], opacity);
+            unsigned int color = fade(samplepicture(pixels, picture, sourceposition(i - x, (int)picture->columns, w), sy, (int)picture->columns * 256 / w, (int)picture->rows * 256 / h), opacity);
             unsigned int alpha = color >> 24;
 
             if (alpha == 0xFF)
