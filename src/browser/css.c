@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      166
+#define PROPERTIES                      172
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -147,7 +147,13 @@
 #define PROP_LISTSTYLEPOSITION          163
 #define PROP_BACKGROUNDPOSITIONX        164
 #define PROP_BACKGROUNDPOSITIONY        165
-#define ALIASES                         36
+#define PROP_MASK                       166
+#define PROP_MASKIMAGE                  167
+#define PROP_MASKSIZE                   168
+#define PROP_MASKPOSITION               169
+#define PROP_MASKREPEAT                 170
+#define PROP_APPEARANCE                 171
+#define ALIASES                         43
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
 #define POOL_EXACT                      0
@@ -418,7 +424,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -429,7 +435,9 @@ static char *aliases[ALIASES][2] = {
     {"border-start-start-radius", "border-top-left-radius"}, {"border-start-end-radius", "border-top-right-radius"}, {"border-end-start-radius", "border-bottom-left-radius"}, {"border-end-end-radius", "border-bottom-right-radius"},
     {"inline-size", "width"}, {"block-size", "height"}, {"min-inline-size", "min-width"}, {"max-inline-size", "max-width"}, {"min-block-size", "min-height"}, {"max-block-size", "max-height"},
     {"grid-row-gap", "row-gap"}, {"grid-column-gap", "column-gap"},
-    {"-webkit-box-sizing", "box-sizing"}, {"-moz-box-sizing", "box-sizing"}, {"-webkit-box-shadow", "box-shadow"}, {"-webkit-border-radius", "border-radius"}, {"-webkit-transform", "transform"}, {"-o-object-fit", "object-fit"}
+    {"-webkit-box-sizing", "box-sizing"}, {"-moz-box-sizing", "box-sizing"}, {"-webkit-box-shadow", "box-shadow"}, {"-webkit-border-radius", "border-radius"}, {"-webkit-transform", "transform"}, {"-o-object-fit", "object-fit"},
+    {"-webkit-mask", "mask"}, {"-webkit-mask-image", "mask-image"}, {"-webkit-mask-size", "mask-size"}, {"-webkit-mask-position", "mask-position"}, {"-webkit-mask-repeat", "mask-repeat"},
+    {"-webkit-appearance", "appearance"}, {"-moz-appearance", "appearance"}
 };
 static struct counter counters[COUNTERS];
 static unsigned int countercount;
@@ -897,7 +905,7 @@ static void parsedeclaration(struct css_sheet *sheet, char *text, unsigned int s
     sheet->declarations[sheet->declarationcount].property = property;
     sheet->declarations[sheet->declarationcount].important = important;
     sheet->declarations[sheet->declarationcount].name = (property == PROP_CUSTOM) ? pooladd(sheet, name, namelength, POOL_LOWER) : 0;
-    sheet->declarations[sheet->declarationcount].value = pooladd(sheet, text + start, (end > start) ? end - start : 0, (property == PROP_CONTENT || property == PROP_CUSTOM) ? POOL_RAW : (property == PROP_BACKGROUND || property == PROP_BACKGROUNDIMAGE) ? POOL_URL : POOL_LOWER);
+    sheet->declarations[sheet->declarationcount].value = pooladd(sheet, text + start, (end > start) ? end - start : 0, (property == PROP_CONTENT || property == PROP_CUSTOM) ? POOL_RAW : (property == PROP_BACKGROUND || property == PROP_BACKGROUNDIMAGE || property == PROP_MASK || property == PROP_MASKIMAGE) ? POOL_URL : POOL_LOWER);
     sheet->declarations[sheet->declarationcount].base = sheet->currentbase;
 
     if (sheet->declarations[sheet->declarationcount].value && (property != PROP_CUSTOM || sheet->declarations[sheet->declarationcount].name))
@@ -2532,8 +2540,11 @@ static struct lengthvalue parselength(struct context *context, char *text, unsig
     if (matchword(unit, unitlength, "rem"))
         return lengthvalue(roundmilli(number.milli * (int)context->rootsize), CSS_UNIT_PX, 1);
 
-    if (matchword(unit, unitlength, "ex") || matchword(unit, unitlength, "ch"))
-        return lengthvalue(roundmilli(number.milli * (int)fontsize / 2), CSS_UNIT_PX, 1);
+    if (matchword(unit, unitlength, "ex"))
+        return lengthvalue(roundmilli(number.milli * (((int)fontsize * 1082 + 1024) / 2048)), CSS_UNIT_PX, 1);
+
+    if (matchword(unit, unitlength, "ch"))
+        return lengthvalue(roundmilli(number.milli * (((int)fontsize * ((context->style->monospace) ? 1229 : 1139) + 1024) / 2048)), CSS_UNIT_PX, 1);
 
     if (matchword(unit, unitlength, "pt"))
         return lengthvalue(roundmilli(number.milli * 4 / 3), CSS_UNIT_PX, 1);
@@ -4014,12 +4025,13 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
 
 }
 
-static void storeurl(struct context *context, char *text, unsigned int length)
+static unsigned int storeurl(struct context *context, char *text, unsigned int length)
 {
 
     struct css_sheet *sheet = context->sheet;
     unsigned int start = 4;
     unsigned int end = length;
+    unsigned int url;
 
     if (end && text[end - 1] == ')')
         end--;
@@ -4031,14 +4043,15 @@ static void storeurl(struct context *context, char *text, unsigned int length)
         end--;
 
     if (end == start || sheet->urltextcount + end - start + 1 > CSS_URLTEXT)
-        return;
+        return 0;
 
     buffer_copy(sheet->urltext + sheet->urltextcount, text + start, end - start);
 
-    context->style->bgurl = sheet->urltextcount + 1;
-    context->style->bgbase = context->base;
+    url = sheet->urltextcount + 1;
     sheet->urltextcount += end - start;
     sheet->urltext[sheet->urltextcount++] = '\0';
+
+    return url;
 
 }
 
@@ -4060,7 +4073,7 @@ static unsigned int bgkeyword(char *text, unsigned int length, unsigned int *ver
 
 }
 
-static void setbgposition(struct context *context, struct span *spans, unsigned int count, char *value)
+static void setbgposition(struct context *context, struct css_length *x, struct css_length *y, struct span *spans, unsigned int count, char *value)
 {
 
     unsigned int filled = 0;
@@ -4073,14 +4086,15 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
         unsigned int vertical = 0;
         unsigned int keyword = bgkeyword(text, spans[i].length, &vertical);
         unsigned int axis = (vertical) ? 1 : (filled & 1) ? 1 : 0;
+        struct css_length *position = (axis) ? y : x;
 
         if (keyword)
         {
 
-            context->style->bgposition[axis].unit = CSS_UNIT_PERCENT;
-            context->style->bgposition[axis].value = keyword - 1;
-            context->style->bgposition[axis].offset = 0;
-            context->style->bgposition[axis].limits = 0;
+            position->unit = CSS_UNIT_PERCENT;
+            position->value = keyword - 1;
+            position->offset = 0;
+            position->limits = 0;
 
             if (keyword != 50001 && i + 1 < count && !bgkeyword(value + spans[i + 1].start, spans[i + 1].length, &vertical))
             {
@@ -4092,7 +4106,7 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
                 if (length.valid && length.length.unit == CSS_UNIT_PX)
                 {
 
-                    context->style->bgposition[axis].offset = (vertical) ? -length.length.value : length.length.value;
+                    position->offset = (vertical) ? -length.length.value : length.length.value;
 
                     i++;
 
@@ -4110,7 +4124,7 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
             if (!length.valid)
                 continue;
 
-            copylength(&context->style->bgposition[axis], &length.length);
+            copylength(position, &length.length);
 
         }
 
@@ -4121,16 +4135,16 @@ static void setbgposition(struct context *context, struct span *spans, unsigned 
     if (filled == 1)
     {
 
-        context->style->bgposition[1].unit = CSS_UNIT_PERCENT;
-        context->style->bgposition[1].value = 50000;
+        y->unit = CSS_UNIT_PERCENT;
+        y->value = 50000;
 
     }
 
     if (filled == 2)
     {
 
-        context->style->bgposition[0].unit = CSS_UNIT_PERCENT;
-        context->style->bgposition[0].value = 50000;
+        x->unit = CSS_UNIT_PERCENT;
+        x->value = 50000;
 
     }
 
@@ -4165,65 +4179,65 @@ static void setbgaxis(struct context *context, unsigned int axis, char *value, u
 
 }
 
-static void setbgsize(struct context *context, struct span *spans, unsigned int count, char *value)
+static unsigned int setbgsize(struct context *context, struct css_length *w, struct css_length *h, struct span *spans, unsigned int count, char *value)
 {
 
+    unsigned int mode = CSS_SIZE_AUTO;
     unsigned int i;
 
-    context->style->bgsizemode = CSS_SIZE_AUTO;
-
     if (count && matchword(value + spans[0].start, spans[0].length, "cover"))
-        context->style->bgsizemode = CSS_SIZE_COVER;
-    else if (count && matchword(value + spans[0].start, spans[0].length, "contain"))
-        context->style->bgsizemode = CSS_SIZE_CONTAIN;
-    else
+        return CSS_SIZE_COVER;
+
+    if (count && matchword(value + spans[0].start, spans[0].length, "contain"))
+        return CSS_SIZE_CONTAIN;
+
+    for (i = 0; i < count && i < 2; i++)
     {
 
-        for (i = 0; i < count && i < 2; i++)
+        struct css_length *size = (i) ? h : w;
+        struct lengthvalue length = parselength(context, value + spans[i].start, spans[i].length, context->style->fontsize);
+
+        if (length.valid)
         {
 
-            struct lengthvalue length = parselength(context, value + spans[i].start, spans[i].length, context->style->fontsize);
+            copylength(size, &length.length);
 
-            if (length.valid)
-            {
-
-                copylength(&context->style->bgsize[i], &length.length);
-
-                context->style->bgsizemode = CSS_SIZE_LENGTH;
-
-            }
-
-            else
-            {
-
-                context->style->bgsize[i].unit = CSS_UNIT_AUTO;
-
-            }
+            mode = CSS_SIZE_LENGTH;
 
         }
 
-        if (count == 1)
-            context->style->bgsize[1].unit = CSS_UNIT_AUTO;
+        else
+        {
+
+            size->unit = CSS_UNIT_AUTO;
+
+        }
 
     }
 
+    if (count == 1)
+        h->unit = CSS_UNIT_AUTO;
+
+    return mode;
+
 }
 
-static unsigned int setbgrepeat(struct context *context, char *text, unsigned int length)
+static unsigned int parserepeat(char *text, unsigned int length)
 {
 
     if (matchword(text, length, "no-repeat"))
-        context->style->bgrepeat = 0;
-    else if (matchword(text, length, "repeat-x"))
-        context->style->bgrepeat = CSS_REPEAT_X;
-    else if (matchword(text, length, "repeat-y"))
-        context->style->bgrepeat = CSS_REPEAT_Y;
-    else if (matchword(text, length, "repeat") || matchword(text, length, "space") || matchword(text, length, "round"))
-        context->style->bgrepeat = CSS_REPEAT_X | CSS_REPEAT_Y;
-    else
         return 0;
 
-    return 1;
+    if (matchword(text, length, "repeat-x"))
+        return CSS_REPEAT_X;
+
+    if (matchword(text, length, "repeat-y"))
+        return CSS_REPEAT_Y;
+
+    if (matchword(text, length, "repeat") || matchword(text, length, "space") || matchword(text, length, "round"))
+        return CSS_REPEAT_X | CSS_REPEAT_Y;
+
+    return 0xFF;
 
 }
 
@@ -4237,6 +4251,115 @@ static void resetbackground(struct css_style *style)
     style->bgposition[0].value = 0;
     style->bgposition[1].unit = CSS_UNIT_PERCENT;
     style->bgposition[1].value = 0;
+
+}
+
+static void resetmask(struct css_layer *mask)
+{
+
+    mask->url = 0;
+    mask->sizemode = CSS_SIZE_AUTO;
+    mask->repeat = CSS_REPEAT_X | CSS_REPEAT_Y;
+    mask->position[0].unit = CSS_UNIT_PERCENT;
+    mask->position[0].value = 0;
+    mask->position[1].unit = CSS_UNIT_PERCENT;
+    mask->position[1].value = 0;
+
+}
+
+static void setmask(struct context *context, char *value)
+{
+
+    struct css_layer *mask = &context->style->mask;
+    struct span spans[12];
+    unsigned int count = countspans(value, spans, 12);
+    struct span positions[4];
+    unsigned int positioncount = 0;
+    struct span sizes[2];
+    unsigned int sizecount = 0;
+    unsigned int insize = 0;
+    unsigned int vertical;
+    unsigned int i;
+
+    resetmask(mask);
+
+    for (i = 0; i < count; i++)
+    {
+
+        char *text = value + spans[i].start;
+        unsigned int length = spans[i].length;
+        unsigned int slash = buffer_findbyte(text, length, '/');
+
+        if (length > 4 && buffer_match(text, "url(", 4))
+        {
+
+            mask->url = storeurl(context, text, length);
+            mask->base = context->base;
+
+            continue;
+
+        }
+
+        if (slash < length)
+        {
+
+            if (slash && positioncount < 4)
+            {
+
+                positions[positioncount].start = spans[i].start;
+                positions[positioncount++].length = slash;
+
+            }
+
+            if (slash + 1 < length && sizecount < 2)
+            {
+
+                sizes[sizecount].start = spans[i].start + slash + 1;
+                sizes[sizecount++].length = length - slash - 1;
+
+            }
+
+            insize = 1;
+
+            continue;
+
+        }
+
+        if (parserepeat(text, length) != 0xFF)
+        {
+
+            mask->repeat = parserepeat(text, length);
+            insize = 0;
+
+            continue;
+
+        }
+
+        if (insize && sizecount < 2)
+        {
+
+            sizes[sizecount].start = spans[i].start;
+            sizes[sizecount++].length = length;
+
+            continue;
+
+        }
+
+        if ((bgkeyword(text, length, &vertical) || cstring_isdigit(text[0]) || text[0] == '-' || text[0] == '.') && positioncount < 4)
+        {
+
+            positions[positioncount].start = spans[i].start;
+            positions[positioncount++].length = length;
+
+        }
+
+    }
+
+    if (positioncount)
+        setbgposition(context, &mask->position[0], &mask->position[1], positions, positioncount, value);
+
+    if (sizecount)
+        mask->sizemode = setbgsize(context, &mask->size[0], &mask->size[1], sizes, sizecount, value);
 
 }
 
@@ -4273,7 +4396,8 @@ static void setbackground(struct context *context, char *value, unsigned int ima
         if (length > 4 && buffer_match(text, "url(", 4))
         {
 
-            storeurl(context, text, length);
+            context->style->bgurl = storeurl(context, text, length);
+            context->style->bgbase = context->base;
 
             url = 1;
             top = (gradient) ? 1 : 0;
@@ -4325,8 +4449,14 @@ static void setbackground(struct context *context, char *value, unsigned int ima
 
         }
 
-        if (setbgrepeat(context, text, length))
+        if (parserepeat(text, length) != 0xFF)
+        {
+
+            context->style->bgrepeat = parserepeat(text, length);
+
             continue;
+
+        }
 
         if (parsed.valid)
         {
@@ -4357,10 +4487,10 @@ static void setbackground(struct context *context, char *value, unsigned int ima
         context->style->background = color;
 
         if (positioncount)
-            setbgposition(context, positions, positioncount, value);
+            setbgposition(context, &context->style->bgposition[0], &context->style->bgposition[1], positions, positioncount, value);
 
         if (sizecount)
-            setbgsize(context, sizes, sizecount, value);
+            context->style->bgsizemode = setbgsize(context, &context->style->bgsize[0], &context->style->bgsize[1], sizes, sizecount, value);
 
     }
 
@@ -5197,6 +5327,11 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
         break;
 
+    case PROP_APPEARANCE:
+        style->appearance = from->appearance;
+
+        break;
+
     case PROP_LISTSTYLE:
         style->liststyle = from->liststyle;
         style->listinside = from->listinside;
@@ -5386,6 +5521,22 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
     case PROP_BACKGROUNDPOSITION:
         copylength(&style->bgposition[0], &from->bgposition[0]);
         copylength(&style->bgposition[1], &from->bgposition[1]);
+
+        break;
+
+    case PROP_MASK:
+    case PROP_MASKIMAGE:
+    case PROP_MASKSIZE:
+    case PROP_MASKPOSITION:
+    case PROP_MASKREPEAT:
+        style->mask.url = from->mask.url;
+        style->mask.base = from->mask.base;
+        style->mask.sizemode = from->mask.sizemode;
+        style->mask.repeat = from->mask.repeat;
+        copylength(&style->mask.size[0], &from->mask.size[0]);
+        copylength(&style->mask.size[1], &from->mask.size[1]);
+        copylength(&style->mask.position[0], &from->mask.position[0]);
+        copylength(&style->mask.position[1], &from->mask.position[1]);
 
         break;
 
@@ -5593,6 +5744,9 @@ static void initstyle(struct css_style *style)
 
     style->color = 0xFF000000;
     style->decorationcolor = CSS_CURRENTCOLOR;
+    style->mask.repeat = CSS_REPEAT_X | CSS_REPEAT_Y;
+    style->mask.position[0].unit = CSS_UNIT_PERCENT;
+    style->mask.position[1].unit = CSS_UNIT_PERCENT;
     style->fontsize = 16;
     style->keyword = 1;
     style->liststyle = CSS_LIST_DISC;
@@ -7213,6 +7367,11 @@ static void apply(struct context *context, unsigned int property, char *value)
 
         break;
 
+    case PROP_APPEARANCE:
+        style->appearance = matchword(value, length, "none");
+
+        break;
+
     case PROP_LISTSTYLEPOSITION:
         style->listinside = matchword(value, length, "inside");
 
@@ -7477,9 +7636,9 @@ static void apply(struct context *context, unsigned int property, char *value)
             unsigned int count = countspans(value, spans, 4);
 
             if (property == PROP_BACKGROUNDSIZE)
-                setbgsize(context, spans, count, value);
+                style->bgsizemode = setbgsize(context, &style->bgsize[0], &style->bgsize[1], spans, count, value);
             else
-                setbgposition(context, spans, count, value);
+                setbgposition(context, &style->bgposition[0], &style->bgposition[1], spans, count, value);
 
         }
 
@@ -7491,8 +7650,42 @@ static void apply(struct context *context, unsigned int property, char *value)
 
         break;
 
+    case PROP_MASK:
+        setmask(context, value);
+
+        break;
+
+    case PROP_MASKIMAGE:
+        style->mask.url = (length > 4 && buffer_match(value, "url(", 4)) ? storeurl(context, value, length) : 0;
+        style->mask.base = context->base;
+
+        break;
+
+    case PROP_MASKSIZE:
+    case PROP_MASKPOSITION:
+        {
+
+            struct span spans[4];
+            unsigned int count = countspans(value, spans, 4);
+
+            if (property == PROP_MASKSIZE)
+                style->mask.sizemode = setbgsize(context, &style->mask.size[0], &style->mask.size[1], spans, count, value);
+            else
+                setbgposition(context, &style->mask.position[0], &style->mask.position[1], spans, count, value);
+
+        }
+
+        break;
+
+    case PROP_MASKREPEAT:
+        if (parserepeat(value, length) != 0xFF)
+            style->mask.repeat = parserepeat(value, length);
+
+        break;
+
     case PROP_BACKGROUNDREPEAT:
-        setbgrepeat(context, value, length);
+        if (parserepeat(value, length) != 0xFF)
+            style->bgrepeat = parserepeat(value, length);
 
         break;
 
@@ -9856,6 +10049,20 @@ char *css_backgroundurl(struct css_sheet *sheet, struct css_style *style)
 {
 
     return (style->bgurl) ? sheet->urltext + style->bgurl - 1 : 0;
+
+}
+
+char *css_maskurl(struct css_sheet *sheet, struct css_style *style)
+{
+
+    return (style->mask.url) ? sheet->urltext + style->mask.url - 1 : 0;
+
+}
+
+char *css_maskbase(struct css_sheet *sheet, struct css_style *style)
+{
+
+    return (style->mask.base) ? poolstring(sheet, sheet->bases[style->mask.base - 1]) : 0;
 
 }
 

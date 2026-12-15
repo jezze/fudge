@@ -108,6 +108,7 @@ unsigned int html_treehost(struct html_document *document, unsigned int node);
 unsigned int html_next(struct html_document *document, unsigned int node, unsigned int root);
 unsigned int html_isgenerated(struct html_document *document, unsigned int node);
 unsigned int html_isfield(struct html_document *document, unsigned int node);
+unsigned int html_isdropdown(struct html_document *document, unsigned int node);
 unsigned int html_isfieldempty(struct html_document *document, unsigned int node);
 unsigned int html_isrequired(struct html_document *document, unsigned int node);
 unsigned int html_getvalidity(struct html_document *document, unsigned int node);

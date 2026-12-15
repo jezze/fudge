@@ -8,6 +8,8 @@
 
 #define WHITE                           0xFFFFFFFF
 #define PLACEHOLDER                     0xFFC0C0C0
+#define CONTROLACCENT                   0xFF0075FF
+#define CONTROLBORDER                   0xFF767676
 #define SINES                           91
 #define LIMIT                           30000
 #define INLINES                         16
@@ -780,29 +782,44 @@ static int paintlength(struct css_length *length, int base)
 
 }
 
-static unsigned int gettile(struct layout *layout, unsigned int node, struct paint_area *tile)
+static unsigned int sizetile(struct layout_picture *picture, unsigned int sizemode, struct css_length *sizew, struct css_length *sizeh, int width, int height, struct paint_area *tile)
 {
 
-    struct layout_box *box = &layout->boxes[node];
-    struct css_style *style = &layout->styles[node];
-    struct layout_picture *picture = &layout->pictures[layout->background[node] - 1];
-    int width = box->w - style->borderwidth[CSS_LEFT] - style->borderwidth[CSS_RIGHT];
-    int height = box->h - style->borderwidth[CSS_TOP] - style->borderwidth[CSS_BOTTOM];
-    unsigned int sized = picture->width && picture->height;
-    int rw = (sized) ? (int)picture->width : (int)picture->ratiowidth;
-    int rh = (sized) ? (int)picture->height : (int)picture->ratioheight;
-    unsigned int mode = style->bgsizemode;
-
-    tile->w = (sized) ? (int)picture->width : width;
-    tile->h = (sized) ? (int)picture->height : height;
+    int iw = (int)picture->width;
+    int ih = (int)picture->height;
+    int rw = (iw && ih) ? iw : (int)picture->ratiowidth;
+    int rh = (iw && ih) ? ih : (int)picture->ratioheight;
+    unsigned int ratio = rw > 0 && rh > 0;
+    unsigned int mode = sizemode;
+    int w = 0;
+    int h = 0;
 
     if (width <= 0 || height <= 0)
         return 0;
 
-    if (!sized && mode == CSS_SIZE_AUTO && rw > 0 && rh > 0)
-        mode = CSS_SIZE_CONTAIN;
+    if (mode == CSS_SIZE_LENGTH)
+    {
 
-    if ((mode == CSS_SIZE_COVER || mode == CSS_SIZE_CONTAIN) && rw > 0 && rh > 0)
+        w = (sizew->unit == CSS_UNIT_AUTO) ? 0 : paintlength(sizew, width);
+        h = (sizeh->unit == CSS_UNIT_AUTO) ? 0 : paintlength(sizeh, height);
+
+        if (!w && !h)
+            mode = CSS_SIZE_AUTO;
+
+    }
+
+    if (mode == CSS_SIZE_AUTO)
+    {
+
+        w = iw;
+        h = ih;
+
+        if (!w && !h && ratio)
+            mode = CSS_SIZE_CONTAIN;
+
+    }
+
+    if ((mode == CSS_SIZE_COVER || mode == CSS_SIZE_CONTAIN) && ratio)
     {
 
         unsigned int wide = (long)width * rh > (long)height * rw;
@@ -823,41 +840,84 @@ static unsigned int gettile(struct layout *layout, unsigned int node, struct pai
 
         }
 
+        return tile->w > 0 && tile->h > 0;
+
     }
 
-    else if (mode == CSS_SIZE_LENGTH)
+    if (mode == CSS_SIZE_COVER || mode == CSS_SIZE_CONTAIN)
     {
 
-        int w = (style->bgsize[0].unit == CSS_UNIT_AUTO) ? 0 : paintlength(&style->bgsize[0], width);
-        int h = (style->bgsize[1].unit == CSS_UNIT_AUTO) ? 0 : paintlength(&style->bgsize[1], height);
-
-        if (w && h)
-        {
-
-            tile->w = w;
-            tile->h = h;
-
-        }
-
-        else if (w)
-        {
-
-            tile->w = w;
-            tile->h = (rw > 0 && rh > 0) ? (int)((long)w * rh / rw) : height;
-
-        }
-
-        else if (h)
-        {
-
-            tile->h = h;
-            tile->w = (rw > 0 && rh > 0) ? (int)((long)h * rw / rh) : width;
-
-        }
+        w = width;
+        h = height;
 
     }
 
+    if (w && !h)
+        h = (ratio) ? (int)((long)w * rh / rw) : (ih) ? ih : height;
+    else if (h && !w)
+        w = (ratio) ? (int)((long)h * rw / rh) : (iw) ? iw : width;
+    else if (!w && !h)
+    {
+
+        w = width;
+        h = height;
+
+    }
+
+    tile->w = w;
+    tile->h = h;
+
     return tile->w > 0 && tile->h > 0;
+
+}
+
+static unsigned int gettile(struct layout *layout, unsigned int node, struct paint_area *tile)
+{
+
+    struct layout_box *box = &layout->boxes[node];
+    struct css_style *style = &layout->styles[node];
+    struct layout_picture *picture = &layout->pictures[layout->background[node] - 1];
+    int width = box->w - style->borderwidth[CSS_LEFT] - style->borderwidth[CSS_RIGHT];
+    int height = box->h - style->borderwidth[CSS_TOP] - style->borderwidth[CSS_BOTTOM];
+
+    return sizetile(picture, style->bgsizemode, &style->bgsize[0], &style->bgsize[1], width, height, tile);
+
+}
+
+static unsigned int getmasktile(struct layout *layout, unsigned int node, struct paint_area *tile)
+{
+
+    struct layout_box *box = &layout->boxes[node];
+    struct css_layer *mask = &layout->styles[node].mask;
+    struct layout_picture *picture = &layout->pictures[layout->mask[node] - 1];
+
+    if (!sizetile(picture, mask->sizemode, &mask->size[0], &mask->size[1], box->w, box->h, tile))
+        return 0;
+
+    tile->x = box->x + paintlength(&mask->position[0], box->w - tile->w);
+    tile->y = box->y + paintlength(&mask->position[1], box->h - tile->h);
+
+    return 1;
+
+}
+
+static unsigned int maskalpha(unsigned int *pixels, struct layout_picture *picture, struct css_layer *mask, struct paint_area *tile, int x, int y)
+{
+
+    int dx = x - tile->x;
+    int dy = y - tile->y;
+
+    if (mask->repeat & CSS_REPEAT_X)
+        dx = ((dx % tile->w) + tile->w) % tile->w;
+    else if (dx < 0 || dx >= tile->w)
+        return 0;
+
+    if (mask->repeat & CSS_REPEAT_Y)
+        dy = ((dy % tile->h) + tile->h) % tile->h;
+    else if (dy < 0 || dy >= tile->h)
+        return 0;
+
+    return pixels[(dy * (int)picture->rows / tile->h) * (int)picture->columns + dx * (int)picture->columns / tile->w] >> 24;
 
 }
 
@@ -1054,6 +1114,57 @@ static void paintbox(struct paint_canvas *canvas, struct layout *layout, unsigne
                 fill(canvas, box->x + box->w - br - insets.right, y, br + insets.right - outer.right, 1, fade(style->bordercolor[CSS_RIGHT], style->opacity));
 
             }
+
+        }
+
+    }
+
+}
+
+static void paintmasked(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style, unsigned int backdrop)
+{
+
+    struct layout_picture *picture = &layout->pictures[layout->mask[node] - 1];
+    unsigned int *pixels = canvas->heap + picture->offset / 4;
+    int x0 = max(box->x, canvas->clipleft);
+    int y0 = max(box->y, canvas->cliptop);
+    int x1 = min(box->x + box->w, canvas->clipright);
+    int y1 = min(box->y + box->h, canvas->clipbottom);
+    int w = x1 - x0;
+    struct paint_area tile;
+    int i;
+    int j;
+
+    if (w <= 0 || y1 <= y0 || !picture->columns || !getmasktile(layout, node, &tile))
+        return;
+
+    if (!canvas->scratch || (unsigned int)(w * (y1 - y0)) > canvas->scratchsize)
+    {
+
+        paintbox(canvas, layout, node, box, style, backdrop);
+
+        return;
+
+    }
+
+    for (j = y0; j < y1; j++)
+        buffer_copy(canvas->scratch + (j - y0) * w, canvas->pixels + (j - canvas->top) * canvas->width + x0, w * 4);
+
+    paintbox(canvas, layout, node, box, style, backdrop);
+
+    for (j = y0; j < y1; j++)
+    {
+
+        unsigned int *row = canvas->pixels + (j - canvas->top) * canvas->width;
+        unsigned int *saved = canvas->scratch + (j - y0) * w;
+
+        for (i = x0; i < x1; i++)
+        {
+
+            unsigned int alpha = maskalpha(pixels, picture, &style->mask, &tile, i, j);
+
+            if (alpha != 0xFF)
+                row[i] = mixchannel(saved[i - x0], row[i], 16, alpha, 255) | mixchannel(saved[i - x0], row[i], 8, alpha, 255) | mixchannel(saved[i - x0], row[i], 0, alpha, 255) | 0xFF000000;
 
         }
 
@@ -1488,11 +1599,15 @@ static unsigned int canvasnode(struct layout *layout)
 {
 
     struct html_document *document = layout->document;
+    struct css_style *body = (document->body) ? &layout->styles[document->body] : 0;
 
-    if (document->html && hasbackground(&layout->styles[document->html]))
+    if (!document->html || layout->styles[document->html].display == CSS_DISPLAY_NONE)
+        return 0;
+
+    if (hasbackground(&layout->styles[document->html]))
         return document->html;
 
-    if (document->body && hasbackground(&layout->styles[document->body]))
+    if (body && body->display != CSS_DISPLAY_NONE && !body->contents && hasbackground(body))
         return document->body;
 
     return 0;
@@ -1509,6 +1624,16 @@ unsigned int paint_gettile(struct layout *layout, unsigned int node, struct pain
 
 }
 
+unsigned int paint_getmasktile(struct layout *layout, unsigned int node, struct paint_area *tile)
+{
+
+    if (!layout->mask[node] || !layout->boxes[node].placed)
+        return 0;
+
+    return getmasktile(layout, node, tile);
+
+}
+
 unsigned int paint_getbackground(struct layout *layout)
 {
 
@@ -1516,6 +1641,90 @@ unsigned int paint_getbackground(struct layout *layout)
     unsigned int color = (node) ? layout->styles[node].background : 0;
 
     return (color >> 24) ? blend(WHITE, color) : WHITE;
+
+}
+
+static void paintstroke(struct paint_canvas *canvas, int x0, int y0, int x1, int y1, int thickness, unsigned int color)
+{
+
+    int dx = x1 - x0;
+    int dy = y1 - y0;
+    int steps = max((dx < 0) ? -dx : dx, (dy < 0) ? -dy : dy) * 2;
+    int i;
+
+    for (i = 0; i <= steps; i++)
+        fill(canvas, x0 + ((steps) ? dx * i / steps : 0), y0 + ((steps) ? dy * i / steps : 0), thickness, thickness, color);
+
+}
+
+static void paintcontrol(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style)
+{
+
+    struct html_document *document = layout->document;
+    char *type = html_getattribute(document, node, "type");
+    unsigned int checked = html_getattribute(document, node, "checked") != 0;
+    int size = min(box->w, box->h);
+    int x = box->x + (box->w - size) / 2;
+    int y = box->y + (box->h - size) / 2;
+
+    if (document->nodes[node].tag == HTML_TAG_SELECT)
+    {
+
+        int cx = box->x + box->w - style->borderwidth[CSS_RIGHT] - 9;
+        int cy = box->y + box->h / 2;
+
+        if (!html_isdropdown(document, node))
+            return;
+
+        paintstroke(canvas, cx - 4, cy - 2, cx, cy + 2, 2, fade(style->color, style->opacity));
+        paintstroke(canvas, cx, cy + 2, cx + 4, cy - 2, 2, fade(style->color, style->opacity));
+
+        return;
+
+    }
+
+    if (size <= 4 || !type)
+        return;
+
+    if (cstring_match(type, "checkbox"))
+    {
+
+        fill(canvas, x + 1, y, size - 2, size, (checked) ? CONTROLACCENT : WHITE);
+        fill(canvas, x, y + 1, size, size - 2, (checked) ? CONTROLACCENT : WHITE);
+
+        if (checked)
+        {
+
+            paintstroke(canvas, x + size * 3 / 13, y + size * 6 / 13, x + size * 5 / 13, y + size * 8 / 13, max(size / 7, 1), WHITE);
+            paintstroke(canvas, x + size * 5 / 13, y + size * 8 / 13, x + size * 9 / 13, y + size * 3 / 13, max(size / 7, 1), WHITE);
+
+            return;
+
+        }
+
+        fill(canvas, x + 1, y, size - 2, 1, CONTROLBORDER);
+        fill(canvas, x + 1, y + size - 1, size - 2, 1, CONTROLBORDER);
+        fill(canvas, x, y + 1, 1, size - 2, CONTROLBORDER);
+        fill(canvas, x + size - 1, y + 1, 1, size - 2, CONTROLBORDER);
+
+    }
+
+    else if (cstring_match(type, "radio"))
+    {
+
+        paintround(canvas, x, y, size, size, (checked) ? CONTROLACCENT : CONTROLBORDER);
+        paintround(canvas, x + 1, y + 1, size - 2, size, WHITE);
+
+        if (checked)
+        {
+
+            paintround(canvas, x + 1, y + 1, size - 2, size, CONTROLACCENT);
+            paintround(canvas, x + 2, y + 2, size - 4, size, WHITE);
+            paintround(canvas, x + 3, y + 3, size - 6, size, CONTROLACCENT);
+
+        }
+
+    }
 
 }
 
@@ -1542,8 +1751,13 @@ static void paintboxes(struct paint_canvas *canvas, struct layout *layout, unsig
 
             if (style->display != CSS_DISPLAY_INLINE && layout_findlegend(layout, node))
                 paintfieldset(canvas, layout, node, box, style, &layout->boxes[layout_findlegend(layout, node)]);
+            else if (style->display != CSS_DISPLAY_INLINE && layout->mask[node])
+                paintmasked(canvas, layout, node, box, style, node != canvasnode(layout));
             else if (style->display != CSS_DISPLAY_INLINE)
                 paintbox(canvas, layout, node, box, style, node != canvasnode(layout));
+
+            if ((document->nodes[node].tag == HTML_TAG_INPUT || document->nodes[node].tag == HTML_TAG_SELECT) && !style->appearance && style->display != CSS_DISPLAY_INLINE)
+                paintcontrol(canvas, layout, node, box, style);
 
             if (document->nodes[node].tag == HTML_TAG_IMG || document->nodes[node].tag == HTML_TAG_SVG || document->nodes[node].tag == HTML_TAG_CANVAS)
             {

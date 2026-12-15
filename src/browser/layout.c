@@ -1212,9 +1212,9 @@ static void getlabel(struct layout *layout, unsigned int node, struct label *lab
         char *type = html_getattribute(document, node, "type");
 
         if (type && (cstring_match(type, "checkbox") || cstring_match(type, "radio")))
-            text = (html_getattribute(document, node, "checked")) ? "x" : " ";
-        else
-            text = html_getattribute(document, node, "value");
+            return;
+
+        text = html_getattribute(document, node, "value");
 
         if (!text && type && cstring_match(type, "submit"))
             text = "Submit";
@@ -1345,13 +1345,13 @@ static int replacedwidth(struct layout *layout, unsigned int node, struct metric
     int widest = font_getboxwidth(layout->fonts, metrics->choice);
 
     if (ischeckable(layout, node))
-        return CHECKBOXSIZE;
+        return (getstyle(layout, node)->appearance) ? 0 : CHECKBOXSIZE;
 
     if (element->tag == HTML_TAG_INPUT && !(type && (cstring_match(type, "submit") || cstring_match(type, "button") || cstring_match(type, "reset") || cstring_match(type, "image"))))
         return charwidth * ((size) ? (int)cstring_read_value(size, cstring_length(size), 10) : 20) + max(widest - charwidth, 0);
 
     if (element->tag == HTML_TAG_SELECT)
-        return labelwidth + 16 + getstyle(layout, node)->fontsize / 4;
+        return (getstyle(layout, node)->appearance || !html_isdropdown(document, node)) ? labelwidth : labelwidth + 16 + getstyle(layout, node)->fontsize / 4;
 
     if (cstring_match(html_getstring(document, element->name), "textarea"))
     {
@@ -1424,7 +1424,10 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
         height += 2;
 
     if (!hasheight && ischeckable(layout, node))
-        height = CHECKBOXSIZE;
+        height = (style->appearance) ? 0 : (sized) ? width : CHECKBOXSIZE;
+
+    if (hasheight && !sized && ischeckable(layout, node) && !style->appearance)
+        width = height;
 
     if (style->height.unit != CSS_UNIT_PX && cstring_match(html_getstring(layout->document, getnode(layout, node)->name), "textarea"))
         height = (metrics.ascent + metrics.descent) * ((rows) ? (int)cstring_read_value(rows, cstring_length(rows), 10) : 2);

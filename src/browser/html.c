@@ -1249,6 +1249,18 @@ unsigned int html_isfield(struct html_document *document, unsigned int node)
 
 }
 
+unsigned int html_isdropdown(struct html_document *document, unsigned int node)
+{
+
+    char *size = html_getattribute(document, node, "size");
+
+    if (document->nodes[node].tag != HTML_TAG_SELECT || html_getattribute(document, node, "multiple"))
+        return 0;
+
+    return !size || cstring_read_value(size, cstring_length(size), 10) <= 1;
+
+}
+
 unsigned int html_isfieldempty(struct html_document *document, unsigned int node)
 {
 

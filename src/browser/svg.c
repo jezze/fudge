@@ -1079,6 +1079,22 @@ struct svg_size svg_measure(struct html_document *document, unsigned int root, u
 
 }
 
+static unsigned int isemptyviewbox(char *viewbox)
+{
+
+    struct svg_reader reader;
+    int values[4];
+
+    if (!viewbox)
+        return 0;
+
+    reader.text = viewbox;
+    reader.offset = 0;
+
+    return svg_readpoints(&reader, values, 4) && (values[2] == 0 || values[3] == 0);
+
+}
+
 void svg_render(struct svg_canvas *canvas, struct html_document *document, struct css_sheet *sheet, unsigned int root, unsigned int color, unsigned int fill)
 {
 
@@ -1087,7 +1103,7 @@ void svg_render(struct svg_canvas *canvas, struct html_document *document, struc
     int height = (int)canvas->height << 16;
     struct viewport viewport = fitviewbox(html_getattribute(document, root, "viewbox"), html_getattribute(document, root, "preserveaspectratio"), width, height);
 
-    if (!canvas->width || canvas->width > SVG_WIDTH || !canvas->height)
+    if (!canvas->width || canvas->width > SVG_WIDTH || !canvas->height || isemptyviewbox(html_getattribute(document, root, "viewbox")))
         return;
 
     raster.svg.pixels = canvas->pixels;

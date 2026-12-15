@@ -133,6 +133,7 @@
 #define CSS_PSEUDO_BEFORE               1
 #define CSS_PSEUDO_AFTER                2
 #define CSS_PSEUDO_PLACEHOLDER          3
+#define CSS_AXES                        2
 
 struct css_length
 {
@@ -154,6 +155,18 @@ struct css_gridline
 
 };
 
+struct css_layer
+{
+
+    unsigned int url;
+    unsigned short base;
+    unsigned char sizemode;
+    unsigned char repeat;
+    struct css_length size[CSS_AXES];
+    struct css_length position[CSS_AXES];
+
+};
+
 struct css_style
 {
 
@@ -167,6 +180,7 @@ struct css_style
     unsigned char italic;
     unsigned char hidden;
     unsigned char nopointer;
+    unsigned char appearance;
     unsigned char borderbox;
     unsigned char position;
     unsigned char sticky;
@@ -286,6 +300,7 @@ struct css_style
     struct css_length basis;
     struct css_length inset[CSS_SIDES];
     struct css_length indent;
+    struct css_layer mask;
 
 };
 
@@ -461,6 +476,8 @@ void css_setbase(struct css_sheet *sheet, char *url);
 void css_setscope(struct css_sheet *sheet, unsigned int host);
 char *css_backgroundurl(struct css_sheet *sheet, struct css_style *style);
 char *css_backgroundbase(struct css_sheet *sheet, struct css_style *style);
+char *css_maskurl(struct css_sheet *sheet, struct css_style *style);
+char *css_maskbase(struct css_sheet *sheet, struct css_style *style);
 char *css_findcustom(struct css_sheet *sheet, struct html_document *document, unsigned int node, char *name, unsigned int length);
 unsigned int css_matchmedia(char *media);
 void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int count, unsigned int origin);

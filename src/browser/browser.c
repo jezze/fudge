@@ -1649,6 +1649,23 @@ static unsigned int loadbackground(unsigned int node)
 
 }
 
+static unsigned int loadmask(unsigned int node)
+{
+
+    char *address = css_maskurl(sheet, &styles[node]);
+    char *relative = css_maskbase(sheet, &styles[node]);
+    char url[URLSIZE];
+
+    if (!address || address[0] == '#')
+        return 0;
+
+    if (buffer_match(address, "data:", 5))
+        return loadpicture(address);
+
+    return (resolve(url, URLSIZE, (relative) ? relative : base, address) && issafe(url)) ? loadpicture(url) : 0;
+
+}
+
 static void addpictures(void)
 {
 
@@ -1660,6 +1677,7 @@ static void addpictures(void)
 
     buffer_clear(layout->picture, sizeof (unsigned short) * HTML_NODES);
     buffer_clear(layout->background, sizeof (unsigned short) * HTML_NODES);
+    buffer_clear(layout->mask, sizeof (unsigned short) * HTML_NODES);
 
     for (node = 1; node < document->nodecount; node++)
     {
@@ -1701,13 +1719,14 @@ static unsigned int placesvg(struct layout_picture *picture, unsigned int node, 
 
 }
 
-static unsigned int placebackground(struct layout_picture *picture, unsigned int node, unsigned int needed)
+static unsigned int placetile(struct layout_picture *picture, unsigned int node, unsigned int needed, unsigned int mask)
 {
 
     struct paint_area tile;
     unsigned int size;
+    unsigned int found = (mask) ? paint_getmasktile(layout, node, &tile) : paint_gettile(layout, node, &tile);
 
-    if (!paint_gettile(layout, node, &tile) || tile.w > 4096 || tile.h > 4096)
+    if (!found || tile.w > 4096 || tile.h > 4096)
         return needed;
 
     size = (unsigned int)tile.w * (unsigned int)tile.h * 4;
@@ -1751,7 +1770,12 @@ static void rasterize(void)
         index = layout->background[node];
 
         if (index && sources[index - 1].kind == PICTURE_SVGFILE && !pictures[index - 1].columns)
-            needed = placebackground(&pictures[index - 1], node, needed);
+            needed = placetile(&pictures[index - 1], node, needed, 0);
+
+        index = layout->mask[node];
+
+        if (index && sources[index - 1].kind == PICTURE_SVGFILE && !pictures[index - 1].columns)
+            needed = placetile(&pictures[index - 1], node, needed, 1);
 
     }
 
@@ -1969,7 +1993,7 @@ static void loadnextpicture(void)
         char *src = (document->nodes[node].tag == HTML_TAG_IMG) ? html_getattribute(document, node, "src") : 0;
         char url[URLSIZE];
 
-        if (!src && !(element && css_backgroundurl(sheet, &styles[node])))
+        if (!src && !(element && (css_backgroundurl(sheet, &styles[node]) || css_maskurl(sheet, &styles[node]))))
             continue;
 
         heapused = heapbase;
@@ -1980,11 +2004,16 @@ static void loadnextpicture(void)
             layout->picture[node] = loadpicture(url);
 
         if (element)
+        {
+
             layout->background[node] = loadbackground(node);
+            layout->mask[node] = loadmask(node);
+
+        }
 
         heapbase = heapused;
 
-        if ((src && layout->picture[node]) || layout->background[node])
+        if ((src && layout->picture[node]) || layout->background[node] || layout->mask[node])
             loading.pending = 1;
 
         break;
