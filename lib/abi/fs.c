@@ -177,7 +177,7 @@ unsigned int fs_munmap(unsigned int target, unsigned int id)
 
 }
 
-unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+static struct message *readmessage(unsigned int target, unsigned int id, unsigned int count, unsigned int offset, struct message_box *box)
 {
 
     struct message_readrequest request;
@@ -188,7 +188,17 @@ unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigne
     request.flags = 0;
     request.page = page_hand(page_alloc(), target);
 
-    return (request.page) ? channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, count, buffer) : 0;
+    return (request.page) ? channel_ask(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, box) : 0;
+
+}
+
+unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+{
+
+    struct message_box box;
+    struct message *message = readmessage(target, id, count, offset, &box);
+
+    return (message) ? buffer_read(buffer, count, message->data, message->length, 0) : 0;
 
 }
 
@@ -213,10 +223,9 @@ unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned
     unsigned int target = fs_auth(path);
     unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     struct record record;
-    struct message message;
+    struct message_box box;
+    struct message *message;
     unsigned int offset = 0;
-    unsigned int count;
-    void *data;
 
     if (!target)
     {
@@ -245,21 +254,14 @@ unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned
 
     }
 
-    data = page_alloc();
-
-    while ((count = fs_read(target, id, data, PAGE_SIZE, offset)))
+    while ((message = readmessage(target, id, PAGE_SIZE, offset, &box)) && message->length)
     {
 
-        message_init(&message, MESSAGE_TYPE_DATA, target, count, data);
+        offset += message->length;
 
-        message.page = 0;
-        offset += count;
-
-        each(source, &message);
+        each(source, message);
 
     }
-
-    page_free(data);
 
     return 1;
 

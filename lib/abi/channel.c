@@ -367,41 +367,39 @@ unsigned int channel_notifyv(unsigned int target, unsigned int level, char *fmt,
 
 }
 
-unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
+struct message *channel_ask(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, struct message_box *box)
 {
 
-    struct message_box box;
-    unsigned int length = 0;
-    unsigned int status;
+    unsigned int picked = MESSAGE_FAILED;
 
     if (depth + 1 >= MESSAGE_CHANNELS)
         return 0;
 
     depth++;
 
-    status = deliver(depth, target, event, count, data, 0);
-
-    if (status)
+    if (deliver(depth, target, event, count, data, 0))
     {
 
-        unsigned int picked = call_pick(depth, &box, 0);
+        picked = call_pick(depth, box, 0);
 
         while (picked == MESSAGE_RETRY)
-            picked = call_pick(depth, &box, MESSAGE_FLAG_BLOCK);
-
-        if (picked == MESSAGE_OK)
-        {
-
-            if (box.message.type == reply)
-                length = buffer_read(buffer, capacity, box.message.data, box.message.length, 0);
-
-        }
+            picked = call_pick(depth, box, MESSAGE_FLAG_BLOCK);
 
     }
 
     depth--;
 
-    return length;
+    return (picked == MESSAGE_OK && box->message.type == reply) ? &box->message : 0;
+
+}
+
+unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
+{
+
+    struct message_box box;
+    struct message *message = channel_ask(target, event, count, data, reply, &box);
+
+    return (message) ? buffer_read(buffer, capacity, message->data, message->length, 0) : 0;
 
 }
 
