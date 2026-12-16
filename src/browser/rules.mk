@@ -21,6 +21,7 @@ L:=\
     $(DIR_LIB)/fudge/fudge.a \
     $(DIR_LIB)/hash/hash.a \
 
+$(DIR_SRC)/browser/css.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 $(DIR_SRC)/browser/js.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 $(DIR_SRC)/browser/number.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 $(DIR_SRC)/browser/date.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
