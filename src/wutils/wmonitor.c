@@ -2,6 +2,7 @@
 #include <abi.h>
 
 #define DATASIZE                        256
+#define THEMESIZE                       0x2000
 #define CORESSIZE                       0x4000
 #define TASKSSIZE                       0x4000
 #define NODES                           2048
@@ -23,8 +24,8 @@
 #define GRAPHHEIGHT                     64
 #define GRAPHSIZE                       (GRAPHWIDTH * GRAPHHEIGHT * 4)
 #define GRAPHNAMESIZE                   32
-#define GRAPHCOLOR                      0xFF40C040
-#define GRIDCOLOR                       0xFF404040
+#define DEFAULTGRAPHCOLOR               0xFF40C040
+#define DEFAULTGRIDCOLOR                0xFF404040
 #define DEFAULTFRAMERATE                30
 #define MAXFRAMERATE                    60
 #define TIMER_REFRESH                   0
@@ -98,6 +99,7 @@ static char *arealabels[AREAS] = {"CPU", "Memory", "Disk", "Task"};
 static char *areaids[AREAS] = {"cpu", "memory", "disk", "task"};
 static char cores[CORESSIZE];
 static char tasks[TASKSSIZE];
+static char theme[THEMESIZE];
 static struct mq_node nodes[NODES];
 static struct sample cpusamples[CPUS];
 static struct cpurow cpurows[CPUS];
@@ -106,6 +108,8 @@ static struct tasksample tasksamples[TASKS];
 static struct graph cpugraphs[CPUS];
 static struct graph diskgraphs[DISKS][DISKGRAPHS];
 static unsigned int grid[GRAPHWIDTH * GRAPHHEIGHT];
+static unsigned int graphcolor = DEFAULTGRAPHCOLOR;
+static unsigned int gridcolor = DEFAULTGRIDCOLOR;
 static unsigned int memtarget;
 static unsigned int memparent;
 static unsigned int markerid;
@@ -400,9 +404,59 @@ static void setupgrid(void)
     {
 
         for (x = 0; x < GRAPHWIDTH; x++)
-            grid[y * GRAPHWIDTH + x] = (isgrid(y)) ? GRIDCOLOR : 0;
+            grid[y * GRAPHWIDTH + x] = (isgrid(y)) ? gridcolor : 0;
 
     }
+
+}
+
+static unsigned int getcolor(struct mq_document *document, unsigned int colors, char *name, unsigned int fallback)
+{
+
+    unsigned int color;
+    unsigned int i;
+
+    for (i = 0; (color = mq_getchild(document, colors, i)) != MQ_NONE; i++)
+    {
+
+        unsigned int id = mq_findchild(document, color, mq_maketext("name"));
+        unsigned int value = mq_findchild(document, color, mq_maketext("value"));
+
+        if (mq_istyped(document, id, MQ_NODE_SCALAR) && mq_matchtext(mq_gettext(document, id), mq_maketext(name)) && mq_istyped(document, value, MQ_NODE_SCALAR))
+        {
+
+            struct mq_text text = mq_gettext(document, value);
+
+            if (text.length)
+                return cstring_read_value(text.start, text.length, 16);
+
+        }
+
+    }
+
+    return fallback;
+
+}
+
+static void loadtheme(void)
+{
+
+    struct mq_document document;
+    unsigned int colors;
+
+    graphcolor = DEFAULTGRAPHCOLOR;
+    gridcolor = DEFAULTGRIDCOLOR;
+
+    if (readdocument(&document, config_getstring("wm.theme"), theme, THEMESIZE))
+    {
+
+        colors = mq_find(&document, "colors");
+        graphcolor = getcolor(&document, colors, "background-accent", DEFAULTGRAPHCOLOR);
+        gridcolor = getcolor(&document, colors, "background-light", DEFAULTGRIDCOLOR);
+
+    }
+
+    setupgrid();
 
 }
 
@@ -425,7 +479,7 @@ static void drawgraph(struct graph *graph)
         unsigned int bottom = (current < previous) ? previous : current;
 
         for (y = top; y <= bottom; y++)
-            graph->pixels[y * GRAPHWIDTH + x] = GRAPHCOLOR;
+            graph->pixels[y * GRAPHWIDTH + x] = graphcolor;
 
     }
 
@@ -866,6 +920,14 @@ static void onconfig(struct message *message)
 
     readconfig();
 
+    if (wm)
+    {
+
+        loadtheme();
+        flushgraphs();
+
+    }
+
     if (timer && interval != oldinterval)
         settimer(TIMER_REFRESH, interval);
 
@@ -899,7 +961,7 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/wmonitor.alfi";
 
         createmarker();
-        setupgrid();
+        loadtheme();
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         sendareas();
         refresh();
@@ -913,7 +975,12 @@ static void onmain(struct message *message)
         }
 
         if (config)
-            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wmonitor"), "wmonitor");
+        {
+
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("wmonitor wm"), "wmonitor wm");
+            channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+
+        }
 
         channel_hold();
 
