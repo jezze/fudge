@@ -1,16 +1,16 @@
 {
   colors
   [
-    { name "shadow"                    value "E8020A0A" }
-    { name "frame"                     value "E8626A6A" }
-    { name "accent"                    value "E8906060" }
-    { name "background"                value "E8323A3A" }
+    { name "shadow"                    value "E8040808" }
+    { name "frame"                     value "E8646868" }
+    { name "accent"                    value "E8845868" }
+    { name "background"                value "E8343838" }
     { name "tint"                      value "0CFFFFFF" }
     { name "shade"                     value "20000000" }
-    { name "text-normal"               value "E8D2DADA" }
+    { name "text-normal"               value "E8E4E8E8" }
     { name "text-selected"             value "E8FFFFFF" }
-    { name "text-disabled"             value "E8828A8A" }
-    { name "cursor-body"               value "E8121A1A" }
+    { name "text-disabled"             value "E8848888" }
+    { name "cursor-body"               value "E8141818" }
     { name "cursor-light"              value "E8FFFFFF" }
   ]
 }
