@@ -252,7 +252,7 @@ static struct metrics getmetrics(struct layout *layout, struct css_style *style)
     metrics.glyphascent = font_getascent(layout->fonts, metrics.choice);
     metrics.glyphheight = metrics.glyphascent + font_getdescent(layout->fonts, metrics.choice);
     metrics.spacing = style->letterspacing;
-    metrics.casing = (style->transform == CSS_TRANSFORM_UPPERCASE) ? FONT_UPPERCASE : (style->transform == CSS_TRANSFORM_LOWERCASE) ? FONT_LOWERCASE : 0;
+    metrics.casing = (style->transform == CSS_TRANSFORM_UPPERCASE) ? FONT_UPPERCASE : (style->transform == CSS_TRANSFORM_LOWERCASE) ? FONT_LOWERCASE : (style->transform == CSS_TRANSFORM_CAPITALIZE) ? FONT_CAPITALIZE : 0;
     metrics.space = (font_getglyph(layout->fonts, metrics.choice, ' ')->advance + 32) / 64 + metrics.spacing + style->wordspacing;
     lineheight = (style->lineheightset) ? style->lineheight : font_getlineheight(layout->fonts, metrics.choice);
     halfleading = (lineheight - metrics.glyphheight) / 2;
@@ -268,16 +268,18 @@ struct pen
 
     int x;
     unsigned int previous;
+    unsigned int last;
 
 };
 
 static void advance(struct layout *layout, struct metrics *metrics, struct pen *pen, unsigned int codepoint)
 {
 
-    struct font_glyph *glyph = font_getglyph(layout->fonts, metrics->choice, font_setcase(codepoint, metrics->casing));
+    struct font_glyph *glyph = font_getglyph(layout->fonts, metrics->choice, font_setcase(codepoint, metrics->casing, pen->last));
 
     pen->x += glyph->advance + metrics->spacing * 64 + font_getkerning(layout->fonts, metrics->choice, pen->previous, glyph->id);
     pen->previous = (codepoint == ' ') ? 0 : glyph->id;
+    pen->last = codepoint;
 
 }
 
@@ -290,6 +292,7 @@ static int measuretext(struct layout *layout, struct metrics *metrics, char *tex
 
     pen.x = 0;
     pen.previous = 0;
+    pen.last = 0;
 
     while (i < length)
     {
@@ -327,6 +330,7 @@ static unsigned int fitbytes(struct layout *layout, struct metrics *metrics, cha
 
     pen.x = 0;
     pen.previous = 0;
+    pen.last = 0;
 
     while (i < length)
     {
@@ -6404,6 +6408,160 @@ static void setlayers(struct layout *layout)
 
 }
 
+struct pinning
+{
+
+    int deltas[LAYOUT_PINS];
+
+};
+
+static unsigned int insideclip(struct layout *layout, unsigned int node)
+{
+
+    unsigned int current = getnode(layout, node)->parent;
+
+    while (current && current != layout->document->html && current != layout->document->body)
+    {
+
+        if (getstyle(layout, current)->overflow)
+            return 1;
+
+        current = getnode(layout, current)->parent;
+
+    }
+
+    return 0;
+
+}
+
+static void collectpins(struct layout *layout)
+{
+
+    unsigned int node;
+
+    layout->pincount = 0;
+
+    for (node = 1; node < layout->document->nodecount && layout->pincount < LAYOUT_PINS; node++)
+    {
+
+        struct css_style *style = getstyle(layout, node);
+
+        if (getnode(layout, node)->type != HTML_NODE_ELEMENT || !layout->boxes[node].placed)
+            continue;
+
+        if (style->position == CSS_POSITION_FIXED || (style->sticky && (style->inset[CSS_TOP].unit <= CSS_UNIT_PERCENT || style->inset[CSS_BOTTOM].unit <= CSS_UNIT_PERCENT) && !insideclip(layout, node)))
+        {
+
+            layout->pins[layout->pincount].node = node;
+            layout->pins[layout->pincount].applied = 0;
+            layout->pincount++;
+
+        }
+
+    }
+
+}
+
+static int pinoffset(struct layout *layout, struct layout_pin *pin, int scroll)
+{
+
+    struct css_style *style = getstyle(layout, pin->node);
+    struct layout_box *box = &layout->boxes[pin->node];
+    unsigned int parent = getnode(layout, pin->node)->parent;
+    struct layout_box *outer = &layout->boxes[parent];
+    struct css_style *outerstyle = getstyle(layout, parent);
+    int origin = box->y - pin->applied;
+    int target = origin;
+    int top;
+    int bottom;
+
+    if (style->position == CSS_POSITION_FIXED)
+        return scroll;
+
+    if (!parent || !outer->placed)
+        return 0;
+
+    top = outer->y + outerstyle->borderwidth[CSS_TOP] + resolve(&outerstyle->padding[CSS_TOP], 0);
+    bottom = outer->y + outer->h - outerstyle->borderwidth[CSS_BOTTOM] - resolve(&outerstyle->padding[CSS_BOTTOM], 0);
+
+    if (style->inset[CSS_TOP].unit <= CSS_UNIT_PERCENT)
+        target = max(origin, min(scroll + resolve(&style->inset[CSS_TOP], layout->viewheight), bottom - box->h));
+    else if (style->inset[CSS_BOTTOM].unit <= CSS_UNIT_PERCENT)
+        target = min(origin, max(scroll + layout->viewheight - resolve(&style->inset[CSS_BOTTOM], layout->viewheight) - box->h, top));
+
+    return target - origin;
+
+}
+
+static int pinshift(struct layout *layout, unsigned int node, struct pinning *pinning)
+{
+
+    int shift = 0;
+    unsigned int i;
+
+    while (node)
+    {
+
+        if (getstyle(layout, node)->position == CSS_POSITION_FIXED || getstyle(layout, node)->sticky)
+        {
+
+            for (i = 0; i < layout->pincount; i++)
+            {
+
+                if (layout->pins[i].node == node)
+                    shift += pinning->deltas[i];
+
+            }
+
+        }
+
+        node = getnode(layout, node)->parent;
+
+    }
+
+    return shift;
+
+}
+
+void layout_scroll(struct layout *layout, int scroll)
+{
+
+    struct pinning pinning;
+    unsigned int moved = 0;
+    unsigned int node;
+    unsigned int i;
+
+    for (i = 0; i < layout->pincount; i++)
+    {
+
+        pinning.deltas[i] = pinoffset(layout, &layout->pins[i], scroll) - layout->pins[i].applied;
+        moved |= pinning.deltas[i] != 0;
+
+    }
+
+    if (!moved)
+        return;
+
+    for (i = 0; i < layout->fragmentcount; i++)
+    {
+
+        layout->fragments[i].y += pinshift(layout, layout->fragments[i].node, &pinning);
+
+    }
+
+    for (node = 1; node < layout->document->nodecount; node++)
+    {
+
+        if (layout->boxes[node].placed)
+            layout->boxes[node].y += pinshift(layout, node, &pinning);
+
+    }
+
+    for (i = 0; i < layout->pincount; i++)
+        layout->pins[i].applied += pinning.deltas[i];
+
+}
+
 void layout_document(struct layout *layout, unsigned int width, unsigned int height)
 {
 
@@ -6452,6 +6610,7 @@ void layout_document(struct layout *layout, unsigned int width, unsigned int hei
         layout->height = max(layout->height, layout->fragments[i].y + layout->fragments[i].h);
 
     setlayers(layout);
+    collectpins(layout);
 
 }
 

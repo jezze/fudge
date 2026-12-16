@@ -218,11 +218,21 @@ unsigned char *font_getcoverage(struct font_set *fonts, struct font_glyph *glyph
 
 }
 
-unsigned int font_setcase(unsigned int codepoint, unsigned int casing)
+static unsigned int iswordpart(unsigned int codepoint)
+{
+
+    return (codepoint >= 'a' && codepoint <= 'z') || (codepoint >= 'A' && codepoint <= 'Z') || (codepoint >= '0' && codepoint <= '9') || codepoint == '\'' || codepoint == 0x2019 || codepoint >= 0xC0;
+
+}
+
+unsigned int font_setcase(unsigned int codepoint, unsigned int casing, unsigned int previous)
 {
 
     unsigned int lower = (codepoint >= 'a' && codepoint <= 'z') || (codepoint >= 0xE0 && codepoint <= 0xFE && codepoint != 0xF7);
     unsigned int upper = (codepoint >= 'A' && codepoint <= 'Z') || (codepoint >= 0xC0 && codepoint <= 0xDE && codepoint != 0xD7);
+
+    if (casing == FONT_CAPITALIZE)
+        casing = (iswordpart(previous)) ? 0 : FONT_UPPERCASE;
 
     if (casing == FONT_UPPERCASE && lower)
         return codepoint - 32;

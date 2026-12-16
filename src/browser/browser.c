@@ -1962,8 +1962,24 @@ static void render(void)
 
     extent = (layout->height > (int)viewheight) ? (unsigned int)layout->height : viewheight;
 
+    if (js->scrollrequest)
+    {
+
+        scrolly = js->scrollrequest - 1;
+        js->scrollrequest = 0;
+
+        if (scrolly > extent - viewheight)
+            scrolly = extent - viewheight;
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame scroll \"%u\"\n", &scrolly);
+
+    }
+
     if (scrolly > extent - viewheight)
         scrolly = extent - viewheight;
+
+    js_setscroll(js, scrolly, 0);
+    layout_scroll(layout, scrolly);
 
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= frame extent \"%u\"\n", &extent);
     rasterize();
@@ -3074,8 +3090,27 @@ static void onwmevent(struct message *message)
             {
 
                 scrolly = y;
+                js->changed = 0;
 
-                paintpage();
+                if (settings.javascript)
+                    js_setscroll(js, scrolly, 1);
+
+                if (js->changed || js->scrollrequest)
+                {
+
+                    takescripted();
+                    addstyles();
+                    render();
+
+                }
+
+                else
+                {
+
+                    layout_scroll(layout, scrolly);
+                    paintpage();
+
+                }
 
             }
 

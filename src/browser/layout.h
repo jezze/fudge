@@ -3,6 +3,7 @@
 #define LAYOUT_TEXTSIZE                 0x10000
 #define LAYOUT_FLEXITEMS                4096
 #define LAYOUT_FLOATS                   64
+#define LAYOUT_PINS                     64
 #define LAYOUT_ABSOLUTES                256
 #define LAYOUT_LAYERS                   1024
 #define LAYOUT_GRIDCOLUMNS              32
@@ -133,6 +134,14 @@ struct layout_float
 
 };
 
+struct layout_pin
+{
+
+    unsigned int node;
+    int applied;
+
+};
+
 struct layout_grid
 {
 
@@ -195,6 +204,8 @@ struct layout
     unsigned int floatbase;
     struct layout_absolute absolutes[LAYOUT_ABSOLUTES];
     unsigned int griddepth;
+    struct layout_pin pins[LAYOUT_PINS];
+    unsigned int pincount;
     unsigned int absolutecount;
     unsigned short layer[HTML_NODES];
     unsigned short layerroot[HTML_NODES];
@@ -213,6 +224,7 @@ struct layout
 
 unsigned int layout_brokenmode(struct layout *layout, unsigned int node);
 void layout_document(struct layout *layout, unsigned int width, unsigned int height);
+void layout_scroll(struct layout *layout, int scroll);
 unsigned int layout_findnode(struct layout *layout, int x, int y);
 unsigned int layout_findlink(struct layout *layout, int x, int y);
 unsigned int layout_findlegend(struct layout *layout, unsigned int node);

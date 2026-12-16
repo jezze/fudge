@@ -390,6 +390,7 @@ struct context
     unsigned int node;
     struct css_style *style;
     struct css_style *parent;
+    struct css_style *container;
     struct content *content;
     unsigned int rootsize;
     unsigned int width;
@@ -7936,7 +7937,9 @@ static void apply(struct context *context, unsigned int property, char *value)
             style->transform = CSS_TRANSFORM_UPPERCASE;
         else if (matchword(value, length, "lowercase"))
             style->transform = CSS_TRANSFORM_LOWERCASE;
-        else if (matchword(value, length, "none") || matchword(value, length, "capitalize"))
+        else if (matchword(value, length, "capitalize"))
+            style->transform = CSS_TRANSFORM_CAPITALIZE;
+        else if (matchword(value, length, "none"))
             style->transform = CSS_TRANSFORM_NONE;
 
         break;
@@ -9829,7 +9832,7 @@ static void computeelement(struct css_sheet *sheet, struct html_document *docume
     if (context->style->display == CSS_DISPLAY_INLINE && isatomic(document->nodes[node].tag))
         context->style->display = CSS_DISPLAY_INLINEBLOCK;
 
-    blockify(context->style, context->parent);
+    blockify(context->style, context->container);
     finish(context->style);
 
 }
@@ -9965,6 +9968,7 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
 
     pseudocontext.style = &style;
     pseudocontext.parent = context->style;
+    pseudocontext.container = context->style;
     pseudocontext.content = &content;
     pseudocontext.counterreset[0] = '\0';
     pseudocontext.counterincrement[0] = '\0';
@@ -9992,7 +9996,7 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
     if (content.counted)
         setcontent(&pseudocontext, content.raw, cstring_length(content.raw));
 
-    blockify(&style, context->style);
+    blockify(&style, (context->style->contents) ? context->container : context->style);
     finish(&style);
 
     generated = html_addgenerated(document, context->node, (pseudo == CSS_PSEUDO_BEFORE) ? HTML_TAG_BEFORE : HTML_TAG_AFTER, content.text, content.length);
@@ -10021,6 +10025,7 @@ static void computeplaceholder(struct css_sheet *sheet, struct html_document *do
 
     pseudocontext.style = &style;
     pseudocontext.parent = context->style;
+    pseudocontext.container = context->style;
     pseudocontext.content = &content;
     pseudocontext.counterreset[0] = '\0';
     pseudocontext.counterincrement[0] = '\0';
@@ -10911,6 +10916,7 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
     {
 
         unsigned int parent = parentelement(document, node);
+        unsigned int outer;
 
         if (document->nodes[node].type == HTML_NODE_TEXT)
         {
@@ -10926,6 +10932,17 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
         context.node = node;
         context.style = &styles[node];
         context.parent = (parent) ? &styles[parent] : &root;
+        context.container = context.parent;
+        outer = parent;
+
+        while (outer && styles[outer].contents)
+        {
+
+            outer = parentelement(document, outer);
+            context.container = (outer) ? &styles[outer] : &root;
+
+        }
+
         context.containerwidth = (sheet->containerrules) ? containerwidth(sheet, document, styles, parent) : -1;
 
         inherit(context.style, context.parent);

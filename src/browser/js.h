@@ -245,6 +245,8 @@ struct js_engine
     unsigned int parsed;
     unsigned int viewwidth;
     unsigned int viewheight;
+    int scrolly;
+    unsigned int scrollrequest;
     unsigned int written[JS_SCRIPTS];
     unsigned int writtencount;
     unsigned int writer;
@@ -260,6 +262,7 @@ void js_run(struct js_engine *js, char *source, unsigned int count);
 void js_runmodule(struct js_engine *js, char *url, char *source, unsigned int count);
 void js_setimportmap(struct js_engine *js, char *text, unsigned int count);
 void js_dispatch(struct js_engine *js, unsigned int node, char *type);
+void js_setscroll(struct js_engine *js, int y, unsigned int notify);
 unsigned int js_click(struct js_engine *js, unsigned int node);
 void js_runtimers(struct js_engine *js);
 void js_setlocation(struct js_engine *js, char *url);

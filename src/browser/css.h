@@ -98,6 +98,7 @@
 #define CSS_TRANSFORM_NONE              0
 #define CSS_TRANSFORM_UPPERCASE         1
 #define CSS_TRANSFORM_LOWERCASE         2
+#define CSS_TRANSFORM_CAPITALIZE        3
 #define CSS_POSITION_STATIC             0
 #define CSS_POSITION_RELATIVE           1
 #define CSS_POSITION_ABSOLUTE           2

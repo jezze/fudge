@@ -452,6 +452,8 @@
 #define NATIVE_SIGNALABORT              400
 #define NATIVE_SIGNALOPEN               401
 #define NATIVE_DOCUMENTTYPE             402
+#define NATIVE_SCROLLTO                 403
+#define NATIVE_SCROLLBY                 404
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -6347,6 +6349,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "offsetTop"))
             return value(JS_NUMBER, measure(js, object->data).y);
 
+        if (cstring_match(text, "scrollTop") && (object->data == js->document->html || object->data == js->document->body) && !findproperty(js, target->number, name))
+            return value(JS_NUMBER, js->scrolly);
+
         if ((cstring_match(text, "scrollTop") || cstring_match(text, "scrollLeft") || cstring_match(text, "clientTop") || cstring_match(text, "clientLeft")) && !findproperty(js, target->number, name))
             return value(JS_NUMBER, 0);
 
@@ -6657,9 +6662,15 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return value(JS_OBJECT, nativefor(js, NATIVE_SETTIMEOUT));
 
         if (cstring_match(text, "scrollTo") || cstring_match(text, "scroll"))
-            return value(JS_OBJECT, nativefor(js, NATIVE_NOOP));
+            return value(JS_OBJECT, nativefor(js, NATIVE_SCROLLTO));
 
-        if (cstring_match(text, "scrollY") || cstring_match(text, "scrollX") || cstring_match(text, "pageYOffset") || cstring_match(text, "pageXOffset"))
+        if (cstring_match(text, "scrollBy"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_SCROLLBY));
+
+        if (cstring_match(text, "scrollY") || cstring_match(text, "pageYOffset"))
+            return value(JS_NUMBER, js->scrolly);
+
+        if (cstring_match(text, "scrollX") || cstring_match(text, "pageXOffset"))
             return value(JS_NUMBER, 0);
 
         break;
@@ -11698,6 +11709,23 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     switch (native->data)
     {
 
+    case NATIVE_SCROLLTO:
+    case NATIVE_SCROLLBY:
+        {
+
+            struct js_value top = (first->type == JS_OBJECT) ? getproperty(js, first, internstring(js, "top")) : copyvalue(second);
+            int y;
+
+            if (top.type != JS_NUMBER)
+                return undefined();
+
+            y = (int)tonumber(js, &top) + ((native->data == NATIVE_SCROLLBY) ? js->scrolly : 0);
+            js->scrollrequest = (unsigned int)((y > 0) ? y : 0) + 1;
+
+            return undefined();
+
+        }
+
     case NATIVE_GETELEMENTBYID:
         for (node = 1; node < js->document->nodecount; node++)
         {
@@ -16705,6 +16733,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->measure = 0;
     js->viewwidth = 0;
     js->viewheight = 0;
+    js->scrolly = 0;
+    js->scrollrequest = 0;
 
     buffer_clear(js->interns, sizeof (js->interns));
 
@@ -18088,6 +18118,24 @@ void js_dispatch(struct js_engine *js, unsigned int node, char *type)
 
     bubble(js, node, internstring(js, type), (event.number) ? &event : 0);
     runjobs(js);
+
+}
+
+void js_setscroll(struct js_engine *js, int y, unsigned int notify)
+{
+
+    struct js_value position = value(JS_NUMBER, y);
+
+    if (y == js->scrolly)
+        return;
+
+    js->scrolly = y;
+
+    putproperty(js, js->global, internstring(js, "scrollY"), &position);
+    putproperty(js, js->global, internstring(js, "pageYOffset"), &position);
+
+    if (notify)
+        js_dispatch(js, 0, "scroll");
 
 }
 

@@ -4,6 +4,7 @@
 #define FONT_SLANT                      4
 #define FONT_UPPERCASE                  1
 #define FONT_LOWERCASE                  2
+#define FONT_CAPITALIZE                 3
 #define FONT_LARGEST                    96
 #define FONT_ENTRIES                    4096
 #define FONT_POOL                       0x100000
@@ -63,5 +64,5 @@ struct font_glyph *font_getglyph(struct font_set *fonts, struct font_choice choi
 int font_getkerning(struct font_set *fonts, struct font_choice choice, unsigned int left, unsigned int right);
 struct font_glyph *font_render(struct font_set *fonts, struct font_choice choice, unsigned int codepoint);
 unsigned char *font_getcoverage(struct font_set *fonts, struct font_glyph *glyph);
-unsigned int font_setcase(unsigned int codepoint, unsigned int casing);
+unsigned int font_setcase(unsigned int codepoint, unsigned int casing, unsigned int previous);
 unsigned int font_load(struct font_set *fonts, unsigned int face, unsigned int size);
