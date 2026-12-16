@@ -349,7 +349,7 @@ void *page_borrow(unsigned int source, unsigned int page)
 
 }
 
-unsigned int page_answer(unsigned int target, unsigned int page, unsigned int count, unsigned int source)
+unsigned int page_answer(unsigned int target, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
@@ -357,7 +357,7 @@ unsigned int page_answer(unsigned int target, unsigned int page, unsigned int co
     if (!mailbox)
         return MESSAGE_FAILED;
 
-    return page_send(mailbox->itask, page, mailbox, MESSAGE_TYPE_DATA, count, source);
+    return page_send(mailbox->itask, page, mailbox, event, count, source);
 
 }
 

@@ -41,10 +41,3 @@ void *page_alloc(void)
 
 }
 
-unsigned int page_free(void *data)
-{
-
-    return call_pagefree(page_number(data)) == MESSAGE_OK;
-
-}
-

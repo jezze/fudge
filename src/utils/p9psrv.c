@@ -658,7 +658,16 @@ static void serve(struct message *message)
             data = page_address(writerequest->page);
             response.count = (data) ? writenode(writerequest->id, writerequest->offset, (writerequest->count < PAGE_SIZE) ? writerequest->count : PAGE_SIZE, data) : 0;
 
-            channel_send(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+            if (data)
+            {
+
+                buffer_copy(data, &response, sizeof (struct message_writeresponse));
+                channel_give(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), data);
+
+            }
+
+            else
+                channel_send(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
         }
 

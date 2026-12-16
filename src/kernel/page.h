@@ -20,6 +20,6 @@ void page_sweep(unsigned int itask, unsigned long low, unsigned long high);
 unsigned int page_free(unsigned int itask, unsigned int page);
 unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int target);
 void *page_borrow(unsigned int source, unsigned int page);
-unsigned int page_answer(unsigned int target, unsigned int page, unsigned int count, unsigned int source);
+unsigned int page_answer(unsigned int target, unsigned int page, unsigned int event, unsigned int count, unsigned int source);
 void page_untask(unsigned int itask);
 void page_setup(unsigned long address);

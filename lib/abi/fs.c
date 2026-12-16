@@ -344,21 +344,16 @@ unsigned int fs_write(unsigned int target, unsigned int id, void *buffer, unsign
     struct message_writerequest request;
     struct message_writeresponse response;
     void *page = page_alloc();
-    unsigned int written = 0;
 
     request.id = id;
     request.offset = offset;
     request.count = (count < PAGE_SIZE) ? count : PAGE_SIZE;
-    request.page = page_number(page);
 
     buffer_copy(page, buffer, request.count);
 
-    if (channel_request(target, MESSAGE_TYPE_WRITEREQUEST, sizeof (struct message_writerequest), &request, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response))
-        written = response.count;
+    request.page = page_hand(page, target);
 
-    page_free(page);
-
-    return written;
+    return (request.page && channel_request(target, MESSAGE_TYPE_WRITEREQUEST, sizeof (struct message_writerequest), &request, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response)) ? response.count : 0;
 
 }
 

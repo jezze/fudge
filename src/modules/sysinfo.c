@@ -546,7 +546,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         spinlock_release(&spinlock);
 
-        return page_answer(source, request->page, total, server.inode);
+        return page_answer(source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 

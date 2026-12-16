@@ -183,9 +183,35 @@ static unsigned int isrequest(unsigned int event)
 
 }
 
+static unsigned int handedpage(struct message *message)
+{
+
+    struct message_readrequest *readrequest;
+    struct message_writerequest *writerequest;
+
+    switch (message->type)
+    {
+
+    case MESSAGE_TYPE_READREQUEST:
+        readrequest = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
+
+        return (readrequest) ? readrequest->page : 0;
+
+    case MESSAGE_TYPE_WRITEREQUEST:
+        writerequest = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
+
+        return (writerequest) ? writerequest->page : 0;
+
+    }
+
+    return 0;
+
+}
+
 static void refuse(struct message *message)
 {
 
+    void *data = page_address(handedpage(message));
     struct message_notify notify;
 
     buffer_clear(&notify, sizeof (struct message_notify));
@@ -193,7 +219,11 @@ static void refuse(struct message *message)
 
     notify.level = MESSAGE_NOTIFY_ERROR;
 
-    deliver(0, message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &notify, 0);
+    if (data)
+        buffer_copy(data, &notify, sizeof (struct message_notify));
+
+    if (!data || !deliver(0, message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), 0, page_number(data)))
+        deliver(0, message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &notify, 0);
 
 }
 

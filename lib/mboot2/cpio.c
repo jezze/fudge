@@ -321,7 +321,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         }
 
-        return page_answer(source, request->page, total, server.inode);
+        return page_answer(source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 
@@ -404,6 +404,15 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
                 break;
 
             }
+
+        }
+
+        if (borrowed)
+        {
+
+            buffer_copy(borrowed, &response, sizeof (struct message_writeresponse));
+
+            return page_answer(source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
 
         }
 

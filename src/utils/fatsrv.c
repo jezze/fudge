@@ -1608,7 +1608,16 @@ static void onwriterequest(struct message *message)
 
     response.count = (data) ? writefile(request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, data) : 0;
 
-    channel_send(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+    if (data)
+    {
+
+        buffer_copy(data, &response, sizeof (struct message_writeresponse));
+        channel_give(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), data);
+
+    }
+
+    else
+        channel_send(message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
 }
 

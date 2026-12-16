@@ -238,7 +238,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         }
 
-        return page_answer(source, request->page, c * sizeof (struct record), MESSAGE_ROOT);
+        return page_answer(source, request->page, MESSAGE_TYPE_DATA, c * sizeof (struct record), MESSAGE_ROOT);
 
     }
 

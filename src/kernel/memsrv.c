@@ -859,7 +859,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
         else if (file)
             total = readdata(file, borrowed, length, request->offset);
 
-        return page_answer(source, request->page, total, server.inode);
+        return page_answer(source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 
@@ -938,6 +938,15 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
         void *borrowed = page_borrow(source, request->page);
 
         response.count = (file && borrowed) ? writedata(file, borrowed, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, request->offset) : 0;
+
+        if (borrowed)
+        {
+
+            buffer_copy(borrowed, &response, sizeof (struct message_writeresponse));
+
+            return page_answer(source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
+
+        }
 
         return kernel_place(server.inode, source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
