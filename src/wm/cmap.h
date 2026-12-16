@@ -4,12 +4,10 @@
 #define CMAP_BACKGROUND                 3
 #define CMAP_TINT                       4
 #define CMAP_SHADE                      5
-#define CMAP_TEXTNORMAL                 6
-#define CMAP_TEXTSELECTED               7
-#define CMAP_TEXTDISABLED               8
-#define CMAP_CURSORBODY                 9
-#define CMAP_CURSORLIGHT                10
-#define CMAP_COLORS                     11
+#define CMAP_TEXTCOLOR                  6
+#define CMAP_CURSORBODY                 7
+#define CMAP_CURSORLIGHT                8
+#define CMAP_COLORS                     9
 
 unsigned int cmap_get(unsigned int color);
 unsigned int cmap_find(char *name, unsigned int length);

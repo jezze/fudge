@@ -205,14 +205,14 @@ static unsigned int gettextcolor(unsigned int shade)
     {
 
     case SHADE_FOCUS:
-        return cmap_get(CMAP_TEXTSELECTED);
+        return cmap_tint(cmap_get(CMAP_TEXTCOLOR), 16);
 
     case SHADE_DISABLED:
-        return cmap_get(CMAP_TEXTDISABLED);
+        return cmap_shade(cmap_get(CMAP_TEXTCOLOR), 4);
 
     }
 
-    return cmap_get(CMAP_TEXTNORMAL);
+    return cmap_get(CMAP_TEXTCOLOR);
 
 }
 
@@ -1079,7 +1079,7 @@ static void renderbutton(struct blit_display *display, struct widget *widget, in
 
     struct util_size padding = util_size(CONFIG_BUTTON_PADDING_WIDTH, CONFIG_BUTTON_PADDING_HEIGHT);
     unsigned int shade = getshade(widget);
-    unsigned int color = (shade == SHADE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : cmap_get(CMAP_TEXTSELECTED);
+    unsigned int color = (shade == SHADE_DISABLED) ? cmap_shade(cmap_get(CMAP_TEXTCOLOR), 4) : cmap_tint(cmap_get(CMAP_TEXTCOLOR), 16);
 
     blitraised(display, &widget->placement, line, x0, x2, cmap_tint(cmap_get(CMAP_BACKGROUND), 2), 8, shade);
 
@@ -1110,7 +1110,7 @@ static void rendermedia(struct blit_display *display, struct widget *widget, int
 static void rendericon(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    unsigned int color = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
+    unsigned int color = (isindisabled(widget)) ? cmap_shade(cmap_get(CMAP_TEXTCOLOR), 4) : (isinselecteditem(widget)) ? cmap_tint(cmap_get(CMAP_TEXTCOLOR), 16) : cmap_get(CMAP_TEXTCOLOR);
 
     blitsourceicon(display, strpool_getstring(widget->attributes.source), &widget->placement, line, x0, x2, color);
 
@@ -1143,7 +1143,7 @@ static void renderbox(struct blit_display *display, struct widget *widget, int l
     blithoverframe(display, &widget->placement, line, x0, x2, shade);
 
     if ((isfocused(widget) && widget->attributes.mode == ATTR_MODE_EDIT) || (widget->appcursor && isinfocusedwindow(widget)))
-        blit_iconcursor(display, &rcursor, line, x0, x2, cmap_get(CMAP_TEXTNORMAL));
+        blit_iconcursor(display, &rcursor, line, x0, x2, cmap_get(CMAP_TEXTCOLOR));
 
 }
 
@@ -1238,7 +1238,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
     if (line >= widget->placement.position.y + top)
     {
 
-        unsigned int text = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
+        unsigned int text = (isindisabled(widget)) ? cmap_shade(cmap_get(CMAP_TEXTCOLOR), 4) : (isinselecteditem(widget)) ? cmap_tint(cmap_get(CMAP_TEXTCOLOR), 16) : cmap_get(CMAP_TEXTCOLOR);
         unsigned int rownum = (line - widget->placement.position.y - top) / font->lineheight;
 
         textrender(display, widget, &widget->placement, text, x0, x2, widget->rowstart.x, &zerosize, rownum, line);
@@ -1341,8 +1341,8 @@ static void renderwindow(struct blit_display *display, struct widget *widget, in
     unsigned int focused = widget == focusedwindow;
     unsigned int base = (focused) ? cmap_get(CMAP_ACCENT) : cmap_tint(cmap_get(CMAP_BACKGROUND), 2);
     unsigned int lift = (focused) ? 16 : 8;
-    unsigned int normal = cmap_get(CMAP_TEXTNORMAL);
-    unsigned int hover = cmap_get(CMAP_TEXTSELECTED);
+    unsigned int normal = cmap_get(CMAP_TEXTCOLOR);
+    unsigned int hover = cmap_tint(cmap_get(CMAP_TEXTCOLOR), 16);
     int tx0 = util_max(x0, rtitle.position.x);
     int tx2 = util_min(x2, rtitle.position.x + (int)rtitle.size.w);
 
