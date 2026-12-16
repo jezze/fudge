@@ -12,7 +12,7 @@
     { name "background-normal"         value "E8323A3A" }
     { name "background-light"          value "E8424A4A" }
     { name "background-light-focus"    value "E8525A5A" }
-    { name "background-hover"          value "20FFFFFF" }
+    { name "hover-tint"                value "20FFFFFF" }
     { name "background-accent"         value "E8906060" }
     { name "text-normal"               value "E8D2DADA" }
     { name "text-selected"             value "E8FFFFFF" }

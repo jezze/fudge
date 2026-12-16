@@ -9,7 +9,7 @@
 #define CMAP_BACKGROUNDNORMAL           8
 #define CMAP_BACKGROUNDLIGHT            9
 #define CMAP_BACKGROUNDLIGHTFOCUS       10
-#define CMAP_BACKGROUNDHOVER            11
+#define CMAP_HOVERTINT                  11
 #define CMAP_BACKGROUNDACCENT           12
 #define CMAP_TEXTNORMAL                 13
 #define CMAP_TEXTSELECTED               14
