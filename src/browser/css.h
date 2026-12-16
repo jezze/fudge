@@ -36,6 +36,12 @@
 #define CSS_GRIDCOLUMNEND               3
 #define CSS_GRIDLINES                   4
 #define CSS_STOPS                       6
+#define CSS_SPACE_SRGB                  0
+#define CSS_SPACE_OKLAB                 1
+#define CSS_SPACE_OKLCH                 2
+#define CSS_SPACE_OKLCHLONGER           3
+#define CSS_SPACE_OKLCHINCREASING       4
+#define CSS_SPACE_OKLCHDECREASING       5
 #define CSS_ORIGIN_AGENT                0
 #define CSS_ORIGIN_AUTHOR               1
 #define CSS_UNIT_PX                     0
@@ -346,6 +352,7 @@ struct css_gradient
 {
 
     unsigned int radial;
+    unsigned int space;
     unsigned int count;
     int angle;
     int x;
@@ -474,6 +481,7 @@ struct css_color
 
 void css_reset(struct css_sheet *sheet);
 struct css_color css_parsecolor(char *text, unsigned int length);
+unsigned int css_mixcolors(unsigned int first, unsigned int second, unsigned int weight, unsigned int space);
 void css_setbase(struct css_sheet *sheet, char *url);
 void css_setscope(struct css_sheet *sheet, unsigned int host);
 char *css_backgroundurl(struct css_sheet *sheet, struct css_style *style);

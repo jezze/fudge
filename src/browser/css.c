@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include "html.h"
+#include "number.h"
 #include "css.h"
 
 #define PROPERTIES                      174
@@ -155,6 +156,8 @@
 #define PROP_APPEARANCE                 171
 #define PROP_GRID                       172
 #define PROP_OBJECTPOSITION             173
+#define COLORARGS                       4
+#define INTERPOLATIONSPANS              8
 #define ALIASES                         43
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
@@ -327,6 +330,26 @@ struct colorvalue
 
     unsigned int value;
     unsigned int valid;
+
+};
+
+struct colorargs
+{
+
+    double values[COLORARGS];
+    unsigned int percent[COLORARGS];
+    unsigned int count;
+    unsigned int color;
+
+};
+
+struct oklab
+{
+
+    double l;
+    double a;
+    double b;
+    double alpha;
 
 };
 
@@ -2706,73 +2729,400 @@ static struct colorvalue parsefunctioncolor(char *text, unsigned int length)
 
 }
 
-static int huechannel(int hue, int chroma)
+static double clampunit(double value)
 {
 
-    int sector = (hue * 1000 / 60) % 2000;
-
-    return chroma * (1000 - ((sector > 1000) ? sector - 1000 : 1000 - sector)) / 1000;
+    return (value < 0.0) ? 0.0 : (value > 1.0) ? 1.0 : value;
 
 }
 
-static struct colorvalue parsehsl(char *text, unsigned int length)
+static double decodegamma(double value)
 {
 
-    int values[4];
-    unsigned int count = 0;
-    unsigned int i = 0;
-    int chroma;
-    int second;
-    int light;
-    int r;
-    int g;
-    int b;
+    double sign = (value < 0.0) ? -1.0 : 1.0;
+    double magnitude = value * sign;
 
-    values[3] = 1000;
+    return sign * ((magnitude <= 0.04045) ? magnitude / 12.92 : number_pow((magnitude + 0.055) / 1.055, 2.4));
 
-    while (i < length && text[i] != '(')
-        i++;
+}
 
-    i++;
+static double encodegamma(double value)
+{
 
-    while (i < length && count < 4)
+    double sign = (value < 0.0) ? -1.0 : 1.0;
+    double magnitude = value * sign;
+
+    return sign * ((magnitude <= 0.0031308) ? magnitude * 12.92 : 1.055 * number_pow(magnitude, 1.0 / 2.4) - 0.055);
+
+}
+
+static double cuberoot(double value)
+{
+
+    return (value < 0.0) ? -number_pow(-value, 1.0 / 3.0) : number_pow(value, 1.0 / 3.0);
+
+}
+
+static unsigned int packcolor(double r, double g, double b, double alpha)
+{
+
+    unsigned int rb = (unsigned int)(clampunit(r) * 255.0 + 0.5);
+    unsigned int gb = (unsigned int)(clampunit(g) * 255.0 + 0.5);
+    unsigned int bb = (unsigned int)(clampunit(b) * 255.0 + 0.5);
+    unsigned int ab = (unsigned int)(clampunit(alpha) * 255.0 + 0.5);
+
+    return (ab << 24) | (rb << 16) | (gb << 8) | bb;
+
+}
+
+static unsigned int packlinear(double r, double g, double b, double alpha)
+{
+
+    return packcolor(encodegamma(r), encodegamma(g), encodegamma(b), alpha);
+
+}
+
+static unsigned int packoklab(struct oklab *lab)
+{
+
+    double l = lab->l + 0.3963377774 * lab->a + 0.2158037573 * lab->b;
+    double m = lab->l - 0.1055613458 * lab->a - 0.0638541728 * lab->b;
+    double s = lab->l - 0.0894841775 * lab->a - 1.2914855480 * lab->b;
+
+    l = l * l * l;
+    m = m * m * m;
+    s = s * s * s;
+
+    return packlinear(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s, lab->alpha);
+
+}
+
+static void unpackoklab(struct oklab *lab, unsigned int color)
+{
+
+    double r = decodegamma(((color >> 16) & 0xFF) / 255.0);
+    double g = decodegamma(((color >> 8) & 0xFF) / 255.0);
+    double b = decodegamma((color & 0xFF) / 255.0);
+    double l = cuberoot(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    double m = cuberoot(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    double s = cuberoot(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+    lab->l = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    lab->a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    lab->b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    lab->alpha = ((color >> 24) & 0xFF) / 255.0;
+
+}
+
+static double labcube(double value)
+{
+
+    double cube = value * value * value;
+
+    return (cube > 216.0 / 24389.0) ? cube : (116.0 * value - 16.0) / (24389.0 / 27.0);
+
+}
+
+static unsigned int packlab(double lightness, double a, double b, double alpha)
+{
+
+    double fy = (lightness + 16.0) / 116.0;
+    double x = 0.3457 / 0.3585 * labcube(fy + a / 500.0);
+    double y = (lightness > 8.0) ? fy * fy * fy : lightness / (24389.0 / 27.0);
+    double z = (1.0 - 0.3457 - 0.3585) / 0.3585 * labcube(fy - b / 200.0);
+
+    return packlinear(3.1341359569958707 * x - 1.6173863321612538 * y - 0.4906619460083532 * z, -0.978795502912089 * x + 1.916254567259524 * y + 0.03344273116131949 * z, 0.07195537988411677 * x - 0.2289768264158322 * y + 1.405386058324125 * z, alpha);
+
+}
+
+static double huevalue(double degrees, unsigned int sine)
+{
+
+    double radians = degrees * NUMBER_PI / 180.0;
+
+    return (sine) ? number_sin(radians) : number_cos(radians);
+
+}
+
+static double hslchannel(double hue, double saturation, double lightness, double n)
+{
+
+    double k = number_mod(n + hue / 30.0, 12.0);
+    double a = saturation * ((lightness < 1.0 - lightness) ? lightness : 1.0 - lightness);
+    double low = (k - 3.0 < 9.0 - k) ? k - 3.0 : 9.0 - k;
+
+    low = (low < 1.0) ? low : 1.0;
+
+    return lightness - a * ((low > -1.0) ? low : -1.0);
+
+}
+
+static unsigned int packhwb(double hue, double white, double black, double alpha)
+{
+
+    double scale = 1.0 - white - black;
+
+    if (white + black >= 1.0)
     {
 
-        struct channel channel;
+        double gray = white / (white + black);
 
-        while (i < length && (isspace(text[i]) || text[i] == ',' || text[i] == '/'))
+        return packcolor(gray, gray, gray, alpha);
+
+    }
+
+    hue = number_mod(number_mod(hue, 360.0) + 360.0, 360.0);
+
+    return packcolor(hslchannel(hue, 1.0, 0.5, 0.0) * scale + white, hslchannel(hue, 1.0, 0.5, 8.0) * scale + white, hslchannel(hue, 1.0, 0.5, 4.0) * scale + white, alpha);
+
+}
+
+static unsigned int readcolorargs(struct colorargs *args, char *text, unsigned int length, unsigned int i)
+{
+
+    args->count = 0;
+
+    while (i < length && args->count < COLORARGS)
+    {
+
+        struct number_parsed parsed;
+        unsigned int index;
+
+        while (i < length && (isspace(text[i]) || text[i] == ','))
             i++;
 
-        channel = readchannel(text + i, length - i);
+        index = args->count;
 
-        if (!channel.length)
+        if (i < length && text[i] == '/')
+        {
+
+            i++;
+
+            while (i < length && isspace(text[i]))
+                i++;
+
+            index = 3;
+
+        }
+
+        if (i >= length || text[i] == ')')
             break;
 
-        i += channel.length;
+        args->percent[index] = 0;
 
-        values[count] = (channel.percent || count == 1 || count == 2) ? channel.milli / 100 : channel.milli;
+        if (length - i >= 4 && buffer_match(text + i, "none", 4))
+        {
+
+            args->values[index] = 0.0;
+            args->count = index + 1;
+            i += 4;
+
+            continue;
+
+        }
+
+        if (length - i > 4 && (buffer_match(text + i, "calc(", 5) || buffer_match(text + i, "min(", 4) || buffer_match(text + i, "max(", 4) || buffer_match(text + i, "clamp(", 6)))
+        {
+
+            struct channel channel = readchannel(text + i, length - i);
+
+            if (!channel.length)
+                return 0;
+
+            args->values[index] = channel.milli / 1000.0;
+            args->percent[index] = channel.percent;
+            args->count = index + 1;
+            i += channel.length;
+
+            continue;
+
+        }
+
+        parsed = number_parse(text + i, length - i);
+
+        if (!parsed.used)
+            return 0;
+
+        args->values[index] = parsed.value;
+        i += parsed.used;
+
+        if (i < length && text[i] == '%')
+        {
+
+            args->percent[index] = 1;
+            i++;
+
+        }
+
+        else if (length - i >= 4 && buffer_match(text + i, "turn", 4))
+            args->values[index] *= 360.0;
+        else if (length - i >= 4 && buffer_match(text + i, "grad", 4))
+            args->values[index] *= 0.9;
+        else if (length - i >= 3 && buffer_match(text + i, "rad", 3))
+            args->values[index] *= 180.0 / NUMBER_PI;
 
         while (i < length && cstring_isalpha(text[i]))
             i++;
 
-        count++;
+        args->count = index + 1;
 
     }
 
-    if (count < 3)
-        return colorvalue(0, 0);
+    return args->count >= 3;
 
-    values[0] = ((values[0] / 1000) % 360 + 360) % 360;
-    values[1] = (values[1] < 0) ? 0 : (values[1] > 1000) ? 1000 : values[1];
-    values[2] = (values[2] < 0) ? 0 : (values[2] > 1000) ? 1000 : values[2];
-    chroma = (1000 - ((values[2] * 2 > 1000) ? values[2] * 2 - 1000 : 1000 - values[2] * 2)) * values[1] / 1000;
-    second = huechannel(values[0], chroma);
-    light = values[2] - chroma / 2;
-    r = (values[0] < 60 || values[0] >= 300) ? chroma : (values[0] < 120 || values[0] >= 240) ? second : 0;
-    g = (values[0] >= 240) ? 0 : (values[0] >= 60 && values[0] < 180) ? chroma : second;
-    b = (values[0] < 120) ? 0 : (values[0] >= 180 && values[0] < 300) ? chroma : second;
+}
 
-    return colorvalue((clampbyte(values[3] * 255 / 1000) << 24) | (clampbyte((r + light) * 255 / 1000) << 16) | (clampbyte((g + light) * 255 / 1000) << 8) | clampbyte((b + light) * 255 / 1000), 1);
+static double colorarg(struct colorargs *args, unsigned int index, double percentscale)
+{
+
+    return (args->percent[index]) ? args->values[index] * percentscale / 100.0 : args->values[index];
+
+}
+
+static double coloralpha(struct colorargs *args)
+{
+
+    return (args->count > 3) ? colorarg(args, 3, 1.0) : 1.0;
+
+}
+
+static unsigned int parsespacecolor(struct colorargs *args, char *text, unsigned int length)
+{
+
+    unsigned int open = buffer_findbyte(text, length, '(');
+    unsigned int start = open + 1;
+    char *space;
+    unsigned int spacelength;
+
+    if (open >= length)
+        return 0;
+
+    if (open == 5 && buffer_match(text, "color", 5))
+    {
+
+        while (start < length && isspace(text[start]))
+            start++;
+
+        space = text + start;
+
+        while (start < length && (cstring_isalpha(text[start]) || cstring_isdigit(text[start]) || text[start] == '-'))
+            start++;
+
+        spacelength = start - (unsigned int)(space - text);
+
+        if (!readcolorargs(args, text, length, start))
+            return 0;
+
+        if (matchword(space, spacelength, "srgb"))
+            args->color = packcolor(colorarg(args, 0, 1.0), colorarg(args, 1, 1.0), colorarg(args, 2, 1.0), coloralpha(args));
+        else if (matchword(space, spacelength, "srgb-linear"))
+            args->color = packlinear(colorarg(args, 0, 1.0), colorarg(args, 1, 1.0), colorarg(args, 2, 1.0), coloralpha(args));
+        else if (matchword(space, spacelength, "display-p3"))
+        {
+
+            double r = decodegamma(colorarg(args, 0, 1.0));
+            double g = decodegamma(colorarg(args, 1, 1.0));
+            double b = decodegamma(colorarg(args, 2, 1.0));
+
+            args->color = packlinear(1.2249401 * r - 0.2249404 * g, -0.0420569 * r + 1.0420571 * g, -0.0196376 * r - 0.0786361 * g + 1.0982735 * b, coloralpha(args));
+
+        }
+
+        else if (matchword(space, spacelength, "xyz") || matchword(space, spacelength, "xyz-d65"))
+        {
+
+            double x = colorarg(args, 0, 1.0);
+            double y = colorarg(args, 1, 1.0);
+            double z = colorarg(args, 2, 1.0);
+
+            args->color = packlinear(3.2409699 * x - 1.5373832 * y - 0.4986108 * z, -0.9692436 * x + 1.8759675 * y + 0.0415551 * z, 0.0556301 * x - 0.2039770 * y + 1.0569715 * z, coloralpha(args));
+
+        }
+
+        else
+            return 0;
+
+        return 1;
+
+    }
+
+    if (!readcolorargs(args, text, length, start))
+        return 0;
+
+    if (open == 5 && buffer_match(text, "oklab", 5))
+    {
+
+        struct oklab lab;
+
+        lab.l = clampunit(colorarg(args, 0, 1.0));
+        lab.a = colorarg(args, 1, 0.4);
+        lab.b = colorarg(args, 2, 0.4);
+        lab.alpha = coloralpha(args);
+        args->color = packoklab(&lab);
+
+        return 1;
+
+    }
+
+    if (open == 5 && buffer_match(text, "oklch", 5))
+    {
+
+        struct oklab lab;
+        double chroma = colorarg(args, 1, 0.4);
+
+        lab.l = clampunit(colorarg(args, 0, 1.0));
+        lab.a = chroma * huevalue(args->values[2], 0);
+        lab.b = chroma * huevalue(args->values[2], 1);
+        lab.alpha = coloralpha(args);
+        args->color = packoklab(&lab);
+
+        return 1;
+
+    }
+
+    if (open == 3 && buffer_match(text, "lab", 3))
+    {
+
+        args->color = packlab(clampunit(colorarg(args, 0, 100.0) / 100.0) * 100.0, colorarg(args, 1, 125.0), colorarg(args, 2, 125.0), coloralpha(args));
+
+        return 1;
+
+    }
+
+    if (open == 3 && buffer_match(text, "lch", 3))
+    {
+
+        double chroma = colorarg(args, 1, 150.0);
+
+        args->color = packlab(clampunit(colorarg(args, 0, 100.0) / 100.0) * 100.0, chroma * huevalue(args->values[2], 0), chroma * huevalue(args->values[2], 1), coloralpha(args));
+
+        return 1;
+
+    }
+
+    if ((open == 3 && buffer_match(text, "hsl", 3)) || (open == 4 && buffer_match(text, "hsla", 4)))
+    {
+
+        double hue = number_mod(number_mod(args->values[0], 360.0) + 360.0, 360.0);
+        double saturation = (args->values[1] < 0.0) ? 0.0 : args->values[1] / 100.0;
+        double lightness = args->values[2] / 100.0;
+
+        args->color = packcolor(hslchannel(hue, saturation, lightness, 0.0), hslchannel(hue, saturation, lightness, 8.0), hslchannel(hue, saturation, lightness, 4.0), coloralpha(args));
+
+        return 1;
+
+    }
+
+    if (open == 3 && buffer_match(text, "hwb", 3))
+    {
+
+        args->color = packhwb(args->values[0], colorarg(args, 1, 1.0), colorarg(args, 2, 1.0), coloralpha(args));
+
+        return 1;
+
+    }
+
+    return 0;
 
 }
 
@@ -2807,10 +3157,133 @@ static struct colorvalue parsemixpart(char *text, unsigned int start, unsigned i
 
 }
 
-static unsigned int mixchannel(unsigned int a, unsigned int b, int shift, int weight)
+static void mixhue(struct oklab *mixed, struct oklab *a, struct oklab *b, double weight, unsigned int space)
 {
 
-    return ((((a >> shift) & 0xFF) * weight + ((b >> shift) & 0xFF) * (100 - weight)) / 100) << shift;
+    double ca = number_sqrt(a->a * a->a + a->b * a->b);
+    double cb = number_sqrt(b->a * b->a + b->b * b->b);
+    double ha = number_atan2(a->b, a->a);
+    double hb = number_atan2(b->b, b->a);
+    double chroma;
+    double hue;
+
+    if (ca < 0.0001)
+        ha = hb;
+
+    if (cb < 0.0001)
+        hb = ha;
+
+    if (space == CSS_SPACE_OKLCHLONGER && hb - ha > 0.0 && hb - ha < NUMBER_PI)
+        hb -= 2.0 * NUMBER_PI;
+    else if (space == CSS_SPACE_OKLCHLONGER && hb - ha <= 0.0 && hb - ha > -NUMBER_PI)
+        hb += 2.0 * NUMBER_PI;
+    else if (space == CSS_SPACE_OKLCHINCREASING && hb < ha)
+        hb += 2.0 * NUMBER_PI;
+    else if (space == CSS_SPACE_OKLCHDECREASING && hb > ha)
+        hb -= 2.0 * NUMBER_PI;
+    else if (space == CSS_SPACE_OKLCH && hb - ha > NUMBER_PI)
+        hb -= 2.0 * NUMBER_PI;
+    else if (space == CSS_SPACE_OKLCH && ha - hb > NUMBER_PI)
+        hb += 2.0 * NUMBER_PI;
+
+    chroma = (ca * a->alpha * weight + cb * b->alpha * (1.0 - weight)) / mixed->alpha;
+    hue = ha * weight + hb * (1.0 - weight);
+    mixed->a = chroma * number_cos(hue);
+    mixed->b = chroma * number_sin(hue);
+
+}
+
+static unsigned int mixcolors(unsigned int first, unsigned int second, double weight, double scale, unsigned int space)
+{
+
+    struct oklab a;
+    struct oklab b;
+    struct oklab mixed;
+
+    if (space == CSS_SPACE_SRGB)
+    {
+
+        a.l = ((first >> 16) & 0xFF) / 255.0;
+        a.a = ((first >> 8) & 0xFF) / 255.0;
+        a.b = (first & 0xFF) / 255.0;
+        a.alpha = ((first >> 24) & 0xFF) / 255.0;
+        b.l = ((second >> 16) & 0xFF) / 255.0;
+        b.a = ((second >> 8) & 0xFF) / 255.0;
+        b.b = (second & 0xFF) / 255.0;
+        b.alpha = ((second >> 24) & 0xFF) / 255.0;
+
+    }
+
+    else
+    {
+
+        unpackoklab(&a, first);
+        unpackoklab(&b, second);
+
+    }
+
+    mixed.alpha = a.alpha * weight + b.alpha * (1.0 - weight);
+
+    if (mixed.alpha > 0.0)
+    {
+
+        mixed.l = (a.l * a.alpha * weight + b.l * b.alpha * (1.0 - weight)) / mixed.alpha;
+        mixed.a = (a.a * a.alpha * weight + b.a * b.alpha * (1.0 - weight)) / mixed.alpha;
+        mixed.b = (a.b * a.alpha * weight + b.b * b.alpha * (1.0 - weight)) / mixed.alpha;
+
+        if (space >= CSS_SPACE_OKLCH)
+            mixhue(&mixed, &a, &b, weight, space);
+
+    }
+
+    else
+    {
+
+        mixed.l = 0.0;
+        mixed.a = 0.0;
+        mixed.b = 0.0;
+
+    }
+
+    mixed.alpha *= scale;
+
+    return (space == CSS_SPACE_SRGB) ? packcolor(mixed.l, mixed.a, mixed.b, mixed.alpha) : packoklab(&mixed);
+
+}
+
+static unsigned int parsespace(char *text, unsigned int length)
+{
+
+    if (matchword(text, length, "srgb"))
+        return CSS_SPACE_SRGB;
+
+    if (matchword(text, length, "oklch") || matchword(text, length, "lch") || matchword(text, length, "hsl") || matchword(text, length, "hwb"))
+        return CSS_SPACE_OKLCH;
+
+    return CSS_SPACE_OKLAB;
+
+}
+
+static unsigned int parsehuemethod(char *text, unsigned int length)
+{
+
+    if (matchword(text, length, "longer"))
+        return CSS_SPACE_OKLCHLONGER;
+
+    if (matchword(text, length, "increasing"))
+        return CSS_SPACE_OKLCHINCREASING;
+
+    if (matchword(text, length, "decreasing"))
+        return CSS_SPACE_OKLCHDECREASING;
+
+    return CSS_SPACE_OKLCH;
+
+}
+
+unsigned int css_mixcolors(unsigned int first, unsigned int second, unsigned int weight, unsigned int space)
+{
+
+    return mixcolors(first, second, weight / 1000.0, 1.0, space);
 
 }
 
@@ -2821,11 +3294,16 @@ static struct colorvalue parsemix(char *text, unsigned int length)
     unsigned int close = findclose(text, open, length);
     unsigned int first = findstop(text, open + 1, close, ",");
     unsigned int second = findstop(text, first + 1, close, ",");
+    unsigned int space = skipspace(text, open + 1, first);
+    unsigned int spaceend = first;
+    unsigned int method;
+    unsigned int mode;
     int p1 = -1;
     int p2 = -1;
     struct colorvalue a;
     struct colorvalue b;
     int weight;
+    int total;
 
     if (close >= length || second >= close)
         return colorvalue(0, 0);
@@ -2836,10 +3314,23 @@ static struct colorvalue parsemix(char *text, unsigned int length)
     if (!a.valid || !b.valid || a.value == CSS_CURRENTCOLOR || b.value == CSS_CURRENTCOLOR)
         return colorvalue(0, 0);
 
-    weight = (p1 >= 0 && p2 >= 0 && p1 + p2 > 0) ? p1 * 100 / (p1 + p2) : (p1 >= 0) ? p1 : (p2 >= 0) ? 100 - p2 : 50;
-    weight = (weight < 0) ? 0 : (weight > 100) ? 100 : weight;
+    while (spaceend > space && isspace(text[spaceend - 1]))
+        spaceend--;
 
-    return colorvalue(mixchannel(a.value, b.value, 24, weight) | mixchannel(a.value, b.value, 16, weight) | mixchannel(a.value, b.value, 8, weight) | mixchannel(a.value, b.value, 0, weight), 1);
+    total = (p1 >= 0 && p2 >= 0) ? p1 + p2 : 100;
+    weight = (p1 >= 0 && p2 >= 0 && total > 0) ? p1 * 100 / total : (p1 >= 0) ? p1 : (p2 >= 0) ? 100 - p2 : 50;
+    weight = (weight < 0) ? 0 : (weight > 100) ? 100 : weight;
+    total = (total > 100) ? 100 : (total < 0) ? 0 : total;
+
+    space = skipspace(text, space + 2, spaceend);
+    method = findstop(text, space, spaceend, " ");
+    mode = parsespace(text + space, method - space);
+    method = skipspace(text, method, spaceend);
+
+    if (mode == CSS_SPACE_OKLCH && method < spaceend)
+        mode = parsehuemethod(text + method, findstop(text, method, spaceend, " ") - method);
+
+    return colorvalue(mixcolors(a.value, b.value, weight / 100.0, total / 100.0, mode), 1);
 
 }
 
@@ -2882,8 +3373,14 @@ static struct colorvalue parsecolor(char *text, unsigned int length)
     if (length > 4 && (buffer_match(text, "rgb(", 4) || buffer_match(text, "rgba(", 5)))
         return parsefunctioncolor(text, length);
 
-    if (length > 4 && (buffer_match(text, "hsl(", 4) || buffer_match(text, "hsla(", 5)))
-        return parsehsl(text, length);
+    if (length > 4 && (buffer_match(text, "oklab(", 6) || buffer_match(text, "oklch(", 6) || buffer_match(text, "lab(", 4) || buffer_match(text, "lch(", 4) || buffer_match(text, "hwb(", 4) || buffer_match(text, "hsl(", 4) || buffer_match(text, "hsla(", 5) || buffer_match(text, "color(", 6)))
+    {
+
+        struct colorargs args;
+
+        return (parsespacecolor(&args, text, length)) ? colorvalue(args.color, 1) : colorvalue(0, 0);
+
+    }
 
     if (length > 10 && buffer_match(text, "color-mix(", 10))
         return parsemix(text, length);
@@ -3909,6 +4406,13 @@ static void addstop(struct css_gradient *gradient, unsigned int color, int posit
 
 }
 
+static unsigned int islegacycolor(char *text, unsigned int length)
+{
+
+    return !(length > 4 && (buffer_match(text, "oklab(", 6) || buffer_match(text, "oklch(", 6) || buffer_match(text, "lab(", 4) || buffer_match(text, "lch(", 4) || buffer_match(text, "color(", 6) || buffer_match(text, "color-mix(", 10)));
+
+}
+
 static unsigned int parsestop(struct context *context, struct css_gradient *gradient, char *text, unsigned int length)
 {
 
@@ -3954,7 +4458,64 @@ static unsigned int parsestop(struct context *context, struct css_gradient *grad
 
     }
 
-    return 1;
+    return (islegacycolor(token + spans[0].start, spans[0].length)) ? 1 : 2;
+
+}
+
+static unsigned int parseinterpolation(struct css_gradient *gradient, char *text, unsigned int length, char *rest)
+{
+
+    struct span spans[INTERPOLATIONSPANS];
+    char source[EXPANDSIZE];
+    unsigned int count;
+    unsigned int found = 0;
+    unsigned int used = 0;
+    unsigned int i;
+
+    rest[0] = '\0';
+
+    if (length >= EXPANDSIZE)
+        return 0;
+
+    buffer_copy(source, text, length);
+
+    source[length] = '\0';
+    count = countspans(source, spans, INTERPOLATIONSPANS);
+
+    for (i = 0; i < count; i++)
+    {
+
+        if (matchword(source + spans[i].start, spans[i].length, "in") && i + 1 < count)
+        {
+
+            gradient->space = parsespace(source + spans[i + 1].start, spans[i + 1].length);
+            found = 1;
+            i++;
+
+            if (gradient->space == CSS_SPACE_OKLCH && i + 2 < count && matchword(source + spans[i + 2].start, spans[i + 2].length, "hue"))
+            {
+
+                gradient->space = parsehuemethod(source + spans[i + 1].start, spans[i + 1].length);
+                i += 2;
+
+            }
+
+            continue;
+
+        }
+
+        if (used)
+            rest[used++] = ' ';
+
+        buffer_copy(rest + used, source + spans[i].start, spans[i].length);
+
+        used += spans[i].length;
+
+    }
+
+    rest[used] = '\0';
+
+    return found;
 
 }
 
@@ -3967,12 +4528,15 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
     unsigned int close = findclose(text, open, length);
     unsigned int start = open + 1;
     unsigned int first = 1;
+    unsigned int interpolated = 0;
+    unsigned int modern = 0;
 
     if (sheet->gradientcount >= CSS_GRADIENTS || close >= length)
         return 0;
 
     gradient = &sheet->gradients[sheet->gradientcount];
     gradient->radial = contains(text, open, "radial");
+    gradient->space = CSS_SPACE_SRGB;
     gradient->count = 0;
     gradient->angle = 180;
     gradient->x = 500;
@@ -3984,17 +4548,33 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
     {
 
         unsigned int stop = findstop(text, start, close, ",");
+        char rest[EXPANDSIZE];
+        unsigned int added = 0;
 
         start = skipspace(text, start, stop);
 
-        if (first && !gradient->radial && parseangle(text + start, stop - start) >= 0)
+        if (first && parseinterpolation(gradient, text + start, stop - start, rest))
+        {
+
+            unsigned int restlength = cstring_length(rest);
+
+            interpolated = 1;
+
+            if (restlength && !gradient->radial && parseangle(rest, restlength) >= 0)
+                gradient->angle = parseangle(rest, restlength);
+            else if (restlength && gradient->radial)
+                parseshape(gradient, rest);
+
+        }
+
+        else if (first && !gradient->radial && parseangle(text + start, stop - start) >= 0)
         {
 
             gradient->angle = parseangle(text + start, stop - start);
 
         }
 
-        else if (!parsestop(context, gradient, text + start, stop - start))
+        else if (!(added = parsestop(context, gradient, text + start, stop - start)))
         {
 
             if (!first || !gradient->radial)
@@ -4015,6 +4595,9 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
 
         }
 
+        if (added == 2)
+            modern = 1;
+
         first = 0;
         start = stop + 1;
 
@@ -4022,6 +4605,9 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
 
     if (gradient->count < 2)
         return 0;
+
+    if (modern && !interpolated)
+        gradient->space = CSS_SPACE_OKLAB;
 
     return ++sheet->gradientcount;
 
@@ -4426,7 +5012,7 @@ static void setbackground(struct context *context, char *value, unsigned int ima
         if (image)
             continue;
 
-        if (slash < length)
+        if (slash < length && !parsed.valid)
         {
 
             if (slash && positioncount < 4)

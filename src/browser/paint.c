@@ -11,6 +11,8 @@
 #define CONTROLACCENT                   0xFF0075FF
 #define CONTROLBORDER                   0xFF767676
 #define SINES                           91
+#define RAMPSTEPS                       32
+#define RAMPS                           ((CSS_STOPS - 1) * RAMPSTEPS)
 #define LIMIT                           30000
 #define INLINES                         16
 
@@ -277,6 +279,7 @@ struct shade
     int rx;
     int ry;
     int positions[CSS_STOPS];
+    unsigned int ramp[RAMPS];
 
 };
 
@@ -306,6 +309,21 @@ static unsigned int stopcolor(struct shade *shade, int t)
                 return b->color;
 
             t -= shade->positions[i - 1];
+
+            if (gradient->space != CSS_SPACE_SRGB)
+            {
+
+                int scaled = t * (RAMPSTEPS - 1);
+                unsigned int index = (i - 1) * RAMPSTEPS + scaled / range;
+
+                if (scaled / range >= RAMPSTEPS - 1)
+                    return shade->ramp[i * RAMPSTEPS - 1];
+
+                ca = (shade->ramp[index] >> 24) ? shade->ramp[index] : (shade->ramp[index + 1] & 0xFFFFFF);
+                cb = (shade->ramp[index + 1] >> 24) ? shade->ramp[index + 1] : (shade->ramp[index] & 0xFFFFFF);
+                t = scaled % range;
+
+            }
 
             return mixchannel(ca, cb, 24, t, range) | mixchannel(ca, cb, 16, t, range) | mixchannel(ca, cb, 8, t, range) | mixchannel(ca, cb, 0, t, range);
 
@@ -368,6 +386,22 @@ static void initshade(struct shade *shade, struct css_gradient *gradient, struct
     shade->ry = box->h * gradient->height / 1000;
 
     spreadstops(shade, (gradient->radial) ? shade->rx : shade->length);
+
+    if (gradient->space != CSS_SPACE_SRGB)
+    {
+
+        unsigned int i;
+        unsigned int k;
+
+        for (i = 1; i < gradient->count; i++)
+        {
+
+            for (k = 0; k < RAMPSTEPS; k++)
+                shade->ramp[(i - 1) * RAMPSTEPS + k] = css_mixcolors(gradient->stops[i - 1].color, gradient->stops[i].color, 1000 - k * 1000 / (RAMPSTEPS - 1), gradient->space);
+
+        }
+
+    }
 
 }
 

@@ -7372,6 +7372,22 @@ static struct js_value lookup(struct js_engine *js, unsigned int scope, unsigned
 
     }
 
+    {
+
+        unsigned int node;
+
+        for (node = 1; node < js->document->nodecount; node++)
+        {
+
+            char *id = (js->document->nodes[node].type == HTML_NODE_ELEMENT) ? html_getattribute(js->document, node, "id") : 0;
+
+            if (id && cstring_match(id, text) && topnode(js, node) == js->document->html)
+                return elementvalue(js, node);
+
+        }
+
+    }
+
     throwerror(js, NATIVE_REFERENCEERROR, "Variable is not defined");
 
     return undefined();
