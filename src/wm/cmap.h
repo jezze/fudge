@@ -15,10 +15,9 @@
 #define CMAP_TEXTNORMAL                 14
 #define CMAP_TEXTSELECTED               15
 #define CMAP_TEXTDISABLED               16
-#define CMAP_CURSORSHADOW               17
-#define CMAP_CURSORBODY                 18
-#define CMAP_CURSORLIGHT                19
-#define CMAP_COLORS                     20
+#define CMAP_CURSORBODY                 17
+#define CMAP_CURSORLIGHT                18
+#define CMAP_COLORS                     19
 
 unsigned int cmap_get(unsigned int color);
 void cmap_set(char *name, unsigned int value);

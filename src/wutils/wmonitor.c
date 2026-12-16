@@ -451,8 +451,8 @@ static void loadtheme(void)
     {
 
         colors = mq_find(&document, "colors");
-        graphcolor = getcolor(&document, colors, "background-accent", DEFAULTGRAPHCOLOR);
-        gridcolor = getcolor(&document, colors, "background-light", DEFAULTGRIDCOLOR);
+        graphcolor = getcolor(&document, colors, "frame-accent", DEFAULTGRAPHCOLOR);
+        gridcolor = getcolor(&document, colors, "frame-normal", DEFAULTGRIDCOLOR);
 
     }
 

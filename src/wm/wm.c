@@ -579,7 +579,7 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
 static void loadcursor(unsigned int type, char *name, int hotx, int hoty)
 {
 
-    unsigned int shadow = cmap_get(CMAP_CURSORSHADOW);
+    unsigned int shadow = cmap_get(CMAP_SHADOW);
     unsigned int body = cmap_get(CMAP_CURSORBODY);
     unsigned int dark = 0;
     unsigned int light = cmap_get(CMAP_CURSORLIGHT);

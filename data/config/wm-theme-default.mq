@@ -18,7 +18,6 @@
     { name "text-normal"               value "E8D2DADA" }
     { name "text-selected"             value "E8FFFFFF" }
     { name "text-disabled"             value "E8828A8A" }
-    { name "cursor-shadow"             value "E8020A0A" }
     { name "cursor-body"               value "E8121A1A" }
     { name "cursor-light"              value "E8FFFFFF" }
   ]
