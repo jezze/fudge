@@ -134,7 +134,7 @@ static unsigned int getframecolor(unsigned int shade)
     {
 
     case SHADE_FOCUS:
-        return cmap_tint(cmap_get(CMAP_FRAME), 2);
+        return cmap_tint(cmap_get(CMAP_FRAME), 4);
 
     }
 
@@ -182,7 +182,7 @@ static void blithoverframe(struct blit_display *display, struct util_region *reg
 static void blitraised(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int base, unsigned int lift, unsigned int shade)
 {
 
-    unsigned int body = (shade == SHADE_FOCUS) ? cmap_tint(base, 2) : base;
+    unsigned int body = (shade == SHADE_FOCUS) ? cmap_tint(base, 4) : base;
 
     blit_frame(display, region, line, x0, x2, cmap_tint(base, lift), cmap_shade(body, 2), body);
     blithover(display, region, line, x0, x2, shade);
@@ -1196,7 +1196,7 @@ static void renderselect(struct blit_display *display, struct widget *widget, in
     int textx2 = util_min(x2, right - (int)padding.w - CONFIG_SELECT_ARROW_WIDTH);
 
     if (shade == SHADE_FOCUS)
-        blit_frame(display, &widget->placement, line, x0, x2, cmap_tint(cmap_get(CMAP_ACCENT), 2), cmap_shade(cmap_get(CMAP_ACCENT), 2), cmap_get(CMAP_ACCENT));
+        blitraised(display, &widget->placement, line, x0, x2, cmap_get(CMAP_ACCENT), 16, SHADE_NORMAL);
     else
         blitsunken(display, &widget->placement, line, x0, x2, getframecolor(shade));
 
@@ -1247,6 +1247,16 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
 
 }
 
+static void tintline(struct blit_display *display, unsigned int count, int x0, int x2)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < count; i++)
+        blit_tintline(display, cmap_get(CMAP_TINT), x0, x2);
+
+}
+
 static void renderitem(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
@@ -1254,8 +1264,10 @@ static void renderitem(struct blit_display *display, struct widget *widget, int 
 
     if (widget->selected)
         blit_alphaline(display, cmap_get(CMAP_ACCENT), x0, x2);
-    else if (shade == SHADE_HOVER || shade == SHADE_FOCUS)
-        blit_tintline(display, cmap_get(CMAP_TINT), x0, x2);
+    else if (shade == SHADE_HOVER)
+        tintline(display, 1, x0, x2);
+    else if (shade == SHADE_FOCUS)
+        tintline(display, 4, x0, x2);
 
 }
 
