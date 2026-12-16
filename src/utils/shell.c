@@ -542,10 +542,10 @@ static void ondata(struct message *message)
 static void onstatus(struct message *message)
 {
 
-    struct message_status *status = message_validate(MESSAGE_TYPE_STATUS, message->data, message->length);
-
     if (message->source == sh)
     {
+
+        struct message_status *status = message_validate(MESSAGE_TYPE_STATUS, message->data, message->length);
 
         sh = 0;
 

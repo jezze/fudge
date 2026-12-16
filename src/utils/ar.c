@@ -115,12 +115,20 @@ static unsigned int putheader(char *name, char *mode, unsigned int size, unsigne
 static unsigned int ishostelf(unsigned char *raw)
 {
 
-    unsigned short value = 1;
-    unsigned char bytes[2];
+    if (buffer_match(raw, "\177ELF", 4))
+    {
 
-    buffer_copy(bytes, &value, 2);
+        unsigned int class = (sizeof (unsigned long) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32;
+        unsigned short value = 1;
+        unsigned char bytes[2];
 
-    return buffer_match(raw, "\177ELF", 4) && raw[ELF_IDENTITY_CLASS] == ((sizeof (unsigned long) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32) && raw[ELF_IDENTITY_CLASS + 1] == ((bytes[0]) ? ELF_IDENTITY_DATA_2LSB : ELF_IDENTITY_DATA_2MSB);
+        buffer_copy(bytes, &value, 2);
+
+        return raw[ELF_IDENTITY_CLASS] == class && raw[ELF_IDENTITY_CLASS + 1] == ((bytes[0]) ? ELF_IDENTITY_DATA_2LSB : ELF_IDENTITY_DATA_2MSB);
+
+    }
+
+    return 0;
 
 }
 
@@ -228,7 +236,10 @@ static unsigned int addsymbols(unsigned int member, unsigned int target, unsigne
 
     }
 
-    if (i == shcount || !symtab.esize || symtab.esize > CHUNKSIZE || !readsection(target, id, shoffset, symtab.link, shsize, &strtab))
+    if (i == shcount || !symtab.esize || symtab.esize > CHUNKSIZE)
+        return 1;
+
+    if (!readsection(target, id, shoffset, symtab.link, shsize, &strtab))
         return 1;
 
     total = symtab.size / symtab.esize;
@@ -279,8 +290,13 @@ static unsigned int addsymbols(unsigned int member, unsigned int target, unsigne
 
         }
 
-        if ((bind == BIND_GLOBAL || bind == BIND_WEAK || bind == BIND_UNIQUE) && shindex != ELF_SECTION_INDEX_UNDEFINED && name < strtab.size && !addsymbol(member, target, id, strtab.offset + name))
-            return 0;
+        if ((bind == BIND_GLOBAL || bind == BIND_WEAK || bind == BIND_UNIQUE) && shindex != ELF_SECTION_INDEX_UNDEFINED)
+        {
+
+            if (name < strtab.size && !addsymbol(member, target, id, strtab.offset + name))
+                return 0;
+
+        }
 
     }
 
@@ -476,20 +492,19 @@ static void createarchive(void)
 
     }
 
-    if (put(MAGIC, MAGICSIZE) && putindex(count) && (!nlongnames || (putheader("//", "", nlongnames + padding(nlongnames), 0) && put(longnames, nlongnames) && put("\n", padding(nlongnames)))))
+    if (put(MAGIC, MAGICSIZE) && putindex(count))
     {
 
+        unsigned int valid = 1;
         unsigned int i;
 
-        for (i = 0; i < count; i++)
-        {
+        if (nlongnames)
+            valid = putheader("//", "", nlongnames + padding(nlongnames), 0) && put(longnames, nlongnames) && put("\n", padding(nlongnames));
 
-            if (!putmember(i))
-                break;
+        for (i = 0; valid && i < count; i++)
+            valid = putmember(i);
 
-        }
-
-        if (i == count)
+        if (valid)
             return;
 
     }
@@ -509,7 +524,16 @@ static void listarchive(void)
     char magic[MAGICSIZE];
     struct record record;
 
-    if (!id || !fs_stat(target, id, &record) || fs_read_full(target, id, magic, MAGICSIZE, 0) != MAGICSIZE || !buffer_match(magic, MAGIC, MAGICSIZE))
+    if (!id || !fs_stat(target, id, &record))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+
+        return;
+
+    }
+
+    if (fs_read_full(target, id, magic, MAGICSIZE, 0) != MAGICSIZE || !buffer_match(magic, MAGIC, MAGICSIZE))
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not an archive: %s\n", path);
@@ -600,10 +624,11 @@ static void onterm(struct message *message)
 {
 
     unsigned int creating = cstring_match(config_getstring("create"), "on");
+    unsigned int valid = (creating) ? npaths >= 2 && npaths <= PATHS : npaths == 1;
 
     source = message->source;
 
-    if (npaths > PATHS || (creating && npaths < 2) || (!creating && npaths != 1))
+    if (!valid)
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: ar <archive> or ar -create on <file>... <archive>\n");

@@ -110,8 +110,13 @@ static void scandirectory(char *directory, char *skip, char *prefix, unsigned in
 
                     struct record *record = (struct record *)(data + i);
 
-                    if (record->length >= prefixcount && buffer_match(record->name, prefix, prefixcount) && !(skip && hasfile(skip, record)))
-                        addmatch(record);
+                    if (record->length >= prefixcount && buffer_match(record->name, prefix, prefixcount))
+                    {
+
+                        if (!skip || !hasfile(skip, record))
+                            addmatch(record);
+
+                    }
 
                     offset = record->offset;
 

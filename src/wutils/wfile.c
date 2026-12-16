@@ -185,7 +185,10 @@ static unsigned int canrename(void)
     char newpath[256];
     unsigned int target;
 
-    if (!length || buffer_findbyte(newname, length, '/') < length || buffer_findbyte(newname, length, ':') < length || buffer_findbyte(newname, length, '"') < length)
+    if (!length)
+        return 0;
+
+    if (buffer_findbyte(newname, length, '/') < length || buffer_findbyte(newname, length, ':') < length || buffer_findbyte(newname, length, '"') < length)
         return 0;
 
     if (cstring_match(newname, filepath + fs_dirlength(filepath)))

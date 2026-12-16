@@ -483,53 +483,58 @@ static unsigned int makeshortname(struct fat_entry *entry, char *name, unsigned 
 
     }
 
-    if (dot && dot <= 8 && dot != length - 1 && length - dot <= 4)
+    if (dot && dot <= 8)
     {
 
-        unsigned int cases[2];
-
-        cases[0] = 0;
-        cases[1] = 0;
-
-        buffer_write(entry->name, 11, "           ", 11, 0);
-
-        for (i = 0; i < length; i++)
+        if (dot != length - 1 && length - dot <= 4)
         {
 
-            unsigned int part = (i > dot);
-            unsigned char c = name[i];
+            unsigned int cases[2];
 
-            if (i == dot)
-                continue;
+            cases[0] = 0;
+            cases[1] = 0;
 
-            if (c >= 'a' && c <= 'z')
+            buffer_write(entry->name, 11, "           ", 11, 0);
+
+            for (i = 0; i < length; i++)
             {
 
-                cases[part] |= 1;
-                c -= 32;
+                unsigned int part = (i > dot);
+                unsigned char c = name[i];
+
+                if (i == dot)
+                    continue;
+
+                if (c >= 'a' && c <= 'z')
+                {
+
+                    cases[part] |= 1;
+                    c -= 32;
+
+                }
+
+                else if (c >= 'A' && c <= 'Z')
+                {
+
+                    cases[part] |= 2;
+
+                }
+
+                if (!isshortchar(c))
+                    return 0;
+
+                entry->name[(part) ? 8 + i - dot - 1 : i] = c;
 
             }
 
-            else if (c >= 'A' && c <= 'Z')
-            {
-
-                cases[part] |= 2;
-
-            }
-
-            if (!isshortchar(c))
+            if (cases[0] == 3 || cases[1] == 3)
                 return 0;
 
-            entry->name[(part) ? 8 + i - dot - 1 : i] = c;
+            entry->lowercase = ((cases[0] == 1) ? FAT_LOWERCASE_NAME : 0) | ((cases[1] == 1) ? FAT_LOWERCASE_EXTENSION : 0);
+
+            return 1;
 
         }
-
-        if (cases[0] == 3 || cases[1] == 3)
-            return 0;
-
-        entry->lowercase = ((cases[0] == 1) ? FAT_LOWERCASE_NAME : 0) | ((cases[1] == 1) ? FAT_LOWERCASE_EXTENSION : 0);
-
-        return 1;
 
     }
 
@@ -617,10 +622,17 @@ static unsigned int getlongname(unsigned short *units, char *name)
 
         unsigned int codepoint = units[i];
 
-        if (codepoint >= 0xD800 && codepoint < 0xDC00 && i + 1 < UNITSIZE && units[i + 1] >= 0xDC00 && units[i + 1] < 0xE000)
-            codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (units[++i] - 0xDC00);
-        else if (codepoint >= 0xD800 && codepoint < 0xE000)
-            codepoint = 0xFFFD;
+        if (codepoint >= 0xD800 && codepoint < 0xE000)
+        {
+
+            unsigned int low = (i + 1 < UNITSIZE) ? units[i + 1] : 0;
+
+            if (codepoint < 0xDC00 && low >= 0xDC00 && low < 0xE000)
+                codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (units[++i] - 0xDC00);
+            else
+                codepoint = 0xFFFD;
+
+        }
 
         length += utf8_write(name + length, NAMESIZE - 1 - length, codepoint);
 
@@ -735,7 +747,14 @@ static unsigned int findentry(unsigned int id, char *path, unsigned int length)
         {
 
             if (matchname(name, path, length))
-                return (gettype(&entry) == RECORD_TYPE_DIRECTORY && !fat_read16(&entry.clusterhigh) && !fat_read16(&entry.clusterlow)) ? ROOT : id;
+            {
+
+                if (gettype(&entry) == RECORD_TYPE_DIRECTORY && !fat_read16(&entry.clusterhigh) && !fat_read16(&entry.clusterlow))
+                    return ROOT;
+
+                return id;
+
+            }
 
         }
 
@@ -975,8 +994,13 @@ static unsigned int hasshortname(unsigned int first, unsigned char *name)
         if (entry->name[0] == FAT_ENTRY_END)
             return 0;
 
-        if (entry->name[0] != FAT_ENTRY_DELETED && entry->attributes != FAT_ATTRIBUTE_LONGNAME && buffer_match(entry->name, name, 11))
-            return 1;
+        if (entry->name[0] != FAT_ENTRY_DELETED && entry->attributes != FAT_ATTRIBUTE_LONGNAME)
+        {
+
+            if (buffer_match(entry->name, name, 11))
+                return 1;
+
+        }
 
     }
 
@@ -1096,7 +1120,10 @@ static unsigned int createlongname(unsigned int first, struct fat_entry *entry, 
         unsigned int codepoint;
         unsigned int n = utf8_read(name + i, length - i, &codepoint);
 
-        if ((codepoint == 0xFFFD && n == 1) || !islongchar(codepoint) || total + (codepoint >= 0x10000) >= 255)
+        if ((codepoint == 0xFFFD && n == 1) || !islongchar(codepoint))
+            return 0;
+
+        if (total + (codepoint >= 0x10000) >= 255)
             return 0;
 
         if (codepoint >= 0x10000)

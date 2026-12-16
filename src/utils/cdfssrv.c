@@ -210,18 +210,25 @@ static void getjolietname(struct cursor *cursor, unsigned int offset, unsigned i
         if (codepoint == ';')
             break;
 
-        if (codepoint >= 0xD800 && codepoint < 0xDC00 && i + 3 < count && cache[offset + i + 2] >= 0xDC && cache[offset + i + 2] < 0xE0)
+        if (codepoint >= 0xD800 && codepoint < 0xE000)
         {
 
-            codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (((cache[offset + i + 2] << 8) | cache[offset + i + 3]) - 0xDC00);
-            i += 2;
+            unsigned int low = (i + 3 < count) ? (cache[offset + i + 2] << 8) | cache[offset + i + 3] : 0;
 
-        }
+            if (codepoint < 0xDC00 && low >= 0xDC00 && low < 0xE000)
+            {
 
-        else if (codepoint >= 0xD800 && codepoint < 0xE000)
-        {
+                codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (low - 0xDC00);
+                i += 2;
 
-            codepoint = 0xFFFD;
+            }
+
+            else
+            {
+
+                codepoint = 0xFFFD;
+
+            }
 
         }
 
@@ -491,7 +498,10 @@ static unsigned int stat(unsigned int id, struct record *record)
 static unsigned int isjoliet(struct cdfs_descriptor *descriptor)
 {
 
-    return descriptor->escape[0] == '%' && descriptor->escape[1] == '/' && (descriptor->escape[2] == '@' || descriptor->escape[2] == 'C' || descriptor->escape[2] == 'E');
+    if (buffer_match(descriptor->escape, "%/", 2))
+        return descriptor->escape[2] == '@' || descriptor->escape[2] == 'C' || descriptor->escape[2] == 'E';
+
+    return 0;
 
 }
 
@@ -500,12 +510,19 @@ static unsigned int hassusp(void)
 
     struct cdfs_entry *entry = (struct cdfs_entry *)cache;
 
-    if (readsector(root / ENTRIES) && checkentry(0) && entry->length >= CDFS_ENTRYSIZE + 8 && cache[CDFS_ENTRYSIZE + 1] == 'S' && cache[CDFS_ENTRYSIZE + 2] == 'P' && cache[CDFS_ENTRYSIZE + 5] == 0xBE && cache[CDFS_ENTRYSIZE + 6] == 0xEF)
+    if (readsector(root / ENTRIES) && checkentry(0) && entry->length >= CDFS_ENTRYSIZE + 8)
     {
 
-        suspskip = cache[CDFS_ENTRYSIZE + 7];
+        unsigned char *field = &cache[CDFS_ENTRYSIZE];
 
-        return 1;
+        if (field[1] == 'S' && field[2] == 'P' && field[5] == 0xBE && field[6] == 0xEF)
+        {
+
+            suspskip = field[7];
+
+            return 1;
+
+        }
 
     }
 

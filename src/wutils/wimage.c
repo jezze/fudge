@@ -238,8 +238,13 @@ static void rotate(unsigned int right)
 static void flush(struct writer *writer)
 {
 
-    if (writer->count && !writer->failed && fs_write_all(writer->target, writer->id, writer->buffer, writer->count, writer->offset) != writer->count)
-        writer->failed = 1;
+    if (writer->count && !writer->failed)
+    {
+
+        if (fs_write_all(writer->target, writer->id, writer->buffer, writer->count, writer->offset) != writer->count)
+            writer->failed = 1;
+
+    }
 
     writer->offset += writer->count;
     writer->count = 0;
@@ -415,15 +420,20 @@ static unsigned int writeimage(char *name)
 
     cstring_write_fmt(backup, 256, 0, "%s~\\0", base);
 
-    if (pixels && parent && writefile(target, parent, backup, pixels) && writefile(target, parent, base, pixels))
+    if (pixels && parent)
     {
 
-        unsigned int id = fs_walk(target, parent, backup);
+        if (writefile(target, parent, backup, pixels) && writefile(target, parent, base, pixels))
+        {
 
-        if (id)
-            fs_remove(target, parent, id);
+            unsigned int id = fs_walk(target, parent, backup);
 
-        saved = 1;
+            if (id)
+                fs_remove(target, parent, id);
+
+            saved = 1;
+
+        }
 
     }
 

@@ -911,8 +911,13 @@ static void join(unsigned int n)
 
         deleterange(end, next);
 
-        if (end > linestart(end) && end < textcount && text[end] != '\n' && text[end - 1] != ' ')
-            insertbyte(end, ' ');
+        if (end > linestart(end) && end < textcount)
+        {
+
+            if (text[end] != '\n' && text[end - 1] != ' ')
+                insertbyte(end, ' ');
+
+        }
 
         cursor = end;
 
@@ -1136,6 +1141,7 @@ static unsigned int writefile(char *name)
     unsigned int newline = eol && textcount;
     unsigned int lines = (textcount) ? linenumber(textcount) + 1 : 0;
     unsigned int size = textcount + newline;
+    unsigned int written;
     unsigned int id;
 
     if (!parent || !cstring_length(base))
@@ -1159,8 +1165,12 @@ static unsigned int writefile(char *name)
     }
 
     id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
+    written = id && fs_write_all(target, id, text, textcount, 0) == textcount;
 
-    if (!id || fs_write_all(target, id, text, textcount, 0) != textcount || (newline && fs_write_all(target, id, "\n", 1, textcount) != 1))
+    if (written && newline)
+        written = fs_write_all(target, id, "\n", 1, textcount) == 1;
+
+    if (!written)
     {
 
         setmessage("E212: Can't write file: %s\\0", name, (void *)0, (void *)0);
@@ -1567,13 +1577,18 @@ static void normalkey(unsigned int key)
 
     }
 
-    if (key < 0x80 && cstring_isdigit(key) && (key != '0' || count))
+    if (key < 0x80 && cstring_isdigit(key))
     {
 
-        count = count * 10 + cstring_toint(key);
-        keepwant = 1;
+        if (key != '0' || count)
+        {
 
-        return;
+            count = count * 10 + cstring_toint(key);
+            keepwant = 1;
+
+            return;
+
+        }
 
     }
 
@@ -1685,8 +1700,13 @@ static void insertkey(unsigned int key)
         break;
 
     default:
-        if ((key == 0x09 || key >= 0x20) && key < 0x100 && key != 0x7F && insertbyte(cursor, key))
-            cursor++;
+        if ((key == 0x09 || key >= 0x20) && key < 0x100 && key != 0x7F)
+        {
+
+            if (insertbyte(cursor, key))
+                cursor++;
+
+        }
 
         break;
 
@@ -1803,13 +1823,18 @@ static void visualkey(unsigned int key)
 
     }
 
-    if (key < 0x80 && cstring_isdigit(key) && (key != '0' || count))
+    if (key < 0x80 && cstring_isdigit(key))
     {
 
-        count = count * 10 + cstring_toint(key);
-        keepwant = 1;
+        if (key != '0' || count)
+        {
 
-        return;
+            count = count * 10 + cstring_toint(key);
+            keepwant = 1;
+
+            return;
+
+        }
 
     }
 
@@ -1911,8 +1936,13 @@ static void onkey(unsigned int key)
     if (cursor > textcount)
         cursor = textcount;
 
-    if ((mode == MODE_NORMAL || mode == MODE_VISUAL) && cursor == lineend(cursor) && cursor > linestart(cursor))
-        cursor = prevchar(cursor);
+    if (mode == MODE_NORMAL || mode == MODE_VISUAL)
+    {
+
+        if (cursor == lineend(cursor) && cursor > linestart(cursor))
+            cursor = prevchar(cursor);
+
+    }
 
     if (mode == MODE_VISUAL || previous == MODE_VISUAL)
         redraw = REDRAW_ALL;
@@ -2053,13 +2083,18 @@ static void drawline(unsigned int row, unsigned int start)
 
     }
 
-    if (pos < textcount && text[pos] == '\n' && (pos == start || !visuallines) && column >= left && column < left + columns)
+    if (pos < textcount && text[pos] == '\n' && (pos == start || !visuallines))
     {
 
-        reversed = highlight(pos, reversed);
+        if (column >= left && column < left + columns)
+        {
 
-        if (reversed)
-            emitbyte(' ');
+            reversed = highlight(pos, reversed);
+
+            if (reversed)
+                emitbyte(' ');
+
+        }
 
     }
 

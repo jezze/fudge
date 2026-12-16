@@ -643,9 +643,16 @@ static void getextentroot(struct ext2_node *node, struct extentroot *root)
 static unsigned int isextentheader(struct ext2_extentheader *header, unsigned int size)
 {
 
-    unsigned int max = ext2_read16(&header->max);
+    if (ext2_read16(&header->magic) == EXT2_EXTENTMAGIC)
+    {
 
-    return ext2_read16(&header->magic) == EXT2_EXTENTMAGIC && ext2_read16(&header->entries) <= max && max <= (size - sizeof (struct ext2_extentheader)) / sizeof (struct ext2_extent) && ext2_read16(&header->depth) <= EXT2_EXTENTMAXDEPTH;
+        unsigned int max = ext2_read16(&header->max);
+
+        return ext2_read16(&header->entries) <= max && max <= (size - sizeof (struct ext2_extentheader)) / sizeof (struct ext2_extent) && ext2_read16(&header->depth) <= EXT2_EXTENTMAXDEPTH;
+
+    }
+
+    return 0;
 
 }
 
@@ -803,12 +810,17 @@ static unsigned int insertextent(struct ext2_extentheader *header, unsigned int 
         if (index - block < getextentlength(previous))
             return 0;
 
-        if (length < EXT2_EXTENTMAXLENGTH && block + length == index && !ext2_read16(&previous->startHigh) && ext2_read32(&previous->start) + length == sector)
+        if (length < EXT2_EXTENTMAXLENGTH && block + length == index)
         {
 
-            ext2_write16(&previous->length, length + 1);
+            if (!ext2_read16(&previous->startHigh) && ext2_read32(&previous->start) + length == sector)
+            {
 
-            return 1;
+                ext2_write16(&previous->length, length + 1);
+
+                return 1;
+
+            }
 
         }
 
@@ -1274,14 +1286,16 @@ static unsigned int spliceentry(struct ext2_node *node, unsigned int parentid, u
         struct ext2_entry *entry = getentry(node, offset);
         unsigned int used;
         unsigned int size;
+        unsigned int reserved;
 
         if (!entry)
             break;
 
         used = ext2_read32(&entry->node) ? entrysize(entry->length) : 0;
         size = ext2_read16(&entry->size) - used;
+        reserved = hasmetadatachecksums() && istail(entry);
 
-        if (size >= realsize && !(hasmetadatachecksums() && istail(entry)) && hastail(blockbuffer))
+        if (size >= realsize && !reserved && hastail(blockbuffer))
         {
 
             if (used)
@@ -1426,8 +1440,16 @@ static unsigned int isempty(struct ext2_node *node)
 
         name = (char *)(entry + 1);
 
-        if (ext2_read32(&entry->node) && !(entry->length == 1 && name[0] == '.') && !(entry->length == 2 && name[0] == '.' && name[1] == '.'))
-            return 0;
+        if (ext2_read32(&entry->node))
+        {
+
+            unsigned int isdot = entry->length == 1 && name[0] == '.';
+            unsigned int isdotdot = entry->length == 2 && name[0] == '.' && name[1] == '.';
+
+            if (!isdot && !isdotdot)
+                return 0;
+
+        }
 
         offset += ext2_read16(&entry->size);
 

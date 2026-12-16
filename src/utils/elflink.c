@@ -891,8 +891,21 @@ static unsigned int loadobject(unsigned int file, unsigned int base, unsigned in
     if (type != ELF_TYPE_RELOCATABLE)
         return fail("Not a relocatable object: ", &pool[name]);
 
-    if (mach != ELF_MACHINE_386 && mach != ELF_MACHINE_X86_64 && mach != ELF_MACHINE_ARM && mach != ELF_MACHINE_68K && mach != ELF_MACHINE_AARCH64 && mach != ELF_MACHINE_RISCV)
+    switch (mach)
+    {
+
+    case ELF_MACHINE_386:
+    case ELF_MACHINE_X86_64:
+    case ELF_MACHINE_ARM:
+    case ELF_MACHINE_68K:
+    case ELF_MACHINE_AARCH64:
+    case ELF_MACHINE_RISCV:
+        break;
+
+    default:
         return fail("Unsupported machine: ", &pool[name]);
+
+    }
 
     if (!machine)
     {
@@ -905,7 +918,10 @@ static unsigned int loadobject(unsigned int file, unsigned int base, unsigned in
     if (mach != machine)
         return fail("Machine does not match the first object: ", &pool[name]);
 
-    if (size < ((elfclass == ELF_IDENTITY_CLASS_64) ? sizeof (struct elf64_sectionheader) : sizeof (struct elf_sectionheader)) || count * size > HEADERSIZE || strindex >= count)
+    if (size < ((elfclass == ELF_IDENTITY_CLASS_64) ? sizeof (struct elf64_sectionheader) : sizeof (struct elf_sectionheader)))
+        return fail("Invalid section headers: ", &pool[name]);
+
+    if (count * size > HEADERSIZE || strindex >= count)
         return fail("Invalid section headers: ", &pool[name]);
 
     if (nsections + count > SECTIONS)
@@ -1237,8 +1253,13 @@ static unsigned int scanto(char terminator)
 
         char c = script[cursor];
 
-        if (!depth && (c == terminator || c == ')' || c == ';' || c == '{' || c == '}'))
-            break;
+        if (!depth)
+        {
+
+            if (c == terminator || c == ')' || c == ';' || c == '{' || c == '}')
+                break;
+
+        }
 
         if (c == '(')
             depth++;
@@ -1634,11 +1655,16 @@ static unsigned long evalnumber(void)
     unsigned long value = 0;
     unsigned int base = 10;
 
-    if (evalcursor + 1 < evalend && script[evalcursor] == '0' && (script[evalcursor + 1] == 'x' || script[evalcursor + 1] == 'X'))
+    if (evalcursor + 1 < evalend && script[evalcursor] == '0')
     {
 
-        base = 16;
-        evalcursor += 2;
+        if (script[evalcursor + 1] == 'x' || script[evalcursor + 1] == 'X')
+        {
+
+            base = 16;
+            evalcursor += 2;
+
+        }
 
     }
 
@@ -1647,8 +1673,13 @@ static unsigned long evalnumber(void)
 
         char c = script[evalcursor];
 
-        if (!cstring_isdigit(c) && !(base == 16 && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))))
-            break;
+        if (!cstring_isdigit(c))
+        {
+
+            if (base != 16 || !((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                break;
+
+        }
 
         value = value * base + cstring_toint(c);
         evalcursor++;
@@ -1676,8 +1707,22 @@ static unsigned long evalsymbol(unsigned int start, unsigned int length)
 
     symbol = &symbols[index];
 
-    if (symbol->kind == SYMBOL_UNDEFINED || symbol->kind == SYMBOL_COMMON || (symbol->kind == SYMBOL_DEFINED && !(issectionkept(symbol->section) && outputs[sections[symbol->section].output].placed)))
+    switch (symbol->kind)
+    {
+
+    case SYMBOL_UNDEFINED:
+    case SYMBOL_COMMON:
         evalok = 0;
+
+        break;
+
+    case SYMBOL_DEFINED:
+        if (!issectionkept(symbol->section) || !outputs[sections[symbol->section].output].placed)
+            evalok = 0;
+
+        break;
+
+    }
 
     return symbolvalue(symbol);
 
@@ -2088,8 +2133,13 @@ static unsigned int findorphan(struct section *section)
         if (output->discard)
             continue;
 
-        if (section->name + length < poolcount && buffer_match(&pool[output->name], &pool[section->name], length) && (pool[section->name + length] == '\0' || pool[section->name + length] == '.'))
-            return i;
+        if (section->name + length < poolcount && buffer_match(&pool[output->name], &pool[section->name], length))
+        {
+
+            if (pool[section->name + length] == '\0' || pool[section->name + length] == '.')
+                return i;
+
+        }
 
         score = (output->flags & ELF_SECTION_FLAG_EXEC) == (section->flags & ELF_SECTION_FLAG_EXEC);
 
@@ -2403,9 +2453,11 @@ static unsigned int createfile(char *path, struct file *file)
 
         unsigned char magic[ELFHEADERSIZE];
         unsigned int count = fs_read_full(file->target, file->id, magic, ELFHEADERSIZE, 0);
+        unsigned int isarchive = count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE);
+        unsigned int isobject = count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE;
         struct record record;
 
-        if ((count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE)) || (!relocatable && count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE))
+        if (isarchive || (isobject && !relocatable))
             return fail("Refusing to overwrite an object file or archive: ", path);
 
         if ((fs_stat(file->target, file->id, &record) && record.type == RECORD_TYPE_DIRECTORY) || !fs_remove(file->target, file->parent, file->id))
@@ -3034,8 +3086,13 @@ static unsigned int relocatesection(unsigned int index)
 
             struct section *relocations = &sections[object->firstsection + i];
 
-            if ((relocations->type == ELF_SECTION_TYPE_REL || relocations->type == ELF_SECTION_TYPE_RELA) && relocations->info == local && !relocatewith(section, relocations, pass))
-                return 0;
+            if ((relocations->type == ELF_SECTION_TYPE_REL || relocations->type == ELF_SECTION_TYPE_RELA) && relocations->info == local)
+            {
+
+                if (!relocatewith(section, relocations, pass))
+                    return 0;
+
+            }
 
         }
 
@@ -3854,8 +3911,13 @@ static unsigned int writeoutput(unsigned long start)
     for (i = 0; i < noutputs; i++)
     {
 
-        if (isemitted(&outputs[i]) && outputs[i].type != ELF_SECTION_TYPE_NOBITS && !writezeros(outputs[i].offset + outputs[i].size))
-            return 0;
+        if (isemitted(&outputs[i]) && outputs[i].type != ELF_SECTION_TYPE_NOBITS)
+        {
+
+            if (!writezeros(outputs[i].offset + outputs[i].size))
+                return 0;
+
+        }
 
     }
 

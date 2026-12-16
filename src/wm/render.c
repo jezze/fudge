@@ -1165,7 +1165,6 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
 {
 
     struct text_font *font = pool_getfont(widget->attributes.weight);
-    unsigned int text = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
     int top = 0;
 
     if (widget->attributes.valign != ATTR_VALIGN_TOP)
@@ -1192,6 +1191,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
     if (line >= widget->placement.position.y + top)
     {
 
+        unsigned int text = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
         unsigned int rownum = (line - widget->placement.position.y - top) / font->lineheight;
 
         textrender(display, widget, &widget->placement, text, x0, x2, widget->rowstart.x, &zerosize, rownum, line);
@@ -1432,17 +1432,22 @@ struct util_region render_update(struct blit_display *display)
         struct widget *widget = current->data;
         struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);
 
-        if (visible.position.x < clipped.position2.x && visible.position.x + (int)visible.size.w > clipped.position0.x && visible.position.y < clipped.position2.y && visible.position.y + (int)visible.size.h > clipped.position0.y)
+        if (visible.position.x < clipped.position2.x && visible.position.x + (int)visible.size.w > clipped.position0.x)
         {
 
-            struct damaged *entry = &damaged[ndamaged++];
+            if (visible.position.y < clipped.position2.y && visible.position.y + (int)visible.size.h > clipped.position0.y)
+            {
 
-            entry->widget = widget;
-            entry->scrollbar = widget_hasscrollbar(widget);
-            entry->x0 = util_max(visible.position.x, clipped.position0.x);
-            entry->x2 = util_min(visible.position.x + visible.size.w, clipped.position2.x);
-            entry->y0 = visible.position.y;
-            entry->y2 = visible.position.y + visible.size.h;
+                struct damaged *entry = &damaged[ndamaged++];
+
+                entry->widget = widget;
+                entry->scrollbar = widget_hasscrollbar(widget);
+                entry->x0 = util_max(visible.position.x, clipped.position0.x);
+                entry->x2 = util_min(visible.position.x + visible.size.w, clipped.position2.x);
+                entry->y0 = visible.position.y;
+                entry->y2 = visible.position.y + visible.size.h;
+
+            }
 
         }
 

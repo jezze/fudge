@@ -251,12 +251,24 @@ static unsigned int loaddocument(struct mq_document *document, char *prefix, str
 
     document->count = fs_read_path(path, document->data, MESSAGE_SIZE);
 
-    if (document->count && document->count < MESSAGE_SIZE && mq_parse(document) && mq_istyped(document, 0, MQ_NODE_OBJECT))
-        return 1;
+    if (document->count && document->count < MESSAGE_SIZE)
+    {
+
+        if (mq_parse(document) && mq_istyped(document, 0, MQ_NODE_OBJECT))
+            return 1;
+
+    }
 
     document->nnodes = 0;
 
     return 0;
+
+}
+
+static unsigned int loadsaved(struct mq_document *document, struct mq_text key)
+{
+
+    return loaddocument(document, CONFIG_STATEPATH, key, ".mq") || loaddocument(document, config_getstring("path"), key, ".mq");
 
 }
 
@@ -308,11 +320,18 @@ static unsigned int nextrecords(unsigned int id)
         unsigned int fields = schema.nodes[id].parent;
         unsigned int section = (fields != MQ_NONE) ? schema.nodes[fields].parent : MQ_NONE;
 
-        if (section == MQ_NONE || schema.nodes[section].parent != sections || !mq_matchtext(mq_getkey(&schema, fields), mq_maketext("fields")))
-            continue;
+        if (section != MQ_NONE && schema.nodes[section].parent == sections)
+        {
 
-        if (mq_istyped(&schema, id, MQ_NODE_OBJECT) && mq_matchtext(getscalar(&schema, id, mq_maketext("type")), mq_maketext("records")))
-            return id;
+            if (mq_matchtext(mq_getkey(&schema, fields), mq_maketext("fields")))
+            {
+
+                if (mq_istyped(&schema, id, MQ_NODE_OBJECT) && mq_matchtext(getscalar(&schema, id, mq_maketext("type")), mq_maketext("records")))
+                    return id;
+
+            }
+
+        }
 
     }
 
@@ -488,7 +507,7 @@ static unsigned int storesection(struct mq_text key, struct mq_text value)
     if (loaddocument(&schema, config_getstring("path"), key, ".mqs"))
     {
 
-        unsigned int merging = loaddocument(&state, CONFIG_STATEPATH, key, ".mq") || loaddocument(&state, config_getstring("path"), key, ".mq");
+        unsigned int merging = loadsaved(&state, key);
         unsigned int field = MQ_NONE;
 
         while ((field = nextrecords(field)) != MQ_NONE)
@@ -668,7 +687,7 @@ static void sendconfig(unsigned int target, struct mq_text key, unsigned int own
     instance.start = name;
     instance.length = cstring_write_fmt(name, NAMESSIZE, 0, "%w-%u", key.start, &key.length, &target);
 
-    if ((own && loaddocument(&served, CONFIG_STATEPATH, instance, ".mq")) || loaddocument(&served, CONFIG_STATEPATH, key, ".mq") || loaddocument(&served, config_getstring("path"), key, ".mq"))
+    if ((own && loaddocument(&served, CONFIG_STATEPATH, instance, ".mq")) || loadsaved(&served, key))
         sendpart(target, own, key, mq_getraw(&served, 0));
 
 }

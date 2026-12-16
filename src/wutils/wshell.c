@@ -699,13 +699,6 @@ static unsigned int resize(struct terminal *terminal, unsigned int rows, unsigne
 
 }
 
-static unsigned int cellsize(unsigned char c)
-{
-
-    return (c < 0x80) ? 1 : (c == 0x80) ? 3 : 2;
-
-}
-
 static unsigned int rowend(struct terminal *terminal, unsigned int row)
 {
 
@@ -836,7 +829,8 @@ static void render(struct terminal *terminal)
         for (column = 0; column < stop; column++)
         {
 
-            unsigned int size = cellsize(terminal->cells[terminal->screen][row][column]);
+            unsigned char c = terminal->cells[terminal->screen][row][column];
+            unsigned int size = (c < 0x80) ? 1 : (c == 0x80) ? 3 : 2;
 
             if (row == terminal->cursor.row && column == terminal->cursor.column)
                 cursor = total;
@@ -1004,11 +998,17 @@ static void onwmevent(struct message *message)
 
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
-        struct line_value rows = line_getvalue(data, length, "rows");
-        struct line_value columns = line_getvalue(data, length, "columns");
 
-        if (line_iskind(data, length, "resize") && resize(&term, cstring_read_value(rows.start, rows.length, 10), cstring_read_value(columns.start, columns.length, 10)) && term.reports)
-            sendreport(&term);
+        if (line_iskind(data, length, "resize"))
+        {
+
+            struct line_value rows = line_getvalue(data, length, "rows");
+            struct line_value columns = line_getvalue(data, length, "columns");
+
+            if (resize(&term, cstring_read_value(rows.start, rows.length, 10), cstring_read_value(columns.start, columns.length, 10)) && term.reports)
+                sendreport(&term);
+
+        }
 
     }
 
@@ -1026,14 +1026,19 @@ static void onwmkeypress(struct message *message)
 
         buffer_copy(code, &wmkeypress->unicode, 4);
 
-        if ((wmkeypress->keymod & KEYS_MOD_CTRL) && wmkeypress->length == 1 && code[0] >= 0x40 && code[0] < 0x80)
+        if ((wmkeypress->keymod & KEYS_MOD_CTRL) && wmkeypress->length == 1)
         {
 
-            code[0] &= 0x1F;
+            if (code[0] >= 0x40 && code[0] < 0x80)
+            {
 
-            sendconsole(code, 1);
+                code[0] &= 0x1F;
 
-            return;
+                sendconsole(code, 1);
+
+                return;
+
+            }
 
         }
 

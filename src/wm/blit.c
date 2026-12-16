@@ -462,39 +462,44 @@ void blit_frame(struct blit_display *display, struct util_region *region, int li
 void blit_raw(struct blit_display *display, unsigned int *data, unsigned int *palette, unsigned int colors, unsigned int width, unsigned int height, int line, int x, int y, unsigned int w, unsigned int h, int x0, int x2)
 {
 
-    int start = util_max(x0, x);
-    int end = util_min(x2, x + w);
-
-    if (data && w && h && util_intersects(line, y, y + h) && start < end)
+    if (data && w && h)
     {
 
-        unsigned int *row;
-        unsigned int source;
-        unsigned int remainder;
-        int i;
+        int start = util_max(x0, x);
+        int end = util_min(x2, x + w);
 
-        row = data + (line - y) * height / h * width;
-        source = (start - x) * width / w;
-        remainder = (start - x) * width % w;
-
-        for (i = start; i < end; i++)
+        if (util_intersects(line, y, y + h) && start < end)
         {
 
-            unsigned int pixel = (palette) ? ((row[source] < colors) ? palette[row[source]] : 0) : row[source];
-            unsigned int alpha = pixel >> 24;
+            unsigned int *row;
+            unsigned int source;
+            unsigned int remainder;
+            int i;
 
-            if (alpha == 0xFF || (display->opaque && alpha))
-                display->linebuffer[i - display->region.position.x] = 0xFF000000 | pixel;
-            else if (alpha)
-                blendline(display, pixel, i, i + 1);
+            row = data + (line - y) * height / h * width;
+            source = (start - x) * width / w;
+            remainder = (start - x) * width % w;
 
-            remainder += width;
-
-            while (remainder >= w)
+            for (i = start; i < end; i++)
             {
 
-                remainder -= w;
-                source++;
+                unsigned int pixel = (palette) ? ((row[source] < colors) ? palette[row[source]] : 0) : row[source];
+                unsigned int alpha = pixel >> 24;
+
+                if (alpha == 0xFF || (display->opaque && alpha))
+                    display->linebuffer[i - display->region.position.x] = 0xFF000000 | pixel;
+                else if (alpha)
+                    blendline(display, pixel, i, i + 1);
+
+                remainder += width;
+
+                while (remainder >= w)
+                {
+
+                    remainder -= w;
+                    source++;
+
+                }
 
             }
 

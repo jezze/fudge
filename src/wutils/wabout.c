@@ -666,13 +666,12 @@ static void setupaudio(void)
 static void onmain(struct message *message)
 {
 
-    unsigned int timer = channel_lookup(config_getstring("timer-service"));
-
     wm = channel_lookup(config_getstring("wm-service"));
 
     if (wm)
     {
 
+        unsigned int timer = channel_lookup(config_getstring("timer-service"));
         char *alfi = "initrd:data/alfi/wabout.alfi";
         unsigned int width = WIDTH;
         unsigned int height = HEIGHT;

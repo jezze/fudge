@@ -517,12 +517,19 @@ static unsigned int parse(struct job *job, struct parser *parser)
         {
 
         case TOKEN_WORD:
-            if (command && parser->offset < parser->count && (parser->data[parser->offset] == '<' || parser->data[parser->offset] == '>') && findevent(word))
+            if (command && parser->offset < parser->count && (parser->data[parser->offset] == '<' || parser->data[parser->offset] == '>'))
             {
 
-                event = findevent(word);
+                unsigned int found = findevent(word);
 
-                break;
+                if (found)
+                {
+
+                    event = found;
+
+                    break;
+
+                }
 
             }
 

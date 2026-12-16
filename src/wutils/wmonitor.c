@@ -574,35 +574,40 @@ static void refreshdisk(void)
 
         target = channel_lookup(name);
 
-        if (target && channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && MIB % info.blocksize == 0)
+        if (target && channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info))
         {
 
-            struct disksample *sample = &disksamples[i];
-            struct graph *usagegraph = &diskgraphs[i][DISKGRAPH_USAGE];
-            struct graph *readgraph = &diskgraphs[i][DISKGRAPH_READ];
-            struct graph *writegraph = &diskgraphs[i][DISKGRAPH_WRITE];
-            unsigned int size = info.blockcount / (MIB / info.blocksize);
-            unsigned int usage = measure(&sample->usage, info.busy, info.idle);
-            unsigned int readkib = (sample->seen) ? getspeed(info.readbytes - sample->readbytes) : 0;
-            unsigned int writekib = (sample->seen) ? getspeed(info.writebytes - sample->writebytes) : 0;
-            unsigned int used = 0;
-            char read[SPEEDSIZE];
-            char write[SPEEDSIZE];
+            if (info.blocksize >= MESSAGE_SECTORSIZE && MIB % info.blocksize == 0)
+            {
 
-            sample->readbytes = info.readbytes;
-            sample->writebytes = info.writebytes;
-            sample->seen = 1;
+                struct disksample *sample = &disksamples[i];
+                struct graph *usagegraph = &diskgraphs[i][DISKGRAPH_USAGE];
+                struct graph *readgraph = &diskgraphs[i][DISKGRAPH_READ];
+                struct graph *writegraph = &diskgraphs[i][DISKGRAPH_WRITE];
+                unsigned int size = info.blockcount / (MIB / info.blocksize);
+                unsigned int usage = measure(&sample->usage, info.busy, info.idle);
+                unsigned int readkib = (sample->seen) ? getspeed(info.readbytes - sample->readbytes) : 0;
+                unsigned int writekib = (sample->seen) ? getspeed(info.writebytes - sample->writebytes) : 0;
+                unsigned int used = 0;
+                char read[SPEEDSIZE];
+                char write[SPEEDSIZE];
 
-            setgraph(usagegraph, "disk", i, "-usage", 100, (usage < 100) ? usage : 100);
-            setgraph(readgraph, "disk", i, "-read", 0, readkib);
-            setgraph(writegraph, "disk", i, "-write", 0, writekib);
-            writespeed(read, readkib);
-            writespeed(write, writekib);
-            reserve();
+                sample->readbytes = info.readbytes;
+                sample->writebytes = info.writebytes;
+                sample->seen = 1;
 
-            outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" graph \"mem:monitor%u-disk%u-\"\n", &ndisks, name, &size, &used, &usage, read, write, &instance, &i);
+                setgraph(usagegraph, "disk", i, "-usage", 100, (usage < 100) ? usage : 100);
+                setgraph(readgraph, "disk", i, "-read", 0, readkib);
+                setgraph(writegraph, "disk", i, "-write", 0, writekib);
+                writespeed(read, readkib);
+                writespeed(write, writekib);
+                reserve();
 
-            ndisks++;
+                outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" graph \"mem:monitor%u-disk%u-\"\n", &ndisks, name, &size, &used, &usage, read, write, &instance, &i);
+
+                ndisks++;
+
+            }
 
         }
 
@@ -724,7 +729,6 @@ static void flushgraphs(void)
 {
 
     unsigned int i;
-    unsigned int k;
 
     if (area == AREA_CPU)
     {
@@ -739,6 +743,8 @@ static void flushgraphs(void)
 
         for (i = 0; i < DISKS; i++)
         {
+
+            unsigned int k;
 
             for (k = 0; k < DISKGRAPHS; k++)
                 flushgraph(&diskgraphs[i][k]);

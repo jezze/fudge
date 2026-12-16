@@ -486,7 +486,13 @@ static void fill(struct widget *each, struct dataentry *record)
         if (!widget_istemplate(root))
             continue;
 
-        while ((instance = pool_nextin(instance, each)) && !(widget_iscopyof(instance->data, record_getkey(record)) && widget_isshown(instance->data)));
+        while ((instance = pool_nextin(instance, each)))
+        {
+
+            if (widget_iscopyof(instance->data, record_getkey(record)) && widget_isshown(instance->data))
+                break;
+
+        }
 
         if (!instance)
             return;

@@ -105,7 +105,10 @@ static unsigned int parsemessage(struct lease *lease, unsigned char *data, unsig
     unsigned int offset = sizeof (struct dhcp_header);
     unsigned int type = 0;
 
-    if (count < offset || net_load8(header->op) != DHCP_OP_REPLY || net_load32(header->xid) != lease->xid || net_load32(header->magic) != DHCP_MAGIC)
+    if (count < offset)
+        return 0;
+
+    if (net_load8(header->op) != DHCP_OP_REPLY || net_load32(header->xid) != lease->xid || net_load32(header->magic) != DHCP_MAGIC)
         return 0;
 
     buffer_copy(lease->address, header->yiaddr, IPV4_ADDRSIZE);

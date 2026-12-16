@@ -411,7 +411,10 @@ static unsigned int insert(unsigned int parent, struct mq_text key, char *value,
     unsigned int multiline;
     unsigned int count = 0;
 
-    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE || !mq_istyped(file, parent, MQ_NODE_OBJECT))
+    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE)
+        return 0;
+
+    if (!mq_istyped(file, parent, MQ_NODE_OBJECT))
         return 0;
 
     node = &file->nodes[parent];
@@ -568,7 +571,10 @@ static unsigned int createrecord(struct target *target, char *value)
     unsigned int count = 0;
     unsigned int field;
 
-    if (target->create == MQ_NONE || !isvalid(value) || !isvalid(target->device) || !key.length)
+    if (target->create == MQ_NONE)
+        return 0;
+
+    if (!isvalid(value) || !isvalid(target->device) || !key.length)
         return 0;
 
     resolve(&array, 0, target->create);
@@ -2054,10 +2060,11 @@ static void dropfields(unsigned int fields, unsigned int context)
 
         }
 
-        else if (getattribute(field, "when").length && !isenabled(context, field) && mq_istyped(file, target.node, MQ_NODE_SCALAR))
+        else if (getattribute(field, "when").length && !isenabled(context, field))
         {
 
-            dropped[target.node] = 1;
+            if (mq_istyped(file, target.node, MQ_NODE_SCALAR))
+                dropped[target.node] = 1;
 
         }
 

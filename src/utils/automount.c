@@ -123,7 +123,10 @@ static void mountgpt(unsigned int source, unsigned int target, unsigned int ipar
         last = gpt_read32(entry.lastlba);
         sector = first * getsectors();
 
-        if (gpt_read32(entry.firstlba + 4) || gpt_read32(entry.lastlba + 4) || last < first || !reachable(last, 1))
+        if (gpt_read32(entry.firstlba + 4) || gpt_read32(entry.lastlba + 4))
+            return;
+
+        if (last < first || !reachable(last, 1))
             return;
 
         if (buffer_match(entry.type, gptlinux, 16) || buffer_match(entry.type, gptefi, 16) || buffer_match(entry.type, gptbasic, 16))
@@ -171,8 +174,13 @@ static void mount(unsigned int source, char *service, unsigned int index, unsign
     if (!channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo) || blockinfo.blocksize < MESSAGE_SECTORSIZE)
         return;
 
-    if (!ipartition && sendblockreadrequest(target, CDFS_DESCRIPTORSECTOR * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE), CDFS_SECTORSIZE) == CDFS_SECTORSIZE && cdfs_validate((struct cdfs_descriptor *)blockbuffer) && system_run(source, "initrd:bin/cdfssrv -service %s -block-service %s/%u &", name, service, &index))
-        return;
+    if (!ipartition && sendblockreadrequest(target, CDFS_DESCRIPTORSECTOR * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE), CDFS_SECTORSIZE) == CDFS_SECTORSIZE)
+    {
+
+        if (cdfs_validate((struct cdfs_descriptor *)blockbuffer) && system_run(source, "initrd:bin/cdfssrv -service %s -block-service %s/%u &", name, service, &index))
+            return;
+
+    }
 
     if (sendblockreadrequest(target, 0, blockinfo.blocksize) == 512)
     {

@@ -553,7 +553,6 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     unsigned int target;
     unsigned int id;
     unsigned int count;
-    struct record record;
 
     cstring_write_fmt(path, IMAGEPATHSIZE, 0, "mem:%s-%s\\0", directory, name);
 
@@ -568,8 +567,15 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     image->height = getquotednumber(reply, count, 1);
     id = (target) ? fs_walk(target, 0, path) : 0;
 
-    if (id && image->width && image->height && fs_stat(target, id, &record) && record.size / 4 / image->width >= image->height)
-        image->pixels = fs_mmap(target, id, 0);
+    if (id && image->width && image->height)
+    {
+
+        struct record record;
+
+        if (fs_stat(target, id, &record) && record.size / 4 / image->width >= image->height)
+            image->pixels = fs_mmap(target, id, 0);
+
+    }
 
     if (!image->pixels)
         channel_notify(state.owner, MESSAGE_NOTIFY_ERROR, "Could not load image: initrd:data/toffee/%s.tof\n", name);
@@ -1798,7 +1804,6 @@ static void selectrecords(struct widget *item, unsigned int range, unsigned int 
     struct dataentry *target = getrecord(item);
     struct dataentry *anchor = 0;
     struct dataentry *record = 0;
-    unsigned int inside = 0;
 
     if (!target)
         return;
@@ -1815,6 +1820,8 @@ static void selectrecords(struct widget *item, unsigned int range, unsigned int 
 
     else
     {
+
+        unsigned int inside = 0;
 
         record = 0;
 
@@ -2239,7 +2246,20 @@ static void setmark(struct widget *widget, unsigned int anchor, unsigned int poi
 static unsigned int ismarkkey(unsigned int id)
 {
 
-    return id == KEYS_KEY_CURSORLEFT || id == KEYS_KEY_CURSORRIGHT || id == KEYS_KEY_CURSORUP || id == KEYS_KEY_CURSORDOWN || id == KEYS_KEY_HOME || id == KEYS_KEY_END;
+    switch (id)
+    {
+
+    case KEYS_KEY_CURSORLEFT:
+    case KEYS_KEY_CURSORRIGHT:
+    case KEYS_KEY_CURSORUP:
+    case KEYS_KEY_CURSORDOWN:
+    case KEYS_KEY_HOME:
+    case KEYS_KEY_END:
+        return 1;
+
+    }
+
+    return 0;
 
 }
 
@@ -2378,11 +2398,16 @@ static struct widget *getadjacentwindow(unsigned int serial, int direction, unsi
         struct widget *widget = current->data;
         int d = ((int)widget->serial - (int)serial) * direction;
 
-        if (widget->type == WIDGET_TYPE_WINDOW && !widget->destroyed && d > 0 && (!nearest || d < distance) && (video == ANYVIDEO || getvideoof(widget) == video))
+        if (widget->type == WIDGET_TYPE_WINDOW && !widget->destroyed && d > 0)
         {
 
-            nearest = widget;
-            distance = d;
+            if ((!nearest || d < distance) && (video == ANYVIDEO || getvideoof(widget) == video))
+            {
+
+                nearest = widget;
+                distance = d;
+
+            }
 
         }
 
@@ -2553,8 +2578,9 @@ static void maximizewindow(struct widget *window)
 {
 
     struct util_region desktop = getdesktop(getvideoof(window));
+    unsigned int filled = window->position.x == desktop.position.x && window->position.y == desktop.position.y && window->size.w == desktop.size.w && window->size.h == desktop.size.h;
 
-    if (window->restore.size.w && window->position.x == desktop.position.x && window->position.y == desktop.position.y && window->size.w == desktop.size.w && window->size.h == desktop.size.h)
+    if (window->restore.size.w && filled)
     {
 
         placewindow(window, window->restore.position.x, window->restore.position.y, window->restore.size.w, window->restore.size.h);
@@ -2564,7 +2590,10 @@ static void maximizewindow(struct widget *window)
     else
     {
 
-        window->restore = util_region(window->position.x, window->position.y, window->size.w, window->size.h);
+        window->restore.position.x = window->position.x;
+        window->restore.position.y = window->position.y;
+        window->restore.size.w = window->size.w;
+        window->restore.size.h = window->size.h;
 
         placewindow(window, desktop.position.x, desktop.position.y, desktop.size.w, desktop.size.h);
 
@@ -3204,10 +3233,11 @@ static void damagechanged(void)
         struct widget *widget = current->data;
         struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);
         struct util_region cursor = util_region(widget->cursorposition.x, widget->cursorposition.y, widget->cursorsize.w, widget->cursorsize.h);
+        unsigned int scrolled = widget->scroll.x != widget->drawnscroll.x || widget->scroll.y != widget->drawnscroll.y || widget->scrollmax != widget->drawnscrollmax;
 
         cursor = util_region_intersection(&cursor, &visible);
 
-        if (widget->changed || isdifferent(&visible, &widget->drawn) || widget->scroll.x != widget->drawnscroll.x || widget->scroll.y != widget->drawnscroll.y || widget->scrollmax != widget->drawnscrollmax)
+        if (widget->changed || scrolled || isdifferent(&visible, &widget->drawn))
         {
 
             damageregion(&widget->drawn);
@@ -4257,6 +4287,7 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 
     unsigned int video = findvideoat(x, y);
     struct widget *widget;
+    struct widget *window;
     unsigned int relayout;
 
     if (video == VIDEOS)
@@ -4294,6 +4325,8 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
     sethover(gethoverwidget(widget));
     render_setmouse(state.mouseposition.x, state.mouseposition.y, getmousetypeof(widget, state.mouseposition.x, state.mouseposition.y));
 
+    window = (state.layout == LAYOUT_DEFAULT) ? state.focusedwindow : 0;
+
     if (state.mousebuttonleft)
     {
 
@@ -4318,18 +4351,22 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 
         }
 
-        if (!state.draggedthumb && !state.focusedwidget && state.focusedwindow && state.layout == LAYOUT_DEFAULT && widget_isdragable(state.focusedwindow))
-            translatewindow(state.focusedwindow, state.mousemovement.x, state.mousemovement.y);
+        else if (window && widget_isdragable(window))
+        {
+
+            translatewindow(window, state.mousemovement.x, state.mousemovement.y);
+
+        }
 
     }
 
-    if (state.mousebuttonright && state.focusedwindow && state.layout == LAYOUT_DEFAULT && widget_isresizable(state.focusedwindow))
+    if (state.mousebuttonright && window && widget_isresizable(window))
     {
 
         struct util_region region = getactiveregion();
-        struct util_size minimum = render_getwindowminsize(state.focusedwindow, &region.size);
+        struct util_size minimum = render_getwindowminsize(window, &region.size);
 
-        scalewidget(state.focusedwindow, util_max((int)(state.focusedwindow->placement.size.w) + state.mousemovement.x, minimum.w), util_max((int)(state.focusedwindow->placement.size.h) + state.mousemovement.y, minimum.h));
+        scalewidget(window, util_max((int)(window->placement.size.w) + state.mousemovement.x, minimum.w), util_max((int)(window->placement.size.h) + state.mousemovement.y, minimum.h));
 
     }
 
@@ -4733,12 +4770,17 @@ static void handlecontact(struct input *input, struct touchevent *contact)
     if (slot->area)
     {
 
-        if (!contact->tip && !slot->pressed && !touch.button && touch.pointer == TOUCH_CONTACTS && !countfingers() && istap(contact, slot->downtime, slot->travel))
+        if (!contact->tip && !slot->pressed && !touch.button)
         {
 
-            touch.secondtap = 0;
+            if (touch.pointer == TOUCH_CONTACTS && !countfingers() && istap(contact, slot->downtime, slot->travel))
+            {
 
-            endtap(contact->time, 1);
+                touch.secondtap = 0;
+
+                endtap(contact->time, 1);
+
+            }
 
         }
 
@@ -5384,7 +5426,10 @@ static void onwmfocus(struct message *message)
 
     struct widget *widget = getaddressed(message, 0);
 
-    if (!widget || widget->type == WIDGET_TYPE_WINDOW || !widget_isinteractive(widget) || !widget_isshown(widget))
+    if (!widget || widget->type == WIDGET_TYPE_WINDOW)
+        return;
+
+    if (!widget_isinteractive(widget) || !widget_isshown(widget))
         return;
 
     if (!state.focusedwindow || state.focusedwindow->source != message->source)
@@ -5486,7 +5531,10 @@ static unsigned int hassettings(char *path)
     document.nodes = nodes;
     document.maxnodes = SCHEMANODES;
 
-    return document.count && document.count < SCHEMASIZE && mq_parse(&document) && mq_istyped(&document, mq_find(&document, "sections"), MQ_NODE_ARRAY);
+    if (document.count && document.count < SCHEMASIZE)
+        return mq_parse(&document) && mq_istyped(&document, mq_find(&document, "sections"), MQ_NODE_ARRAY);
+
+    return 0;
 
 }
 

@@ -160,14 +160,22 @@ static unsigned int reachable(unsigned int lba, unsigned int count)
 static unsigned int transfer(unsigned int event, unsigned int reply, unsigned int lba, unsigned int count)
 {
 
-    struct message_blockrequest request;
-    struct message_blockresponse response;
+    if (reachable(lba, count / blockinfo.blocksize))
+    {
 
-    request.sector = lba * (blockinfo.blocksize / MESSAGE_SECTORSIZE);
-    request.count = count;
-    request.page = page_number(blockbuffer);
+        struct message_blockrequest request;
+        struct message_blockresponse response;
 
-    return reachable(lba, count / blockinfo.blocksize) && channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response) && response.count == count;
+        request.sector = lba * (blockinfo.blocksize / MESSAGE_SECTORSIZE);
+        request.count = count;
+        request.page = page_number(blockbuffer);
+
+        if (channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response))
+            return response.count == count;
+
+    }
+
+    return 0;
 
 }
 
@@ -906,6 +914,7 @@ static void opendisk(unsigned int wm, unsigned int index)
 {
 
     char name[SERVICENAMESIZE];
+    unsigned int valid;
 
     closeformat(wm);
     cstring_write_fmt(name, SERVICENAMESIZE, 0, "%s/%u\\0", config_getstring("block-service"), &disks[index]);
@@ -915,7 +924,12 @@ static void opendisk(unsigned int wm, unsigned int index)
     table = TABLE_NONE;
     dirty = 0;
 
-    if (block && channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo) && blockinfo.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % blockinfo.blocksize == 0 && blockinfo.blockcount)
+    valid = block && channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
+
+    if (valid)
+        valid = blockinfo.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % blockinfo.blocksize == 0 && blockinfo.blockcount;
+
+    if (valid)
     {
 
         load();
@@ -954,20 +968,25 @@ static void senddisks(unsigned int wm)
 
         target = channel_lookup(name);
 
-        if (target && channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE)
+        if (target && channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info))
         {
 
-            unsigned int mib = info.blockcount / (MIB / info.blocksize);
+            if (info.blocksize >= MESSAGE_SECTORSIZE)
+            {
 
-            disks[ndisks] = i;
+                unsigned int mib = info.blockcount / (MIB / info.blocksize);
 
-            cstring_write_fmt(disklabels[ndisks].text, DISKLABELSIZE - 1, 0, "%s (%u MiB)\\0", name, &mib);
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u label \"%s\"\n", &ndisks, disklabels[ndisks].text);
+                disks[ndisks] = i;
 
-            if (!ndisks)
-                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disk label \"%s\"\n", disklabels[ndisks].text);
+                cstring_write_fmt(disklabels[ndisks].text, DISKLABELSIZE - 1, 0, "%s (%u MiB)\\0", name, &mib);
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u label \"%s\"\n", &ndisks, disklabels[ndisks].text);
 
-            ndisks++;
+                if (!ndisks)
+                    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disk label \"%s\"\n", disklabels[ndisks].text);
+
+                ndisks++;
+
+            }
 
         }
 
@@ -1194,13 +1213,18 @@ static void opendevice(struct device *device, char *name)
 {
 
     struct message_blockinfo info;
+    unsigned int valid;
 
     device->target = channel_lookup(name);
     device->blocksize = 0;
     device->blockcount = 0;
     device->sectors = 0;
+    valid = device->target && channel_request(device->target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info);
 
-    if (device->target && channel_request(device->target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &info) && info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0)
+    if (valid)
+        valid = info.blocksize >= MESSAGE_SECTORSIZE && PAGE_SIZE % info.blocksize == 0;
+
+    if (valid)
     {
 
         device->blocksize = info.blocksize;
@@ -1268,7 +1292,10 @@ static void readgptpartitions(struct partitions *partitions)
     entrysize = gpt_read32(gpt.entrysize);
     entrycount = gpt_read32(gpt.entrycount);
 
-    if (!entrysize || entrysize % GPT_ENTRYSIZE || device->blocksize % entrysize || entrycount > GPT_TABLESIZE / entrysize)
+    if (!entrysize || entrysize % GPT_ENTRYSIZE)
+        return;
+
+    if (device->blocksize % entrysize || entrycount > GPT_TABLESIZE / entrysize)
         return;
 
     perblock = device->blocksize / entrysize;
@@ -1286,8 +1313,13 @@ static void readgptpartitions(struct partitions *partitions)
         first = gpt_read32(entry->firstlba);
         last = gpt_read32(entry->lastlba);
 
-        if (gpt_isused(entry) && !gpt_read32(entry->firstlba + 4) && !gpt_read32(entry->lastlba + 4) && last >= first)
-            addpartition(partitions, i, first, last - first + 1);
+        if (gpt_isused(entry) && last >= first)
+        {
+
+            if (!gpt_read32(entry->firstlba + 4) && !gpt_read32(entry->lastlba + 4))
+                addpartition(partitions, i, first, last - first + 1);
+
+        }
 
     }
 

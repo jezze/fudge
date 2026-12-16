@@ -125,39 +125,41 @@ static unsigned int decodejpeg(void)
 static unsigned int openpcx(struct pcx_header *header)
 {
 
+    struct record record;
+
     if (fs_read_full(filetarget, fileid, header, sizeof (struct pcx_header), 0) != sizeof (struct pcx_header))
         return 0;
 
     pcx_convertheader(header);
 
-    if (header->identifier == PCX_IDENTIFIER && header->version == PCX_VERSION && header->encoding == PCX_ENCODING && header->bpp == 8 && header->nplanes == 1 && (unsigned short)header->bpl <= ROWSIZE && (unsigned short)header->xend - (unsigned short)header->xstart < (unsigned short)header->bpl)
+    if (header->identifier != PCX_IDENTIFIER || header->version != PCX_VERSION || header->encoding != PCX_ENCODING)
+        return 0;
+
+    if (header->bpp != 8 || header->nplanes != 1)
+        return 0;
+
+    if ((unsigned short)header->bpl > ROWSIZE || (unsigned short)header->xend - (unsigned short)header->xstart >= (unsigned short)header->bpl)
+        return 0;
+
+    buffer_clear(colormap, 768);
+    buffer_copy(colormap, header->palette, 48);
+
+    if (fs_stat(filetarget, fileid, &record) && record.size > sizeof (struct pcx_header) + 768 + 1)
     {
 
-        struct record record;
+        unsigned char magic;
 
-        buffer_clear(colormap, 768);
-        buffer_copy(colormap, header->palette, 48);
+        fs_read_full(filetarget, fileid, &magic, 1, record.size - 768 - 1);
 
-        if (fs_stat(filetarget, fileid, &record) && record.size > sizeof (struct pcx_header) + 768 + 1)
-        {
-
-            unsigned char magic;
-
-            fs_read_full(filetarget, fileid, &magic, 1, record.size - 768 - 1);
-
-            if (magic == PCX_COLORMAP_MAGIC)
-                fs_read_full(filetarget, fileid, colormap, 768, record.size - 768);
-
-        }
-
-        width = (unsigned short)header->xend - (unsigned short)header->xstart + 1;
-        height = (unsigned short)header->yend - (unsigned short)header->ystart + 1;
-
-        return 1;
+        if (magic == PCX_COLORMAP_MAGIC)
+            fs_read_full(filetarget, fileid, colormap, 768, record.size - 768);
 
     }
 
-    return 0;
+    width = (unsigned short)header->xend - (unsigned short)header->xstart + 1;
+    height = (unsigned short)header->yend - (unsigned short)header->ystart + 1;
+
+    return 1;
 
 }
 

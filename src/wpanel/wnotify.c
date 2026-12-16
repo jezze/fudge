@@ -35,7 +35,10 @@ static void onloginfo(struct message *message)
     unsigned int count;
     unsigned int i;
 
-    if (!loginfo || !loginfo->level || loginfo->level >= LEVELS || loginfo->level > config_getdecimal("level"))
+    if (!loginfo || !loginfo->level || loginfo->level >= LEVELS)
+        return;
+
+    if (loginfo->level > config_getdecimal("level"))
         return;
 
     data = (char *)(loginfo + 1);
