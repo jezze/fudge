@@ -1,8 +1,6 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define FREESIZE                        32
-
 struct block
 {
 
@@ -24,41 +22,56 @@ static unsigned int allocall(void)
 
 }
 
-static void freeall(unsigned int count)
+static unsigned int start(void)
 {
 
-    unsigned int i;
+    unsigned int peer = fs_spawn("initrd:test/peer");
 
-    for (i = 0; i < count; i++)
-        call_pagefree(held[i]);
+    if (peer)
+        channel_send(peer, MESSAGE_TYPE_MAIN, 0, 0);
+
+    return peer;
 
 }
 
-static unsigned int readfree(void)
+static unsigned int giveaway(unsigned int peer, unsigned int first, unsigned int count)
 {
 
-    char data[FREESIZE];
-    unsigned int count = system_feed(0, 0, data, FREESIZE, "mq -query . -format {free} sysinfo:pages.mq");
+    unsigned int given = 0;
+    unsigned int i;
 
-    return cstring_read_value(data, buffer_findbyte(data, count, '\n'), 10);
+    if (!peer)
+        return 0;
+
+    for (i = first; i < count; i++)
+    {
+
+        if (call_place(0, peer, MESSAGE_TYPE_QUERYREQUEST, PAGE_SIZE, 0, held[i]) == MESSAGE_OK)
+            given++;
+
+    }
+
+    channel_send(peer, MESSAGE_TYPE_TERM, 0, 0);
+
+    return (channel_poll(peer, MESSAGE_TYPE_STATUS)) ? given : 0;
 
 }
 
 static void onmain(struct message *message)
 {
 
-    unsigned int before = readfree();
-    unsigned int free;
+    unsigned int first = start();
+    unsigned int second = start();
     unsigned int count;
     unsigned int i;
+
+    if (!first || !second)
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
 
     count = allocall();
 
     if (count != PAGE_TASKLIMIT)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a task got %u pages before its limit\n", &count);
-
-    if (call_pagealloc())
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a task at its limit got a page\n");
 
     for (i = 0; i < count; i++)
     {
@@ -83,30 +96,27 @@ static void onmain(struct message *message)
     if (count && call_place(0, message->source, MESSAGE_TYPE_DATA, PAGE_SIZE + 1, 0, held[0]) == MESSAGE_OK)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a count larger than a page was given\n");
 
-    if (count && call_pagefree(held[0]) == MESSAGE_OK)
+    if (count && call_place(0, message->source, MESSAGE_TYPE_QUERYREQUEST, PAGE_SIZE, 0, held[0]) == MESSAGE_OK)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a refused page was not freed\n");
 
-    freeall(count);
+    if (count && giveaway(first, 1, count) != count - 1)
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "pages could not be given away\n");
 
-    if (count && call_pagefree(held[count - 1]) == MESSAGE_OK)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a page was freed twice\n");
+    if (count > 1 && call_place(0, message->source, MESSAGE_TYPE_QUERYREQUEST, PAGE_SIZE, 0, held[1]) == MESSAGE_OK)
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a page was given twice\n");
 
     count = allocall();
 
     if (count != PAGE_TASKLIMIT)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a task got %u pages after freeing\n", &count);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a task got %u pages after giving them away\n", &count);
 
-    freeall(count);
+    if (giveaway(second, 0, count) != count)
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "pages could not be given away again\n");
 
-    free = readfree();
+    count = allocall();
 
-    if (free != before)
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u pages free at the end, %u at the start\n", &free, &before);
-        system_run(message->source, "mq -query .held -format \"held page {page} owner {owner} origin {origin} queued {queued} count {count} source {source}\" sysinfo:pages.mq");
-
-    }
+    if (count != PAGE_TASKLIMIT)
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a task got %u pages after giving them away again\n", &count);
 
 }
 

@@ -235,15 +235,6 @@ static unsigned int pagehand(unsigned int itask, void *stack)
 
 }
 
-static unsigned int pagefree(unsigned int itask, void *stack)
-{
-
-    struct {void *caller; unsigned int page;} *args = stack;
-
-    return (page_free(itask, args->page)) ? MESSAGE_OK : MESSAGE_FAILED;
-
-}
-
 unsigned int abi_call(unsigned int index, unsigned int itask, void *stack)
 {
 
@@ -272,7 +263,7 @@ void abi_setup(void)
     abi_setcallback(0x08, unload);
     abi_setcallback(0x09, announce);
     abi_setcallback(0x0A, pagealloc);
-    abi_setcallback(0x0B, pagefree);
+    abi_setcallback(0x0B, debug);
     abi_setcallback(0x0C, pagehand);
     abi_setcallback(0x0D, debug);
     abi_setcallback(0x0E, debug);

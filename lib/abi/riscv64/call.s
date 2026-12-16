@@ -7,7 +7,6 @@
 .set CALL_INDEX_UNLOAD,                 0x08
 .set CALL_INDEX_ANNOUNCE,               0x09
 .set CALL_INDEX_PAGEALLOC,              0x0A
-.set CALL_INDEX_PAGEFREE,               0x0B
 .set CALL_INDEX_PAGEHAND,               0x0C
 .set CALL_FRAME,                        48
 
@@ -44,12 +43,6 @@ call_load:
 call_pagealloc:
     addi sp, sp, -CALL_FRAME
     callindex CALL_INDEX_PAGEALLOC
-
-.global call_pagefree
-call_pagefree:
-    addi sp, sp, -CALL_FRAME
-    sw a0, 8(sp)
-    callindex CALL_INDEX_PAGEFREE
 
 .global call_pagehand
 call_pagehand:

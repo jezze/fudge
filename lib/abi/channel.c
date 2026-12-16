@@ -12,6 +12,7 @@
 
 static void (*listeners[CHANNEL_EVENTS])(struct message *message);
 static struct message_box held[CHANNEL_POLLS];
+static struct message_box replies[MESSAGE_CHANNELS];
 static unsigned int state;
 static unsigned int depth;
 static unsigned int polls;
@@ -426,8 +427,7 @@ struct message *channel_ask(unsigned int target, unsigned int event, unsigned in
 unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
 {
 
-    struct message_box box;
-    struct message *message = channel_ask(target, event, count, data, reply, &box);
+    struct message *message = (depth + 1 < MESSAGE_CHANNELS) ? channel_ask(target, event, count, data, reply, &replies[depth + 1]) : 0;
 
     return (message) ? buffer_read(buffer, capacity, message->data, message->length, 0) : 0;
 

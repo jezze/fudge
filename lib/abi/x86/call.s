@@ -10,7 +10,6 @@
 .set CALL_INDEX_UNLOAD,                 0x08
 .set CALL_INDEX_ANNOUNCE,               0x09
 .set CALL_INDEX_PAGEALLOC,              0x0A
-.set CALL_INDEX_PAGEFREE,               0x0B
 .set CALL_INDEX_PAGEHAND,               0x0C
 
 .section .text
@@ -36,12 +35,6 @@ call_load:
 .global call_pagealloc
 call_pagealloc:
     movl $CALL_INDEX_PAGEALLOC, %eax
-    int $CALL_INTERRUPT
-    ret
-
-.global call_pagefree
-call_pagefree:
-    movl $CALL_INDEX_PAGEFREE, %eax
     int $CALL_INTERRUPT
     ret
 

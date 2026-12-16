@@ -195,10 +195,15 @@ static struct message *readmessage(unsigned int target, unsigned int id, unsigne
 unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
-    struct message_box box;
-    struct message *message = readmessage(target, id, count, offset, &box);
+    struct message_readrequest request;
 
-    return (message) ? buffer_read(buffer, count, message->data, message->length, 0) : 0;
+    request.id = id;
+    request.offset = offset;
+    request.count = count;
+    request.flags = 0;
+    request.page = page_hand(page_alloc(), target);
+
+    return (request.page) ? channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, count, buffer) : 0;
 
 }
 
