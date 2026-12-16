@@ -105,11 +105,8 @@ static void addanchor(void)
 
 }
 
-static void onpemdata(unsigned int source, struct message *message)
+static void pemdata(unsigned char *data, unsigned int count)
 {
-
-    unsigned char *data = message->data;
-    unsigned int count = message->length;
 
     while (count)
     {
@@ -156,12 +153,29 @@ static void onpemdata(unsigned int source, struct message *message)
 unsigned int tls_loadanchors(unsigned int source, char *path)
 {
 
+    unsigned int target = fs_auth(path);
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    unsigned char data[MESSAGE_SIZE];
+    unsigned int offset;
+    unsigned int count;
+
     nanchors = 0;
     poolcount = 0;
     incert = 0;
 
+    if (!id)
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+
+        return 0;
+
+    }
+
     br_pem_decoder_init(&pem);
-    fs_read_each(source, path, onpemdata);
+
+    for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
+        pemdata(data, count);
 
     return nanchors;
 

@@ -7,7 +7,6 @@ unsigned int channel_sendpath(unsigned int target, char *path);
 unsigned int channel_send_fmtv(unsigned int target, unsigned int event, char *fmt, void **args);
 unsigned int channel_notify(unsigned int target, unsigned int level, char *fmt, ...);
 unsigned int channel_notifyv(unsigned int target, unsigned int level, char *fmt, void **args);
-struct message *channel_ask(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, struct message_box *box);
 unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer);
 unsigned int channel_wait(unsigned int flags);
 void channel_hold(void);

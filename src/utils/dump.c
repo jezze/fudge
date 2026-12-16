@@ -3,11 +3,9 @@
 
 static unsigned int page;
 
-static void print(unsigned int source, struct message *message)
+static void print(unsigned int source, unsigned char *b, unsigned int count)
 {
 
-    unsigned char *b = message->data;
-    unsigned int count = message->length;
     unsigned int i;
 
     for (i = 0; i < count; i += 16)
@@ -67,16 +65,32 @@ static void print(unsigned int source, struct message *message)
 static void ondata(struct message *message)
 {
 
-    print(message->source, message);
+    print(message->source, message->data, message->length);
 
 }
 
 static void onpath(struct message *message)
 {
 
+    unsigned int target = fs_auth(message->data);
+    unsigned int id = (target) ? fs_walk(target, 0, message->data) : 0;
+    unsigned char data[MESSAGE_SIZE];
+    unsigned int offset;
+    unsigned int count;
+
     page = 0;
 
-    fs_read_each(message->source, message->data, print);
+    if (!id)
+    {
+
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
+
+        return;
+
+    }
+
+    for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
+        print(message->source, data, count);
 
 }
 

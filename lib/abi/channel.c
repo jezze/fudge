@@ -382,15 +382,18 @@ unsigned int channel_notifyv(unsigned int target, unsigned int level, char *fmt,
 
 }
 
-struct message *channel_ask(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, struct message_box *box)
+unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
 {
 
+    struct message_box *box;
     unsigned int picked = MESSAGE_FAILED;
 
     if (depth + 1 >= MESSAGE_CHANNELS)
         return 0;
 
     depth++;
+
+    box = &replies[depth];
 
     if (deliver(depth, target, event, count, data, 0))
     {
@@ -404,16 +407,7 @@ struct message *channel_ask(unsigned int target, unsigned int event, unsigned in
 
     depth--;
 
-    return (picked == MESSAGE_OK && box->message.type == reply) ? &box->message : 0;
-
-}
-
-unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
-{
-
-    struct message *message = (depth + 1 < MESSAGE_CHANNELS) ? channel_ask(target, event, count, data, reply, &replies[depth + 1]) : 0;
-
-    return (message) ? buffer_read(buffer, capacity, message->data, message->length, 0) : 0;
+    return (picked == MESSAGE_OK && box->message.type == reply) ? buffer_read(buffer, capacity, box->message.data, box->message.length, 0) : 0;
 
 }
 

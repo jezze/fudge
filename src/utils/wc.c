@@ -6,13 +6,12 @@ static unsigned int words;
 static unsigned int lines;
 static unsigned int whitespace = 1;
 
-static void sum(unsigned int source, struct message *message)
+static void sum(char *data, unsigned int count)
 {
 
-    char *data = message->data;
     unsigned int i;
 
-    for (i = 0; i < message->length; i++)
+    for (i = 0; i < count; i++)
     {
 
         switch (data[i])
@@ -48,14 +47,30 @@ static void sum(unsigned int source, struct message *message)
 static void ondata(struct message *message)
 {
 
-    sum(message->source, message);
+    sum(message->data, message->length);
 
 }
 
 static void onpath(struct message *message)
 {
 
-    fs_read_each(message->source, message->data, sum);
+    unsigned int target = fs_auth(message->data);
+    unsigned int id = (target) ? fs_walk(target, 0, message->data) : 0;
+    char data[MESSAGE_SIZE];
+    unsigned int offset;
+    unsigned int count;
+
+    if (!id)
+    {
+
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
+
+        return;
+
+    }
+
+    for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
+        sum(data, count);
 
 }
 

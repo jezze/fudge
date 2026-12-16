@@ -183,21 +183,6 @@ unsigned int fs_munmap(unsigned int target, unsigned int id)
 
 }
 
-static struct message *readmessage(unsigned int target, unsigned int id, unsigned int count, unsigned int offset, struct message_box *box)
-{
-
-    struct message_readrequest request;
-
-    request.id = id;
-    request.offset = offset;
-    request.count = count;
-    request.flags = 0;
-    request.page = page_hand(page_alloc(), target);
-
-    return (request.page) ? channel_ask(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, box) : 0;
-
-}
-
 unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
@@ -225,56 +210,6 @@ unsigned int fs_read_full(unsigned int target, unsigned int id, void *buffer, un
         rtotal += rcount;
 
     return rtotal;
-
-}
-
-unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned int source, struct message *message))
-{
-
-    unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
-    struct record record;
-    struct message_box box;
-    struct message *message;
-    unsigned int offset = 0;
-
-    if (!target)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path);
-
-        return 0;
-
-    }
-
-    if (!id)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-        return 0;
-
-    }
-
-    if (fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a file: %s\n", path);
-
-        return 0;
-
-    }
-
-    while ((message = readmessage(target, id, PAGE_SIZE, offset, &box)) && message->length)
-    {
-
-        offset += message->length;
-
-        each(source, message);
-
-    }
-
-    return 1;
 
 }
 

@@ -7,7 +7,6 @@ void *fs_mmap(unsigned int target, unsigned int id, unsigned int size);
 unsigned int fs_munmap(unsigned int target, unsigned int id);
 unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset);
 unsigned int fs_read_full(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset);
-unsigned int fs_read_each(unsigned int source, char *path, void (*each)(unsigned int source, struct message *message));
 unsigned int fs_read_path(char *path, void *buffer, unsigned int count);
 unsigned int fs_remove(unsigned int target, unsigned int parent, unsigned int id);
 unsigned int fs_stat(unsigned int target, unsigned int id, struct record *record);
