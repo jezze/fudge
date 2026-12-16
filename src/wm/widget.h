@@ -109,7 +109,6 @@ void widget_unsetattributes(struct widget *widget);
 unsigned int widget_intersects(struct widget *widget, int x, int y);
 unsigned int widget_isdragable(struct widget *widget);
 unsigned int widget_isresizable(struct widget *widget);
-unsigned int widget_islink(struct widget *widget);
 unsigned int widget_isinteractive(struct widget *widget);
 unsigned int widget_istemplate(struct widget *widget);
 unsigned int widget_iscopyof(struct widget *widget, char *key);

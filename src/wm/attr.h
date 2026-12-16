@@ -40,8 +40,7 @@
 #define ATTR_HALIGN_RIGHT               2
 #define ATTR_MODE_NORMAL                0
 #define ATTR_MODE_EDIT                  1
-#define ATTR_MODE_LINK                  2
-#define ATTR_MODE_DISABLED              3
+#define ATTR_MODE_DISABLED              2
 #define ATTR_OVERFLOW_NONE              0
 #define ATTR_OVERFLOW_SCROLL            1
 #define ATTR_VALIGN_TOP                 0

@@ -1143,7 +1143,7 @@ static void renderselect(struct blit_display *display, struct widget *widget, in
     int textx2 = util_min(x2, right - (int)padding.w - CONFIG_SELECT_ARROW_WIDTH);
 
     if (shade == SHADE_FOCUS)
-        blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_TEXTLINK), cmap_get(CMAP_INSETACCENT), cmap_get(CMAP_BACKGROUNDACCENT));
+        blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAMEACCENT), cmap_get(CMAP_INSETACCENT), cmap_get(CMAP_BACKGROUNDACCENT));
     else
         blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDDARK));
 
@@ -1158,7 +1158,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
 {
 
     struct text_font *font = pool_getfont(widget->attributes.weight);
-    unsigned int text = (widget_islink(widget)) ? cmap_get(CMAP_TEXTLINK) : (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
+    unsigned int text = (isindisabled(widget)) ? cmap_get(CMAP_TEXTDISABLED) : (isinselecteditem(widget)) ? cmap_get(CMAP_TEXTSELECTED) : cmap_get(CMAP_TEXTNORMAL);
     int top = 0;
 
     if (widget->attributes.valign != ATTR_VALIGN_TOP)
@@ -1275,7 +1275,7 @@ static void renderwindow(struct blit_display *display, struct widget *widget, in
     unsigned int onhamburger = util_region_intersects(&rhamburger, mouse.x, mouse.y);
     unsigned int onclose = util_region_intersects(&rclose, mouse.x, mouse.y);
     unsigned int focused = widget == focusedwindow;
-    unsigned int frame = (focused) ? cmap_get(CMAP_TEXTLINK) : cmap_get(CMAP_FRAMEFOCUS);
+    unsigned int frame = (focused) ? cmap_get(CMAP_FRAMEACCENT) : cmap_get(CMAP_FRAMEFOCUS);
     unsigned int inset = (focused) ? cmap_get(CMAP_INSETACCENT) : cmap_get(CMAP_INSETRAISED);
     unsigned int body = (focused) ? cmap_get(CMAP_BACKGROUNDACCENT) : cmap_get(CMAP_BACKGROUNDLIGHT);
     unsigned int normal = cmap_get(CMAP_TEXTNORMAL);

@@ -1229,26 +1229,6 @@ static void linkvideos(unsigned int on)
 
 }
 
-static unsigned int intersectsrows(struct widget *widget, int x, int y)
-{
-
-    struct text_font *font = pool_getfont(widget->attributes.weight);
-    int rx = x - widget->placement.position.x;
-    int ry = y - widget->placement.position.y;
-
-    if (widget->attributes.display != ATTR_DISPLAY_INLINE)
-        return 1;
-
-    if (ry < (int)font->lineheight && rx < widget->rowstart.x)
-        return 0;
-
-    if (ry >= widget->rowstop.y && rx >= widget->rowstop.x)
-        return 0;
-
-    return 1;
-
-}
-
 static struct widget *getinteractivewidgetat(int x, int y)
 {
 
@@ -1259,7 +1239,7 @@ static struct widget *getinteractivewidgetat(int x, int y)
 
         struct widget *child = current->data;
 
-        if (widget_isinteractive(child) && widget_intersects(child, x, y) && (!widget_islink(child) || intersectsrows(child, x, y)))
+        if (widget_isinteractive(child) && widget_intersects(child, x, y))
             return child;
 
     }
@@ -1354,12 +1334,6 @@ static unsigned int getmousetypeof(struct widget *widget, int x, int y)
         case WIDGET_TYPE_ITEM:
         case WIDGET_TYPE_SELECT:
             return BLIT_MOUSE_HAND;
-
-        case WIDGET_TYPE_TEXT:
-            if (widget_islink(widget))
-                return BLIT_MOUSE_HAND;
-
-            break;
 
         case WIDGET_TYPE_BOX:
             if (widget->attributes.mode == ATTR_MODE_EDIT)
@@ -3634,9 +3608,6 @@ static unsigned int isfocusable(struct widget *widget)
     case WIDGET_TYPE_CYCLE:
     case WIDGET_TYPE_SELECT:
         return 1;
-
-    case WIDGET_TYPE_TEXT:
-        return widget_islink(widget);
 
     case WIDGET_TYPE_ITEM:
         return parent && widget == getgroupitem(parent);

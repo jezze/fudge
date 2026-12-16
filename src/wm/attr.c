@@ -6,7 +6,7 @@
 #define NUM_DISPLAYS                    4
 #define NUM_FLOWS                       6
 #define NUM_HALIGNS                     3
-#define NUM_MODES                       4
+#define NUM_MODES                       3
 #define NUM_OVERFLOWS                   2
 #define NUM_VALIGNS                     3
 #define NUM_WEIGHTS                     2
@@ -41,7 +41,6 @@ static struct util_token modes[NUM_MODES] =
 {
     {ATTR_MODE_NORMAL, "normal"},
     {ATTR_MODE_EDIT, "edit"},
-    {ATTR_MODE_LINK, "link"},
     {ATTR_MODE_DISABLED, "disabled"}
 };
 
