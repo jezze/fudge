@@ -84,6 +84,70 @@ struct widget *pool_getwidgetbyid(unsigned int source, char *id)
 
 }
 
+static struct list_item *finditem(struct widget *widget)
+{
+
+    return &items[widget - entries];
+
+}
+
+static void bump(struct widget *widget)
+{
+
+    struct list_item *current = 0;
+
+    list_move(&bumplist, &widgetlist, finditem(widget));
+
+    while ((current = pool_nextin(current, widget)))
+        bump(current->data);
+
+}
+
+static unsigned int isinside(struct widget *widget, struct widget *parent)
+{
+
+    while ((widget = widget->parent))
+    {
+
+        if (widget == parent)
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static void placeinparent(struct widget *widget)
+{
+
+    struct list_item *current = finditem(widget->parent);
+    struct list_item *last = current;
+
+    bump(widget);
+
+    while ((current = current->next))
+    {
+
+        if (isinside(current->data, widget->parent))
+            last = current;
+
+    }
+
+    while (bumplist.head)
+    {
+
+        struct list_item *item = bumplist.head;
+
+        list_remove(&bumplist, item);
+        list_insert(&widgetlist, item, last->next);
+
+        last = item;
+
+    }
+
+}
+
 static struct widget *findparent(struct widget *widget, unsigned int source)
 {
 
@@ -145,7 +209,12 @@ void pool_setparent(struct widget *widget)
         widget->parent = findparent(widget, 0);
 
     if (widget->parent)
+    {
+
         list_insert(&children[widget->parent - entries], &siblings[widget - entries], findnextsibling(widget));
+        placeinparent(widget);
+
+    }
 
 }
 
@@ -158,6 +227,7 @@ void pool_attach(struct widget *widget, struct widget *parent)
     widget->parent = parent;
 
     list_insert(&children[parent - entries], &siblings[widget - entries], findnextsibling(widget));
+    placeinparent(widget);
 
 }
 
@@ -175,25 +245,6 @@ void pool_setorphans(void)
             pool_setparent(widget);
 
     }
-
-}
-
-static struct list_item *finditem(struct widget *widget)
-{
-
-    return &items[widget - entries];
-
-}
-
-static void bump(struct widget *widget)
-{
-
-    struct list_item *current = 0;
-
-    list_move(&bumplist, &widgetlist, finditem(widget));
-
-    while ((current = pool_nextin(current, widget)))
-        bump(current->data);
 
 }
 

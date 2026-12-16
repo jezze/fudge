@@ -783,21 +783,35 @@ static void append(void *data, unsigned int count)
 
 }
 
+static void sendconsole(unsigned char *data, unsigned int count)
+{
+
+    struct message_consoledata consoledata;
+
+    consoledata.count = buffer_write(consoledata.data, MESSAGE_CONSOLESIZE, data, count, 0);
+
+    job_sendfirst(&job, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
+
+}
+
 static void onconsoledata(struct message *message)
 {
 
-    char *data = message->data;
+    struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
     unsigned int start = 0;
     unsigned int i;
 
-    for (i = 0; i < message->length; i++)
+    if (!consoledata)
+        return;
+
+    for (i = 0; i < consoledata->count; i++)
     {
 
-        if (data[i] != 0x03)
+        if (consoledata->data[i] != 0x03)
             continue;
 
         if (i > start)
-            job_sendfirst(&job, MESSAGE_TYPE_CONSOLEDATA, i - start, data + start);
+            sendconsole(consoledata->data + start, i - start);
 
         if (interrupts++)
             job_kill(&job, output);
@@ -809,7 +823,7 @@ static void onconsoledata(struct message *message)
     }
 
     if (i > start)
-        job_sendfirst(&job, MESSAGE_TYPE_CONSOLEDATA, i - start, data + start);
+        sendconsole(consoledata->data + start, i - start);
 
 }
 

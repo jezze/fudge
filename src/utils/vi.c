@@ -2298,14 +2298,16 @@ static void setsize(unsigned int r, unsigned int c)
 static void onconsoledata(struct message *message)
 {
 
-    unsigned char data[MESSAGE_SIZE];
-    unsigned int size = buffer_read(data, MESSAGE_SIZE, message->data, message->length, 0);
+    struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
     unsigned int i;
 
-    for (i = 0; i < size; i++)
+    if (!consoledata)
+        return;
+
+    for (i = 0; i < consoledata->count; i++)
     {
 
-        unsigned char c = data[i];
+        unsigned char c = consoledata->data[i];
         unsigned int previous = lastbyte;
 
         lastbyte = c;
