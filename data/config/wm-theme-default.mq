@@ -3,7 +3,7 @@
   [
     { name "shadow"                    value "E8040808" }
     { name "frame"                     value "E8646868" }
-    { name "accent"                    value "E8845868" }
+    { name "accent"                    value "E8A46868" }
     { name "background"                value "E8343838" }
     { name "tint"                      value "0CFFFFFF" }
     { name "shade"                     value "20000000" }
