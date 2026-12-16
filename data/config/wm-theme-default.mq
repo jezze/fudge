@@ -5,8 +5,8 @@
     { name "frame"                     value "E8626A6A" }
     { name "accent"                    value "E8906060" }
     { name "background"                value "E8323A3A" }
-    { name "tint"                      value "18FFFFFF" }
-    { name "shade"                     value "40000000" }
+    { name "tint"                      value "0CFFFFFF" }
+    { name "shade"                     value "20000000" }
     { name "text-normal"               value "E8D2DADA" }
     { name "text-selected"             value "E8FFFFFF" }
     { name "text-disabled"             value "E8828A8A" }

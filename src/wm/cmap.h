@@ -13,6 +13,6 @@
 
 unsigned int cmap_get(unsigned int color);
 unsigned int cmap_find(char *name, unsigned int length);
-unsigned int cmap_tint(unsigned int color);
-unsigned int cmap_shade(unsigned int color);
+unsigned int cmap_tint(unsigned int color, unsigned int count);
+unsigned int cmap_shade(unsigned int color, unsigned int count);
 void cmap_set(char *name, unsigned int value);

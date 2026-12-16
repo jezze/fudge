@@ -41,17 +41,27 @@ static unsigned int mix(unsigned int color, unsigned int overlay)
 
 }
 
-unsigned int cmap_tint(unsigned int color)
+unsigned int cmap_tint(unsigned int color, unsigned int count)
 {
 
-    return mix(color, values[CMAP_TINT]);
+    unsigned int i;
+
+    for (i = 0; i < count; i++)
+        color = mix(color, values[CMAP_TINT]);
+
+    return color;
 
 }
 
-unsigned int cmap_shade(unsigned int color)
+unsigned int cmap_shade(unsigned int color, unsigned int count)
 {
 
-    return mix(color, values[CMAP_SHADE]);
+    unsigned int i;
+
+    for (i = 0; i < count; i++)
+        color = mix(color, values[CMAP_SHADE]);
+
+    return color;
 
 }
 

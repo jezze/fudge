@@ -134,7 +134,7 @@ static unsigned int getframecolor(unsigned int shade)
     {
 
     case SHADE_FOCUS:
-        return cmap_tint(cmap_get(CMAP_FRAME));
+        return cmap_tint(cmap_get(CMAP_FRAME), 2);
 
     }
 
@@ -179,13 +179,12 @@ static void blithoverframe(struct blit_display *display, struct util_region *reg
 
 }
 
-static void blitraised(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int base, unsigned int shade)
+static void blitraised(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int base, unsigned int lift, unsigned int shade)
 {
 
-    unsigned int body = (shade == SHADE_FOCUS) ? cmap_tint(base) : base;
-    unsigned int frame = cmap_tint(cmap_tint(cmap_tint(cmap_tint(base))));
+    unsigned int body = (shade == SHADE_FOCUS) ? cmap_tint(base, 2) : base;
 
-    blit_frame(display, region, line, x0, x2, frame, cmap_shade(body), body);
+    blit_frame(display, region, line, x0, x2, cmap_tint(base, lift), cmap_shade(body, 2), body);
     blithover(display, region, line, x0, x2, shade);
 
 }
@@ -193,9 +192,9 @@ static void blitraised(struct blit_display *display, struct util_region *region,
 static void blitsunken(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int frame)
 {
 
-    unsigned int body = cmap_shade(cmap_get(CMAP_BACKGROUND));
+    unsigned int body = cmap_shade(cmap_get(CMAP_BACKGROUND), 2);
 
-    blit_frame(display, region, line, x0, x2, frame, cmap_shade(body), body);
+    blit_frame(display, region, line, x0, x2, frame, cmap_shade(body, 2), body);
 
 }
 
@@ -1082,7 +1081,7 @@ static void renderbutton(struct blit_display *display, struct widget *widget, in
     unsigned int shade = getshade(widget);
     unsigned int color = (shade == SHADE_DISABLED) ? cmap_get(CMAP_TEXTDISABLED) : cmap_get(CMAP_TEXTSELECTED);
 
-    blitraised(display, &widget->placement, line, x0, x2, cmap_tint(cmap_get(CMAP_BACKGROUND)), shade);
+    blitraised(display, &widget->placement, line, x0, x2, cmap_tint(cmap_get(CMAP_BACKGROUND), 2), 8, shade);
 
     if (widget->attributes.source)
         blitsourceicon(display, strpool_getstring(widget->attributes.source), &widget->placement, line, x0, x2, color);
@@ -1125,7 +1124,7 @@ static void renderlayout(struct blit_display *display, struct widget *widget, in
 static void renderthumb(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    blitraised(display, &widget->thumb, line, x0, x2, cmap_tint(cmap_get(CMAP_BACKGROUND)), SHADE_NORMAL);
+    blitraised(display, &widget->thumb, line, x0, x2, cmap_tint(cmap_get(CMAP_BACKGROUND), 2), 8, SHADE_NORMAL);
 
 }
 
@@ -1151,7 +1150,7 @@ static void renderbox(struct blit_display *display, struct widget *widget, int l
 static void renderpanel(struct blit_display *display, struct widget *widget, int line, int x0, int x2)
 {
 
-    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAME), cmap_shade(cmap_get(CMAP_BACKGROUND)), cmap_get(CMAP_BACKGROUND));
+    blit_frame(display, &widget->placement, line, x0, x2, cmap_get(CMAP_FRAME), cmap_shade(cmap_get(CMAP_BACKGROUND), 2), cmap_get(CMAP_BACKGROUND));
 
 }
 
@@ -1197,7 +1196,7 @@ static void renderselect(struct blit_display *display, struct widget *widget, in
     int textx2 = util_min(x2, right - (int)padding.w - CONFIG_SELECT_ARROW_WIDTH);
 
     if (shade == SHADE_FOCUS)
-        blit_frame(display, &widget->placement, line, x0, x2, cmap_tint(cmap_get(CMAP_ACCENT)), cmap_shade(cmap_get(CMAP_ACCENT)), cmap_get(CMAP_ACCENT));
+        blit_frame(display, &widget->placement, line, x0, x2, cmap_tint(cmap_get(CMAP_ACCENT), 2), cmap_shade(cmap_get(CMAP_ACCENT), 2), cmap_get(CMAP_ACCENT));
     else
         blitsunken(display, &widget->placement, line, x0, x2, getframecolor(shade));
 
@@ -1327,18 +1326,20 @@ static void renderwindow(struct blit_display *display, struct widget *widget, in
     unsigned int onmaximize = util_region_intersects(&rmaximize, mouse.x, mouse.y);
     unsigned int onhamburger = util_region_intersects(&rhamburger, mouse.x, mouse.y);
     unsigned int onclose = util_region_intersects(&rclose, mouse.x, mouse.y);
-    unsigned int base = (widget == focusedwindow) ? cmap_get(CMAP_ACCENT) : cmap_tint(cmap_get(CMAP_BACKGROUND));
+    unsigned int focused = widget == focusedwindow;
+    unsigned int base = (focused) ? cmap_get(CMAP_ACCENT) : cmap_tint(cmap_get(CMAP_BACKGROUND), 2);
+    unsigned int lift = (focused) ? 16 : 8;
     unsigned int normal = cmap_get(CMAP_TEXTNORMAL);
     unsigned int hover = cmap_get(CMAP_TEXTSELECTED);
     int tx0 = util_max(x0, rtitle.position.x);
     int tx2 = util_min(x2, rtitle.position.x + (int)rtitle.size.w);
 
-    blitraised(display, &rmaximize, line, x0, x2, base, SHADE_NORMAL);
-    blitraised(display, &rtitle, line, x0, x2, base, SHADE_NORMAL);
-    blitraised(display, &rclose, line, x0, x2, base, SHADE_NORMAL);
+    blitraised(display, &rmaximize, line, x0, x2, base, lift, SHADE_NORMAL);
+    blitraised(display, &rtitle, line, x0, x2, base, lift, SHADE_NORMAL);
+    blitraised(display, &rclose, line, x0, x2, base, lift, SHADE_NORMAL);
 
     if (widget->settings)
-        blitraised(display, &rhamburger, line, x0, x2, base, SHADE_NORMAL);
+        blitraised(display, &rhamburger, line, x0, x2, base, lift, SHADE_NORMAL);
 
     if (tx0 < tx2)
         textrender(display, widget, &rtitle, hover, tx0, tx2, 0, &zerosize, 0, line);
