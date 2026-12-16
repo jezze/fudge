@@ -2,18 +2,11 @@
   colors
   [
     { name "shadow"                    value "E8020A0A" }
-    { name "frame-normal"              value "E8626A6A" }
-    { name "frame-focus"               value "E8828A8A" }
-    { name "frame-accent"              value "E8D0B0B0" }
-    { name "inset"                     value "E8121A1A" }
-    { name "inset-raised"              value "E8424848" }
-    { name "inset-accent"              value "E8805050" }
-    { name "background-dark"           value "E8222A2A" }
-    { name "background-normal"         value "E8323A3A" }
-    { name "background-light"          value "E8424A4A" }
-    { name "background-light-focus"    value "E8525A5A" }
-    { name "hover-tint"                value "20FFFFFF" }
-    { name "background-accent"         value "E8906060" }
+    { name "frame"                     value "E8626A6A" }
+    { name "accent"                    value "E8906060" }
+    { name "background"                value "E8323A3A" }
+    { name "tint"                      value "18FFFFFF" }
+    { name "shade"                     value "40000000" }
     { name "text-normal"               value "E8D2DADA" }
     { name "text-selected"             value "E8FFFFFF" }
     { name "text-disabled"             value "E8828A8A" }
