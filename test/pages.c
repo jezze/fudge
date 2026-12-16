@@ -83,9 +83,12 @@ static void onmain(struct message *message)
     if (count && call_place(0, message->source, MESSAGE_TYPE_DATA, PAGE_SIZE + 1, 0, held[0]) == MESSAGE_OK)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a count larger than a page was given\n");
 
+    if (count && call_pagefree(held[0]) == MESSAGE_OK)
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a refused page was not freed\n");
+
     freeall(count);
 
-    if (count && call_pagefree(held[0]) == MESSAGE_OK)
+    if (count && call_pagefree(held[count - 1]) == MESSAGE_OK)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "a page was freed twice\n");
 
     count = allocall();

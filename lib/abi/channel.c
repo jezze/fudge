@@ -8,11 +8,13 @@
 #define CHANNEL_STATE_OPENED            0
 #define CHANNEL_STATE_CLOSING           1
 #define CHANNEL_STATE_CLOSED            2
+#define CHANNEL_POLLS                   8
 
 static void (*listeners[CHANNEL_EVENTS])(struct message *message);
-static struct message_box held;
+static struct message_box held[CHANNEL_POLLS];
 static unsigned int state;
 static unsigned int depth;
+static unsigned int polls;
 static unsigned int owner;
 static unsigned int exitcode;
 static struct message_pipe pipe;
@@ -82,16 +84,6 @@ static void setpipe(struct message *message)
 
 }
 
-static void finish(struct message *message)
-{
-
-    if (message->page)
-        page_free(message->data);
-
-    message->page = 0;
-
-}
-
 static unsigned int canpick(void)
 {
 
@@ -127,20 +119,6 @@ static void apply(struct message *message)
         break;
 
     }
-
-}
-
-static struct message *hand(struct message_box *box)
-{
-
-    apply(&box->message);
-    finish(&held.message);
-    buffer_copy(&held, box, sizeof (struct message_box));
-
-    if (box->message.data == box->payload)
-        held.message.data = held.payload;
-
-    return &held.message;
 
 }
 
@@ -236,8 +214,6 @@ static void dispatch(struct message *message)
     else if (message->type == MESSAGE_TYPE_NOTIFY && owner && message->source != owner)
         place(routetarget(owner, MESSAGE_TYPE_NOTIFY), routeevent(owner, MESSAGE_TYPE_NOTIFY), message->length, message->data);
 
-    finish(message);
-
 }
 
 static unsigned int notify(unsigned int target, unsigned int level, unsigned int count, void *text)
@@ -284,12 +260,7 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
 
         buffer_copy(page, data, count);
 
-        if (deliver(0, target, event, count, 0, page_number(page)))
-            return event;
-
-        page_free(page);
-
-        return 0;
+        return (deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
 
     }
 
@@ -323,7 +294,7 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_give(unsigned int target, unsigned int event, unsigned int count, void *page)
 {
 
-    return (count <= PAGE_SIZE && deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
+    return (deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
 
 }
 
@@ -424,8 +395,6 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
             if (box.message.type == reply)
                 length = buffer_read(buffer, capacity, box.message.data, box.message.length, 0);
 
-            finish(&box.message);
-
         }
 
     }
@@ -488,22 +457,38 @@ void channel_loop(void)
 struct message *channel_poll(unsigned int source, unsigned int event)
 {
 
-    struct message_box box;
+    struct message_box *box;
+    struct message *found = 0;
 
-    while (pick(&box))
+    if (polls >= CHANNEL_POLLS)
+        return 0;
+
+    box = &held[polls++];
+
+    while (pick(box))
     {
 
-        if ((!source || box.message.source == source) && (!event || box.message.type == event))
-            return hand(&box);
+        if ((!source || box->message.source == source) && (!event || box->message.type == event))
+        {
 
-        dispatch(&box.message);
+            apply(&box->message);
 
-        if (box.message.source == source && box.message.type == MESSAGE_TYPE_STATUS)
-            return 0;
+            found = &box->message;
+
+            break;
+
+        }
+
+        dispatch(&box->message);
+
+        if (box->message.source == source && box->message.type == MESSAGE_TYPE_STATUS)
+            break;
 
     }
 
-    return 0;
+    polls--;
+
+    return found;
 
 }
 
@@ -591,8 +576,7 @@ static void abortplace(unsigned int target, unsigned int event, unsigned int cou
 
         struct message_box box;
 
-        if (call_pick(0, &box, 0) == MESSAGE_OK)
-            finish(&box.message);
+        call_pick(0, &box, 0);
 
     }
 

@@ -181,21 +181,14 @@ unsigned int fs_read(unsigned int target, unsigned int id, void *buffer, unsigne
 {
 
     struct message_readrequest request;
-    void *page = page_alloc();
-    unsigned int total = 0;
 
     request.id = id;
     request.offset = offset;
     request.count = count;
     request.flags = 0;
-    request.page = page_hand(page, target);
+    request.page = page_hand(page_alloc(), target);
 
-    if (request.page)
-        total = channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, count, buffer);
-
-    page_free(page);
-
-    return total;
+    return (request.page) ? channel_request(target, MESSAGE_TYPE_READREQUEST, sizeof (struct message_readrequest), &request, MESSAGE_TYPE_DATA, count, buffer) : 0;
 
 }
 

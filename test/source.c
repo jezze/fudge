@@ -48,7 +48,6 @@ static void onmain(struct message *message)
         if (!channel_give(target, MESSAGE_TYPE_DATA, count, block))
         {
 
-            page_free(block);
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "source could not give at byte %u\n", &sent);
 
             return;

@@ -14,6 +14,7 @@ struct pagerow
 
     struct page_info info;
     unsigned int next;
+    unsigned long box;
     struct message message;
     struct list_item item;
 
@@ -52,6 +53,7 @@ static void release(unsigned int page)
     rows[page].info.count = 0;
     rows[page].info.source = 0;
     rows[page].info.queued = 0;
+    rows[page].box = 0;
     rows[page].next = freehead;
     freehead = page;
     nfree++;
@@ -152,6 +154,7 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
         rows[page].info.count = count;
         rows[page].info.source = source;
         rows[page].info.queued = 1;
+        rows[page].box = 0;
         status = MESSAGE_OK;
 
     }
@@ -192,15 +195,67 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
 }
 
-void page_picked(unsigned int page)
+void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 {
 
-    if (!isvalid(page))
-        return;
+    unsigned int freed = 0;
+    unsigned int i;
 
     spinlock_acquire(&spinlock);
 
-    rows[page].info.queued = 0;
+    for (i = 1; i <= PAGE_COUNT; i++)
+    {
+
+        if (rows[i].info.owner == itask && rows[i].box == box && !rows[i].info.queued)
+        {
+
+            release(i);
+
+            freed = 1;
+
+        }
+
+    }
+
+    if (isvalid(page))
+    {
+
+        rows[page].info.queued = 0;
+        rows[page].box = box;
+
+    }
+
+    if (freed)
+        wakewaiting();
+
+    spinlock_release(&spinlock);
+
+}
+
+void page_sweep(unsigned int itask, unsigned long low, unsigned long high)
+{
+
+    unsigned int freed = 0;
+    unsigned int i;
+
+    spinlock_acquire(&spinlock);
+
+    for (i = 1; i <= PAGE_COUNT; i++)
+    {
+
+        if (rows[i].info.owner == itask && rows[i].box >= low && rows[i].box + sizeof (struct message_box) <= high && !rows[i].info.queued)
+        {
+
+            release(i);
+
+            freed = 1;
+
+        }
+
+    }
+
+    if (freed)
+        wakewaiting();
 
     spinlock_release(&spinlock);
 
@@ -244,13 +299,27 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].info.owner == itask && !rows[page].info.queued && (!task || task->state != TASK_STATE_DEAD))
+    if (rows[page].info.owner == itask && !rows[page].info.queued)
     {
 
-        if (mailbox)
-            rows[page].info.owner = mailbox->itask;
+        if (!task || task->state != TASK_STATE_DEAD)
+        {
 
-        status = MESSAGE_OK;
+            if (mailbox)
+                rows[page].info.owner = mailbox->itask;
+
+            rows[page].box = 0;
+            status = MESSAGE_OK;
+
+        }
+
+        else
+        {
+
+            release(page);
+            wakewaiting();
+
+        }
 
     }
 
