@@ -499,6 +499,7 @@ struct css_color
 
 void css_reset(struct css_sheet *sheet);
 struct css_color css_parsecolor(char *text, unsigned int length);
+unsigned int css_supports(char *text, unsigned int length);
 unsigned int css_serialize(struct css_style *style, char *property, char *out, unsigned int size);
 unsigned int css_mixcolors(unsigned int first, unsigned int second, unsigned int weight, unsigned int space);
 void css_setbase(struct css_sheet *sheet, char *url);

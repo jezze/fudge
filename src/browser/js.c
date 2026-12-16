@@ -146,6 +146,7 @@
 #define KIND_PROMISE                    21
 #define KIND_BINDING                    22
 #define KIND_COMPUTED                   23
+#define KIND_PROXY                      24
 #define BINDINGDEPTH                    16
 #define MODULE_LOADING                  1
 #define MODULE_DONE                     2
@@ -455,6 +456,26 @@
 #define NATIVE_DOCUMENTTYPE             402
 #define NATIVE_SCROLLTO                 403
 #define NATIVE_SCROLLBY                 404
+#define NATIVE_GENERATORTHROW           405
+#define NATIVE_DOMEXCEPTION             406
+#define NATIVE_EVALERROR                407
+#define NATIVE_URIERROR                 408
+#define NATIVE_CSSSUPPORTS              409
+#define NATIVE_CSSESCAPE                410
+#define NATIVE_MATHEXTRA                411
+#define NATIVE_ISEXTENSIBLE             422
+#define NATIVE_OBJECTIS                 423
+#define NATIVE_OWNDESCRIPTORS           424
+#define NATIVE_WITHRESOLVERS            425
+#define NATIVE_PROXY                    426
+#define NATIVE_REFLECTGET               427
+#define NATIVE_REFLECTSET               428
+#define NATIVE_REFLECTHAS               429
+#define NATIVE_REFLECTDELETE            430
+#define NATIVE_REFLECTOWNKEYS           431
+#define NATIVE_REFLECTAPPLY             432
+#define NATIVE_REFLECTCONSTRUCT         433
+#define NATIVE_REFLECTTRUE              434
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
 #define DATE_GET                        0
@@ -542,15 +563,27 @@
 #define MATH_RANDOM                     21
 #define MATH_MAX                        22
 #define MATH_MIN                        23
+#define MATH_ACOSH                      24
+#define MATH_ASINH                      25
+#define MATH_ATANH                      26
+#define MATH_COSH                       27
+#define MATH_SINH                       28
+#define MATH_TANH                       29
+#define MATH_EXPM1                      30
+#define MATH_LOG1P                      31
+#define MATH_FROUND                     32
+#define MATH_IMUL                       33
+#define MATH_CLZ32                      34
+#define MATHEXTRAS                      11
 #define NUMBERCONSTANTS                 8
-#define ERRORS                          5
-#define ELEMENTTYPES                    16
+#define ERRORS                          8
+#define ELEMENTTYPES                    32
 #define NATIVE_FILL                     99
 #define SELECTORSIZE                    128
 #define STYLESIZE                       512
 #define TEXTSIZE                        1024
 #define VOIDS                           13
-#define STRINGMETHODS                   31
+#define STRINGMETHODS                   35
 #define ARRAYMETHODS                    35
 #define LOCATIONFIELDS                  8
 #define NAVIGATORFIELDS                 4
@@ -692,7 +725,7 @@ static struct method stringmethods[STRINGMETHODS] = {
     {"padStart", NATIVE_PADSTART}, {"padEnd", NATIVE_PADEND}, {"concat", NATIVE_CONCAT}, {"toString", NATIVE_TOSTRING},
     {"at", NATIVE_AT}, {"matchAll", NATIVE_MATCHALL}, {"localeCompare", NATIVE_LOCALECOMPARE}, {"codePointAt", NATIVE_CODEPOINTAT},
     {"normalize", NATIVE_SELF}, {"valueOf", NATIVE_SELF},
-    {"match", NATIVE_MATCH}, {"search", NATIVE_SEARCH}, {"replaceAll", NATIVE_REPLACEALL}, {"trimStart", NATIVE_TRIMSTART}, {"trimEnd", NATIVE_TRIMEND}
+    {"match", NATIVE_MATCH}, {"search", NATIVE_SEARCH}, {"replaceAll", NATIVE_REPLACEALL}, {"trimStart", NATIVE_TRIMSTART}, {"trimEnd", NATIVE_TRIMEND}, {"trimLeft", NATIVE_TRIMSTART}, {"trimRight", NATIVE_TRIMEND}, {"toLocaleLowerCase", NATIVE_TOLOWERCASE}, {"toLocaleUpperCase", NATIVE_TOUPPERCASE}
 };
 static struct method arraymethods[ARRAYMETHODS] = {
     {"indexOf", NATIVE_INDEXOF}, {"lastIndexOf", NATIVE_LASTINDEXOF}, {"push", NATIVE_PUSH}, {"join", NATIVE_JOIN},
@@ -710,6 +743,7 @@ static char *mathfunctions[MATHFUNCTIONS] = {
     "floor", "ceil", "round", "trunc", "sign", "abs", "sqrt", "cbrt", "exp", "log", "log2", "log10",
     "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "pow", "hypot", "random", "max", "min"
 };
+static char *mathextras[MATHEXTRAS] = {"acosh", "asinh", "atanh", "cosh", "sinh", "tanh", "expm1", "log1p", "fround", "imul", "clz32"};
 static struct constant mathconstants[MATHCONSTANTS] = {
     {"PI", NUMBER_PI}, {"E", NUMBER_E}, {"LN2", 0.6931471805599453}, {"LN10", 2.302585092994046},
     {"LOG2E", 1.4426950408889634}, {"LOG10E", 0.4342944819032518}, {"SQRT2", 1.4142135623730951}, {"SQRT1_2", 0.7071067811865476}
@@ -748,8 +782,8 @@ static char *timings[TIMINGS] = {"navigationStart", "fetchStart", "requestStart"
 static char *canvasmethods[CANVASMETHODS] = {
     "fillRect", "strokeRect", "clearRect", "beginPath", "closePath", "moveTo", "lineTo", "arc", "rect", "fill", "stroke", "save", "restore", "translate", "scale", "rotate", "setTransform", "resetTransform", "transform", "quadraticCurveTo", "bezierCurveTo", "ellipse", "arcTo", "roundRect", "createLinearGradient", "createRadialGradient", "createPattern", "measureText", "fillText", "strokeText", "drawImage", "setLineDash", "clip", "getImageData", "putImageData", "isPointInPath"
 };
-static char *elementtypes[ELEMENTTYPES][2] = {{"HTMLAnchorElement", "a"}, {"HTMLAudioElement", "audio"}, {"HTMLButtonElement", "button"}, {"HTMLCanvasElement", "canvas"}, {"HTMLDivElement", "div"}, {"HTMLFormElement", "form"}, {"HTMLIFrameElement", "iframe"}, {"HTMLImageElement", "img"}, {"HTMLInputElement", "input"}, {"HTMLLinkElement", "link"}, {"HTMLScriptElement", "script"}, {"HTMLSelectElement", "select"}, {"HTMLSpanElement", "span"}, {"HTMLTemplateElement", "template"}, {"HTMLTextAreaElement", "textarea"}, {"HTMLVideoElement", "video"}};
-static struct method errornames[ERRORS] = {{"Error", NATIVE_ERROR}, {"TypeError", NATIVE_TYPEERROR}, {"RangeError", NATIVE_RANGEERROR}, {"ReferenceError", NATIVE_REFERENCEERROR}, {"SyntaxError", NATIVE_SYNTAXERROR}};
+static char *elementtypes[ELEMENTTYPES][2] = {{"HTMLAnchorElement", "a"}, {"HTMLAudioElement", "audio"}, {"HTMLButtonElement", "button"}, {"HTMLCanvasElement", "canvas"}, {"HTMLDivElement", "div"}, {"HTMLFormElement", "form"}, {"HTMLIFrameElement", "iframe"}, {"HTMLImageElement", "img"}, {"HTMLInputElement", "input"}, {"HTMLLinkElement", "link"}, {"HTMLScriptElement", "script"}, {"HTMLSelectElement", "select"}, {"HTMLSpanElement", "span"}, {"HTMLTemplateElement", "template"}, {"HTMLTextAreaElement", "textarea"}, {"HTMLVideoElement", "video"}, {"SVGElement", "@svg"}, {"SVGSVGElement", "svg"}, {"HTMLStyleElement", "style"}, {"HTMLMetaElement", "meta"}, {"HTMLParagraphElement", "p"}, {"HTMLUListElement", "ul"}, {"HTMLOListElement", "ol"}, {"HTMLLIElement", "li"}, {"HTMLTableElement", "table"}, {"HTMLLabelElement", "label"}, {"HTMLOptionElement", "option"}, {"HTMLBodyElement", "body"}, {"HTMLHtmlElement", "html"}, {"HTMLHeadElement", "head"}, {"HTMLDialogElement", "dialog"}, {"HTMLDetailsElement", "details"}};
+static struct method errornames[ERRORS] = {{"Error", NATIVE_ERROR}, {"TypeError", NATIVE_TYPEERROR}, {"RangeError", NATIVE_RANGEERROR}, {"ReferenceError", NATIVE_REFERENCEERROR}, {"SyntaxError", NATIVE_SYNTAXERROR}, {"EvalError", NATIVE_EVALERROR}, {"URIError", NATIVE_URIERROR}, {"DOMException", NATIVE_DOMEXCEPTION}};
 static char *nodetypes[NODETYPES][2] = {{"ELEMENT_NODE", "1"}, {"TEXT_NODE", "3"}, {"COMMENT_NODE", "8"}, {"DOCUMENT_NODE", "9"}, {"DOCUMENT_FRAGMENT_NODE", "11"}};
 static char *navigatorfields[NAVIGATORFIELDS][2] = {{"appVersion", "5.0 (fudge)"}, {"platform", "fudge"}, {"vendor", ""}, {"language", "en-US"}};
 static struct method collectionmethods[COLLECTIONMETHODS] = {
@@ -775,6 +809,14 @@ static unsigned int parseassignment(struct parser *parser);
 static unsigned int parsestatement(struct parser *parser);
 static unsigned int parseblock(struct parser *parser);
 static struct js_value callfunction(struct js_engine *js, struct call *call);
+static struct js_value construct(struct js_engine *js, struct call *call);
+static void setproperty(struct js_engine *js, struct js_value *target, unsigned int name, struct js_value *newvalue);
+static struct js_value keysof(struct js_engine *js, unsigned int object, unsigned int values);
+static struct js_value itemat(struct js_engine *js, struct js_value *array, unsigned int index);
+static unsigned int lengthof(struct js_engine *js, struct js_value *array);
+static unsigned int hasproperty(struct js_engine *js, struct js_value *target, unsigned int name);
+static unsigned int proxylength(struct js_engine *js, struct js_value *proxy);
+static void proxypush(struct js_engine *js, struct js_value *proxy, struct js_value *item);
 static void initcall(struct call *call, struct js_value *function, struct js_value *self);
 static void bindpattern(struct js_engine *js, unsigned int scope, unsigned int declarator, struct js_value *source);
 static void runsource(struct js_engine *js, char *source, unsigned int count);
@@ -863,6 +905,16 @@ static unsigned int addstring(struct js_engine *js, char *text, unsigned int len
 
 }
 
+static unsigned int substringof(struct js_engine *js, unsigned int offset, unsigned int length, unsigned int start, unsigned int count)
+{
+
+    if (start + count == length)
+        return offset + start;
+
+    return addstring(js, getstring(js, offset) + start, count);
+
+}
+
 static unsigned int intern(struct js_engine *js, char *text, unsigned int length)
 {
 
@@ -907,6 +959,13 @@ static struct js_value value(unsigned int type, int number)
     result.real = number;
 
     return result;
+
+}
+
+static struct js_value objectvalue(unsigned int object)
+{
+
+    return value((object) ? JS_OBJECT : JS_UNDEFINED, object);
 
 }
 
@@ -1059,10 +1118,50 @@ static void throwerror(struct js_engine *js, unsigned int kind, char *message)
 
 }
 
+static unsigned int isproxy(struct js_engine *js, struct js_value *target)
+{
+
+    return target->type == JS_OBJECT && js->objects[target->number].kind == KIND_PROXY;
+
+}
+
+static struct js_value proxytarget(struct js_engine *js, struct js_value *proxy)
+{
+
+    return value(JS_OBJECT, js->objects[proxy->number].data);
+
+}
+
+static unsigned int unwrapproxy(struct js_engine *js, struct js_value *target)
+{
+
+    unsigned int object = target->number;
+
+    while (js->objects[object].kind == KIND_PROXY)
+        object = js->objects[object].data;
+
+    return object;
+
+}
+
+static unsigned int isarray(struct js_engine *js, struct js_value *target)
+{
+
+    return target->type == JS_OBJECT && js->objects[unwrapproxy(js, target)].kind == KIND_ARRAY;
+
+}
+
 static unsigned int isfunction(struct js_engine *js, struct js_value *value)
 {
 
-    return value->type == JS_OBJECT && (js->objects[value->number].kind == KIND_FUNCTION || js->objects[value->number].kind == KIND_NATIVE || js->objects[value->number].kind == KIND_BOUND);
+    unsigned int kind;
+
+    if (value->type != JS_OBJECT)
+        return 0;
+
+    kind = js->objects[unwrapproxy(js, value)].kind;
+
+    return kind == KIND_FUNCTION || kind == KIND_NATIVE || kind == KIND_BOUND;
 
 }
 
@@ -5377,6 +5476,8 @@ static void pusharray(struct js_engine *js, struct js_value *array, struct js_va
 
     if (js->propertycount >= JS_PROPERTIES)
         throwerror(js, NATIVE_TYPEERROR, "Out of properties");
+    else if (isproxy(js, array))
+        proxypush(js, array, item);
     else if (array->type == JS_OBJECT)
         putproperty(js, array->number, numberstring(js, js->objects[array->number].data++), item);
 
@@ -6141,6 +6242,29 @@ static struct js_value prototypeproperty(struct js_engine *js, unsigned int nati
 
 }
 
+static unsigned int insvg(struct js_engine *js, unsigned int node)
+{
+
+    for (; node; node = js->document->nodes[node].parent)
+    {
+
+        char *name = html_getstring(js->document, js->document->nodes[node].name);
+
+        if (js->document->nodes[node].type != HTML_NODE_ELEMENT)
+            continue;
+
+        if (cstring_match(name, "svg"))
+            return 1;
+
+        if (cstring_match(name, "foreignObject") || cstring_match(name, "foreignobject"))
+            return 0;
+
+    }
+
+    return 0;
+
+}
+
 static struct js_property *elementprototype(struct js_engine *js, unsigned int node)
 {
 
@@ -6203,6 +6327,179 @@ static struct js_property *findchained(struct js_engine *js, unsigned int start,
 
 }
 
+static unsigned int keyname(struct js_engine *js, struct js_value *key)
+{
+
+    return internstring(js, getstring(js, tostring(js, key)));
+
+}
+
+static unsigned int proxytrap(struct js_engine *js, struct js_value *proxy, char *name, struct call *call)
+{
+
+    struct js_property *handler = findproperty(js, proxy->number, internstring(js, "@@handler"));
+    struct js_value trap;
+
+    if (!handler || handler->value.type != JS_OBJECT)
+        return 0;
+
+    trap = getproperty(js, &handler->value, internstring(js, name));
+
+    if (!isfunction(js, &trap))
+        return 0;
+
+    initcall(call, &trap, &handler->value);
+
+    call->arguments[0] = proxytarget(js, proxy);
+    call->count = 1;
+
+    return 1;
+
+}
+
+static struct js_value proxyget(struct js_engine *js, struct js_value *proxy, unsigned int name)
+{
+
+    struct js_value target = proxytarget(js, proxy);
+    struct call call;
+
+    if (!proxytrap(js, proxy, "get", &call))
+        return getproperty(js, &target, name);
+
+    call.arguments[1] = value(JS_STRING, name);
+    call.arguments[2] = copyvalue(proxy);
+    call.count = 3;
+
+    return callfunction(js, &call);
+
+}
+
+static void proxyset(struct js_engine *js, struct js_value *proxy, unsigned int name, struct js_value *newvalue)
+{
+
+    struct js_value target = proxytarget(js, proxy);
+    struct call call;
+
+    if (!proxytrap(js, proxy, "set", &call))
+    {
+
+        setproperty(js, &target, name, newvalue);
+
+        return;
+
+    }
+
+    call.arguments[1] = value(JS_STRING, name);
+    call.arguments[2] = copyvalue(newvalue);
+    call.arguments[3] = copyvalue(proxy);
+    call.count = 4;
+
+    callfunction(js, &call);
+
+}
+
+static unsigned int proxyhas(struct js_engine *js, struct js_value *proxy, unsigned int name, unsigned int *handled)
+{
+
+    struct call call;
+    struct js_value result;
+
+    if (!proxytrap(js, proxy, "has", &call))
+        return 0;
+
+    handled[0] = 1;
+    call.arguments[1] = value(JS_STRING, name);
+    call.count = 2;
+    result = callfunction(js, &call);
+
+    return truthy(js, &result);
+
+}
+
+static unsigned int proxylength(struct js_engine *js, struct js_value *proxy)
+{
+
+    struct js_value length = proxyget(js, proxy, internstring(js, "length"));
+
+    return (length.type == JS_NUMBER) ? (unsigned int)tonumber(js, &length) : 0;
+
+}
+
+static void proxypush(struct js_engine *js, struct js_value *proxy, struct js_value *item)
+{
+
+    proxyset(js, proxy, numberstring(js, proxylength(js, proxy)), item);
+
+}
+
+static void deleteproperty(struct js_engine *js, struct js_value *target, unsigned int name)
+{
+
+    struct call call;
+
+    if (!isproxy(js, target))
+    {
+
+        removeproperty(js, target->number, name);
+
+        return;
+
+    }
+
+    if (proxytrap(js, target, "deleteProperty", &call))
+    {
+
+        call.arguments[1] = value(JS_STRING, name);
+        call.count = 2;
+
+        callfunction(js, &call);
+
+    }
+
+    else
+    {
+
+        struct js_value inner = proxytarget(js, target);
+
+        deleteproperty(js, &inner, name);
+
+    }
+
+}
+
+static struct js_value proxykeys(struct js_engine *js, struct js_value *proxy, unsigned int values)
+{
+
+    struct js_value target = proxytarget(js, proxy);
+    struct js_value keys;
+    struct js_value result;
+    struct call call;
+    unsigned int i;
+
+    if (!proxytrap(js, proxy, "ownKeys", &call))
+        keys = keysof(js, target.number, 0);
+    else
+        keys = callfunction(js, &call);
+
+    if (!values)
+        return keys;
+
+    result = newarray(js);
+
+    for (i = 0; i < lengthof(js, &keys); i++)
+    {
+
+        struct js_value key = itemat(js, &keys, i);
+        struct js_value item = proxyget(js, proxy, keyname(js, &key));
+
+        pusharray(js, &result, &item);
+
+    }
+
+    return result;
+
+}
+
 static struct js_value getproperty(struct js_engine *js, struct js_value *target, unsigned int name)
 {
 
@@ -6210,6 +6507,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
     struct js_object *object;
     struct js_property *property;
     struct js_value method;
+
+    if (isproxy(js, target))
+        return proxyget(js, target, name);
 
     if (target->type == JS_STRING)
     {
@@ -7229,6 +7529,15 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
     }
 
+    if (isproxy(js, target))
+    {
+
+        proxyset(js, target, name, newvalue);
+
+        return;
+
+    }
+
     object = &js->objects[target->number];
 
     if (callsetter(js, target, name, newvalue))
@@ -7710,6 +8019,9 @@ static void setitem(struct js_engine *js, struct js_value *array, unsigned int i
 static unsigned int lengthof(struct js_engine *js, struct js_value *array)
 {
 
+    if (isproxy(js, array))
+        return proxylength(js, array);
+
     return (array->type == JS_OBJECT && js->objects[array->number].kind == KIND_ARRAY) ? js->objects[array->number].data : 0;
 
 }
@@ -7812,6 +8124,26 @@ static struct js_value listof(struct js_engine *js, struct js_value *source)
     unsigned int i;
 
     result = copyvalue(source);
+
+    if (kind == KIND_PROXY && isarray(js, source))
+    {
+
+        unsigned int length = lengthof(js, source);
+
+        result = newarray(js);
+
+        for (i = 0; i < length && !js->throwing; i++)
+        {
+
+            struct js_value item = itemat(js, source, i);
+
+            pusharray(js, &result, &item);
+
+        }
+
+        return result;
+
+    }
 
     if (source->type == JS_STRING)
     {
@@ -7936,11 +8268,17 @@ static void pushkey(struct js_engine *js, struct js_value *result, unsigned int 
 static struct js_value keysof(struct js_engine *js, unsigned int object, unsigned int values)
 {
 
-    struct js_value result = newarray(js);
+    struct js_value self = value(JS_OBJECT, object);
+    struct js_value result;
     unsigned int count = 0;
     int last = -1;
     unsigned int property;
     unsigned int i;
+
+    if (isproxy(js, &self))
+        return proxykeys(js, &self, values);
+
+    result = newarray(js);
 
     for (property = js->objects[object].property; property; property = js->properties[property].next)
         count++;
@@ -8168,12 +8506,14 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
     output->path[depth] = item->number;
 
-    if (js->objects[item->number].kind == KIND_ARRAY)
+    if (isarray(js, item))
     {
+
+        unsigned int length = lengthof(js, item);
 
         put(output, "[", 1);
 
-        for (i = 0; i < js->objects[item->number].data; i++)
+        for (i = 0; i < length; i++)
         {
 
             struct js_value element = itemat(js, item, i);
@@ -8186,7 +8526,7 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
         }
 
-        if (js->objects[item->number].data)
+        if (length)
             putindent(output, depth);
 
         put(output, "]", 1);
@@ -10042,6 +10382,70 @@ static struct js_value callmath(struct js_engine *js, unsigned int function, str
     case MATH_RANDOM:
         return numbervalue((randomnumber(js) >> 1) / 2147483648.0);
 
+    case MATH_ACOSH:
+        return numbervalue(number_log(x + number_sqrt(x * x - 1.0)));
+
+    case MATH_ASINH:
+        return numbervalue((x < 0) ? -number_log(-x + number_sqrt(x * x + 1.0)) : number_log(x + number_sqrt(x * x + 1.0)));
+
+    case MATH_ATANH:
+        return numbervalue(0.5 * number_log((1.0 + x) / (1.0 - x)));
+
+    case MATH_COSH:
+        return numbervalue((number_exp(x) + number_exp(-x)) / 2.0);
+
+    case MATH_SINH:
+        return numbervalue((number_exp(x) - number_exp(-x)) / 2.0);
+
+    case MATH_TANH:
+        if (x > 20.0)
+            return numbervalue(1.0);
+
+        if (x < -20.0)
+            return numbervalue(-1.0);
+
+        return numbervalue((number_exp(2.0 * x) - 1.0) / (number_exp(2.0 * x) + 1.0));
+
+    case MATH_EXPM1:
+        return numbervalue((x > -1e-5 && x < 1e-5) ? x + x * x / 2.0 : number_exp(x) - 1.0);
+
+    case MATH_LOG1P:
+        return numbervalue((x > -1e-5 && x < 1e-5) ? x - x * x / 2.0 : number_log(1.0 + x));
+
+    case MATH_FROUND:
+        return numbervalue((double)(float)x);
+
+    case MATH_IMUL:
+        {
+
+            unsigned int a = (unsigned int)number_toint32(x);
+            unsigned int b = (unsigned int)number_toint32(y);
+
+            return numbervalue((double)(int)(a * b));
+
+        }
+
+    case MATH_CLZ32:
+        {
+
+            unsigned int bits = (unsigned int)number_toint32(x);
+            unsigned int count = 0;
+
+            if (!bits)
+                return numbervalue(32);
+
+            while (!(bits & 0x80000000))
+            {
+
+                bits <<= 1;
+                count++;
+
+            }
+
+            return numbervalue(count);
+
+        }
+
     case MATH_MAX:
     case MATH_MIN:
         result = (function == MATH_MAX) ? -number_infinity() : number_infinity();
@@ -10345,7 +10749,7 @@ static struct js_value copyarray(struct js_engine *js, struct js_value *array)
 
     }
 
-    return result;
+    return value(JS_OBJECT, result.number);
 
 }
 
@@ -11760,6 +12164,129 @@ static struct js_value callarraylike(struct js_engine *js, struct call *call, un
 
 }
 
+static unsigned int csssupports(struct js_engine *js, struct js_value *property, struct js_value *setting)
+{
+
+    char *condition = js->strings + js->stringcount;
+    unsigned int size = JS_STRINGSIZE - js->stringcount;
+    char *text = getstring(js, tostring(js, property));
+    unsigned int length;
+
+    if (setting)
+        length = cstring_write_fmt(condition, size, 0, "(%s: %s)", text, getstring(js, tostring(js, setting)));
+    else if (text[0] == '(' || buffer_match(text, "selector(", 9))
+        length = cstring_write_fmt(condition, size, 0, "%s", text);
+    else
+        length = cstring_write_fmt(condition, size, 0, "(%s)", text);
+
+    if (length + 1 >= size)
+        return 0;
+
+    return css_supports(condition, length);
+
+}
+
+static unsigned int cssescape(struct js_engine *js, char *text)
+{
+
+    unsigned int start = js->stringcount;
+    unsigned int length = cstring_length(text);
+    unsigned int i;
+
+    if (start + length * 4 + 1 > JS_STRINGSIZE)
+        return internstring(js, "");
+
+    for (i = 0; i < length; i++)
+    {
+
+        unsigned char c = text[i];
+
+        if ((i == 0 && c >= '0' && c <= '9') || (i == 1 && c >= '0' && c <= '9' && text[0] == '-'))
+        {
+
+            js->strings[js->stringcount++] = '\\';
+            js->strings[js->stringcount++] = '3';
+            js->strings[js->stringcount++] = c;
+            js->strings[js->stringcount++] = ' ';
+
+        }
+
+        else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c >= 0x80)
+        {
+
+            js->strings[js->stringcount++] = c;
+
+        }
+
+        else
+        {
+
+            js->strings[js->stringcount++] = '\\';
+            js->strings[js->stringcount++] = c;
+
+        }
+
+    }
+
+    js->strings[js->stringcount++] = '\0';
+
+    return start;
+
+}
+
+static struct js_value owndescriptors(struct js_engine *js, struct js_value *object)
+{
+
+    struct js_value getter = value(JS_OBJECT, js->natives[NATIVE_GETOWNDESCRIPTOR]);
+    unsigned int result = newobject(js, KIND_PLAIN, 0, 0);
+    struct js_value keys;
+    unsigned int i;
+
+    if (object->type != JS_OBJECT || !result)
+        return value(JS_OBJECT, result);
+
+    keys = keysof(js, object->number, 0);
+
+    for (i = 0; i < lengthof(js, &keys); i++)
+    {
+
+        struct js_value key = itemat(js, &keys, i);
+        struct js_value descriptor;
+        struct call inner;
+
+        initcall(&inner, &getter, 0);
+
+        inner.arguments[0] = copyvalue(object);
+        inner.arguments[1] = copyvalue(&key);
+        inner.count = 2;
+        descriptor = callfunction(js, &inner);
+
+        putproperty(js, result, tostring(js, &key), &descriptor);
+
+    }
+
+    return value(JS_OBJECT, result);
+
+}
+
+static struct js_value reflectcall(struct js_engine *js, struct js_value *function, struct js_value *self, struct js_value *list, unsigned int constructing)
+{
+
+    unsigned int length = lengthof(js, list);
+    struct call inner;
+    unsigned int i;
+
+    initcall(&inner, function, self);
+
+    for (i = 0; i < length && i < ARGUMENTS; i++)
+        inner.arguments[i] = itemat(js, list, i);
+
+    inner.count = i;
+
+    return (constructing) ? construct(js, &inner) : callfunction(js, &inner);
+
+}
+
 static struct js_value callnative(struct js_engine *js, struct call *call)
 {
 
@@ -11772,11 +12299,14 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     unsigned int node;
     unsigned int i;
 
-    if ((kind == KIND_PLAIN || self->type == JS_STRING) && isarraynative(native->data, self->type == JS_STRING))
+    if ((kind == KIND_PLAIN || kind == KIND_PROXY || self->type == JS_STRING) && isarraynative(native->data, self->type == JS_STRING))
         return callarraylike(js, call, native->data);
 
     if (native->data >= NATIVE_MATH && native->data < NATIVE_MATH + MATHFUNCTIONS)
         return callmath(js, native->data - NATIVE_MATH, call);
+
+    if (native->data >= NATIVE_MATHEXTRA && native->data < NATIVE_MATHEXTRA + MATHEXTRAS)
+        return callmath(js, MATH_ACOSH + native->data - NATIVE_MATHEXTRA, call);
 
     if (native->data >= NATIVE_DATEMETHOD && native->data < NATIVE_DATEMETHOD + DATEMETHODS)
         return calldate(js, native->data - NATIVE_DATEMETHOD, call);
@@ -12005,7 +12535,59 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_ISARRAY:
-        return value(JS_BOOLEAN, first->type == JS_OBJECT && js->objects[first->number].kind == KIND_ARRAY);
+        return value(JS_BOOLEAN, isarray(js, first));
+
+    case NATIVE_PROXY:
+        {
+
+            struct js_value proxy;
+
+            if (first->type != JS_OBJECT || second->type != JS_OBJECT)
+            {
+
+                throwerror(js, NATIVE_TYPEERROR, "Cannot create proxy with a non-object as target or handler");
+
+                return undefined();
+
+            }
+
+            proxy = value(JS_OBJECT, newobject(js, KIND_PROXY, 0, first->number));
+
+            if (proxy.number)
+                putproperty(js, proxy.number, internstring(js, "@@handler"), second);
+
+            return value(JS_OBJECT, proxy.number);
+
+        }
+
+    case NATIVE_REFLECTGET:
+        return getproperty(js, first, keyname(js, second));
+
+    case NATIVE_REFLECTSET:
+        setproperty(js, first, keyname(js, second), &call->arguments[2]);
+
+        return value(JS_BOOLEAN, !js->throwing);
+
+    case NATIVE_REFLECTHAS:
+        return value(JS_BOOLEAN, first->type == JS_OBJECT && hasproperty(js, first, keyname(js, second)));
+
+    case NATIVE_REFLECTDELETE:
+        if (first->type == JS_OBJECT)
+            deleteproperty(js, first, keyname(js, second));
+
+        return value(JS_BOOLEAN, 1);
+
+    case NATIVE_REFLECTOWNKEYS:
+        return (first->type == JS_OBJECT) ? keysof(js, first->number, 0) : newarray(js);
+
+    case NATIVE_REFLECTAPPLY:
+        return reflectcall(js, first, second, &call->arguments[2], 0);
+
+    case NATIVE_REFLECTCONSTRUCT:
+        return reflectcall(js, first, 0, second, 1);
+
+    case NATIVE_REFLECTTRUE:
+        return value(JS_BOOLEAN, 1);
 
     case NATIVE_ARRAYFROM:
         {
@@ -12365,7 +12947,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value step = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
             struct js_value position = getproperty(js, self, internstring(js, "@@index"));
             int at = (native->data == NATIVE_GENERATORRETURN) ? (int)lengthof(js, self) : tonumber(js, &position);
-            struct js_value item = (at < (int)lengthof(js, self)) ? itemat(js, self, at) : undefined();
+            struct js_value item = (at < (int)lengthof(js, self)) ? itemat(js, self, at) : (native->data == NATIVE_GENERATORRETURN) ? copyvalue(first) : (at == (int)lengthof(js, self)) ? getproperty(js, self, internstring(js, "@@result")) : undefined();
             struct js_value done = value(JS_BOOLEAN, at >= (int)lengthof(js, self));
             struct js_value after = value(JS_NUMBER, at + 1);
 
@@ -12379,6 +12961,21 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             return copyvalue(&step);
 
         }
+
+    case NATIVE_GENERATORTHROW:
+        if (self->type == JS_OBJECT)
+        {
+
+            struct js_value end = value(JS_NUMBER, lengthof(js, self) + 1);
+
+            putproperty(js, self->number, internstring(js, "@@index"), &end);
+
+        }
+
+        js->throwing = 1;
+        js->thrown = copyvalue(first);
+
+        return undefined();
 
     case NATIVE_OBSERVER:
         {
@@ -12536,7 +13133,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 js->errors++;
 
-                return promise;
+                return value(promise.type, promise.number);
 
             }
 
@@ -12717,7 +13314,33 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_RANGEERROR:
     case NATIVE_REFERENCEERROR:
     case NATIVE_SYNTAXERROR:
+    case NATIVE_EVALERROR:
+    case NATIVE_URIERROR:
         return newerror(js, native->data, (first->type == JS_UNDEFINED) ? "" : getstring(js, tostring(js, first)));
+
+    case NATIVE_CSSSUPPORTS:
+        return value(JS_BOOLEAN, csssupports(js, first, (second->type == JS_UNDEFINED) ? 0 : second));
+
+    case NATIVE_CSSESCAPE:
+        return value(JS_STRING, cssescape(js, getstring(js, tostring(js, first))));
+
+    case NATIVE_DOMEXCEPTION:
+        {
+
+            struct js_value error = newerror(js, native->data, (first->type == JS_UNDEFINED) ? "" : getstring(js, tostring(js, first)));
+
+            if (error.type == JS_OBJECT && second->type != JS_UNDEFINED)
+            {
+
+                struct js_value name = value(JS_STRING, tostring(js, second));
+
+                putproperty(js, error.number, internstring(js, "name"), &name);
+
+            }
+
+            return value(error.type, error.number);
+
+        }
 
     case NATIVE_ERRORTOSTRING:
         {
@@ -12904,7 +13527,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             start = (start < 0) ? ((start + length < 0) ? 0 : start + length) : ((start > length) ? length : start);
             count = (count < 0) ? 0 : (start + count > length) ? length - start : count;
 
-            return value(JS_STRING, addstring(js, getstring(js, self->number) + start, count));
+            return value(JS_STRING, substringof(js, self->number, length, start, count));
 
         }
 
@@ -13283,6 +13906,54 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
         return call->arguments[0];
 
+    case NATIVE_ISEXTENSIBLE:
+        return value(JS_BOOLEAN, first->type == JS_OBJECT && !findproperty(js, first->number, internstring(js, "@@frozen")));
+
+    case NATIVE_OBJECTIS:
+        if (first->type == JS_NUMBER && second->type == JS_NUMBER)
+        {
+
+            double a = tonumber(js, first);
+            double b = tonumber(js, second);
+
+            if (a != a && b != b)
+                return value(JS_BOOLEAN, 1);
+
+            if (a == 0 && b == 0)
+                return value(JS_BOOLEAN, (1.0 / a > 0) == (1.0 / b > 0));
+
+            return value(JS_BOOLEAN, a == b);
+
+        }
+
+        return value(JS_BOOLEAN, strictequal(js, first, second));
+
+    case NATIVE_OWNDESCRIPTORS:
+        return owndescriptors(js, first);
+
+    case NATIVE_WITHRESOLVERS:
+        {
+
+            unsigned int object = newpromise(js);
+            struct js_value result = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value promise = value(JS_OBJECT, object);
+            struct js_value resolve;
+            struct js_value reject;
+
+            if (!object || !result.number)
+                return undefined();
+
+            resolve = resolvingfunction(js, NATIVE_RESOLVEFUNCTION, object);
+            reject = resolvingfunction(js, NATIVE_REJECTFUNCTION, object);
+
+            putproperty(js, result.number, internstring(js, "promise"), &promise);
+            putproperty(js, result.number, internstring(js, "resolve"), &resolve);
+            putproperty(js, result.number, internstring(js, "reject"), &reject);
+
+            return value(JS_OBJECT, result.number);
+
+        }
+
     case NATIVE_ISFROZEN:
         return value(JS_BOOLEAN, first->type != JS_OBJECT || findproperty(js, first->number, internstring(js, "@@frozen")) != 0);
 
@@ -13637,7 +14308,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 struct js_value empty = value(JS_STRING, internstring(js, ""));
 
-                items = split(js, first, &empty);
+                items = objectvalue(split(js, first, &empty).number);
 
             }
 
@@ -14022,7 +14693,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             if (native->data == NATIVE_RECT)
                 return copyvalue(&rect);
 
-            list = newarray(js);
+            list = objectvalue(newarray(js).number);
 
             pusharray(js, &list, &rect);
 
@@ -14681,7 +15352,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             low = (start < end) ? start : end;
             high = (start < end) ? end : start;
 
-            return value(JS_STRING, addstring(js, getstring(js, self->number) + low, high - low));
+            return value(JS_STRING, substringof(js, self->number, length, low, high - low));
 
         }
 
@@ -14701,12 +15372,12 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             end = (end < start) ? start : end;
 
             if (self->type == JS_STRING)
-                return value(JS_STRING, addstring(js, getstring(js, self->number) + start, end - start));
+                return value(JS_STRING, substringof(js, self->number, length, start, end - start));
 
             if (!array)
                 return undefined();
 
-            result = newarray(js);
+            result = objectvalue(newarray(js).number);
 
             for (; start < end; start++)
             {
@@ -14974,6 +15645,7 @@ static struct js_value rungenerator(struct js_engine *js, unsigned int body, uns
     struct js_value values = newarray(js);
     struct js_value next = value(JS_OBJECT, js->natives[NATIVE_GENERATORNEXT]);
     struct js_value stop = value(JS_OBJECT, js->natives[NATIVE_GENERATORRETURN]);
+    struct js_value rethrow = value(JS_OBJECT, nativefor(js, NATIVE_GENERATORTHROW));
     struct js_value index = value(JS_NUMBER, 0);
     struct completion completion;
     unsigned int outer = js->generator;
@@ -14996,11 +15668,43 @@ static struct js_value rungenerator(struct js_engine *js, unsigned int body, uns
 
     }
 
+    if (completion.type == COMPLETION_RETURN)
+        putproperty(js, values.number, internstring(js, "@@result"), &completion.value);
+
     putproperty(js, values.number, internstring(js, "next"), &next);
     putproperty(js, values.number, internstring(js, "return"), &stop);
+    putproperty(js, values.number, internstring(js, "throw"), &rethrow);
     putproperty(js, values.number, internstring(js, "@@index"), &index);
 
     return values;
+
+}
+
+static struct js_value callproxy(struct js_engine *js, struct call *call, unsigned int constructing)
+{
+
+    struct js_value proxy = copyvalue(&call->function);
+    struct js_value arguments = newarray(js);
+    struct call trap;
+    unsigned int i;
+
+    for (i = 0; i < call->count; i++)
+        pusharray(js, &arguments, &call->arguments[i]);
+
+    if (!proxytrap(js, &proxy, (constructing) ? "construct" : "apply", &trap))
+    {
+
+        call->function = proxytarget(js, &proxy);
+
+        return (constructing) ? construct(js, call) : callfunction(js, call);
+
+    }
+
+    trap.arguments[1] = (constructing) ? copyvalue(&arguments) : copyvalue(&call->self);
+    trap.arguments[2] = (constructing) ? copyvalue(&proxy) : copyvalue(&arguments);
+    trap.count = 3;
+
+    return callfunction(js, &trap);
 
 }
 
@@ -15026,6 +15730,9 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
         return undefined();
 
     }
+
+    if (js->objects[call->function.number].kind == KIND_PROXY)
+        return callproxy(js, call, 0);
 
     function = &js->objects[call->function.number];
 
@@ -15295,6 +16002,17 @@ static int bitwise(unsigned int op, int a, int b)
 static unsigned int hasproperty(struct js_engine *js, struct js_value *target, unsigned int name)
 {
 
+    if (isproxy(js, target))
+    {
+
+        unsigned int handled = 0;
+        unsigned int found = proxyhas(js, target, name, &handled);
+        struct js_value inner = proxytarget(js, target);
+
+        return (handled) ? found : hasproperty(js, &inner, name);
+
+    }
+
     return findproperty(js, target->number, name) || getproperty(js, target, name).type != JS_UNDEFINED;
 
 }
@@ -15307,6 +16025,15 @@ static unsigned int instanceof(struct js_engine *js, struct js_value *object, st
 
     if (object->type != JS_OBJECT || !isfunction(js, constructor))
         return 0;
+
+    if (isproxy(js, object))
+    {
+
+        struct js_value inner = proxytarget(js, object);
+
+        return instanceof(js, &inner, constructor);
+
+    }
 
     if (constructor->number == (int)nativefor(js, NATIVE_ARRAY))
         return js->objects[object->number].kind == KIND_ARRAY;
@@ -15328,6 +16055,9 @@ static unsigned int instanceof(struct js_engine *js, struct js_value *object, st
 
         struct js_value tag = getproperty(js, constructor, internstring(js, "@@tag"));
         struct js_object *element = &js->objects[object->number];
+
+        if (element->kind == KIND_ELEMENT && tag.type == JS_STRING && cstring_match(getstring(js, tag.number), "@svg"))
+            return insvg(js, element->data);
 
         return element->kind == KIND_ELEMENT && tag.type == JS_STRING && cstring_match(html_getstring(js->document, js->document->nodes[element->data].name), getstring(js, tag.number));
 
@@ -15544,8 +16274,13 @@ static void adoptnative(struct js_engine *js, struct js_value *self, struct js_v
 static struct js_value construct(struct js_engine *js, struct call *call)
 {
 
-    struct js_value prototype = getproperty(js, &call->function, internstring(js, "prototype"));
+    struct js_value prototype;
     struct js_value result;
+
+    if (isproxy(js, &call->function))
+        return callproxy(js, call, 1);
+
+    prototype = getproperty(js, &call->function, internstring(js, "prototype"));
 
     if (!isfunction(js, &call->function))
     {
@@ -16026,6 +16761,9 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
 
                 pusharray(js, &values, &a);
 
+                if (ispromise(js, &a) || isthenable(js, &a))
+                    return awaitvalue(js, &a);
+
             }
 
             if (lengthof(js, &values) >= GENERATORLIMIT)
@@ -16065,7 +16803,7 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
                 name = propertyname(js, node->a, scope);
 
                 if (a.type == JS_OBJECT && !js->throwing)
-                    removeproperty(js, a.number, name);
+                    deleteproperty(js, &a, name);
 
             }
 
@@ -16428,7 +17166,7 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
 
         item = itemat(js, &keys, i);
 
-        if (!findproperty(js, source.number, item.number))
+        if (!isproxy(js, &source) && !findproperty(js, source.number, item.number))
             continue;
 
         inner = (islexical(js, node->a)) ? blockscope(js, scope) : scope;
@@ -16799,6 +17537,7 @@ static void adderrors(struct js_engine *js)
 void js_reset(struct js_engine *js, struct html_document *document, unsigned int dark, unsigned int unixtime)
 {
 
+    unsigned int css;
     unsigned int i;
 
     js->document = document;
@@ -16905,6 +17644,9 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
     for (i = 0; i < MATHFUNCTIONS; i++)
         addmethod(js, "Math", mathfunctions[i], NATIVE_MATH + i);
+
+    for (i = 0; i < MATHEXTRAS; i++)
+        addmethod(js, "Math", mathextras[i], NATIVE_MATHEXTRA + i);
 
     for (i = 0; i < MATHCONSTANTS; i++)
         addconstant(js, "Math", mathconstants[i].name, mathconstants[i].value);
@@ -17020,6 +17762,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "IntersectionObserver", js->natives[NATIVE_OBSERVER]);
     addmethod(js, "Promise", "resolve", NATIVE_PROMISERESOLVE);
     addmethod(js, "Promise", "reject", NATIVE_PROMISEREJECT);
+    addmethod(js, "Promise", "withResolvers", NATIVE_WITHRESOLVERS);
     addmethod(js, "Promise", "all", NATIVE_PROMISEALL);
     addmethod(js, "Promise", "allSettled", NATIVE_PROMISEALLSETTLED);
     addmethod(js, "Promise", "race", NATIVE_PROMISERACE);
@@ -17048,6 +17791,18 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "InputEvent", js->natives[NATIVE_EVENT]);
     addglobal(js, "SubmitEvent", js->natives[NATIVE_EVENT]);
     addglobal(js, "getComputedStyle", js->natives[NATIVE_COMPUTEDSTYLE]);
+
+    css = newobject(js, KIND_PLAIN, 0, 0);
+
+    if (css)
+    {
+
+        addnative(js, css, "supports", NATIVE_CSSSUPPORTS);
+        addnative(js, css, "escape", NATIVE_CSSESCAPE);
+        addglobal(js, "CSS", css);
+
+    }
+
     addglobal(js, "HTMLElement", js->natives[NATIVE_ELEMENT]);
 
     for (i = 0; i < ELEMENTTYPES; i++)
@@ -17120,6 +17875,24 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "Object", "getOwnPropertyDescriptor", NATIVE_GETOWNDESCRIPTOR);
     addmethod(js, "Object", "hasOwn", NATIVE_HASOWN);
     addmethod(js, "Object", "fromEntries", NATIVE_FROMENTRIES);
+    addmethod(js, "Object", "isExtensible", NATIVE_ISEXTENSIBLE);
+    addglobal(js, "Proxy", js->natives[NATIVE_PROXY]);
+    addglobal(js, "Reflect", newobject(js, KIND_PLAIN, 0, 0));
+    addmethod(js, "Reflect", "get", NATIVE_REFLECTGET);
+    addmethod(js, "Reflect", "set", NATIVE_REFLECTSET);
+    addmethod(js, "Reflect", "has", NATIVE_REFLECTHAS);
+    addmethod(js, "Reflect", "deleteProperty", NATIVE_REFLECTDELETE);
+    addmethod(js, "Reflect", "ownKeys", NATIVE_REFLECTOWNKEYS);
+    addmethod(js, "Reflect", "apply", NATIVE_REFLECTAPPLY);
+    addmethod(js, "Reflect", "construct", NATIVE_REFLECTCONSTRUCT);
+    addmethod(js, "Reflect", "getPrototypeOf", NATIVE_GETPROTOTYPE);
+    addmethod(js, "Reflect", "setPrototypeOf", NATIVE_SETPROTOTYPE);
+    addmethod(js, "Reflect", "defineProperty", NATIVE_DEFINEPROPERTY);
+    addmethod(js, "Reflect", "getOwnPropertyDescriptor", NATIVE_GETOWNDESCRIPTOR);
+    addmethod(js, "Reflect", "isExtensible", NATIVE_ISEXTENSIBLE);
+    addmethod(js, "Reflect", "preventExtensions", NATIVE_REFLECTTRUE);
+    addmethod(js, "Object", "is", NATIVE_OBJECTIS);
+    addmethod(js, "Object", "getOwnPropertyDescriptors", NATIVE_OWNDESCRIPTORS);
     addmethod(js, "Array", "of", NATIVE_ARRAYOF);
     addmethod(js, "String", "fromCodePoint", NATIVE_FROMCHARCODE);
     addmethod(js, "Object", "defineProperties", NATIVE_DEFINEPROPERTIES);

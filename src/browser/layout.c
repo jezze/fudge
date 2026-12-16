@@ -3366,7 +3366,24 @@ static unsigned int isflexitem(struct layout *layout, unsigned int node)
     struct html_node *element = getnode(layout, node);
 
     if (element->type == HTML_NODE_TEXT)
-        return !isblank(layout, node);
+    {
+
+        unsigned int text;
+
+        if (element->prev && getnode(layout, element->prev)->type == HTML_NODE_TEXT)
+            return 0;
+
+        for (text = node; text && getnode(layout, text)->type == HTML_NODE_TEXT; text = getnode(layout, text)->next)
+        {
+
+            if (!isblank(layout, text))
+                return 1;
+
+        }
+
+        return 0;
+
+    }
 
     return element->type == HTML_NODE_ELEMENT && element->tag != HTML_TAG_BR && isvisible(getstyle(layout, node));
 
@@ -6427,7 +6444,11 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     else if (getnode(layout, node)->type == HTML_NODE_TEXT)
     {
 
-        layoutnode(layout, &flow, node);
+        unsigned int text;
+
+        for (text = node; text && getnode(layout, text)->type == HTML_NODE_TEXT; text = getnode(layout, text)->next)
+            layoutnode(layout, &flow, text);
+
         flushline(layout, &flow, 0);
 
     }

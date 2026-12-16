@@ -10152,6 +10152,9 @@ static void computeelement(struct css_sheet *sheet, struct html_document *docume
     if (context->style->display == CSS_DISPLAY_INLINE && isatomic(document->nodes[node].tag))
         context->style->display = CSS_DISPLAY_INLINEBLOCK;
 
+    if (document->nodes[node].tag == HTML_TAG_OTHER && cstring_match(html_getstring(document, document->nodes[node].name), "noscript"))
+        context->style->display = CSS_DISPLAY_NONE;
+
     blockify(context->style, context->container);
     finish(context->style);
 
@@ -10864,6 +10867,235 @@ static void parselayers(struct parser *parser, char *text, unsigned int start, u
 
 }
 
+static unsigned int supportsdisplay(char *text, unsigned int length)
+{
+
+    return matchword(text, length, "block") || matchword(text, length, "inline") || matchword(text, length, "inline-block") || matchword(text, length, "flex") || matchword(text, length, "inline-flex") || matchword(text, length, "grid") || matchword(text, length, "inline-grid") || matchword(text, length, "contents") || matchword(text, length, "none") || matchword(text, length, "flow-root") || matchword(text, length, "list-item") || matchword(text, length, "table") || matchword(text, length, "table-row") || matchword(text, length, "table-cell");
+
+}
+
+static unsigned int hasbang(char *text, unsigned int start, unsigned int end)
+{
+
+    unsigned int i;
+
+    for (i = start; i < end; i++)
+    {
+
+        if (text[i] == '!' && !(i > start && text[i - 1] == '<' && i + 2 < end && text[i + 1] == '-' && text[i + 2] == '-'))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int supportsdeclaration(char *text, unsigned int start, unsigned int end)
+{
+
+    unsigned int colon = findstop(text, start, end, ":");
+    unsigned int nameend = colon;
+    unsigned int value;
+    unsigned int valueend = end;
+    unsigned int property;
+
+    if (colon >= end)
+        return 0;
+
+    while (nameend > start && isspace(text[nameend - 1]))
+        nameend--;
+
+    value = skipspace(text, colon + 1, end);
+
+    while (valueend > value && isspace(text[valueend - 1]))
+        valueend--;
+
+    if (valueend - value > 10 && text[valueend - 10] == '!' && (matchword(text + valueend - 9, 9, "important") || matchword(text + valueend - 9, 9, "IMPORTANT")))
+        valueend -= 10;
+
+    while (valueend > value && isspace(text[valueend - 1]))
+        valueend--;
+
+    if (findstop(text, value, valueend, ";") < valueend || hasbang(text, value, valueend))
+        return 0;
+
+    if (nameend - start > 2 && text[start] == '-' && text[start + 1] == '-')
+        return 1;
+
+    property = findproperty(text + start, nameend - start);
+
+    if (!property || property >= PROPERTIES || valueend <= value)
+        return 0;
+
+    if (contains(text + value, valueend - value, "var(") || contains(text + value, valueend - value, "VAR("))
+        return 1;
+
+    if (property == PROP_DISPLAY)
+        return supportsdisplay(text + value, valueend - value);
+
+    if (nameend - start >= 5 && matchword(text + nameend - 5, 5, "color"))
+        return parsecolor(text + value, valueend - value).valid;
+
+    return 1;
+
+}
+
+static unsigned int supportsatrule(char *text, unsigned int start, unsigned int end)
+{
+
+    start = skipspace(text, start, end);
+
+    while (end > start && isspace(text[end - 1]))
+        end--;
+
+    if (start >= end || text[start] != '@')
+        return 0;
+
+    start++;
+
+    return matchword(text + start, end - start, "media") || matchword(text + start, end - start, "supports") || matchword(text + start, end - start, "container") || matchword(text + start, end - start, "layer") || matchword(text + start, end - start, "keyframes") || matchword(text + start, end - start, "import");
+
+}
+
+static unsigned int evaluatesupports(char *text, unsigned int start, unsigned int end)
+{
+
+    unsigned int result = 0;
+    unsigned int combine = 0;
+    unsigned int first = 1;
+
+    start = skipspace(text, start, end);
+
+    while (end > start && isspace(text[end - 1]))
+        end--;
+
+    if (end - start > 4 && matchword(text + start, 3, "not") && isspace(text[start + 3]))
+    {
+
+        unsigned int operand = skipspace(text, start + 3, end);
+
+        if (text[operand] != '(' || findclose(text, operand, end) + 1 != end)
+            return 0;
+
+        return !evaluatesupports(text, operand, end);
+
+    }
+
+    while (start < end)
+    {
+
+        unsigned int current = 0;
+
+        start = skipspace(text, start, end);
+
+        if (start >= end)
+            break;
+
+        if (!first)
+        {
+
+            if (end - start > 3 && matchword(text + start, 3, "and") && isspace(text[start + 3]))
+            {
+
+                combine = 1;
+                start = skipspace(text, start + 3, end);
+
+            }
+
+            else if (end - start > 2 && matchword(text + start, 2, "or") && isspace(text[start + 2]))
+            {
+
+                combine = 2;
+                start = skipspace(text, start + 2, end);
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        if (text[start] == '(')
+        {
+
+            unsigned int close = findclose(text, start, end);
+            unsigned int inner = skipspace(text, start + 1, close);
+
+            if (close >= end)
+                return 0;
+
+            if (text[inner] == '(' || (close - inner > 3 && matchword(text + inner, 3, "not") && isspace(text[inner + 3])))
+                current = evaluatesupports(text, inner, close);
+            else
+                current = supportsdeclaration(text, inner, close);
+
+            start = close + 1;
+
+        }
+
+        else if (end - start > 9 && buffer_match(text + start, "selector(", 9))
+        {
+
+            unsigned int close = findclose(text, start + 8, end);
+
+            if (close >= end)
+                return 0;
+
+            current = 1;
+            start = close + 1;
+
+        }
+
+        else if (end - start > 8 && buffer_match(text + start, "at-rule(", 8))
+        {
+
+            unsigned int close = findclose(text, start + 7, end);
+
+            if (close >= end)
+                return 0;
+
+            current = supportsatrule(text, start + 8, close);
+            start = close + 1;
+
+        }
+
+        else
+        {
+
+            unsigned int name = start;
+
+            while (name < end && isidentchar(text[name]))
+                name++;
+
+            if (name == start || name >= end || text[name] != '(')
+                return 0;
+
+            current = 0;
+            start = findclose(text, name, end) + 1;
+
+        }
+
+        result = (first) ? current : (combine == 1) ? (result && current) : (result || current);
+        first = 0;
+
+    }
+
+    return result;
+
+}
+
+unsigned int css_supports(char *text, unsigned int length)
+{
+
+    return evaluatesupports(text, 0, length);
+
+}
+
 static void parseinlayer(struct parser *parser, char *text, unsigned int nameend, unsigned int stop, unsigned int start, unsigned int close)
 {
 
@@ -10937,9 +11169,7 @@ static void parseatrule(struct parser *parser, unsigned int end)
     else if (matchword(text + namestart, nameend - namestart, "supports"))
     {
 
-        unsigned int condition = skipspace(text, nameend, stop);
-
-        if (!(stop - condition >= 3 && matchword(text + condition, 3, "not")))
+        if (evaluatesupports(text, nameend, stop))
             parseblock(parser, stop + 1, close);
 
     }
