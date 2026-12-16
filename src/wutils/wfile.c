@@ -108,7 +108,7 @@ static void listdirectory(unsigned int wm, unsigned int target, unsigned int id)
             if (record->type == RECORD_TYPE_DIRECTORY)
                 c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ files %u icon \"directory\" path \"%s\"\n", &row, name);
             else
-                c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ files %u icon \"file\" path \"%s\" size \"%u bytes\"\n", &row, name, &record->size);
+                c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ files %u icon \"file\" path \"%s\" size \"%b\"\n", &row, name, &record->size);
             offset = record->offset;
             row++;
 
@@ -221,7 +221,7 @@ static void updatefile(unsigned int wm, struct record *record)
 
     cstring_write_fmt(newname, RECORD_NAMESIZE, 0, "%s\\0", name);
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= file-window label \"%s\"\n= file-name label \"%s\"\n= file-path label \"%s\"\n", name, name, filepath);
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= file-size label \"%u bytes\"\n= file-id label \"%u\"\n@- actions\n", &record->size, &record->id);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= file-size label \"%b\"\n= file-id label \"%u\"\n@- actions\n", &record->size, &record->id);
 
     for (i = 0; getline(labels, nlabels, i, label, 64); i++)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ actions %u label \"%s\"\n", &i, label);

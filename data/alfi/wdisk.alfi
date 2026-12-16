@@ -30,7 +30,7 @@
 + text in "row" valign "middle" span "4" label "{type}"
 + text in "row" valign "middle" span "4" label "{name}"
 + text in "row" valign "middle" span "5" label "{blocks}"
-+ text in "row" valign "middle" span "3" halign "right" label "{size} MiB"
++ text in "row" valign "middle" span "3" halign "right" label "{size}"
 + layout id "bottom" in "partitioning" flow "horizontal" spacing "2"
 + button id "newpartition" in "bottom" mode "disabled" label "New Partition" onclick "newpartition"
 + button id "remove" in "bottom" mode "disabled" label "Remove" onclick "remove"

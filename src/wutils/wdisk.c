@@ -859,19 +859,19 @@ static void refresh(unsigned int wm)
             if (cstring_match(name, typename))
                 name[0] = '\0';
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" blocks \"%u-%u\" size \"%u\"\n", &i, &number, typename, name, &span.start, &last, &size);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" blocks \"%u-%u\" size \"%Mb\"\n", &i, &number, typename, name, &span.start, &last, &size);
 
         }
 
     }
 
     if (block)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"%u MiB (%u blocks of %u bytes)\"\n= table label \"%s\"\n", &mib, &blockinfo.blockcount, &blockinfo.blocksize, tablename);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"%Mb (%u blocks of %u bytes)\"\n= table label \"%s\"\n", &mib, &blockinfo.blockcount, &blockinfo.blocksize, tablename);
     else
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= disksize label \"\"\n= table label \"\"\n");
 
     if (block && table)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= gap label \"%u MiB\"\n", &available);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= gap label \"%Mb\"\n", &available);
     else
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= gap label \"\"\n");
 
@@ -978,7 +978,7 @@ static void senddisks(unsigned int wm)
 
                 disks[ndisks] = i;
 
-                cstring_write_fmt(disklabels[ndisks].text, DISKLABELSIZE - 1, 0, "%s (%u MiB)\\0", name, &mib);
+                cstring_write_fmt(disklabels[ndisks].text, DISKLABELSIZE - 1, 0, "%s (%Mb)\\0", name, &mib);
                 channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ disks %u label \"%s\"\n", &ndisks, disklabels[ndisks].text);
 
                 if (!ndisks)

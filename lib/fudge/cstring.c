@@ -1,6 +1,10 @@
 #include "buffer.h"
 #include "cstring.h"
 
+#define UNITS                           7
+
+static char *units[UNITS] = {" B", " KiB", " MiB", " GiB", " TiB", " PiB", " EiB"};
+
 static unsigned int writedigits(char *out, unsigned int count, unsigned int value, unsigned int base, unsigned int padding, unsigned int negative)
 {
 
@@ -49,6 +53,42 @@ static unsigned int writevalue(char *out, unsigned int count, int value, unsigne
 {
 
     return (value < 0) ? writedigits(out, count, 0 - (unsigned int)value, base, padding, 1) : writedigits(out, count, value, base, padding, 0);
+
+}
+
+static unsigned int writesize(void *out, unsigned int count, unsigned int value, unsigned int unit, unsigned int offset)
+{
+
+    char num[64];
+    unsigned int remainder = 0;
+    unsigned int scaled = 0;
+    unsigned int start = offset;
+
+    while (value >= 1024 && unit < UNITS - 1)
+    {
+
+        remainder = value % 1024;
+        value /= 1024;
+        unit++;
+        scaled = 1;
+
+    }
+
+    offset += buffer_write(out, count, num, writedigits(num, 64, value, 10, 0, 0), offset);
+
+    if (scaled)
+    {
+
+        unsigned int tenth = remainder * 10 / 1024;
+
+        offset += buffer_write(out, count, ".", 1, offset);
+        offset += buffer_write(out, count, num, writedigits(num, 64, tenth, 10, 0, 0), offset);
+
+    }
+
+    offset += cstring_write(out, count, units[unit], offset);
+
+    return offset - start;
 
 }
 
@@ -193,6 +233,7 @@ unsigned int cstring_write_fmtv(void *out, unsigned int count, unsigned int offs
     unsigned int padding = 0;
     unsigned int start = offset;
     unsigned int isunsigned = 1;
+    unsigned int unit = 0;
     unsigned int i;
 
     for (i = 0; i < length; i++)
@@ -284,6 +325,16 @@ unsigned int cstring_write_fmtv(void *out, unsigned int count, unsigned int offs
 
                 break;
 
+            case 'K':
+                unit = 1;
+
+                break;
+
+            case 'M':
+                unit = 2;
+
+                break;
+
             case '-':
                 isunsigned = 0;
 
@@ -366,6 +417,16 @@ unsigned int cstring_write_fmtv(void *out, unsigned int count, unsigned int offs
 
                 break;
 
+            case 'b':
+                buffer_copy(&uvalue, args[cargs++], sizeof (unsigned int));
+                offset += writesize(out, count, uvalue, unit, offset);
+                interpreted = 0;
+                padding = 0;
+                base = 10;
+                unit = 0;
+
+                break;
+
             case 's':
                 svalue = ((char *)args[cargs++]);
                 offset += buffer_write(out, count, svalue, cstring_length(svalue), offset);
@@ -389,6 +450,7 @@ unsigned int cstring_write_fmtv(void *out, unsigned int count, unsigned int offs
                 interpreted = 0;
                 padding = 0;
                 base = 10;
+                unit = 0;
 
                 break;
 

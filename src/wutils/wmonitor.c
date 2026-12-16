@@ -231,12 +231,9 @@ static void reserve(void)
 static void addsize(char *id, unsigned int kib)
 {
 
-    unsigned int whole = kib / 1024;
-    unsigned int tenth = (kib % 1024) * 10 / 1024;
-
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= %s label \"%u.%u MiB\"\n", id, &whole, &tenth);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= %s label \"%Kb\"\n", id, &kib);
 
 }
 
@@ -543,19 +540,6 @@ static unsigned int getspeed(unsigned int bytes)
 
 }
 
-static void writespeed(char *buffer, unsigned int kib)
-{
-
-    unsigned int whole = kib / 1024;
-    unsigned int tenth = (kib % 1024) * 10 / 1024;
-
-    if (whole)
-        cstring_write_fmt(buffer, SPEEDSIZE, 0, "%u.%u MiB/s\\0", &whole, &tenth);
-    else
-        cstring_write_fmt(buffer, SPEEDSIZE, 0, "%u KiB/s\\0", &kib);
-
-}
-
 static void refreshdisk(void)
 {
 
@@ -599,11 +583,11 @@ static void refreshdisk(void)
                 setgraph(usagegraph, "disk", i, "-usage", 100, (usage < 100) ? usage : 100);
                 setgraph(readgraph, "disk", i, "-read", 0, readkib);
                 setgraph(writegraph, "disk", i, "-write", 0, writekib);
-                writespeed(read, readkib);
-                writespeed(write, writekib);
+                cstring_write_fmt(read, SPEEDSIZE, 0, "%Kb/s\\0", &readkib);
+                cstring_write_fmt(write, SPEEDSIZE, 0, "%Kb/s\\0", &writekib);
                 reserve();
 
-                outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%u\" used \"%u\" usage \"%u\" read \"%s\" write \"%s\" graph \"mem:monitor%u-disk%u-\"\n", &ndisks, name, &size, &used, &usage, read, write, &instance, &i);
+                outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ disks %u name \"%s\" size \"%Mb\" used \"%Mb\" usage \"%u\" read \"%s\" write \"%s\" graph \"mem:monitor%u-disk%u-\"\n", &ndisks, name, &size, &used, &usage, read, write, &instance, &i);
 
                 ndisks++;
 
@@ -614,19 +598,6 @@ static void refreshdisk(void)
     }
 
     showndisks = removestale("disks", ndisks, showndisks);
-
-}
-
-static void writesize(unsigned int kib)
-{
-
-    unsigned int whole = kib / 1024;
-    unsigned int tenth = (kib % 1024) * 10 / 1024;
-
-    if (whole)
-        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "%u.%u MiB", &whole, &tenth);
-    else
-        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "%u KiB", &kib);
 
 }
 
@@ -644,11 +615,7 @@ static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, un
 
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" memory \"", &key, &id, &usage);
-    writesize(memory);
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, " (");
-    writesize(mapped);
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, " mapped)\"\n");
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" memory \"%Kb (%Kb mapped)\"\n", &key, &id, &usage, &memory, &mapped);
 
 }
 
