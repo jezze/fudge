@@ -93,8 +93,15 @@
 #define CSS_LIST_LOWERROMAN             7
 #define CSS_LIST_UPPERROMAN             8
 #define CSS_LIST_DECIMALZERO            9
+#define CSS_LIST_DISCLOSURECLOSED       10
+#define CSS_LIST_DISCLOSUREOPEN         11
 #define CSS_DECORATION_UNDERLINE        1
 #define CSS_DECORATION_LINETHROUGH      2
+#define CSS_DECORATIONSTYLE_SOLID       0
+#define CSS_DECORATIONSTYLE_DOTTED      1
+#define CSS_DECORATIONSTYLE_DASHED      2
+#define CSS_DECORATIONSTYLE_DOUBLE      3
+#define CSS_DECORATIONSTYLE_WAVY        4
 #define CSS_TRANSFORM_NONE              0
 #define CSS_TRANSFORM_UPPERCASE         1
 #define CSS_TRANSFORM_LOWERCASE         2
@@ -189,6 +196,7 @@ struct css_style
     unsigned char nopointer;
     unsigned char aspectauto;
     unsigned char appearance;
+    unsigned char widgetfallback;
     unsigned char borderbox;
     unsigned char position;
     unsigned char sticky;
@@ -293,6 +301,7 @@ struct css_style
     unsigned int color;
     unsigned int placeholder;
     unsigned int decorationcolor;
+    unsigned int decorationstyle;
     unsigned int fill;
     unsigned int background;
     unsigned int bordercolor[CSS_SIDES];
@@ -482,6 +491,7 @@ struct css_color
 
 void css_reset(struct css_sheet *sheet);
 struct css_color css_parsecolor(char *text, unsigned int length);
+unsigned int css_serialize(struct css_style *style, char *property, char *out, unsigned int size);
 unsigned int css_mixcolors(unsigned int first, unsigned int second, unsigned int weight, unsigned int space);
 void css_setbase(struct css_sheet *sheet, char *url);
 void css_setscope(struct css_sheet *sheet, unsigned int host);

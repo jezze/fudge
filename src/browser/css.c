@@ -3,7 +3,7 @@
 #include "number.h"
 #include "css.h"
 
-#define PROPERTIES                      174
+#define PROPERTIES                      175
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -156,9 +156,10 @@
 #define PROP_APPEARANCE                 171
 #define PROP_GRID                       172
 #define PROP_OBJECTPOSITION             173
+#define PROP_TEXTDECORATIONSTYLE        174
 #define COLORARGS                       4
 #define INTERPOLATIONSPANS              8
-#define ALIASES                         43
+#define ALIASES                         53
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
 #define POOL_EXACT                      0
@@ -234,6 +235,11 @@
 #define PHASES                          3
 #define GRADIENTARGS                    8
 #define CONTENTSIZE                     128
+#define QUOTEMARKS                      8
+#define QUOTEOPEN                       1
+#define QUOTECLOSE                      2
+#define QUOTESKIPOPEN                   3
+#define QUOTESKIPCLOSE                  4
 #define COUNTERS                        64
 #define COUNTERNAME                     32
 #define COUNTERTEXT                     128
@@ -370,6 +376,9 @@ struct content
     unsigned int valid;
     char raw[CONTENTSIZE];
     unsigned int counted;
+    unsigned int quoteoffsets[QUOTEMARKS];
+    unsigned char quotetypes[QUOTEMARKS];
+    unsigned int quotecount;
 
 };
 
@@ -450,13 +459,16 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance", "grid", "object-position"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance", "grid", "object-position", "text-decoration-style"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
     {"padding-inline-start", "padding-left"}, {"padding-inline-end", "padding-right"}, {"padding-block-start", "padding-top"}, {"padding-block-end", "padding-bottom"},
     {"inset-inline-start", "left"}, {"inset-inline-end", "right"}, {"inset-block-start", "top"}, {"inset-block-end", "bottom"},
     {"border-inline-start", "border-left"}, {"border-inline-end", "border-right"}, {"border-block-start", "border-top"}, {"border-block-end", "border-bottom"},
+    {"border-block-start-color", "border-top-color"}, {"border-block-start-style", "border-top-style"}, {"border-block-start-width", "border-top-width"},
+    {"border-block-end-color", "border-bottom-color"}, {"border-block-end-style", "border-bottom-style"}, {"border-block-end-width", "border-bottom-width"},
+    {"border-inline-start-color", "border-left-color"}, {"border-inline-start-style", "border-left-style"}, {"border-inline-end-color", "border-right-color"}, {"border-inline-end-style", "border-right-style"},
     {"border-inline-start-width", "border-left-width"}, {"border-inline-end-width", "border-right-width"},
     {"border-start-start-radius", "border-top-left-radius"}, {"border-start-end-radius", "border-top-right-radius"}, {"border-end-start-radius", "border-bottom-left-radius"}, {"border-end-end-radius", "border-bottom-right-radius"},
     {"inline-size", "width"}, {"block-size", "height"}, {"min-inline-size", "min-width"}, {"max-inline-size", "max-width"}, {"min-block-size", "min-height"}, {"max-block-size", "max-height"},
@@ -466,7 +478,12 @@ static char *aliases[ALIASES][2] = {
     {"-webkit-appearance", "appearance"}, {"-moz-appearance", "appearance"}
 };
 static struct counter counters[COUNTERS];
+static char *sidenames[CSS_SIDES] = {"top", "right", "bottom", "left"};
+static char *logicalsides[CSS_SIDES] = {"block-start", "inline-end", "block-end", "inline-start"};
+static char *cornernames[CSS_CORNERS] = {"top-left", "top-right", "bottom-right", "bottom-left"};
+static char *logicalcorners[CSS_CORNERS] = {"start-start", "start-end", "end-end", "end-start"};
 static unsigned int countercount;
+static unsigned int quotedepth;
 static struct namedcolor colors[COLORS] = {
     {"aliceblue", 0xF0F8FF}, {"antiquewhite", 0xFAEBD7}, {"aqua", 0x00FFFF}, {"aquamarine", 0x7FFFD4}, {"azure", 0xF0FFFF}, {"beige", 0xF5F5DC},
     {"bisque", 0xFFE4C4}, {"black", 0x000000}, {"blanchedalmond", 0xFFEBCD}, {"blue", 0x0000FF}, {"blueviolet", 0x8A2BE2}, {"brown", 0xA52A2A},
@@ -499,6 +516,12 @@ static char *agent =
     "head,script,style,title,meta,link,base,template,option,datalist,param,area,map,noscript,[hidden],input[type=hidden]{display:none}"
     "slot{display:contents}"
     "details:not([open])>:not(summary){display:none}"
+    "summary{display:list-item;list-style:disclosure-closed inside}"
+    "details[open]>summary{list-style-type:disclosure-open}"
+    "dialog:not([open]){display:none}"
+    "q::before{content:open-quote}q::after{content:close-quote}"
+    "abbr[title],acronym[title]{text-decoration:underline dotted}"
+    "dialog{position:absolute;left:0;right:0;width:fit-content;height:fit-content;margin:auto;border:solid;padding:1em;background-color:#fff;color:#000}"
     "li{display:list-item}"
     "table{display:table;border-spacing:2px}"
     "tr{display:table-row}"
@@ -548,6 +571,10 @@ static char *agent =
     "input[type=checkbox],input[type=radio]{padding:0;border:0;margin:3px 3px 3px 4px}"
     "input[type=radio]{margin:3px 3px 0 5px}"
     "textarea{border:1px solid #767676;padding:2px}"
+    "progress{display:inline-block;width:10em;height:1em;vertical-align:-.2em}"
+    "meter{display:inline-block;width:5em;height:1em;vertical-align:-.2em}"
+    "input[type=range]{width:129px;padding:0;border:0;margin:2px;background-color:transparent}"
+    "input[type=color]{width:50px;height:27px;padding:1px 2px;border:1px solid #767676;background-color:#efefef;box-sizing:border-box}"
     "::placeholder{color:#757575}"
     "ol[type=\"a\"]{list-style-type:lower-alpha}ol[type=\"A\"]{list-style-type:upper-alpha}ol[type=\"i\"]{list-style-type:lower-roman}ol[type=\"I\"]{list-style-type:upper-roman}ol[type=\"1\"]{list-style-type:decimal}"
     "img{display:inline-block}"
@@ -4044,6 +4071,12 @@ static unsigned int parseliststyle(char *text, unsigned int length)
     if (matchword(text, length, "square"))
         return CSS_LIST_SQUARE;
 
+    if (matchword(text, length, "disclosure-closed"))
+        return CSS_LIST_DISCLOSURECLOSED;
+
+    if (matchword(text, length, "disclosure-open"))
+        return CSS_LIST_DISCLOSUREOPEN;
+
     if (matchword(text, length, "decimal"))
         return CSS_LIST_DECIMAL;
 
@@ -5089,6 +5122,28 @@ static void setbackground(struct context *context, char *value, unsigned int ima
 
 }
 
+static unsigned int parsedecorationstyle(char *text, unsigned int length)
+{
+
+    if (matchword(text, length, "solid"))
+        return CSS_DECORATIONSTYLE_SOLID;
+
+    if (matchword(text, length, "dotted"))
+        return CSS_DECORATIONSTYLE_DOTTED;
+
+    if (matchword(text, length, "dashed"))
+        return CSS_DECORATIONSTYLE_DASHED;
+
+    if (matchword(text, length, "double"))
+        return CSS_DECORATIONSTYLE_DOUBLE;
+
+    if (matchword(text, length, "wavy"))
+        return CSS_DECORATIONSTYLE_WAVY;
+
+    return 0xFF;
+
+}
+
 static void setdecoration(struct context *context, unsigned int property, char *value)
 {
 
@@ -5098,7 +5153,12 @@ static void setdecoration(struct context *context, unsigned int property, char *
     unsigned int i;
 
     if (property == PROP_TEXTDECORATION)
+    {
+
         context->style->decorationcolor = CSS_CURRENTCOLOR;
+        context->style->decorationstyle = CSS_DECORATIONSTYLE_SOLID;
+
+    }
 
     for (i = 0; i < count; i++)
     {
@@ -5114,6 +5174,9 @@ static void setdecoration(struct context *context, unsigned int property, char *
 
         if (property != PROP_TEXTDECORATION)
             continue;
+
+        if (parsedecorationstyle(text, spans[i].length) != 0xFF)
+            context->style->decorationstyle = parsedecorationstyle(text, spans[i].length);
 
         color = parsecolor(text, spans[i].length);
 
@@ -5996,6 +6059,12 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
     case PROP_TEXTDECORATION:
         style->decoration = from->decoration;
         style->decorationcolor = from->decorationcolor;
+        style->decorationstyle = from->decorationstyle;
+
+        break;
+
+    case PROP_TEXTDECORATIONSTYLE:
+        style->decorationstyle = from->decorationstyle;
 
         break;
 
@@ -7661,6 +7730,78 @@ static unsigned int readcontentattribute(struct context *context, char *text, un
 
 }
 
+static unsigned int addquote(struct content *content, unsigned int offset, unsigned int type)
+{
+
+    if (content->quotecount < QUOTEMARKS)
+    {
+
+        content->quoteoffsets[content->quotecount] = content->length;
+        content->quotetypes[content->quotecount] = type;
+        content->quotecount++;
+
+    }
+
+    return offset;
+
+}
+
+static void resolvequotes(struct content *content)
+{
+
+    char text[CONTENTSIZE];
+    unsigned int length = 0;
+    unsigned int mark = 0;
+    unsigned int i;
+
+    for (i = 0; i <= content->length && length + 3 < CONTENTSIZE; i++)
+    {
+
+        while (mark < content->quotecount && content->quoteoffsets[mark] == i)
+        {
+
+            unsigned int type = content->quotetypes[mark++];
+
+            if (type == QUOTEOPEN)
+            {
+
+                buffer_copy(text + length, (quotedepth % 2) ? "\xE2\x80\x98" : "\xE2\x80\x9C", 3);
+
+                length += 3;
+                quotedepth++;
+
+            }
+
+            else if (type == QUOTECLOSE && quotedepth)
+            {
+
+                quotedepth--;
+
+                buffer_copy(text + length, (quotedepth % 2) ? "\xE2\x80\x99" : "\xE2\x80\x9D", 3);
+
+                length += 3;
+
+            }
+
+            else if (type == QUOTESKIPOPEN)
+                quotedepth++;
+            else if (type == QUOTESKIPCLOSE && quotedepth)
+                quotedepth--;
+
+        }
+
+        if (i < content->length)
+            text[length++] = content->text[i];
+
+    }
+
+    buffer_copy(content->text, text, length);
+
+    content->length = length;
+    content->text[length] = '\0';
+
+}
+
 static void setcontent(struct context *context, char *value, unsigned int length)
 {
 
@@ -7669,6 +7810,7 @@ static void setcontent(struct context *context, char *value, unsigned int length
 
     content->length = 0;
     content->counted = 0;
+    content->quotecount = 0;
     content->valid = !matchword(value, length, "none") && !matchword(value, length, "normal");
 
     if (length < CONTENTSIZE && value != content->raw)
@@ -7693,6 +7835,14 @@ static void setcontent(struct context *context, char *value, unsigned int length
             offset = readcontentcounter(context, value, offset, length);
         else if (c == '(')
             offset = findclose(value, offset, length) + 1;
+        else if (offset + 13 <= length && buffer_match(value + offset, "no-open-quote", 13))
+            offset = addquote(content, offset + 13, QUOTESKIPOPEN);
+        else if (offset + 14 <= length && buffer_match(value + offset, "no-close-quote", 14))
+            offset = addquote(content, offset + 14, QUOTESKIPCLOSE);
+        else if (offset + 10 <= length && buffer_match(value + offset, "open-quote", 10))
+            offset = addquote(content, offset + 10, QUOTEOPEN);
+        else if (offset + 11 <= length && buffer_match(value + offset, "close-quote", 11))
+            offset = addquote(content, offset + 11, QUOTECLOSE);
         else
             offset++;
 
@@ -8018,6 +8168,12 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_TEXTUNDERLINEOFFSET:
         setunderlineoffset(context, value, length);
+
+        break;
+
+    case PROP_TEXTDECORATIONSTYLE:
+        if (parsedecorationstyle(value, length) != 0xFF)
+            style->decorationstyle = parsedecorationstyle(value, length);
 
         break;
 
@@ -9494,6 +9650,23 @@ static void applydeclarations(struct context *context, struct css_sheet *sheet, 
 
 }
 
+static void markwidget(struct context *context, struct css_sheet *sheet, unsigned int start, unsigned int count)
+{
+
+    unsigned int i;
+
+    for (i = start; i < start + count; i++)
+    {
+
+        unsigned int property = sheet->declarations[i].property;
+
+        if (property < PROPERTIES && ((cstring_length(properties[property]) >= 10 && buffer_match(properties[property], "background", 10)) || (cstring_length(properties[property]) >= 6 && buffer_match(properties[property], "border", 6))))
+            context->style->widgetfallback = 1;
+
+    }
+
+}
+
 static void applyrules(struct context *context, struct css_sheet *sheet, struct match *matches, unsigned int count, unsigned int origin, unsigned int important, unsigned int phase)
 {
 
@@ -9504,8 +9677,13 @@ static void applyrules(struct context *context, struct css_sheet *sheet, struct 
 
         struct css_rule *rule = &sheet->rules[matches[i].rule];
 
-        if (matches[i].origin == origin)
-            applydeclarations(context, sheet, rule->declaration, rule->declarations, important, phase);
+        if (matches[i].origin != origin)
+            continue;
+
+        applydeclarations(context, sheet, rule->declaration, rule->declarations, important, phase);
+
+        if (origin == CSS_ORIGIN_AUTHOR)
+            markwidget(context, sheet, rule->declaration, rule->declarations);
 
     }
 
@@ -9683,6 +9861,7 @@ static void inherit(struct css_style *style, struct css_style *parent)
     style->listinside = parent->listinside;
     style->decoration = parent->decoration;
     style->decorationcolor = parent->decorationcolor;
+    style->decorationstyle = parent->decorationstyle;
     style->underlineoffset = parent->underlineoffset;
     style->underlineoffsetset = parent->underlineoffsetset;
     style->hidden = parent->hidden;
@@ -9809,6 +9988,7 @@ static void computeelement(struct css_sheet *sheet, struct html_document *docume
 
         applyrules(context, sheet, matches, count, CSS_ORIGIN_AUTHOR, 0, phase);
         applydeclarations(context, sheet, declarationmark, sheet->declarationcount - declarationmark, 0, phase);
+        markwidget(context, sheet, declarationmark, sheet->declarationcount - declarationmark);
 
         if (phase == PHASE_OTHER && context->style->animation && context->style->animationfill && !context->style->animationinfinite)
         {
@@ -9976,6 +10156,7 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
     content.length = 0;
     content.valid = 0;
     content.counted = 0;
+    content.quotecount = 0;
 
     inherit(&style, context->style);
 
@@ -9996,6 +10177,7 @@ static void computepseudo(struct css_sheet *sheet, struct html_document *documen
     if (content.counted)
         setcontent(&pseudocontext, content.raw, cstring_length(content.raw));
 
+    resolvequotes(&content);
     blockify(&style, (context->style->contents) ? context->container : context->style);
     finish(&style);
 
@@ -10033,6 +10215,7 @@ static void computeplaceholder(struct css_sheet *sheet, struct html_document *do
     content.length = 0;
     content.valid = 0;
     content.counted = 0;
+    content.quotecount = 0;
 
     inherit(&style, context->style);
 
@@ -10734,6 +10917,319 @@ static void parseblock(struct parser *parser, unsigned int start, unsigned int e
 
 }
 
+static unsigned int writefraction(char *out, unsigned int size, unsigned int offset, unsigned int value, unsigned int scale, unsigned int places)
+{
+
+    unsigned int step = (places == 2) ? 10 : 1;
+    unsigned int thousandths = (value * 1000 / step + scale / 2) / scale * step;
+    unsigned int whole = thousandths / 1000;
+    unsigned int fraction = thousandths % 1000;
+    char digits[4];
+    unsigned int count = 3;
+
+    offset += cstring_write_fmt(out, size, offset, "%u", &whole);
+
+    if (!fraction)
+        return offset;
+
+    digits[0] = '0' + fraction / 100;
+    digits[1] = '0' + fraction / 10 % 10;
+    digits[2] = '0' + fraction % 10;
+
+    while (count > 1 && digits[count - 1] == '0')
+        count--;
+
+    digits[count] = '\0';
+
+    return offset + cstring_write_fmt(out, size, offset, ".%s", digits);
+
+}
+
+static unsigned int writecolor(char *out, unsigned int size, unsigned int color)
+{
+
+    unsigned int alpha = color >> 24;
+    unsigned int r = (color >> 16) & 0xFF;
+    unsigned int g = (color >> 8) & 0xFF;
+    unsigned int b = color & 0xFF;
+    unsigned int offset;
+
+    if (alpha == 0xFF)
+        return cstring_write_fmt(out, size, 0, "rgb(%u, %u, %u)", &r, &g, &b);
+
+    offset = cstring_write_fmt(out, size, 0, "rgba(%u, %u, %u, ", &r, &g, &b);
+    offset = writefraction(out, size, offset, alpha, 255, 2);
+
+    return offset + cstring_write_fmt(out, size, offset, ")");
+
+}
+
+static unsigned int writelength(char *out, unsigned int size, struct css_length *length)
+{
+
+    unsigned int offset;
+
+    if (length->unit == CSS_UNIT_AUTO)
+        return cstring_write_fmt(out, size, 0, "auto");
+
+    if (length->unit == CSS_UNIT_PERCENT)
+    {
+
+        offset = writefraction(out, size, 0, (length->value < 0) ? -length->value : length->value, 1000, 3);
+
+        return offset + cstring_write_fmt(out, size, offset, "%s", "%");
+
+    }
+
+    if (length->unit != CSS_UNIT_PX)
+        return 0;
+
+    return cstring_write_fmt(out, size, 0, "%ipx", &length->value);
+
+}
+
+static unsigned int matchname(char *text, unsigned int length, char *part, char *suffix)
+{
+
+    unsigned int partlength = cstring_length(part);
+
+    return length >= partlength && buffer_match(text, part, partlength) && cstring_match(text + partlength, suffix);
+
+}
+
+static int findcorner(char *property)
+{
+
+    unsigned int length = cstring_length(property);
+    unsigned int corner;
+
+    if (length < 7 || !buffer_match(property, "border-", 7))
+        return -1;
+
+    for (corner = 0; corner < CSS_CORNERS; corner++)
+    {
+
+        if (matchname(property + 7, length - 7, cornernames[corner], "-radius") || matchname(property + 7, length - 7, logicalcorners[corner], "-radius"))
+            return corner;
+
+    }
+
+    return -1;
+
+}
+
+static int findside(char *property, char *prefix, char *suffix)
+{
+
+    unsigned int prefixlength = cstring_length(prefix);
+    unsigned int length = cstring_length(property);
+    unsigned int side;
+
+    if (length < prefixlength || !buffer_match(property, prefix, prefixlength))
+        return -1;
+
+    for (side = 0; side < CSS_SIDES; side++)
+    {
+
+        if (matchname(property + prefixlength, length - prefixlength, sidenames[side], suffix) || matchname(property + prefixlength, length - prefixlength, logicalsides[side], suffix))
+            return side;
+
+    }
+
+    return -1;
+
+}
+
+static char *displayname(struct css_style *style)
+{
+
+    if (style->contents)
+        return "contents";
+
+    if (style->flexbox)
+        return (style->display == CSS_DISPLAY_INLINEBLOCK) ? "inline-flex" : "flex";
+
+    if (style->gridbox)
+        return (style->display == CSS_DISPLAY_INLINEBLOCK) ? "inline-grid" : "grid";
+
+    switch (style->display)
+    {
+
+    case CSS_DISPLAY_INLINE:
+        return "inline";
+
+    case CSS_DISPLAY_LISTITEM:
+        return "list-item";
+
+    case CSS_DISPLAY_INLINEBLOCK:
+        return "inline-block";
+
+    case CSS_DISPLAY_NONE:
+        return "none";
+
+    case CSS_DISPLAY_TABLE:
+        return "table";
+
+    case CSS_DISPLAY_ROWGROUP:
+        return "table-row-group";
+
+    case CSS_DISPLAY_ROW:
+        return "table-row";
+
+    case CSS_DISPLAY_CELL:
+        return "table-cell";
+
+    }
+
+    return "block";
+
+}
+
+static char *keywordvalue(struct css_style *style, char *property)
+{
+
+    if (cstring_match(property, "display"))
+        return displayname(style);
+
+    if (cstring_match(property, "position"))
+        return (style->sticky) ? "sticky" : (style->position == CSS_POSITION_RELATIVE) ? "relative" : (style->position == CSS_POSITION_ABSOLUTE) ? "absolute" : (style->position == CSS_POSITION_FIXED) ? "fixed" : "static";
+
+    if (cstring_match(property, "visibility"))
+        return (style->hidden) ? "hidden" : "visible";
+
+    if (cstring_match(property, "float"))
+        return (style->floating == CSS_FLOAT_LEFT) ? "left" : (style->floating == CSS_FLOAT_RIGHT) ? "right" : "none";
+
+    if (cstring_match(property, "overflow") || cstring_match(property, "overflow-x") || cstring_match(property, "overflow-y"))
+        return (style->overflow) ? "hidden" : "visible";
+
+    if (cstring_match(property, "text-align"))
+        return (style->align == CSS_ALIGN_CENTER) ? "center" : (style->align == CSS_ALIGN_RIGHT) ? "right" : (style->align == CSS_ALIGN_WEBKITCENTER) ? "-webkit-center" : "start";
+
+    if (cstring_match(property, "font-weight"))
+        return (style->bold) ? "700" : "400";
+
+    if (cstring_match(property, "font-style"))
+        return (style->italic) ? "italic" : "normal";
+
+    if (cstring_match(property, "pointer-events"))
+        return (style->nopointer) ? "none" : "auto";
+
+    if (cstring_match(property, "box-sizing"))
+        return (style->borderbox) ? "border-box" : "content-box";
+
+    if (cstring_match(property, "background-image"))
+        return (!style->bgurl && !style->gradient) ? "none" : 0;
+
+    if (cstring_match(property, "appearance"))
+        return (style->appearance) ? "none" : "auto";
+
+    if (cstring_match(property, "background-attachment"))
+        return "scroll";
+
+    if (cstring_match(property, "background-clip"))
+        return (style->backgroundclip) ? "text" : "border-box";
+
+    if (cstring_match(property, "background-origin"))
+        return "padding-box";
+
+    if (cstring_match(property, "background-repeat"))
+        return "repeat";
+
+    if (cstring_match(property, "background-size"))
+        return "auto";
+
+    if (cstring_match(property, "background-position"))
+        return "0% 0%";
+
+    if (cstring_match(property, "border-image-source"))
+        return "none";
+
+    if (cstring_match(property, "border-image-slice"))
+        return "100%";
+
+    if (cstring_match(property, "border-image-width"))
+        return "1";
+
+    if (cstring_match(property, "border-image-outset"))
+        return "0";
+
+    if (cstring_match(property, "border-image-repeat"))
+        return "stretch";
+
+    if (findside(property, "border-", "-style") >= 0)
+        return (style->borderstyle[findside(property, "border-", "-style")]) ? "solid" : "none";
+
+    return 0;
+
+}
+
+unsigned int css_serialize(struct css_style *style, char *property, char *out, unsigned int size)
+{
+
+    char *keyword = keywordvalue(style, property);
+    unsigned int fontsize = style->fontsize;
+    int zindex = style->zindex;
+    int side;
+
+    if (keyword)
+        return cstring_write_fmt(out, size, 0, "%s", keyword);
+
+    if (cstring_match(property, "color"))
+        return writecolor(out, size, style->color);
+
+    if (cstring_match(property, "background-color"))
+        return writecolor(out, size, style->background);
+
+    if (cstring_match(property, "opacity"))
+        return writefraction(out, size, 0, style->opacity, 255, 2);
+
+    if (cstring_match(property, "font-size"))
+        return cstring_write_fmt(out, size, 0, "%upx", &fontsize);
+
+    if (cstring_match(property, "z-index"))
+        return (style->stacked) ? cstring_write_fmt(out, size, 0, "%i", &zindex) : cstring_write_fmt(out, size, 0, "auto");
+
+    side = findside(property, "margin-", "");
+
+    if (side >= 0)
+        return writelength(out, size, &style->margin[side]);
+
+    side = findside(property, "padding-", "");
+
+    if (side >= 0)
+        return writelength(out, size, &style->padding[side]);
+
+    side = findside(property, "", "");
+
+    if (side >= 0)
+        return writelength(out, size, &style->inset[side]);
+
+    side = findside(property, "border-", "-width");
+
+    if (side >= 0)
+    {
+
+        unsigned int width = (style->borderstyle[side]) ? style->borderwidth[side] : 0;
+
+        return cstring_write_fmt(out, size, 0, "%upx", &width);
+
+    }
+
+    side = findside(property, "border-", "-color");
+
+    if (side >= 0)
+        return writecolor(out, size, style->bordercolor[side]);
+
+    side = findcorner(property);
+
+    if (side >= 0)
+        return writelength(out, size, &style->radius[side]);
+
+    return 0;
+
+}
+
 struct css_color css_parsecolor(char *text, unsigned int length)
 {
 
@@ -10900,6 +11396,7 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
     initstyle(&root);
 
     countercount = 0;
+    quotedepth = 0;
     sheet->customtotal = 0;
     sheet->gradientcount = 0;
     sheet->urltextcount = 0;
@@ -10923,6 +11420,9 @@ void css_compute(struct css_sheet *sheet, struct html_document *document, struct
 
             inherit(&styles[node], (parent) ? &styles[parent] : &root);
             finish(&styles[node]);
+
+            if (parent && document->nodes[parent].type == HTML_NODE_ELEMENT && cstring_match(html_getstring(document, document->nodes[parent].name), "details") && !html_getattribute(document, parent, "open"))
+                styles[node].display = CSS_DISPLAY_NONE;
 
         }
 

@@ -1226,7 +1226,7 @@ static void getlabel(struct layout *layout, unsigned int node, struct label *lab
 
         char *type = html_getattribute(document, node, "type");
 
-        if (type && (cstring_match(type, "checkbox") || cstring_match(type, "radio")))
+        if (type && (cstring_match(type, "checkbox") || cstring_match(type, "radio") || cstring_match(type, "range") || cstring_match(type, "color")))
             return;
 
         text = html_getattribute(document, node, "value");
@@ -1255,6 +1255,17 @@ static void getlabel(struct layout *layout, unsigned int node, struct label *lab
 
             text = html_getattribute(document, node, "placeholder");
             label->placeholder = 1;
+
+        }
+
+        else if (getnode(layout, element->first)->type == HTML_NODE_TEXT)
+        {
+
+            struct html_node *textnode = getnode(layout, element->first);
+
+            label->length = (textnode->length < LABELSIZE) ? textnode->length : LABELSIZE;
+
+            buffer_copy(label->text, html_getstring(document, textnode->text), label->length);
 
         }
 
@@ -1611,7 +1622,40 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
     }
 
-    if (label.length && width > 0)
+    if (label.length && width > 0 && getnode(layout, node)->tag == HTML_TAG_TEXTAREA)
+    {
+
+        unsigned int start = 0;
+        int linetop = top + bt;
+
+        while (start < label.length && linetop + metrics.glyphheight <= top + bt + height)
+        {
+
+            unsigned int end = start;
+            unsigned int length;
+            unsigned int index;
+
+            while (end < label.length && label.text[end] != '\n')
+                end++;
+
+            length = end - start;
+
+            while (length > 1 && measuretext(layout, &metrics, label.text + start, length, 1) > width)
+                length--;
+
+            index = (length) ? addgenerated(layout, node, label.text + start, length, &metrics, box->x + bl, linetop) : NONE;
+
+            if (index != NONE && label.placeholder)
+                layout->fragments[index].type = LAYOUT_FRAGMENT_PLACEHOLDER;
+
+            linetop += metrics.ascent + metrics.descent;
+            start = end + 1;
+
+        }
+
+    }
+
+    else if (label.length && width > 0)
     {
 
         unsigned int length = label.length;
@@ -2137,6 +2181,9 @@ static unsigned int isblank(struct layout *layout, unsigned int node)
     struct html_node *textnode = getnode(layout, node);
     unsigned int i;
 
+    if (getstyle(layout, node)->display == CSS_DISPLAY_NONE)
+        return 1;
+
     for (i = 0; i < textnode->length; i++)
     {
 
@@ -2206,7 +2253,7 @@ static void layoutnode(struct layout *layout, struct flow *flow, unsigned int no
     if (element->type == HTML_NODE_TEXT)
     {
 
-        if ((flow->type == FLOW_NORMAL || !isblank(layout, node)) && getstyle(layout, element->parent)->fontsize)
+        if ((flow->type == FLOW_NORMAL || !isblank(layout, node)) && getstyle(layout, element->parent)->fontsize && getstyle(layout, node)->display != CSS_DISPLAY_NONE)
             addtext(layout, flow, node);
 
         return;
@@ -2376,6 +2423,24 @@ static unsigned int writealpha(char *text, unsigned int number, unsigned int upp
 
 }
 
+static unsigned int countitems(struct layout *layout, unsigned int parent)
+{
+
+    unsigned int count = 0;
+    unsigned int child;
+
+    for (child = getnode(layout, parent)->first; child; child = getnode(layout, child)->next)
+    {
+
+        if (getnode(layout, child)->type == HTML_NODE_ELEMENT && getstyle(layout, child)->display == CSS_DISPLAY_LISTITEM)
+            count++;
+
+    }
+
+    return count;
+
+}
+
 static unsigned int writemarker(char *text, unsigned int number, unsigned int liststyle)
 {
 
@@ -2403,13 +2468,15 @@ static int setmarker(struct layout *layout, unsigned int node, int x, int y)
     struct metrics metrics = getmetrics(layout, style);
     unsigned int index = NONE;
 
-    if (style->liststyle >= CSS_LIST_DECIMAL)
+    if (style->liststyle >= CSS_LIST_DECIMAL && style->liststyle <= CSS_LIST_DECIMALZERO)
     {
 
         unsigned int parent = getnode(layout, node)->parent;
         char *start = (parent) ? html_getattribute(layout->document, parent, "start") : 0;
         char *value = html_getattribute(layout->document, node, "value");
-        unsigned int number = (value) ? cstring_read_value(value, cstring_length(value), 10) : countprevious(layout, node) + ((start) ? cstring_read_value(start, cstring_length(start), 10) - 1 : 0);
+        unsigned int reversed = parent && html_getattribute(layout->document, parent, "reversed");
+        unsigned int base = (start) ? cstring_read_value(start, cstring_length(start), 10) : (reversed) ? countitems(layout, parent) : 1;
+        unsigned int number = (value) ? cstring_read_value(value, cstring_length(value), 10) : (reversed) ? base + 1 - countprevious(layout, node) : base - 1 + countprevious(layout, node);
         char text[MARKERSIZE];
         unsigned int length = writemarker(text, number, style->liststyle);
 
@@ -2420,7 +2487,7 @@ static int setmarker(struct layout *layout, unsigned int node, int x, int y)
     else
     {
 
-        index = addfragment(layout, node, LAYOUT_FRAGMENT_MARKER, style->liststyle, 0, &metrics, x, y, metrics.glyphheight / 3 + 2);
+        index = addfragment(layout, node, LAYOUT_FRAGMENT_MARKER, style->liststyle, 0, &metrics, x, y, (style->liststyle >= CSS_LIST_DISCLOSURECLOSED) ? (int)style->fontsize * 5 / 8 + 2 : metrics.glyphheight / 3 + 2);
 
     }
 
@@ -2434,7 +2501,7 @@ static int setmarker(struct layout *layout, unsigned int node, int x, int y)
         layout->markerdepth = layout->atomicdepth;
 
         if (style->listinside)
-            return (style->liststyle >= CSS_LIST_DECIMAL) ? fragment->w + metrics.space : (int)style->fontsize * 4 / 3 + 1;
+            return (style->liststyle >= CSS_LIST_DECIMAL && style->liststyle <= CSS_LIST_DECIMALZERO) ? fragment->w + metrics.space : (style->liststyle >= CSS_LIST_DISCLOSURECLOSED) ? (int)style->fontsize + 1 : (int)style->fontsize * 4 / 3 + 1;
 
     }
 
@@ -5511,7 +5578,7 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
 
     }
 
-    if (!haswidth && hasleft && hasright && !isreplaced(layout, absolute->node))
+    if (!haswidth && style->width.unit != CSS_UNIT_FIT && hasleft && hasright && !isreplaced(layout, absolute->node))
         width = max(cw - left - right - ml - mr, 0);
     else
         width = measure(layout, absolute->node, (haswidth) ? cw : max(cw - left - right, 0));
@@ -5525,6 +5592,10 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
     }
 
     x = (hasleft) ? cx + left : (hasright) ? cx + cw - right - ml - width - mr : absolute->x;
+
+    if (hasleft && hasright && style->margin[CSS_LEFT].unit == CSS_UNIT_AUTO && style->margin[CSS_RIGHT].unit == CSS_UNIT_AUTO)
+        x += max(cw - left - right - width, 0) / 2;
+
     y = ((hastop) ? cy + resolve(&style->inset[CSS_TOP], ch) : absolute->y) + mt;
 
     if (absolute->parent && getstyle(layout, absolute->parent)->flexbox && !hasleft && !hasright)
@@ -5994,6 +6065,65 @@ static int clamplines(struct layout *layout, unsigned int start, unsigned int li
 
 }
 
+static unsigned int insidenode(struct layout *layout, unsigned int node, unsigned int ancestor)
+{
+
+    while (node && node != ancestor)
+        node = getnode(layout, node)->parent;
+
+    return node == ancestor;
+
+}
+
+static unsigned int findcaption(struct layout *layout, unsigned int table)
+{
+
+    unsigned int caption = getnode(layout, table)->first;
+
+    while (caption && getnode(layout, caption)->type == HTML_NODE_TEXT)
+        caption = getnode(layout, caption)->next;
+
+    return (caption && getnode(layout, caption)->tag == HTML_TAG_CAPTION && layout->boxes[caption].placed) ? caption : 0;
+
+}
+
+static int captionshift(struct layout *layout, unsigned int caption)
+{
+
+    struct css_style *style = getstyle(layout, caption);
+
+    if (style->position != CSS_POSITION_RELATIVE)
+        return 0;
+
+    if (style->inset[CSS_TOP].unit <= CSS_UNIT_PERCENT)
+        return resolve(&style->inset[CSS_TOP], 0);
+
+    if (style->inset[CSS_BOTTOM].unit <= CSS_UNIT_PERCENT)
+        return -resolve(&style->inset[CSS_BOTTOM], 0);
+
+    return 0;
+
+}
+
+static void liftcaption(struct layout *layout, unsigned int table, struct layout_box *box, unsigned int fragmentstart)
+{
+
+    unsigned int caption = findcaption(layout, table);
+    unsigned int fragmentend = fragmentstart;
+
+    if (!caption)
+        return;
+
+    while (fragmentend < layout->fragmentcount && insidenode(layout, layout->fragments[fragmentend].node, caption))
+        fragmentend++;
+
+    if (fragmentend < layout->fragmentcount && layout->fragments[fragmentend].y < layout->boxes[caption].y)
+        return;
+
+    translate(layout, caption, fragmentstart, fragmentend, 0, box->y + captionshift(layout, caption) - layout->boxes[caption].y, 1);
+
+}
+
 static int layoutblock(struct layout *layout, unsigned int node, int x, int top, int availw)
 {
 
@@ -6282,6 +6412,9 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     box->w = bl + pl + cw + pr + br;
     box->h = bt + pt + contentheight + pb + bb;
+
+    if (style->display == CSS_DISPLAY_TABLE && !layout->measuring)
+        liftcaption(layout, node, box, fragmentstart);
 
     if (layout->extent <= 0 && bl + pl + pr + br > 0)
         layout->extent = box->x + bl + pl + pr + br;
@@ -6716,6 +6849,19 @@ unsigned int layout_findlink(struct layout *layout, int x, int y)
     unsigned int node = layout_findnode(layout, x, y);
 
     return (node) ? findanchor(layout, node) : 0;
+
+}
+
+int layout_tabletop(struct layout *layout, unsigned int node)
+{
+
+    unsigned int caption = findcaption(layout, node);
+    struct layout_box *box = &layout->boxes[caption];
+
+    if (!caption || box->y - captionshift(layout, caption) != layout->boxes[node].y)
+        return layout->boxes[node].y;
+
+    return box->y - captionshift(layout, caption) + box->h + resolve(&getstyle(layout, caption)->margin[CSS_BOTTOM], layout->boxes[node].w);
 
 }
 

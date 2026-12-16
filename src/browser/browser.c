@@ -163,6 +163,8 @@ static unsigned int posting;
 static unsigned int heapbase;
 static unsigned int picturecount;
 static unsigned int heapused;
+static unsigned int styledcount;
+static unsigned int styledchange;
 static struct png png;
 static struct gif gif;
 static struct jpeg *jpeg;
@@ -2146,6 +2148,58 @@ static struct js_rect measurenode(unsigned int node)
 
 }
 
+static int pixels(struct css_length *length)
+{
+
+    return (length->unit == CSS_UNIT_PX) ? length->value : 0;
+
+}
+
+static unsigned int computedstyle(unsigned int node, char *property, char *out, unsigned int size)
+{
+
+    struct layout_box *box;
+    struct css_style *style;
+    int length;
+
+    if (styledcount != document->nodecount || styledchange != js->changed)
+    {
+
+        css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
+
+        styledcount = document->nodecount;
+        styledchange = js->changed;
+
+    }
+
+    if (node >= document->nodecount || document->nodes[node].type != HTML_NODE_ELEMENT)
+        return 0;
+
+    box = &layout->boxes[node];
+    style = &styles[node];
+
+    if (box->placed && cstring_match(property, "width"))
+    {
+
+        length = box->w - style->borderwidth[CSS_LEFT] - style->borderwidth[CSS_RIGHT] - pixels(&style->padding[CSS_LEFT]) - pixels(&style->padding[CSS_RIGHT]);
+
+        return cstring_write_fmt(out, size, 0, "%ipx", &length);
+
+    }
+
+    if (box->placed && cstring_match(property, "height"))
+    {
+
+        length = box->h - style->borderwidth[CSS_TOP] - style->borderwidth[CSS_BOTTOM] - pixels(&style->padding[CSS_TOP]) - pixels(&style->padding[CSS_BOTTOM]);
+
+        return cstring_write_fmt(out, size, 0, "%ipx", &length);
+
+    }
+
+    return css_serialize(style, property, out, size);
+
+}
+
 static unsigned int issaferequest(struct js_request *request)
 {
 
@@ -2360,7 +2414,7 @@ static void runscripts(void)
     unsigned int node;
 
     js_reset(js, document, scheme == CSS_SCHEME_DARK, system_unixtime("clock/0"));
-    js_setview(js, viewwidth, viewheight, measurenode);
+    js_setview(js, viewwidth, viewheight, measurenode, computedstyle);
     js_setloader(js, fetchurl);
     js_setlocation(js, current);
     writecookies(cookieline, COOKIESIZE, current);

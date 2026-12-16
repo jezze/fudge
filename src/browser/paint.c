@@ -10,6 +10,8 @@
 #define PLACEHOLDER                     0xFFC0C0C0
 #define CONTROLACCENT                   0xFF0075FF
 #define CONTROLBORDER                   0xFF767676
+#define CONTROLTRACK                    0xFFEFEFEF
+#define CONTROLMETER                    0xFF107C10
 #define SINES                           91
 #define RAMPSTEPS                       32
 #define RAMPS                           ((CSS_STOPS - 1) * RAMPSTEPS)
@@ -1378,6 +1380,53 @@ static void paintround(struct paint_canvas *canvas, int x, int y, int size, int 
 
 }
 
+static void paintdecoration(struct paint_canvas *canvas, int x, int y, int w, int thickness, unsigned int color, unsigned int decorationstyle)
+{
+
+    int i;
+
+    switch (decorationstyle)
+    {
+
+    case CSS_DECORATIONSTYLE_DOTTED:
+        for (i = 0; i < w; i += thickness * 2)
+            fill(canvas, x + i, y, min(thickness, w - i), thickness, color);
+
+        break;
+
+    case CSS_DECORATIONSTYLE_DASHED:
+        for (i = 0; i < w; i += thickness * 6)
+            fill(canvas, x + i, y, min(thickness * 3, w - i), thickness, color);
+
+        break;
+
+    case CSS_DECORATIONSTYLE_DOUBLE:
+        fill(canvas, x, y, w, thickness, color);
+        fill(canvas, x, y + thickness * 2, w, thickness, color);
+
+        break;
+
+    case CSS_DECORATIONSTYLE_WAVY:
+        for (i = 0; i < w; i++)
+        {
+
+            int phase = i % (thickness * 4);
+
+            fill(canvas, x + i, y + ((phase < thickness * 2) ? phase : thickness * 4 - phase) - thickness, 1, thickness, color);
+
+        }
+
+        break;
+
+    default:
+        fill(canvas, x, y, w, thickness, color);
+
+        break;
+
+    }
+
+}
+
 static void paintmarker(struct paint_canvas *canvas, struct layout_fragment *fragment, unsigned int color)
 {
 
@@ -1385,7 +1434,41 @@ static void paintmarker(struct paint_canvas *canvas, struct layout_fragment *fra
     int top = fragment->y + fragment->ascent - fragment->h / 4 - size / 2;
     int thickness = (size > 6) ? 2 : 1;
 
-    if (fragment->text == CSS_LIST_SQUARE)
+    if (fragment->text == CSS_LIST_DISCLOSURECLOSED)
+    {
+
+        int width = size * 7 / 8;
+        int i;
+
+        for (i = 0; i < size; i++)
+        {
+
+            int distance = (2 * i > size - 1) ? 2 * i - (size - 1) : (size - 1) - 2 * i;
+
+            fill(canvas, fragment->x, top + i, width * (size - distance) / size, 1, color);
+
+        }
+
+    }
+
+    else if (fragment->text == CSS_LIST_DISCLOSUREOPEN)
+    {
+
+        int height = size * 7 / 8;
+        int i;
+
+        for (i = 0; i < height; i++)
+        {
+
+            int span = size * (height - i) / height;
+
+            fill(canvas, fragment->x + (size - span) / 2, top + (size - height) / 2 + i, span, 1, color);
+
+        }
+
+    }
+
+    else if (fragment->text == CSS_LIST_SQUARE)
         fill(canvas, fragment->x, top, size, size, color);
     else
         paintround(canvas, fragment->x, top, size, (fragment->text == CSS_LIST_CIRCLE) ? thickness : size, color);
@@ -1508,10 +1591,10 @@ static void paintfragment(struct paint_canvas *canvas, struct layout *layout, st
         color = fade(style->decorationcolor, style->opacity);
 
     if (style->decoration & CSS_DECORATION_UNDERLINE)
-        fill(canvas, fragment->x, fragment->y + fragment->ascent + ((style->underlineoffsetset) ? style->underlineoffset : thickness), fragment->w, thickness, color);
+        paintdecoration(canvas, fragment->x, fragment->y + fragment->ascent + ((style->underlineoffsetset) ? style->underlineoffset : thickness), fragment->w, thickness, color, style->decorationstyle);
 
     if (style->decoration & CSS_DECORATION_LINETHROUGH)
-        fill(canvas, fragment->x, fragment->y + fragment->ascent - fragment->size * 3 / 10, fragment->w, thickness, color);
+        paintdecoration(canvas, fragment->x, fragment->y + fragment->ascent - fragment->size * 3 / 10, fragment->w, thickness, color, style->decorationstyle);
 
 }
 
@@ -1710,6 +1793,168 @@ static void paintstroke(struct paint_canvas *canvas, int x0, int y0, int x1, int
 
 }
 
+static unsigned int isgauge(struct html_document *document, unsigned int node)
+{
+
+    char *name;
+
+    if (document->nodes[node].tag != HTML_TAG_OTHER)
+        return 0;
+
+    name = html_getstring(document, document->nodes[node].name);
+
+    return cstring_match(name, "progress") || cstring_match(name, "meter");
+
+}
+
+static int readmilli(char *text, int fallback)
+{
+
+    int value = 0;
+    int fraction = 0;
+    int scale = 100;
+    unsigned int negative = 0;
+    unsigned int digits = 0;
+
+    if (!text)
+        return fallback;
+
+    if (text[0] == '-')
+    {
+
+        negative = 1;
+        text++;
+
+    }
+
+    for (; cstring_isdigit(text[0]) && value < 1000000; text++, digits++)
+        value = value * 10 + text[0] - '0';
+
+    if (text[0] == '.')
+    {
+
+        for (text++; cstring_isdigit(text[0]); text++, digits++)
+        {
+
+            fraction += (text[0] - '0') * scale;
+            scale /= 10;
+
+        }
+
+    }
+
+    if (!digits)
+        return fallback;
+
+    return (negative) ? -(value * 1000 + fraction) : value * 1000 + fraction;
+
+}
+
+static void paintpill(struct paint_canvas *canvas, int x, int y, int w, int h, unsigned int color)
+{
+
+    if (w < h)
+        w = h;
+
+    paintround(canvas, x, y, h, h, color);
+    paintround(canvas, x + w - h, y, h, h, color);
+    fill(canvas, x + h / 2, y, w - h, h, color);
+
+}
+
+static int gaugefraction(struct html_document *document, unsigned int node, int width, unsigned int meter)
+{
+
+    int low = (meter) ? readmilli(html_getattribute(document, node, "min"), 0) : 0;
+    int high = readmilli(html_getattribute(document, node, "max"), (meter) ? 1000 : 100000);
+    int value = readmilli(html_getattribute(document, node, "value"), (meter) ? 0 : -1);
+
+    if (value < 0 && !meter)
+        return -1;
+
+    if (high <= low)
+        return 0;
+
+    value = (value < low) ? low : (value > high) ? high : value;
+
+    return (int)((long)(value - low) * width / (high - low));
+
+}
+
+static void paintgauge(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style, unsigned int meter)
+{
+
+    int filled = gaugefraction(layout->document, node, box->w - 2, meter);
+    int height = max(box->h / 2, 4);
+    int top = box->y + (box->h - height) / 2;
+
+    paintpill(canvas, box->x, top, box->w, height, fade(CONTROLBORDER, style->opacity));
+    paintpill(canvas, box->x + 1, top + 1, box->w - 2, height - 2, fade(CONTROLTRACK, style->opacity));
+
+    if (filled > 0)
+        paintpill(canvas, box->x + 1, top + 1, filled, height - 2, fade((meter) ? CONTROLMETER : CONTROLACCENT, style->opacity));
+
+}
+
+static void paintrange(struct paint_canvas *canvas, struct html_document *document, unsigned int node, struct layout_box *box, struct css_style *style)
+{
+
+    int low = readmilli(html_getattribute(document, node, "min"), 0);
+    int high = readmilli(html_getattribute(document, node, "max"), 100000);
+    int value = readmilli(html_getattribute(document, node, "value"), (low + high) / 2);
+    int thumb = min(box->h, 16);
+    int travel = box->w - thumb;
+    int track = box->y + box->h / 2 - 3;
+    int position;
+
+    if (high <= low || travel <= 0)
+        return;
+
+    value = (value < low) ? low : (value > high) ? high : value;
+    position = box->x + (int)((long)(value - low) * travel / (high - low));
+
+    paintpill(canvas, box->x, track, box->w, 6, fade(CONTROLBORDER, style->opacity));
+    paintpill(canvas, box->x + 1, track + 1, box->w - 2, 4, fade(CONTROLTRACK, style->opacity));
+    paintpill(canvas, box->x, track, position - box->x + thumb / 2, 6, fade(CONTROLACCENT, style->opacity));
+    paintround(canvas, position, box->y + (box->h - thumb) / 2, thumb, thumb, fade(CONTROLACCENT, style->opacity));
+
+}
+
+static void paintswatch(struct paint_canvas *canvas, struct html_document *document, unsigned int node, struct layout_box *box, struct css_style *style)
+{
+
+    char *value = html_getattribute(document, node, "value");
+    struct css_color color = css_parsecolor((value) ? value : "#000000", (value) ? cstring_length(value) : 7);
+    int inset = style->borderwidth[CSS_LEFT] + 4;
+
+    if (box->w > inset * 2 && box->h > inset * 2)
+    {
+
+        fill(canvas, box->x + inset, box->y + inset, box->w - inset * 2, box->h - inset * 2, fade(CONTROLBORDER, style->opacity));
+        fill(canvas, box->x + inset + 1, box->y + inset + 1, box->w - inset * 2 - 2, box->h - inset * 2 - 2, fade((color.valid) ? color.value | 0xFF000000 : 0xFF000000, style->opacity));
+
+    }
+
+}
+
+static void painttable(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style)
+{
+
+    struct layout_box framed;
+    int top = layout_tabletop(layout, node);
+
+    framed.x = box->x;
+    framed.y = top;
+    framed.w = box->w;
+    framed.h = box->y + box->h - top;
+    framed.definite = box->definite;
+    framed.placed = box->placed;
+
+    if (framed.h > 0)
+        paintbox(canvas, layout, node, &framed, style, 1);
+
+}
+
 static void paintcontrol(struct paint_canvas *canvas, struct layout *layout, unsigned int node, struct layout_box *box, struct css_style *style)
 {
 
@@ -1731,6 +1976,36 @@ static void paintcontrol(struct paint_canvas *canvas, struct layout *layout, uns
 
         paintstroke(canvas, cx - 4, cy - 2, cx, cy + 2, 2, fade(style->color, style->opacity));
         paintstroke(canvas, cx, cy + 2, cx + 4, cy - 2, 2, fade(style->color, style->opacity));
+
+        return;
+
+    }
+
+    if (document->nodes[node].tag != HTML_TAG_INPUT)
+    {
+
+        if (style->widgetfallback)
+            return;
+
+        paintgauge(canvas, layout, node, box, style, cstring_match(html_getstring(document, document->nodes[node].name), "meter"));
+
+        return;
+
+    }
+
+    if (type && cstring_match(type, "range"))
+    {
+
+        paintrange(canvas, document, node, box, style);
+
+        return;
+
+    }
+
+    if (type && cstring_match(type, "color") && !style->widgetfallback)
+    {
+
+        paintswatch(canvas, document, node, box, style);
 
         return;
 
@@ -1806,10 +2081,12 @@ static void paintboxes(struct paint_canvas *canvas, struct layout *layout, unsig
                 paintfieldset(canvas, layout, node, box, style, &layout->boxes[layout_findlegend(layout, node)]);
             else if (style->display != CSS_DISPLAY_INLINE && layout->mask[node])
                 paintmasked(canvas, layout, node, box, style, node != canvasnode(layout));
+            else if (style->display == CSS_DISPLAY_TABLE && layout_tabletop(layout, node) != box->y)
+                painttable(canvas, layout, node, box, style);
             else if (style->display != CSS_DISPLAY_INLINE)
                 paintbox(canvas, layout, node, box, style, node != canvasnode(layout));
 
-            if ((document->nodes[node].tag == HTML_TAG_INPUT || document->nodes[node].tag == HTML_TAG_SELECT) && !style->appearance && style->display != CSS_DISPLAY_INLINE)
+            if ((document->nodes[node].tag == HTML_TAG_INPUT || document->nodes[node].tag == HTML_TAG_SELECT || isgauge(document, node)) && !style->appearance && style->display != CSS_DISPLAY_INLINE)
                 paintcontrol(canvas, layout, node, box, style);
 
             if (document->nodes[node].tag == HTML_TAG_IMG || document->nodes[node].tag == HTML_TAG_SVG || document->nodes[node].tag == HTML_TAG_CANVAS)

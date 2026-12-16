@@ -145,6 +145,7 @@
 #define KIND_ATTRIBUTES                 20
 #define KIND_PROMISE                    21
 #define KIND_BINDING                    22
+#define KIND_COMPUTED                   23
 #define BINDINGDEPTH                    16
 #define MODULE_LOADING                  1
 #define MODULE_DONE                     2
@@ -5602,7 +5603,7 @@ static void setstyle(struct js_engine *js, unsigned int node, char *property, ch
 
     html_setattribute(js->document, node, "style", out);
 
-    js->changed = 1;
+    js->changed++;
 
 }
 
@@ -5623,6 +5624,44 @@ static struct js_value getstyle(struct js_engine *js, unsigned int node, char *p
         colon++;
 
     return value(JS_STRING, addstring(js, style + found.start + colon, found.length - colon));
+
+}
+
+static struct js_value computedvalue(struct js_engine *js, unsigned int node, char *property)
+{
+
+    char out[SELECTORSIZE];
+    char name[SELECTORSIZE];
+    unsigned int length = (js->computed) ? js->computed(node, property, out, SELECTORSIZE - 1) : 0;
+    unsigned int count = 0;
+    unsigned int i;
+
+    if (length)
+        return value(JS_STRING, addstring(js, out, length));
+
+    for (i = 0; property[i] && count + 1 < SELECTORSIZE; i++)
+    {
+
+        if (property[i] == '-' && property[i + 1] && count)
+        {
+
+            i++;
+            name[count++] = (property[i] >= 'a' && property[i] <= 'z') ? property[i] - 32 : property[i];
+
+        }
+
+        else
+        {
+
+            name[count++] = property[i];
+
+        }
+
+    }
+
+    name[count] = '\0';
+
+    return getstyle(js, node, name);
 
 }
 
@@ -5681,7 +5720,7 @@ static void setclass(struct js_engine *js, unsigned int node, char *word, unsign
 
     html_setattribute(js->document, node, "class", out);
 
-    js->changed = 1;
+    js->changed++;
 
 }
 
@@ -6723,6 +6762,45 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         }
 
+    case KIND_COMPUTED:
+        if (cstring_match(text, "getPropertyValue"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_PROPERTYVALUE));
+
+        {
+
+            char property[SELECTORSIZE];
+            unsigned int length = 0;
+            unsigned int i;
+
+            if (cstring_match(text, "cssFloat"))
+                return computedvalue(js, object->data, "float");
+
+            for (i = 0; text[i] && length + 2 < SELECTORSIZE; i++)
+            {
+
+                if (text[i] >= 'A' && text[i] <= 'Z')
+                {
+
+                    property[length++] = '-';
+                    property[length++] = text[i] + 32;
+
+                }
+
+                else
+                {
+
+                    property[length++] = text[i];
+
+                }
+
+            }
+
+            property[length] = '\0';
+
+            return computedvalue(js, object->data, property);
+
+        }
+
     case KIND_STYLE:
         if (cstring_match(text, "cssText"))
         {
@@ -7177,7 +7255,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
         stylename(getstring(js, name), attribute + 5);
         html_setattribute(js->document, object->data, attribute, getstring(js, tostring(js, newvalue)));
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -7191,7 +7269,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
             html_setattribute(js->document, object->data, "style", getstring(js, tostring(js, newvalue)));
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -7225,7 +7303,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
         html_parsefragment(js->document, object->data, source, cstring_length(source));
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -7236,7 +7314,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
         html_settext(js->document, object->data, getstring(js, tostring(js, newvalue)));
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -7248,7 +7326,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
         html_setattribute(js->document, object->data, getstring(js, name), getstring(js, tostring(js, newvalue)));
         dropcanvas(js, object->data);
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -7259,7 +7337,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
         html_setattribute(js->document, object->data, getstring(js, name), getstring(js, tostring(js, newvalue)));
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -7270,7 +7348,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
         selectoption(js, object->data, getstring(js, tostring(js, newvalue)));
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -7281,7 +7359,7 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
         html_setattribute(js->document, object->data, attributename(getstring(js, name)), getstring(js, tostring(js, newvalue)));
 
-        js->changed = 1;
+        js->changed++;
 
         return;
 
@@ -11089,7 +11167,7 @@ static void recordcanvas(struct js_engine *js, unsigned int node, unsigned int o
     for (i = 0; i < 6; i++)
         entry->a[i] = (values) ? values[i] : 0;
 
-    js->changed = 1;
+    js->changed++;
 
 }
 
@@ -11772,7 +11850,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             html_settext(js->document, element, getstring(js, rules));
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -12139,7 +12217,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return value(JS_BOOLEAN, 1);
 
     case NATIVE_COMPUTEDSTYLE:
-        return (nodeof(js, first)) ? getproperty(js, first, internstring(js, "style")) : undefined();
+        return (nodeof(js, first)) ? value(JS_OBJECT, newobject(js, KIND_COMPUTED, 0, nodeof(js, first))) : undefined();
 
     case NATIVE_SETSTYLEPROPERTY:
     case NATIVE_REMOVESTYLEPROPERTY:
@@ -12148,13 +12226,16 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             setstyle(js, js->objects[self->number].data, getstring(js, tostring(js, first)), (native->data == NATIVE_SETSTYLEPROPERTY) ? getstring(js, tostring(js, second)) : "");
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
         return undefined();
 
     case NATIVE_PROPERTYVALUE:
+        if (kind == KIND_COMPUTED)
+            return computedvalue(js, js->objects[self->number].data, getstring(js, tostring(js, first)));
+
         if (kind == KIND_STYLE)
         {
 
@@ -12696,7 +12777,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             for (i = 0; i < call->count; i++)
                 html_insert(js->document, element, argumentnode(js, &call->arguments[i]), 0);
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -13833,7 +13914,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             for (i = 0; i < call->count; i++)
                 insertnode(js, element, argumentnode(js, &call->arguments[i]), before);
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -13845,7 +13926,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             insertnode(js, element, argumentnode(js, first), nodeof(js, second));
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -13857,7 +13938,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             html_remove(js->document, nodeof(js, first));
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -13879,7 +13960,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             if (native->data == NATIVE_REPLACEWITH)
                 html_remove(js->document, element);
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -13902,7 +13983,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             else if (!want && present)
                 html_removeattribute(js->document, element, attribute);
 
-            js->changed = 1;
+            js->changed++;
 
             return value(JS_BOOLEAN, want);
 
@@ -14135,7 +14216,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             }
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -14449,7 +14530,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             html_remove(js->document, element);
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -14478,7 +14559,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             else
                 moveall(js, holder, element, 0);
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -14735,7 +14816,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             html_setattribute(js->document, element, getstring(js, tostring(js, first)), getstring(js, tostring(js, second)));
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -14759,7 +14840,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             html_removeattribute(js->document, element, getstring(js, tostring(js, first)));
 
-            js->changed = 1;
+            js->changed++;
 
         }
 
@@ -16735,6 +16816,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->viewheight = 0;
     js->scrolly = 0;
     js->scrollrequest = 0;
+    js->computed = 0;
 
     buffer_clear(js->interns, sizeof (js->interns));
 
@@ -17218,12 +17300,13 @@ void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_req
 
 }
 
-void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node))
+void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node), unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size))
 {
 
     unsigned int i;
 
     js->measure = measure;
+    js->computed = computed;
     js->viewwidth = width;
     js->viewheight = height;
 

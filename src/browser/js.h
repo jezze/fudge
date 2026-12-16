@@ -233,6 +233,7 @@ struct js_engine
     unsigned int realcount;
     double ticks;
     struct js_rect (*measure)(unsigned int node);
+    unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size);
     struct js_response (*load)(struct js_request *request);
     unsigned int constructing;
     unsigned int throwing;
@@ -256,7 +257,7 @@ struct js_engine
 };
 
 void js_reset(struct js_engine *js, struct html_document *document, unsigned int dark, unsigned int unixtime);
-void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node));
+void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node), unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size));
 void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_request *request));
 void js_run(struct js_engine *js, char *source, unsigned int count);
 void js_runmodule(struct js_engine *js, char *url, char *source, unsigned int count);

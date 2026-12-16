@@ -227,4 +227,5 @@ void layout_document(struct layout *layout, unsigned int width, unsigned int hei
 void layout_scroll(struct layout *layout, int scroll);
 unsigned int layout_findnode(struct layout *layout, int x, int y);
 unsigned int layout_findlink(struct layout *layout, int x, int y);
+int layout_tabletop(struct layout *layout, unsigned int node);
 unsigned int layout_findlegend(struct layout *layout, unsigned int node);
