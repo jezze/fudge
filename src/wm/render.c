@@ -182,9 +182,9 @@ static void blithoverframe(struct blit_display *display, struct util_region *reg
 static void blitraised(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int base, unsigned int lift, unsigned int shade)
 {
 
-    unsigned int body = (shade == SHADE_FOCUS) ? cmap_tint(base, 4) : base;
+    unsigned int frame = (shade == SHADE_FOCUS) ? cmap_tint(base, lift + 4) : cmap_tint(base, lift);
 
-    blit_frame(display, region, line, x0, x2, cmap_tint(base, lift), cmap_shade(body, 2), body);
+    blit_frame(display, region, line, x0, x2, frame, cmap_shade(base, 2), base);
     blithover(display, region, line, x0, x2, shade);
 
 }
