@@ -4,9 +4,12 @@
 
 #define DAY                             86400000.0
 #define LIMIT                           8.64e15
+#define WEEKDAYS                        7
+#define MONTHS                          12
+#define LOOSENUMBERS                    3
 
-static char *weekdays[7] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
-static char *months[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+static char *weekdays[WEEKDAYS] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+static char *months[MONTHS] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
 static int floordiv(int a, int b)
 {
@@ -112,7 +115,7 @@ static unsigned int accept(struct reader *reader, char c)
 
 }
 
-double date_parse(char *text)
+static double parseiso(char *text)
 {
 
     struct reader reader;
@@ -202,6 +205,285 @@ double date_parse(char *text)
         return number_nan();
 
     return date_make(sign * year, month - 1, day, hours, minutes, seconds, milliseconds) - zone * 60000.0;
+
+}
+
+static unsigned int isletter(char c)
+{
+
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+
+}
+
+static char lowered(char c)
+{
+
+    return (c >= 'A' && c <= 'Z') ? c + 32 : c;
+
+}
+
+static unsigned int matchname(char *text, unsigned int length, char *name)
+{
+
+    unsigned int i;
+
+    if (length < 3)
+        return 0;
+
+    for (i = 0; i < 3; i++)
+    {
+
+        if (lowered(text[i]) != lowered(name[i]))
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
+static int findmonth(char *text, unsigned int length)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < MONTHS; i++)
+    {
+
+        if (matchname(text, length, months[i]))
+            return i + 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int isweekday(char *text, unsigned int length)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < WEEKDAYS; i++)
+    {
+
+        if (matchname(text, length, weekdays[i]))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int isword(char *text, unsigned int length, char *word)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < length; i++)
+    {
+
+        if (!word[i] || lowered(text[i]) != word[i])
+            return 0;
+
+    }
+
+    return !word[length];
+
+}
+
+static double parseloose(char *text)
+{
+
+    struct reader reader;
+    int numbers[LOOSENUMBERS];
+    unsigned int count = 0;
+    int month = 0;
+    int day = -1;
+    int year = -1;
+    int hours = 0;
+    int minutes = 0;
+    int seconds = 0;
+    int milliseconds = 0;
+    int zone = 0;
+    unsigned int meridian = 0;
+    unsigned int i;
+
+    reader.text = text;
+    reader.offset = 0;
+
+    while (text[reader.offset])
+    {
+
+        char c = text[reader.offset];
+
+        if (c == ' ' || c == ',' || c == '\t')
+        {
+
+            reader.offset++;
+
+        }
+
+        else if (c == '(')
+        {
+
+            while (text[reader.offset] && text[reader.offset] != ')')
+                reader.offset++;
+
+            accept(&reader, ')');
+
+        }
+
+        else if (isletter(c))
+        {
+
+            unsigned int start = reader.offset;
+            unsigned int length;
+
+            while (isletter(text[reader.offset]) || text[reader.offset] == '.')
+                reader.offset++;
+
+            length = reader.offset - start;
+
+            if (findmonth(text + start, length) && !month)
+                month = findmonth(text + start, length);
+            else if (isword(text + start, length, "am") || isword(text + start, length, "a.m."))
+                meridian = 1;
+            else if (isword(text + start, length, "pm") || isword(text + start, length, "p.m."))
+                meridian = 2;
+            else if (!isword(text + start, length, "gmt") && !isword(text + start, length, "utc") && !isword(text + start, length, "ut") && !isword(text + start, length, "z") && !isword(text + start, length, "t") && !isweekday(text + start, length))
+                return number_nan();
+
+        }
+
+        else if ((c == '+' || c == '-') && text[reader.offset + 1] >= '0' && text[reader.offset + 1] <= '9' && (count || month))
+        {
+
+            int direction = (c == '-') ? -1 : 1;
+            unsigned int start;
+            int value;
+
+            reader.offset++;
+            start = reader.offset;
+            value = readnumber(&reader, 4);
+
+            if (accept(&reader, ':'))
+                value = value * 100 + readnumber(&reader, 2);
+            else if (reader.offset - start <= 2)
+                value *= 100;
+
+            zone = direction * (value / 100 * 60 + value % 100);
+
+        }
+
+        else if (c >= '0' && c <= '9')
+        {
+
+            int value = readnumber(&reader, 6);
+
+            if (accept(&reader, ':'))
+            {
+
+                hours = value;
+                minutes = readnumber(&reader, 2);
+
+                if (accept(&reader, ':'))
+                    seconds = readnumber(&reader, 2);
+
+                if (accept(&reader, '.'))
+                    milliseconds = readnumber(&reader, 3);
+
+                while (readnumber(&reader, 1) >= 0);
+
+            }
+
+            else if (accept(&reader, '/') || accept(&reader, '-'))
+            {
+
+                int second = readnumber(&reader, 4);
+                int third = (accept(&reader, '/') || accept(&reader, '-')) ? readnumber(&reader, 6) : -1;
+
+                if (value > 31)
+                {
+
+                    year = value;
+                    month = second;
+                    day = (third < 0) ? 1 : third;
+
+                }
+
+                else
+                {
+
+                    month = value;
+                    day = second;
+                    year = third;
+
+                }
+
+            }
+
+            else if (count < LOOSENUMBERS)
+            {
+
+                numbers[count++] = value;
+
+            }
+
+            else
+            {
+
+                return number_nan();
+
+            }
+
+        }
+
+        else
+        {
+
+            return number_nan();
+
+        }
+
+    }
+
+    for (i = 0; i < count; i++)
+    {
+
+        if (day < 0 && numbers[i] >= 1 && numbers[i] <= 31 && (month || i + 1 < count))
+            day = numbers[i];
+        else if (year < 0)
+            year = numbers[i];
+        else
+            return number_nan();
+
+    }
+
+    if (year >= 0 && year < 50)
+        year += 2000;
+    else if (year >= 50 && year < 100)
+        year += 1900;
+
+    if (meridian == 2 && hours < 12)
+        hours += 12;
+    else if (meridian == 1 && hours == 12)
+        hours = 0;
+
+    if (!month || year < 0 || month > 12 || day < 1 || day > 31 || hours < 0 || hours > 24 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59 || milliseconds < 0)
+        return number_nan();
+
+    return date_make(year, month - 1, (day < 0) ? 1 : day, hours, minutes, seconds, milliseconds) - zone * 60000.0;
+
+}
+
+double date_parse(char *text)
+{
+
+    double time = parseiso(text);
+
+    return (time == time) ? time : parseloose(text);
 
 }
 

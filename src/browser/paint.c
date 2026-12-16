@@ -13,6 +13,7 @@
 #define CONTROLTRACK                    0xFFEFEFEF
 #define CONTROLMETER                    0xFF107C10
 #define SINES                           91
+#define SHADOWTAPS                      5
 #define RAMPSTEPS                       32
 #define RAMPS                           ((CSS_STOPS - 1) * RAMPSTEPS)
 #define LIMIT                           30000
@@ -31,11 +32,31 @@ static unsigned int blend(unsigned int under, unsigned int color)
 
     unsigned int alpha = color >> 24;
     unsigned int inverse = 255 - alpha;
-    unsigned int r = (((color >> 16) & 0xFF) * alpha + ((under >> 16) & 0xFF) * inverse) / 255;
-    unsigned int g = (((color >> 8) & 0xFF) * alpha + ((under >> 8) & 0xFF) * inverse) / 255;
-    unsigned int b = ((color & 0xFF) * alpha + (under & 0xFF) * inverse) / 255;
+    unsigned int below = (under >> 24) * inverse / 255;
+    unsigned int total = alpha + below;
+    unsigned int r;
+    unsigned int g;
+    unsigned int b;
 
-    return 0xFF000000 | (r << 16) | (g << 8) | b;
+    if ((under >> 24) == 0xFF)
+    {
+
+        r = (((color >> 16) & 0xFF) * alpha + ((under >> 16) & 0xFF) * inverse) / 255;
+        g = (((color >> 8) & 0xFF) * alpha + ((under >> 8) & 0xFF) * inverse) / 255;
+        b = ((color & 0xFF) * alpha + (under & 0xFF) * inverse) / 255;
+
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+
+    }
+
+    if (!total)
+        return 0;
+
+    r = (((color >> 16) & 0xFF) * alpha + ((under >> 16) & 0xFF) * below) / total;
+    g = (((color >> 8) & 0xFF) * alpha + ((under >> 8) & 0xFF) * below) / total;
+    b = ((color & 0xFF) * alpha + (under & 0xFF) * below) / total;
+
+    return (total << 24) | (r << 16) | (g << 8) | b;
 
 }
 
@@ -289,7 +310,11 @@ static unsigned int stopcolor(struct shade *shade, int t)
 {
 
     struct css_gradient *gradient = shade->gradient;
+    int range = shade->positions[gradient->count - 1] - shade->positions[0];
     unsigned int i;
+
+    if (gradient->repeating && range > 0)
+        t = shade->positions[0] + ((t - shade->positions[0]) % range + range) % range;
 
     if (t <= shade->positions[0])
         return gradient->stops[0].color;
@@ -382,12 +407,12 @@ static void initshade(struct shade *shade, struct css_gradient *gradient, struct
     shade->sinus = sine(gradient->angle);
     shade->cosinus = sine(gradient->angle + 90);
     shade->length = (box->w * ((shade->sinus < 0) ? -shade->sinus : shade->sinus) + box->h * ((shade->cosinus < 0) ? -shade->cosinus : shade->cosinus)) / 1000;
-    shade->cx = (gradient->radial) ? box->x + box->w * gradient->x / 1000 : box->x + box->w / 2;
-    shade->cy = (gradient->radial) ? box->y + box->h * gradient->y / 1000 : box->y + box->h / 2;
+    shade->cx = (gradient->radial || gradient->conic) ? box->x + box->w * gradient->x / 1000 : box->x + box->w / 2;
+    shade->cy = (gradient->radial || gradient->conic) ? box->y + box->h * gradient->y / 1000 : box->y + box->h / 2;
     shade->rx = box->w * gradient->width / 1000;
     shade->ry = box->h * gradient->height / 1000;
 
-    spreadstops(shade, (gradient->radial) ? shade->rx : shade->length);
+    spreadstops(shade, (gradient->conic) ? 1000 : (gradient->radial) ? shade->rx : shade->length);
 
     if (gradient->space != CSS_SPACE_SRGB)
     {
@@ -407,12 +432,53 @@ static void initshade(struct shade *shade, struct css_gradient *gradient, struct
 
 }
 
+static int arctangent(int y, int x)
+{
+
+    int ratio = y * 1000 / x;
+
+    return 45 * ratio + 156 * ratio / 10 * (1000 - ratio) / 1000;
+
+}
+
+static int conicangle(int dx, int dy)
+{
+
+    int ax = (dx < 0) ? -dx : dx;
+    int ay = (dy < 0) ? -dy : dy;
+    int angle;
+
+    if (!ax && !ay)
+        return 0;
+
+    angle = (ax <= ay) ? arctangent(ax, ay) : 90000 - arctangent(ay, ax);
+
+    if (dx >= 0 && dy < 0)
+        return angle;
+
+    if (dx >= 0)
+        return 180000 - angle;
+
+    if (dy >= 0)
+        return 180000 + angle;
+
+    return 360000 - angle;
+
+}
+
 static unsigned int shadeat(struct shade *shade, int i, int j)
 {
 
     int t;
 
-    if (shade->gradient->radial)
+    if (shade->gradient->conic)
+    {
+
+        t = (conicangle(i - shade->cx, j - shade->cy) - shade->gradient->angle * 1000 + 360000) % 360000 / 360;
+
+    }
+
+    else if (shade->gradient->radial)
     {
 
         int dx = (shade->rx > 0) ? (i - shade->cx) * 1000 / shade->rx : 0;
@@ -1310,7 +1376,7 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
         {
 
             if (!space)
-                pen += font_getglyph(layout->fonts, choice, ' ')->advance + (style->letterspacing + style->wordspacing) * 64;
+                pen += font_getglyph(layout->fonts, choice, ' ')->advance + (style->letterspacing + style->wordspacing + fragment->justify) * 64;
 
             previous = 0;
             last = ' ';
@@ -1333,6 +1399,45 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
         previous = (codepoint == ' ') ? 0 : glyph->id;
 
     }
+
+}
+
+static void painttextshadow(struct paint_canvas *canvas, struct layout *layout, struct layout_fragment *fragment, struct css_style *style)
+{
+
+    int x = fragment->x;
+    int y = fragment->y;
+    int spread = style->textshadowblur / 2;
+    unsigned int alpha = (style->textshadow >> 24) * style->opacity / 255;
+    unsigned int i;
+
+    if (!spread)
+    {
+
+        fragment->x = x + style->textshadowx;
+        fragment->y = y + style->textshadowy;
+
+        painttext(canvas, layout, fragment, style, (alpha << 24) | (style->textshadow & 0xFFFFFF), 0);
+
+    }
+
+    else
+    {
+
+        for (i = 0; i < SHADOWTAPS; i++)
+        {
+
+            fragment->x = x + style->textshadowx + ((i == 1) ? -spread : (i == 2) ? spread : 0);
+            fragment->y = y + style->textshadowy + ((i == 3) ? -spread : (i == 4) ? spread : 0);
+
+            painttext(canvas, layout, fragment, style, ((alpha / SHADOWTAPS) << 24) | (style->textshadow & 0xFFFFFF), 0);
+
+        }
+
+    }
+
+    fragment->x = x;
+    fragment->y = y;
 
 }
 
@@ -1585,6 +1690,9 @@ static void paintfragment(struct paint_canvas *canvas, struct layout *layout, st
 
     }
 
+    if (style->textshadow >> 24)
+        painttextshadow(canvas, layout, fragment, style);
+
     painttext(canvas, layout, fragment, style, color, 0);
 
     if (style->decoration && !clipped)
@@ -1637,6 +1745,28 @@ static void setclip(struct paint_canvas *canvas, struct layout *layout, unsigned
 
             while (parent && layout->styles[parent].position == CSS_POSITION_STATIC)
                 parent = document->nodes[parent].parent;
+
+        }
+
+        if (style->clippath && box->placed)
+        {
+
+            left = box->x + paintlength(&style->clippathinset[CSS_LEFT], box->w);
+            top = box->y + paintlength(&style->clippathinset[CSS_TOP], box->h);
+            right = box->x + box->w - paintlength(&style->clippathinset[CSS_RIGHT], box->w);
+            bottom = box->y + box->h - paintlength(&style->clippathinset[CSS_BOTTOM], box->h);
+
+            if (canvas->clipleft < left)
+                canvas->clipleft = left;
+
+            if (canvas->cliptop < top)
+                canvas->cliptop = top;
+
+            if (canvas->clipright > right)
+                canvas->clipright = right;
+
+            if (canvas->clipbottom > bottom)
+                canvas->clipbottom = bottom;
 
         }
 
@@ -2119,6 +2249,100 @@ static void paintboxes(struct paint_canvas *canvas, struct layout *layout, unsig
 
 }
 
+static void paintdashes(struct paint_canvas *canvas, int x, int y, int w, int h, unsigned int color, unsigned int outlinestyle)
+{
+
+    int thickness = (w < h) ? w : h;
+    int length = (w < h) ? h : w;
+    int step = (outlinestyle == CSS_DECORATIONSTYLE_DOTTED + 1) ? thickness * 2 : thickness * 3;
+    int dash = (outlinestyle == CSS_DECORATIONSTYLE_DOTTED + 1) ? thickness : thickness * 2;
+    int i;
+
+    if (outlinestyle != CSS_DECORATIONSTYLE_DOTTED + 1 && outlinestyle != CSS_DECORATIONSTYLE_DASHED + 1)
+    {
+
+        fill(canvas, x, y, w, h, color);
+
+        return;
+
+    }
+
+    for (i = 0; i < length; i += step)
+    {
+
+        if (w < h)
+            fill(canvas, x, y + i, w, min(dash, length - i), color);
+        else
+            fill(canvas, x + i, y, min(dash, length - i), h, color);
+
+    }
+
+}
+
+static void paintring(struct paint_canvas *canvas, int x, int y, int w, int h, int width, unsigned int color, unsigned int outlinestyle)
+{
+
+    paintdashes(canvas, x, y, w, width, color, outlinestyle);
+    paintdashes(canvas, x, y + h - width, w, width, color, outlinestyle);
+    paintdashes(canvas, x, y + width, width, h - width * 2, color, outlinestyle);
+    paintdashes(canvas, x + w - width, y + width, width, h - width * 2, color, outlinestyle);
+
+}
+
+static void paintoutline(struct paint_canvas *canvas, struct layout_box *box, struct css_style *style)
+{
+
+    int width = style->outlinewidth;
+    int x = box->x - style->outlineoffset - width;
+    int y = box->y - style->outlineoffset - width;
+    int w = box->w + (style->outlineoffset + width) * 2;
+    int h = box->h + (style->outlineoffset + width) * 2;
+    unsigned int color = fade(style->outlinecolor, style->opacity);
+
+    if (style->outlinestyle == CSS_DECORATIONSTYLE_DOUBLE + 1 && width >= 3)
+    {
+
+        int line = (width + 1) / 3;
+        int inset = width - line;
+
+        paintring(canvas, x, y, w, h, line, color, CSS_DECORATIONSTYLE_SOLID + 1);
+        paintring(canvas, x + inset, y + inset, w - inset * 2, h - inset * 2, line, color, CSS_DECORATIONSTYLE_SOLID + 1);
+
+        return;
+
+    }
+
+    paintring(canvas, x, y, w, h, width, color, style->outlinestyle);
+
+}
+
+static void paintoutlines(struct paint_canvas *canvas, struct layout *layout, unsigned int layer)
+{
+
+    struct html_document *document = layout->document;
+    unsigned int root = (layout->layers[layer]) ? layout->layers[layer] : document->html;
+    unsigned int node = root;
+
+    while (node)
+    {
+
+        struct layout_box *box = &layout->boxes[node];
+        struct css_style *style = &layout->styles[node];
+
+        if (document->nodes[node].type == HTML_NODE_ELEMENT && layout->layer[node] == layer && box->placed && !style->hidden && style->outlinestyle && style->outlinewidth && style->display != CSS_DISPLAY_INLINE)
+        {
+
+            setclip(canvas, layout, node);
+            paintoutline(canvas, box, style);
+
+        }
+
+        node = html_next(document, node, root);
+
+    }
+
+}
+
 static void paintlayer(struct paint_canvas *canvas, struct layout *layout, unsigned int layer)
 {
 
@@ -2141,6 +2365,8 @@ static void paintlayer(struct paint_canvas *canvas, struct layout *layout, unsig
         paintfragment(canvas, layout, &layout->fragments[layout->layerfragments[j]]);
 
     }
+
+    paintoutlines(canvas, layout, layer);
 
 }
 

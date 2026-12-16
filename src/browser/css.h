@@ -73,6 +73,7 @@
 #define CSS_ALIGN_CENTER                1
 #define CSS_ALIGN_RIGHT                 2
 #define CSS_ALIGN_WEBKITCENTER          3
+#define CSS_ALIGN_JUSTIFY               4
 #define CSS_WHITESPACE_NORMAL           0
 #define CSS_WHITESPACE_PRE              1
 #define CSS_WHITESPACE_NOWRAP           2
@@ -223,6 +224,7 @@ struct css_style
     unsigned char tablefixed;
     unsigned char clipping;
     unsigned char clipauto;
+    unsigned char clippath;
     short clip[CSS_SIDES];
     unsigned char reverse;
     unsigned char stacked;
@@ -235,6 +237,7 @@ struct css_style
     unsigned char lineclamp;
     unsigned char turned;
     unsigned char outlinewidth;
+    unsigned char outlinestyle;
     short outlineoffset;
     short underlineoffset;
     unsigned char underlineoffsetset;
@@ -242,6 +245,8 @@ struct css_style
     unsigned int textshadow;
     short textshadowx;
     short textshadowy;
+    short textshadowblur;
+    unsigned char textshadowcurrent;
     unsigned char filtered;
     unsigned char container;
     unsigned short grayscale;
@@ -319,6 +324,7 @@ struct css_style
     struct css_length indent;
     struct css_layer mask;
     struct css_length objectposition[CSS_AXES];
+    struct css_length clippathinset[CSS_SIDES];
 
 };
 
@@ -362,6 +368,8 @@ struct css_gradient
 {
 
     unsigned int radial;
+    unsigned int conic;
+    unsigned int repeating;
     unsigned int space;
     unsigned int count;
     int angle;

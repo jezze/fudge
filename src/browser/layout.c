@@ -26,6 +26,7 @@
 struct flow
 {
 
+    unsigned int wrapline;
     int boxleft;
     int boxright;
     int left;
@@ -380,6 +381,7 @@ static unsigned int addfragment(struct layout *layout, unsigned int node, unsign
     fragment->ascent = metrics->glyphascent;
     fragment->collapse = 0;
     fragment->depth = layout->atomicdepth;
+    fragment->justify = 0;
 
     return layout->fragmentcount++;
 
@@ -739,6 +741,56 @@ static unsigned int countlinemargins(struct layout *layout, struct flow *flow)
 
 }
 
+static unsigned int innerspaces(struct layout *layout, struct layout_fragment *fragment)
+{
+
+    char *text = layout->document->text + fragment->text;
+    unsigned int start = 0;
+    unsigned int end = fragment->length;
+    unsigned int count = 0;
+    unsigned int i;
+
+    if (!fragment->collapse)
+        return 0;
+
+    while (start < end && text[start] == ' ')
+        start++;
+
+    while (end > start && text[end - 1] == ' ')
+        end--;
+
+    for (i = start; i < end; i++)
+    {
+
+        if (text[i] == ' ')
+            count++;
+
+    }
+
+    return count;
+
+}
+
+static int justifyspace(struct layout *layout, struct flow *flow, int free)
+{
+
+    unsigned int spaces = 0;
+    unsigned int i;
+
+    for (i = flow->itemstart; i < layout->itemcount; i++)
+    {
+
+        struct layout_item *item = &layout->items[i];
+
+        if (!item->atomic && item->fragmentstart != NONE && layout->fragments[item->fragmentstart].type == LAYOUT_FRAGMENT_TEXT)
+            spaces += innerspaces(layout, &layout->fragments[item->fragmentstart]);
+
+    }
+
+    return (spaces) ? min((int)(free / (int)spaces), 255) : 0;
+
+}
+
 static void flushline(struct layout *layout, struct flow *flow, unsigned int forced)
 {
 
@@ -754,7 +806,11 @@ static void flushline(struct layout *layout, struct flow *flow, unsigned int for
     unsigned int automargins = 0;
     int baseline;
     int firstbaseline = 0;
+    int extra = 0;
+    unsigned int wrapline = flow->wrapline;
     unsigned int i;
+
+    flow->wrapline = 0;
 
     if (isempty(layout, flow))
     {
@@ -838,6 +894,9 @@ static void flushline(struct layout *layout, struct flow *flow, unsigned int for
 
     }
 
+    if (style->align == CSS_ALIGN_JUSTIFY && wrapline && !forced && flow->type != FLOW_FLEXROW && !layout->measuring)
+        extra = justifyspace(layout, flow, max(flow->right - flow->left - used, 0));
+
     baseline = flow->y + ascent;
 
     for (i = flow->itemstart; i < layout->itemcount; i++)
@@ -862,8 +921,21 @@ static void flushline(struct layout *layout, struct flow *flow, unsigned int for
         else if (item->fragmentstart != NONE)
         {
 
-            layout->fragments[item->fragmentstart].x += dx;
-            layout->fragments[item->fragmentstart].y = itembaseline - item->shift;
+            struct layout_fragment *fragment = &layout->fragments[item->fragmentstart];
+
+            fragment->x += dx;
+            fragment->y = itembaseline - item->shift;
+
+            if (extra && fragment->type == LAYOUT_FRAGMENT_TEXT)
+            {
+
+                int widened = innerspaces(layout, fragment) * extra;
+
+                fragment->justify = extra;
+                fragment->w += widened;
+                dx += widened;
+
+            }
 
         }
 
@@ -972,6 +1044,7 @@ static void countwrap(struct layout *layout, struct flow *flow)
 {
 
     layout->wrapped++;
+    flow->wrapline = 1;
 
     if (flow->right >= layout->wrapedge)
         layout->edgewraps++;
@@ -2514,6 +2587,7 @@ static void initflow(struct layout *layout, struct flow *flow, unsigned int node
 
     struct css_style *style = getstyle(layout, node);
 
+    flow->wrapline = 0;
     flow->boxleft = left;
     flow->boxright = right;
     flow->left = left;
@@ -6447,6 +6521,29 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
 }
 
+static unsigned int isstackeditem(struct layout *layout, unsigned int node)
+{
+
+    unsigned int parent = getnode(layout, node)->parent;
+    unsigned int current;
+
+    if (!getstyle(layout, node)->stacked || !parent || !(getstyle(layout, parent)->flexbox || getstyle(layout, parent)->gridbox))
+        return 0;
+
+    for (current = parent; current; current = getnode(layout, current)->parent)
+    {
+
+        struct css_style *style = getstyle(layout, current);
+
+        if (style->turned || (style->stacked && style->position != CSS_POSITION_STATIC))
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
 static int stackkey(struct layout *layout, unsigned int node)
 {
 
@@ -6455,7 +6552,7 @@ static int stackkey(struct layout *layout, unsigned int node)
 
         struct css_style *style = getstyle(layout, node);
 
-        if (style->stacked && style->position != CSS_POSITION_STATIC)
+        if (style->stacked && (style->position != CSS_POSITION_STATIC || isstackeditem(layout, node)))
             return style->zindex;
 
     }
@@ -6485,7 +6582,7 @@ static void setlayers(struct layout *layout)
 
         layout->layerroot[node] = layout->layerroot[element->parent];
 
-        if (element->type == HTML_NODE_ELEMENT && (style->position != CSS_POSITION_STATIC || style->turned) && layout->boxes[node].placed && layout->layercount < LAYOUT_LAYERS)
+        if (element->type == HTML_NODE_ELEMENT && (style->position != CSS_POSITION_STATIC || style->turned || isstackeditem(layout, node)) && layout->boxes[node].placed && layout->layercount < LAYOUT_LAYERS)
         {
 
             int key = stackkey(layout, node);

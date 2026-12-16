@@ -60,6 +60,7 @@ struct layout_fragment
     unsigned char casing;
     unsigned char ascent;
     unsigned char depth;
+    unsigned char justify;
 
 };
 

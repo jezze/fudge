@@ -3,7 +3,7 @@
 #include "number.h"
 #include "css.h"
 
-#define PROPERTIES                      175
+#define PROPERTIES                      176
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -157,6 +157,7 @@
 #define PROP_GRID                       172
 #define PROP_OBJECTPOSITION             173
 #define PROP_TEXTDECORATIONSTYLE        174
+#define PROP_CLIPPATH                   175
 #define COLORARGS                       4
 #define INTERPOLATIONSPANS              8
 #define ALIASES                         53
@@ -459,7 +460,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance", "grid", "object-position", "text-decoration-style"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance", "grid", "object-position", "text-decoration-style", "clip-path"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -4279,6 +4280,64 @@ static void setlength(struct context *context, struct css_length *length, char *
 
 }
 
+static void setclippath(struct context *context, char *value, unsigned int length)
+{
+
+    struct span spans[CSS_SIDES + 1];
+    char token[EXPANDSIZE];
+    unsigned int close;
+    unsigned int count;
+    unsigned int side;
+
+    context->style->clippath = 0;
+
+    if (length < 7 || !buffer_match(value, "inset(", 6) || length >= EXPANDSIZE)
+        return;
+
+    close = findclose(value, 5, length);
+
+    if (close >= length)
+        return;
+
+    buffer_copy(token, value + 6, close - 6);
+
+    token[close - 6] = '\0';
+    count = countspans(token, spans, CSS_SIDES + 1);
+
+    for (side = 0; side < count; side++)
+    {
+
+        if (matchword(token + spans[side].start, spans[side].length, "round"))
+            break;
+
+    }
+
+    count = side;
+
+    if (!count || count > CSS_SIDES)
+        return;
+
+    for (side = 0; side < count; side++)
+        token[spans[side].start + spans[side].length] = '\0';
+
+    for (side = 0; side < CSS_SIDES; side++)
+    {
+
+        unsigned int index = (count == 1) ? 0 : (count == 2) ? side % 2 : (count == 3) ? ((side == CSS_LEFT) ? 1 : side) : side;
+
+        context->style->clippathinset[side].unit = CSS_UNIT_NONE;
+
+        setlength(context, &context->style->clippathinset[side], token + spans[index].start, 1);
+
+        if (context->style->clippathinset[side].unit != CSS_UNIT_PX && context->style->clippathinset[side].unit != CSS_UNIT_PERCENT)
+            return;
+
+    }
+
+    context->style->clippath = 1;
+
+}
+
 static void setheight(struct context *context, struct css_length *length, char *value, unsigned int noauto)
 {
 
@@ -4322,7 +4381,7 @@ static unsigned int isgradient(char *text, unsigned int length)
 
     }
 
-    return (length > 16 && buffer_match(text, "linear-gradient(", 16)) || (length > 16 && buffer_match(text, "radial-gradient(", 16));
+    return (length > 16 && buffer_match(text, "linear-gradient(", 16)) || (length > 16 && buffer_match(text, "radial-gradient(", 16)) || (length > 15 && buffer_match(text, "conic-gradient(", 15));
 
 }
 
@@ -4485,7 +4544,9 @@ static unsigned int parsestop(struct context *context, struct css_gradient *grad
 
         setlength(context, &position, token + spans[i].start, 1);
 
-        if (position.unit == CSS_UNIT_PX && position.value)
+        if (gradient->conic && parseangle(token + spans[i].start, spans[i].length) >= 0)
+            addstop(gradient, color.value, parseangle(token + spans[i].start, spans[i].length) * 1000 / 360, 0);
+        else if (position.unit == CSS_UNIT_PX && position.value)
             addstop(gradient, color.value, position.value, 1);
         else
             addstop(gradient, color.value, parsepercent(token + spans[i].start, spans[i].length, -1), 0);
@@ -4553,6 +4614,43 @@ static unsigned int parseinterpolation(struct css_gradient *gradient, char *text
 
 }
 
+static unsigned int matchprefix(char *text, unsigned int length, char *prefix)
+{
+
+    unsigned int prefixlength = cstring_length(prefix);
+
+    return length >= prefixlength && buffer_match(text, prefix, prefixlength);
+
+}
+
+static void parseconic(struct css_gradient *gradient, char *text, unsigned int length)
+{
+
+    char shape[EXPANDSIZE];
+    struct span spans[INTERPOLATIONSPANS];
+    unsigned int count;
+    unsigned int i;
+
+    if (length >= EXPANDSIZE)
+        return;
+
+    buffer_copy(shape, text, length);
+
+    shape[length] = '\0';
+    count = countspans(shape, spans, INTERPOLATIONSPANS);
+
+    for (i = 0; i + 1 < count; i++)
+    {
+
+        if (matchword(shape + spans[i].start, spans[i].length, "from") && parseangle(shape + spans[i + 1].start, spans[i + 1].length) >= 0)
+            gradient->angle = parseangle(shape + spans[i + 1].start, spans[i + 1].length);
+
+    }
+
+    parseshape(gradient, shape);
+
+}
+
 static unsigned int parsegradient(struct context *context, char *text, unsigned int length)
 {
 
@@ -4570,9 +4668,11 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
 
     gradient = &sheet->gradients[sheet->gradientcount];
     gradient->radial = contains(text, open, "radial");
+    gradient->conic = contains(text, open, "conic");
+    gradient->repeating = contains(text, open, "repeating");
     gradient->space = CSS_SPACE_SRGB;
     gradient->count = 0;
-    gradient->angle = 180;
+    gradient->angle = (gradient->conic) ? 0 : 180;
     gradient->x = 500;
     gradient->y = 500;
     gradient->width = 707;
@@ -4594,14 +4694,23 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
 
             interpolated = 1;
 
-            if (restlength && !gradient->radial && parseangle(rest, restlength) >= 0)
+            if (restlength && gradient->conic)
+                parseconic(gradient, rest, restlength);
+            else if (restlength && !gradient->radial && parseangle(rest, restlength) >= 0)
                 gradient->angle = parseangle(rest, restlength);
             else if (restlength && gradient->radial)
                 parseshape(gradient, rest);
 
         }
 
-        else if (first && !gradient->radial && parseangle(text + start, stop - start) >= 0)
+        else if (first && gradient->conic && (matchprefix(text + start, stop - start, "from ") || matchprefix(text + start, stop - start, "at ")))
+        {
+
+            parseconic(gradient, text + start, stop - start);
+
+        }
+
+        else if (first && !gradient->radial && !gradient->conic && parseangle(text + start, stop - start) >= 0)
         {
 
             gradient->angle = parseangle(text + start, stop - start);
@@ -4611,7 +4720,7 @@ static unsigned int parsegradient(struct context *context, char *text, unsigned 
         else if (!(added = parsestop(context, gradient, text + start, stop - start)))
         {
 
-            if (!first || !gradient->radial)
+            if (!first || !(gradient->radial || gradient->conic))
                 return 0;
 
             if (stop - start < EXPANDSIZE)
@@ -6198,6 +6307,15 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
         break;
 
+    case PROP_CLIPPATH:
+        style->clippath = from->clippath;
+        copylength(&style->clippathinset[CSS_TOP], &from->clippathinset[CSS_TOP]);
+        copylength(&style->clippathinset[CSS_RIGHT], &from->clippathinset[CSS_RIGHT]);
+        copylength(&style->clippathinset[CSS_BOTTOM], &from->clippathinset[CSS_BOTTOM]);
+        copylength(&style->clippathinset[CSS_LEFT], &from->clippathinset[CSS_LEFT]);
+
+        break;
+
     case PROP_CLIP:
         style->clipping = from->clipping;
         style->clipauto = from->clipauto;
@@ -6346,6 +6464,7 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
     case PROP_OUTLINECOLOR:
     case PROP_OUTLINEOFFSET:
         style->outlinewidth = from->outlinewidth;
+        style->outlinestyle = from->outlinestyle;
         style->outlinecolor = from->outlinecolor;
         style->outlineoffset = from->outlineoffset;
 
@@ -6355,6 +6474,8 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
         style->textshadow = from->textshadow;
         style->textshadowx = from->textshadowx;
         style->textshadowy = from->textshadowy;
+        style->textshadowblur = from->textshadowblur;
+        style->textshadowcurrent = from->textshadowcurrent;
 
         break;
 
@@ -6547,6 +6668,7 @@ static void initstyle(struct css_style *style)
     style->justifyself = CSS_FLEX_AUTO;
     style->aligncontent = CSS_FLEX_AUTO;
     style->opacity = 0xFF;
+    style->outlinewidth = 3;
     style->bgrepeat = CSS_REPEAT_X | CSS_REPEAT_Y;
     style->bgposition[0].unit = CSS_UNIT_PERCENT;
     style->bgposition[1].unit = CSS_UNIT_PERCENT;
@@ -6893,7 +7015,8 @@ static void setoutline(struct context *context, unsigned int property, char *val
     if (property == PROP_OUTLINE)
     {
 
-        context->style->outlinewidth = 0;
+        context->style->outlinewidth = 3;
+        context->style->outlinestyle = 0;
         context->style->outlinecolor = context->style->color;
 
     }
@@ -6908,9 +7031,9 @@ static void setoutline(struct context *context, unsigned int property, char *val
         if (matchword(text, size, "none") || matchword(text, size, "hidden"))
         {
 
-            context->style->outlinewidth = 0;
+            context->style->outlinestyle = 0;
 
-            return;
+            continue;
 
         }
 
@@ -6932,7 +7055,7 @@ static void setoutline(struct context *context, unsigned int property, char *val
 
         }
 
-        if (cstring_isdigit(text[0]) || text[0] == '-' || text[0] == '.')
+        if (cstring_isdigit(text[0]) || text[0] == '-' || text[0] == '+' || text[0] == '.')
         {
 
             struct lengthvalue parsed = parselength(context, text, size, context->style->fontsize);
@@ -6952,8 +7075,7 @@ static void setoutline(struct context *context, unsigned int property, char *val
         if (property != PROP_OUTLINECOLOR && (matchword(text, size, "solid") || matchword(text, size, "dashed") || matchword(text, size, "dotted") || matchword(text, size, "double") || matchword(text, size, "auto") || matchword(text, size, "groove") || matchword(text, size, "ridge") || matchword(text, size, "inset") || matchword(text, size, "outset")))
         {
 
-            if (!context->style->outlinewidth)
-                context->style->outlinewidth = 3;
+            context->style->outlinestyle = (matchword(text, size, "dashed")) ? CSS_DECORATIONSTYLE_DASHED + 1 : (matchword(text, size, "dotted")) ? CSS_DECORATIONSTYLE_DOTTED + 1 : (matchword(text, size, "double")) ? CSS_DECORATIONSTYLE_DOUBLE + 1 : CSS_DECORATIONSTYLE_SOLID + 1;
 
         }
 
@@ -6969,10 +7091,11 @@ static void settextshadow(struct context *context, char *value, unsigned int len
     unsigned int count = countspans(value, spans, 6);
     int lengths[3];
     unsigned int found = 0;
-    unsigned int color = context->style->color;
+    unsigned int color = CSS_CURRENTCOLOR;
     unsigned int i;
 
     context->style->textshadow = 0;
+    context->style->textshadowcurrent = 0;
 
     for (i = 0; i < count && spans[i].start < end; i++)
     {
@@ -6982,7 +7105,7 @@ static void settextshadow(struct context *context, char *value, unsigned int len
         struct colorvalue parsed = parsecolor(text, size);
 
         if (parsed.valid)
-            color = (parsed.value == CSS_CURRENTCOLOR) ? context->style->color : parsed.value;
+            color = parsed.value;
         else if (found < 3)
         {
 
@@ -6999,8 +7122,10 @@ static void settextshadow(struct context *context, char *value, unsigned int len
     {
 
         context->style->textshadow = color;
+        context->style->textshadowcurrent = color == CSS_CURRENTCOLOR;
         context->style->textshadowx = lengths[0];
         context->style->textshadowy = lengths[1];
+        context->style->textshadowblur = (found > 2) ? lengths[2] : 0;
 
     }
 
@@ -8147,7 +8272,9 @@ static void apply(struct context *context, unsigned int property, char *value)
             style->align = CSS_ALIGN_CENTER;
         else if (matchword(value, length, "right") || matchword(value, length, "end"))
             style->align = CSS_ALIGN_RIGHT;
-        else if (matchword(value, length, "left") || matchword(value, length, "start") || matchword(value, length, "justify"))
+        else if (matchword(value, length, "justify"))
+            style->align = CSS_ALIGN_JUSTIFY;
+        else if (matchword(value, length, "left") || matchword(value, length, "start"))
             style->align = CSS_ALIGN_LEFT;
 
         break;
@@ -8420,6 +8547,11 @@ static void apply(struct context *context, unsigned int property, char *value)
 
     case PROP_CLIP:
         setclip(context, value, length);
+
+        break;
+
+    case PROP_CLIPPATH:
+        setclippath(context, value, length);
 
         break;
 
@@ -9874,6 +10006,8 @@ static void inherit(struct css_style *style, struct css_style *parent)
     style->textshadow = parent->textshadow;
     style->textshadowx = parent->textshadowx;
     style->textshadowy = parent->textshadowy;
+    style->textshadowblur = parent->textshadowblur;
+    style->textshadowcurrent = parent->textshadowcurrent;
 
     copylength(&style->indent, &parent->indent);
 
@@ -9903,6 +10037,12 @@ static void finish(struct css_style *style)
 
     if (style->decorationcolor == CSS_CURRENTCOLOR)
         style->decorationcolor = style->color;
+
+    if (style->textshadowcurrent)
+        style->textshadow = style->color;
+
+    if (!style->outlinestyle)
+        style->outlinewidth = 0;
 
     if (style->shadow == CSS_CURRENTCOLOR)
         style->shadow = style->color;
@@ -11104,7 +11244,7 @@ static char *keywordvalue(struct css_style *style, char *property)
         return (style->overflow) ? "hidden" : "visible";
 
     if (cstring_match(property, "text-align"))
-        return (style->align == CSS_ALIGN_CENTER) ? "center" : (style->align == CSS_ALIGN_RIGHT) ? "right" : (style->align == CSS_ALIGN_WEBKITCENTER) ? "-webkit-center" : "start";
+        return (style->align == CSS_ALIGN_CENTER) ? "center" : (style->align == CSS_ALIGN_RIGHT) ? "right" : (style->align == CSS_ALIGN_WEBKITCENTER) ? "-webkit-center" : (style->align == CSS_ALIGN_JUSTIFY) ? "justify" : "start";
 
     if (cstring_match(property, "font-weight"))
         return (style->bold) ? "700" : "400";
