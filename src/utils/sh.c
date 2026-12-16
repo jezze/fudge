@@ -32,13 +32,6 @@ struct parser
 
 };
 
-static unsigned int isblankchar(char c)
-{
-
-    return (c == ' ' || c == '\t');
-
-}
-
 static unsigned int isspecialchar(char c)
 {
 
@@ -95,11 +88,12 @@ static char *expandoption(struct job *job, struct job_command *command, char *wo
     char names[JOB_ERRORSIZE];
     unsigned int matches = config_findoption(command->program, word, names, JOB_ERRORSIZE);
     unsigned int length = cstring_length(names);
-    char *name = job->strings + job->nstrings;
-    unsigned int count = 0;
+    unsigned int count;
 
     if (matches == 1 && job->nstrings + length < JOB_STRINGSSIZE)
     {
+
+        char *name = job->strings + job->nstrings;
 
         job->nstrings += buffer_write(job->strings, JOB_STRINGSSIZE, names, length + 1, job->nstrings);
 
@@ -131,7 +125,7 @@ static void addchar(struct job *job, char c)
 static unsigned int readtoken(struct job *job, struct parser *parser, char **word)
 {
 
-    while (parser->offset < parser->count && isblankchar(parser->data[parser->offset]))
+    while (parser->offset < parser->count && (parser->data[parser->offset] == ' ' || parser->data[parser->offset] == '\t'))
         parser->offset++;
 
     if (parser->offset < parser->count)
@@ -683,27 +677,6 @@ static unsigned int parse(struct job *job, struct parser *parser)
 
 }
 
-static unsigned int parseline(struct job *job, char *data, unsigned int count, unsigned int *offset)
-{
-
-    struct parser parser;
-    unsigned int status;
-
-    buffer_clear(job, sizeof (struct job));
-
-    parser.data = data;
-    parser.count = count;
-    parser.offset = *offset;
-
-    status = parse(job, &parser);
-
-    *offset = parser.offset;
-
-    return status;
-
-}
-
-
 static unsigned int showhelp(struct job *job)
 {
 
@@ -733,12 +706,19 @@ static unsigned int showhelp(struct job *job)
 static void run(char *pwd)
 {
 
-    unsigned int offset = 0;
+    struct parser parser;
 
-    while (offset < scriptcount && !interrupts && !exiting)
+    parser.data = script;
+    parser.offset = 0;
+
+    while (parser.offset < scriptcount && !interrupts && !exiting)
     {
 
-        if (!parseline(&job, script, scriptcount, &offset))
+        parser.count = scriptcount;
+
+        buffer_clear(&job, sizeof (struct job));
+
+        if (!parse(&job, &parser))
         {
 
             channel_notify(output, MESSAGE_NOTIFY_ERROR, "%s\n", job.error);

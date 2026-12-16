@@ -871,18 +871,6 @@ static void refresh(unsigned int wm)
 
 }
 
-static void sendformats(unsigned int wm)
-{
-
-    unsigned int i;
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- formats\n");
-
-    for (i = 0; i < FORMATS; i++)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ formats %u label \"%s\"\n", &i, tablenames[TABLE_MBR + i]);
-
-}
-
 static void openformat(unsigned int wm)
 {
 
@@ -984,18 +972,6 @@ static void senddisks(unsigned int wm)
         }
 
     }
-
-}
-
-static void sendtypes(unsigned int wm)
-{
-
-    unsigned int i;
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- types\n");
-
-    for (i = 0; i < TYPES; i++)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ types %u label \"%s\"\n", &i, types[i].label);
 
 }
 
@@ -1181,15 +1157,19 @@ static void writeformat(unsigned int wm)
 static void pause(unsigned int ms)
 {
 
-    struct message_timerrequest request;
-    struct message_timerexpire expire;
-
-    request.id = 0;
-    request.ms = ms;
-    request.repeat = 0;
-
     if (timer)
+    {
+
+        struct message_timerrequest request;
+        struct message_timerexpire expire;
+
+        request.id = 0;
+        request.ms = ms;
+        request.repeat = 0;
+
         channel_request(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request, MESSAGE_TYPE_TIMEREXPIRE, sizeof (struct message_timerexpire), &expire);
+
+    }
 
 }
 
@@ -1559,7 +1539,6 @@ static void opencreate(unsigned int wm)
     if (creating)
         return;
 
-
     volumedisk = (disk < ndisks) ? disk : 0;
     volumeparts.count = 0;
 
@@ -1682,18 +1661,6 @@ static void createvolume(unsigned int wm)
 
 }
 
-static void sendviews(unsigned int wm)
-{
-
-    unsigned int i;
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- views\n");
-
-    for (i = 0; i < VIEWS; i++)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ views %u label \"%s\"\n", &i, viewlabels[i]);
-
-}
-
 static void setview(unsigned int wm, unsigned int index)
 {
 
@@ -1722,11 +1689,24 @@ static void onmain(struct message *message)
     {
 
         char *alfi = "initrd:data/alfi/wdisk.alfi";
+        unsigned int i;
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-        sendviews(wm);
-        sendtypes(wm);
-        sendformats(wm);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- views\n");
+
+        for (i = 0; i < VIEWS; i++)
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ views %u label \"%s\"\n", &i, viewlabels[i]);
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- types\n");
+
+        for (i = 0; i < TYPES; i++)
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ types %u label \"%s\"\n", &i, types[i].label);
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- formats\n");
+
+        for (i = 0; i < FORMATS; i++)
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ formats %u label \"%s\"\n", &i, tablenames[TABLE_MBR + i]);
+
         senddisks(wm);
 
         if (ndisks)

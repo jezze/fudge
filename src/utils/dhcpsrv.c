@@ -297,7 +297,6 @@ static void onmain(struct message *message)
 {
 
     char *device = config_getstring("ethernet-service");
-    unsigned int timer = channel_lookup(config_getstring("timer-service"));
     unsigned int ethernet;
     char type[16];
 
@@ -310,6 +309,7 @@ static void onmain(struct message *message)
     {
 
         unsigned char haddress[ETHERNET_ADDRSIZE] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+        unsigned int timer = channel_lookup(config_getstring("timer-service"));
         struct mtwist_state state;
         struct lease lease;
         unsigned int reply;

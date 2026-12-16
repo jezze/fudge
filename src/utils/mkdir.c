@@ -5,15 +5,6 @@
 
 static unsigned int paths;
 
-static unsigned int isdirectory(unsigned int target, unsigned int id)
-{
-
-    struct record record;
-
-    return fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY;
-
-}
-
 static unsigned int makeparents(unsigned int target, char *path, unsigned int length)
 {
 
@@ -30,6 +21,7 @@ static unsigned int makeparents(unsigned int target, char *path, unsigned int le
         {
 
             char component[RECORD_NAMESIZE];
+            struct record record;
             unsigned int id;
 
             if (count >= RECORD_NAMESIZE)
@@ -43,7 +35,7 @@ static unsigned int makeparents(unsigned int target, char *path, unsigned int le
             if (!id)
                 id = fs_create(target, parent, RECORD_TYPE_DIRECTORY, component, count);
 
-            if (!id || !isdirectory(target, id))
+            if (!id || !fs_stat(target, id, &record) || record.type != RECORD_TYPE_DIRECTORY)
                 return 0;
 
             parent = id;
@@ -58,14 +50,15 @@ static unsigned int makeparents(unsigned int target, char *path, unsigned int le
 
 }
 
-static void makedirectory(unsigned int source, char *input)
+static void onpath(struct message *message)
 {
 
     char path[PATHSIZE];
-    unsigned int length = buffer_write(path, PATHSIZE - 1, input, cstring_length(input), 0);
+    unsigned int length = buffer_write(path, PATHSIZE - 1, message->data, cstring_length(message->data), 0);
     unsigned int target;
-    unsigned int parent;
     char *name;
+
+    paths++;
 
     while (length > 1 && path[length - 1] == '/' && path[length - 2] != ':')
         length--;
@@ -77,53 +70,36 @@ static void makedirectory(unsigned int source, char *input)
     if (!target || !cstring_length(name))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-        return;
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
     }
 
-    if (cstring_match(config_getstring("parents"), "on"))
+    else if (cstring_match(config_getstring("parents"), "on"))
     {
 
         if (!makeparents(target, path, length))
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
-
-        return;
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
 
     }
 
-    if (fs_walk(target, 0, path))
+    else if (fs_walk(target, 0, path))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path already exists: %s\n", path);
-
-        return;
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path already exists: %s\n", path);
 
     }
 
-    parent = fs_walkparent(target, path);
-
-    if (!parent)
+    else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+        unsigned int parent = fs_walkparent(target, path);
 
-        return;
+        if (!parent)
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+        else if (!fs_create(target, parent, RECORD_TYPE_DIRECTORY, name, cstring_length(name)))
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
 
     }
-
-    if (!fs_create(target, parent, RECORD_TYPE_DIRECTORY, name, cstring_length(name)))
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
-
-}
-
-static void onpath(struct message *message)
-{
-
-    paths++;
-
-    makedirectory(message->source, message->data);
 
 }
 

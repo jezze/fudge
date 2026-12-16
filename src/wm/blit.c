@@ -123,25 +123,24 @@ static void blitsegment(struct blit_display *display, struct rowsegment *rows, u
 static void blendline(struct blit_display *display, unsigned int color, int x0, int x2)
 {
 
-    unsigned int alpha = (color >> 24) + 1;
-    unsigned int ialpha = 256 - (color >> 24);
-    unsigned int r = alpha * ((color >> 16) & 0xFF);
-    unsigned int g = alpha * ((color >> 8) & 0xFF);
-    unsigned int b = alpha * (color & 0xFF);
+    unsigned int a = color >> 24;
 
-    if (color >> 24)
+    if (a == 0xFF)
     {
 
+        blit_line(display, color, x0, x2);
+
+    }
+
+    else if (a)
+    {
+
+        unsigned int alpha = a + 1;
+        unsigned int ialpha = 256 - a;
+        unsigned int r = alpha * ((color >> 16) & 0xFF);
+        unsigned int g = alpha * ((color >> 8) & 0xFF);
+        unsigned int b = alpha * (color & 0xFF);
         int x;
-
-        if ((color >> 24) == 0xFF)
-        {
-
-            blit_line(display, 0xFF000000 | color, x0, x2);
-
-            return;
-
-        }
 
         for (x = x0; x < x2; x++)
         {

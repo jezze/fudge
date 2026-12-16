@@ -21,13 +21,6 @@ static char filepath[256];
 static char newname[RECORD_NAMESIZE];
 static unsigned int fileopen;
 
-static void updatepath(unsigned int wm)
-{
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= path label \"%s\"\n", path);
-
-}
-
 static unsigned int countselected(void)
 {
 
@@ -386,7 +379,7 @@ static void changepath(unsigned int wm, char *relative)
     fs_absolute(full, 256, path, relative);
     cstring_write_fmt(path, 256, 0, "%s\\0", full);
     updatecontent(wm);
-    updatepath(wm);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= path label \"%s\"\n", path);
 
 }
 

@@ -721,19 +721,6 @@ static unsigned int rowend(struct terminal *terminal, unsigned int row)
 
 }
 
-static unsigned int rowsize(struct terminal *terminal, unsigned int row, unsigned int end)
-{
-
-    unsigned int size = 0;
-    unsigned int column;
-
-    for (column = 0; column < end; column++)
-        size += cellsize(terminal->cells[terminal->screen][row][column]);
-
-    return size;
-
-}
-
 static unsigned int writerow(struct terminal *terminal, char *line, unsigned int row, unsigned int end)
 {
 
@@ -843,9 +830,6 @@ static void render(struct terminal *terminal)
         unsigned int stop = rowend(terminal, row);
         unsigned int column;
 
-        if (row == terminal->cursor.row)
-            cursor = total + rowsize(terminal, row, terminal->cursor.column);
-
         if (terminal->dirty[row] || row >= terminal->shown)
             addoutput(&output, line, writerow(terminal, line, row, stop));
 
@@ -853,6 +837,9 @@ static void render(struct terminal *terminal)
         {
 
             unsigned int size = cellsize(terminal->cells[terminal->screen][row][column]);
+
+            if (row == terminal->cursor.row && column == terminal->cursor.column)
+                cursor = total;
 
             if (terminal->reversed[terminal->screen][row][column])
             {

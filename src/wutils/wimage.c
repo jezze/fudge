@@ -94,21 +94,6 @@ static void createmem(void)
 
 }
 
-static void removemem(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < NUM_MEMS; i++)
-    {
-
-        if (memids[i])
-            fs_remove(memtarget, memparent, memids[i]);
-
-    }
-
-}
-
 static unsigned int ispng(char *name)
 {
 
@@ -561,6 +546,7 @@ static void onmain(struct message *message)
     {
 
         char *alfi = "initrd:data/alfi/wimage.alfi";
+        unsigned int i;
 
         createcrcs();
         createmem();
@@ -577,7 +563,14 @@ static void onmain(struct message *message)
             channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-        removemem();
+
+        for (i = 0; i < NUM_MEMS; i++)
+        {
+
+            if (memids[i])
+                fs_remove(memtarget, memparent, memids[i]);
+
+        }
 
     }
 

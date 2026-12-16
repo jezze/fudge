@@ -899,7 +899,6 @@ static struct run getrun(struct ext2_node *node, unsigned int offset, unsigned i
 {
 
     unsigned int index = offset / blocksize;
-    unsigned int slots = blocksize / 4;
     unsigned int direct = index < 12;
     unsigned int *entries;
     unsigned int available;
@@ -923,6 +922,7 @@ static struct run getrun(struct ext2_node *node, unsigned int offset, unsigned i
     else
     {
 
+        unsigned int slots = blocksize / 4;
         unsigned int table;
 
         index -= 12;
@@ -1807,30 +1807,33 @@ static void onreadrequest(struct message *message)
 
     struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
     void *data = (request) ? page_address(request->page) : 0;
-    unsigned int count = 0;
-    struct ext2_node node;
 
-    if (!data)
-        return;
-
-    simpleread(&node, request->id);
-
-    switch (node.type & 0xF000)
+    if (data)
     {
 
-    case 0x4000:
-        count = readdirectory(&node, request->offset, request->count, PAGE_SIZE, data);
+        struct ext2_node node;
+        unsigned int count = 0;
 
-        break;
+        simpleread(&node, request->id);
 
-    case 0x8000:
-        count = readfile(&node, request->offset, request->count, PAGE_SIZE, data);
+        switch (node.type & 0xF000)
+        {
 
-        break;
+        case 0x4000:
+            count = readdirectory(&node, request->offset, request->count, PAGE_SIZE, data);
+
+            break;
+
+        case 0x8000:
+            count = readfile(&node, request->offset, request->count, PAGE_SIZE, data);
+
+            break;
+
+        }
+
+        channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
 
     }
-
-    channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
 
 }
 
@@ -2101,13 +2104,13 @@ static void onwriterequest(struct message *message)
     struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
     void *data = (request) ? page_address(request->page) : 0;
     struct message_writeresponse response;
-    struct ext2_node node;
 
     response.count = 0;
 
     if (data && mode == EXT2_MOUNT_WRITE)
     {
 
+        struct ext2_node node;
         unsigned int count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
 
         simpleread(&node, request->id);

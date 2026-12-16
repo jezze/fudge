@@ -83,11 +83,11 @@ static void onmain(struct message *message)
 {
 
     unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
-    unsigned int timer = channel_lookup(config_getstring("timer-service"));
 
     if (ethernet)
     {
 
+        unsigned int timer = channel_lookup(config_getstring("timer-service"));
         char address[32];
         unsigned char buffer[4096];
         unsigned int count;

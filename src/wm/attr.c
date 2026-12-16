@@ -70,20 +70,6 @@ static struct util_token wraps[NUM_WRAPS] =
     {ATTR_WRAP_WORD, "word"}
 };
 
-static unsigned int getnum(char *value, unsigned int base)
-{
-
-    return (value) ? cstring_read_value(value, cstring_length(value), base) : 0;
-
-}
-
-static unsigned int getstring(unsigned int current, char *value)
-{
-
-    return strpool_updatestring(current, (value && value[0]) ? value : 0);
-
-}
-
 unsigned int attr_update(unsigned int attribute, char *value, unsigned int current)
 {
 
@@ -103,7 +89,7 @@ unsigned int attr_update(unsigned int attribute, char *value, unsigned int curre
     case ATTR_ONSELECT:
     case ATTR_PALETTE:
     case ATTR_SOURCE:
-        return getstring(current, value);
+        return strpool_updatestring(current, (value && value[0]) ? value : 0);
 
     case ATTR_EXTENT:
     case ATTR_HEIGHT:
@@ -112,7 +98,7 @@ unsigned int attr_update(unsigned int attribute, char *value, unsigned int curre
     case ATTR_SPACING:
     case ATTR_SPAN:
     case ATTR_WIDTH:
-        return getnum(value, 10);
+        return (value) ? cstring_read_value(value, cstring_length(value), 10) : 0;
 
     case ATTR_DISPLAY:
         return util_getkey(displays, NUM_DISPLAYS, value);

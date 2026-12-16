@@ -646,15 +646,6 @@ static unsigned int loadschema(void)
 
 }
 
-static void startempty(void)
-{
-
-    file->count = cstring_write_fmt(file->data, INPUT_SIZE, 0, "{\n}\n");
-
-    mq_parse(file);
-
-}
-
 static void flush(void)
 {
 
@@ -1444,14 +1435,6 @@ static unsigned int getsection(void)
 
 }
 
-static void renderbody(struct budget *budget)
-{
-
-    if (nfiles && config->loaded)
-        renderfields(budget, getlist(getsection(), "fields"), 0);
-
-}
-
 static void writearealabel(struct arealabel *label, unsigned int index)
 {
 
@@ -1534,7 +1517,9 @@ static void render(void)
 
     outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= area label \"%s\"\n- content\n+ box id \"content\" in \"main\" flow \"vertical-stretch\" padding \"2\" overflow \"scroll\" span \"1\"\n", label.text);
 
-    renderbody(&budget);
+    if (nfiles && config->loaded)
+        renderfields(&budget, getlist(getsection(), "fields"), 0);
+
     reserve();
 
     if (nfiles)
@@ -1701,18 +1686,6 @@ static void linkunits(void)
 
 }
 
-static void unlinkunits(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < nunits; i++)
-        channel_send(units[i], MESSAGE_TYPE_UNLINK, 0, 0);
-
-    nunits = 0;
-
-}
-
 static struct mq_text getname(struct config *entry)
 {
 
@@ -1760,16 +1733,6 @@ static void follow(struct config *entry)
 
     channel_send(target, MESSAGE_TYPE_LINK, count, names);
     channel_send(target, MESSAGE_TYPE_QUERYREQUEST, querycount, query);
-
-}
-
-static void unfollow(void)
-{
-
-    unsigned int target = channel_lookup(config_getstring("config-service"));
-
-    if (target)
-        channel_send(target, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 
@@ -1844,9 +1807,20 @@ static struct opened openschema(char *path)
     writekey(config);
 
     if (!channel_lookup(config_getstring("config-service")) && exists(config->path))
+    {
+
         opened.error = load(file, config->path);
+
+    }
+
     else
-        startempty();
+    {
+
+        file->count = cstring_write_fmt(file->data, INPUT_SIZE, 0, "{\n}\n");
+
+        mq_parse(file);
+
+    }
 
     if (opened.error)
         return opened;
@@ -2174,6 +2148,8 @@ static void onmain(struct message *message)
     {
 
         char *alfi = "initrd:data/alfi/wsettings.alfi";
+        unsigned int target;
+        unsigned int i;
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
@@ -2190,8 +2166,14 @@ static void onmain(struct message *message)
 
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-        unlinkunits();
-        unfollow();
+
+        for (i = 0; i < nunits; i++)
+            channel_send(units[i], MESSAGE_TYPE_UNLINK, 0, 0);
+
+        target = channel_lookup(config_getstring("config-service"));
+
+        if (target)
+            channel_send(target, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 

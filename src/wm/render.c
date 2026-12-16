@@ -524,12 +524,12 @@ static struct placeinfo placechildren(struct widget *widget, struct util_size *s
 struct util_region render_getcursor(struct widget *widget, unsigned int index)
 {
 
-    unsigned int length = pool_gettextoffset(widget, index);
     struct widget *text = pool_gettextat(widget, index);
 
     if (text)
     {
 
+        unsigned int length = pool_gettextoffset(widget, index);
         struct text_font *font = pool_getfont(text->attributes.weight);
         char *label = strpool_getstring(text->attributes.label);
         unsigned int total = strpool_getcstringlength(text->attributes.label);
@@ -1192,9 +1192,7 @@ static void rendertext(struct blit_display *display, struct widget *widget, int 
     if (line >= widget->placement.position.y + top)
     {
 
-        unsigned int rownum;
-
-        rownum = (line - widget->placement.position.y - top) / font->lineheight;
+        unsigned int rownum = (line - widget->placement.position.y - top) / font->lineheight;
 
         textrender(display, widget, &widget->placement, text, x0, x2, widget->rowstart.x, &zerosize, rownum, line);
 

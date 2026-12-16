@@ -559,20 +559,21 @@ static void onreadrequest(struct message *message)
 
     struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
     void *data = (request) ? page_address(request->page) : 0;
-    unsigned int count = 0;
-    struct node node;
 
-    if (!data)
-        return;
+    if (data)
+    {
 
-    node = getnode(request->id);
+        struct node node = getnode(request->id);
+        unsigned int count;
 
-    if (node.type == RECORD_TYPE_DIRECTORY)
-        count = readdirectory(&node, request->offset, PAGE_SIZE, data);
-    else
-        count = readfile(&node, request->offset, request->count, PAGE_SIZE, data);
+        if (node.type == RECORD_TYPE_DIRECTORY)
+            count = readdirectory(&node, request->offset, PAGE_SIZE, data);
+        else
+            count = readfile(&node, request->offset, request->count, PAGE_SIZE, data);
 
-    channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
+        channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
+
+    }
 
 }
 

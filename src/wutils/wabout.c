@@ -140,17 +140,6 @@ static unsigned int screenid;
 static unsigned int *screen;
 static char screenname[32];
 
-static int computesine(unsigned int i)
-{
-
-    int x = i & 127;
-    int p = x * (128 - x);
-    int value = 1024 * p / (20480 - p);
-
-    return (i & 128) ? -value : value;
-
-}
-
 static unsigned int lfsr(unsigned int value)
 {
 
@@ -176,7 +165,15 @@ static void setupgraphics(void)
     unsigned int i;
 
     for (i = 0; i < SINES; i++)
-        sine[i] = computesine(i);
+    {
+
+        int x = i & 127;
+        int p = x * (128 - x);
+        int value = 1024 * p / (20480 - p);
+
+        sine[i] = (i & 128) ? -value : value;
+
+    }
 
     for (i = 0; i < SINES; i++)
     {
@@ -649,17 +646,6 @@ static unsigned int createscreen(void)
 
 }
 
-static void destroyscreen(void)
-{
-
-    if (screen)
-        fs_munmap(screentarget, screenid);
-
-    if (screenid)
-        fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
-
-}
-
 static void setupaudio(void)
 {
 
@@ -710,7 +696,12 @@ static void onmain(struct message *message)
             channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-        destroyscreen();
+
+        if (screen)
+            fs_munmap(screentarget, screenid);
+
+        if (screenid)
+            fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
     }
 

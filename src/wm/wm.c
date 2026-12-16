@@ -1105,10 +1105,10 @@ static void readconfig(void)
 static void loadconfig(unsigned int config)
 {
 
-    struct message *message;
-
     if (config)
     {
+
+        struct message *message;
 
         channel_send(config, MESSAGE_TYPE_LINK, cstring_length(CONFIG_LINKS), CONFIG_LINKS);
         channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
@@ -1362,13 +1362,6 @@ static unsigned int getmousetypeof(struct widget *widget, int x, int y)
 
 }
 
-static unsigned int getmousetype(int x, int y)
-{
-
-    return getmousetypeof(getinteractivewidgetat(x, y), x, y);
-
-}
-
 static struct widget *getscrollablewidgetat(int x, int y)
 {
 
@@ -1458,19 +1451,12 @@ static unsigned int findvideoat(int x, int y)
 
 }
 
-static unsigned int getvideoat(int x, int y)
-{
-
-    unsigned int video = findvideoat(x, y);
-
-    return (video == VIDEOS) ? 0 : video;
-
-}
-
 static unsigned int getvideoof(struct widget *widget)
 {
 
-    return getvideoat(widget->position.x + (int)widget->size.w / 2, widget->position.y + (int)widget->size.h / 2);
+    unsigned int video = findvideoat(widget->position.x + (int)widget->size.w / 2, widget->position.y + (int)widget->size.h / 2);
+
+    return (video == VIDEOS) ? 0 : video;
 
 }
 
@@ -2539,14 +2525,14 @@ static struct util_region getdesktop(unsigned int video)
 static void tilevideo(unsigned int video)
 {
 
-    struct util_region desktop = getdesktop(video);
-    unsigned int w = desktop.size.w / 2;
-    unsigned int h = desktop.size.h;
     struct widget *first = getadjacentwindow(state.windows + 1, -1, video);
 
     if (first)
     {
 
+        struct util_region desktop = getdesktop(video);
+        unsigned int w = desktop.size.w / 2;
+        unsigned int h = desktop.size.h;
         struct widget *widget;
         unsigned int count = 0;
         unsigned int i = 0;
@@ -2659,13 +2645,6 @@ static unsigned int getmarkend(struct widget *widget)
 {
 
     return util_min(util_max(widget->markstart, widget->markend), pool_gettextlength(widget));
-
-}
-
-static unsigned int hasmarked(struct widget *widget)
-{
-
-    return getmarkstart(widget) < getmarkend(widget);
 
 }
 
@@ -2875,7 +2854,7 @@ static unsigned int edittextbox(struct widget *widget, unsigned int id)
     }
 
     if (moved && (state.keys.mod & KEYS_MOD_SHIFT))
-        setmark(widget, (hasmarked(widget)) ? widget->markstart : previous, cursor);
+        setmark(widget, (getmarkstart(widget) < getmarkend(widget)) ? widget->markstart : previous, cursor);
     else if (moved || changed)
         setmark(widget, 0, 0);
 
@@ -3484,7 +3463,7 @@ static void redraw(unsigned int relayout)
             reportsizes();
             reportscrolls();
             damagechanged();
-            render_setmouse(state.mouseposition.x, state.mouseposition.y, getmousetype(state.mouseposition.x, state.mouseposition.y));
+            render_setmouse(state.mouseposition.x, state.mouseposition.y, getmousetypeof(getinteractivewidgetat(state.mouseposition.x, state.mouseposition.y), state.mouseposition.x, state.mouseposition.y));
 
         }
 
@@ -4570,13 +4549,6 @@ static int scaletouch(int delta, int *accumulator, unsigned int range, unsigned 
 
 }
 
-static unsigned int getbuttons(void)
-{
-
-    return (state.mousebuttonleft ? BUTTONMASK_LEFT : 0) | (state.mousebuttonright ? BUTTONMASK_RIGHT : 0);
-
-}
-
 static void flushtouch(void)
 {
 
@@ -4586,7 +4558,7 @@ static void flushtouch(void)
         int x = util_clamp(touch.motionx, -MOUSE_MOVEMAX, MOUSE_MOVEMAX);
         int y = util_clamp(touch.motiony, -MOUSE_MOVEMAX, MOUSE_MOVEMAX);
 
-        moverelative(x, y, getbuttons(), touch.speed, touch.source);
+        moverelative(x, y, (state.mousebuttonleft ? BUTTONMASK_LEFT : 0) | (state.mousebuttonright ? BUTTONMASK_RIGHT : 0), touch.speed, touch.source);
 
         touch.motionx -= x;
         touch.motiony -= y;
@@ -5073,15 +5045,6 @@ static void hidevideo(unsigned int index)
 
 }
 
-static void removevideo(unsigned int index)
-{
-
-    hidevideo(index);
-
-    state.video[index].channel = 0;
-
-}
-
 static void applyconfig(struct message_videoconf *videoconf, unsigned int channel)
 {
 
@@ -5098,7 +5061,13 @@ static void applyconfig(struct message_videoconf *videoconf, unsigned int channe
     {
 
         if (i >= state.nvideos || !state.video[i].channel)
-            removevideo(i);
+        {
+
+            hidevideo(i);
+
+            state.video[i].channel = 0;
+
+        }
 
     }
 

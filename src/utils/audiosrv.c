@@ -103,9 +103,10 @@ static struct devices configured;
 static unsigned int hz;
 static unsigned int config;
 
-static struct client *getclient(unsigned int source)
+static struct client *findclient(unsigned int source)
 {
 
+    struct client *client = 0;
     unsigned int i;
 
     for (i = 0; i < CLIENTS; i++)
@@ -114,39 +115,17 @@ static struct client *getclient(unsigned int source)
         if (clients[i].source == source)
             return &clients[i];
 
+        if (!client && !clients[i].source)
+            client = &clients[i];
+
     }
 
-    return 0;
-
-}
-
-static struct client *findclient(unsigned int source)
-{
-
-    struct client *client = getclient(source);
-
-    if (!client)
+    if (client)
     {
 
-        unsigned int i;
+        client->source = source;
 
-        for (i = 0; i < CLIENTS; i++)
-        {
-
-            if (!clients[i].source)
-            {
-
-                clients[i].source = source;
-
-                ring_reset(&clients[i].ring);
-
-                return &clients[i];
-
-            }
-
-        }
-
-        return 0;
+        ring_reset(&client->ring);
 
     }
 
@@ -370,10 +349,10 @@ static void ondata(struct message *message)
 static void oninfo(struct message *message)
 {
 
-    unsigned int i;
-
     if (!hasroom())
     {
+
+        unsigned int i;
 
         for (i = 0; i < CLIENTS; i++)
         {
@@ -727,16 +706,19 @@ static void onreadrequest(struct message *message)
 
     struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
     struct listing *listing = (request) ? page_address(request->page) : 0;
-    unsigned int c = 0;
-    unsigned int i;
 
-    if (!listing)
-        return;
+    if (listing)
+    {
 
-    for (i = request->offset; request->id == ROOT && i < ROOTRECORDS && (c + 1) * sizeof (struct record) <= request->count; i++)
-        record_init(&listing->records[c++], ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
+        unsigned int c = 0;
+        unsigned int i;
 
-    channel_give(message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
+        for (i = request->offset; request->id == ROOT && i < ROOTRECORDS && (c + 1) * sizeof (struct record) <= request->count; i++)
+            record_init(&listing->records[c++], ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
+
+        channel_give(message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
+
+    }
 
 }
 
@@ -744,10 +726,11 @@ static void onstatrequest(struct message *message)
 {
 
     struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
-    struct statresult result;
 
     if (request)
     {
+
+        struct statresult result;
 
         record_init(&result.record, ROOT, RECORD_TYPE_DIRECTORY, 0, 1, 1, ".");
 
@@ -763,28 +746,17 @@ static void onwalkrequest(struct message *message)
 {
 
     struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
-    struct message_walkresponse response;
 
     if (request)
     {
+
+        struct message_walkresponse response;
 
         response.id = walk(request->parent, request->length, (char *)(request + 1));
 
         channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
-
-}
-
-static void loadconfig(void)
-{
-
-    struct message *message;
-
-    channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
-
-    while ((message = channel_poll(config, 0)) && message->type == MESSAGE_TYPE_CONFIG)
-        config_store(message->data, message->length);
 
 }
 
@@ -797,7 +769,16 @@ static void onmain(struct message *message)
     config = channel_lookup(config_getstring("config-service"));
 
     if (config)
-        loadconfig();
+    {
+
+        struct message *reply;
+
+        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
+
+        while ((reply = channel_poll(config, 0)) && reply->type == MESSAGE_TYPE_CONFIG)
+            config_store(reply->data, reply->length);
+
+    }
 
     readconfig();
     adddefaults();

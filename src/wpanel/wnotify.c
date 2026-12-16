@@ -26,30 +26,6 @@ static void settimer(unsigned int id, unsigned int ms)
 
 }
 
-static void show(void)
-{
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify-icon source \"%s\"\n", icons[lastlevel]);
-
-    if (repeats > 1)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify label \"%w (%u)\"\n= notify-panel display \"block\"\n", last, &lastcount, &repeats);
-    else
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify label \"%w\"\n= notify-panel display \"block\"\n", last, &lastcount);
-
-    settimer(TIMER_HIDE, config_getdecimal("timeout") * 1000);
-
-}
-
-static void hide(void)
-{
-
-    lastcount = 0;
-    repeats = 0;
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify-panel display \"none\"\n= notify label \"\"\n");
-
-}
-
 static void onloginfo(struct message *message)
 {
 
@@ -96,7 +72,14 @@ static void onloginfo(struct message *message)
 
     }
 
-    show();
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify-icon source \"%s\"\n", icons[lastlevel]);
+
+    if (repeats > 1)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify label \"%w (%u)\"\n= notify-panel display \"block\"\n", last, &lastcount, &repeats);
+    else
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify label \"%w\"\n= notify-panel display \"block\"\n", last, &lastcount);
+
+    settimer(TIMER_HIDE, config_getdecimal("timeout") * 1000);
 
 }
 
@@ -128,7 +111,14 @@ static void ontimerexpire(struct message *message)
     struct message_timerexpire *timerexpire = message_validate(MESSAGE_TYPE_TIMEREXPIRE, message->data, message->length);
 
     if (timerexpire && timerexpire->id == TIMER_HIDE)
-        hide();
+    {
+
+        lastcount = 0;
+        repeats = 0;
+
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= notify-panel display \"none\"\n= notify label \"\"\n");
+
+    }
 
 }
 

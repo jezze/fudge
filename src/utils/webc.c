@@ -53,44 +53,47 @@ static unsigned int writerequest(char *request, struct url *url)
 
 }
 
-static void opensocket(unsigned int source, struct url *url, char address[32])
+static void opensocket(unsigned int source, struct url *url, char *address)
 {
 
-    unsigned int secure = url->scheme && cstring_match(url->scheme, "https");
-    char *mode = (secure) ? "tls" : "tcp";
-    char *port = (url->port) ? url->port : ((secure) ? "443" : "80");
     char request[MESSAGE_SIZE];
     unsigned int count = writerequest(request, url);
-    unsigned int target;
 
-    if (!count)
+    if (count)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Request too large for %s\n", url->host);
+        unsigned int target = config_spawn("initrd:bin/socket");
 
-        return;
+        if (target)
+        {
+
+            unsigned int secure = url->scheme && cstring_match(url->scheme, "https");
+            char *mode = (secure) ? "tls" : "tcp";
+            char *port = (url->port) ? url->port : ((secure) ? "443" : "80");
+
+            channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode \"%s\" remote-address \"%s\" remote-port \"%s\" server-name \"%s\" }", mode, address, port, url->host);
+            channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
+
+            if (channel_poll(target, MESSAGE_TYPE_READY))
+            {
+
+                struct message *message;
+
+                channel_send(target, MESSAGE_TYPE_QUERYREQUEST, count, request);
+
+                while ((message = channel_poll(target, MESSAGE_TYPE_DATA)))
+                    channel_forward(source, MESSAGE_TYPE_DATA, message);
+
+            }
+
+        }
 
     }
 
-    target = config_spawn("initrd:bin/socket");
-
-    if (target)
+    else
     {
 
-        struct message *message;
-
-        channel_send_fmt(target, MESSAGE_TYPE_CONFIG, "{ mode \"%s\" remote-address \"%s\" remote-port \"%s\" server-name \"%s\" }", mode, address, port, url->host);
-        channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
-
-        if ((message = channel_poll(target, MESSAGE_TYPE_READY)))
-        {
-
-            channel_send(target, MESSAGE_TYPE_QUERYREQUEST, count, request);
-
-            while ((message = channel_poll(target, MESSAGE_TYPE_DATA)))
-                channel_forward(source, MESSAGE_TYPE_DATA, message);
-
-        }
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Request too large for %s\n", url->host);
 
     }
 
@@ -109,7 +112,7 @@ static void sendrequest(unsigned int source)
         char address[32];
         struct url url;
 
-        if (cstring_length(opturl) >= 4 && buffer_match(opturl, "http", 4))
+        if (count >= 4 && buffer_match(opturl, "http", 4))
             url_parse(&url, urldata, 2048, opturl, URL_SCHEME);
         else
             url_parse(&url, urldata, 2048, opturl, URL_HOST);

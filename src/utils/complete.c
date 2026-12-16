@@ -14,13 +14,6 @@ static unsigned int nmatches;
 static char list[MESSAGE_SIZE];
 static unsigned int listcount;
 
-static unsigned int isblankchar(char c)
-{
-
-    return (c == ' ' || c == '\t');
-
-}
-
 static unsigned int isspecialchar(char c)
 {
 
@@ -69,10 +62,7 @@ static void addmatch(struct record *record)
 
     }
 
-    if (record->type == RECORD_TYPE_DIRECTORY)
-        listcount += cstring_write_fmt(list, MESSAGE_SIZE, listcount, "%w/\n", record->name, &length);
-    else
-        listcount += cstring_write_fmt(list, MESSAGE_SIZE, listcount, "%w\n", record->name, &length);
+    listcount += cstring_write_fmt(list, MESSAGE_SIZE, listcount, "%w%s\n", record->name, &length, (record->type == RECORD_TYPE_DIRECTORY) ? "/" : "");
 
     nmatches++;
 
@@ -145,7 +135,6 @@ static void ondata(struct message *message)
 static void onterm(struct message *message)
 {
 
-    char directory[INPUTSIZE * 2];
     char output[INPUTSIZE];
     unsigned int count = 0;
     unsigned int start;
@@ -156,7 +145,7 @@ static void onterm(struct message *message)
     unsigned int i;
 
     for (start = inputcount; start > 0 && !isspecialchar(input[start - 1]); start--);
-    for (i = start; i > 0 && isblankchar(input[i - 1]); i--);
+    for (i = start; i > 0 && (input[i - 1] == ' ' || input[i - 1] == '\t'); i--);
     for (split = inputcount; split > start && input[split - 1] != '/' && input[split - 1] != ':'; split--);
 
     command = (i == 0 || input[i - 1] == '|' || input[i - 1] == ';');
@@ -166,6 +155,7 @@ static void onterm(struct message *message)
     if (dircount)
     {
 
+        char directory[INPUTSIZE * 2];
         char path[INPUTSIZE];
 
         cstring_write_fmt(path, INPUTSIZE, 0, "%w\\0", input + start, &dircount);
@@ -189,20 +179,11 @@ static void onterm(struct message *message)
 
     }
 
+    if (nmatches && commoncount > prefixcount)
+        count += buffer_write(output, INPUTSIZE, common + prefixcount, commoncount - prefixcount, count);
+
     if (nmatches == 1)
-    {
-
-        count += buffer_write(output, INPUTSIZE, common + prefixcount, commoncount - prefixcount, count);
         count += buffer_write(output, INPUTSIZE, (isdirectory) ? "/" : " ", 1, count);
-
-    }
-
-    else if (commoncount > prefixcount)
-    {
-
-        count += buffer_write(output, INPUTSIZE, common + prefixcount, commoncount - prefixcount, count);
-
-    }
 
     count += buffer_write(output, INPUTSIZE, "\n", 1, count);
 

@@ -34,13 +34,6 @@ static void ontimerexpire(struct message *message)
 
 }
 
-static unsigned int buildrequest(unsigned int count, void *buffer)
-{
-
-    return cstring_write_fmt(buffer, count, 0, "NICK %s\nUSER %s 0 * :%s\nJOIN %s\n", config_getstring("nick"), config_getstring("nick"), config_getstring("realname"), config_getstring("channel"));
-
-}
-
 static void interpret(void *buffer, unsigned int count)
 {
 
@@ -61,16 +54,6 @@ static void interpret(void *buffer, unsigned int count)
         socket_send_tcp(ethernet, &local, &remote, &gateway, cstring_write_fmt(outputdata, 4096, 0, "PRIVMSG %s :%w", config_getstring("channel"), buffer, &count), outputdata);
 
     }
-
-}
-
-static void dnsresolve(struct socket *socket, char *domain)
-{
-
-    char address[32];
-
-    if (system_resolve(domain, address, 32))
-        socket_bind_ipv4s(socket, address);
 
 }
 
@@ -130,8 +113,6 @@ static void onmain(struct message *message)
 
         unsigned int timer = channel_lookup(config_getstring("timer-service"));
         char address[32];
-        char buffer[4096];
-        unsigned int count;
         struct mtwist_state state;
 
         mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
@@ -142,8 +123,8 @@ static void onmain(struct message *message)
         socket_bind_ipv4s(&gateway, system_address(config_getstring("ethernet-service"), config_getstring("gateway-address"), "gateway", address, 32));
         socket_resolvelocal(ethernet, &local);
 
-        if (cstring_length(config_getstring("domain")))
-            dnsresolve(&remote, config_getstring("domain"));
+        if (cstring_length(config_getstring("domain")) && system_resolve(config_getstring("domain"), address, 32))
+            socket_bind_ipv4s(&remote, address);
 
         channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
@@ -159,7 +140,10 @@ static void onmain(struct message *message)
         if (remote.info.tcp.state == TCP_STATE_ESTABLISHED)
         {
 
-            socket_send_tcp(ethernet, &local, &remote, &gateway, buildrequest(4096, buffer), buffer);
+            char buffer[4096];
+            unsigned int count = cstring_write_fmt(buffer, 4096, 0, "NICK %s\nUSER %s 0 * :%s\nJOIN %s\n", config_getstring("nick"), config_getstring("nick"), config_getstring("realname"), config_getstring("channel"));
+
+            socket_send_tcp(ethernet, &local, &remote, &gateway, count, buffer);
 
             while ((count = socket_receive(ethernet, &local, &remote, 1, &gateway, buffer, 4096)))
                 channel_send(output, MESSAGE_TYPE_DATA, count, buffer);

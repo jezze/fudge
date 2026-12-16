@@ -102,12 +102,12 @@ static void onqueryrequest(struct message *message)
 {
 
     unsigned int ethernet = channel_lookup(config_getstring("ethernet-service"));
-    unsigned int timer = channel_lookup(config_getstring("timer-service"));
-    unsigned int timeout = config_getdecimal("timeout");
 
     if (ethernet)
     {
 
+        unsigned int timer = channel_lookup(config_getstring("timer-service"));
+        unsigned int timeout = config_getdecimal("timeout");
         char *optmode = config_getstring("mode");
         unsigned char buffer[MESSAGE_SIZE];
         unsigned int count;

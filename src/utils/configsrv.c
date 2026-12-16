@@ -100,24 +100,21 @@ static unsigned int clearstate(unsigned int target, char *path)
 
 }
 
-static void forget(struct link *link)
-{
-
-    unsigned int length = buffer_findbyte(link->names, cstring_length(link->names), ' ');
-    char path[PATHSIZE];
-
-    if (!length)
-        return;
-
-    cstring_write_fmt(path, PATHSIZE, 0, "%s%w-%u.mq\\0", CONFIG_STATEPATH, link->names, &length, &link->target);
-    clearstate(fs_auth(path), path);
-
-}
-
 static void removelink(unsigned int index)
 {
 
-    forget(&links[index]);
+    struct link *link = &links[index];
+    unsigned int length = buffer_findbyte(link->names, cstring_length(link->names), ' ');
+
+    if (length)
+    {
+
+        char path[PATHSIZE];
+
+        cstring_write_fmt(path, PATHSIZE, 0, "%s%w-%u.mq\0", CONFIG_STATEPATH, link->names, &length, &link->target);
+        clearstate(fs_auth(path), path);
+
+    }
 
     nlinks--;
 
@@ -445,19 +442,6 @@ static void addwatch(struct mq_text discover, struct mq_text section)
 
 }
 
-static void unlinkunits(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < nunits; i++)
-        channel_send(units[i], MESSAGE_TYPE_UNLINK, 0, 0);
-
-    nunits = 0;
-    nwatches = 0;
-
-}
-
 static void mergerecords(unsigned int field)
 {
 
@@ -491,7 +475,6 @@ static void mergerecords(unsigned int field)
 static unsigned int storesection(struct mq_text key, struct mq_text value)
 {
 
-    unsigned int field = MQ_NONE;
     struct mq_text text;
 
     if (key.length > STATENAMESIZE)
@@ -506,6 +489,7 @@ static unsigned int storesection(struct mq_text key, struct mq_text value)
     {
 
         unsigned int merging = loaddocument(&state, CONFIG_STATEPATH, key, ".mq") || loaddocument(&state, config_getstring("path"), key, ".mq");
+        unsigned int field = MQ_NONE;
 
         while ((field = nextrecords(field)) != MQ_NONE)
         {
@@ -684,9 +668,7 @@ static void sendconfig(unsigned int target, struct mq_text key, unsigned int own
     instance.start = name;
     instance.length = cstring_write_fmt(name, NAMESSIZE, 0, "%w-%u", key.start, &key.length, &target);
 
-    if (own && loaddocument(&served, CONFIG_STATEPATH, instance, ".mq"))
-        sendpart(target, own, key, mq_getraw(&served, 0));
-    else if (loaddocument(&served, CONFIG_STATEPATH, key, ".mq") || loaddocument(&served, config_getstring("path"), key, ".mq"))
+    if ((own && loaddocument(&served, CONFIG_STATEPATH, instance, ".mq")) || loaddocument(&served, CONFIG_STATEPATH, key, ".mq") || loaddocument(&served, config_getstring("path"), key, ".mq"))
         sendpart(target, own, key, mq_getraw(&served, 0));
 
 }
@@ -802,17 +784,24 @@ static void onunlink(struct message *message)
 static void onmain(struct message *message)
 {
 
-    if (!channel_announce(config_getstring("service")))
+    if (channel_announce(config_getstring("service")))
+    {
+
+        unsigned int i;
+
+        channel_hold();
+
+        for (i = 0; i < nunits; i++)
+            channel_send(units[i], MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
 
-        return;
-
     }
-
-    channel_hold();
-    unlinkunits();
 
 }
 

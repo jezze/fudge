@@ -93,27 +93,19 @@ static void writefield(char *field, unsigned int size, char *text)
 
 }
 
-static void writenumber(char *field, unsigned int size, unsigned int value)
-{
-
-    char text[16];
-
-    cstring_write_fmt(text, 16, 0, "%u\\0", &value);
-    writefield(field, size, text);
-
-}
-
 static unsigned int putheader(char *name, char *mode, unsigned int size, unsigned int full)
 {
 
     struct arheader header;
+    char text[16];
 
+    cstring_write_fmt(text, 16, 0, "%u\\0", &size);
     writefield(header.name, 16, name);
     writefield(header.date, 12, (full) ? "0" : "");
     writefield(header.uid, 6, (full) ? "0" : "");
     writefield(header.gid, 6, (full) ? "0" : "");
     writefield(header.mode, 8, mode);
-    writenumber(header.size, 10, size);
+    writefield(header.size, 10, text);
     buffer_copy(header.magic, "`\n", 2);
 
     return put(&header, HEADERSIZE);
@@ -440,7 +432,6 @@ static void createarchive(void)
     char *base = getbase(npaths - 1);
     unsigned int count = npaths - 1;
     unsigned int parent;
-    unsigned int i;
 
     if (!readmembers(count))
         return;
@@ -487,6 +478,8 @@ static void createarchive(void)
 
     if (put(MAGIC, MAGICSIZE) && putindex(count) && (!nlongnames || (putheader("//", "", nlongnames + padding(nlongnames), 0) && put(longnames, nlongnames) && put("\n", padding(nlongnames)))))
     {
+
+        unsigned int i;
 
         for (i = 0; i < count; i++)
         {

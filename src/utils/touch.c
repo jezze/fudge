@@ -3,50 +3,33 @@
 
 static unsigned int paths;
 
-static void touch(unsigned int source, char *path)
+static void onpath(struct message *message)
 {
 
+    char *path = message->data;
     unsigned int target = fs_auth(path);
-    char *name = path + fs_dirlength(path);
+
+    paths++;
 
     if (!target)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-        return;
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
     }
 
-    if (!fs_walk(target, 0, path))
+    else if (!fs_walk(target, 0, path))
     {
 
-        unsigned int parent;
-
-        parent = fs_walkparent(target, path);
+        unsigned int parent = fs_walkparent(target, path);
+        char *name = path + fs_dirlength(path);
 
         if (!parent)
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-            return;
-
-        }
-
-        if (!cstring_length(name) || !fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)))
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+        else if (!cstring_length(name) || !fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)))
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
     }
-
-}
-
-static void onpath(struct message *message)
-{
-
-    paths++;
-
-    touch(message->source, message->data);
 
 }
 

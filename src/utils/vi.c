@@ -1043,11 +1043,12 @@ static void find(unsigned int forward)
 static void scroll(unsigned int down, unsigned int amount, unsigned int movecursor)
 {
 
-    unsigned int total = linenumber(textcount) + 1;
     unsigned int number = linenumber(cursor);
 
     if (down)
     {
+
+        unsigned int total = linenumber(textcount) + 1;
 
         top = (top + amount < total) ? top + amount : total - 1;
 
@@ -1336,15 +1337,6 @@ static void startinsert(void)
 
 }
 
-static void startline(unsigned int key)
-{
-
-    mode = (key == ':') ? MODE_COMMAND : MODE_SEARCH;
-    searchforward = (key == '/');
-    linecount = 0;
-
-}
-
 static void command(unsigned int key, unsigned int n)
 {
 
@@ -1474,7 +1466,9 @@ static void command(unsigned int key, unsigned int n)
     case ':':
     case '/':
     case '?':
-        startline(key);
+        mode = (key == ':') ? MODE_COMMAND : MODE_SEARCH;
+        searchforward = (key == '/');
+        linecount = 0;
 
         break;
 

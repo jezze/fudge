@@ -26,15 +26,6 @@ static void print(void *buffer, unsigned int count)
 
 }
 
-static void printfmt1(char *fmt, void *arg1)
-{
-
-    char buffer[MESSAGE_SIZE];
-
-    print(buffer, cstring_write_fmt(buffer, MESSAGE_SIZE, 0, fmt, arg1));
-
-}
-
 static void printoutput(void *buffer, unsigned int count)
 {
 
@@ -48,17 +39,6 @@ static void printoutput(void *buffer, unsigned int count)
         newline = (data[count - 1] == '\n');
 
     }
-
-}
-
-static void printescape(void *buffer, unsigned int count)
-{
-
-    char escape[32];
-
-    escape[0] = 0x1B;
-
-    print(escape, buffer_write(escape, 32, buffer, count, 1) + 1);
 
 }
 
@@ -85,45 +65,10 @@ static void printprompt(char *clear, unsigned int length)
 
 }
 
-static void cursorleft(unsigned int steps)
-{
-
-    if (steps)
-    {
-
-        unsigned char num[32];
-
-        printescape(num, cstring_write_fmt(num, 32, 0, "[%uD", &steps));
-
-    }
-
-}
-
-static void cursorright(unsigned int steps)
-{
-
-    if (steps)
-    {
-
-        unsigned char num[32];
-
-        printescape(num, cstring_write_fmt(num, 32, 0, "[%uC", &steps));
-
-    }
-
-}
-
 static void clearline(void)
 {
 
     printprompt("\033[2K\033[0G", 8);
-
-}
-
-static void clearscreen(void)
-{
-
-    printprompt("\033[2J\033[H", 7);
 
 }
 
@@ -169,7 +114,16 @@ static void moveleft(unsigned int steps)
 
     char buffer[INPUTSIZE];
 
-    cursorleft(ring_write_reverse(&input2, buffer, ring_read_reverse(&input1, buffer, steps)));
+    steps = ring_write_reverse(&input2, buffer, ring_read_reverse(&input1, buffer, steps));
+
+    if (steps)
+    {
+
+        buffer[0] = 0x1B;
+
+        print(buffer, cstring_write_fmt(buffer, INPUTSIZE, 1, "[%uD", &steps) + 1);
+
+    }
 
 }
 
@@ -178,7 +132,16 @@ static void moveright(unsigned int steps)
 
     char buffer[INPUTSIZE];
 
-    cursorright(ring_write(&input1, buffer, ring_read(&input2, buffer, steps)));
+    steps = ring_write(&input1, buffer, ring_read(&input2, buffer, steps));
+
+    if (steps)
+    {
+
+        buffer[0] = 0x1B;
+
+        print(buffer, cstring_write_fmt(buffer, INPUTSIZE, 1, "[%uC", &steps) + 1);
+
+    }
 
 }
 
@@ -201,28 +164,6 @@ static void deleteleft(unsigned int steps)
 
     if (ring_skip_reverse(&input1, steps))
         clearline();
-
-}
-
-static void deleteright(unsigned int steps)
-{
-
-    if (ring_skip(&input2, steps))
-        clearline();
-
-}
-
-static void deletestart(void)
-{
-
-    deleteleft(ring_count(&input1));
-
-}
-
-static void deleteend(void)
-{
-
-    deleteright(ring_count(&input2));
 
 }
 
@@ -251,47 +192,6 @@ static void interrupt(void)
 
 }
 
-static void run(void)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < linecount; i++)
-    {
-
-        if (line[i] != ' ' && line[i] != '\n')
-            break;
-
-    }
-
-    if (i == linecount)
-    {
-
-        showprompt();
-
-        return;
-
-    }
-
-    sh = config_spawn("initrd:bin/sh");
-
-    if (!sh)
-    {
-
-        printfmt1("%s\n", "Could not start sh");
-        showprompt();
-
-        return;
-
-    }
-
-    channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" export \"1\" }", config_getstring("pwd"));
-    channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
-    channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
-    channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
-
-}
-
 static void detach(void)
 {
 
@@ -304,29 +204,47 @@ static void detach(void)
 static void submit(void)
 {
 
+    unsigned int i;
+
     print("\n", 1);
 
     linecount = ring_read(&input1, line, LINESIZE - 1);
     linecount += ring_read(&input2, line + linecount, LINESIZE - 1 - linecount);
     line[linecount++] = '\n';
-    run();
 
-}
+    for (i = 0; i < linecount && (line[i] == ' ' || line[i] == '\n'); i++);
 
-static unsigned int runcomplete(char *output, unsigned int size)
-{
+    if (i < linecount)
+        sh = config_spawn("initrd:bin/sh");
 
-    char input[INPUTSIZE];
+    if (sh)
+    {
 
-    return system_feed(input, ring_readcopy(&input1, input, INPUTSIZE), output, size, "complete");
+        channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" export \"1\" }", config_getstring("pwd"));
+        channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
+        channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
+        channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
+
+    }
+
+    else
+    {
+
+        if (i < linecount)
+            print("Could not start sh\n", 19);
+
+        showprompt();
+
+    }
 
 }
 
 static void complete(void)
 {
 
+    char input[INPUTSIZE];
     char buffer[MESSAGE_SIZE];
-    unsigned int count = runcomplete(buffer, MESSAGE_SIZE);
+    unsigned int count = system_feed(input, ring_readcopy(&input1, input, INPUTSIZE), buffer, MESSAGE_SIZE, "complete");
     unsigned int length = buffer_findbyte(buffer, count, '\n');
 
     ring_write(&input1, buffer, length);
@@ -457,17 +375,18 @@ static void onconsolebyte(unsigned char c)
             break;
 
         case 0x0B:
-            deleteend();
+            if (ring_skip(&input2, ring_count(&input2)))
+                clearline();
 
             break;
 
         case 0x0C:
-            clearscreen();
+            printprompt("\033[2J\033[H", 7);
 
             break;
 
         case 0x15:
-            deletestart();
+            deleteleft(ring_count(&input1));
 
             break;
 

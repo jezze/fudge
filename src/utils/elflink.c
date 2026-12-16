@@ -2393,8 +2393,6 @@ static unsigned int createfile(char *path, struct file *file)
 {
 
     char *name = path + fs_dirlength(path);
-    unsigned char magic[ELFHEADERSIZE];
-    struct record record;
 
     file->target = fs_auth(path);
     file->parent = (file->target) ? fs_walkparent(file->target, path) : 0;
@@ -2403,7 +2401,9 @@ static unsigned int createfile(char *path, struct file *file)
     if (file->id)
     {
 
+        unsigned char magic[ELFHEADERSIZE];
         unsigned int count = fs_read_full(file->target, file->id, magic, ELFHEADERSIZE, 0);
+        struct record record;
 
         if ((count >= ARMAGICSIZE && buffer_match(magic, "!<arch>\n", ARMAGICSIZE)) || (!relocatable && count >= 18 && buffer_match(magic, "\177ELF", 4) && (magic[16] | magic[17]) == ELF_TYPE_RELOCATABLE))
             return fail("Refusing to overwrite an object file or archive: ", path);

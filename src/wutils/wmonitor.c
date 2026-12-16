@@ -373,7 +373,7 @@ static unsigned int getlimit(struct graph *graph)
 
 }
 
-static unsigned int isgrid(unsigned int y)
+static void setupgrid(void)
 {
 
     unsigned int percent;
@@ -381,26 +381,11 @@ static unsigned int isgrid(unsigned int y)
     for (percent = 0; percent <= 100; percent += 25)
     {
 
-        if (y == getgraphy(percent, 100))
-            return 1;
-
-    }
-
-    return 0;
-
-}
-
-static void setupgrid(void)
-{
-
-    unsigned int x;
-    unsigned int y;
-
-    for (y = 0; y < GRAPHHEIGHT; y++)
-    {
+        unsigned int y = getgraphy(percent, 100);
+        unsigned int x;
 
         for (x = 0; x < GRAPHWIDTH; x++)
-            grid[y * GRAPHWIDTH + x] = (isgrid(y)) ? GRIDCOLOR : 0;
+            grid[y * GRAPHWIDTH + x] = GRIDCOLOR;
 
     }
 
@@ -727,18 +712,6 @@ static void refresh(void)
 
 }
 
-static void sendareas(void)
-{
-
-    unsigned int i;
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- areas\n");
-
-    for (i = 0; i < AREAS; i++)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ areas %u label \"%s\"\n", &i, arealabels[i]);
-
-}
-
 static void flushgraph(struct graph *graph)
 {
 
@@ -897,11 +870,16 @@ static void onmain(struct message *message)
     {
 
         char *alfi = "initrd:data/alfi/wmonitor.alfi";
+        unsigned int i;
 
         createmarker();
         setupgrid();
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-        sendareas();
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- areas\n");
+
+        for (i = 0; i < AREAS; i++)
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ areas %u label \"%s\"\n", &i, arealabels[i]);
+
         refresh();
 
         if (timer)

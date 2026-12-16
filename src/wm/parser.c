@@ -328,14 +328,6 @@ static void parseattributes(struct state *state, struct widget *widget)
 
 }
 
-static void parsecomment(struct state *state)
-{
-
-    while (!state->errors && !state->linebreak)
-        readword(state, strbuffer, STRBUFFER_SIZE);
-
-}
-
 static void deletechildren(struct widget *widget)
 {
 
@@ -932,7 +924,8 @@ static void parse(struct state *state, unsigned int source, char *in)
             break;
 
         case COMMENT:
-            parsecomment(state);
+            while (!state->errors && !state->linebreak)
+                readword(state, strbuffer, STRBUFFER_SIZE);
 
             break;
 

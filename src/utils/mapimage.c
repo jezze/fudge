@@ -85,13 +85,6 @@ static unsigned int opengif(void)
 
 }
 
-static unsigned int decodegif(void)
-{
-
-    return gif_decode(&gif, pixels);
-
-}
-
 static unsigned int readjpeg(struct jpeg *jpeg, void *buffer, unsigned int count, unsigned int offset)
 {
 
@@ -381,7 +374,7 @@ static unsigned int decode(unsigned int type, struct pcx_header *header)
         return decodejpeg();
 
     case TYPE_GIF:
-        return decodegif();
+        return gif_decode(&gif, pixels);
 
     }
 

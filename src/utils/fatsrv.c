@@ -818,11 +818,10 @@ static unsigned int readdirectory(unsigned int root, unsigned int first, unsigne
 static unsigned int readfile(unsigned int first, unsigned int size, unsigned int offset, unsigned int count, unsigned int capacity, void *data)
 {
 
-    unsigned int skip = offset % sectorsize;
-
     if (offset < size)
     {
 
+        unsigned int skip = offset % sectorsize;
         unsigned int cluster;
         unsigned int length;
 
@@ -1516,20 +1515,23 @@ static void onreadrequest(struct message *message)
 
     struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
     void *data = (request) ? page_address(request->page) : 0;
-    unsigned int count = 0;
-    struct fat_entry entry;
 
-    if (!data)
-        return;
+    if (data)
+    {
 
-    getnode(request->id, &entry);
+        struct fat_entry entry;
+        unsigned int count;
 
-    if (gettype(&entry) == RECORD_TYPE_DIRECTORY)
-        count = readdirectory(request->id == ROOT, getcluster(&entry), request->offset, PAGE_SIZE, data);
-    else
-        count = readfile(getcluster(&entry), fat_read32(&entry.size), request->offset, request->count, PAGE_SIZE, data);
+        getnode(request->id, &entry);
 
-    channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
+        if (gettype(&entry) == RECORD_TYPE_DIRECTORY)
+            count = readdirectory(request->id == ROOT, getcluster(&entry), request->offset, PAGE_SIZE, data);
+        else
+            count = readfile(getcluster(&entry), fat_read32(&entry.size), request->offset, request->count, PAGE_SIZE, data);
+
+        channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
+
+    }
 
 }
 

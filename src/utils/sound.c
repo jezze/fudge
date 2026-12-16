@@ -188,40 +188,30 @@ static unsigned int checkwav(struct wav *wav)
 
 }
 
-static struct message_audioinfo getinfo(void)
+static void getinfo(struct message_audioinfo *audioinfo)
 {
 
-    struct message_audioinfo audioinfo;
-
-    if (!channel_request(audio, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo))
-        buffer_clear(&audioinfo, sizeof (struct message_audioinfo));
-
-    return audioinfo;
+    if (!channel_request(audio, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), audioinfo))
+        buffer_clear(audioinfo, sizeof (struct message_audioinfo));
 
 }
 
 static void senddata(unsigned int count, void *buffer)
 {
 
+    struct message_audioinfo audioinfo;
+
     channel_send(audio, MESSAGE_TYPE_DATA, count, buffer);
-    getinfo();
-
-}
-
-static void initoutput(struct output *output, unsigned int rate, unsigned int channels)
-{
-
-    output->rate = rate;
-    output->channels = channels;
-    output->framesize = channels * 2;
-    output->count = 0;
+    getinfo(&audioinfo);
 
 }
 
 static unsigned int choose(struct wav *wav, struct output *output)
 {
 
-    struct message_audioinfo audioinfo = getinfo();
+    struct message_audioinfo audioinfo;
+
+    getinfo(&audioinfo);
 
     if (!audioinfo.rate || audioinfo.bits != 16 || !audioinfo.channels || audioinfo.channels > CHANNELS)
         return 0;
@@ -229,7 +219,10 @@ static unsigned int choose(struct wav *wav, struct output *output)
     if (wav->tag == TAG_PCM && wav->size == 2 && wav->rate == audioinfo.rate && wav->channels == audioinfo.channels)
         return 1;
 
-    initoutput(output, audioinfo.rate, audioinfo.channels);
+    output->rate = audioinfo.rate;
+    output->channels = audioinfo.channels;
+    output->framesize = audioinfo.channels * 2;
+    output->count = 0;
 
     return 2;
 
@@ -470,16 +463,6 @@ static unsigned int lookup(unsigned int source)
 
 }
 
-static unsigned int getframesize(void)
-{
-
-    struct message_audioinfo audioinfo = getinfo();
-    unsigned int size = audioinfo.channels * audioinfo.bits / 8;
-
-    return (size && size <= FRAMEMAX) ? size : 4;
-
-}
-
 static void ondata(struct message *message)
 {
 
@@ -489,7 +472,18 @@ static void ondata(struct message *message)
         unsigned int count;
 
         if (!framesize)
-            framesize = getframesize();
+        {
+
+            struct message_audioinfo audioinfo;
+
+            getinfo(&audioinfo);
+
+            framesize = audioinfo.channels * audioinfo.bits / 8;
+
+            if (!framesize || framesize > FRAMEMAX)
+                framesize = 4;
+
+        }
 
         framecount += buffer_write(frames, MESSAGE_SIZE + FRAMEMAX, message->data, message->length, framecount);
 
