@@ -966,7 +966,7 @@ static void onmain(struct message *message)
 
         render(&term);
 
-        while (channel_process() && channel_drain())
+        while (channel_wait(MESSAGE_FLAG_BLOCK))
         {
 
             if (term.changed)

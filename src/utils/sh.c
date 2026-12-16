@@ -761,7 +761,7 @@ static void run(char *pwd)
         while (job_count(&job))
         {
 
-            if (!channel_process())
+            if (!channel_wait(MESSAGE_FLAG_BLOCK))
             {
 
                 job_sendall(&job, MESSAGE_TYPE_INTERRUPT, 0, 0);

@@ -43,7 +43,13 @@ unsigned int fs_create(unsigned int target, unsigned int parent, unsigned int ty
     struct message_createresponse response;
 
     if (count > RECORD_NAMESIZE)
-        return channel_toolong();
+    {
+
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Control message too long\n");
+
+        return 0;
+
+    }
 
     buffer_clear(&message, sizeof (message));
     buffer_copy(message.name, buffer, count);
@@ -317,7 +323,27 @@ unsigned int fs_stat(unsigned int target, unsigned int id, struct record *record
 unsigned int fs_walk(unsigned int target, unsigned int parent, char *path)
 {
 
-    return channel_walk(target, parent, path + buffer_eachbyte(path, cstring_length(path), ':', 0));
+    struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
+    struct message_walkresponse response;
+    char *name = path + buffer_eachbyte(path, cstring_length(path), ':', 0);
+    unsigned int length = cstring_length(name);
+
+    if (length > MESSAGE_PATHSIZE)
+    {
+
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Control message too long\n");
+
+        return 0;
+
+    }
+
+    buffer_clear(&message, sizeof (message));
+    buffer_copy(message.path, name, length);
+
+    message.request.parent = parent;
+    message.request.length = length;
+
+    return (channel_request(target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
 
 }
 

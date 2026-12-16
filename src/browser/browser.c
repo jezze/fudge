@@ -2968,7 +2968,7 @@ static void onmain(struct message *message)
             if (config)
                 channel_send(config, MESSAGE_TYPE_LINK, cstring_length("browser"), "browser");
 
-            while ((loading.node || scripted[0]) ? channel_drain() : channel_process())
+            while (channel_wait((loading.node || scripted[0]) ? 0 : MESSAGE_FLAG_BLOCK))
             {
 
                 if (scripted[0])

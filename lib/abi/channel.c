@@ -3,6 +3,7 @@
 #include "page.h"
 #include "channel.h"
 #include "config.h"
+#include "fs.h"
 
 #define CHANNEL_EVENTS                  256
 #define CHANNEL_STATE_OPENED            0
@@ -19,6 +20,8 @@ static unsigned int polls;
 static unsigned int owner;
 static unsigned int exitcode;
 static struct message_pipe pipe;
+
+static unsigned int toolong(void);
 
 static void route(struct message_route *out, unsigned int target, unsigned int event)
 {
@@ -132,7 +135,7 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
             struct message_box box;
 
             if (state != CHANNEL_STATE_CLOSED)
-                channel_drain();
+                channel_wait(0);
             else
                 call_pick(0, &box, 0);
 
@@ -165,7 +168,7 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
     }
 
     else if (!page && count > MESSAGE_CONTROLSIZE)
-        return channel_toolong();
+        return toolong();
 
     return (deliver(0, target, event, count, data, page)) ? event : 0;
 
@@ -252,7 +255,7 @@ static unsigned int notify(unsigned int target, unsigned int level, unsigned int
     struct message_notify message;
 
     if (count >= MESSAGE_TEXTSIZE)
-        return channel_toolong();
+        return toolong();
 
     buffer_clear(&message, sizeof (struct message_notify));
     buffer_copy(message.text, text, count);
@@ -263,7 +266,7 @@ static unsigned int notify(unsigned int target, unsigned int level, unsigned int
 
 }
 
-unsigned int channel_toolong(void)
+static unsigned int toolong(void)
 {
 
     char *text = "Control message too long\n";
@@ -337,7 +340,7 @@ unsigned int channel_sendid(unsigned int target, unsigned int event, char *id)
     struct message_id message;
 
     if (cstring_length(id) >= MESSAGE_IDSIZE)
-        return channel_toolong();
+        return toolong();
 
     buffer_clear(&message, sizeof (struct message_id));
     buffer_copy(message.id, id, cstring_length(id));
@@ -352,7 +355,7 @@ unsigned int channel_sendpath(unsigned int target, char *path)
     struct message_path message;
 
     if (cstring_length(path) >= MESSAGE_PATHSIZE)
-        return channel_toolong();
+        return toolong();
 
     buffer_clear(&message, sizeof (struct message_path));
     buffer_copy(message.path, path, cstring_length(path));
@@ -414,17 +417,29 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 
 }
 
-unsigned int channel_process(void)
+unsigned int channel_wait(unsigned int flags)
 {
 
     struct message_box box;
+    unsigned int status;
 
-    if (pick(&box))
+    if (depth && flags)
+        return 0;
+
+    while (state != CHANNEL_STATE_CLOSED && (status = call_pick(0, &box, flags)) != MESSAGE_FAILED)
     {
 
-        dispatch(&box.message);
+        if (status == MESSAGE_OK)
+        {
 
-        return box.message.type;
+            dispatch(&box.message);
+
+            flags = 0;
+
+        }
+
+        else if (!flags)
+            return 1;
 
     }
 
@@ -432,30 +447,20 @@ unsigned int channel_process(void)
 
 }
 
-unsigned int channel_drain(void)
-{
-
-    struct message_box box;
-    unsigned int status = MESSAGE_FAILED;
-
-    while (state != CHANNEL_STATE_CLOSED && (status = call_pick(0, &box, 0)) == MESSAGE_OK)
-        dispatch(&box.message);
-
-    return state != CHANNEL_STATE_CLOSED && status == MESSAGE_RETRY;
-
-}
-
 void channel_hold(void)
 {
 
-    while (channel_process());
+    while (channel_wait(MESSAGE_FLAG_BLOCK));
 
 }
 
 void channel_loop(void)
 {
 
-    while (state == CHANNEL_STATE_OPENED && channel_process());
+    struct message_box box;
+
+    while (state == CHANNEL_STATE_OPENED && pick(&box))
+        dispatch(&box.message);
 
 }
 
@@ -497,30 +502,10 @@ struct message *channel_poll(unsigned int source, unsigned int event)
 
 }
 
-unsigned int channel_walk(unsigned int target, unsigned int parent, char *path)
-{
-
-    struct {struct message_walkrequest request; char path[MESSAGE_PATHSIZE];} message;
-    struct message_walkresponse response;
-    unsigned int length = cstring_length(path);
-
-    if (length > MESSAGE_PATHSIZE)
-        return channel_toolong();
-
-    buffer_clear(&message, sizeof (message));
-    buffer_copy(message.path, path, length);
-
-    message.request.parent = parent;
-    message.request.length = length;
-
-    return (channel_request(target, MESSAGE_TYPE_WALKREQUEST, sizeof (message), &message, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response)) ? response.id : 0;
-
-}
-
 unsigned int channel_lookup(char *name)
 {
 
-    return channel_walk(MESSAGE_ROOT, 0, name);
+    return fs_walk(MESSAGE_ROOT, 0, name);
 
 }
 

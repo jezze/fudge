@@ -616,7 +616,7 @@ int SDL_PushEvent(SDL_Event *event)
 int SDL_PollEvent(SDL_Event *event)
 {
 
-    if (!closed && !channel_drain())
+    if (!closed && !channel_wait(0))
         closed = 1;
 
     if (!closed && wanted != fullscreen)
@@ -650,7 +650,7 @@ void SDL_Delay(Uint32 ms)
     while (!closed && ticks < target)
     {
 
-        if (!channel_process())
+        if (!channel_wait(MESSAGE_FLAG_BLOCK))
             closed = 1;
 
     }

@@ -673,7 +673,7 @@ static void switchscreen(unsigned int on)
 void I_StartTic(void)
 {
 
-    if (!channel_drain())
+    if (!channel_wait(0))
         I_SafeExit(0);
 
     if (wanted != fullscreen)

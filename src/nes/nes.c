@@ -454,7 +454,7 @@ static void run(void)
 
     unsigned int rateframes = (emulator.type == PAL) ? PAL_FRAME_RATE : NTSC_FRAME_RATE;
 
-    while (channel_drain())
+    while (channel_wait(0))
     {
 
         unsigned int due;
@@ -486,7 +486,7 @@ static void run(void)
 
         }
 
-        else if (!channel_process())
+        else if (!channel_wait(MESSAGE_FLAG_BLOCK))
             break;
 
     }

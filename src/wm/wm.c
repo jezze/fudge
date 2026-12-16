@@ -1675,7 +1675,7 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
     if (count >= MESSAGE_TEXTSIZE)
     {
 
-        channel_toolong();
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Control message too long\n");
 
         return;
 
@@ -3074,7 +3074,7 @@ static void sendselect(struct widget *item)
         if (cstring_write_fmt(pairs, EVENTPAIRS_SIZE, 0, " value \"%s\"\\0", (text) ? strpool_getstring(text->attributes.label) : "") < EVENTPAIRS_SIZE)
             sendevent(select, select->attributes.onselect, pairs, "");
         else
-            channel_toolong();
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Control message too long\n");
 
     }
 
@@ -4191,7 +4191,7 @@ static void onmain(struct message *message)
     if (cstring_length(config_getstring("startup")))
         system_run(0, "sh %s &", config_getstring("startup"));
 
-    while (channel_process() && channel_drain())
+    while (channel_wait(MESSAGE_FLAG_BLOCK))
     {
 
         if (state.reconfigure)

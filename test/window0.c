@@ -71,7 +71,7 @@ static void onmain(struct message *message)
     for (i = 0; i < WINDOW; i++)
         channel_send(peer, MESSAGE_TYPE_INFO, sizeof (unsigned int), &i);
 
-    while (received < WINDOW && channel_process());
+    while (received < WINDOW && channel_wait(MESSAGE_FLAG_BLOCK));
 
     if (received != WINDOW)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%u of %u echoes\n", &received, &i);

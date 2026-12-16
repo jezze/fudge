@@ -2,7 +2,6 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_give(unsigned int target, unsigned int event, unsigned int count, void *page);
 unsigned int channel_forward(unsigned int target, unsigned int event, struct message *message);
 unsigned int channel_send_fmt(unsigned int target, unsigned int event, char *fmt, ...);
-unsigned int channel_toolong(void);
 unsigned int channel_sendid(unsigned int target, unsigned int event, char *id);
 unsigned int channel_sendpath(unsigned int target, char *path);
 unsigned int channel_send_fmtv(unsigned int target, unsigned int event, char *fmt, void **args);
@@ -10,12 +9,10 @@ unsigned int channel_notify(unsigned int target, unsigned int level, char *fmt, 
 unsigned int channel_notifyv(unsigned int target, unsigned int level, char *fmt, void **args);
 struct message *channel_ask(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, struct message_box *box);
 unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer);
-unsigned int channel_process(void);
-unsigned int channel_drain(void);
+unsigned int channel_wait(unsigned int flags);
 void channel_hold(void);
 void channel_loop(void);
 struct message *channel_poll(unsigned int source, unsigned int event);
-unsigned int channel_walk(unsigned int target, unsigned int parent, char *path);
 unsigned int channel_lookup(char *name);
 unsigned int channel_announce(char *name);
 void channel_bind(unsigned int event, void (*callback)(struct message *message));

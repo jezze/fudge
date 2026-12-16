@@ -324,13 +324,13 @@ static void switchscreen(unsigned int on)
 static void run(void)
 {
 
-    while (channel_drain())
+    while (channel_wait(0))
     {
 
         if (wanted != fullscreen)
             switchscreen(wanted);
 
-        if (!channel_process())
+        if (!channel_wait(MESSAGE_FLAG_BLOCK))
             break;
 
     }
