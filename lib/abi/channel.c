@@ -20,80 +20,39 @@ static unsigned int owner;
 static unsigned int exitcode;
 static struct message_pipe pipe;
 
-static struct message_route *findroute(unsigned int target, unsigned int event)
+static void route(struct message_route *out, unsigned int target, unsigned int event)
 {
 
     unsigned int i;
 
+    out->event = event;
+    out->to = event;
+    out->target = target;
+
     if (target != owner && !(pipe.prev && target == pipe.prev))
-        return 0;
+        return;
 
     for (i = 0; i < pipe.nroutes; i++)
     {
 
         if (pipe.routes[i].event == event)
-            return &pipe.routes[i];
+        {
+
+            out->to = pipe.routes[i].to;
+            out->target = (pipe.routes[i].target) ? pipe.routes[i].target : owner;
+
+            return;
+
+        }
 
     }
-
-    return 0;
-
-}
-
-static unsigned int resolve(unsigned int target)
-{
-
-    return (target) ? target : owner;
-
-}
-
-static unsigned int routeevent(unsigned int target, unsigned int event)
-{
-
-    struct message_route *found = findroute(target, event);
-
-    return (found) ? found->to : event;
-
-}
-
-static unsigned int routetarget(unsigned int target, unsigned int event)
-{
-
-    struct message_route *found = findroute(target, event);
-
-    return (found) ? resolve(found->target) : target;
-
-}
-
-static void setpipe(struct message *message)
-{
-
-    struct message_pipe *received = message_validate(MESSAGE_TYPE_PIPE, message->data, message->length);
-
-    if (received)
-    {
-
-        buffer_copy(&pipe, received, sizeof (struct message_pipe));
-
-        if (pipe.nroutes > PIPE_ROUTES)
-            pipe.nroutes = PIPE_ROUTES;
-
-        if (pipe.nterms > PIPE_ROUTES)
-            pipe.nterms = PIPE_ROUTES;
-
-    }
-
-}
-
-static unsigned int canpick(void)
-{
-
-    return state != CHANNEL_STATE_CLOSED;
 
 }
 
 static void apply(struct message *message)
 {
+
+    struct message_pipe *received;
 
     switch (message->type)
     {
@@ -104,7 +63,20 @@ static void apply(struct message *message)
         break;
 
     case MESSAGE_TYPE_PIPE:
-        setpipe(message);
+        received = message_validate(MESSAGE_TYPE_PIPE, message->data, message->length);
+
+        if (received)
+        {
+
+            buffer_copy(&pipe, received, sizeof (struct message_pipe));
+
+            if (pipe.nroutes > PIPE_ROUTES)
+                pipe.nroutes = PIPE_ROUTES;
+
+            if (pipe.nterms > PIPE_ROUTES)
+                pipe.nterms = PIPE_ROUTES;
+
+        }
 
         break;
 
@@ -126,7 +98,7 @@ static void apply(struct message *message)
 static unsigned int pick(struct message_box *box)
 {
 
-    while (!depth && canpick())
+    while (!depth && state != CHANNEL_STATE_CLOSED)
     {
 
         switch (call_pick(0, box, MESSAGE_FLAG_BLOCK))
@@ -155,7 +127,16 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
     {
 
         if (!(status & MESSAGE_KERNEL))
-            channel_drain();
+        {
+
+            struct message_box box;
+
+            if (state != CHANNEL_STATE_CLOSED)
+                channel_drain();
+            else
+                call_pick(0, &box, 0);
+
+        }
 
     }
 
@@ -163,57 +144,79 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 
 }
 
-static unsigned int isrequest(unsigned int event)
+static unsigned int place(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
 {
 
-    switch (event)
+    if (!page && message_isdata(event))
     {
 
-    case MESSAGE_TYPE_INFO:
-    case MESSAGE_TYPE_WALKREQUEST:
-    case MESSAGE_TYPE_READREQUEST:
-    case MESSAGE_TYPE_WRITEREQUEST:
-    case MESSAGE_TYPE_STATREQUEST:
-    case MESSAGE_TYPE_CREATEREQUEST:
-    case MESSAGE_TYPE_REMOVEREQUEST:
-        return 1;
+        void *copy;
+
+        if (count > PAGE_SIZE)
+            return 0;
+
+        copy = page_alloc();
+
+        buffer_copy(copy, data, count);
+
+        page = page_number(copy);
+        data = 0;
 
     }
 
-    return 0;
+    else if (!page && count > MESSAGE_CONTROLSIZE)
+        return channel_toolong();
+
+    return (deliver(0, target, event, count, data, page)) ? event : 0;
 
 }
 
-static unsigned int handedpage(struct message *message)
+static void unhandled(struct message *message)
 {
 
     struct message_readrequest *readrequest;
     struct message_writerequest *writerequest;
+    struct message_route notifyroute;
+    struct message_notify notify;
+    void *data = 0;
 
     switch (message->type)
     {
 
     case MESSAGE_TYPE_READREQUEST:
         readrequest = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
+        data = (readrequest) ? page_address(readrequest->page) : 0;
 
-        return (readrequest) ? readrequest->page : 0;
+        break;
 
     case MESSAGE_TYPE_WRITEREQUEST:
         writerequest = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
+        data = (writerequest) ? page_address(writerequest->page) : 0;
 
-        return (writerequest) ? writerequest->page : 0;
+        break;
+
+    case MESSAGE_TYPE_INFO:
+    case MESSAGE_TYPE_WALKREQUEST:
+    case MESSAGE_TYPE_STATREQUEST:
+    case MESSAGE_TYPE_CREATEREQUEST:
+    case MESSAGE_TYPE_REMOVEREQUEST:
+        break;
+
+    case MESSAGE_TYPE_NOTIFY:
+        if (owner && message->source != owner)
+        {
+
+            route(&notifyroute, owner, MESSAGE_TYPE_NOTIFY);
+            place(notifyroute.target, notifyroute.to, message->length, message->data, 0);
+
+        }
+
+        return;
+
+    default:
+        return;
 
     }
-
-    return 0;
-
-}
-
-static void refuse(struct message *message)
-{
-
-    void *data = page_address(handedpage(message));
-    struct message_notify notify;
 
     buffer_clear(&notify, sizeof (struct message_notify));
     cstring_write(notify.text, MESSAGE_TEXTSIZE, "Request not supported", 0);
@@ -223,12 +226,10 @@ static void refuse(struct message *message)
     if (data)
         buffer_copy(data, &notify, sizeof (struct message_notify));
 
-    if (!data || !deliver(0, message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), 0, page_number(data)))
-        deliver(0, message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &notify, 0);
+    if (!data || !place(message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), 0, page_number(data)))
+        place(message->source, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &notify, 0);
 
 }
-
-static unsigned int place(unsigned int target, unsigned int event, unsigned int count, void *data);
 
 static void dispatch(struct message *message)
 {
@@ -240,10 +241,8 @@ static void dispatch(struct message *message)
 
     if (message->type < CHANNEL_EVENTS && listeners[message->type])
         listeners[message->type](message);
-    else if (isrequest(message->type))
-        refuse(message);
-    else if (message->type == MESSAGE_TYPE_NOTIFY && owner && message->source != owner)
-        place(routetarget(owner, MESSAGE_TYPE_NOTIFY), routeevent(owner, MESSAGE_TYPE_NOTIFY), message->length, message->data);
+    else
+        unhandled(message);
 
 }
 
@@ -260,7 +259,7 @@ static unsigned int notify(unsigned int target, unsigned int level, unsigned int
 
     message.level = level;
 
-    return channel_send(resolve(target), MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &message);
+    return channel_send((target) ? target : owner, MESSAGE_TYPE_NOTIFY, sizeof (struct message_notify), &message);
 
 }
 
@@ -276,34 +275,10 @@ unsigned int channel_toolong(void)
 
 }
 
-static unsigned int place(unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    if (message_isdata(event))
-    {
-
-        void *page;
-
-        if (count > PAGE_SIZE)
-            return 0;
-
-        page = page_alloc();
-
-        buffer_copy(page, data, count);
-
-        return (deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
-
-    }
-
-    if (count > MESSAGE_CONTROLSIZE)
-        return channel_toolong();
-
-    return (deliver(0, target, event, count, data, 0)) ? event : 0;
-
-}
-
 unsigned int channel_send(unsigned int target, unsigned int event, unsigned int count, void *data)
 {
+
+    struct message_route found;
 
     if (event == MESSAGE_TYPE_NOTIFY)
     {
@@ -318,31 +293,37 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 
     }
 
-    return place(routetarget(target, event), routeevent(target, event), count, data);
+    route(&found, target, event);
+
+    return place(found.target, found.to, count, data, 0);
 
 }
 
 unsigned int channel_give(unsigned int target, unsigned int event, unsigned int count, void *page)
 {
 
-    return (deliver(0, target, event, count, 0, page_number(page))) ? event : 0;
+    unsigned int number = page_number(page);
+
+    return (number) ? place(target, event, count, 0, number) : 0;
 
 }
 
 unsigned int channel_forward(unsigned int target, unsigned int event, struct message *message)
 {
 
-    unsigned int to = routeevent(target, event);
+    struct message_route found;
 
-    if (message->page && message_isdata(to))
+    route(&found, target, event);
+
+    if (message->page && message_isdata(found.to))
     {
 
-        if (!deliver(0, routetarget(target, event), to, message->length, 0, message->page))
+        if (!place(found.target, found.to, message->length, 0, message->page))
             return 0;
 
         message->page = 0;
 
-        return to;
+        return found.to;
 
     }
 
@@ -457,14 +438,10 @@ unsigned int channel_drain(void)
     struct message_box box;
     unsigned int status = MESSAGE_FAILED;
 
-    while (canpick() && (status = call_pick(0, &box, 0)) == MESSAGE_OK)
-    {
-
+    while (state != CHANNEL_STATE_CLOSED && (status = call_pick(0, &box, 0)) == MESSAGE_OK)
         dispatch(&box.message);
 
-    }
-
-    return canpick() && status == MESSAGE_RETRY;
+    return state != CHANNEL_STATE_CLOSED && status == MESSAGE_RETRY;
 
 }
 
@@ -581,7 +558,7 @@ void channel_exit(void)
     unsigned int i;
 
     for (i = 0; i < pipe.nterms; i++)
-        place(resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
+        place((pipe.terms[i].target) ? pipe.terms[i].target : owner, pipe.terms[i].to, 0, 0, 0);
 
     if (owner)
     {
@@ -590,21 +567,7 @@ void channel_exit(void)
 
         message.code = exitcode;
 
-        place(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
-
-    }
-
-}
-
-static void abortplace(unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    while ((call_place(0, target, event, count, data, 0) & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
-    {
-
-        struct message_box box;
-
-        call_pick(0, &box, 0);
+        place(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message, 0);
 
     }
 
@@ -613,35 +576,16 @@ static void abortplace(unsigned int target, unsigned int event, unsigned int cou
 void channel_abort(void)
 {
 
-    unsigned int i;
+    char *text = "Process aborted\n";
+
+    state = CHANNEL_STATE_CLOSED;
 
     if (owner)
-    {
+        notify(owner, MESSAGE_NOTIFY_ERROR, cstring_length(text), text);
 
-        struct message_notify message;
+    exitcode = MESSAGE_STATUS_ABORTED;
 
-        buffer_clear(&message, sizeof (struct message_notify));
-        buffer_copy(message.text, "Process aborted\n", 16);
-
-        message.level = MESSAGE_NOTIFY_ERROR;
-
-        abortplace(routetarget(owner, MESSAGE_TYPE_NOTIFY), routeevent(owner, MESSAGE_TYPE_NOTIFY), sizeof (struct message_notify), &message);
-
-    }
-
-    for (i = 0; i < pipe.nterms; i++)
-        abortplace(resolve(pipe.terms[i].target), pipe.terms[i].to, 0, 0);
-
-    if (owner)
-    {
-
-        struct message_status message;
-
-        message.code = MESSAGE_STATUS_ABORTED;
-
-        abortplace(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message);
-
-    }
+    channel_exit();
 
 }
 
