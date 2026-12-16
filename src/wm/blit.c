@@ -460,7 +460,7 @@ void blit_frame(struct blit_display *display, struct util_region *region, int li
 
 }
 
-void blit_raw(struct blit_display *display, unsigned int *data, unsigned int width, unsigned int height, int line, int x, int y, unsigned int w, unsigned int h, int x0, int x2)
+void blit_raw(struct blit_display *display, unsigned int *data, unsigned int *palette, unsigned int colors, unsigned int width, unsigned int height, int line, int x, int y, unsigned int w, unsigned int h, int x0, int x2)
 {
 
     int start = util_max(x0, x);
@@ -481,7 +481,7 @@ void blit_raw(struct blit_display *display, unsigned int *data, unsigned int wid
         for (i = start; i < end; i++)
         {
 
-            unsigned int pixel = row[source];
+            unsigned int pixel = (palette) ? ((row[source] < colors) ? palette[row[source]] : 0) : row[source];
             unsigned int alpha = pixel >> 24;
 
             if (alpha == 0xFF || (display->opaque && alpha))

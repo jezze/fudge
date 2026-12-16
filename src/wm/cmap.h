@@ -20,4 +20,5 @@
 #define CMAP_COLORS                     19
 
 unsigned int cmap_get(unsigned int color);
+unsigned int cmap_find(char *name, unsigned int length);
 void cmap_set(char *name, unsigned int value);

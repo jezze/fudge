@@ -1050,9 +1050,16 @@ static void rendermedia(struct blit_display *display, struct widget *widget, int
 {
 
     struct pool_rawresource *resource = widget->resource;
+    unsigned int palette[WIDGET_PALETTE + 1];
+    unsigned int i;
+
+    palette[0] = 0;
+
+    for (i = 0; i < WIDGET_PALETTE; i++)
+        palette[i + 1] = (widget->palette[i] < CMAP_COLORS) ? cmap_get(widget->palette[i]) : 0;
 
     if (resource && resource->data)
-        blit_raw(display, resource->data, widget->attributes.width, widget->attributes.height, line, widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h, x0, x2);
+        blit_raw(display, resource->data, (widget->attributes.palette) ? palette : 0, WIDGET_PALETTE + 1, widget->attributes.width, widget->attributes.height, line, widget->placement.position.x, widget->placement.position.y, widget->placement.size.w, widget->placement.size.h, x0, x2);
 
 }
 

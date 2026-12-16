@@ -5,6 +5,27 @@
 #include "attr.h"
 #include "widget.h"
 #include "strpool.h"
+#include "cmap.h"
+
+static void setpalette(struct widget *widget)
+{
+
+    char *names = (widget->attributes.palette) ? strpool_getstring(widget->attributes.palette) : "";
+    unsigned int length = cstring_length(names);
+    unsigned int offset = 0;
+    unsigned int i;
+
+    for (i = 0; i < WIDGET_PALETTE; i++)
+    {
+
+        unsigned int count = (offset < length) ? buffer_findbyte(names + offset, length - offset, ' ') : 0;
+
+        widget->palette[i] = (count) ? cmap_find(names + offset, count) : CMAP_COLORS;
+        offset += count + 1;
+
+    }
+
+}
 
 void widget_setattribute(struct widget *widget, unsigned int attribute, char *value)
 {
@@ -114,6 +135,13 @@ void widget_setattribute(struct widget *widget, unsigned int attribute, char *va
 
         break;
 
+    case ATTR_PALETTE:
+        widget->attributes.palette = attr_update(ATTR_PALETTE, value, widget->attributes.palette);
+
+        setpalette(widget);
+
+        break;
+
     case ATTR_SOURCE:
         widget->attributes.source = attr_update(ATTR_SOURCE, value, widget->attributes.source);
 
@@ -175,6 +203,7 @@ void widget_unsetattributes(struct widget *widget)
     widget_setattribute(widget, ATTR_ONSELECT, 0);
     widget_setattribute(widget, ATTR_OVERFLOW, 0);
     widget_setattribute(widget, ATTR_PADDING, 0);
+    widget_setattribute(widget, ATTR_PALETTE, 0);
     widget_setattribute(widget, ATTR_SOURCE, 0);
     widget_setattribute(widget, ATTR_SPACING, 0);
     widget_setattribute(widget, ATTR_SPAN, 0);
@@ -304,6 +333,7 @@ void widget_copyattributes(struct widget *widget, struct widget *from)
     copyattribute(widget, ATTR_ONRESIZE, from->attributes.onresize);
     copyattribute(widget, ATTR_ONSCROLL, from->attributes.onscroll);
     copyattribute(widget, ATTR_ONSELECT, from->attributes.onselect);
+    copyattribute(widget, ATTR_PALETTE, from->attributes.palette);
     copyattribute(widget, ATTR_SOURCE, from->attributes.source);
 
 }

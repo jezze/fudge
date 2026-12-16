@@ -24,7 +24,7 @@
 #define TEMPLATE_SIZE                   4096
 #define STRBUFFER_SIZE                  4096
 #define NUM_WIDGETS                     12
-#define NUM_ATTRIBUTES                  27
+#define NUM_ATTRIBUTES                  28
 
 static struct util_token commands[NUM_COMMANDS] =
 {
@@ -74,6 +74,7 @@ static struct util_token attributes[NUM_ATTRIBUTES] =
     {ATTR_ONSELECT, "onselect"},
     {ATTR_OVERFLOW, "overflow"},
     {ATTR_PADDING, "padding"},
+    {ATTR_PALETTE, "palette"},
     {ATTR_SCROLL, "scroll"},
     {ATTR_SOURCE, "source"},
     {ATTR_SPACING, "spacing"},

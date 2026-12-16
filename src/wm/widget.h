@@ -10,6 +10,7 @@
 #define WIDGET_TYPE_CYCLE               18
 #define WIDGET_TYPE_EACH                21
 #define WIDGET_TYPE_ICON                22
+#define WIDGET_PALETTE                  4
 
 struct widget_attributes
 {
@@ -33,6 +34,7 @@ struct widget_attributes
     unsigned int onselect;
     unsigned int overflow;
     unsigned int padding;
+    unsigned int palette;
     unsigned int source;
     unsigned int spacing;
     unsigned int span;
@@ -101,6 +103,7 @@ struct widget
     struct util_position rowstart;
     struct util_position rowstop;
     struct widget_attributes attributes;
+    unsigned int palette[WIDGET_PALETTE];
 
 };
 

@@ -101,6 +101,7 @@ unsigned int attr_update(unsigned int attribute, char *value, unsigned int curre
     case ATTR_ONRESIZE:
     case ATTR_ONSCROLL:
     case ATTR_ONSELECT:
+    case ATTR_PALETTE:
     case ATTR_SOURCE:
         return getstring(current, value);
 
