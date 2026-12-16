@@ -69,6 +69,7 @@ static void fill(struct paint_canvas *canvas, int x, int y, int w, int h, unsign
 }
 
 static int root(int value);
+static int paintlength(struct css_length *length, int base);
 
 static int max(int a, int b)
 {
@@ -590,9 +591,10 @@ static void paintinset(struct paint_canvas *canvas, struct layout_box *box, stru
 
 }
 
-static void fitpicture(struct layout_picture *picture, unsigned int fit, struct paint_area *area, struct paint_area *dest)
+static void fitpicture(struct layout_picture *picture, struct css_style *style, struct paint_area *area, struct paint_area *dest)
 {
 
+    unsigned int fit = style->objectfit;
     int rw = (picture->ratiowidth) ? (int)picture->ratiowidth : (int)picture->columns;
     int rh = (picture->ratioheight) ? (int)picture->ratioheight : (int)picture->rows;
     unsigned int wide = area->w * rh > area->h * rw;
@@ -623,8 +625,8 @@ static void fitpicture(struct layout_picture *picture, unsigned int fit, struct 
 
     }
 
-    dest->x = area->x + (area->w - dest->w) / 2;
-    dest->y = area->y + (area->h - dest->h) / 2;
+    dest->x = area->x + paintlength(&style->objectposition[0], area->w - dest->w);
+    dest->y = area->y + paintlength(&style->objectposition[1], area->h - dest->h);
 
 }
 
@@ -1614,6 +1616,20 @@ static unsigned int canvasnode(struct layout *layout)
 
 }
 
+unsigned int paint_getfitted(struct layout *layout, unsigned int node, struct paint_area *dest)
+{
+
+    struct paint_area area = paint_getcontent(layout, node);
+
+    if (!layout->picture[node] || !layout->boxes[node].placed)
+        return 0;
+
+    fitpicture(&layout->pictures[layout->picture[node] - 1], &layout->styles[node], &area, dest);
+
+    return dest->w > 0 && dest->h > 0;
+
+}
+
 unsigned int paint_gettile(struct layout *layout, unsigned int node, struct paint_area *tile)
 {
 
@@ -1772,7 +1788,7 @@ static void paintboxes(struct paint_canvas *canvas, struct layout *layout, unsig
 
                     struct paint_area dest;
 
-                    fitpicture(picture, style->objectfit, &area, &dest);
+                    fitpicture(picture, style, &area, &dest);
                     paintpicture(canvas, picture, &dest, &area, box, &corners, style->opacity);
 
                 }

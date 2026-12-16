@@ -10,6 +10,7 @@
 #include "svg.h"
 
 #define DEPTH                           16
+#define VIEWBOXSIZE                     64
 #define PROPERTIES                      11
 #define STYLES                          8
 #define PAINT_NONE                      0
@@ -818,6 +819,12 @@ static struct viewport fitviewbox(char *viewbox, char *aspect, int width, int he
     sx = svg_divfix(width, values[2]);
     sy = svg_divfix(height, values[3]);
 
+    if (svg_mulfix(values[2], sx) < width)
+        sx++;
+
+    if (svg_mulfix(values[3], sy) < height)
+        sy++;
+
     if (!(aspect && cstring_match(aspect, "none")))
     {
 
@@ -1095,13 +1102,48 @@ static unsigned int isemptyviewbox(char *viewbox)
 
 }
 
+static unsigned int isplainnumber(char *text)
+{
+
+    unsigned int i;
+
+    if (!text || !text[0])
+        return 0;
+
+    for (i = 0; text[i]; i++)
+    {
+
+        if (!((text[i] >= '0' && text[i] <= '9') || text[i] == '.'))
+            return 0;
+
+    }
+
+    return i < VIEWBOXSIZE / 2 - 4;
+
+}
+
 void svg_render(struct svg_canvas *canvas, struct html_document *document, struct css_sheet *sheet, unsigned int root, unsigned int color, unsigned int fill)
 {
 
     struct state state;
     int width = (int)canvas->width << 16;
     int height = (int)canvas->height << 16;
-    struct viewport viewport = fitviewbox(html_getattribute(document, root, "viewbox"), html_getattribute(document, root, "preserveaspectratio"), width, height);
+    char *viewbox = html_getattribute(document, root, "viewbox");
+    char *imagewidth = html_getattribute(document, root, "width");
+    char *imageheight = html_getattribute(document, root, "height");
+    char synthesized[VIEWBOXSIZE];
+    struct viewport viewport;
+
+    if (!viewbox && !sheet && isplainnumber(imagewidth) && isplainnumber(imageheight))
+    {
+
+        cstring_write_fmt(synthesized, VIEWBOXSIZE, 0, "0 0 %s %s\0", imagewidth, imageheight);
+
+        viewbox = synthesized;
+
+    }
+
+    viewport = fitviewbox(viewbox, html_getattribute(document, root, "preserveaspectratio"), width, height);
 
     if (!canvas->width || canvas->width > SVG_WIDTH || !canvas->height || isemptyviewbox(html_getattribute(document, root, "viewbox")))
         return;

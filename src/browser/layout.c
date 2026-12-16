@@ -2121,6 +2121,7 @@ static void queueabsolute(struct layout *layout, unsigned int node, int x, int y
     absolute = &layout->absolutes[layout->absolutecount++];
     absolute->node = node;
     absolute->parent = 0;
+    absolute->gridded = 0;
     absolute->x = x;
     absolute->y = y;
 
@@ -4157,6 +4158,46 @@ static unsigned int needsgridrestretch(struct layout *layout, struct css_style *
 
 }
 
+static int gridedge(struct css_gridline *line, struct css_gridline *other, unsigned int count, int *positions, int origin, int gap, unsigned int end)
+{
+
+    int index = lineindex(line, count);
+    int otherindex = lineindex(other, count);
+
+    if (index < 0 && line->span && otherindex >= 0)
+        index = (end) ? otherindex + (int)line->span : otherindex - (int)line->span;
+
+    if (index < 0 || index > (int)count)
+        return LAYOUT_AUTOEDGE;
+
+    return origin + positions[index] - ((end && index > 0) ? gap : 0);
+
+}
+
+static void recordgridareas(struct layout *layout, unsigned int node, struct layout_grid *state, unsigned int count, unsigned int rows, int left, int columngap, int rowgap)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < layout->absolutecount; i++)
+    {
+
+        struct layout_absolute *absolute = &layout->absolutes[i];
+        struct css_style *style = getstyle(layout, absolute->node);
+
+        if (absolute->parent != node)
+            continue;
+
+        absolute->arealeft = gridedge(&style->gridlines[CSS_GRIDCOLUMNSTART], &style->gridlines[CSS_GRIDCOLUMNEND], count, state->offsets, left, columngap, 0);
+        absolute->arearight = gridedge(&style->gridlines[CSS_GRIDCOLUMNEND], &style->gridlines[CSS_GRIDCOLUMNSTART], count, state->offsets, left, columngap, 1);
+        absolute->areatop = (rows) ? gridedge(&style->gridlines[CSS_GRIDROWSTART], &style->gridlines[CSS_GRIDROWEND], rows, state->tops, 0, rowgap, 0) : LAYOUT_AUTOEDGE;
+        absolute->areabottom = (rows) ? gridedge(&style->gridlines[CSS_GRIDROWEND], &style->gridlines[CSS_GRIDROWSTART], rows, state->tops, 0, rowgap, 1) : LAYOUT_AUTOEDGE;
+        absolute->gridded = absolute->arealeft != LAYOUT_AUTOEDGE || absolute->arearight != LAYOUT_AUTOEDGE || absolute->areatop != LAYOUT_AUTOEDGE || absolute->areabottom != LAYOUT_AUTOEDGE;
+
+    }
+
+}
+
 static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int node)
 {
 
@@ -4278,8 +4319,10 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             if (item->row != r)
                 continue;
 
-            if (itemstyle->width.unit == CSS_UNIT_PX || itemstyle->width.unit == CSS_UNIT_PERCENT || (justify != CSS_FLEX_AUTO && justify != CSS_FLEX_STRETCH))
+            if (itemstyle->width.unit == CSS_UNIT_PX || itemstyle->width.unit == CSS_UNIT_PERCENT)
                 item->size = min(basesize(layout, item->node, span, 0), inside);
+            else if (justify != CSS_FLEX_AUTO && justify != CSS_FLEX_STRETCH)
+                item->size = min(basesize(layout, item->node, span, 0), max(inside, measuremin(layout, item->node)));
             else
                 item->size = inside;
 
@@ -4391,6 +4434,9 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
         alignflexitem(layout, item, getalign(style, getstyle(layout, item->node)), gridspan(&state, item, rows, rowgap) - item->mt - item->height - item->mb, 0);
 
     }
+
+    if (!layout->measuring)
+        recordgridareas(layout, node, &state, count, rows, flow->left, columngap, rowgap);
 
     layout->flexcount = base;
     layout->griddepth--;
@@ -5262,12 +5308,12 @@ static unsigned int findinline(struct layout *layout, unsigned int node, unsigne
 
 }
 
-static struct area getcontaining(struct layout *layout, unsigned int container, unsigned int node)
+static struct area getcontaining(struct layout *layout, unsigned int container, struct layout_absolute *absolute)
 {
 
     struct css_style *style = getstyle(layout, container);
     struct layout_box *box = &layout->boxes[container];
-    unsigned int owner = findinline(layout, node, container);
+    unsigned int owner = findinline(layout, absolute->node, container);
     unsigned int found = 0;
     struct area area;
     int right = 0;
@@ -5284,6 +5330,23 @@ static struct area getcontaining(struct layout *layout, unsigned int container, 
 
         area.y = 0;
         area.h = layout->viewheight;
+
+    }
+
+    if (absolute->gridded && absolute->parent == container)
+    {
+
+        int x0 = (absolute->arealeft != LAYOUT_AUTOEDGE) ? absolute->arealeft : area.x;
+        int x1 = (absolute->arearight != LAYOUT_AUTOEDGE) ? absolute->arearight : area.x + area.w;
+        int y0 = (absolute->areatop != LAYOUT_AUTOEDGE) ? absolute->areatop : area.y;
+        int y1 = (absolute->areabottom != LAYOUT_AUTOEDGE) ? absolute->areabottom : area.y + area.h;
+
+        area.x = x0;
+        area.y = y0;
+        area.w = max(x1 - x0, 0);
+        area.h = max(y1 - y0, 0);
+
+        return area;
 
     }
 
@@ -5391,7 +5454,7 @@ static int flexstatic(struct layout *layout, unsigned int parent, unsigned int c
 static void placeabsolute(struct layout *layout, unsigned int container, struct layout_absolute *absolute)
 {
 
-    struct area area = getcontaining(layout, container, absolute->node);
+    struct area area = getcontaining(layout, container, absolute);
     struct css_style *style = getstyle(layout, absolute->node);
     int cx = area.x;
     int cy = area.y;
@@ -5449,10 +5512,18 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
     else
         width = measure(layout, absolute->node, (haswidth) ? cw : max(cw - left - right, 0));
 
+    if (absolute->gridded && absolute->parent == container)
+    {
+
+        absolute->x = cx;
+        absolute->y = cy;
+
+    }
+
     x = (hasleft) ? cx + left : (hasright) ? cx + cw - right - ml - width - mr : absolute->x;
     y = ((hastop) ? cy + resolve(&style->inset[CSS_TOP], ch) : absolute->y) + mt;
 
-    if (absolute->parent && !hasleft && !hasright)
+    if (absolute->parent && getstyle(layout, absolute->parent)->flexbox && !hasleft && !hasright)
         x += flexstatic(layout, absolute->parent, absolute->node, ml + width + mr, 0);
 
     height = placesized(layout, absolute->node, x, y, ml, mr, width);
@@ -5461,7 +5532,7 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
 
     if (!hastop && hasbottom)
         translate(layout, absolute->node, fragmentstart, layout->fragmentcount, 0, cy + ch - resolve(&style->inset[CSS_BOTTOM], ch) - mb - height - y, 1);
-    else if (!hastop && absolute->parent)
+    else if (!hastop && absolute->parent && getstyle(layout, absolute->parent)->flexbox)
         translate(layout, absolute->node, fragmentstart, layout->fragmentcount, 0, flexstatic(layout, absolute->parent, absolute->node, mt + height + mb, 1), 1);
     else if (!hastop)
         translate(layout, absolute->node, fragmentstart, layout->fragmentcount, 0, staticshift(layout, absolute->node, y - mt, mt + height + mb), 1);
@@ -5483,7 +5554,7 @@ static void queuechildren(struct layout *layout, unsigned int node, int x, int y
 
             queueabsolute(layout, child, x, y);
 
-            if (getstyle(layout, node)->flexbox && !layout->measuring && layout->absolutecount && layout->absolutes[layout->absolutecount - 1].node == child)
+            if ((getstyle(layout, node)->flexbox || getstyle(layout, node)->gridbox) && !layout->measuring && layout->absolutecount && layout->absolutes[layout->absolutecount - 1].node == child)
                 layout->absolutes[layout->absolutecount - 1].parent = node;
 
         }
@@ -5514,6 +5585,11 @@ static void placeabsolutes(struct layout *layout, unsigned int node, unsigned in
 
         absolute.node = layout->absolutes[i].node;
         absolute.parent = layout->absolutes[i].parent;
+        absolute.gridded = layout->absolutes[i].gridded;
+        absolute.arealeft = layout->absolutes[i].arealeft;
+        absolute.arearight = layout->absolutes[i].arearight;
+        absolute.areatop = layout->absolutes[i].areatop;
+        absolute.areabottom = layout->absolutes[i].areabottom;
         absolute.x = layout->absolutes[i].x;
         absolute.y = layout->absolutes[i].y;
 
@@ -5522,6 +5598,11 @@ static void placeabsolutes(struct layout *layout, unsigned int node, unsigned in
 
             layout->absolutes[j - 1].node = layout->absolutes[j].node;
             layout->absolutes[j - 1].parent = layout->absolutes[j].parent;
+            layout->absolutes[j - 1].gridded = layout->absolutes[j].gridded;
+            layout->absolutes[j - 1].arealeft = layout->absolutes[j].arealeft;
+            layout->absolutes[j - 1].arearight = layout->absolutes[j].arearight;
+            layout->absolutes[j - 1].areatop = layout->absolutes[j].areatop;
+            layout->absolutes[j - 1].areabottom = layout->absolutes[j].areabottom;
             layout->absolutes[j - 1].x = layout->absolutes[j].x;
             layout->absolutes[j - 1].y = layout->absolutes[j].y;
 

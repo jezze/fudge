@@ -302,6 +302,7 @@ struct css_style
     struct css_length inset[CSS_SIDES];
     struct css_length indent;
     struct css_layer mask;
+    struct css_length objectposition[CSS_AXES];
 
 };
 

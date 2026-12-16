@@ -15,6 +15,7 @@
 #define LAYOUT_BROKEN_NONE              0
 #define LAYOUT_BROKEN_TEXT              1
 #define LAYOUT_BROKEN_EMPTY             2
+#define LAYOUT_AUTOEDGE                 -0x40000000
 
 struct layout_picture
 {
@@ -111,6 +112,11 @@ struct layout_absolute
 
     unsigned int node;
     unsigned int parent;
+    unsigned int gridded;
+    int arealeft;
+    int arearight;
+    int areatop;
+    int areabottom;
     int x;
     int y;
 

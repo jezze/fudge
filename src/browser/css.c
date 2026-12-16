@@ -2,7 +2,7 @@
 #include "html.h"
 #include "css.h"
 
-#define PROPERTIES                      172
+#define PROPERTIES                      174
 #define PROP_DISPLAY                    1
 #define PROP_COLOR                      2
 #define PROP_BACKGROUND                 3
@@ -153,6 +153,8 @@
 #define PROP_MASKPOSITION               169
 #define PROP_MASKREPEAT                 170
 #define PROP_APPEARANCE                 171
+#define PROP_GRID                       172
+#define PROP_OBJECTPOSITION             173
 #define ALIASES                         43
 #define PROP_CUSTOM                     255
 #define LAYERNAME                       128
@@ -424,7 +426,7 @@ static char *properties[PROPERTIES] = {
     "animation", "animation-name", "animation-fill-mode", "animation-iteration-count", "text-overflow", "-webkit-line-clamp", "line-clamp",
     "background-size", "background-position", "background-repeat", "transform-origin",
     "outline", "outline-width", "outline-style", "outline-color", "outline-offset", "text-shadow", "filter",
-    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance"
+    "container", "container-type", "table-layout", "clip", "word-spacing", "counter-reset", "counter-increment", "counter-set", "object-fit", "pointer-events", "text-decoration-color", "text-underline-offset", "list-style-position", "background-position-x", "background-position-y", "mask", "mask-image", "mask-size", "mask-position", "mask-repeat", "appearance", "grid", "object-position"
 };
 static char *aliases[ALIASES][2] = {
     {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"}, {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
@@ -4096,7 +4098,7 @@ static void setbgposition(struct context *context, struct css_length *x, struct 
             position->offset = 0;
             position->limits = 0;
 
-            if (keyword != 50001 && i + 1 < count && !bgkeyword(value + spans[i + 1].start, spans[i + 1].length, &vertical))
+            if (keyword != 50001 && count >= 3 && i + 1 < count && !bgkeyword(value + spans[i + 1].start, spans[i + 1].length, &vertical))
             {
 
                 struct lengthvalue length = parselength(context, value + spans[i + 1].start, spans[i + 1].length, context->style->fontsize);
@@ -5040,6 +5042,119 @@ static void setgridtemplate(struct context *context, char *value)
 
 }
 
+static unsigned int copytracks(char *target, char *value, unsigned int start, unsigned int stop)
+{
+
+    struct span spans[CSS_TRACKS];
+    unsigned int count = countspans(value + start, spans, CSS_TRACKS);
+    unsigned int length = 0;
+    unsigned int flow = 0;
+    unsigned int i;
+
+    for (i = 0; i < count && start + spans[i].start < stop; i++)
+    {
+
+        char *text = value + start + spans[i].start;
+        unsigned int size = (spans[i].length < stop - start - spans[i].start) ? spans[i].length : stop - start - spans[i].start;
+
+        if (matchword(text, size, "auto-flow"))
+            flow |= 1;
+        else if (matchword(text, size, "dense"))
+            flow |= 2;
+        else if (length + size + 2 < TEMPLATESIZE)
+        {
+
+            if (length)
+                target[length++] = ' ';
+
+            buffer_copy(target + length, text, size);
+
+            length += size;
+
+        }
+
+    }
+
+    target[length] = '\0';
+
+    return flow;
+
+}
+
+static void setgrid(struct context *context, char *value)
+{
+
+    char first[TEMPLATESIZE];
+    char second[TEMPLATESIZE];
+    unsigned int length = cstring_length(value);
+    unsigned int depth = 0;
+    unsigned int slash = 0;
+    unsigned int before;
+    unsigned int after;
+    unsigned int i;
+
+    for (i = 0; value[i] && !slash; i++)
+    {
+
+        if (value[i] == '(')
+            depth++;
+        else if (value[i] == ')' && depth)
+            depth--;
+        else if (value[i] == '/' && !depth)
+            slash = i;
+
+    }
+
+    setautotracks(context, "auto", 0);
+    setautotracks(context, "auto", 1);
+
+    if (!slash)
+    {
+
+        setautoflow(context, "row");
+        setgridtemplate(context, value);
+
+        return;
+
+    }
+
+    before = copytracks(first, value, 0, slash);
+    after = copytracks(second, value, slash + 1, length);
+
+    if (before & 1)
+    {
+
+        setautoflow(context, (before & 2) ? "row dense" : "row");
+        settracks(context, "none", 0);
+        settracks(context, second, 1);
+
+        if (first[0])
+            setautotracks(context, first, 0);
+
+    }
+
+    else if (after & 1)
+    {
+
+        setautoflow(context, (after & 2) ? "column dense" : "column");
+        settracks(context, first, 0);
+        settracks(context, "none", 1);
+
+        if (second[0])
+            setautotracks(context, second, 1);
+
+    }
+
+    else
+    {
+
+        setautoflow(context, "row");
+        setgridtemplate(context, value);
+
+    }
+
+}
+
 static struct css_gridline parseline(char *text, unsigned int length)
 {
 
@@ -5225,6 +5340,7 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
         break;
 
     case PROP_GRIDTEMPLATECOLUMNS:
+    case PROP_GRID:
         style->grid = from->grid;
 
         break;
@@ -5319,6 +5435,12 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_OBJECTFIT:
         style->objectfit = from->objectfit;
+
+        break;
+
+    case PROP_OBJECTPOSITION:
+        copylength(&style->objectposition[0], &from->objectposition[0]);
+        copylength(&style->objectposition[1], &from->objectposition[1]);
 
         break;
 
@@ -5746,6 +5868,10 @@ static void initstyle(struct css_style *style)
     style->color = 0xFF000000;
     style->decorationcolor = CSS_CURRENTCOLOR;
     style->mask.repeat = CSS_REPEAT_X | CSS_REPEAT_Y;
+    style->objectposition[0].unit = CSS_UNIT_PERCENT;
+    style->objectposition[0].value = 50000;
+    style->objectposition[1].unit = CSS_UNIT_PERCENT;
+    style->objectposition[1].value = 50000;
     style->mask.position[0].unit = CSS_UNIT_PERCENT;
     style->mask.position[1].unit = CSS_UNIT_PERCENT;
     style->fontsize = 16;
@@ -7153,6 +7279,11 @@ static void apply(struct context *context, unsigned int property, char *value)
 
         break;
 
+    case PROP_GRID:
+        setgrid(context, value);
+
+        break;
+
     case PROP_GRIDCOLUMN:
         setlines(context, value, CSS_GRIDCOLUMNSTART, CSS_GRIDCOLUMNEND);
 
@@ -7312,6 +7443,18 @@ static void apply(struct context *context, unsigned int property, char *value)
             style->whitespace = CSS_WHITESPACE_PREWRAP;
         else if (matchword(value, length, "pre-line"))
             style->whitespace = CSS_WHITESPACE_PRELINE;
+
+        break;
+
+    case PROP_OBJECTPOSITION:
+        {
+
+            struct span spans[4];
+            unsigned int count = countspans(value, spans, 4);
+
+            setbgposition(context, &style->objectposition[0], &style->objectposition[1], spans, count, value);
+
+        }
 
         break;
 

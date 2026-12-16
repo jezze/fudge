@@ -1700,10 +1700,10 @@ static void addpictures(void)
 static unsigned int placesvg(struct layout_picture *picture, unsigned int node, unsigned int needed)
 {
 
-    struct paint_area area = paint_getcontent(layout, node);
+    struct paint_area area;
     unsigned int size;
 
-    if (!layout->boxes[node].placed || area.w <= 0 || area.h <= 0 || area.w > 4096 || area.h > 4096)
+    if (!paint_getfitted(layout, node, &area) || area.w > 4096 || area.h > 4096)
         return needed;
 
     size = (unsigned int)area.w * (unsigned int)area.h * 4;
