@@ -133,9 +133,6 @@ static unsigned int getframecolor(unsigned int shade)
     switch (shade)
     {
 
-    case SHADE_HOVER:
-        return cmap_get(CMAP_FRAMEHOVER);
-
     case SHADE_FOCUS:
         return cmap_get(CMAP_FRAMEFOCUS);
 
@@ -145,12 +142,21 @@ static unsigned int getframecolor(unsigned int shade)
 
 }
 
+static void blithover(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int shade)
+{
+
+    if (shade == SHADE_HOVER && line > region->position.y && line < region->position.y + (int)region->size.h - 1)
+        blit_tintline(display, cmap_get(CMAP_BACKGROUNDHOVER), util_max(x0, region->position.x + 1), util_min(x2, region->position.x + (int)region->size.w - 1));
+
+}
+
 static void blitraised(struct blit_display *display, struct util_region *region, int line, int x0, int x2, unsigned int shade)
 {
 
-    unsigned int body = (shade == SHADE_HOVER) ? CMAP_BACKGROUNDLIGHTHOVER : (shade == SHADE_FOCUS) ? CMAP_BACKGROUNDLIGHTFOCUS : CMAP_BACKGROUNDLIGHT;
+    unsigned int body = (shade == SHADE_FOCUS) ? CMAP_BACKGROUNDLIGHTFOCUS : CMAP_BACKGROUNDLIGHT;
 
     blit_frame(display, region, line, x0, x2, cmap_get(CMAP_FRAMEFOCUS), cmap_get(CMAP_INSETRAISED), cmap_get(body));
+    blithover(display, region, line, x0, x2, shade);
 
 }
 
@@ -1096,6 +1102,7 @@ static void renderbox(struct blit_display *display, struct widget *widget, int l
         shade = SHADE_NORMAL;
 
     blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDDARK));
+    blithover(display, &widget->placement, line, x0, x2, shade);
 
     if ((isfocused(widget) && widget->attributes.mode == ATTR_MODE_EDIT) || (widget->appcursor && isinfocusedwindow(widget)))
         blit_iconcursor(display, &rcursor, line, x0, x2, cmap_get(CMAP_TEXTNORMAL));
@@ -1131,6 +1138,7 @@ static void rendercycle(struct blit_display *display, struct widget *widget, int
     int textx2 = util_min(x2, rnext.position.x);
 
     blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDDARK));
+    blithover(display, &widget->placement, line, x0, x2, shade);
     blit_iconarrowleft(display, &rprev, line, x0, x2, text);
     blit_iconarrowright(display, &rnext, line, x0, x2, text);
 
@@ -1154,6 +1162,7 @@ static void renderselect(struct blit_display *display, struct widget *widget, in
     else
         blit_frame(display, &widget->placement, line, x0, x2, getframecolor(shade), cmap_get(CMAP_INSET), cmap_get(CMAP_BACKGROUNDDARK));
 
+    blithover(display, &widget->placement, line, x0, x2, shade);
     blit_iconarrowdown(display, &rarrow, line, x0, x2, text);
 
     if (textx2 > x0)
@@ -1208,7 +1217,7 @@ static void renderitem(struct blit_display *display, struct widget *widget, int 
     if (widget->selected)
         blit_alphaline(display, cmap_get(CMAP_BACKGROUNDACCENT), x0, x2);
     else if (shade == SHADE_HOVER || shade == SHADE_FOCUS)
-        blit_alphaline(display, cmap_get(CMAP_BACKGROUNDNORMAL), x0, x2);
+        blit_tintline(display, cmap_get(CMAP_BACKGROUNDHOVER), x0, x2);
 
 }
 

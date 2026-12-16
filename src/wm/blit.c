@@ -213,6 +213,13 @@ void blit_alphaline(struct blit_display *display, unsigned int color, int x0, in
 
 }
 
+void blit_tintline(struct blit_display *display, unsigned int color, int x0, int x2)
+{
+
+    blendline(display, color, x0, x2);
+
+}
+
 static void blitpcfbitmap(struct blit_display *display, int rx, int x0, int x2, unsigned int color, unsigned char *data, unsigned int width, unsigned int flip)
 {
 
