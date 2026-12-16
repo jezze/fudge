@@ -1776,7 +1776,7 @@ static void paintboxes(struct paint_canvas *canvas, struct layout *layout, unsig
                     paintpicture(canvas, picture, &dest, &area, box, &corners, style->opacity);
 
                 }
-                else if (document->nodes[node].tag == HTML_TAG_IMG)
+                else if (document->nodes[node].tag == HTML_TAG_IMG && !layout_brokenmode(layout, node))
                     paintplaceholder(canvas, box);
 
             }

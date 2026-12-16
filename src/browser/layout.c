@@ -980,8 +980,15 @@ static void placeword(struct layout *layout, struct flow *flow, struct text *tex
     char *data = text->data;
     int width = measuretext(layout, &text->metrics, data + start, end - start, 0);
     int spacewidth = (flow->space && !isempty(layout, flow)) ? text->metrics.space : 0;
+    unsigned int visible = end;
+    int fit;
 
-    if (text->wrap && !isempty(layout, flow) && flow->x + spacewidth + width > flow->right)
+    while (!text->collapse && visible > start && data[visible - 1] == ' ')
+        visible--;
+
+    fit = (visible < end) ? measuretext(layout, &text->metrics, data + start, visible - start, 0) : width;
+
+    if (text->wrap && !isempty(layout, flow) && flow->x + spacewidth + fit > flow->right)
     {
 
         countwrap(layout, flow);
@@ -993,9 +1000,9 @@ static void placeword(struct layout *layout, struct flow *flow, struct text *tex
 
     }
 
-    while (text->wrap && width > flow->right - flow->left && dropline(layout, flow));
+    while (text->wrap && fit > flow->right - flow->left && dropline(layout, flow));
 
-    while (text->wrap && ((text->breaking & (CSS_BREAK_WORDBREAK | CSS_BREAK_OVERFLOWWRAP)) || (!layout->minimum && (text->breaking & CSS_BREAK_BREAKWORD))) && isempty(layout, flow) && width > flow->right - flow->left && end - start > 1)
+    while (text->wrap && ((text->breaking & (CSS_BREAK_WORDBREAK | CSS_BREAK_OVERFLOWWRAP)) || (!layout->minimum && (text->breaking & CSS_BREAK_BREAKWORD))) && isempty(layout, flow) && fit > flow->right - flow->left && visible - start > 1)
     {
 
         unsigned int split = fitbytes(layout, &text->metrics, data + start, end - start, flow->right - flow->left);
@@ -1011,6 +1018,7 @@ static void placeword(struct layout *layout, struct flow *flow, struct text *tex
 
         start += split;
         width = measuretext(layout, &text->metrics, data + start, end - start, 0);
+        fit = (visible > start) ? measuretext(layout, &text->metrics, data + start, visible - start, 0) : 0;
 
     }
 
@@ -1055,7 +1063,7 @@ static void addtext(struct layout *layout, struct flow *flow, unsigned int node)
     text.data = layout->document->text;
     text.open = NONE;
     text.collapse = whitespace != CSS_WHITESPACE_PRE && whitespace != CSS_WHITESPACE_PREWRAP;
-    text.wrap = whitespace == CSS_WHITESPACE_NORMAL || whitespace == CSS_WHITESPACE_PRELINE;
+    text.wrap = whitespace == CSS_WHITESPACE_NORMAL || whitespace == CSS_WHITESPACE_PRELINE || whitespace == CSS_WHITESPACE_PREWRAP;
     text.breaking = style->breaking;
 
     while (i < end)
@@ -1109,6 +1117,9 @@ static void addtext(struct layout *layout, struct flow *flow, unsigned int node)
             stop++;
 
             if (text.wrap && stop < end && breaksafter(text.data, i, stop))
+                break;
+
+            if (text.wrap && !text.collapse && stop < end && text.data[stop - 1] == ' ' && text.data[stop] != ' ')
                 break;
 
         }
@@ -1322,12 +1333,49 @@ static unsigned int ischeckable(struct layout *layout, unsigned int node)
 
 }
 
+static unsigned int isauthorsize(struct layout *layout, unsigned int node, struct css_length *length, char *name)
+{
+
+    char *value = html_getattribute(layout->document, node, name);
+
+    if (length->unit == CSS_UNIT_AUTO)
+        return 0;
+
+    return !(value && length->unit == CSS_UNIT_PX && length->value == (int)cstring_read_value(value, cstring_length(value), 10));
+
+}
+
+unsigned int layout_brokenmode(struct layout *layout, unsigned int node)
+{
+
+    char *src = html_getattribute(layout->document, node, "src");
+    char *alt = html_getattribute(layout->document, node, "alt");
+
+    if (getnode(layout, node)->tag != HTML_TAG_IMG || !src || !src[0] || layout->picture[node] || node >= layout->attempted || !alt)
+        return LAYOUT_BROKEN_NONE;
+
+    if (getstyle(layout, node)->display != CSS_DISPLAY_INLINE && getstyle(layout, node)->display != CSS_DISPLAY_INLINEBLOCK)
+        return LAYOUT_BROKEN_NONE;
+
+    if (getstyle(layout, getnode(layout, node)->parent)->flexbox || getstyle(layout, getnode(layout, node)->parent)->display == CSS_DISPLAY_GRID)
+        return LAYOUT_BROKEN_NONE;
+
+    if (!alt[0])
+        return (getstyle(layout, node)->width.unit != CSS_UNIT_AUTO && getstyle(layout, node)->height.unit != CSS_UNIT_AUTO) ? LAYOUT_BROKEN_NONE : LAYOUT_BROKEN_EMPTY;
+
+    if (isauthorsize(layout, node, &getstyle(layout, node)->width, "width") && isauthorsize(layout, node, &getstyle(layout, node)->height, "height"))
+        return LAYOUT_BROKEN_NONE;
+
+    return LAYOUT_BROKEN_TEXT;
+
+}
+
 static unsigned int hastextbaseline(struct layout *layout, unsigned int node)
 {
 
     char *type = html_getattribute(layout->document, node, "type");
 
-    if (getnode(layout, node)->tag == HTML_TAG_SELECT)
+    if (getnode(layout, node)->tag == HTML_TAG_SELECT || layout_brokenmode(layout, node) == LAYOUT_BROKEN_TEXT)
         return 1;
 
     return getnode(layout, node)->tag == HTML_TAG_INPUT && !ischeckable(layout, node) && !(type && cstring_match(type, "image"));
@@ -1399,6 +1447,7 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     struct css_style *parent = getstyle(layout, getnode(layout, node)->parent);
     unsigned int haspercent = style->height.unit == CSS_UNIT_PERCENT && parent->height.unit == CSS_UNIT_PX;
     unsigned int hasheight = style->height.unit == CSS_UNIT_PX || haspercent;
+    unsigned int ratioed = 0;
     int width;
     int natural;
     int height = (haspercent) ? resolve(&style->height, parent->height.value) : (hasheight) ? style->height.value : metrics.ascent + metrics.descent;
@@ -1417,8 +1466,20 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
     getlabel(layout, node, &label);
 
+    if (layout_brokenmode(layout, node))
+    {
+
+        sized = 0;
+        hasheight = 0;
+        height = (layout_brokenmode(layout, node) == LAYOUT_BROKEN_TEXT) ? metrics.ascent + metrics.descent : 0;
+
+        if (layout_brokenmode(layout, node) == LAYOUT_BROKEN_EMPTY)
+            label.length = 0;
+
+    }
+
     labelwidth = measuretext(layout, &metrics, label.text, label.length, 1);
-    width = (sized) ? resolve(&style->width, availw) : replacedwidth(layout, node, &metrics, labelwidth);
+    width = (sized) ? resolve(&style->width, availw) : (layout_brokenmode(layout, node) == LAYOUT_BROKEN_EMPTY) ? 0 : replacedwidth(layout, node, &metrics, labelwidth);
 
     if (!hasheight && getnode(layout, node)->tag == HTML_TAG_SELECT)
         height += 2;
@@ -1451,6 +1512,8 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
         int ratiowidth = (int)attributesize(layout, node, "width", 0);
         int ratioheight = (int)attributesize(layout, node, "height", 0);
+
+        ratioed = 1;
 
         if (style->aspect && style->borderbox)
             height = max((width + bl + br) * 1000 / (int)style->aspect - bt - bb, 0);
@@ -1515,7 +1578,7 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
 
     }
 
-    if (picture && !hasheight && width != natural && natural > 0)
+    if ((picture || ratioed) && !hasheight && width != natural && natural > 0)
         height = height * width / natural;
 
     box->placed = 1;
@@ -1687,7 +1750,7 @@ static void placeatomic(struct layout *layout, struct flow *flow, unsigned int n
     int width = measure(layout, node, availw);
     int spacewidth = (flow->space && !isempty(layout, flow) && flow->type == FLOW_NORMAL) ? getmetrics(layout, container).space : 0;
     int gap = (flow->type == FLOW_FLEXROW && !isempty(layout, flow)) ? getcolumngap(container, flow->right - flow->left) : 0;
-    unsigned int wrap = container->whitespace == CSS_WHITESPACE_NORMAL || container->whitespace == CSS_WHITESPACE_PRELINE;
+    unsigned int wrap = container->whitespace == CSS_WHITESPACE_NORMAL || container->whitespace == CSS_WHITESPACE_PRELINE || container->whitespace == CSS_WHITESPACE_PREWRAP;
     unsigned int fragmentstart;
     unsigned int first;
     int height;

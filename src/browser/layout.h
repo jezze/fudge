@@ -12,6 +12,9 @@
 #define LAYOUT_FRAGMENT_GENERATED       1
 #define LAYOUT_FRAGMENT_MARKER          2
 #define LAYOUT_FRAGMENT_PLACEHOLDER     3
+#define LAYOUT_BROKEN_NONE              0
+#define LAYOUT_BROKEN_TEXT              1
+#define LAYOUT_BROKEN_EMPTY             2
 
 struct layout_picture
 {
@@ -161,6 +164,7 @@ struct layout
     unsigned int markerdepth;
     unsigned int atomicdepth;
     unsigned int measuring;
+    unsigned int attempted;
     unsigned int truncated;
     unsigned int minimum;
     unsigned int forcenode;
@@ -201,6 +205,7 @@ struct layout
 
 };
 
+unsigned int layout_brokenmode(struct layout *layout, unsigned int node);
 void layout_document(struct layout *layout, unsigned int width, unsigned int height);
 unsigned int layout_findnode(struct layout *layout, int x, int y);
 unsigned int layout_findlink(struct layout *layout, int x, int y);

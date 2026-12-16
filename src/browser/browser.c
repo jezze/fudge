@@ -1947,6 +1947,9 @@ static void render(void)
         return;
 
     css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
+
+    layout->attempted = (loading.node) ? loading.node : document->nodecount;
+
     layout_document(layout, viewwidth, viewheight);
 
     if (sheet->containerrules && measurecontainers())
