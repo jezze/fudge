@@ -1464,8 +1464,8 @@ static int layoutreplaced(struct layout *layout, unsigned int node, int x, int t
     if (picture)
     {
 
-        int ratiowidth = (int)picture->ratiowidth;
-        int ratioheight = (int)picture->ratioheight;
+        int ratiowidth = (style->aspect && !(style->aspectauto && picture->ratiowidth && picture->ratioheight)) ? (int)style->aspect : (int)picture->ratiowidth;
+        int ratioheight = (style->aspect && !(style->aspectauto && picture->ratiowidth && picture->ratioheight)) ? 1000 : (int)picture->ratioheight;
 
         if (!sized && !hasheight)
             width = (picture->width) ? (int)picture->width : (picture->height && ratioheight) ? (int)picture->height * ratiowidth / ratioheight : (ratioheight) ? max(availw - bl - br - resolve(&style->margin[CSS_LEFT], availw) - resolve(&style->margin[CSS_RIGHT], availw), 0) : 300;
@@ -2057,6 +2057,7 @@ static void queueabsolute(struct layout *layout, unsigned int node, int x, int y
 
     absolute = &layout->absolutes[layout->absolutecount++];
     absolute->node = node;
+    absolute->parent = 0;
     absolute->x = x;
     absolute->y = y;
 
@@ -5286,6 +5287,44 @@ static int staticshift(struct layout *layout, unsigned int node, int top, int ou
 
 }
 
+static int flexstatic(struct layout *layout, unsigned int parent, unsigned int child, int size, unsigned int vertical)
+{
+
+    struct css_style *style = getstyle(layout, parent);
+    struct css_style *childstyle = getstyle(layout, child);
+    struct layout_box *box = &layout->boxes[parent];
+    unsigned int side = (vertical) ? CSS_TOP : CSS_LEFT;
+    unsigned int other = (vertical) ? CSS_BOTTOM : CSS_RIGHT;
+    int space = ((vertical) ? box->h : box->w) - style->borderwidth[side] - style->borderwidth[other] - resolve(&style->padding[side], box->w) - resolve(&style->padding[other], box->w);
+    unsigned int align;
+
+    if ((style->column != 0) == (vertical != 0))
+    {
+
+        align = style->justify;
+
+        if (align == CSS_FLEX_AROUND || align == CSS_FLEX_EVENLY)
+            align = CSS_FLEX_CENTER;
+
+        if (style->reverse && !style->justifyphysical)
+            align = (align == CSS_FLEX_END) ? CSS_FLEX_START : (align == CSS_FLEX_CENTER) ? CSS_FLEX_CENTER : CSS_FLEX_END;
+
+    }
+
+    else
+    {
+
+        align = (childstyle->alignself != CSS_FLEX_AUTO) ? childstyle->alignself : style->alignitems;
+
+    }
+
+    if (align == CSS_FLEX_CENTER)
+        return half(space - size);
+
+    return (align == CSS_FLEX_END) ? space - size : 0;
+
+}
+
 static void placeabsolute(struct layout *layout, unsigned int container, struct layout_absolute *absolute)
 {
 
@@ -5350,12 +5389,17 @@ static void placeabsolute(struct layout *layout, unsigned int container, struct 
     x = (hasleft) ? cx + left : (hasright) ? cx + cw - right - ml - width - mr : absolute->x;
     y = ((hastop) ? cy + resolve(&style->inset[CSS_TOP], ch) : absolute->y) + mt;
 
+    if (absolute->parent && !hasleft && !hasright)
+        x += flexstatic(layout, absolute->parent, absolute->node, ml + width + mr, 0);
+
     height = placesized(layout, absolute->node, x, y, ml, mr, width);
     layout->heightnode = heightnode;
     layout->forceheight = forceheight;
 
     if (!hastop && hasbottom)
         translate(layout, absolute->node, fragmentstart, layout->fragmentcount, 0, cy + ch - resolve(&style->inset[CSS_BOTTOM], ch) - mb - height - y, 1);
+    else if (!hastop && absolute->parent)
+        translate(layout, absolute->node, fragmentstart, layout->fragmentcount, 0, flexstatic(layout, absolute->parent, absolute->node, mt + height + mb, 1), 1);
     else if (!hastop)
         translate(layout, absolute->node, fragmentstart, layout->fragmentcount, 0, staticshift(layout, absolute->node, y - mt, mt + height + mb), 1);
 
@@ -5372,7 +5416,14 @@ static void queuechildren(struct layout *layout, unsigned int node, int x, int y
     {
 
         if (getnode(layout, child)->type == HTML_NODE_ELEMENT && isabsolute(getstyle(layout, child)))
+        {
+
             queueabsolute(layout, child, x, y);
+
+            if (getstyle(layout, node)->flexbox && !layout->measuring && layout->absolutecount && layout->absolutes[layout->absolutecount - 1].node == child)
+                layout->absolutes[layout->absolutecount - 1].parent = node;
+
+        }
 
     }
 
@@ -5399,6 +5450,7 @@ static void placeabsolutes(struct layout *layout, unsigned int node, unsigned in
         }
 
         absolute.node = layout->absolutes[i].node;
+        absolute.parent = layout->absolutes[i].parent;
         absolute.x = layout->absolutes[i].x;
         absolute.y = layout->absolutes[i].y;
 
@@ -5406,6 +5458,7 @@ static void placeabsolutes(struct layout *layout, unsigned int node, unsigned in
         {
 
             layout->absolutes[j - 1].node = layout->absolutes[j].node;
+            layout->absolutes[j - 1].parent = layout->absolutes[j].parent;
             layout->absolutes[j - 1].x = layout->absolutes[j].x;
             layout->absolutes[j - 1].y = layout->absolutes[j].y;
 
@@ -5441,6 +5494,90 @@ static void shiftrelative(struct layout *layout, unsigned int node, unsigned int
 
     if (dx || dy)
         translate(layout, node, fragmentstart, layout->fragmentcount, dx, dy, 1);
+
+}
+
+static void shiftinline(struct layout *layout, unsigned int node, unsigned int fragmentstart, int availw)
+{
+
+    struct css_style *style = getstyle(layout, node);
+    int dx = 0;
+    int dy = 0;
+    unsigned int current;
+    unsigned int i;
+
+    if (style->inset[CSS_LEFT].unit <= CSS_UNIT_PERCENT)
+        dx = resolve(&style->inset[CSS_LEFT], availw);
+    else if (style->inset[CSS_RIGHT].unit <= CSS_UNIT_PERCENT)
+        dx = -resolve(&style->inset[CSS_RIGHT], availw);
+
+    if (style->inset[CSS_TOP].unit <= CSS_UNIT_PERCENT)
+        dy = resolve(&style->inset[CSS_TOP], availw);
+    else if (style->inset[CSS_BOTTOM].unit <= CSS_UNIT_PERCENT)
+        dy = -resolve(&style->inset[CSS_BOTTOM], availw);
+
+    if (!dx && !dy)
+        return;
+
+    for (current = node; current; current = html_next(layout->document, current, node))
+    {
+
+        struct layout_box *box = &layout->boxes[current];
+
+        if (box->placed)
+        {
+
+            box->x += dx;
+            box->y += dy;
+
+        }
+
+    }
+
+    for (i = fragmentstart; i < layout->fragmentcount; i++)
+    {
+
+        if (isinside(layout, layout->fragments[i].node, node))
+        {
+
+            layout->fragments[i].x += dx;
+            layout->fragments[i].y += dy;
+
+        }
+
+    }
+
+}
+
+static void shiftinlines(struct layout *layout, unsigned int node, unsigned int fragmentstart, int availw)
+{
+
+    unsigned int current = getnode(layout, node)->first;
+
+    while (current)
+    {
+
+        struct html_node *element = getnode(layout, current);
+        unsigned int descend = element->type == HTML_NODE_ELEMENT && getstyle(layout, current)->display == CSS_DISPLAY_INLINE && !getstyle(layout, current)->sticky;
+
+        if (descend && getstyle(layout, current)->position == CSS_POSITION_RELATIVE)
+            shiftinline(layout, current, fragmentstart, availw);
+
+        if (descend && element->first)
+        {
+
+            current = element->first;
+
+            continue;
+
+        }
+
+        while (current && current != node && !getnode(layout, current)->next)
+            current = getnode(layout, current)->parent;
+
+        current = (current && current != node) ? getnode(layout, current)->next : 0;
+
+    }
 
 }
 
@@ -5688,10 +5825,14 @@ static int clamplines(struct layout *layout, unsigned int start, unsigned int li
             if (count > lines)
             {
 
+                unsigned int owner = (getnode(layout, fragment->node)->type == HTML_NODE_TEXT) ? getnode(layout, fragment->node)->parent : fragment->node;
+                int lineheight = getstyle(layout, owner)->lineheight;
+                int leading = (lineheight > fragment->h) ? (lineheight - fragment->h) / 2 : 0;
+
                 if (last != NONE)
                     ellipsize(layout, last, right);
 
-                return min(height, fragment->y - top);
+                return min(height, fragment->y - leading - top);
 
             }
 
@@ -5746,6 +5887,19 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     {
 
         cw = resolve(&style->width, availw) - ((style->borderbox) ? extra : 0);
+        constrained = 1;
+        sized = 1;
+
+    }
+
+    if (!sized && style->aspect && layout->forcenode != node && definiteheight(layout, node, availw) >= 0)
+    {
+
+        int vertical = bt + bb + resolve(&style->padding[CSS_TOP], availw) + resolve(&style->padding[CSS_BOTTOM], availw);
+        unsigned int outer = style->borderbox && !style->aspectauto;
+        int height = definiteheight(layout, node, availw) + ((outer) ? vertical : 0);
+
+        cw = max((int)((long)height * (int)style->aspect / 1000) - ((outer) ? extra : 0), 0);
         constrained = 1;
         sized = 1;
 
@@ -5841,7 +5995,7 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
     box->definite = definiteheight(layout, node, availw) + 1;
 
     if (!box->definite && style->aspect)
-        box->definite = max(((style->borderbox) ? cw + extra : cw) * 1000 / (int)style->aspect - ((style->borderbox) ? bt + bb + pt + pb : 0), 0) + 1;
+        box->definite = max(((style->borderbox && !style->aspectauto) ? cw + extra : cw) * 1000 / (int)style->aspect - ((style->borderbox && !style->aspectauto) ? bt + bb + pt + pb : 0), 0) + 1;
 
     if (isroot(layout, node))
         layout->floatbase = floatstart;
@@ -5967,6 +6121,8 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     if (box->definite && (style->display == CSS_DISPLAY_CELL || style->display == CSS_DISPLAY_ROW || style->display == CSS_DISPLAY_TABLE))
         contentheight = max(contentheight, box->definite - 1);
+    else if (box->definite && style->aspect && !style->overflow && style->minheight.unit == CSS_UNIT_AUTO && definiteheight(layout, node, availw) < 0)
+        contentheight = max(max(flow.y + ((isopen(layout, node, CSS_BOTTOM)) ? 0 : flow.pending) - (top + bt + pt), 0), box->definite - 1);
     else if (box->definite)
         contentheight = box->definite - 1;
 
@@ -5994,6 +6150,9 @@ static int layoutblock(struct layout *layout, unsigned int node, int x, int top,
 
     if (!layout->measuring && (style->position != CSS_POSITION_STATIC || node == layout->document->html))
         placeabsolutes(layout, node, absolutestart);
+
+    if (!layout->measuring)
+        shiftinlines(layout, node, fragmentstart, cw);
 
     if (!layout->measuring && style->position == CSS_POSITION_RELATIVE)
         shiftrelative(layout, node, fragmentstart, availw);

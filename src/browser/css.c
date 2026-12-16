@@ -5473,6 +5473,7 @@ static void copyproperty(struct css_style *style, struct css_style *from, unsign
 
     case PROP_ASPECTRATIO:
         style->aspect = from->aspect;
+        style->aspectauto = from->aspectauto;
 
         break;
 
@@ -6382,6 +6383,7 @@ static void setaspect(struct context *context, char *value, unsigned int length)
     struct number height;
 
     context->style->aspect = 0;
+    context->style->aspectauto = start != 0;
 
     if (!width.length || width.milli <= 0)
         return;

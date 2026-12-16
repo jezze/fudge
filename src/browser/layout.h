@@ -107,6 +107,7 @@ struct layout_absolute
 {
 
     unsigned int node;
+    unsigned int parent;
     int x;
     int y;
 

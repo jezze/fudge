@@ -180,6 +180,7 @@ struct css_style
     unsigned char italic;
     unsigned char hidden;
     unsigned char nopointer;
+    unsigned char aspectauto;
     unsigned char appearance;
     unsigned char borderbox;
     unsigned char position;
