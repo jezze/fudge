@@ -814,7 +814,7 @@ static void onconsoledata(struct message *message)
             sendconsole(consoledata->data + start, i - start);
 
         if (interrupts++)
-            job_kill(&job, output);
+            job_kill(&job);
         else
             job_sendall(&job, MESSAGE_TYPE_INTERRUPT, 0, 0);
 

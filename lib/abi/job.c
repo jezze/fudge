@@ -330,7 +330,7 @@ unsigned int job_exit(struct job *job, unsigned int target, unsigned int code)
 
 }
 
-void job_kill(struct job *job, unsigned int target)
+void job_kill(struct job *job)
 {
 
     unsigned int i;
@@ -338,16 +338,8 @@ void job_kill(struct job *job, unsigned int target)
     for (i = 0; i < job->ncommands; i++)
     {
 
-        struct job_command *command = &job->commands[i];
-
-        if (command->target && call_kill(command->target) != MESSAGE_OK)
-        {
-
-            channel_notify(target, MESSAGE_NOTIFY_ERROR, "Killed: %s\n", command->program);
-
-            command->target = 0;
-
-        }
+        if (job->commands[i].target)
+            call_kill(job->commands[i].target);
 
     }
 

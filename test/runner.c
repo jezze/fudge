@@ -4,7 +4,6 @@
 #define TESTS                           24
 #define PATHSIZE                        64
 #define DEADLINE                        30000
-#define GRACE                           5000
 #define RESULT_OK                       0
 #define RESULT_FAIL                     1
 #define RESULT_HANG                     2
@@ -110,7 +109,7 @@ static unsigned int run(unsigned int id, char *name)
 {
 
     char path[PATHSIZE];
-    unsigned int strikes = 0;
+    unsigned int killed = 0;
     unsigned int target;
     struct message *message;
 
@@ -141,20 +140,11 @@ static unsigned int run(unsigned int id, char *name)
         if (message->type == MESSAGE_TYPE_TIMEREXPIRE && expired(message, id))
         {
 
-            if (strikes++)
-            {
-
-                call_kill(target);
-                channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: did not abort, killed\n", name);
-
-                return RESULT_HANG;
-
-            }
-
-            channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: deadline passed, mailbox %u, aborting\n", name, &target);
+            channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s: deadline passed, mailbox %u, killing\n", name, &target);
             dump();
             call_kill(target);
-            arm(id, GRACE);
+
+            killed = 1;
 
             continue;
 
@@ -184,7 +174,7 @@ static unsigned int run(unsigned int id, char *name)
 
             arm(id, 0);
 
-            if (strikes)
+            if (killed)
                 return RESULT_HANG;
 
             return (status && status->code == MESSAGE_STATUS_OK) ? RESULT_OK : RESULT_FAIL;
