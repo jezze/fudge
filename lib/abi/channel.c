@@ -373,29 +373,33 @@ unsigned int channel_notifyv(unsigned int target, unsigned int level, char *fmt,
 unsigned int channel_request(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int reply, unsigned int capacity, void *buffer)
 {
 
-    struct message_box *box;
-    unsigned int picked = MESSAGE_FAILED;
-
-    if (depth + 1 >= MESSAGE_CHANNELS)
-        return 0;
-
-    depth++;
-
-    box = &replies[depth];
-
-    if (deliver(depth, target, event, count, data, 0))
+    if (depth + 1 < MESSAGE_CHANNELS)
     {
 
-        picked = call_pick(depth, box, 0);
+        struct message_box *box;
+        unsigned int picked = MESSAGE_FAILED;
 
-        while (picked == MESSAGE_RETRY)
-            picked = call_pick(depth, box, MESSAGE_FLAG_BLOCK);
+        depth++;
+
+        box = &replies[depth];
+
+        if (deliver(depth, target, event, count, data, 0))
+        {
+
+            picked = call_pick(depth, box, 0);
+
+            while (picked == MESSAGE_RETRY)
+                picked = call_pick(depth, box, MESSAGE_FLAG_BLOCK);
+
+        }
+
+        depth--;
+
+        return (picked == MESSAGE_OK && box->message.type == reply) ? buffer_read(buffer, capacity, box->message.data, box->message.length, 0) : 0;
 
     }
 
-    depth--;
-
-    return (picked == MESSAGE_OK && box->message.type == reply) ? buffer_read(buffer, capacity, box->message.data, box->message.length, 0) : 0;
+    return 0;
 
 }
 
@@ -467,38 +471,40 @@ void channel_loop(void)
 struct message *channel_poll(unsigned int source, unsigned int event)
 {
 
-    struct message_box *box;
-    struct message *found = 0;
-
-    if (polls >= CHANNEL_POLLS)
-        return 0;
-
-    box = &held[polls++];
-
-    while (pick(box))
+    if (polls < CHANNEL_POLLS)
     {
 
-        if ((!source || box->message.source == source) && (!event || box->message.type == event))
+        struct message_box *box = &held[polls++];
+        struct message *found = 0;
+
+        while (pick(box))
         {
 
-            apply(&box->message);
+            if ((!source || box->message.source == source) && (!event || box->message.type == event))
+            {
 
-            found = &box->message;
+                apply(&box->message);
 
-            break;
+                found = &box->message;
+
+                break;
+
+            }
+
+            dispatch(&box->message);
+
+            if (box->message.source == source && box->message.type == MESSAGE_TYPE_STATUS)
+                break;
 
         }
 
-        dispatch(&box->message);
+        polls--;
 
-        if (box->message.source == source && box->message.type == MESSAGE_TYPE_STATUS)
-            break;
+        return found;
 
     }
 
-    polls--;
-
-    return found;
+    return 0;
 
 }
 
