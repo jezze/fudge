@@ -410,7 +410,7 @@ unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int
 
 }
 
-unsigned int kernel_placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
+static unsigned int placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
@@ -418,15 +418,65 @@ unsigned int kernel_placepage(unsigned int itask, unsigned int source, unsigned 
     unsigned int status;
 
     if (mailbox)
-        return page_send(itask, page, mailbox, event, count, source);
+    {
+
+        status = page_send(itask, page, mailbox, event, count, source);
+
+        if (status != MESSAGE_OK)
+            page_free(itask, page);
+
+        return status;
+
+    }
 
     borrowed = page_borrow(source, page);
     status = (borrowed) ? kernel_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
 
-    if (status == MESSAGE_OK)
+    if (status != MESSAGE_RETRY)
         page_free(itask, page);
 
     return status;
+
+}
+
+static unsigned int placedata(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
+{
+
+    unsigned int page;
+
+    if (count > PAGE_SIZE)
+        return MESSAGE_FAILED;
+
+    if (!pool_getnodemailbox(target))
+        return kernel_place(source, target, event, count, data);
+
+    page = page_alloc(itask);
+
+    if (!page)
+    {
+
+        kernel_signal(itask, TASK_SIGNAL_BLOCK);
+
+        return MESSAGE_RETRY;
+
+    }
+
+    buffer_copy(page_borrow(source, page), data, count);
+
+    return placepage(itask, source, target, event, count, page);
+
+}
+
+unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
+{
+
+    if (page)
+        return placepage(itask, source, target, event, count, page);
+
+    if (message_isdata(event))
+        return placedata(itask, source, target, event, count, data);
+
+    return kernel_place(source, target, event, count, data);
 
 }
 

@@ -124,54 +124,10 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
-static unsigned int placefailed(unsigned int itask, unsigned int page)
-{
-
-    if (page)
-        page_free(itask, page);
-
-    return MESSAGE_FAILED;
-
-}
-
-static unsigned int placedata(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    unsigned int page;
-    unsigned int status;
-
-    if (!pool_getnodemailbox(target))
-        return kernel_place(source, target, event, count, data);
-
-    page = page_alloc(itask);
-
-    if (!page)
-    {
-
-        kernel_signal(itask, TASK_SIGNAL_BLOCK);
-
-        return MESSAGE_RETRY;
-
-    }
-
-    buffer_copy(page_borrow(source, page), data, count);
-
-    status = kernel_placepage(itask, source, target, event, count, page);
-
-    if (status != MESSAGE_OK)
-        page_free(itask, page);
-
-    return status;
-
-}
-
 static unsigned int place(unsigned int itask, void *stack)
 {
 
     struct {void *caller; unsigned int ichannel; unsigned int target; unsigned int event; unsigned int count; void *data; unsigned int page;} *args = stack;
-
-    if (!args->page && message_isdata(args->event) && args->count > PAGE_SIZE)
-        return MESSAGE_FAILED;
 
     if ((args->page && args->count <= PAGE_SIZE) || (args->data && args->count && checkargs(args->data, args->count)) || (!args->data && !args->count))
     {
@@ -186,16 +142,7 @@ static unsigned int place(unsigned int itask, void *stack)
             unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
             if (status == MESSAGE_OK)
-            {
-
-                if (args->page)
-                    status = kernel_placepage(itask, inode, args->target, args->event, args->count, args->page);
-                else if (message_isdata(args->event))
-                    status = placedata(itask, inode, args->target, args->event, args->count, args->data);
-                else
-                    status = kernel_place(inode, args->target, args->event, args->count, args->data);
-
-            }
+                status = kernel_placetask(itask, inode, args->target, args->event, args->count, args->data, args->page);
 
             if (status != MESSAGE_OK)
                 mailbox_release(mailbox, args->target);
@@ -203,20 +150,18 @@ static unsigned int place(unsigned int itask, void *stack)
             if (status == MESSAGE_RETRY)
                 kernel_signal(itask, TASK_SIGNAL_YIELD);
 
-            if (status == MESSAGE_FAILED)
-                return placefailed(itask, args->page);
-
-            return (targetbox) ? status : status | MESSAGE_KERNEL;
+            return (targetbox || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 
         }
 
-        return placefailed(itask, args->page);
-
     }
 
-    debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "place check failed");
+    else
+        debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "place check failed");
 
-    return placefailed(itask, args->page);
+    page_free(itask, args->page);
+
+    return MESSAGE_FAILED;
 
 }
 
