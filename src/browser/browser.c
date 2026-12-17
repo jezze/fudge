@@ -789,19 +789,17 @@ static void seterror(char *text)
 
 }
 
-static struct page page(unsigned int count, unsigned int kind)
+static unsigned int setpage(struct page *result, unsigned int count, unsigned int kind)
 {
 
-    struct page result;
+    result->count = count;
+    result->kind = kind;
 
-    result.count = count;
-    result.kind = kind;
-
-    return result;
+    return count;
 
 }
 
-static struct page loadfile(char *url)
+static unsigned int loadfile(char *url, struct page *result)
 {
 
     unsigned int count = fs_read_path(url, source, SOURCESIZE);
@@ -811,21 +809,21 @@ static struct page loadfile(char *url)
 
         seterror("The file could not be opened.");
 
-        return page(0, 0);
+        return setpage(result, 0, 0);
 
     }
 
     if (matchsuffix(url, ".html") || matchsuffix(url, ".htm"))
-        return page(count, PAGE_HTML);
+        return setpage(result, count, PAGE_HTML);
 
     if (matchsuffix(url, ".png") || matchsuffix(url, ".jpg") || matchsuffix(url, ".jpeg") || matchsuffix(url, ".gif"))
-        return page(count, PAGE_OTHER);
+        return setpage(result, count, PAGE_OTHER);
 
-    return page(count, PAGE_TEXT);
+    return setpage(result, count, PAGE_TEXT);
 
 }
 
-static struct page loadhttp(char *url, struct request *request)
+static unsigned int loadhttp(char *url, struct request *request, struct page *result)
 {
 
     char location[URLSIZE];
@@ -861,7 +859,7 @@ static struct page loadhttp(char *url, struct request *request)
 
             seterror((findscheme(url) == 5) ? "The host could not be reached, or its certificate could not be verified." : "The host could not be reached.");
 
-            return page(0, 0);
+            return setpage(result, 0, 0);
 
         }
 
@@ -870,7 +868,7 @@ static struct page loadhttp(char *url, struct request *request)
 
             seterror("The server sent something that is not HTTP.");
 
-            return page(0, 0);
+            return setpage(result, 0, 0);
 
         }
 
@@ -889,7 +887,7 @@ static struct page loadhttp(char *url, struct request *request)
 
                 seterror("The server redirected without saying where to.");
 
-                return page(0, 0);
+                return setpage(result, 0, 0);
 
             }
 
@@ -900,7 +898,7 @@ static struct page loadhttp(char *url, struct request *request)
 
                 seterror("The server redirected to an address that can not be used.");
 
-                return page(0, 0);
+                return setpage(result, 0, 0);
 
             }
 
@@ -911,7 +909,7 @@ static struct page loadhttp(char *url, struct request *request)
 
                 seterror("The page has moved to an address that is not http:// or https://.");
 
-                return page(0, 0);
+                return setpage(result, 0, 0);
 
             }
 
@@ -941,17 +939,17 @@ static struct page loadhttp(char *url, struct request *request)
         if (chunked)
             count = dechunk(source, count);
 
-        return page(count, kind);
+        return setpage(result, count, kind);
 
     }
 
     seterror("The page redirects too many times.");
 
-    return page(0, 0);
+    return setpage(result, 0, 0);
 
 }
 
-static struct page fetchpage(char *url, struct request *request)
+static unsigned int fetchpage(char *url, struct request *request, struct page *result)
 {
 
     unsigned int scheme = findscheme(url);
@@ -967,7 +965,7 @@ static struct page fetchpage(char *url, struct request *request)
 
         buffer_copy(source, home, count);
 
-        return page(count, 0);
+        return setpage(result, count, 0);
 
     }
 
@@ -975,22 +973,22 @@ static struct page fetchpage(char *url, struct request *request)
     {
 
         if ((scheme == 4 && matchprefix(url, scheme, "http")) || (scheme == 5 && matchprefix(url, scheme, "https")))
-            return loadhttp(url, request);
+            return loadhttp(url, request, result);
 
         seterror("Only http:// and https:// addresses and files are supported.");
 
-        return page(0, 0);
+        return setpage(result, 0, 0);
 
     }
 
-    return loadfile(url);
+    return loadfile(url, result);
 
 }
 
-static struct page load(char *url)
+static unsigned int load(char *url, struct page *result)
 {
 
-    return fetchpage(url, &get);
+    return fetchpage(url, &get, result);
 
 }
 
@@ -1090,9 +1088,9 @@ static unsigned int loadstyle(unsigned int node)
         if (rel && href && cstring_match_substring(rel, "stylesheet") && !cstring_match_substring(rel, "alternate") && css_matchmedia(media) && resolve(url, URLSIZE, base, href) && issafe(url))
         {
 
-            struct page sheetpage = load(url);
+            struct page sheetpage;
 
-            if (sheetpage.count)
+            if (load(url, &sheetpage))
             {
 
                 css_setbase(sheet, url);
@@ -1530,8 +1528,7 @@ static unsigned int loadpicture(char *url)
     else if (findscheme(url))
     {
 
-        loaded = load(url);
-        pngcount = loaded.count;
+        pngcount = load(url, &loaded);
         pngid = 0;
 
     }
@@ -2186,19 +2183,15 @@ static void forcelayout(void)
 
 }
 
-static struct js_rect measurenode(unsigned int node)
+static void measurenode(unsigned int node, struct js_rect *rect)
 {
-
-    struct js_rect rect;
 
     forcelayout();
 
-    rect.x = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].x : 0;
-    rect.y = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].y : 0;
-    rect.w = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].w : 0;
-    rect.h = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].h : 0;
-
-    return rect;
+    rect->x = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].x : 0;
+    rect->y = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].y : 0;
+    rect->w = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].w : 0;
+    rect->h = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].h : 0;
 
 }
 
@@ -2256,20 +2249,20 @@ static unsigned int issaferequest(struct js_request *request)
 
 }
 
-static struct js_response fetchurl(struct js_request *request)
+static void fetchurl(struct js_request *request, struct js_response *response)
 {
 
-    struct js_response response;
     struct request how;
+    struct page fetched;
     char url[URLSIZE];
     char saved[ERRORSIZE];
 
-    response.data = source;
-    response.count = 0;
-    response.status = 0;
+    response->data = source;
+    response->count = 0;
+    response->status = 0;
 
     if (!resolve(url, URLSIZE, base, request->url) || !issafe(url) || !issaferequest(request))
-        return response;
+        return;
 
     how.method = request->method;
     how.body = request->body;
@@ -2278,12 +2271,10 @@ static struct js_response fetchurl(struct js_request *request)
 
     buffer_copy(saved, error, ERRORSIZE);
 
-    response.count = fetchpage(url, &how).count;
-    response.status = (error[0]) ? 0 : 200;
+    response->count = fetchpage(url, &how, &fetched);
+    response->status = (error[0]) ? 0 : 200;
 
     buffer_copy(error, saved, ERRORSIZE);
-
-    return response;
 
 }
 
@@ -2369,9 +2360,7 @@ static unsigned int runscript(unsigned int node)
         if (!resolve(url, URLSIZE, base, src) || !issafe(url))
             return 0;
 
-        script = load(url);
-
-        if (!script.count)
+        if (!load(url, &script))
             return 0;
 
         js_run(js, source, script.count);
@@ -2676,7 +2665,9 @@ static void takescripted(void)
 {
 
     char *cookie = js_getcookie(js);
-    struct js_request navigation = js_navigation(js);
+    struct js_request navigation;
+
+    js_navigation(js, &navigation);
 
     if (cookie)
     {
@@ -2823,7 +2814,7 @@ static void navigate(char *url, unsigned int push, struct request *request)
     if (issafe(target))
     {
 
-        loaded = fetchpage(target, request);
+        fetchpage(target, request, &loaded);
 
     }
 
@@ -2832,7 +2823,7 @@ static void navigate(char *url, unsigned int push, struct request *request)
 
         seterror("The address contains characters that are not supported.");
 
-        loaded = page(0, 0);
+        setpage(&loaded, 0, 0);
 
     }
 

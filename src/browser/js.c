@@ -4251,45 +4251,47 @@ struct chain
 
 };
 
-static struct chain addexported(struct parser *parser, struct chain chain, unsigned int name)
+static void addexported(struct parser *parser, struct chain *chain, unsigned int name)
 {
 
     unsigned int node = newspecifier(parser, name, name, 0);
 
     if (!node)
-        return chain;
+        return;
 
-    if (chain.last)
-        parser->js->nodes[chain.last].next = node;
+    if (chain->last)
+        parser->js->nodes[chain->last].next = node;
     else
-        chain.first = node;
+        chain->first = node;
 
-    chain.last = node;
-
-    return chain;
+    chain->last = node;
 
 }
 
-static struct chain exportpattern(struct parser *parser, unsigned int declarator, struct chain chain)
+static void exportpattern(struct parser *parser, unsigned int declarator, struct chain *chain)
 {
 
     struct js_engine *js = parser->js;
     unsigned int element;
 
     if (!js->nodes[declarator].c)
-        return addexported(parser, chain, js->nodes[declarator].value);
+    {
+
+        addexported(parser, chain, js->nodes[declarator].value);
+
+        return;
+
+    }
 
     for (element = js->nodes[declarator].b; element; element = js->nodes[element].next)
     {
 
         if (js->nodes[element].type == NODE_DECLARATOR)
-            chain = exportpattern(parser, element, chain);
+            exportpattern(parser, element, chain);
         else if (js->nodes[element].value)
-            chain = addexported(parser, chain, js->nodes[element].value);
+            addexported(parser, chain, js->nodes[element].value);
 
     }
-
-    return chain;
 
 }
 
@@ -4307,13 +4309,19 @@ static unsigned int exportdeclared(struct parser *parser, unsigned int statement
         return 0;
 
     if (js->nodes[statement].type == NODE_DECLARATION)
-        return addexported(parser, chain, js->nodes[js->nodes[statement].a].value).first;
+    {
+
+        addexported(parser, &chain, js->nodes[js->nodes[statement].a].value);
+
+        return chain.first;
+
+    }
 
     if (js->nodes[statement].type != NODE_VAR)
         return 0;
 
     for (declarator = js->nodes[statement].a; declarator; declarator = js->nodes[declarator].next)
-        chain = exportpattern(parser, declarator, chain);
+        exportpattern(parser, declarator, &chain);
 
     return chain.first;
 
@@ -6488,32 +6496,47 @@ static struct js_value templatecontent(struct js_engine *js, struct js_value *te
 
 }
 
-static struct js_rect measure(struct js_engine *js, unsigned int node)
+static void measure(struct js_engine *js, unsigned int node, struct js_rect *rect)
 {
 
-    struct js_rect empty;
+    rect->x = 0;
+    rect->y = 0;
+    rect->w = 0;
+    rect->h = 0;
 
     if (js->measure && node)
-        return js->measure(node);
+        js->measure(node, rect);
 
-    empty.x = 0;
-    empty.y = 0;
-    empty.w = 0;
-    empty.h = 0;
+}
 
-    return empty;
+static int measured(struct js_engine *js, unsigned int node, char which)
+{
+
+    struct js_rect rect;
+
+    measure(js, node, &rect);
+
+    if (which == 'x')
+        return rect.x;
+
+    if (which == 'y')
+        return rect.y;
+
+    return (which == 'w') ? rect.w : rect.h;
 
 }
 
 static unsigned int rectobject(struct js_engine *js, unsigned int node, unsigned int content)
 {
 
-    struct js_rect box = measure(js, node);
+    struct js_rect box;
     struct js_value rect = objectvalue(newobject(js, KIND_PLAIN, 0, 0));
     unsigned int f;
 
     if (!rect.number)
         return 0;
+
+    measure(js, node, &box);
 
     if (content)
     {
@@ -7117,16 +7140,16 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return value(JS_NUMBER, js->viewheight);
 
         if (cstring_match(text, "offsetWidth") || cstring_match(text, "clientWidth") || cstring_match(text, "scrollWidth"))
-            return value(JS_NUMBER, measure(js, object->data).w);
+            return value(JS_NUMBER, measured(js, object->data, 'w'));
 
         if (cstring_match(text, "offsetHeight") || cstring_match(text, "clientHeight") || cstring_match(text, "scrollHeight"))
-            return value(JS_NUMBER, measure(js, object->data).h);
+            return value(JS_NUMBER, measured(js, object->data, 'h'));
 
         if (cstring_match(text, "offsetLeft"))
-            return value(JS_NUMBER, measure(js, object->data).x);
+            return value(JS_NUMBER, measured(js, object->data, 'x'));
 
         if (cstring_match(text, "offsetTop"))
-            return value(JS_NUMBER, measure(js, object->data).y);
+            return value(JS_NUMBER, measured(js, object->data, 'y'));
 
         if (cstring_match(text, "scrollTop") && (object->data == js->document->html || object->data == js->document->body) && !findproperty(js, target->number, name))
             return value(JS_NUMBER, js->scrolly);
@@ -7144,7 +7167,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? 300 : 150));
 
         if (js->document->nodes[object->data].tag == HTML_TAG_IMG && (cstring_match(text, "width") || cstring_match(text, "height")))
-            return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? measure(js, object->data).w : measure(js, object->data).h));
+            return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? measured(js, object->data, 'w') : measured(js, object->data, 'h')));
 
         if (js->document->nodes[object->data].tag == HTML_TAG_A && !findproperty(js, target->number, name) && html_getattribute(js->document, object->data, "href") && islocationfield(text))
             return linkpart(js, object->data, name);
@@ -10597,21 +10620,20 @@ static struct js_value bodystring(struct js_engine *js, struct js_response *resp
 
 }
 
-static struct js_response loadurl(struct js_engine *js, struct js_value *method, struct js_value *url, struct js_value *body, struct js_value *type)
+static void loadurl(struct js_engine *js, struct js_value *method, struct js_value *url, struct js_value *body, struct js_value *type, struct js_response *response)
 {
 
     char *verb = (method->type == JS_STRING) ? getstring(js, method->number) : "GET";
     unsigned int length = cstring_length(verb);
     unsigned int text = (body->type > JS_NULL) ? tostring(js, body) : 0;
     struct js_request request;
-    struct js_response response;
 
-    response.data = 0;
-    response.count = 0;
-    response.status = 0;
+    response->data = 0;
+    response->count = 0;
+    response->status = 0;
 
     if (!js->load || !((length == 3 && findword(verb, length, "get")) || (length == 4 && findword(verb, length, "post"))))
-        return response;
+        return;
 
     request.url = getstring(js, tostring(js, url));
     request.method = (length == 3) ? "GET" : "POST";
@@ -10623,7 +10645,7 @@ static struct js_response loadurl(struct js_engine *js, struct js_value *method,
     else
         request.type = (body->type == JS_OBJECT) ? "application/x-www-form-urlencoded;charset=UTF-8" : "text/plain;charset=UTF-8";
 
-    return js->load(&request);
+    js->load(&request, response);
 
 }
 
@@ -14412,7 +14434,9 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value body = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "body")) : undefined();
             struct js_value headers = (second->type == JS_OBJECT) ? getproperty(js, second, internstring(js, "headers")) : undefined();
             struct js_value type = contenttype(js, &headers);
-            struct js_response loaded = loadurl(js, &method, &url, &body, &type);
+            struct js_response loaded;
+
+            loadurl(js, &method, &url, &body, &type, &loaded);
 
             if (!loaded.status)
             {
@@ -16879,10 +16903,15 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value url = getproperty(js, self, internstring(js, "@@url"));
             struct js_value async = getproperty(js, self, internstring(js, "@@async"));
             struct js_value type = getproperty(js, self, internstring(js, "@@type"));
-            struct js_response loaded = loadurl(js, &method, &url, first, &type);
-            struct js_value status = value(JS_NUMBER, loaded.status);
-            struct js_value body = bodystring(js, &loaded);
+            struct js_response loaded;
+            struct js_value status;
+            struct js_value body;
             struct js_value finish;
+
+            loadurl(js, &method, &url, first, &type, &loaded);
+
+            status = value(JS_NUMBER, loaded.status);
+            body = bodystring(js, &loaded);
 
             putproperty(js, self->number, internstring(js, "@@status"), &status);
             putproperty(js, self->number, internstring(js, "@@body"), &body);
@@ -20388,14 +20417,14 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
 }
 
-void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_request *request))
+void js_setloader(struct js_engine *js, void (*load)(struct js_request *request, struct js_response *response))
 {
 
     js->load = load;
 
 }
 
-void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node), unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size))
+void js_setview(struct js_engine *js, unsigned int width, unsigned int height, void (*measure)(unsigned int node, struct js_rect *rect), unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size))
 {
 
     unsigned int i;
@@ -21059,7 +21088,8 @@ static unsigned int fetchmodule(struct js_engine *js, unsigned int url)
     request.body = "";
     request.count = 0;
     request.type = "text/plain;charset=UTF-8";
-    response = js->load(&request);
+
+    js->load(&request, &response);
 
     if (!response.count || response.status < 200 || response.status > 299)
     {
@@ -21446,52 +21476,49 @@ void js_setlocation(struct js_engine *js, char *url)
 
 }
 
-struct js_request js_navigation(struct js_engine *js)
+void js_navigation(struct js_engine *js, struct js_request *request)
 {
 
     struct js_property *location = findproperty(js, js->global, internstring(js, "location"));
-    struct js_request request;
     struct js_value href;
 
-    request.url = 0;
-    request.method = "GET";
-    request.body = "";
-    request.count = 0;
-    request.type = "";
+    request->url = 0;
+    request->method = "GET";
+    request->body = "";
+    request->count = 0;
+    request->type = "";
 
     if (!location)
-        return request;
+        return;
 
     if (location->value.type == JS_STRING)
     {
 
-        request.url = getstring(js, location->value.number);
+        request->url = getstring(js, location->value.number);
 
-        return request;
+        return;
 
     }
 
     if (location->value.type != JS_OBJECT)
-        return request;
+        return;
 
     href = getproperty(js, &location->value, internstring(js, "href"));
 
     if (!(href.type == JS_STRING && (href.number != js->locationhref || js->reload || (js->posturl && (unsigned int)href.number == js->posturl))))
-        return request;
+        return;
 
-    request.url = getstring(js, href.number);
+    request->url = getstring(js, href.number);
 
     if (js->posturl && (unsigned int)href.number == js->posturl)
     {
 
-        request.method = "POST";
-        request.body = getstring(js, js->postbody);
-        request.count = cstring_length(request.body);
-        request.type = "application/x-www-form-urlencoded";
+        request->method = "POST";
+        request->body = getstring(js, js->postbody);
+        request->count = cstring_length(request->body);
+        request->type = "application/x-www-form-urlencoded";
 
     }
-
-    return request;
 
 }
 

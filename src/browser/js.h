@@ -236,9 +236,9 @@ struct js_engine
     unsigned int canvasopcount;
     unsigned int realcount;
     double ticks;
-    struct js_rect (*measure)(unsigned int node);
+    void (*measure)(unsigned int node, struct js_rect *rect);
     unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size);
-    struct js_response (*load)(struct js_request *request);
+    void (*load)(struct js_request *request, struct js_response *response);
     unsigned int constructing;
     unsigned int throwing;
     struct js_value thrown;
@@ -261,8 +261,8 @@ struct js_engine
 };
 
 void js_reset(struct js_engine *js, struct html_document *document, unsigned int dark, unsigned int unixtime);
-void js_setview(struct js_engine *js, unsigned int width, unsigned int height, struct js_rect (*measure)(unsigned int node), unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size));
-void js_setloader(struct js_engine *js, struct js_response (*load)(struct js_request *request));
+void js_setview(struct js_engine *js, unsigned int width, unsigned int height, void (*measure)(unsigned int node, struct js_rect *rect), unsigned int (*computed)(unsigned int node, char *property, char *out, unsigned int size));
+void js_setloader(struct js_engine *js, void (*load)(struct js_request *request, struct js_response *response));
 void js_run(struct js_engine *js, char *source, unsigned int count);
 void js_runmodule(struct js_engine *js, char *url, char *source, unsigned int count);
 void js_setimportmap(struct js_engine *js, char *text, unsigned int count);
@@ -271,7 +271,7 @@ void js_setscroll(struct js_engine *js, int y, unsigned int notify);
 unsigned int js_click(struct js_engine *js, unsigned int node);
 void js_runtimers(struct js_engine *js);
 void js_setlocation(struct js_engine *js, char *url);
-struct js_request js_navigation(struct js_engine *js);
+void js_navigation(struct js_engine *js, struct js_request *request);
 void js_setcookie(struct js_engine *js, char *cookie);
 void js_setnavigator(struct js_engine *js, char *agent, unsigned int cookies);
 char *js_getcookie(struct js_engine *js);

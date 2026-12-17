@@ -1250,12 +1250,14 @@ static void canvastext(struct svg_canvas *canvas, double sx, double sy, struct j
 {
 
     unsigned int size = (unsigned int)(op->a[2] * sy + 0.5);
-    struct font_choice choice = font_choose((size < 1) ? 1 : (size > FONT_LARGEST) ? FONT_LARGEST : size, op->a[5] != 0, 0, 0);
+    struct font_choice choice;
     unsigned int length = cstring_length(text);
     int width = 0;
     int pen;
     int baseline;
     unsigned int offset;
+
+    font_choose(&choice, size, op->a[5] != 0, 0, 0);
 
     for (offset = 0; offset < length;)
     {
@@ -1263,7 +1265,7 @@ static void canvastext(struct svg_canvas *canvas, double sx, double sy, struct j
         unsigned int codepoint;
 
         offset += utf8_read(text + offset, length - offset, &codepoint);
-        width += font_getglyph(fonts, choice, codepoint)->advance;
+        width += font_getglyph(fonts, &choice, codepoint)->advance;
 
     }
 
@@ -1271,11 +1273,11 @@ static void canvastext(struct svg_canvas *canvas, double sx, double sy, struct j
     baseline = (int)(op->a[1] * sy);
 
     if (op->a[4] == 1)
-        baseline += font_getascent(fonts, choice);
+        baseline += font_getascent(fonts, &choice);
     else if (op->a[4] == 2)
-        baseline += (font_getascent(fonts, choice) - font_getdescent(fonts, choice)) / 2;
+        baseline += (font_getascent(fonts, &choice) - font_getdescent(fonts, &choice)) / 2;
     else if (op->a[4] == 3)
-        baseline -= font_getdescent(fonts, choice);
+        baseline -= font_getdescent(fonts, &choice);
 
     for (offset = 0; offset < length;)
     {
@@ -1289,7 +1291,7 @@ static void canvastext(struct svg_canvas *canvas, double sx, double sy, struct j
         int y;
 
         offset += utf8_read(text + offset, length - offset, &codepoint);
-        glyph = font_render(fonts, choice, codepoint);
+        glyph = font_render(fonts, &choice, codepoint);
         coverage = font_getcoverage(fonts, glyph);
         left = (pen + 32) / 64 + glyph->left;
         top = baseline + glyph->top;

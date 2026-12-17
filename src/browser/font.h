@@ -54,15 +54,15 @@ struct font_choice
 
 };
 
-struct font_choice font_choose(unsigned int size, unsigned int bold, unsigned int mono, unsigned int italic);
-int font_getascent(struct font_set *fonts, struct font_choice choice);
-int font_getdescent(struct font_set *fonts, struct font_choice choice);
-int font_getlineheight(struct font_set *fonts, struct font_choice choice);
-int font_getaveragewidth(struct font_set *fonts, struct font_choice choice);
-int font_getboxwidth(struct font_set *fonts, struct font_choice choice);
-struct font_glyph *font_getglyph(struct font_set *fonts, struct font_choice choice, unsigned int codepoint);
-int font_getkerning(struct font_set *fonts, struct font_choice choice, unsigned int left, unsigned int right);
-struct font_glyph *font_render(struct font_set *fonts, struct font_choice choice, unsigned int codepoint);
+void font_choose(struct font_choice *choice, unsigned int size, unsigned int bold, unsigned int mono, unsigned int italic);
+int font_getascent(struct font_set *fonts, struct font_choice *choice);
+int font_getdescent(struct font_set *fonts, struct font_choice *choice);
+int font_getlineheight(struct font_set *fonts, struct font_choice *choice);
+int font_getaveragewidth(struct font_set *fonts, struct font_choice *choice);
+int font_getboxwidth(struct font_set *fonts, struct font_choice *choice);
+struct font_glyph *font_getglyph(struct font_set *fonts, struct font_choice *choice, unsigned int codepoint);
+int font_getkerning(struct font_set *fonts, struct font_choice *choice, unsigned int left, unsigned int right);
+struct font_glyph *font_render(struct font_set *fonts, struct font_choice *choice, unsigned int codepoint);
 unsigned char *font_getcoverage(struct font_set *fonts, struct font_glyph *glyph);
 unsigned int font_setcase(unsigned int codepoint, unsigned int casing, unsigned int previous);
 unsigned int font_load(struct font_set *fonts, unsigned int face, unsigned int size);

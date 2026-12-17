@@ -1378,7 +1378,7 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
         {
 
             if (!space)
-                pen += font_getglyph(layout->fonts, choice, ' ')->advance + (style->letterspacing + style->wordspacing + fragment->justify) * 64;
+                pen += font_getglyph(layout->fonts, &choice, ' ')->advance + (style->letterspacing + style->wordspacing + fragment->justify) * 64;
 
             previous = 0;
             last = ' ';
@@ -1391,9 +1391,9 @@ static void painttext(struct paint_canvas *canvas, struct layout *layout, struct
 
         space = 0;
         i += utf8_read(text + i, fragment->length - i, &codepoint);
-        glyph = font_render(layout->fonts, choice, font_setcase(codepoint, fragment->casing, last));
+        glyph = font_render(layout->fonts, &choice, font_setcase(codepoint, fragment->casing, last));
         last = codepoint;
-        pen += font_getkerning(layout->fonts, choice, previous, glyph->id);
+        pen += font_getkerning(layout->fonts, &choice, previous, glyph->id);
 
         paintglyph(canvas, layout->fonts, glyph, (pen + 32) / 64, baseline, color, shade);
 
