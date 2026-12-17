@@ -42,6 +42,7 @@
 #define AGENTSIZE                       128
 #define PICTURECOLUMNS                  1280
 #define PICTURESIZE                     0x8000
+#define FORCEDLAYOUTS                   16
 
 struct shrink
 {
@@ -165,6 +166,9 @@ static unsigned int picturecount;
 static unsigned int heapused;
 static unsigned int styledcount;
 static unsigned int styledchange;
+static unsigned int laidcount;
+static unsigned int laidchange;
+static unsigned int forcedlayouts;
 static struct png png;
 static struct gif gif;
 static struct jpeg *jpeg;
@@ -1970,6 +1974,12 @@ static void render(void)
 
     }
 
+    styledcount = document->nodecount;
+    styledchange = js->changed;
+    laidcount = document->nodecount;
+    laidchange = js->changed;
+    forcedlayouts = 0;
+
     extent = (layout->height > (int)viewheight) ? (unsigned int)layout->height : viewheight;
 
     if (js->scrollrequest)
@@ -2142,10 +2152,46 @@ static unsigned int istype(unsigned int node, char *wanted)
 
 }
 
+static void restyle(void)
+{
+
+    if (styledcount != document->nodecount || styledchange != js->changed)
+    {
+
+        css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
+
+        styledcount = document->nodecount;
+        styledchange = js->changed;
+
+    }
+
+}
+
+static void forcelayout(void)
+{
+
+    if (!viewwidth || !viewheight || forcedlayouts >= FORCEDLAYOUTS || (laidcount == document->nodecount && laidchange == js->changed))
+        return;
+
+    forcedlayouts++;
+
+    restyle();
+
+    layout->attempted = (loading.node) ? loading.node : document->nodecount;
+
+    layout_document(layout, viewwidth, viewheight);
+
+    laidcount = document->nodecount;
+    laidchange = js->changed;
+
+}
+
 static struct js_rect measurenode(unsigned int node)
 {
 
     struct js_rect rect;
+
+    forcelayout();
 
     rect.x = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].x : 0;
     rect.y = (node < HTML_NODES && layout->boxes[node].placed) ? layout->boxes[node].y : 0;
@@ -2170,15 +2216,10 @@ static unsigned int computedstyle(unsigned int node, char *property, char *out, 
     struct css_style *style;
     int length;
 
-    if (styledcount != document->nodecount || styledchange != js->changed)
-    {
+    if (cstring_match(property, "width") || cstring_match(property, "height"))
+        forcelayout();
 
-        css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
-
-        styledcount = document->nodecount;
-        styledchange = js->changed;
-
-    }
+    restyle();
 
     if (node >= document->nodecount || document->nodes[node].type != HTML_NODE_ELEMENT)
         return 0;

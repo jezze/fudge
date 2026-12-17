@@ -17,7 +17,7 @@
 #define JS_CANVAS_TEXT                  11
 #define JS_INTERNS                      65536
 #define JS_LISTENERS                    1024
-#define JS_NATIVES                      448
+#define JS_NATIVES                      512
 #define JS_TIMERS                       256
 #define JS_PROMISES                     4096
 #define JS_REACTIONS                    4096
@@ -28,6 +28,7 @@
 #define JS_TEXTSIZE                     4096
 #define JS_REGEXNEST                    4
 #define JS_CLONES                       4096
+#define JS_TYPEDS                       9
 #define JS_MEDIA                        HTML_NODES
 #define JS_UNDEFINED                    0
 #define JS_NULL                         1
@@ -225,6 +226,9 @@ struct js_engine
     unsigned int generatorstop;
     unsigned int suspended;
     unsigned int seed;
+    unsigned int typed[JS_TYPEDS];
+    unsigned int arraybuffer;
+    unsigned int symbolcount;
     unsigned int label;
     double now;
     double reals[JS_REALS];

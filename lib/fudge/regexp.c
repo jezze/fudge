@@ -933,6 +933,31 @@ static int rerepeat(struct regexp *re, unsigned int index, int position, unsigne
 
 }
 
+static int rebackref(struct regexp *re, struct regexp_node *node, int position)
+{
+
+    struct regexp_capture *capture = &re->captures[(node->value < REGEXP_CAPTURES) ? node->value : 0];
+    int length = (capture->start >= 0 && node->value) ? capture->end - capture->start : 0;
+    int i;
+
+    if (position + length > re->length)
+        return -1;
+
+    for (i = 0; i < length; i++)
+    {
+
+        char a = re->text[capture->start + i];
+        char b = re->text[position + i];
+
+        if ((re->ignorecase) ? relower(a) != relower(b) : a != b)
+            return -1;
+
+    }
+
+    return length;
+
+}
+
 static int rematch(struct regexp *re, unsigned int index, int position, struct frame *frame)
 {
 
@@ -980,25 +1005,48 @@ static int rematch(struct regexp *re, unsigned int index, int position, struct f
     case RE_BACKREF:
         {
 
-            struct regexp_capture *capture = &re->captures[(node->value < REGEXP_CAPTURES) ? node->value : 0];
-            int length = (capture->start >= 0 && node->value) ? capture->end - capture->start : 0;
-            int i;
+            int length = rebackref(re, node, position);
+            unsigned int most = 0;
+            int result = -1;
 
-            if (position + length > re->length)
-                return -1;
+            if (length < 0)
+                return (node->min) ? -1 : rematch(re, node->next, position, frame);
 
-            for (i = 0; i < length; i++)
+            if (node->min == 1 && node->max == 1)
+                return rematch(re, node->next, position + length, frame);
+
+            if (!length)
+                return rematch(re, node->next, position, frame);
+
+            while (most < node->max && rebackref(re, node, position + (int)most * length) == length)
+                most++;
+
+            if (node->lazy)
             {
 
-                char a = re->text[capture->start + i];
-                char b = re->text[position + i];
+                unsigned int count;
 
-                if ((re->ignorecase) ? relower(a) != relower(b) : a != b)
-                    return -1;
+                for (count = node->min; count <= most && result < 0; count++)
+                    result = rematch(re, node->next, position + (int)count * length, frame);
 
             }
 
-            return rematch(re, node->next, position + length, frame);
+            else
+            {
+
+                for (; most + 1 > node->min && result < 0; most--)
+                {
+
+                    result = rematch(re, node->next, position + (int)most * length, frame);
+
+                    if (!most)
+                        break;
+
+                }
+
+            }
+
+            return result;
 
         }
 
