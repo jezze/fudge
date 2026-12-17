@@ -395,7 +395,7 @@ static unsigned short fault(struct cpu_general *general, struct cpu_interrupt *i
     if (core->itask && interrupt->cs.value == gdt_getselector(gdt, ARCH_UCODE))
     {
 
-        kernel_kill(core->itask);
+        kernel_signal(core->itask, TASK_SIGNAL_KILL);
 
         return arch_resume(general, interrupt);
 

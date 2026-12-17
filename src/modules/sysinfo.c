@@ -133,12 +133,13 @@ static unsigned int writetasks(void)
     unsigned int now = arch_getcounter();
     unsigned int c = 0;
     unsigned int i;
-    char *states[5] = {
+    char *states[6] = {
         "UNKNOWN",
         "DEAD",
         "BLOCKED",
         "ASSIGNED",
-        "RUNNING"
+        "RUNNING",
+        "ZOMBIE"
     };
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");

@@ -12,7 +12,6 @@ unsigned int kernel_linknode(struct resource *resource, unsigned int source);
 unsigned int kernel_unlinknode(struct resource *resource, unsigned int source);
 unsigned int kernel_continue(struct core *core);
 void kernel_schedule(struct core *core, unsigned int counter);
-unsigned int kernel_kill(unsigned int itask);
 void kernel_despawn(unsigned int itask, unsigned int code);
 void kernel_signal(unsigned int itask, unsigned int signal);
 unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data);

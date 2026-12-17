@@ -280,7 +280,7 @@ static void fault(struct cpu_general *general, struct cpu_interrupt *interrupt)
     if (core->itask && !(interrupt->status.value & CPU_STATUS_SPP))
     {
 
-        kernel_kill(core->itask);
+        kernel_signal(core->itask, TASK_SIGNAL_KILL);
         arch_resume(general, interrupt);
 
         return;

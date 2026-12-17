@@ -194,8 +194,8 @@ boot hung, reported as Bail out! naming the test that was running.
 Each test is one TAP test point. What a test prints, the kernel and log messages
 and the line naming the test about to run are diagnostics, starting with #.
 
-Each test has a deadline in test/runner.c. A test that passes it is aborted and
-reported as not ok and hung, and the next test runs. Before the abort, the runner
+Each test has a deadline in test/runner.c. A test that passes it is killed and
+reported as not ok and hung, and the next test runs. Before the kill, the runner
 prints the task and mailbox tables from sysinfo, one line each starting with # dump.
 Known problems are tests, not notes: the known list in test/runner.c names each
 failing test with the reason it fails. Such a test is reported as not ok with the

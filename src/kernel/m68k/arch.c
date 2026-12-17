@@ -276,7 +276,7 @@ static unsigned int fault(struct cpu_frame *frame)
     if (core->itask && !(frame->sr & CPU_SR_SUPERVISOR))
     {
 
-        kernel_kill(core->itask);
+        kernel_signal(core->itask, TASK_SIGNAL_KILL);
 
         return schedule(frame);
 

@@ -290,7 +290,7 @@ static void fault(struct cpu_general *general, struct cpu_interrupt *interrupt)
     if (core->itask && (interrupt->status.value & CPU_STATUS_MODEMASK) == CPU_STATUS_EL0)
     {
 
-        kernel_kill(core->itask);
+        kernel_signal(core->itask, TASK_SIGNAL_KILL);
         arch_resume(general, interrupt);
 
         return;

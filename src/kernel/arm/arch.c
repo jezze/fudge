@@ -241,7 +241,7 @@ static void fault(struct cpu_general *general, struct cpu_interrupt *interrupt)
     if (core->itask && (interrupt->cpsr.value & CPU_MODE_MASK) == CPU_MODE_USR)
     {
 
-        kernel_kill(core->itask);
+        kernel_signal(core->itask, TASK_SIGNAL_KILL);
         arch_resume(general, interrupt);
 
         return;

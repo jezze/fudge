@@ -388,24 +388,6 @@ void kernel_schedule(struct core *core, unsigned int counter)
 
 }
 
-unsigned int kernel_kill(unsigned int itask)
-{
-
-    struct task *task = pool_gettask(itask);
-
-    if (task)
-    {
-
-        spinlock_acquire(&task->spinlock);
-        task_signal(task, TASK_SIGNAL_KILL);
-        spinlock_release(&task->spinlock);
-
-    }
-
-    return task != 0;
-
-}
-
 void kernel_despawn(unsigned int itask, unsigned int code)
 {
 
