@@ -457,7 +457,7 @@ static unsigned int placedata(unsigned int itask, unsigned int source, unsigned 
 
         kernel_signal(itask, TASK_SIGNAL_BLOCK);
 
-        return MESSAGE_RETRY;
+        return MESSAGE_RETRY | MESSAGE_KERNEL;
 
     }
 
