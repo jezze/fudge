@@ -992,6 +992,25 @@ static void placepanel(struct widget *widget)
 
 }
 
+static unsigned int hasitems(struct widget *widget)
+{
+
+    struct list_item *current = 0;
+
+    while ((current = pool_nextin(current, widget)))
+    {
+
+        struct widget *child = current->data;
+
+        if (widget_isshown(child) && (child->type == WIDGET_TYPE_ITEM || hasitems(child)))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
 static void placeselect(struct widget *widget)
 {
 
@@ -1001,7 +1020,7 @@ static void placeselect(struct widget *widget)
 
     widget->cplacement = util_region(widget->placement.position.x, top, util_max(right - widget->placement.position.x, 0), util_max(bottom - top, 0));
 
-    if (!isfocused(widget))
+    if (!isfocused(widget) || !hasitems(widget))
         widget->clip = util_region_intersection(&widget->placement, &widget->clip);
 
     widget->cclip = widget->clip;
