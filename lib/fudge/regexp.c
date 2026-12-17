@@ -21,6 +21,18 @@
 #define RE_LOOK                         13
 #define RE_AT                           14
 #define RE_BACKREF                      15
+#define RE_PROPERTY                     16
+#define PROP_LETTER                     1
+#define PROP_UPPER                      2
+#define PROP_LOWER                      3
+#define PROP_NUMBER                     4
+#define PROP_PUNCTUATION                5
+#define PROP_SYMBOL                     6
+#define PROP_OPEN                       7
+#define PROP_CLOSE                      8
+#define PROP_QUOTE                      9
+#define PROP_SPACE                      10
+#define PROP_OTHER                      11
 #define LOOK_BEHIND                     1
 
 struct classitem
@@ -60,6 +72,87 @@ static unsigned int isspace(char c)
 
 }
 
+
+static unsigned int propertyname(char *name, unsigned int length)
+{
+
+    if ((length == 1 && name[0] == 'L') || (length == 6 && buffer_match(name, "Letter", 6)) || (length == 10 && buffer_match(name, "Alphabetic", 10)) || (length > 7 && buffer_match(name, "Script=", 7)) || (length > 3 && buffer_match(name, "sc=", 3)))
+        return PROP_LETTER;
+
+    if ((length == 2 && buffer_match(name, "Lu", 2)) || (length == 9 && buffer_match(name, "Uppercase", 9)) || (length == 16 && buffer_match(name, "Uppercase_Letter", 16)))
+        return PROP_UPPER;
+
+    if ((length == 2 && buffer_match(name, "Ll", 2)) || (length == 9 && buffer_match(name, "Lowercase", 9)) || (length == 16 && buffer_match(name, "Lowercase_Letter", 16)))
+        return PROP_LOWER;
+
+    if ((length == 1 && name[0] == 'N') || (length == 2 && buffer_match(name, "Nd", 2)) || (length == 6 && buffer_match(name, "Number", 6)) || (length == 14 && buffer_match(name, "Decimal_Number", 14)))
+        return PROP_NUMBER;
+
+    if ((length == 1 && name[0] == 'P') || (length == 11 && buffer_match(name, "Punctuation", 11)))
+        return PROP_PUNCTUATION;
+
+    if ((length == 1 && name[0] == 'S') || (length == 6 && buffer_match(name, "Symbol", 6)))
+        return PROP_SYMBOL;
+
+    if (length == 2 && buffer_match(name, "Ps", 2))
+        return PROP_OPEN;
+
+    if (length == 2 && buffer_match(name, "Pe", 2))
+        return PROP_CLOSE;
+
+    if (length == 2 && (buffer_match(name, "Pi", 2) || buffer_match(name, "Pf", 2)))
+        return PROP_QUOTE;
+
+    if ((length == 1 && name[0] == 'Z') || (length == 2 && buffer_match(name, "Zs", 2)) || (length == 11 && buffer_match(name, "White_Space", 11)))
+        return PROP_SPACE;
+
+    return PROP_OTHER;
+
+}
+
+static unsigned int isproperty(unsigned int property, char c)
+{
+
+    unsigned int byte = (unsigned char)c;
+
+    switch (property)
+    {
+
+    case PROP_LETTER:
+        return cstring_isalpha(c) || byte >= 0x80;
+
+    case PROP_UPPER:
+        return (c >= 'A' && c <= 'Z') || byte >= 0x80;
+
+    case PROP_LOWER:
+        return (c >= 'a' && c <= 'z') || byte >= 0x80;
+
+    case PROP_NUMBER:
+        return cstring_isdigit(c);
+
+    case PROP_PUNCTUATION:
+        return c == '!' || c == '"' || c == '#' || c == '%' || c == '&' || c == '\'' || c == '(' || c == ')' || c == '*' || c == ',' || c == '-' || c == '.' || c == '/' || c == ':' || c == ';' || c == '?' || c == '@' || c == '[' || c == '\\' || c == ']' || c == '_' || c == '{' || c == '}';
+
+    case PROP_SYMBOL:
+        return c == '$' || c == '+' || c == '<' || c == '=' || c == '>' || c == '^' || c == '`' || c == '|' || c == '~';
+
+    case PROP_OPEN:
+        return c == '(' || c == '[' || c == '{';
+
+    case PROP_CLOSE:
+        return c == ')' || c == ']' || c == '}';
+
+    case PROP_SPACE:
+        return isspace(c);
+
+    case PROP_OTHER:
+        return byte >= 0x80;
+
+    }
+
+    return 0;
+
+}
 
 static unsigned int readnumber(char *text)
 {
@@ -284,6 +377,24 @@ static unsigned int recompileescape(struct regexp *re, unsigned int index)
 
         re->nodes[index].type = RE_BACKREF;
         re->nodes[index].value = regexp_findname(re, re->pattern + start, end - start);
+        re->offset = (re->pattern[end]) ? end + 1 : end;
+
+        return index;
+
+    }
+
+    if ((c == 'p' || c == 'P') && re->pattern[re->offset] == '{')
+    {
+
+        unsigned int start = re->offset + 1;
+        unsigned int end = start;
+
+        while (re->pattern[end] && re->pattern[end] != '}')
+            end++;
+
+        re->nodes[index].type = RE_PROPERTY;
+        re->nodes[index].value = propertyname(re->pattern + start, end - start);
+        re->nodes[index].negated = c == 'P';
         re->offset = (re->pattern[end]) ? end + 1 : end;
 
         return index;
@@ -657,6 +768,32 @@ static struct classitem reclassitem(char *pattern, unsigned int i)
 
         break;
 
+    case 'p':
+    case 'P':
+        if (pattern[item.next] == '{')
+        {
+
+            unsigned int end = item.next + 1;
+
+            while (pattern[end] && pattern[end] != '}')
+                end++;
+
+            item.shorthand = e;
+            item.codepoint = propertyname(pattern + item.next + 1, end - item.next - 1);
+            item.next = (pattern[end]) ? end + 1 : end;
+
+        }
+
+        else
+        {
+
+            item.codepoint = (unsigned char)e;
+            item.escaped = 0;
+
+        }
+
+        break;
+
     case 'n':
         item.codepoint = '\n';
 
@@ -756,6 +893,9 @@ static unsigned int reclass(struct regexp *re, struct regexp_node *node, char c)
             if ((e == 'd' && cstring_isdigit(c)) || (e == 'w' && iswordchar(c)) || (e == 's' && isspace(c)) || (e == 'D' && !cstring_isdigit(c)) || (e == 'W' && !iswordchar(c)) || (e == 'S' && !isspace(c)))
                 return 1;
 
+            if ((e == 'p' && isproperty(low.codepoint, c)) || (e == 'P' && !isproperty(low.codepoint, c)))
+                return 1;
+
             continue;
 
         }
@@ -822,6 +962,9 @@ static unsigned int rechar(struct regexp *re, struct regexp_node *node, char c)
 
     case RE_SPACE:
         return isspace(c) != node->negated;
+
+    case RE_PROPERTY:
+        return isproperty(node->value, c) != node->negated;
 
     }
 

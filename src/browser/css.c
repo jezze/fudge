@@ -9294,7 +9294,7 @@ static unsigned int matchpart(struct matcher *matcher, struct css_part *part, un
         for (child = element->first; child; child = document->nodes[child].next)
         {
 
-            if (document->nodes[child].type == HTML_NODE_ELEMENT || document->nodes[child].length)
+            if (document->nodes[child].type == HTML_NODE_ELEMENT || (document->nodes[child].type == HTML_NODE_TEXT && document->nodes[child].length))
                 return 0;
 
         }

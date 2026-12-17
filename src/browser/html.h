@@ -6,6 +6,7 @@
 #define HTML_NODE_DOCUMENT              0
 #define HTML_NODE_ELEMENT               1
 #define HTML_NODE_TEXT                  2
+#define HTML_NODE_COMMENT               3
 #define HTML_SHADOW_HOST                1
 #define HTML_SHADOW_SLOT                2
 #define HTML_SHADOW_FILLED              3
@@ -118,6 +119,7 @@ void html_dropgenerated(struct html_document *document);
 unsigned int html_clone(struct html_document *document, unsigned int node, unsigned int deep);
 unsigned int html_createelement(struct html_document *document, char *name);
 unsigned int html_createtext(struct html_document *document, char *text);
+unsigned int html_createcomment(struct html_document *document, char *text);
 unsigned int html_insert(struct html_document *document, unsigned int parent, unsigned int child, unsigned int before);
 void html_remove(struct html_document *document, unsigned int node);
 void html_parsefragment(struct html_document *document, unsigned int parent, char *source, unsigned int count);

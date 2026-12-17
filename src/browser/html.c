@@ -15,6 +15,7 @@ struct parser
     unsigned int stack[HTML_DEPTH];
     unsigned int depth;
     unsigned int base;
+    unsigned int comments;
 
 };
 
@@ -596,6 +597,27 @@ static void inserttext(struct parser *parser, char *text, unsigned int count)
 
 }
 
+static void insertcomment(struct parser *parser, char *text, unsigned int count)
+{
+
+    unsigned int offset = parser->document->textcount;
+    unsigned int node;
+
+    if (!current(parser) || !addbytes(parser->document, text, count))
+        return;
+
+    node = newnode(parser->document, HTML_NODE_COMMENT);
+
+    if (!node)
+        return;
+
+    parser->document->nodes[node].text = offset;
+    parser->document->nodes[node].length = count;
+
+    appendchild(parser->document, current(parser), node);
+
+}
+
 static unsigned int readname(struct parser *parser, char name[NAMESIZE])
 {
 
@@ -1165,7 +1187,7 @@ unsigned int html_settext(struct html_document *document, unsigned int node, cha
     if (!addbytes(document, text, length))
         return 0;
 
-    if (document->nodes[node].type == HTML_NODE_TEXT)
+    if (document->nodes[node].type == HTML_NODE_TEXT || document->nodes[node].type == HTML_NODE_COMMENT)
     {
 
         document->nodes[node].text = offset;
@@ -1457,9 +1479,20 @@ static void parseloop(struct parser *parser)
         if (remaining > 3 && buffer_match(text, "<!--", 4))
         {
 
-            parser->offset += 4;
+            unsigned int start = parser->offset + 4;
+            unsigned int end;
 
-            skipto(parser, "-->");
+            if (remaining > 4 && text[4] == '>')
+                parser->offset = start + 1;
+            else if (remaining > 5 && text[4] == '-' && text[5] == '>')
+                parser->offset = start + 2;
+            else
+                skipto(parser, "-->");
+
+            end = (parser->offset >= start + 3 && buffer_match(parser->source + parser->offset - 3, "-->", 3)) ? parser->offset - 3 : parser->offset;
+
+            if (parser->comments)
+                insertcomment(parser, parser->source + start, (end > start) ? end - start : 0);
 
             continue;
 
@@ -1474,6 +1507,8 @@ static void parseloop(struct parser *parser)
 
             if (matchlower(text, remaining, "<!doctype"))
                 parser->document->quirks = isquirky(text, parser->offset - start);
+            else if (parser->comments && parser->offset > start + 2)
+                insertcomment(parser, parser->source + start + ((text[1] == '!') ? 2 : 1), parser->offset - start - ((text[1] == '!') ? 3 : 2));
 
             continue;
 
@@ -1692,6 +1727,7 @@ void html_parse(struct html_document *document, char *source, unsigned int count
     parser.offset = (count >= 3 && (unsigned char)source[0] == 0xEF && (unsigned char)source[1] == 0xBB && (unsigned char)source[2] == 0xBF) ? 3 : 0;
     parser.depth = 0;
     parser.base = 0;
+    parser.comments = 0;
 
     parseloop(&parser);
     ensurebody(&parser);
@@ -1710,6 +1746,7 @@ void html_parsetext(struct html_document *document, char *source, unsigned int c
     parser.document = document;
     parser.depth = 0;
     parser.base = 0;
+    parser.comments = 0;
 
     ensurebody(&parser);
 
@@ -1808,6 +1845,18 @@ unsigned int html_createtext(struct html_document *document, char *text)
 
 }
 
+unsigned int html_createcomment(struct html_document *document, char *text)
+{
+
+    unsigned int node = html_createtext(document, text);
+
+    if (node)
+        document->nodes[node].type = HTML_NODE_COMMENT;
+
+    return node;
+
+}
+
 unsigned int html_insert(struct html_document *document, unsigned int parent, unsigned int child, unsigned int before)
 {
 
@@ -1877,6 +1926,7 @@ void html_parsefragment(struct html_document *document, unsigned int parent, cha
     parser.stack[0] = parent;
     parser.depth = 1;
     parser.base = 1;
+    parser.comments = 1;
 
     parseloop(&parser);
 

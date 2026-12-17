@@ -17,7 +17,8 @@
 #define JS_CANVAS_TEXT                  11
 #define JS_INTERNS                      65536
 #define JS_LISTENERS                    1024
-#define JS_NATIVES                      512
+#define JS_OBSERVATIONS                 64
+#define JS_NATIVES                      576
 #define JS_TIMERS                       256
 #define JS_PROMISES                     4096
 #define JS_REACTIONS                    4096
@@ -105,6 +106,18 @@ struct js_listener
     unsigned int node;
     unsigned int type;
     unsigned int function;
+    unsigned int flags;
+    unsigned int signal;
+
+};
+
+struct js_observation
+{
+
+    unsigned int observer;
+    unsigned int node;
+    unsigned int flags;
+    unsigned int filter;
 
 };
 
@@ -181,9 +194,15 @@ struct js_engine
     char strings[JS_STRINGSIZE];
     unsigned int interns[JS_INTERNS];
     struct js_listener listeners[JS_LISTENERS];
+    struct js_observation observations[JS_OBSERVATIONS];
     unsigned short elements[HTML_NODES];
     unsigned int natives[JS_NATIVES];
     unsigned int timers[JS_TIMERS];
+    unsigned int timerids[JS_TIMERS];
+    double timerdue[JS_TIMERS];
+    double timerrepeat[JS_TIMERS];
+    double timerend[JS_TIMERS];
+    unsigned int timeruser[JS_TIMERS];
     struct js_promise promises[JS_PROMISES];
     struct js_reaction reactions[JS_REACTIONS];
     struct js_job jobs[JS_JOBS];
@@ -198,6 +217,8 @@ struct js_engine
     unsigned int modulecount;
     unsigned int importmap;
     unsigned int timernext;
+    unsigned int timerid;
+    unsigned int intimer;
     struct js_value scratch[JS_SCRATCH];
     unsigned int scratchbusy;
     struct regexp regexes[JS_REGEXNEST];
@@ -213,6 +234,9 @@ struct js_engine
     unsigned int stringcount;
     unsigned int interncount;
     unsigned int listenercount;
+    unsigned int observationcount;
+    unsigned int customs;
+    unsigned int customcount;
     unsigned int global;
     unsigned int documentobject;
     unsigned int storage;

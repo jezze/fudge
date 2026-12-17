@@ -1,5 +1,5 @@
-#define REGEXP_NODES                    1024
-#define REGEXP_CAPTURES                 10
+#define REGEXP_NODES                    4096
+#define REGEXP_CAPTURES                 16
 #define REGEXP_IGNORECASE               1
 #define REGEXP_MULTILINE                2
 #define REGEXP_DOTALL                   4
