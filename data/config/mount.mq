@@ -22,8 +22,8 @@
     }
     {
       service "block"
-      label "FUDGE_CD"
-      name "cd"
+      label "FUDGE_MEDIA"
+      name "media"
     }
   ]
 }

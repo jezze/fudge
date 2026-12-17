@@ -1,7 +1,7 @@
 {
   defaults {
-    kernel "cd:fudge"
-    ramdisk "cd:fudge.cpio"
+    kernel "media:fudge"
+    ramdisk "media:fudge.cpio"
     mounts "initrd:data/config/mount.mq"
     wm-service "wm"
   }
