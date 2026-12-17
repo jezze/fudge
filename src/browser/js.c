@@ -509,6 +509,7 @@
 #define NATIVE_OBSERVETARGET            471
 #define NATIVE_OBSERVERSTOP             472
 #define NATIVE_OBSERVERFIRE             473
+#define NATIVE_ASYNCDRAIN               474
 #define NATIVE_REFLECTTRUE              434
 #define NATIVE_DATEMETHOD               240
 #define DATEMETHODS                     46
@@ -728,7 +729,7 @@ struct output
     char *gap;
     unsigned int gaplength;
     unsigned int cyclic;
-    unsigned int path[JSONDEPTH];
+    unsigned int *path;
 
 };
 
@@ -4645,7 +4646,6 @@ static unsigned int parsestatement(struct parser *parser)
         if (!node)
             return 0;
 
-        js->nodes[node].op = awaiting;
         parser->noin = 1;
 
         if (isword(parser, "var") || isword(parser, "let") || isword(parser, "const"))
@@ -4664,6 +4664,22 @@ static unsigned int parsestatement(struct parser *parser)
             nexttoken(parser);
 
             js->nodes[node].b = (js->nodes[node].c == LOOP_OF) ? parseassignment(parser) : parseexpression(parser);
+
+            if (awaiting)
+            {
+
+                unsigned int call = newnode(parser, NODE_CALL);
+                unsigned int callee = newnode(parser, NODE_NAME);
+
+                if (!call || !callee)
+                    return 0;
+
+                js->nodes[callee].value = internstring(js, "@@awaitlist");
+                js->nodes[call].a = callee;
+                js->nodes[call].b = js->nodes[node].b;
+                js->nodes[node].b = call;
+
+            }
 
             expect(parser, ")");
 
@@ -5097,6 +5113,7 @@ static struct js_value innerhtml(struct js_engine *js, unsigned int node, unsign
     output.count = 0;
     output.size = JS_STRINGSIZE - start;
     output.full = 0;
+    output.path = 0;
 
     if (outer)
         serializenode(&output, node, 0, 0);
@@ -9102,6 +9119,7 @@ static struct js_value jsonstringify(struct js_engine *js, struct js_value *item
 {
 
     struct output output;
+    unsigned int path[JSONDEPTH];
 
     output.js = js;
     output.data = js->text;
@@ -9111,6 +9129,7 @@ static struct js_value jsonstringify(struct js_engine *js, struct js_value *item
     output.gap = "          ";
     output.gaplength = 0;
     output.cyclic = 0;
+    output.path = path;
 
     if (item->type == JS_UNDEFINED)
         return undefined();
@@ -13892,21 +13911,66 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         {
 
             struct js_value tag = value(JS_STRING, internstring(js, (native->data == NATIVE_NEWWEAKMAP) ? "WeakMap" : "WeakSet"));
-            struct js_value collection;
-            struct call made;
-
-            initcall(&made, 0, 0);
-
-            made.function = value(JS_OBJECT, js->natives[(native->data == NATIVE_NEWWEAKMAP) ? NATIVE_NEWMAP : NATIVE_NEWSET]);
-            made.self = copyvalue(self);
-            made.arguments[0] = copyvalue(first);
-            made.count = call->count;
-            collection = callnative(js, &made);
+            struct js_value maker = objectvalue(js->natives[(native->data == NATIVE_NEWWEAKMAP) ? NATIVE_NEWMAP : NATIVE_NEWSET]);
+            struct js_value collection = callargument(js, &maker, self, first);
 
             if (collection.type == JS_OBJECT)
                 putproperty(js, collection.number, internstring(js, "@@toStringTag"), &tag);
 
             return copyvalue(&collection);
+
+        }
+
+    case NATIVE_ASYNCDRAIN:
+        {
+
+            struct js_value maker = getproperty(js, first, internstring(js, "@@asyncIterator"));
+            struct js_value list = newarray(js);
+            unsigned int count;
+
+            if (!isfunction(js, &maker) || (first->type == JS_OBJECT && findproperty(js, first->number, internstring(js, "@@async"))))
+            {
+
+                struct js_value items = listof(js, first);
+
+                for (i = 0; i < lengthof(js, &items) && !js->throwing; i++)
+                {
+
+                    struct js_value item = itemat(js, &items, i);
+                    struct js_value settled = awaitvalue(js, &item);
+
+                    if (!js->throwing)
+                        pusharray(js, &list, &settled);
+
+                }
+
+                return copyvalue(&list);
+
+            }
+
+            {
+
+                struct js_value iterator = callwith(js, &maker, first);
+                struct js_value next = getproperty(js, &iterator, internstring(js, "next"));
+
+                for (count = 0; count < GENERATORLIMIT * 4 && list.type == JS_OBJECT && isfunction(js, &next) && !js->throwing; count++)
+                {
+
+                    struct js_value step = callwith(js, &next, &iterator);
+                    struct js_value settled = awaitvalue(js, &step);
+                    struct js_value done = (settled.type == JS_OBJECT) ? getproperty(js, &settled, internstring(js, "done")) : value(JS_BOOLEAN, 1);
+                    struct js_value item = (settled.type == JS_OBJECT) ? getproperty(js, &settled, internstring(js, "value")) : undefined();
+
+                    if (js->throwing || truthy(js, &done))
+                        break;
+
+                    pusharray(js, &list, &item);
+
+                }
+
+            }
+
+            return copyvalue(&list);
 
         }
 
@@ -14552,9 +14616,10 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             struct js_value entries = newarray(js);
             struct js_value rect = objectvalue(rectobject(js, nodeof(js, &target), 0));
             struct js_value time = numbervalue(js->ticks);
-            struct call made;
+            struct js_value bound = objectvalue(newobject(js, KIND_BOUND, 0, (unsigned int)callback.number));
+            struct js_value arguments = newarray(js);
 
-            if (truthy(js, &stopped) || !isfunction(js, &callback) || !entry.number || !rect.number)
+            if (truthy(js, &stopped) || !isfunction(js, &callback) || !entry.number || !rect.number || !bound.number)
                 return undefined();
 
             putproperty(js, entry.number, internstring(js, "target"), &target);
@@ -14600,13 +14665,11 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             }
 
             pusharray(js, &entries, &entry);
-            initcall(&made, &callback, &observer);
-
-            made.arguments[0] = copyvalue(&entries);
-            made.arguments[1] = copyvalue(&observer);
-            made.count = 2;
-
-            callfunction(js, &made);
+            pusharray(js, &arguments, &entries);
+            pusharray(js, &arguments, &observer);
+            putproperty(js, bound.number, internstring(js, "this"), &observer);
+            putproperty(js, bound.number, internstring(js, "arguments"), &arguments);
+            callwith(js, &bound, &observer);
 
             return undefined();
 
@@ -19163,49 +19226,6 @@ static void bindloop(struct js_engine *js, struct js_node *node, unsigned int sc
 
 }
 
-static void drainasync(struct js_engine *js, struct js_value *maker, struct js_value *source, unsigned int result)
-{
-
-    struct js_value iterator = callwith(js, maker, source);
-    struct js_value next = getproperty(js, &iterator, internstring(js, "next"));
-    struct js_value list = objectvalue(result);
-    unsigned int count;
-
-    for (count = 0; count < GENERATORLIMIT * 4 && isfunction(js, &next) && !js->throwing; count++)
-    {
-
-        struct js_value step = callwith(js, &next, &iterator);
-        struct js_value settled = awaitvalue(js, &step);
-        struct js_value done = (settled.type == JS_OBJECT) ? getproperty(js, &settled, internstring(js, "done")) : value(JS_BOOLEAN, 1);
-        struct js_value item = (settled.type == JS_OBJECT) ? getproperty(js, &settled, internstring(js, "value")) : undefined();
-
-        if (js->throwing || truthy(js, &done))
-            break;
-
-        pusharray(js, &list, &item);
-
-    }
-
-}
-
-static unsigned int asynclist(struct js_engine *js, struct js_value *source)
-{
-
-    struct js_value maker = getproperty(js, source, internstring(js, "@@asyncIterator"));
-    unsigned int result;
-
-    if (!isfunction(js, &maker) || (source->type == JS_OBJECT && findproperty(js, source->number, internstring(js, "@@async"))))
-        return 0;
-
-    result = newobject(js, KIND_ARRAY, 0, 0);
-
-    if (result)
-        drainasync(js, &maker, source, result);
-
-    return result;
-
-}
-
 static void executeforeach(struct js_engine *js, struct js_node *node, unsigned int scope, struct completion *completion)
 {
 
@@ -19247,16 +19267,7 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
         return;
 
     if (node->c == LOOP_OF)
-    {
-
-        unsigned int list = (node->op) ? asynclist(js, &source) : 0;
-
-        source = (list) ? value(JS_OBJECT, list) : listof(js, &source);
-
-    }
-
-    if (js->throwing)
-        return;
+        source = listof(js, &source);
 
     if (node->c == LOOP_OF)
     {
@@ -19265,16 +19276,6 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
         {
 
             item = (node->c == LOOP_OF) ? getproperty(js, &source, numberstring(js, i)) : value(JS_STRING, numberstring(js, i));
-
-            if (node->op)
-            {
-
-                item = awaitvalue(js, &item);
-
-                if (js->throwing)
-                    return;
-
-            }
 
             inner = (islexical(js, node->a)) ? blockscope(js, scope) : scope;
 
@@ -20085,6 +20086,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "location", "toString", NATIVE_URLHREF);
     addglobal(js, "Function", js->natives[NATIVE_FUNCTION]);
     addglobal(js, "eval", js->natives[NATIVE_EVAL]);
+    addglobal(js, "@@awaitlist", js->natives[NATIVE_ASYNCDRAIN]);
     addglobal(js, "NodeList", js->natives[NATIVE_ARRAY]);
     addglobal(js, "HTMLCollection", js->natives[NATIVE_ARRAY]);
     addglobal(js, "JSON", newobject(js, KIND_PLAIN, 0, 0));
