@@ -29,7 +29,12 @@
 #define VOLUMES                         32
 #define VOLUMENAMESIZE                  32
 #define DISKLABELSIZE                   64
-#define PARTITIONTEXTSIZE               24
+#define PARTITIONTEXTSIZE               64
+#define FSLABELSIZE                     33
+#define FATLABELSIZE                    11
+#define EXT2LABELSIZE                   16
+#define EXT2SUPERBLOCKOFFSET            1024
+#define CDFSLABELSIZE                   32
 #define VOLUMEWAITS                     40
 #define VOLUMEWAITMS                    50
 
@@ -71,6 +76,13 @@ struct disklabel
 {
 
     char text[DISKLABELSIZE];
+
+};
+
+struct fslabel
+{
+
+    char text[FSLABELSIZE];
 
 };
 
@@ -130,6 +142,7 @@ static struct mbr mbr;
 static struct gpt_header header;
 static unsigned char entries[GPT_TABLESIZE];
 static unsigned char selected[GPT_ENTRIES];
+static struct fslabel fslabels[GPT_ENTRIES];
 static unsigned int dirty;
 static unsigned int type;
 static unsigned int adding;
@@ -534,10 +547,155 @@ static unsigned int loadgpt(void)
 
 }
 
+static unsigned int readdevice(struct device *device, unsigned int lba, unsigned int count)
+{
+
+    struct message_blockrequest request;
+    struct message_blockresponse response;
+
+    if (lba > 0xFFFFFFFF / device->sectors)
+        return 0;
+
+    request.sector = lba * device->sectors;
+    request.count = count;
+    request.page = page_number(blockbuffer);
+
+    return channel_request(device->target, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response) && response.count == count;
+
+}
+
+static void setfslabel(struct fslabel *label, void *field, unsigned int size)
+{
+
+    unsigned int length = 0;
+    unsigned int i;
+
+    buffer_copy(label->text, field, size);
+
+    for (i = 0; i < size && label->text[i]; i++)
+    {
+
+        unsigned char c = label->text[i];
+
+        if (c < 0x20 || c > 0x7E || c == '"')
+            label->text[i] = '?';
+
+        if (c != ' ')
+            length = i + 1;
+
+    }
+
+    label->text[length] = '\0';
+
+}
+
+static void getfatlabel(struct fslabel *label, struct fat *fat)
+{
+
+    struct fat16 *fat16 = (struct fat16 *)fat->extended_section;
+    struct fat32 *fat32 = (struct fat32 *)fat->extended_section;
+
+    if (fat_read16(&fat->root_entry_count))
+    {
+
+        if (fat16->boot_signature == 0x29)
+            setfslabel(label, fat16->volume_label, FATLABELSIZE);
+
+    }
+
+    else
+    {
+
+        if (fat32->boot_signature == 0x29)
+            setfslabel(label, fat32->volume_label, FATLABELSIZE);
+
+    }
+
+    if (cstring_match(label->text, "NO NAME"))
+        label->text[0] = '\0';
+
+}
+
+static void getfslabel(struct fslabel *label, struct device *device, unsigned int start)
+{
+
+    label->text[0] = '\0';
+
+    if (!device->target)
+        return;
+
+    if (readdevice(device, start, PAGE_SIZE))
+    {
+
+        struct ext2_superblock *superblock = (struct ext2_superblock *)(blockbuffer + EXT2SUPERBLOCKOFFSET);
+
+        if (ext2_validate(superblock))
+        {
+
+            setfslabel(label, superblock->volume, EXT2LABELSIZE);
+
+            return;
+
+        }
+
+        if (fat_validate((struct fat *)blockbuffer))
+        {
+
+            getfatlabel(label, (struct fat *)blockbuffer);
+
+            return;
+
+        }
+
+    }
+
+    if (!start && CDFS_SECTORSIZE % device->blocksize == 0 && readdevice(device, CDFS_DESCRIPTORSECTOR * (CDFS_SECTORSIZE / device->blocksize), CDFS_SECTORSIZE))
+    {
+
+        struct cdfs_descriptor *descriptor = (struct cdfs_descriptor *)blockbuffer;
+
+        if (cdfs_validate(descriptor))
+            setfslabel(label, descriptor->volume, CDFSLABELSIZE);
+
+    }
+
+}
+
+static void loadlabels(void)
+{
+
+    struct device device;
+    unsigned int i;
+
+    device.target = block;
+    device.blocksize = blockinfo.blocksize;
+    device.blockcount = blockinfo.blockcount;
+    device.sectors = blockinfo.blocksize / MESSAGE_SECTORSIZE;
+
+    for (i = 0; i < GPT_ENTRIES; i++)
+    {
+
+        struct span span;
+
+        fslabels[i].text[0] = '\0';
+
+        if (i >= getslots())
+            continue;
+
+        getspan(&span, i);
+
+        if (span.used && span.count)
+            getfslabel(&fslabels[i], &device, span.start);
+
+    }
+
+}
+
 static void load(void)
 {
 
     buffer_clear(&mbr, sizeof (struct mbr));
+    buffer_clear(fslabels, sizeof (struct fslabel) * GPT_ENTRIES);
 
     table = TABLE_NONE;
     dirty = 0;
@@ -562,6 +720,8 @@ static void load(void)
         table = TABLE_GPT;
     else
         channel_notify(0, MESSAGE_NOTIFY_WARNING, "The GPT on %s/%u is damaged or not supported\n", config_getstring("block-service"), &disks[disk]);
+
+    loadlabels();
 
 }
 
@@ -711,6 +871,8 @@ static void setgptentry(unsigned int index, struct span *span)
 static void clearslot(unsigned int index)
 {
 
+    fslabels[index].text[0] = '\0';
+
     if (table == TABLE_MBR)
         buffer_clear(&mbr.partition[index], sizeof (struct mbr_partition));
 
@@ -859,7 +1021,7 @@ static void refresh(unsigned int wm)
             if (cstring_match(name, typename))
                 name[0] = '\0';
 
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" blocks \"%u-%u\" size \"%Mb\"\n", &i, &number, typename, name, &span.start, &last, &size);
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ partitions %u number \"%u\" type \"%s\" name \"%s\" fslabel \"%s\" blocks \"%u-%u\" size \"%Mb\"\n", &i, &number, typename, name, fslabels[i].text, &span.start, &last, &size);
 
         }
 
@@ -1114,6 +1276,8 @@ static void add(unsigned int wm)
     else
         setgptentry(slot, &span);
 
+    fslabels[slot].text[0] = '\0';
+
     dirty = 1;
 
     closenew(wm);
@@ -1189,23 +1353,6 @@ static void pause(unsigned int ms)
         channel_request(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request, MESSAGE_TYPE_TIMEREXPIRE, sizeof (struct message_timerexpire), &expire);
 
     }
-
-}
-
-static unsigned int readdevice(struct device *device, unsigned int lba, unsigned int count)
-{
-
-    struct message_blockrequest request;
-    struct message_blockresponse response;
-
-    if (lba > 0xFFFFFFFF / device->sectors)
-        return 0;
-
-    request.sector = lba * device->sectors;
-    request.count = count;
-    request.page = page_number(blockbuffer);
-
-    return channel_request(device->target, MESSAGE_TYPE_BLOCKREADREQUEST, sizeof (struct message_blockrequest), &request, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response) && response.count == count;
 
 }
 
@@ -1406,6 +1553,8 @@ static void addvolume(unsigned int wm, struct record *record)
     struct volume *volume = &volumes[nvolumes];
     struct message_volumeinfo info;
     char partition[PARTITIONTEXTSIZE];
+    struct device device;
+    struct fslabel label;
     unsigned int i;
 
     buffer_clear(volume, sizeof (struct volume));
@@ -1417,6 +1566,12 @@ static void addvolume(unsigned int wm, struct record *record)
         return;
 
     getpartitiontext(partition, info.blockservice, info.partsector);
+    opendevice(&device, info.blockservice);
+
+    if (device.target && info.partsector % device.sectors == 0)
+        getfslabel(&label, &device, info.partsector / device.sectors);
+    else
+        label.text[0] = '\0';
 
     for (i = 0; volume->name[i]; i++)
     {
@@ -1434,7 +1589,7 @@ static void addvolume(unsigned int wm, struct record *record)
 
     }
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumes %u name \"%s\" block \"%s\" partition \"%s\"\n", &nvolumes, volume->name, info.blockservice, partition);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumes %u name \"%s\" fslabel \"%s\" block \"%s\" partition \"%s\"\n", &nvolumes, volume->name, label.text, info.blockservice, partition);
 
     nvolumes++;
 
@@ -1513,11 +1668,17 @@ static void writevolumepartlabel(char *label, unsigned int index)
         struct partitionentry *entry = &volumeparts.entries[index];
         unsigned int number = entry->index + 1;
         unsigned int mib = entry->count / (MIB / volumeparts.device.blocksize);
+        struct fslabel fslabel;
+        char *space;
+
+        getfslabel(&fslabel, &volumeparts.device, entry->start);
+
+        space = (fslabel.text[0]) ? " " : "";
 
         if (entry->start)
-            cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "%u (%u MiB)\\0", &number, &mib);
+            cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "%u %s%s(%u MiB)\\0", &number, fslabel.text, space, &mib);
         else
-            cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "Whole disk (%u MiB)\\0", &mib);
+            cstring_write_fmt(label, PARTITIONTEXTSIZE, 0, "Whole disk %s%s(%u MiB)\\0", fslabel.text, space, &mib);
 
     }
 
