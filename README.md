@@ -223,8 +223,13 @@ instead of an MBR) and usually requires root privileges:
 $ sudo ./vmctrl disk_setup fudge.qcow2
 ```
 
--S attaches fudge.qcow2 and -d <disk> another image. The disk is mounted
-according to data/config/mount.mq.
+-S attaches fudge.qcow2 and -d <disk> another image. Partitions are mounted by
+filesystem label, not by position (data/config/mount.mq): FUDGE-EFI as efi:,
+FUDGE-BOOT as boot:, FUDGE-ROOT as root:, FUDGE-HOME as home: and an ISO with the
+volume ID FUDGE-CD as cd:. disk_setup sets the first three; partitions without one of
+these labels are left alone. GRUB finds FUDGE-ROOT the same way to load bin/init.
+An image made before labels were added can be labelled in place with e2label and
+fatlabel (on the partitions after ./vmctrl disk_connect).
 
 ## Community
 

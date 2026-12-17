@@ -3,6 +3,7 @@
     service "block"
     index "0"
     partition "0"
+    label ""
     name ""
   }
 }

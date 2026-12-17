@@ -2,32 +2,27 @@
   mounts [
     {
       service "block"
-      index "0"
-      partition "0"
+      label "FUDGE-EFI"
       name "efi"
     }
     {
       service "block"
-      index "0"
-      partition "1"
+      label "FUDGE-BOOT"
       name "boot"
     }
     {
       service "block"
-      index "0"
-      partition "2"
+      label "FUDGE-ROOT"
       name "root"
     }
     {
       service "block"
-      index "0"
-      partition "3"
+      label "FUDGE-HOME"
       name "home"
     }
     {
       service "block"
-      index "1"
-      partition "0"
+      label "FUDGE-CD"
       name "cd"
     }
   ]

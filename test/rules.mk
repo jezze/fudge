@@ -429,7 +429,7 @@ $(DIR_BUILDTESTISO): $(KERNEL) $(TESTRAMDISK)
 	@cp $(TESTRAMDISK) $@/$(RAMDISK)
 	@cp $(DIR_TEST)/init $@/bin
 	@echo "set timeout=0" > $@/boot/grub/grub.cfg
-	@sed 's|(hd0,3)/bin/|/bin/|' grub/$(LOADER).cfg >> $@/boot/grub/grub.cfg
+	@sed -e '/--set=fudgeroot/,/^$$/d' -e 's|($$fudgeroot)/bin/|/bin/|' grub/$(LOADER).cfg >> $@/boot/grub/grub.cfg
 
 $(TESTISO): $(DIR_BUILDTESTISO)
 	@echo ISO $@

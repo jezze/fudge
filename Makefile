@@ -208,7 +208,7 @@ $(DIR_ISO): $(KERNEL) $(RAMDISK) $(DIR_SRC)/utils/$(INIT)
 	@cp $(KERNEL) $@
 	@cp $(RAMDISK) $@
 	@cp $(DIR_SRC)/utils/$(INIT) $@/bin
-	@sed 's|(hd0,3)/bin/|/bin/|' grub/$(LOADER).cfg > $@/boot/grub/grub.cfg
+	@sed -e '/--set=fudgeroot/,/^$$/d' -e 's|($$fudgeroot)/bin/|/bin/|' grub/$(LOADER).cfg > $@/boot/grub/grub.cfg
 
 $(KERNEL): $(DIR_SRC)/kernel/$(KERNEL)
 	@echo KERNEL $@
@@ -249,7 +249,7 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 
 $(KERNEL).iso: $(DIR_ISO)
 	@echo ISO $@
-	@grub-mkrescue -o $@ $^
+	@grub-mkrescue -o $@ $^ -- -volid FUDGE-CD
 
 $(DIR_INSTALL)/$(KERNEL): $(KERNEL)
 	@echo INSTALL $@
