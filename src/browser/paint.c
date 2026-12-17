@@ -840,6 +840,7 @@ static void paintpicture(struct paint_canvas *canvas, struct layout_picture *pic
     int h = area->h;
 
     unsigned int *pixels = canvas->heap + picture->offset / 4;
+    unsigned int exact = picture->columns == (unsigned int)w && picture->rows == (unsigned int)h;
     int x0 = max(max(x, clip->x), canvas->clipleft);
     int y0 = max(max(y, clip->y), canvas->cliptop);
     int x1 = min(min(x + w, clip->x + clip->w), canvas->clipright);
@@ -858,11 +859,12 @@ static void paintpicture(struct paint_canvas *canvas, struct layout_picture *pic
         int left = max(x0, box->x + insets.left);
         int right = min(x1, box->x + box->w - insets.right);
         int sy = sourceposition(j - y, (int)picture->rows, h);
+        unsigned int *source = pixels + (unsigned int)(j - y) * picture->columns;
 
         for (i = left; i < right; i++)
         {
 
-            unsigned int color = fade(samplepicture(pixels, picture, sourceposition(i - x, (int)picture->columns, w), sy, (int)picture->columns * 256 / w, (int)picture->rows * 256 / h), opacity);
+            unsigned int color = fade((exact) ? source[i - x] : samplepicture(pixels, picture, sourceposition(i - x, (int)picture->columns, w), sy, (int)picture->columns * 256 / w, (int)picture->rows * 256 / h), opacity);
             unsigned int alpha = color >> 24;
 
             if (alpha == 0xFF)

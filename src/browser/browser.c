@@ -189,6 +189,8 @@ static unsigned int config;
 static unsigned int viewwidth;
 static unsigned int viewheight;
 static unsigned int scrolly;
+static unsigned int scrolled;
+static unsigned int fetching;
 static unsigned int scheme = CSS_SCHEME_LIGHT;
 static struct settings settings = {1, 1, "Mozilla/5.0 (fudge)"};
 static char *fontpaths[FONT_FACES] = {
@@ -839,10 +841,14 @@ static struct page loadhttp(char *url, struct request *request)
 
         writecookies(cookieline, COOKIESIZE, url);
 
+        fetching = 1;
+
         if (cstring_match(request->method, "GET"))
             count = system_feed(0, 0, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -agent \"%s\"", url, cookieline, settings.useragent);
         else
             count = system_feed(request->body, request->count, source, SOURCESIZE, "webc -url \"%s\" -cookie \"%s\" -agent \"%s\" -method %s -type \"%s\"", url, cookieline, settings.useragent, request->method, request->type);
+
+        fetching = 0;
         end = findheaderend(source, count);
         status = (end > 12 && matchprefix(source, count, "http/")) ? cstring_read_value(source + 9, 3, 10) : 0;
 
@@ -1851,6 +1857,8 @@ static void paintpage(void)
     unsigned int limit;
     unsigned int height;
     unsigned char zero = 0;
+
+    scrolled = 0;
 
     if (!wm || !viewwidth || !viewheight || !image->id)
         return;
@@ -2971,6 +2979,9 @@ static void onmain(struct message *message)
             while (channel_wait((loading.node || scripted[0]) ? 0 : MESSAGE_FLAG_BLOCK))
             {
 
+                if (scrolled)
+                    paintpage();
+
                 if (scripted[0])
                 {
 
@@ -3162,7 +3173,11 @@ static void onwmevent(struct message *message)
                 {
 
                     layout_scroll(layout, scrolly);
-                    paintpage();
+
+                    if (fetching)
+                        paintpage();
+                    else
+                        scrolled = 1;
 
                 }
 
