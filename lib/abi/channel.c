@@ -151,24 +151,7 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 static unsigned int place(unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
 {
 
-    if (!page && message_isdata(event))
-    {
-
-        void *copy;
-
-        if (count > PAGE_SIZE)
-            return 0;
-
-        copy = page_alloc();
-
-        buffer_copy(copy, data, count);
-
-        page = page_number(copy);
-        data = 0;
-
-    }
-
-    else if (!page && count > MESSAGE_CONTROLSIZE)
+    if (!page && !message_isdata(event) && count > MESSAGE_CONTROLSIZE)
         return toolong();
 
     return (deliver(0, target, event, count, data, page)) ? event : 0;
