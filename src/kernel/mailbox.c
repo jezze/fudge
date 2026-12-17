@@ -250,7 +250,7 @@ void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct lis
 
     mailbox_reset(mailbox);
 
-    mailbox->resource.inode = pool_picknode(&mailbox->resource);
+    pool_attachnode(&mailbox->resource);
 
 }
 

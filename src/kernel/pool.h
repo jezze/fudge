@@ -5,6 +5,7 @@
 #define POOL_MAILSLOTS                  ((POOL_TASKS - 1) * MESSAGE_SLOTS + (POOL_MAILBOXES - POOL_TASKS) * MAILBOX_REPLYSLOTS)
 #define POOL_TASKNODES                  8
 #define POOL_NODES                      (256 + POOL_TASKS * POOL_TASKNODES)
+#define POOL_GENERATIONS                (0xFFFFFFFF / POOL_NODES)
 #define POOL_LINKS                      (POOL_TASKS * POOL_TASKNODES)
 
 struct core *pool_getcore(unsigned int icore);
@@ -15,7 +16,6 @@ struct task *pool_gettask(unsigned int itask);
 unsigned int pool_getlinktarget(struct list_item *item);
 unsigned int pool_pickcorefrom(struct list *list);
 unsigned int pool_pickmailbox(unsigned int ichannel);
-unsigned int pool_picknode(struct resource *resource);
 unsigned int pool_picktask(void);
 unsigned int pool_picktaskfrom(struct list *list);
 void pool_unpickmailbox(unsigned int imailbox);

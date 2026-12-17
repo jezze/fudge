@@ -89,25 +89,10 @@ static struct list *getfreemailboxes(unsigned int imailbox)
 static void failwaiting(unsigned int inode)
 {
 
-    unsigned int itask;
+    unsigned int i;
 
-    for (itask = 1; itask < POOL_TASKS; itask++)
-    {
-
-        struct task *task = &taskrows[itask].task;
-        unsigned int i;
-
-        for (i = 1; i < MESSAGE_CHANNELS; i++)
-        {
-
-            struct mailboxrow *mailboxrow = getmailboxrow(task->imailbox[i]);
-
-            if (mailboxrow)
-                mailbox_fail(&mailboxrow->mailbox, inode);
-
-        }
-
-    }
+    for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
+        mailbox_fail(&mailboxrows[i].mailbox, inode);
 
 }
 
@@ -183,7 +168,7 @@ unsigned int pool_pickmailbox(unsigned int ichannel)
 
 }
 
-unsigned int pool_picknode(struct resource *resource)
+static unsigned int picknode(struct resource *resource)
 {
 
     struct list_item *item = list_pickhead(&freenodes);
@@ -235,7 +220,7 @@ static unsigned int renewnode(struct noderow *noderow)
 
     failwaiting(encodenoderow(noderow));
 
-    noderow->generation++;
+    noderow->generation = (noderow->generation + 1) % POOL_GENERATIONS;
 
     return encodenoderow(noderow);
 
@@ -264,7 +249,7 @@ unsigned int pool_attachnode(struct resource *resource)
     spinlock_acquire(&attachlock);
 
     if (!resource->inode)
-        resource->inode = pool_picknode(resource);
+        resource->inode = picknode(resource);
 
     inode = resource->inode;
 
