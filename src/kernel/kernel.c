@@ -453,13 +453,7 @@ static unsigned int placedata(unsigned int itask, unsigned int source, unsigned 
     page = page_alloc(itask);
 
     if (!page)
-    {
-
-        kernel_signal(itask, TASK_SIGNAL_BLOCK);
-
         return MESSAGE_RETRY | MESSAGE_KERNEL;
-
-    }
 
     buffer_copy(page_borrow(source, page), data, count);
 

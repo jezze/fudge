@@ -135,6 +135,9 @@ unsigned int page_alloc(unsigned int itask)
 
     spinlock_release(&spinlock);
 
+    if (!page)
+        kernel_signal(itask, TASK_SIGNAL_BLOCK);
+
     return page;
 
 }
@@ -179,19 +182,17 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
 unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned int source, unsigned int count, void *data)
 {
 
-    unsigned int page = 0;
+    unsigned int page;
     unsigned int status;
 
-    if (count <= PAGE_SIZE)
-    {
+    if (count > PAGE_SIZE)
+        return MESSAGE_FAILED;
 
-        spinlock_acquire(&spinlock);
+    spinlock_acquire(&spinlock);
 
-        page = take(mailbox->itask);
+    page = take(mailbox->itask);
 
-        spinlock_release(&spinlock);
-
-    }
+    spinlock_release(&spinlock);
 
     if (!page)
         return MESSAGE_FAILED;
