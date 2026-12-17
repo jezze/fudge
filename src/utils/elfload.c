@@ -169,7 +169,7 @@ static void writedata(unsigned int write, unsigned int target, unsigned int id, 
 {
 
     if (write)
-        fs_write_all(target, id, data, count, offset);
+        fs_write(target, id, data, count, offset);
 
 }
 
@@ -639,7 +639,7 @@ static unsigned int link32(unsigned int source, unsigned int target, unsigned in
 
             sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
 
-            fs_write_all(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
+            fs_write(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
 
         }
 
@@ -853,7 +853,7 @@ static unsigned int link64(unsigned int source, unsigned int target, unsigned in
 
             sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
 
-            fs_write_all(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
+            fs_write(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
 
         }
 
@@ -889,7 +889,7 @@ static unsigned int copyfile(unsigned int target, unsigned int id, char *name)
     while ((count = fs_read(target, id, chunk, CHUNKSIZE, offset)))
     {
 
-        if (fs_write_all(memtarget, memid, chunk, count, offset) != count)
+        if (fs_write(memtarget, memid, chunk, count, offset) != count)
             break;
 
         offset += count;
@@ -941,12 +941,12 @@ static unsigned int allocatebss(unsigned int target, unsigned int id, struct elf
 
             unsigned int count = (sectionheader.size - offset < CHUNKSIZE) ? sectionheader.size - offset : CHUNKSIZE;
 
-            if (fs_write_all(target, id, chunk, count, size + offset) != count)
+            if (fs_write(target, id, chunk, count, size + offset) != count)
                 return 0;
 
         }
 
-        if (fs_write_all(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize) != header->shsize)
+        if (fs_write(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize) != header->shsize)
             return 0;
 
         size += sectionheader.size;
@@ -990,7 +990,7 @@ static void link(unsigned int source, char *path, unsigned int target, unsigned 
         {
 
             relocate(address + textoffset);
-            fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
+            fs_write(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
             call_load(target, id);
 
         }

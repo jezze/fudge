@@ -66,7 +66,7 @@ static unsigned int writeback(char *path)
         for (i = 0; i < count; i++)
             buffer.bytes[i] = 'a' + (offset + i) % 26;
 
-        if (fs_write_all(target, id, buffer.bytes, count, offset) != count)
+        if (fs_write(target, id, buffer.bytes, count, offset) != count)
             return 0;
 
     }

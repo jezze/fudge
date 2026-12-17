@@ -721,7 +721,7 @@ static void flushgraphs(void)
     }
 
     if (area == AREA_CPU || area == AREA_DISK)
-        channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, areaids[area]);
+        channel_sendtext(wm, MESSAGE_TYPE_WMFLUSH, areaids[area]);
 
 }
 

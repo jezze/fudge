@@ -945,7 +945,7 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/wshell.alfi";
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-        channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, "screen");
+        channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, "screen");
 
         shell = config_spawn("initrd:bin/shell");
 

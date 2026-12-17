@@ -51,7 +51,7 @@ static unsigned int writeramp(unsigned int target, unsigned int id)
 
     putheader();
 
-    if (fs_write_all(target, id, chunk, HEADERSIZE, 0) != HEADERSIZE)
+    if (fs_write(target, id, chunk, HEADERSIZE, 0) != HEADERSIZE)
         return 0;
 
     for (frame = 0; frame < FRAMES; frame++)
@@ -67,7 +67,7 @@ static unsigned int writeramp(unsigned int target, unsigned int id)
         if (count == PAGE_SIZE || frame == FRAMES - 1)
         {
 
-            if (fs_write_all(target, id, chunk, count, offset) != count)
+            if (fs_write(target, id, chunk, count, offset) != count)
                 return 0;
 
             offset += count;

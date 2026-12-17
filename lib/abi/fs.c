@@ -307,41 +307,33 @@ unsigned int fs_walkparent(unsigned int target, char *path)
 unsigned int fs_write(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
 {
 
+    unsigned char *wbuffer = buffer;
     struct message_writerequest request;
     struct message_writeresponse response;
-    void *page = page_alloc();
+    unsigned int total = 0;
 
     request.id = id;
-    request.offset = offset;
-    request.count = (count < PAGE_SIZE) ? count : PAGE_SIZE;
 
-    buffer_copy(page, buffer, request.count);
-
-    request.page = page_hand(page, target);
-
-    return (request.page && channel_request(target, MESSAGE_TYPE_WRITEREQUEST, sizeof (struct message_writerequest), &request, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response)) ? response.count : 0;
-
-}
-
-unsigned int fs_write_all(unsigned int target, unsigned int id, void *buffer, unsigned int count, unsigned int offset)
-{
-
-    unsigned char *b = buffer;
-    unsigned int c = 0;
-
-    while (c < count)
+    while (total < count)
     {
 
-        unsigned int written = fs_write(target, id, b + c, count - c, offset + c);
+        void *page = page_alloc();
 
-        if (!written)
+        request.offset = offset + total;
+        request.count = (count - total < PAGE_SIZE) ? count - total : PAGE_SIZE;
+
+        buffer_copy(page, wbuffer + total, request.count);
+
+        request.page = page_hand(page, target);
+
+        if (!request.page || !channel_request(target, MESSAGE_TYPE_WRITEREQUEST, sizeof (struct message_writerequest), &request, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response) || !response.count)
             break;
 
-        c += written;
+        total += response.count;
 
     }
 
-    return c;
+    return total;
 
 }
 
@@ -355,7 +347,7 @@ static unsigned int copyfile(unsigned int target, unsigned int id, unsigned int 
     while ((count = fs_read(target, id, buffer, SPAWNCHUNK, offset)))
     {
 
-        if (fs_write_all(memtarget, memid, buffer, count, offset) != count)
+        if (fs_write(memtarget, memid, buffer, count, offset) != count)
             return 0;
 
         offset += count;
@@ -419,44 +411,26 @@ unsigned int fs_spawn(char *path)
 
 }
 
-unsigned int fs_spawn_relative(char *path, char *parent)
-{
-
-    unsigned int target = fs_auth(parent);
-
-    if (target)
-    {
-
-        unsigned int directory = fs_walk(target, 0, parent);
-
-        if (directory)
-        {
-
-            unsigned int id = fs_walk(target, directory, path);
-
-            if (id)
-                return spawn(target, id);
-
-        }
-
-    }
-
-    return 0;
-
-}
-
 unsigned int fs_spawn_command(char *name)
 {
 
-    unsigned int target = fs_spawn_relative(name, "initrd:bin");
+    char path[FS_PATHSIZE];
+    unsigned int target;
+
+    cstring_write_fmt(path, FS_PATHSIZE, 0, "initrd:bin/%s\\0", name);
+
+    target = fs_spawn(path);
 
     if (!target)
-        target = fs_spawn_relative(name, "root:bin");
+    {
 
-    if (!target)
-        target = fs_spawn(name);
+        cstring_write_fmt(path, FS_PATHSIZE, 0, "root:bin/%s\\0", name);
 
-    return target;
+        target = fs_spawn(path);
+
+    }
+
+    return (target) ? target : fs_spawn(name);
 
 }
 

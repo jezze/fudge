@@ -62,7 +62,7 @@ static unsigned int safename(char *path)
 static unsigned int put(void *buffer, unsigned int count)
 {
 
-    if (fs_write_all(archivetarget, archiveid, buffer, count, archiveoffset) != count)
+    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) != count)
         return 0;
 
     archiveoffset += count;
@@ -311,7 +311,7 @@ static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned in
 
         unsigned int count = fs_read_full(starget, sid, copybuffer, (size - total < COPYSIZE) ? size - total : COPYSIZE, offset + total);
 
-        if (!count || fs_write_all(target, id, copybuffer, count, total) != count)
+        if (!count || fs_write(target, id, copybuffer, count, total) != count)
             return 0;
 
         total += count;

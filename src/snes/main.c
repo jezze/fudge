@@ -264,7 +264,7 @@ static void flush(void)
     char *id = "screen";
 
     draw(screen, WIDTH, 1);
-    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendtext(wm, MESSAGE_TYPE_WMFLUSH, id);
 
 }
 

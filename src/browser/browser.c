@@ -1896,7 +1896,7 @@ static void paintpage(void)
 
             buffer_copy(pixels, canvas.pixels, viewwidth * height * 4);
             fs_munmap(front->target, front->id);
-            channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, "page");
+            channel_sendtext(wm, MESSAGE_TYPE_WMFLUSH, "page");
 
         }
 
@@ -2913,7 +2913,7 @@ static void readconfig(void)
 static void focusaddress(unsigned int markall)
 {
 
-    channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, "addressbox");
+    channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, "addressbox");
 
     if (markall)
     {

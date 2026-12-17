@@ -167,7 +167,7 @@ static void flush(void)
     char *id = "screen";
 
     video_render(screen, LCD_WIDTH, 1, 1, LCD_WIDTH, LCD_HEIGHT, 0, 0);
-    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendtext(wm, MESSAGE_TYPE_WMFLUSH, id);
 
 }
 

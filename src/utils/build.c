@@ -182,7 +182,7 @@ static unsigned int runline(void)
         }
 
         fs_absolute(absolute, PATHSIZE, config_getstring("pwd"), &line[words[i]]);
-        channel_sendpath(target, absolute);
+        channel_sendtext(target, MESSAGE_TYPE_PATH, absolute);
 
         last = i;
 

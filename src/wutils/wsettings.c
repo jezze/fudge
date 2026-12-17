@@ -184,7 +184,7 @@ static unsigned int savefile(char *path, char *buffer, unsigned int count)
 
         id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
-        return id && fs_write_all(target, id, buffer, count, 0) == count;
+        return id && fs_write(target, id, buffer, count, 0) == count;
 
     }
 
@@ -1995,7 +1995,7 @@ static void focusinserted(struct target *target)
         return;
 
     cstring_write_fmt(id, ID_SIZE, 0, "n%u\\0", &node);
-    channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, id);
+    channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, id);
 
 }
 

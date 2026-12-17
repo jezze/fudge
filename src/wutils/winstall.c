@@ -52,7 +52,7 @@ static unsigned int createfile(unsigned int target, char *path)
 static void flush(struct archive *archive)
 {
 
-    if (archive->count && fs_write_all(archive->target, archive->id, archivebuffer, archive->count, archive->offset) != archive->count)
+    if (archive->count && fs_write(archive->target, archive->id, archivebuffer, archive->count, archive->offset) != archive->count)
         archive->failed = "write failed";
 
     archive->offset += archive->count;
@@ -231,7 +231,7 @@ static char *copyfile(char *from, char *to)
     while ((count = fs_read(source, sourceid, chunk, CHUNKSIZE, offset)))
     {
 
-        if (fs_write_all(target, targetid, chunk, count, offset) != count)
+        if (fs_write(target, targetid, chunk, count, offset) != count)
             return "write failed";
 
         offset += count;

@@ -1613,7 +1613,7 @@ static void opensettings(struct widget *window)
     {
 
         channel_send_fmt(settings, MESSAGE_TYPE_CONFIG, "{ instance \"%u\" }", &window->source);
-        channel_sendpath(settings, strpool_getstring(window->settings));
+        channel_sendtext(settings, MESSAGE_TYPE_PATH, strpool_getstring(window->settings));
         channel_send(settings, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(settings, MESSAGE_TYPE_TERM, 0, 0);
 
@@ -2956,7 +2956,7 @@ static unsigned int copymarked(struct widget *widget)
                 unsigned int stop = util_clamp((int)end - (int)base, 0, length);
 
                 if (offset < stop)
-                    count += fs_write_all(target, id, label + offset, stop - offset, count);
+                    count += fs_write(target, id, label + offset, stop - offset, count);
 
                 base += length;
 

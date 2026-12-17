@@ -88,7 +88,7 @@ static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned in
 
         unsigned int count = fs_read_full(starget, sid, buffer, (size - total < COPYSIZE) ? size - total : COPYSIZE, offset + total);
 
-        if (!count || fs_write_all(target, id, buffer, count, total) != count)
+        if (!count || fs_write(target, id, buffer, count, total) != count)
             return 0;
 
         total += count;

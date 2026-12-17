@@ -178,7 +178,7 @@ static void flush(void)
     char *id = "screen";
 
     buffer_copy(screen, emulator.ppu.screen, SCREENSIZE);
-    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendtext(wm, MESSAGE_TYPE_WMFLUSH, id);
 
 }
 

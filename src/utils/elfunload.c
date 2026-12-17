@@ -53,7 +53,7 @@ static void onpath(struct message *message)
     if (!mapcount || !marksymbols('L', 'X'))
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not loaded: %s\n", path);
     else if (call_unload(target, id) == MESSAGE_OK)
-        fs_write_all(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
+        fs_write(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
 
 }
 

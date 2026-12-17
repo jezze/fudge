@@ -291,7 +291,7 @@ static void writestate(struct mq_text key, struct mq_text value)
         unsigned int id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
         if (id)
-            fs_write_all(target, id, value.start, value.length, 0);
+            fs_write(target, id, value.start, value.length, 0);
 
     }
 

@@ -340,7 +340,7 @@ static void updatecontent(unsigned int wm)
             if (cstring_length(command))
                 system_run(0, "%s \"%s\" &", command, path);
             else
-                channel_sendpath(opener, path);
+                channel_sendtext(opener, MESSAGE_TYPE_PATH, path);
 
             channel_close();
 
@@ -407,7 +407,7 @@ static void writeclipboard(char *data, unsigned int count)
         id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
         if (id && count)
-            fs_write_all(target, id, data, count, 0);
+            fs_write(target, id, data, count, 0);
 
     }
 
@@ -513,7 +513,7 @@ static void savefile(void)
         char full[256];
 
         fs_absolute(full, 256, path, filename);
-        channel_sendpath(saver, full);
+        channel_sendtext(saver, MESSAGE_TYPE_PATH, full);
         channel_close();
 
     }

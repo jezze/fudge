@@ -69,7 +69,7 @@ static char *getbase(unsigned int index)
 static unsigned int put(void *buffer, unsigned int count)
 {
 
-    if (fs_write_all(archivetarget, archiveid, buffer, count, archiveoffset) != count)
+    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) != count)
         return 0;
 
     archiveoffset += count;

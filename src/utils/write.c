@@ -13,7 +13,7 @@ static void store(unsigned int source, void *data, unsigned int count)
     if (id)
     {
 
-        unsigned int written = fs_write_all(target, id, data, count, offset);
+        unsigned int written = fs_write(target, id, data, count, offset);
 
         offset += written;
 

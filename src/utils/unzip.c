@@ -245,7 +245,7 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
 
         }
 
-        if (fs_write_all(target, id, output, count, 0) != count)
+        if (fs_write(target, id, output, count, 0) != count)
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);

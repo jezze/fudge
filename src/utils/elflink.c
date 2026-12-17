@@ -2477,14 +2477,14 @@ static unsigned int createfile(char *path, struct file *file)
 static unsigned int writeout(void *buffer, unsigned int count, unsigned int offset)
 {
 
-    return fs_write_all(output.target, output.id, buffer, count, offset) == count;
+    return fs_write(output.target, output.id, buffer, count, offset) == count;
 
 }
 
 static void flush(void)
 {
 
-    if (outcount && fs_write_all(outfile->target, outfile->id, outbuffer, outcount, outposition) != outcount)
+    if (outcount && fs_write(outfile->target, outfile->id, outbuffer, outcount, outposition) != outcount)
         outfailed = 1;
 
     outposition += outcount;

@@ -50,8 +50,6 @@ static void release(unsigned int page)
 
     rows[page].info.origin = 0;
     rows[page].info.owner = 0;
-    rows[page].info.count = 0;
-    rows[page].info.source = 0;
     rows[page].info.queued = 0;
     rows[page].box = 0;
     rows[page].next = freehead;
@@ -151,8 +149,6 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
     {
 
         rows[page].info.owner = mailbox->itask;
-        rows[page].info.count = count;
-        rows[page].info.source = source;
         rows[page].info.queued = 1;
         rows[page].box = 0;
         status = MESSAGE_OK;

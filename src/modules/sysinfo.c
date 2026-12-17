@@ -330,7 +330,7 @@ static unsigned int writepages(void)
         struct page_info *info = page_getinfo(page);
 
         if (info->owner)
-            c += cstring_write_fmt(output, OUTPUTSIZE, c, "    { page \"%u\" owner \"%u\" origin \"%u\" queued \"%u\" count \"%u\" source \"%u\" }\n", &page, &info->owner, &info->origin, &info->queued, &info->count, &info->source);
+            c += cstring_write_fmt(output, OUTPUTSIZE, c, "    { page \"%u\" owner \"%u\" origin \"%u\" queued \"%u\" }\n", &page, &info->owner, &info->origin, &info->queued);
 
     }
 

@@ -193,7 +193,7 @@ static unsigned int replacefile(unsigned int target, unsigned int parent, char *
 
     id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
-    return id && fs_write_all(target, id, savedata, count, 0) == count;
+    return id && fs_write(target, id, savedata, count, 0) == count;
 
 }
 
@@ -205,7 +205,7 @@ static unsigned int writefile(void)
     unsigned int saved = 0;
     struct message *message;
 
-    channel_sendid(wm, MESSAGE_TYPE_WMREAD, "content");
+    channel_sendtext(wm, MESSAGE_TYPE_WMREAD, "content");
 
     while ((message = channel_poll(wm, MESSAGE_TYPE_WMTEXT)) && message->length)
     {
@@ -359,7 +359,7 @@ static void onmain(struct message *message)
         char *alfi = "initrd:data/alfi/wedit.alfi";
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
-        channel_sendid(wm, MESSAGE_TYPE_WMFOCUS, "content");
+        channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, "content");
         showfile();
 
         if (config)

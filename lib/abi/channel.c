@@ -334,33 +334,20 @@ unsigned int channel_forward(unsigned int target, unsigned int event, struct mes
 
 }
 
-unsigned int channel_sendid(unsigned int target, unsigned int event, char *id)
-{
-
-    struct message_id message;
-
-    if (cstring_length(id) >= MESSAGE_IDSIZE)
-        return toolong();
-
-    buffer_clear(&message, sizeof (struct message_id));
-    buffer_copy(message.id, id, cstring_length(id));
-
-    return channel_send(target, event, sizeof (struct message_id), &message);
-
-}
-
-unsigned int channel_sendpath(unsigned int target, char *path)
+unsigned int channel_sendtext(unsigned int target, unsigned int event, char *text)
 {
 
     struct message_path message;
+    unsigned int size = (event == MESSAGE_TYPE_PATH) ? sizeof (struct message_path) : sizeof (struct message_id);
+    unsigned int length = cstring_length(text);
 
-    if (cstring_length(path) >= MESSAGE_PATHSIZE)
+    if (length >= size)
         return toolong();
 
     buffer_clear(&message, sizeof (struct message_path));
-    buffer_copy(message.path, path, cstring_length(path));
+    buffer_copy(message.path, text, length);
 
-    return channel_send(target, MESSAGE_TYPE_PATH, sizeof (struct message_path), &message);
+    return channel_send(target, event, size, &message);
 
 }
 

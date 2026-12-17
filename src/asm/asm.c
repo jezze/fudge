@@ -33,7 +33,7 @@ unsigned int io_read(void *buffer, unsigned int count, unsigned int offset)
 unsigned int io_write(void *buffer, unsigned int count, unsigned int offset)
 {
 
-    return fs_write_all(outfile.target, outfile.id, buffer, count, offset);
+    return fs_write(outfile.target, outfile.id, buffer, count, offset);
 
 }
 

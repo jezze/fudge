@@ -345,7 +345,7 @@ static void render(void)
     drawtext(ticks, 0, 0);
     drawmirror(ticks);
     buffer_copy(screen, frame, SCREENSIZE);
-    channel_sendid(wm, MESSAGE_TYPE_WMFLUSH, id);
+    channel_sendtext(wm, MESSAGE_TYPE_WMFLUSH, id);
 
 }
 

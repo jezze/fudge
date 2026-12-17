@@ -117,7 +117,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
     for (offset = 0; (count = fs_read(starget, sid, buffer, 0x800, offset)); offset += count)
     {
 
-        if (fs_write_all(dtarget, id, buffer, count, offset) != count)
+        if (fs_write(dtarget, id, buffer, count, offset) != count)
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);

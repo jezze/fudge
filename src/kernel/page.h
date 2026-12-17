@@ -4,8 +4,6 @@ struct page_info
     unsigned int owner;
     unsigned int origin;
     unsigned int queued;
-    unsigned int count;
-    unsigned int source;
 
 };
 

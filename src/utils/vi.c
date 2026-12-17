@@ -462,7 +462,7 @@ static void writeclipboard(void)
     id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     if (id)
-        fs_write_all(target, id, yank, yankcount, 0);
+        fs_write(target, id, yank, yankcount, 0);
 
 }
 
@@ -1165,10 +1165,10 @@ static unsigned int writefile(char *name)
     }
 
     id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
-    written = id && fs_write_all(target, id, text, textcount, 0) == textcount;
+    written = id && fs_write(target, id, text, textcount, 0) == textcount;
 
     if (written && newline)
-        written = fs_write_all(target, id, "\n", 1, textcount) == 1;
+        written = fs_write(target, id, "\n", 1, textcount) == 1;
 
     if (!written)
     {

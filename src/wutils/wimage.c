@@ -241,7 +241,7 @@ static void flush(struct writer *writer)
     if (writer->count && !writer->failed)
     {
 
-        if (fs_write_all(writer->target, writer->id, writer->buffer, writer->count, writer->offset) != writer->count)
+        if (fs_write(writer->target, writer->id, writer->buffer, writer->count, writer->offset) != writer->count)
             writer->failed = 1;
 
     }
