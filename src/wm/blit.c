@@ -478,14 +478,12 @@ void blit_raw(struct blit_display *display, unsigned int *data, unsigned int *pa
         if (util_intersects(line, y, y + h) && start < end)
         {
 
-            unsigned int *row;
-            unsigned int source;
-            unsigned int remainder;
+            unsigned int *row = data + (line - y) * height / h * width;
+            unsigned int source = (start - x) * width / w;
+            unsigned int remainder = (start - x) * width % w;
+            unsigned int whole = width / w;
+            unsigned int fraction = width % w;
             int i;
-
-            row = data + (line - y) * height / h * width;
-            source = (start - x) * width / w;
-            remainder = (start - x) * width % w;
 
             for (i = start; i < end; i++)
             {
@@ -498,9 +496,10 @@ void blit_raw(struct blit_display *display, unsigned int *data, unsigned int *pa
                 else if (alpha)
                     blendline(display, pixel, i, i + 1);
 
-                remainder += width;
+                source += whole;
+                remainder += fraction;
 
-                while (remainder >= w)
+                if (remainder >= w)
                 {
 
                     remainder -= w;
