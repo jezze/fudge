@@ -1,5 +1,5 @@
 unsigned int call_announce(unsigned int ichannel, unsigned int length, char *name);
-unsigned int call_despawn(void);
+unsigned int call_despawn(unsigned int code);
 unsigned int call_kill(unsigned int task);
 unsigned int call_load(unsigned int target, unsigned int id);
 unsigned int call_pagealloc(void);

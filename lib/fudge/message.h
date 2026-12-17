@@ -197,6 +197,7 @@ struct message_taskexit
 {
 
     unsigned int source;
+    unsigned int code;
 
 };
 

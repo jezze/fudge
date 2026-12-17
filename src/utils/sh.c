@@ -884,7 +884,7 @@ static void onstatus(struct message *message)
 
     struct message_status *status = message_validate(MESSAGE_TYPE_STATUS, message->data, message->length);
 
-    if (job_exit(&job, message->source) && status && status->code == MESSAGE_STATUS_EXIT)
+    if (status && job_exit(&job, message->source, status->code) && status->code == MESSAGE_STATUS_EXIT)
     {
 
         exiting = 1;

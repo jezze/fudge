@@ -35,8 +35,6 @@ void task_load(struct task *task, unsigned long mmap, unsigned long ip, unsigned
 {
 
     task->mmap = mmap;
-    task->start.ip = ip;
-    task->start.sp = sp;
     task->thread.ip = ip;
     task->thread.sp = sp;
 
@@ -48,8 +46,9 @@ void task_reset(struct task *task)
     unsigned int i;
 
     task->state = TASK_STATE_DEAD;
-    task->aborted = 0;
-    task->started = 0;
+    task->parent = 0;
+    task->source = 0;
+    task->code = MESSAGE_STATUS_ABORTED;
     task->busy = 0;
     task->signals.kill = 0;
     task->signals.block = 0;

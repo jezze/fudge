@@ -16,5 +16,4 @@ unsigned int channel_announce(char *name);
 void channel_bind(unsigned int event, void (*callback)(struct message *message));
 void channel_close(void);
 void channel_setstatus(unsigned int code);
-void channel_exit(void);
-void channel_abort(void);
+unsigned int channel_exit(void);

@@ -297,13 +297,28 @@ unsigned int job_exist(struct job *job, unsigned int target)
 
 }
 
-unsigned int job_exit(struct job *job, unsigned int target)
+unsigned int job_exit(struct job *job, unsigned int target, unsigned int code)
 {
 
     unsigned int index = find(job, target);
 
     if (index < job->ncommands)
     {
+
+        if (code == MESSAGE_STATUS_ABORTED)
+        {
+
+            struct message_pipe pipe;
+            unsigned int i;
+
+            setpipe(job, index, &pipe);
+
+            for (i = 0; i < pipe.nterms; i++)
+                channel_send(pipe.terms[i].target, pipe.terms[i].to, 0, 0);
+
+            channel_notify(job->output, MESSAGE_NOTIFY_ERROR, "Aborted: %s\n", job->commands[index].program);
+
+        }
 
         job->commands[index].target = 0;
 

@@ -246,9 +246,6 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
         struct task *task = pool_gettask(core->itask);
 
-        if (task->thread.ip == task->start.ip && task->thread.sp == task->start.sp)
-            resettask(core->itask);
-
         buffer_copy(general, &registers[core->itask], sizeof (struct cpu_general));
         cpu_setcr0(cpu_getcr0() | CPU_CR0_TS);
 

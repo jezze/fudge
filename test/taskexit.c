@@ -20,7 +20,7 @@ static unsigned int waitexit(unsigned int kernel, unsigned int target)
         taskexit = message_validate(MESSAGE_TYPE_TASKEXIT, current->data, current->length);
 
         if (taskexit && taskexit->source == target)
-            return 1;
+            return taskexit->code == MESSAGE_STATUS_ABORTED;
 
     }
 
@@ -59,7 +59,7 @@ static void onmain(struct message *message)
     else if (!channel_send(target, MESSAGE_TYPE_MAIN, 0, 0))
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "crash main failed\n");
     else if (!waitexit(kernel, target))
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "no task exit for the crashed task\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "no aborted task exit for the crashed task\n");
 
     channel_send(kernel, MESSAGE_TYPE_UNLINK, 0, 0);
 

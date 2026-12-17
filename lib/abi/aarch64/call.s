@@ -24,6 +24,7 @@
 .global call_despawn
 call_despawn:
     sub sp, sp, #CALL_FRAME
+    str w0, [sp, #8]
     callindex CALL_INDEX_DESPAWN
 
 .global call_kill

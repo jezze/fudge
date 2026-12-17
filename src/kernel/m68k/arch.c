@@ -241,20 +241,8 @@ static unsigned int schedule(struct cpu_frame *frame)
 
         struct task *task = pool_gettask(core->itask);
 
-        if (task->thread.ip == task->start.ip && task->thread.sp == task->start.sp)
-        {
-
-            resettask(core->itask);
+        if (core->itask != previous)
             cpu_loadfpu(getfpustate(core->itask));
-
-        }
-
-        else if (core->itask != previous)
-        {
-
-            cpu_loadfpu(getfpustate(core->itask));
-
-        }
 
         buffer_copy(&frame->general, &registers[core->itask], sizeof (struct cpu_general));
 

@@ -526,7 +526,7 @@ void channel_setstatus(unsigned int code)
 
 }
 
-void channel_exit(void)
+unsigned int channel_exit(void)
 {
 
     unsigned int i;
@@ -534,32 +534,7 @@ void channel_exit(void)
     for (i = 0; i < pipe.nterms; i++)
         place((pipe.terms[i].target) ? pipe.terms[i].target : owner, pipe.terms[i].to, 0, 0, 0);
 
-    if (owner)
-    {
-
-        struct message_status message;
-
-        message.code = exitcode;
-
-        place(owner, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message, 0);
-
-    }
-
-}
-
-void channel_abort(void)
-{
-
-    char *text = "Process aborted\n";
-
-    state = CHANNEL_STATE_CLOSED;
-
-    if (owner)
-        notify(owner, MESSAGE_NOTIFY_ERROR, cstring_length(text), text);
-
-    exitcode = MESSAGE_STATUS_ABORTED;
-
-    channel_exit();
+    return exitcode;
 
 }
 

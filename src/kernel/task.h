@@ -2,12 +2,11 @@
 #define TASK_STATE_BLOCKED              2
 #define TASK_STATE_ASSIGNED             3
 #define TASK_STATE_RUNNING              4
+#define TASK_STATE_ZOMBIE               5
 #define TASK_SIGNAL_KILL                1
 #define TASK_SIGNAL_BLOCK               2
 #define TASK_SIGNAL_UNBLOCK             3
 #define TASK_SIGNAL_YIELD               4
-#define TASK_ABORT_PENDING              1
-#define TASK_ABORT_DONE                 2
 
 struct task_signals
 {
@@ -32,12 +31,12 @@ struct task
 
     struct task_signals signals;
     struct task_thread thread;
-    struct task_thread start;
     struct spinlock spinlock;
     unsigned int state;
     unsigned long mmap;
-    unsigned int aborted;
-    unsigned int started;
+    unsigned int parent;
+    unsigned int source;
+    unsigned int code;
     unsigned int busy;
     unsigned int imailbox[MESSAGE_CHANNELS];
 

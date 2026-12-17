@@ -852,8 +852,7 @@ void glue_exit(int status)
         fs_remove(screentarget, fs_walk(screentarget, 0, "mem:"), screenid);
 
     port_destroy();
-    channel_exit();
-    call_despawn();
+    call_despawn(channel_exit());
 
     for (;;);
 

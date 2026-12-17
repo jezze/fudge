@@ -35,6 +35,30 @@ L:=\
 include $(DIR_MK)/tbin.mk
 
 B:=\
+    $(DIR_TEST)/fill \
+
+O:=\
+    $(DIR_TEST)/fill.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/tbin.mk
+
+B:=\
+    $(DIR_TEST)/pipecrash \
+
+O:=\
+    $(DIR_TEST)/pipecrash.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/tbin.mk
+
+B:=\
     $(DIR_TEST)/control \
 
 O:=\
@@ -375,6 +399,18 @@ B:=\
 
 O:=\
     $(DIR_TEST)/taskexit.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/tbin.mk
+
+B:=\
+    $(DIR_TEST)/zombie \
+
+O:=\
+    $(DIR_TEST)/zombie.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \

@@ -24,6 +24,7 @@
 .global call_despawn
 call_despawn:
     addi sp, sp, -CALL_FRAME
+    sw a0, 4(sp)
     callindex CALL_INDEX_DESPAWN
 
 .global call_kill

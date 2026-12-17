@@ -51,11 +51,41 @@ static void assign0(unsigned int itask)
 
 }
 
+static void reap(unsigned int itask)
+{
+
+    struct task *task = pool_gettask(itask);
+    struct message_status message;
+
+    message.code = task->code;
+
+    if (task->parent && kernel_place(task->source, task->parent, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message) == MESSAGE_RETRY)
+    {
+
+        spinlock_acquire(&task->spinlock);
+
+        task->state = TASK_STATE_ZOMBIE;
+
+        spinlock_release(&task->spinlock);
+
+    }
+
+    else
+    {
+
+        task_reset(task);
+        pool_unpicktask(itask);
+
+    }
+
+}
+
 static void retiretask(unsigned int itask)
 {
 
     struct task *task = pool_gettask(itask);
     struct message_taskexit taskexit[MESSAGE_CHANNELS];
+    unsigned int code = task->code;
     unsigned int nexits = 0;
     unsigned int i;
 
@@ -76,7 +106,11 @@ static void retiretask(unsigned int itask)
 
             pool_unpickmailbox(task->imailbox[i]);
 
+            if (!i)
+                task->source = inode;
+
             taskexit[nexits].source = inode;
+            taskexit[nexits].code = code;
             nexits++;
 
         }
@@ -85,11 +119,11 @@ static void retiretask(unsigned int itask)
 
     memsrv_untask((struct mmap_header *)task->mmap);
     page_untask(itask);
-    task_reset(task);
-    pool_unpicktask(itask);
 
     for (i = 0; i < nexits; i++)
         kernel_event(MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit[i]);
+
+    reap(itask);
 
 }
 
@@ -124,34 +158,16 @@ static unsigned int transition(unsigned int itask, unsigned int from, unsigned i
 
             break;
 
-        case TASK_STATE_RUNNING:
-            task->started = 1;
-
-            break;
-
         }
 
     }
 
     spinlock_release(&task->spinlock);
 
-    if (changed && to == TASK_STATE_DEAD)
+    if (changed && to == TASK_STATE_DEAD && from != TASK_STATE_ZOMBIE)
         retiretask(itask);
 
     return changed;
-
-}
-
-static void restart(struct task *task)
-{
-
-    spinlock_acquire(&task->spinlock);
-
-    task->aborted = TASK_ABORT_DONE;
-    task->thread.ip = task->start.ip;
-    task->thread.sp = task->start.sp;
-
-    spinlock_release(&task->spinlock);
 
 }
 
@@ -174,6 +190,9 @@ static void unblocktasks(void)
                 assigncorecallback(itask);
 
         }
+
+        else if (task->state == TASK_STATE_ZOMBIE && transition(itask, TASK_STATE_ZOMBIE, TASK_STATE_DEAD))
+            reap(itask);
 
     }
 
@@ -300,7 +319,7 @@ unsigned int kernel_continue(struct core *core)
 
         struct task *task = pool_gettask(core->itask);
 
-        if (core->state == CORE_STATE_ACTIVE && !task->signals.kill && !task->signals.block && !task->signals.yield && task->aborted != TASK_ABORT_PENDING)
+        if (core->state == CORE_STATE_ACTIVE && !task->signals.kill && !task->signals.block && !task->signals.yield)
         {
 
             unblocktasks();
@@ -361,14 +380,7 @@ void kernel_schedule(struct core *core, unsigned int counter)
         transition(core->itask, TASK_STATE_ASSIGNED, TASK_STATE_RUNNING);
 
         if (!task->signals.kill)
-        {
-
-            if (task->aborted == TASK_ABORT_PENDING)
-                restart(task);
-
             break;
-
-        }
 
         transition(core->itask, TASK_STATE_RUNNING, TASK_STATE_DEAD);
 
@@ -380,36 +392,34 @@ unsigned int kernel_kill(unsigned int itask)
 {
 
     struct task *task = pool_gettask(itask);
-    unsigned int status = 0;
 
     if (task)
     {
 
         spinlock_acquire(&task->spinlock);
-
-        if (task->aborted || !task->started)
-        {
-
-            task_signal(task, TASK_SIGNAL_KILL);
-
-        }
-
-        else
-        {
-
-            task->aborted = TASK_ABORT_PENDING;
-
-            task_signal(task, TASK_SIGNAL_UNBLOCK);
-
-            status = 1;
-
-        }
-
+        task_signal(task, TASK_SIGNAL_KILL);
         spinlock_release(&task->spinlock);
 
     }
 
-    return status;
+    return task != 0;
+
+}
+
+void kernel_despawn(unsigned int itask, unsigned int code)
+{
+
+    struct task *task = pool_gettask(itask);
+
+    if (task)
+    {
+
+        spinlock_acquire(&task->spinlock);
+        task->code = code;
+        task_signal(task, TASK_SIGNAL_KILL);
+        spinlock_release(&task->spinlock);
+
+    }
 
 }
 
@@ -664,6 +674,11 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
 
 void kernel_starttask(unsigned int itask)
 {
+
+    struct core *core = kernel_getcore();
+    struct task *task = pool_gettask(itask);
+
+    task->parent = (core && core->itask) ? kernel_getchannelinode(core->itask, 0) : 0;
 
     if (transition(itask, TASK_STATE_DEAD, TASK_STATE_ASSIGNED))
         assigncorecallback(itask);

@@ -49,7 +49,7 @@ void job_run(struct job *job, char *pwd);
 void job_abort(struct job *job);
 void job_detach(struct job *job);
 unsigned int job_exist(struct job *job, unsigned int target);
-unsigned int job_exit(struct job *job, unsigned int target);
+unsigned int job_exit(struct job *job, unsigned int target, unsigned int code);
 void job_kill(struct job *job, unsigned int target);
 void job_sendfirst(struct job *job, unsigned int event, unsigned int count, void *buffer);
 void job_sendall(struct job *job, unsigned int event, unsigned int count, void *buffer);

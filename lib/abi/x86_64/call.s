@@ -25,6 +25,7 @@
 .global call_despawn
 call_despawn:
     subq $CALL_FRAME, %rsp
+    movl %edi, 8(%rsp)
     callindex CALL_INDEX_DESPAWN
 
 .global call_kill

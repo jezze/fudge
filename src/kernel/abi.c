@@ -98,7 +98,9 @@ static unsigned int spawn(unsigned int itask, void *stack)
 static unsigned int despawn(unsigned int itask, void *stack)
 {
 
-    kernel_signal(itask, TASK_SIGNAL_KILL);
+    struct {void *caller; unsigned int code;} *args = stack;
+
+    kernel_despawn(itask, args->code);
 
     return MESSAGE_OK;
 

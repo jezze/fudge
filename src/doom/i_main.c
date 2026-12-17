@@ -244,8 +244,7 @@ void exit(int status)
     if (status && source)
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s", port_lasterror());
 
-    channel_exit();
-    call_despawn();
+    call_despawn(channel_exit());
 
     for (;;);
 

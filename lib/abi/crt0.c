@@ -3,34 +3,20 @@
 
 extern void init(void);
 
-static unsigned int started;
-
 void panic(unsigned int source, char *file, unsigned int line)
 {
 
     channel_notify(source, MESSAGE_NOTIFY_ERROR, "Process panic! File %s on line %u\n", file, &line);
-    channel_exit();
-    call_despawn();
+    call_despawn(channel_exit());
 
 }
 
 void main(void)
 {
 
-    if (started)
-    {
-
-        channel_abort();
-        call_despawn();
-
-    }
-
-    started = 1;
-
     init();
     channel_loop();
-    channel_exit();
-    call_despawn();
+    call_despawn(channel_exit());
 
 }
 
