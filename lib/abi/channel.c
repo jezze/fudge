@@ -10,13 +10,17 @@
 #define CHANNEL_STATE_CLOSING           1
 #define CHANNEL_STATE_CLOSED            2
 #define CHANNEL_POLLS                   8
+#define CHANNEL_WAITS                   8
 
 static void (*listeners[CHANNEL_EVENTS])(struct message *message);
 static struct message_box held[CHANNEL_POLLS];
+static struct message_box waited[CHANNEL_WAITS];
 static struct message_box replies[MESSAGE_CHANNELS];
+static struct message_box dropped;
 static unsigned int state;
 static unsigned int depth;
 static unsigned int polls;
+static unsigned int waits;
 static unsigned int owner;
 static unsigned int exitcode;
 static struct message_pipe pipe;
@@ -132,12 +136,10 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
         if (!(status & MESSAGE_KERNEL))
         {
 
-            struct message_box box;
-
             if (state != CHANNEL_STATE_CLOSED)
                 channel_wait(0);
             else
-                call_pick(0, &box, 0);
+                call_pick(0, &dropped, 0);
 
         }
 
@@ -401,30 +403,41 @@ unsigned int channel_request(unsigned int target, unsigned int event, unsigned i
 unsigned int channel_wait(unsigned int flags)
 {
 
-    struct message_box box;
+    struct message_box *box;
     unsigned int status;
+    unsigned int open = 0;
 
-    if (depth && flags)
+    if ((depth && flags) || waits >= CHANNEL_WAITS)
         return 0;
 
-    while (state != CHANNEL_STATE_CLOSED && (status = call_pick(0, &box, flags)) != MESSAGE_FAILED)
+    box = &waited[waits++];
+
+    while (state != CHANNEL_STATE_CLOSED && (status = call_pick(0, box, flags)) != MESSAGE_FAILED)
     {
 
         if (status == MESSAGE_OK)
         {
 
-            dispatch(&box.message);
+            dispatch(&box->message);
 
             flags = 0;
 
         }
 
         else if (!flags)
-            return 1;
+        {
+
+            open = 1;
+
+            break;
+
+        }
 
     }
 
-    return 0;
+    waits--;
+
+    return open;
 
 }
 
@@ -438,10 +451,17 @@ void channel_hold(void)
 void channel_loop(void)
 {
 
-    struct message_box box;
+    struct message_box *box;
 
-    while (state == CHANNEL_STATE_OPENED && pick(&box))
-        dispatch(&box.message);
+    if (waits >= CHANNEL_WAITS)
+        return;
+
+    box = &waited[waits++];
+
+    while (state == CHANNEL_STATE_OPENED && pick(box))
+        dispatch(&box->message);
+
+    waits--;
 
 }
 

@@ -228,35 +228,6 @@ void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 
 }
 
-void page_sweep(unsigned int itask, unsigned long low, unsigned long high)
-{
-
-    unsigned int freed = 0;
-    unsigned int i;
-
-    spinlock_acquire(&spinlock);
-
-    for (i = 1; i <= PAGE_COUNT; i++)
-    {
-
-        if (rows[i].info.owner == itask && rows[i].box >= low && rows[i].box + sizeof (struct message_box) <= high && !rows[i].info.queued)
-        {
-
-            release(i);
-
-            freed = 1;
-
-        }
-
-    }
-
-    if (freed)
-        wakewaiting();
-
-    spinlock_release(&spinlock);
-
-}
-
 unsigned int page_free(unsigned int itask, unsigned int page)
 {
 

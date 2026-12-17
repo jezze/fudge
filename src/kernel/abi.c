@@ -114,8 +114,6 @@ static unsigned int pick(unsigned int itask, void *stack)
 
         struct mailbox *mailbox = pool_getnodemailbox(kernel_getchannelinode(itask, args->ichannel));
 
-        page_sweep(itask, KERNEL_VSTACK - MEMSRV_FILESIZE, (unsigned long)stack);
-
         return (mailbox) ? mailbox_pick(mailbox, args->box, args->flags) : MESSAGE_FAILED;
 
     }
@@ -213,11 +211,7 @@ static unsigned int announce(unsigned int itask, void *stack)
 static unsigned int pagealloc(unsigned int itask, void *stack)
 {
 
-    unsigned int page;
-
-    page_sweep(itask, KERNEL_VSTACK - MEMSRV_FILESIZE, (unsigned long)stack);
-
-    page = page_alloc(itask);
+    unsigned int page = page_alloc(itask);
 
     if (!page)
         kernel_signal(itask, TASK_SIGNAL_BLOCK);
