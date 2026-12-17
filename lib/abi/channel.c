@@ -32,7 +32,6 @@ static void route(struct message_route *out, unsigned int target, unsigned int e
 
     unsigned int i;
 
-    out->event = event;
     out->to = event;
     out->target = target;
 
