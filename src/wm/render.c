@@ -68,7 +68,16 @@ struct placeinfo
     unsigned int width;
     struct util_size total;
     struct util_size freesize;
-    struct util_size span;
+
+};
+
+struct spanshare
+{
+
+    unsigned int freew;
+    unsigned int freeh;
+    unsigned int total;
+    unsigned int placed;
 
 };
 
@@ -410,7 +419,17 @@ static struct util_size childrengetsize(struct widget *widget, struct util_size 
 
 }
 
-static struct util_region getplacement(struct widget *widget, struct widget *child, struct util_position *offset, struct util_position *rowstart, struct util_size *span)
+static unsigned int getspanlength(struct spanshare *share, unsigned int free, unsigned int span)
+{
+
+    if (!share->total)
+        return 0;
+
+    return free * (share->placed + span) / share->total - free * share->placed / share->total;
+
+}
+
+static struct util_region getplacement(struct widget *widget, struct widget *child, struct util_position *offset, struct util_position *rowstart, struct spanshare *share)
 {
 
     unsigned int stretch = getstretch(widget->attributes.flow);
@@ -433,12 +452,12 @@ static struct util_region getplacement(struct widget *widget, struct widget *chi
         {
 
         case RENDER_DIRECTION_HORIZONTAL:
-            placement.size.w = child->attributes.span * span->w;
+            placement.size.w = getspanlength(share, share->freew, child->attributes.span);
 
             break;
 
         case RENDER_DIRECTION_VERTICAL:
-            placement.size.h = child->attributes.span * span->h;
+            placement.size.h = getspanlength(share, share->freeh, child->attributes.span);
 
             break;
 
@@ -491,7 +510,7 @@ static void hide(struct widget *widget)
 
 }
 
-static struct placeinfo placechildren(struct widget *widget, struct util_size *span, unsigned int measure)
+static struct placeinfo placechildren(struct widget *widget, struct spanshare *share, unsigned int measure)
 {
 
     unsigned int direction = render_getdirection(widget->attributes.flow);
@@ -503,7 +522,6 @@ static struct placeinfo placechildren(struct widget *widget, struct util_size *s
     info.width = 0;
     info.total = zerosize;
     info.freesize = zerosize;
-    info.span = zerosize;
 
     if (widget->type == WIDGET_TYPE_EACH && direction == RENDER_DIRECTION_HORIZONTAL)
         flow.offset.x = widget->rowfirst * widget->rowstride;
@@ -528,7 +546,8 @@ static struct placeinfo placechildren(struct widget *widget, struct util_size *s
 
         startchild(child, &flow);
 
-        cplacement = getplacement(widget, child, &flow.offset, &flow.rowstart, span);
+        cplacement = getplacement(widget, child, &flow.offset, &flow.rowstart, share);
+        share->placed += child->attributes.span;
 
         if (measure)
         {
@@ -557,9 +576,6 @@ static struct placeinfo placechildren(struct widget *widget, struct util_size *s
     }
 
     info.freesize = util_size_sub(&widget->cplacement.size, info.total.w, info.total.h);
-
-    if (info.spans)
-        info.span = util_size(info.freesize.w / info.spans, info.freesize.h / info.spans);
 
     return info;
 
@@ -686,7 +702,7 @@ static void place(struct widget *widget, struct util_region *placement, struct u
 
     unsigned int padding = render_unit(widget->attributes.padding);
     struct placeinfo info;
-    struct util_size span;
+    struct spanshare share;
 
     if (widget->attributes.display == ATTR_DISPLAY_FIXED)
     {
@@ -741,17 +757,23 @@ static void place(struct widget *widget, struct util_region *placement, struct u
 
     clipcontent(widget);
 
-    span = zerosize;
+    share.freew = 0;
+    share.freeh = 0;
+    share.total = 0;
+    share.placed = 0;
 
     if (hasspans(widget))
     {
 
-        info = placechildren(widget, &zerosize, 1);
-        span = info.span;
+        info = placechildren(widget, &share, 1);
+        share.freew = info.freesize.w;
+        share.freeh = info.freesize.h;
+        share.total = info.spans;
+        share.placed = 0;
 
     }
 
-    info = placechildren(widget, &span, 0);
+    info = placechildren(widget, &share, 0);
 
     if (widget->type == WIDGET_TYPE_BOX)
         placecursor(widget);
