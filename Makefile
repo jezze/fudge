@@ -249,7 +249,7 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 
 $(KERNEL).iso: $(DIR_ISO)
 	@echo ISO $@
-	@grub-mkrescue -o $@ $^ -- -volid FUDGE-CD
+	@grub-mkrescue -o $@ $^ -- -volid FUDGE_CD
 
 $(DIR_INSTALL)/$(KERNEL): $(KERNEL)
 	@echo INSTALL $@

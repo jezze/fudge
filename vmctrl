@@ -429,9 +429,9 @@ disk_setup() {
     echo "done"
 
     echo -n "Creating filesystems... "
-    mkfs.fat -F 32 -n FUDGE-EFI "${partuefi}"
-    mkfs.ext4 -q -L FUDGE-BOOT "${partboot}"
-    mkfs.ext4 -q -L FUDGE-ROOT "${partroot}"
+    mkfs.fat -F 32 -n FUDGE_EFI "${partuefi}"
+    mkfs.ext4 -q -L FUDGE_BOOT "${partboot}"
+    mkfs.ext4 -q -L FUDGE_ROOT "${partroot}"
     echo "done"
 
     rootdir=$(mktemp -d)
