@@ -86,16 +86,6 @@ static struct list *getfreemailboxes(unsigned int imailbox)
 
 }
 
-static void failwaiting(unsigned int inode)
-{
-
-    unsigned int i;
-
-    for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
-        mailbox_fail(&mailboxrows[i].mailbox, inode);
-
-}
-
 struct core *pool_getcore(unsigned int icore)
 {
 
@@ -218,7 +208,11 @@ void pool_unlink(struct list_item *item)
 static unsigned int renewnode(struct noderow *noderow)
 {
 
-    failwaiting(encodenoderow(noderow));
+    unsigned int inode = encodenoderow(noderow);
+    unsigned int i;
+
+    for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
+        mailbox_fail(&mailboxrows[i].mailbox, inode);
 
     noderow->generation = (noderow->generation + 1) % POOL_GENERATIONS;
 
