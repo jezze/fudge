@@ -220,6 +220,7 @@ struct state
 {
 
     unsigned int state;
+    unsigned int grabsource;
     struct util_position mouseposition;
     struct util_position mousemovement;
     struct util_position mouseremainder;
@@ -911,6 +912,7 @@ static void linkunits(unsigned int event)
     unsigned int mouse = channel_lookup("mouse");
     unsigned int touch = channel_lookup("touch");
     unsigned int video = channel_lookup("video");
+    unsigned int kernel = channel_lookup("kernel");
 
     if (keyboard)
         channel_send(keyboard, event, 0, 0);
@@ -923,6 +925,9 @@ static void linkunits(unsigned int event)
 
     if (video)
         channel_send(video, event, 0, 0);
+
+    if (kernel)
+        channel_send(kernel, event, 0, 0);
 
     state.videounit = (event == MESSAGE_TYPE_LINK) ? video : 0;
 
@@ -5303,6 +5308,7 @@ static void onwmgrab(struct message *message)
 {
 
     state.state = STATE_GRABBED;
+    state.grabsource = message->source;
 
     bindinput(0);
     channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
@@ -5607,24 +5613,32 @@ static void onwmflush(struct message *message)
 
 }
 
-static void onwmungrab(struct message *message)
+static void ungrab(void)
 {
 
     state.state = STATE_NORMAL;
+    state.grabsource = 0;
     state.keys.mod = 0;
 
     bindinput(1);
+
+}
+
+static void onwmungrab(struct message *message)
+{
+
+    ungrab();
     channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
     configurevideo(state.video[0].channel);
 
 }
 
-static void onwmunmap(struct message *message)
+static void unmapsource(unsigned int source)
 {
 
     struct list_item *current = 0;
 
-    while ((current = pool_nextsource(current, message->source)))
+    while ((current = pool_nextsource(current, source)))
     {
 
         struct widget *widget = current->data;
@@ -5633,9 +5647,37 @@ static void onwmunmap(struct message *message)
 
     }
 
-    record_removesource(message->source);
-    purge(message->source);
+    record_removesource(source);
+    purge(source);
     redraw(1);
+
+}
+
+static void onwmunmap(struct message *message)
+{
+
+    unmapsource(message->source);
+
+}
+
+static void ontaskexit(struct message *message)
+{
+
+    struct message_taskexit *taskexit = message_validate(MESSAGE_TYPE_TASKEXIT, message->data, message->length);
+
+    if (!taskexit)
+        return;
+
+    if (state.state == STATE_GRABBED && state.grabsource == taskexit->source)
+    {
+
+        ungrab();
+        configurevideo(state.video[0].channel);
+
+    }
+
+    if (pool_nextsource(0, taskexit->source))
+        unmapsource(taskexit->source);
 
 }
 
@@ -5697,6 +5739,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_WMRENDERFILE, onwmrenderfile);
     channel_bind(MESSAGE_TYPE_WMUNGRAB, onwmungrab);
     channel_bind(MESSAGE_TYPE_WMUNMAP, onwmunmap);
+    channel_bind(MESSAGE_TYPE_TASKEXIT, ontaskexit);
 
 }
 

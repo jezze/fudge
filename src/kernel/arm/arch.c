@@ -436,6 +436,7 @@ void arch_setup2(void)
     pool_setup();
     page_setup(ARCH_PAGEPOOL_BASE);
     namesrv_setup();
+    kernel_setupevents();
     memsrv_setup(ARCH_LOWMEM_BASE, ARCH_MEM_BASE + ARCH_MEM_SIZE, unmap);
     memsrv_addmemory(ARCH_LOWMEM_BASE, ARCH_LOWMEM_SIZE);
     memsrv_addmemory(ARCH_MEM_BASE, ARCH_MEM_SIZE);

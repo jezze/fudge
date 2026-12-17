@@ -18,7 +18,9 @@ unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int
 unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page);
 unsigned int kernel_announce(unsigned int inode, char *name);
 void kernel_notify(struct resource *resource, unsigned int event, unsigned int count, void *data);
+void kernel_event(unsigned int event, unsigned int count, void *data);
 void kernel_starttask(unsigned int itask);
 unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap);
 void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsigned int itask));
+void kernel_setupevents(void);
 void kernel_setup(void);

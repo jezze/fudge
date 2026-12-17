@@ -785,6 +785,7 @@ void arch_setup2(void)
     pool_setup();
     page_setup(ARCH_PAGEPOOL_BASE);
     namesrv_setup();
+    kernel_setupevents();
     setupmem();
 
 }

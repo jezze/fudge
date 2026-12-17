@@ -13,6 +13,26 @@
 
 static struct core *(*getcorecallback)(void);
 static void (*assigncorecallback)(unsigned int itask);
+static struct resource events;
+static struct service eventservice;
+
+static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+{
+
+    switch (event)
+    {
+
+    case MESSAGE_TYPE_LINK:
+        return kernel_linknode(&events, source);
+
+    case MESSAGE_TYPE_UNLINK:
+        return kernel_unlinknode(&events, source);
+
+    }
+
+    return MESSAGE_FAILED;
+
+}
 
 static struct core *getcore0(void)
 {
@@ -35,6 +55,8 @@ static void retiretask(unsigned int itask)
 {
 
     struct task *task = pool_gettask(itask);
+    struct message_taskexit taskexit[MESSAGE_CHANNELS];
+    unsigned int nexits = 0;
     unsigned int i;
 
     for (i = 0; i < MESSAGE_CHANNELS; i++)
@@ -54,6 +76,9 @@ static void retiretask(unsigned int itask)
 
             pool_unpickmailbox(task->imailbox[i]);
 
+            taskexit[nexits].source = inode;
+            nexits++;
+
         }
 
     }
@@ -62,6 +87,9 @@ static void retiretask(unsigned int itask)
     page_untask(itask);
     task_reset(task);
     pool_unpicktask(itask);
+
+    for (i = 0; i < nexits; i++)
+        kernel_event(MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit[i]);
 
 }
 
@@ -536,6 +564,14 @@ void kernel_notify(struct resource *resource, unsigned int event, unsigned int c
 
 }
 
+void kernel_event(unsigned int event, unsigned int count, void *data)
+{
+
+    if (events.inode)
+        kernel_notify(&events, event, count, data);
+
+}
+
 static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
 {
 
@@ -639,6 +675,15 @@ void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsign
 
     getcorecallback = getcore;
     assigncorecallback = assigncore;
+
+}
+
+void kernel_setupevents(void)
+{
+
+    resource_init(&events, 0, 0, operands_place);
+    service_init(&eventservice, "kernel");
+    service_register(&eventservice, pool_attachnode(&events));
 
 }
 

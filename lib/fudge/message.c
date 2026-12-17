@@ -98,6 +98,9 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
     case MESSAGE_TYPE_STATUS:
         return checksize(data, count, sizeof (struct message_status));
 
+    case MESSAGE_TYPE_TASKEXIT:
+        return checksize(data, count, sizeof (struct message_taskexit));
+
     case MESSAGE_TYPE_KEYPRESS:
         return checksize(data, count, sizeof (struct message_keypress));
 

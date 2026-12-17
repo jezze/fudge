@@ -23,6 +23,18 @@ L:=\
 include $(DIR_MK)/tbin.mk
 
 B:=\
+    $(DIR_TEST)/crash \
+
+O:=\
+    $(DIR_TEST)/crash.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/tbin.mk
+
+B:=\
     $(DIR_TEST)/control \
 
 O:=\
@@ -351,6 +363,18 @@ B:=\
 
 O:=\
     $(DIR_TEST)/stress.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/tbin.mk
+
+B:=\
+    $(DIR_TEST)/taskexit \
+
+O:=\
+    $(DIR_TEST)/taskexit.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
