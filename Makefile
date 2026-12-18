@@ -3,7 +3,7 @@ KERNEL:=fudge
 RAMDISK_TYPE:=cpio
 RAMDISK:=$(KERNEL).$(RAMDISK_TYPE)
 RAMDISK_DATA:=alfi config font ssl wallpaper-small.png help.txt keys motd.txt sh toffee
-ROOT_DATA:=$(filter-out $(RAMDISK_DATA),$(notdir $(wildcard data/*)))
+ROOT_DATA:=doom gameboy html nes pop tone.wav ttf wallpaper.png
 INIT=init
 ISO_TYPE:=iso
 ISO=$(KERNEL).$(ISO_TYPE)
@@ -142,15 +142,22 @@ MODULES_ARCH:=$(firstword $(wildcard data/config/modules-$(ARCH)-$(LOADER).mq) d
 include $(DIR_LIB)/rules.mk
 include $(DIR_SRC)/rules.mk
 include $(DIR_TEST)/rules.mk
+include $(DIR_MK)/pkg-asm.mk
+include $(DIR_MK)/pkg-browser.mk
+include $(DIR_MK)/pkg-demo.mk
+include $(DIR_MK)/pkg-doom.mk
+include $(DIR_MK)/pkg-gameboy.mk
+include $(DIR_MK)/pkg-kernel.mk
+include $(DIR_MK)/pkg-nes.mk
+include $(DIR_MK)/pkg-pop.mk
+include $(DIR_MK)/pkg-snes.mk
+include $(DIR_MK)/pkg-utils.mk
+include $(DIR_MK)/pkg-wm.mk
+include $(DIR_MK)/pkg-wpanel.mk
+include $(DIR_MK)/pkg-wutils.mk
 include $(DIR_MK)/build-initrd.mk
 include $(DIR_MK)/build-root.mk
 -include $(DEP)
-PKGFILESOF=$(patsubst $(1):%,%,$(filter $(1):%,$(PKGFILES)))
-PKGDEPSOF=$(foreach file,$(call PKGFILESOF,$(1)),$(firstword $(subst :, ,$(file))))
-PKG:=$(sort $(foreach file,$(PKGFILES),$(firstword $(subst :, ,$(file)))))
-INITRD_FILES:=$(foreach pkg,$(filter $(PKG),$(INITRD_PKG)),$(call PKGFILESOF,$(pkg)))
-INITRD_BIN:=$(patsubst %:bin,%,$(filter %:bin,$(INITRD_FILES)))
-INITRD_CONFIG:=$(patsubst %:data/config,%,$(filter %:data/config,$(INITRD_FILES)))
 endif
 
 test: $(TESTRAMDISK) $(if $(filter mboot2,$(LOADER)),$(TESTISO))
@@ -171,22 +178,22 @@ $(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) $(DIR_SRC)/utils/$(INIT) | $(DIR_BUILD)
 	@mkdir -p $@/grub
 	$(if $(wildcard grub/$(LOADER).cfg),@cp -f grub/$(LOADER).cfg $@/grub/grub.cfg)
 
-$(DIR_BUILDINITRD): $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(filter $(PKG),$(INITRD_PKG))) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
+$(DIR_BUILDINITRD): $(INITRD_PKG) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
 	@echo BUILD INITRD $@
 	@rm -rf $@
 	@mkdir -p $@
-	@for pkg in $(filter %.tar.gz,$^); do tar -xzf $$pkg -C $@ || exit 1; done
+	@for pkg in $(INITRD_PKG); do tar -xzf $$pkg -C $@ || exit 1; done
 	@mkdir -p $@/data
 	@cp -r $(addprefix data/,$(RAMDISK_DATA)) $@/data
 	@cp $(MODULES_ARCH) $@/data/config/modules-arch.mq
 
-$(DIR_BUILDROOT): $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(PKG)) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find $(addprefix data/,$(ROOT_DATA))) | $(DIR_BUILD)
+$(DIR_BUILDROOT): $(INITRD_PKG) $(ROOT_PKG) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find $(addprefix data/,$(ROOT_DATA))) | $(DIR_BUILD)
 	@echo BUILD ROOT $@
 	@rm -rf $@
 	@mkdir -p $@
-	@for pkg in $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(filter $(PKG),$(ROOT_PKG))); do tar -xzf $$pkg -C $@ || exit 1; done
+	@for pkg in $(ROOT_PKG); do tar -xzf $$pkg -C $@ || exit 1; done
 	@mkdir -p $@/pkg
-	@cp $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(PKG)) $@/pkg
+	@cp $(INITRD_PKG) $(ROOT_PKG) $@/pkg
 	@mkdir -p $@/boot
 	@mkdir -p $@/lib
 	@cp $(LIB) $@/lib
@@ -197,17 +204,6 @@ $(DIR_BUILDROOT): $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(PKG)) $(LIB) $(DIR_BUI
 $(DIR_BUILDSRC): | $(DIR_BUILD)
 	@echo BUILD $@
 	@mkdir -p $@
-
-$(DIR_BUILDPKG): | $(DIR_BUILD)
-	@echo BUILD $@
-	@mkdir -p $@
-
-.SECONDEXPANSION:
-$(DIR_BUILDPKG)/%.tar.gz: $$(call PKGDEPSOF,$$*) | $(DIR_BUILDPKG)
-	@echo PKG $@
-	@rm -rf $(DIR_BUILDPKG)/$*
-	@for file in $(call PKGFILESOF,$*); do mkdir -p $(DIR_BUILDPKG)/$*/$${file#*:} && cp $${file%:*} $(DIR_BUILDPKG)/$*/$${file#*:} || exit 1; done
-	@tar -czf $@ -C $(DIR_BUILDPKG)/$* .
 
 $(DIR_BUILDUEFI):
 	@echo BUILD UEFI $@

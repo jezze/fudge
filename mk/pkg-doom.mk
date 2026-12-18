@@ -1,0 +1,13 @@
+DOOM_BIN:=\
+    $(DIR_SRC)/doom/doom \
+
+DOOM_CONFIG:=\
+    $(DIR_SRC)/doom/doom.mqs \
+
+$(DIR_BUILDPKG)/doom.tar.gz: $(DOOM_BIN) $(DOOM_CONFIG)
+	@echo PKG $@
+	@rm -rf $(DIR_BUILDPKG)/doom
+	@mkdir -p $(DIR_BUILDPKG)/doom/bin $(DIR_BUILDPKG)/doom/data/config
+	@cp $(DOOM_BIN) $(DIR_BUILDPKG)/doom/bin
+	@cp $(DOOM_CONFIG) $(DIR_BUILDPKG)/doom/data/config
+	@tar -czf $@ -C $(DIR_BUILDPKG)/doom .
