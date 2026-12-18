@@ -30,4 +30,4 @@ L:=\
 
 include $(DIR_MK)/bin.mk
 
-ROOTBIN:=$(ROOTBIN) $(B)
+ROOTPKG:=$(ROOTPKG) nes

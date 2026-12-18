@@ -99,4 +99,4 @@ $(DIR_SRC)/doom/%.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS)) $(CC
 
 include $(DIR_MK)/bin.mk
 
-ROOTBIN:=$(ROOTBIN) $(B)
+ROOTPKG:=$(ROOTPKG) doom

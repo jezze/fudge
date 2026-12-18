@@ -29,4 +29,4 @@ $(DIR_SRC)/browser/svg.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 
 include $(DIR_MK)/bin.mk
 
-ROOTBIN:=$(ROOTBIN) $(B)
+ROOTPKG:=$(ROOTPKG) browser

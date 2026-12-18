@@ -13,6 +13,7 @@ $(B): $(O) $(L)
 	@$(LD) $(LD_FLAGS_BIN) -o $@ $^
 
 BIN:=$(BIN) $(B)
+PKGFILES:=$(PKGFILES) $(addsuffix :bin,$(B))
 BUILDOBJ:=$(BUILDOBJ) $(O)
 BUILDSTEPS:=$(BUILDSTEPS) $(subst $(SPACE),|,elflink $(strip $(O) $(L) $(B)))
 OBJ:=$(OBJ) $(O)
