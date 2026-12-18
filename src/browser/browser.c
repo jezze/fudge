@@ -183,6 +183,8 @@ static char base[URLSIZE];
 static char typed[URLSIZE];
 static char error[ERRORSIZE];
 static unsigned char styled[HTML_NODES / 8];
+static unsigned int parsedtext[HTML_NODES];
+static unsigned int parsedlength[HTML_NODES];
 static unsigned int historycount;
 static unsigned int historyindex;
 static unsigned int shown;
@@ -1056,6 +1058,32 @@ static unsigned int isstyled(unsigned int node)
 
 }
 
+static unsigned int loadstyletext(unsigned int node, unsigned int text)
+{
+
+    struct html_node *child = &document->nodes[text];
+    char *source = html_getstring(document, child->text);
+    unsigned int start = 0;
+
+    if (isstyled(text) && parsedtext[text] == child->text && parsedlength[text] == child->length)
+        return 0;
+
+    if (isstyled(text) && child->length > parsedlength[text] && buffer_match(source, html_getstring(document, parsedtext[text]), parsedlength[text]))
+        start = parsedlength[text];
+
+    styled[text / 8] |= 1 << (text % 8);
+    parsedtext[text] = child->text;
+    parsedlength[text] = child->length;
+
+    css_setbase(sheet, 0);
+    css_setscope(sheet, html_treehost(document, node));
+    css_parse(sheet, html_getattribute(document, node, "media"), source + start, child->length - start, CSS_ORIGIN_AUTHOR);
+    css_setscope(sheet, 0);
+
+    return 1;
+
+}
+
 static unsigned int loadstyle(unsigned int node)
 {
 
@@ -1063,17 +1091,21 @@ static unsigned int loadstyle(unsigned int node)
 
     styled[node / 8] |= 1 << (node % 8);
 
-    if (element->tag == HTML_TAG_STYLE && element->first)
+    if (element->tag == HTML_TAG_STYLE)
     {
 
-        struct html_node *text = &document->nodes[element->first];
+        unsigned int added = 0;
+        unsigned int child;
 
-        css_setbase(sheet, 0);
-        css_setscope(sheet, html_treehost(document, node));
-        css_parse(sheet, html_getattribute(document, node, "media"), html_getstring(document, text->text), text->length, CSS_ORIGIN_AUTHOR);
-        css_setscope(sheet, 0);
+        for (child = element->first; child; child = document->nodes[child].next)
+        {
 
-        return 1;
+            if (document->nodes[child].type == HTML_NODE_TEXT)
+                added += loadstyletext(node, child);
+
+        }
+
+        return added;
 
     }
 
@@ -2149,12 +2181,43 @@ static unsigned int istype(unsigned int node, char *wanted)
 
 }
 
+static unsigned int isconnected(unsigned int node)
+{
+
+    while (node && node != document->html)
+        node = document->nodes[node].parent;
+
+    return node && node == document->html;
+
+}
+
+static unsigned int addstyles(void)
+{
+
+    unsigned int added = 0;
+    unsigned int node;
+
+    for (node = 1; node < document->nodecount; node++)
+    {
+
+        unsigned int tag = document->nodes[node].tag;
+
+        if ((tag == HTML_TAG_STYLE || (tag == HTML_TAG_LINK && !isstyled(node))) && isconnected(node))
+            added += loadstyle(node);
+
+    }
+
+    return added;
+
+}
+
 static void restyle(void)
 {
 
     if (styledcount != document->nodecount || styledchange != js->changed)
     {
 
+        addstyles();
         css_compute(sheet, document, styles, viewwidth, viewheight, scheme);
 
         styledcount = document->nodecount;
@@ -2275,36 +2338,6 @@ static void fetchurl(struct js_request *request, struct js_response *response)
     response->status = (error[0]) ? 0 : 200;
 
     buffer_copy(error, saved, ERRORSIZE);
-
-}
-
-static unsigned int isconnected(unsigned int node)
-{
-
-    while (node && node != document->html)
-        node = document->nodes[node].parent;
-
-    return node && node == document->html;
-
-}
-
-static unsigned int addstyles(void)
-{
-
-    unsigned int added = 0;
-    unsigned int node;
-
-    for (node = 1; node < document->nodecount; node++)
-    {
-
-        unsigned int tag = document->nodes[node].tag;
-
-        if ((tag == HTML_TAG_STYLE || tag == HTML_TAG_LINK) && !isstyled(node) && isconnected(node))
-            added += loadstyle(node);
-
-    }
-
-    return added;
 
 }
 

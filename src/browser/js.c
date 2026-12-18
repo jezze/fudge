@@ -564,6 +564,7 @@
 #define NATIVE_RESPONSECLONE            525
 #define NATIVE_REQUESTCLONE             526
 #define NATIVE_TOEXPONENTIAL            527
+#define NATIVE_UTTERANCE                528
 #define LISTEN_CAPTURE                  1
 #define LISTEN_ONCE                     2
 #define PHASE_CAPTURE                   1
@@ -701,7 +702,7 @@
 #define NODEINTERFACES                  7
 #define PSEUDOCLASSES                   70
 #define PSEUDOELEMENTS                  14
-#define PROTOTYPED                      14
+#define PROTOTYPED                      15
 #define EVENTNAMES                      16
 #define DOMACCESSORS                    27
 #define REFLECTIONS                     97
@@ -979,7 +980,7 @@ static char *symbols[SYMBOLS] = {"iterator", "toStringTag", "asyncIterator", "ha
 static char *typednames[JS_TYPEDS] = {"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array"};
 static unsigned int typedsizes[JS_TYPEDS] = {1, 1, 1, 2, 2, 4, 4, 4, 8};
 static unsigned int builtins[BUILTINS] = {NATIVE_ARRAY, NATIVE_STRING, NATIVE_NUMBER, NATIVE_BOOLEAN, NATIVE_REGEXP, NATIVE_PROMISE, NATIVE_NEWMAP, NATIVE_NEWSET, NATIVE_SYMBOL, NATIVE_DATE};
-static unsigned int prototyped[PROTOTYPED] = {NATIVE_DOMPARSER, NATIVE_NEWWEAKMAP, NATIVE_NEWWEAKSET, NATIVE_XPATHEVALUATOR, NATIVE_OBSERVER, NATIVE_INTERSECTIONOBSERVER, NATIVE_RESIZEOBSERVER, NATIVE_MESSAGECHANNEL, NATIVE_ABORTCONTROLLER, NATIVE_XHR, NATIVE_BIGINT, NATIVE_HEADERS, NATIVE_RESPONSE, NATIVE_REQUEST};
+static unsigned int prototyped[PROTOTYPED] = {NATIVE_DOMPARSER, NATIVE_NEWWEAKMAP, NATIVE_NEWWEAKSET, NATIVE_XPATHEVALUATOR, NATIVE_OBSERVER, NATIVE_INTERSECTIONOBSERVER, NATIVE_RESIZEOBSERVER, NATIVE_MESSAGECHANNEL, NATIVE_ABORTCONTROLLER, NATIVE_XHR, NATIVE_BIGINT, NATIVE_HEADERS, NATIVE_RESPONSE, NATIVE_REQUEST, NATIVE_UTTERANCE};
 static char *voids[VOIDS] = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"};
 static struct binary binaries[BINARIES] = {
     {"??", OP_NULLISH, 1, 1}, {"||", OP_OR, 2, 1}, {"&&", OP_AND, 3, 1}, {"|", OP_BITOR, 4, 0}, {"^", OP_BITXOR, 5, 0}, {"&", OP_BITAND, 6, 0},
@@ -16810,6 +16811,30 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
         }
 
+    case NATIVE_UTTERANCE:
+        if (self->type == JS_OBJECT && (unsigned int)self->number != js->global)
+        {
+
+            struct js_value text = (call->count) ? value(JS_STRING, tostring(js, first)) : stringvalue(js, "");
+            struct js_value one = value(JS_NUMBER, 1);
+            struct js_value empty = stringvalue(js, "");
+            struct js_value nothing = value(JS_NULL, 0);
+
+            putproperty(js, self->number, internstring(js, "text"), &text);
+            putproperty(js, self->number, internstring(js, "lang"), &empty);
+            putproperty(js, self->number, internstring(js, "voice"), &nothing);
+            putproperty(js, self->number, internstring(js, "rate"), &one);
+            putproperty(js, self->number, internstring(js, "pitch"), &one);
+            putproperty(js, self->number, internstring(js, "volume"), &one);
+            addnative(js, self->number, "addEventListener", NATIVE_XHRLISTEN);
+            addnative(js, self->number, "removeEventListener", NATIVE_NOOP);
+
+            return copyvalue(self);
+
+        }
+
+        return undefined();
+
     case NATIVE_HEADERS:
         if (self->type == JS_OBJECT && (unsigned int)self->number != js->global)
         {
@@ -23257,6 +23282,15 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "crypto", "getRandomValues", NATIVE_RANDOMVALUES);
     addmethod(js, "crypto", "randomUUID", NATIVE_RANDOMUUID);
     addglobal(js, "history", newobject(js, KIND_PLAIN, 0, 0));
+    addglobal(js, "speechSynthesis", newobject(js, KIND_PLAIN, 0, 0));
+    addmethod(js, "speechSynthesis", "speak", NATIVE_NOOP);
+    addmethod(js, "speechSynthesis", "cancel", NATIVE_NOOP);
+    addmethod(js, "speechSynthesis", "pause", NATIVE_NOOP);
+    addmethod(js, "speechSynthesis", "resume", NATIVE_NOOP);
+    addmethod(js, "speechSynthesis", "getVoices", NATIVE_NORECORDS);
+    addmethod(js, "speechSynthesis", "addEventListener", NATIVE_XHRLISTEN);
+    addmethod(js, "speechSynthesis", "removeEventListener", NATIVE_NOOP);
+    addglobal(js, "SpeechSynthesisUtterance", js->natives[NATIVE_UTTERANCE]);
     addmethod(js, "history", "pushState", NATIVE_HISTORYPUSH);
     addmethod(js, "history", "replaceState", NATIVE_HISTORYSTATE);
     addmethod(js, "history", "back", NATIVE_NOOP);

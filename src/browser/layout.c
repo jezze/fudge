@@ -4475,11 +4475,16 @@ static void layoutgrid(struct layout *layout, struct flow *flow, unsigned int no
             struct css_style *itemstyle = getstyle(layout, item->node);
             int span = state.offsets[item->column + item->columns] - state.offsets[item->column] - columngap;
             unsigned int justify = (itemstyle->justifyself == CSS_FLEX_AUTO) ? style->justifyitems : itemstyle->justifyself;
+            unsigned int autoleft = itemstyle->margin[CSS_LEFT].unit == CSS_UNIT_AUTO;
+            unsigned int autoright = itemstyle->margin[CSS_RIGHT].unit == CSS_UNIT_AUTO;
             int inside = max(span - item->ml - item->mr, 0);
             int shift = 0;
 
             if (item->row != r)
                 continue;
+
+            if (autoleft || autoright)
+                justify = (autoleft && autoright) ? CSS_FLEX_CENTER : (autoleft) ? CSS_FLEX_END : CSS_FLEX_START;
 
             if (itemstyle->width.unit == CSS_UNIT_PX || itemstyle->width.unit == CSS_UNIT_PERCENT)
                 item->size = min(basesize(layout, item->node, span, 0), inside);

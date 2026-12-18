@@ -597,7 +597,7 @@ static void inserttext(struct parser *parser, char *text, unsigned int count)
 
 }
 
-static void insertcomment(struct parser *parser, char *text, unsigned int count)
+static void insertraw(struct parser *parser, unsigned int type, char *text, unsigned int count)
 {
 
     unsigned int offset = parser->document->textcount;
@@ -606,7 +606,7 @@ static void insertcomment(struct parser *parser, char *text, unsigned int count)
     if (!current(parser) || !addbytes(parser->document, text, count))
         return;
 
-    node = newnode(parser->document, HTML_NODE_COMMENT);
+    node = newnode(parser->document, type);
 
     if (!node)
         return;
@@ -1492,7 +1492,7 @@ static void parseloop(struct parser *parser)
             end = (parser->offset >= start + 3 && buffer_match(parser->source + parser->offset - 3, "-->", 3)) ? parser->offset - 3 : parser->offset;
 
             if (parser->comments)
-                insertcomment(parser, parser->source + start, (end > start) ? end - start : 0);
+                insertraw(parser, HTML_NODE_COMMENT, parser->source + start, (end > start) ? end - start : 0);
 
             continue;
 
@@ -1508,7 +1508,7 @@ static void parseloop(struct parser *parser)
             if (matchlower(text, remaining, "<!doctype"))
                 parser->document->quirks = isquirky(text, parser->offset - start);
             else if (parser->comments && parser->offset > start + 2)
-                insertcomment(parser, parser->source + start + ((text[1] == '!') ? 2 : 1), parser->offset - start - ((text[1] == '!') ? 3 : 2));
+                insertraw(parser, HTML_NODE_COMMENT, parser->source + start + ((text[1] == '!') ? 2 : 1), parser->offset - start - ((text[1] == '!') ? 3 : 2));
 
             continue;
 
@@ -1928,7 +1928,10 @@ void html_parsefragment(struct html_document *document, unsigned int parent, cha
     parser.base = 1;
     parser.comments = 1;
 
-    parseloop(&parser);
+    if (document->nodes[parent].tag != HTML_TAG_STYLE && document->nodes[parent].tag != HTML_TAG_SCRIPT)
+        parseloop(&parser);
+    else if (count)
+        insertraw(&parser, HTML_NODE_TEXT, source, count);
 
 }
 
