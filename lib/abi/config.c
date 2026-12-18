@@ -51,7 +51,7 @@ static unsigned int readpath(char *prefix, char *program, char *suffix, char *bu
 static unsigned int readfile(char *program, char *suffix, char *buffer)
 {
 
-    unsigned int count = readpath("initrd:data/config/", program, suffix, buffer);
+    unsigned int count = readpath("initrd:data/mq/", program, suffix, buffer);
 
     return (count) ? count : readpath(CONFIG_ROOTPATH, program, suffix, buffer);
 

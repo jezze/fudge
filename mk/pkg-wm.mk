@@ -1,14 +1,14 @@
 WM_BIN:=\
     $(DIR_SRC)/wm/wm \
 
-WM_CONFIG:=\
-    $(DIR_SRC)/wm/mqs/wm.mq \
-    $(DIR_SRC)/wm/mqs/wm.mqs \
-    $(DIR_SRC)/wm/mqs/wm-bindings.mq \
-    $(DIR_SRC)/wm/mqs/wm-filetypes.mq \
-    $(DIR_SRC)/wm/mqs/wm-theme-default.mq \
-    $(DIR_SRC)/wm/mqs/wm-bindings.mqs \
-    $(DIR_SRC)/wm/mqs/wm-filetypes.mqs \
+WM_MQ:=\
+    $(DIR_SRC)/wm/schema/wm.mq \
+    $(DIR_SRC)/wm/schema/wm.mqs \
+    $(DIR_SRC)/wm/schema/wm-bindings.mq \
+    $(DIR_SRC)/wm/schema/wm-filetypes.mq \
+    $(DIR_SRC)/wm/schema/wm-theme-default.mq \
+    $(DIR_SRC)/wm/schema/wm-bindings.mqs \
+    $(DIR_SRC)/wm/schema/wm-filetypes.mqs \
 
 WM_ALFI:=\
     $(DIR_SRC)/wm/alfi/wm.alfi \
@@ -32,12 +32,12 @@ WM_TOFFEE:=\
     $(DIR_SRC)/wm/toffee/warning.tof \
     $(DIR_SRC)/wm/toffee/x.tof \
 
-$(DIR_BUILDPKG)/wm.tar.gz: $(WM_BIN) $(WM_CONFIG) $(WM_ALFI) $(WM_TOFFEE)
+$(DIR_BUILDPKG)/wm.tar.gz: $(WM_BIN) $(WM_MQ) $(WM_ALFI) $(WM_TOFFEE)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/wm
-	@mkdir -p $(DIR_BUILDPKG)/wm/bin $(DIR_BUILDPKG)/wm/data/config $(DIR_BUILDPKG)/wm/data/alfi $(DIR_BUILDPKG)/wm/data/toffee
+	@mkdir -p $(DIR_BUILDPKG)/wm/bin $(DIR_BUILDPKG)/wm/data/mq $(DIR_BUILDPKG)/wm/data/alfi $(DIR_BUILDPKG)/wm/data/toffee
 	@cp $(WM_BIN) $(DIR_BUILDPKG)/wm/bin
-	@cp $(WM_CONFIG) $(DIR_BUILDPKG)/wm/data/config
+	@cp $(WM_MQ) $(DIR_BUILDPKG)/wm/data/mq
 	@cp $(WM_ALFI) $(DIR_BUILDPKG)/wm/data/alfi
 	@cp $(WM_TOFFEE) $(DIR_BUILDPKG)/wm/data/toffee
 	@tar -czf $@ -C $(DIR_BUILDPKG)/wm .

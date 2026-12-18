@@ -5564,7 +5564,7 @@ static void setsettings(unsigned int source, char *data, unsigned int count)
     if (name > 5 && buffer_match(alfi + dir + name - 5, ".alfi", 5))
         name -= 5;
 
-    cstring_write_fmt(path, REFERENCESIZE, 0, "%wdata/config/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
+    cstring_write_fmt(path, REFERENCESIZE, 0, "%wdata/mq/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
 
     if (!hassettings(path))
         path[0] = '\0';

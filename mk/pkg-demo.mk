@@ -1,13 +1,13 @@
 DEMO_BIN:=\
     $(DIR_SRC)/demo/demo \
 
-DEMO_CONFIG:=\
-    $(DIR_SRC)/demo/mqs/demo.mqs \
+DEMO_MQ:=\
+    $(DIR_SRC)/demo/schema/demo.mqs \
 
-$(DIR_BUILDPKG)/demo.tar.gz: $(DEMO_BIN) $(DEMO_CONFIG)
+$(DIR_BUILDPKG)/demo.tar.gz: $(DEMO_BIN) $(DEMO_MQ)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/demo
-	@mkdir -p $(DIR_BUILDPKG)/demo/bin $(DIR_BUILDPKG)/demo/data/config
+	@mkdir -p $(DIR_BUILDPKG)/demo/bin $(DIR_BUILDPKG)/demo/data/mq
 	@cp $(DEMO_BIN) $(DIR_BUILDPKG)/demo/bin
-	@cp $(DEMO_CONFIG) $(DIR_BUILDPKG)/demo/data/config
+	@cp $(DEMO_MQ) $(DIR_BUILDPKG)/demo/data/mq
 	@tar -czf $@ -C $(DIR_BUILDPKG)/demo .

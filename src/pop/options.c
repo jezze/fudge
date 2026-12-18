@@ -21,7 +21,7 @@ The authors of this program may be contacted at https://forum.princed.org
 #include "common.h"
 #include "glue.h"
 
-/* fudge: no SDLPoP.ini, mods or PRINCE.EXE modifications, the options come from data/config/pop.mqs */
+/* fudge: no SDLPoP.ini, mods or PRINCE.EXE modifications, the options come from data/mq/pop.mqs */
 
 #define KEYNAMES 56
 

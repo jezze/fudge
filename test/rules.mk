@@ -485,7 +485,7 @@ $(DIR_BUILDTESTINITRD): $(DIR_BUILDINITRD) $(TESTBIN) $(DIR_TEST)/boot.sh $(wild
 	@rm -f $@/data/wallpaper-small.png
 	@mkdir -p $@/test
 	@cp $(filter-out $(DIR_TEST)/init,$(TESTBIN)) $(DIR_TEST)/boot.sh $@/test
-	@cp $(DIR_TEST)/schemas/*.mqs $@/data/config
+	@cp $(DIR_TEST)/schemas/*.mqs $@/data/mq
 	@cp $(DIR_TEST)/init $@/bin/init
 
 $(TESTRAMDISK): $(DIR_BUILDTESTINITRD)

@@ -3,7 +3,7 @@
 #define CONFIG_DOCUMENTS                2
 #define CONFIG_PATHSIZE                 128
 #define CONFIG_STATEPATH                "mem:config-"
-#define CONFIG_ROOTPATH                 "root:data/config/"
+#define CONFIG_ROOTPATH                 "root:data/mq/"
 
 unsigned int config_store(void *data, unsigned int count);
 char *config_getstring(char *path);

@@ -1,6 +1,6 @@
 {
   layout "default"
-  theme "initrd:data/config/wm-theme-default.mq"
+  theme "initrd:data/mq/wm-theme-default.mq"
   background "initrd:data/wallpaper-small.png"
   transparency "on"
   cursor "auto"

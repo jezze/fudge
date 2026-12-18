@@ -66,7 +66,7 @@ static void checkservice(unsigned int source)
 
     char *lines = "configpeer b \"q\"\n";
     char *document = "{\n  configpeer { b \"z\" }\n  other { b \"w\" }\n  unlinked { b \"x\" }\n}\n";
-    char *serviceconfig = "{ service \"testconfig\" path \"initrd:data/config/\" }";
+    char *serviceconfig = "{ service \"testconfig\" path \"initrd:data/mq/\" }";
     unsigned int service = fs_spawn("initrd:bin/configsrv");
     unsigned int peer = fs_spawn("initrd:test/configpeer");
     struct message *message;

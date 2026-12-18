@@ -133,7 +133,7 @@ architecture has is in its README.
 The node will not have any networking abilities by default. The simplest way to
 enable networking is the -N flag, which adds a network card on QEMU's user mode
 networking and does not need root. ethernet/0 is dynamic in
-data/config/network.mq, so the node asks QEMU for its address with DHCP, gets
+data/mq/network.mq, so the node asks QEMU for its address with DHCP, gets
 10.0.5.1 and uses QEMU as the gateway on 10.0.5.80, so it can reach the outside
 world right away. The host can not
 connect to the node this way and nodes can not talk to each other.
@@ -151,7 +151,7 @@ $ sudo ./vmctrl run -x <architecture> -t <name>
 ```
 
 There is no DHCP server on the bridge, so give each node a static entry in
-data/config/network.mq (type static with address, gateway 10.0.5.80, netmask
+data/mq/network.mq (type static with address, gateway 10.0.5.80, netmask
 and dns) before building.
 
 Once you started one or more instances of Fudge, each with a different name you
@@ -224,7 +224,7 @@ $ sudo ./vmctrl disk_setup fudge.qcow2
 ```
 
 -S attaches fudge.qcow2 and -d <disk> another image. Partitions are mounted by
-filesystem label, not by position (data/config/mount.mq): FUDGE_EFI as efi:,
+filesystem label, not by position (data/mq/mount.mq): FUDGE_EFI as efi:,
 FUDGE_BOOT as boot:, FUDGE_ROOT as root:, FUDGE_HOME as home: and an ISO with the
 volume ID FUDGE_MEDIA as media:. disk_setup sets the first three; partitions without one of
 these labels are left alone. GRUB loads the kernel, ramdisk and bin/init from
