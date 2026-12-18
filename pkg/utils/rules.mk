@@ -738,6 +738,19 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
+    $(DIR_PKG)/utils/src/tar \
+
+O:=\
+    $(DIR_PKG)/utils/src/tar.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+    $(DIR_LIB)/disk/disk.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
     $(DIR_PKG)/utils/src/timestamp \
 
 O:=\
@@ -769,32 +782,6 @@ O:=\
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/untar \
-
-O:=\
-    $(DIR_PKG)/utils/src/untar.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/disk/disk.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/unzip \
-
-O:=\
-    $(DIR_PKG)/utils/src/unzip.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/compression/compression.a \
     $(DIR_LIB)/fudge/fudge.a \
 
 include $(DIR_MK)/bin.mk
@@ -857,6 +844,19 @@ O:=\
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
+    $(DIR_PKG)/utils/src/zip \
+
+O:=\
+    $(DIR_PKG)/utils/src/zip.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/compression/compression.a \
     $(DIR_LIB)/fudge/fudge.a \
 
 include $(DIR_MK)/bin.mk

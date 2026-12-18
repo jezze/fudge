@@ -58,16 +58,16 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/sound \
     $(DIR_PKG)/utils/src/stat \
     $(DIR_PKG)/utils/src/tail \
+    $(DIR_PKG)/utils/src/tar \
     $(DIR_PKG)/utils/src/timestamp \
     $(DIR_PKG)/utils/src/touch \
     $(DIR_PKG)/utils/src/tr \
-    $(DIR_PKG)/utils/src/untar \
-    $(DIR_PKG)/utils/src/unzip \
     $(DIR_PKG)/utils/src/vi \
     $(DIR_PKG)/utils/src/wc \
     $(DIR_PKG)/utils/src/webc \
     $(DIR_PKG)/utils/src/webs \
     $(DIR_PKG)/utils/src/write \
+    $(DIR_PKG)/utils/src/zip \
 
 UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/ar.mqs \
@@ -129,16 +129,16 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/sound.mqs \
     $(DIR_PKG)/utils/mq/stat.mqs \
     $(DIR_PKG)/utils/mq/tail.mqs \
+    $(DIR_PKG)/utils/mq/tar.mqs \
     $(DIR_PKG)/utils/mq/timestamp.mqs \
     $(DIR_PKG)/utils/mq/touch.mqs \
     $(DIR_PKG)/utils/mq/tr.mqs \
-    $(DIR_PKG)/utils/mq/untar.mqs \
-    $(DIR_PKG)/utils/mq/unzip.mqs \
     $(DIR_PKG)/utils/mq/vi.mqs \
     $(DIR_PKG)/utils/mq/wc.mqs \
     $(DIR_PKG)/utils/mq/webc.mqs \
     $(DIR_PKG)/utils/mq/webs.mqs \
     $(DIR_PKG)/utils/mq/write.mqs \
+    $(DIR_PKG)/utils/mq/zip.mqs \
 
 $(DIR_BUILDPKG)/utils.tar.gz: $(UTILS_BIN) $(UTILS_MQ)
 	@echo PKG $@

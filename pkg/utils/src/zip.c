@@ -9,6 +9,10 @@
 #define EOCDSIZE                        22
 #define EOCDMAX                         (EOCDSIZE + 0xFFFF)
 #define MEMSIZE                         0x02000000
+#define STOREDSIZE                      0x8000
+#define GZIPHEADERSIZE                  10
+#define BLOCKHEADERSIZE                 5
+#define TRAILERSIZE                     8
 
 static unsigned int crctable[CRCTABLE];
 static char archive[PATHSIZE];
@@ -18,6 +22,10 @@ static unsigned int memtarget;
 static unsigned int memparent;
 static unsigned int memid;
 static unsigned char *data;
+static unsigned int archivetarget;
+static unsigned int archiveid;
+static unsigned int archiveoffset;
+static unsigned char stored[STOREDSIZE];
 
 static unsigned int read16(unsigned char *data)
 {
@@ -33,16 +41,38 @@ static unsigned int read32(unsigned char *data)
 
 }
 
-static unsigned int crc32(unsigned char *data, unsigned int count)
+static void write16(unsigned char *out, unsigned int value)
 {
 
-    unsigned int crc = 0xFFFFFFFF;
+    out[0] = value & 0xFF;
+    out[1] = (value >> 8) & 0xFF;
+
+}
+
+static void write32(unsigned char *out, unsigned int value)
+{
+
+    write16(out, value & 0xFFFF);
+    write16(out + 2, value >> 16);
+
+}
+
+static unsigned int crcupdate(unsigned int crc, unsigned char *data, unsigned int count)
+{
+
     unsigned int i;
 
     for (i = 0; i < count; i++)
         crc = crctable[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
 
-    return ~crc;
+    return crc;
+
+}
+
+static unsigned int crc32(unsigned char *data, unsigned int count)
+{
+
+    return ~crcupdate(0xFFFFFFFF, data, count);
 
 }
 
@@ -58,7 +88,7 @@ static unsigned int createmem(void)
     for (i = 0; i < NUM_NAMES && memparent && !memid; i++)
     {
 
-        cstring_write_fmt(name, 32, 0, "unzip%u\\0", &i);
+        cstring_write_fmt(name, 32, 0, "zip%u\\0", &i);
 
         memid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
@@ -513,6 +543,142 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
 
 }
 
+static unsigned int put(void *buffer, unsigned int count)
+{
+
+    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) != count)
+        return 0;
+
+    archiveoffset += count;
+
+    return 1;
+
+}
+
+static unsigned int compress(unsigned int source, unsigned int target, unsigned int id, unsigned int size)
+{
+
+    unsigned char header[GZIPHEADERSIZE];
+    unsigned char block[BLOCKHEADERSIZE];
+    unsigned char trailer[TRAILERSIZE];
+    unsigned int crc = 0xFFFFFFFF;
+    unsigned int total = 0;
+
+    buffer_clear(header, GZIPHEADERSIZE);
+
+    header[0] = 0x1F;
+    header[1] = 0x8B;
+    header[2] = 8;
+    header[9] = 255;
+
+    if (!put(header, GZIPHEADERSIZE))
+        return 0;
+
+    do
+    {
+
+        unsigned int count = (size - total < STOREDSIZE) ? size - total : STOREDSIZE;
+
+        if (count && fs_read_full(target, id, stored, count, total) != count)
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", archive);
+
+            return 0;
+
+        }
+
+        block[0] = (total + count == size) ? 1 : 0;
+
+        write16(block + 1, count);
+        write16(block + 3, ~count & 0xFFFF);
+
+        if (!put(block, BLOCKHEADERSIZE) || !put(stored, count))
+            return 0;
+
+        crc = crcupdate(crc, stored, count);
+        total += count;
+
+    } while (total < size);
+
+    write32(trailer, ~crc);
+    write32(trailer + 4, size);
+
+    return put(trailer, TRAILERSIZE);
+
+}
+
+static void createarchive(unsigned int source)
+{
+
+    char *base = destination + fs_dirlength(destination);
+    unsigned int length = cstring_length(base);
+    unsigned int starget = fs_auth(archive);
+    unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
+    unsigned int parent;
+    struct record record;
+
+    if (length < 4 || !cstring_match(base + length - 3, ".gz"))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", destination);
+
+        return;
+
+    }
+
+    if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive);
+
+        return;
+
+    }
+
+    archivetarget = fs_auth(destination);
+    parent = (archivetarget) ? fs_walkparent(archivetarget, destination) : 0;
+    archiveid = (parent) ? fs_walk(archivetarget, parent, base) : 0;
+
+    if (!parent)
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", destination);
+
+        return;
+
+    }
+
+    if (archiveid && (isdirectory(archivetarget, archiveid) || !fs_remove(archivetarget, parent, archiveid)))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", destination);
+
+        return;
+
+    }
+
+    archiveid = fs_create(archivetarget, parent, RECORD_TYPE_NORMAL, base, length);
+
+    if (!archiveid)
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", destination);
+
+        return;
+
+    }
+
+    if (!compress(source, starget, sid, record.size))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", destination);
+        fs_remove(archivetarget, parent, archiveid);
+
+    }
+
+}
+
 static void onpath(struct message *message)
 {
 
@@ -528,6 +694,7 @@ static void onpath(struct message *message)
 static void onterm(struct message *message)
 {
 
+    unsigned int creating = cstring_match(config_getstring("create"), "on");
     unsigned int starget = fs_auth(archive);
     unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
     unsigned int dtarget = (paths == 2) ? fs_auth(destination) : starget;
@@ -535,10 +702,19 @@ static void onterm(struct message *message)
     struct record record;
     unsigned char magic[4];
 
-    if (paths < 1 || paths > 2)
+    if ((creating && paths != 2) || (!creating && (paths < 1 || paths > 2)))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: unzip <archive> [<directory>]\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -create on <file> <archive>.gz\n");
+
+        return;
+
+    }
+
+    if (creating)
+    {
+
+        createarchive(message->source);
 
         return;
 
