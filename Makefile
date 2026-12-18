@@ -205,14 +205,16 @@ $(DIR_BUILDUEFI):
 	@mkdir -p $@
 	@mkdir -p $@/EFI/BOOT
 
-$(DIR_ISO): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT)
+$(DIR_ISO): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT) $(INITRD_PKG) $(ROOT_PKG)
 	@echo ISO $@
 	@rm -rf $@
 	@mkdir -p $@/bin
 	@mkdir -p $@/boot/grub
+	@mkdir -p $@/pkg
 	@cp $(KERNEL) $@
 	@cp $(RAMDISK) $@
 	@cp $(DIR_PKG)/utils/src/$(INIT) $@/bin
+	@cp $(INITRD_PKG) $(ROOT_PKG) $@/pkg
 	@cp grub/$(LOADER).cfg $@/boot/grub/grub.cfg
 
 $(KERNEL): $(DIR_PKG)/kernel/src/$(KERNEL)
