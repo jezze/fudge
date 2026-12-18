@@ -3,6 +3,7 @@ KERNEL:=fudge
 RAMDISK_TYPE:=cpio
 RAMDISK:=$(KERNEL).$(RAMDISK_TYPE)
 RAMDISK_DATA:=alfi config font ssl wallpaper-small.png help.txt keys motd.txt sh toffee
+ROOT_DATA:=$(filter-out $(RAMDISK_DATA),$(notdir $(wildcard data/*)))
 INIT=init
 ISO_TYPE:=iso
 ISO=$(KERNEL).$(ISO_TYPE)
@@ -179,17 +180,16 @@ $(DIR_BUILDINITRD): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(INITRD_PK
 	@cp -r $(addprefix data/,$(RAMDISK_DATA)) $@/data
 	@cp $(MODULES_ARCH) $@/data/config/modules-arch.mq
 
-$(DIR_BUILDROOT): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(ROOT_PKG))) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find data) | $(DIR_BUILD)
+$(DIR_BUILDROOT): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(ROOT_PKG))) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find $(addprefix data/,$(ROOT_DATA))) | $(DIR_BUILD)
 	@echo BUILD ROOT $@
 	@rm -rf $@
 	@mkdir -p $@
-	@for pkg in $(filter %.tar.gz,$^); do tar -xzf $$pkg -C $@ --exclude='./boot/*' || exit 1; done
+	@for pkg in $(filter %.tar.gz,$^); do tar -xzf $$pkg -C $@ || exit 1; done
 	@mkdir -p $@/boot
 	@mkdir -p $@/lib
 	@cp $(LIB) $@/lib
 	@mkdir -p $@/data
-	@cp -r data/* $@/data
-	@cp $(MODULES_ARCH) $@/data/config/modules-arch.mq
+	@cp -r $(addprefix data/,$(ROOT_DATA)) $@/data
 	@cp -r $(DIR_BUILDSRC) $@/src
 
 $(DIR_BUILDSRC): | $(DIR_BUILD)
