@@ -13,9 +13,7 @@ struct strindex
 
 };
 
-static char nostring[1];
-static char *strdata = nostring;
-static unsigned int strdatasize = 1;
+static char strdata[STRINGDATA_SIZE];
 static unsigned int strdataoffset = 1;
 static struct strindex strindex[MAX_STRINGS];
 
@@ -59,7 +57,7 @@ unsigned int strpool_getcstringlength(unsigned int index)
 static unsigned int savedata(unsigned int count, void *data)
 {
 
-    unsigned int slot = (count <= strdatasize - strdataoffset) ? findslot() : 0;
+    unsigned int slot = (count <= STRINGDATA_SIZE - strdataoffset) ? findslot() : 0;
 
     if (slot)
     {
@@ -68,7 +66,7 @@ static unsigned int savedata(unsigned int count, void *data)
 
         s->offset = strdataoffset;
         s->length = count;
-        strdataoffset += buffer_write(strdata, strdatasize, data, s->length, s->offset);
+        strdataoffset += buffer_write(strdata, STRINGDATA_SIZE, data, s->length, s->offset);
 
     }
 
@@ -86,7 +84,7 @@ static void freedata(unsigned int index)
     unsigned int count = strdataoffset - next;
     unsigned int i;
 
-    buffer_write(strdata, strdatasize, strdata + next, count, offset);
+    buffer_write(strdata, STRINGDATA_SIZE, strdata + next, count, offset);
     strdataoffset -= length;
 
     s->offset = 0;
@@ -116,27 +114,6 @@ unsigned int strpool_updatestring(unsigned int index, char *cstring)
         freedata(index);
 
     return update;
-
-}
-
-unsigned int strpool_setup(void)
-{
-
-    unsigned int target = fs_auth("mem:");
-    unsigned int parent = (target) ? fs_walk(target, 0, "mem:") : 0;
-    unsigned int id = (parent) ? fs_create(target, parent, RECORD_TYPE_NORMAL, "wmstrings", 9) : 0;
-    char *data = (id) ? fs_mmap(target, id, STRINGDATA_SIZE) : 0;
-
-    if (id)
-        fs_remove(target, parent, id);
-
-    if (!data)
-        return 0;
-
-    strdata = data;
-    strdatasize = STRINGDATA_SIZE;
-
-    return 1;
 
 }
 
