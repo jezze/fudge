@@ -904,6 +904,23 @@ static void readstarttag(struct parser *parser)
 
         parent = current(parser);
 
+        if (parent && cstring_match(name, "tr") && cstring_match(html_getstring(document, document->nodes[parent].name), "table"))
+        {
+
+            unsigned int body = newelement(document, "tbody");
+
+            if (body)
+            {
+
+                appendchild(document, parent, body);
+                push(parser, body);
+
+                parent = body;
+
+            }
+
+        }
+
     }
 
     if (parent)

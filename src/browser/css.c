@@ -11675,6 +11675,38 @@ char *css_backgroundbase(struct css_sheet *sheet, struct css_style *style)
 
 }
 
+unsigned int css_matchviewport(char *media, int width, unsigned int dark)
+{
+
+    unsigned int length = cstring_length(media);
+    unsigned int start = 0;
+
+    if (skipspace(media, 0, length) == length)
+        return 1;
+
+    while (start < length)
+    {
+
+        unsigned int stop = findstop(media, start, length, ",");
+        struct parser parser;
+
+        parser.scheme = CSS_SCHEME_ANY;
+        parser.minwidth = 0;
+        parser.maxwidth = NOLIMIT;
+        parser.containermin = 0;
+        parser.containermax = NOLIMIT;
+
+        if (evaluatequery(&parser, media, start, stop) && width >= parser.minwidth && width <= parser.maxwidth && (parser.scheme == CSS_SCHEME_ANY || parser.scheme == ((dark) ? CSS_SCHEME_DARK : CSS_SCHEME_LIGHT)))
+            return 1;
+
+        start = stop + 1;
+
+    }
+
+    return 0;
+
+}
+
 unsigned int css_matchmedia(char *media)
 {
 

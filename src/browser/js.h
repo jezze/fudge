@@ -1,6 +1,7 @@
 #define JS_NODES                        131072
 #define JS_OBJECTS                      32768
 #define JS_PROPERTIES                   65536
+#define JS_HIDDENSIZE                   (JS_PROPERTIES / 8)
 #define JS_STRINGSIZE                   0x80000
 #define JS_REALS                        4096
 #define JS_CANVASOPS                    4096
@@ -231,6 +232,11 @@ struct js_engine
     unsigned int nodecount;
     unsigned int objectcount;
     unsigned int propertycount;
+    unsigned int builtinproperties;
+    unsigned int newtarget;
+    unsigned int evalscope;
+    unsigned int focusnode;
+    unsigned char hidden[JS_HIDDENSIZE];
     unsigned int stringcount;
     unsigned int interncount;
     unsigned int listenercount;

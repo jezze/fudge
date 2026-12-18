@@ -565,6 +565,49 @@
 #define NATIVE_REQUESTCLONE             526
 #define NATIVE_TOEXPONENTIAL            527
 #define NATIVE_UTTERANCE                528
+#define NATIVE_OWNNAMES                 529
+#define NATIVE_ISSAFEINTEGER            530
+#define NATIVE_WITH                     531
+#define NATIVE_TOSPLICED                532
+#define NATIVE_COPYWITHIN               533
+#define NATIVE_GROUPBY                  534
+#define NATIVE_MAPGROUPBY               535
+#define NATIVE_SETUNION                 536
+#define NATIVE_SETINTERSECTION          537
+#define NATIVE_SETDIFFERENCE            538
+#define NATIVE_SETSYMMETRIC             539
+#define NATIVE_SETSUBSET                540
+#define NATIVE_SETSUPERSET              541
+#define NATIVE_SETDISJOINT              542
+#define NATIVE_AGGREGATEERROR           543
+#define NATIVE_WELLFORMED               544
+#define NATIVE_WEAKREF                  545
+#define NATIVE_DEREF                    546
+#define NATIVE_FINALIZATION             547
+#define NATIVE_DELETERULE               548
+#define NATIVE_SELECTADD                549
+#define NATIVE_CHECKVALIDITY            550
+#define NATIVE_SETCUSTOMVALIDITY        551
+#define NATIVE_SETSELECTION             552
+#define NATIVE_INSERTROW                553
+#define NATIVE_DELETEROW                554
+#define NATIVE_INSERTCELL               555
+#define NATIVE_DELETECELL               556
+#define NATIVE_OPTION                   557
+#define NATIVE_SELECTTEXT               558
+#define NATIVE_PROMPT                   559
+#define NATIVE_YES                      560
+#define NATIVE_RESOLVED                 561
+#define NATIVE_DIALOGSHOW               562
+#define NATIVE_DIALOGCLOSE              563
+#define NATIVE_GETSELECTION             564
+#define NATIVE_CREATERANGE              565
+#define NATIVE_RANGESELECT              566
+#define NATIVE_RANGETEXT                567
+#define NATIVE_RANGEFRAGMENT            568
+#define NATIVE_RANGERECT                569
+#define NATIVE_FOCUS                    570
+#define NATIVE_BLUR                     571
 #define LISTEN_CAPTURE                  1
 #define LISTEN_ONCE                     2
 #define PHASE_CAPTURE                   1
@@ -678,15 +721,15 @@
 #define MATH_CLZ32                      34
 #define MATHEXTRAS                      11
 #define NUMBERCONSTANTS                 8
-#define ERRORS                          8
+#define ERRORS                          9
 #define ELEMENTTYPES                    58
 #define NATIVE_FILL                     99
 #define SELECTORSIZE                    128
 #define STYLESIZE                       512
 #define TEXTSIZE                        1024
 #define VOIDS                           13
-#define STRINGMETHODS                   35
-#define ARRAYMETHODS                    35
+#define STRINGMETHODS                   37
+#define ARRAYMETHODS                    38
 #define LOCATIONFIELDS                  8
 #define NAVIGATORFIELDS                 4
 #define NODETYPES                       5
@@ -695,14 +738,14 @@
 #define CHAINDELAY                      2000
 #define JOBCHAIN                        16384
 #define AWAITROUNDS                     256
-#define COLLECTIONMETHODS               11
+#define COLLECTIONMETHODS               18
 #define SYMBOLS                         13
 #define FUNCTION_INFERRED               128
 #define BUILTINS                        10
 #define NODEINTERFACES                  7
 #define PSEUDOCLASSES                   70
 #define PSEUDOELEMENTS                  14
-#define PROTOTYPED                      15
+#define PROTOTYPED                      17
 #define EVENTNAMES                      16
 #define DOMACCESSORS                    27
 #define REFLECTIONS                     97
@@ -711,6 +754,26 @@
 #define REFLECT_NUMBER                  2
 #define REFLECT_NULLABLE                3
 #define JSONDEPTH                       1000
+#define KEYS_VALUES                     1
+#define KEYS_ALL                        2
+#define CHAINDEPTH                      32
+#define COMPACTUNITS                    4
+#define VIEWDEFAULT                     1024
+#define KEYFIELDS                       3
+#define SELECTIONMETHODS                9
+#define RAWTEXTS                        7
+#define LOCALESTYLES                    4
+#define RANGEMETHODS                    11
+#define RULESALL                        0xFFFFFFFE
+#define RULESCOUNT                      0xFFFFFFFF
+#define VALIDITY_VALID                  0
+#define VALIDITY_MISSING                1
+#define VALIDITY_TYPE                   2
+#define VALIDITY_PATTERN                3
+#define VALIDITY_UNDERFLOW              4
+#define VALIDITY_OVERFLOW               5
+#define VALIDITY_CUSTOM                 6
+#define VALIDITYFLAGS                   7
 
 struct token
 {
@@ -830,6 +893,7 @@ struct output
     unsigned int gaplength;
     unsigned int cyclic;
     unsigned int *path;
+    struct js_value *replacer;
 
 };
 
@@ -866,7 +930,8 @@ static struct method stringmethods[STRINGMETHODS] = {
     {"padStart", NATIVE_PADSTART}, {"padEnd", NATIVE_PADEND}, {"concat", NATIVE_CONCAT}, {"toString", NATIVE_TOSTRING},
     {"at", NATIVE_AT}, {"matchAll", NATIVE_MATCHALL}, {"localeCompare", NATIVE_LOCALECOMPARE}, {"codePointAt", NATIVE_CODEPOINTAT},
     {"normalize", NATIVE_SELF}, {"valueOf", NATIVE_SELF},
-    {"match", NATIVE_MATCH}, {"search", NATIVE_SEARCH}, {"replaceAll", NATIVE_REPLACEALL}, {"trimStart", NATIVE_TRIMSTART}, {"trimEnd", NATIVE_TRIMEND}, {"trimLeft", NATIVE_TRIMSTART}, {"trimRight", NATIVE_TRIMEND}, {"toLocaleLowerCase", NATIVE_TOLOWERCASE}, {"toLocaleUpperCase", NATIVE_TOUPPERCASE}
+    {"match", NATIVE_MATCH}, {"search", NATIVE_SEARCH}, {"replaceAll", NATIVE_REPLACEALL}, {"trimStart", NATIVE_TRIMSTART}, {"trimEnd", NATIVE_TRIMEND}, {"trimLeft", NATIVE_TRIMSTART}, {"trimRight", NATIVE_TRIMEND}, {"toLocaleLowerCase", NATIVE_TOLOWERCASE}, {"toLocaleUpperCase", NATIVE_TOUPPERCASE},
+    {"isWellFormed", NATIVE_WELLFORMED}, {"toWellFormed", NATIVE_SELF}
 };
 static struct method arraymethods[ARRAYMETHODS] = {
     {"indexOf", NATIVE_INDEXOF}, {"lastIndexOf", NATIVE_LASTINDEXOF}, {"push", NATIVE_PUSH}, {"join", NATIVE_JOIN},
@@ -877,8 +942,16 @@ static struct method arraymethods[ARRAYMETHODS] = {
     {"splice", NATIVE_SPLICE}, {"fill", NATIVE_FILL}, {"toString", NATIVE_TOSTRING}, {"item", NATIVE_ARRAYITEM}, {"keys", NATIVE_KEYS},
     {"findLast", NATIVE_FINDLAST}, {"findLastIndex", NATIVE_FINDLASTINDEX}, {"reduceRight", NATIVE_REDUCERIGHT}, {"at", NATIVE_AT},
     {"flat", NATIVE_FLAT}, {"flatMap", NATIVE_FLATMAP}, {"entries", NATIVE_ARRAYENTRIES}, {"values", NATIVE_VALUES},
-    {"toSorted", NATIVE_TOSORTED}, {"toReversed", NATIVE_TOREVERSED}
+    {"toSorted", NATIVE_TOSORTED}, {"toReversed", NATIVE_TOREVERSED}, {"with", NATIVE_WITH}, {"toSpliced", NATIVE_TOSPLICED}, {"copyWithin", NATIVE_COPYWITHIN}
 };
+static char *validityflags[VALIDITYFLAGS] = {"valid", "valueMissing", "typeMismatch", "patternMismatch", "rangeUnderflow", "rangeOverflow", "customError"};
+static char *validitymessages[VALIDITYFLAGS] = {"", "Please fill out this field.", "Please enter a valid value.", "Please match the requested format.", "Value is too low.", "Value is too high.", ""};
+static char *keyfields[KEYFIELDS] = {"keyCode", "which", "charCode"};
+static char *localegroups[LOCALESTYLES] = {",", ".", "\xe2\x80\xaf", "\xc2\xa0"};
+static char *localepoints[LOCALESTYLES] = {".", ",", ",", ","};
+static char *rawtexts[RAWTEXTS] = {"script", "style", "noscript", "xmp", "noembed", "noframes", "plaintext"};
+static char *selectionmethods[SELECTIONMETHODS] = {"removeAllRanges", "addRange", "removeRange", "collapse", "collapseToStart", "collapseToEnd", "selectAllChildren", "extend", "setBaseAndExtent"};
+static char *rangemethods[RANGEMETHODS] = {"setStart", "setEnd", "setStartBefore", "setStartAfter", "setEndBefore", "setEndAfter", "collapse", "detach", "deleteContents", "insertNode", "surroundContents"};
 static char *locationfields[LOCATIONFIELDS] = {"href", "hash", "search", "pathname", "host", "hostname", "origin", "protocol"};
 static char *mathfunctions[MATHFUNCTIONS] = {
     "floor", "ceil", "round", "trunc", "sign", "abs", "sqrt", "cbrt", "exp", "log", "log2", "log10",
@@ -924,7 +997,7 @@ static char *canvasmethods[CANVASMETHODS] = {
     "fillRect", "strokeRect", "clearRect", "beginPath", "closePath", "moveTo", "lineTo", "arc", "rect", "fill", "stroke", "save", "restore", "translate", "scale", "rotate", "setTransform", "resetTransform", "transform", "quadraticCurveTo", "bezierCurveTo", "ellipse", "arcTo", "roundRect", "createLinearGradient", "createRadialGradient", "createPattern", "measureText", "fillText", "strokeText", "drawImage", "setLineDash", "clip", "getImageData", "putImageData", "isPointInPath"
 };
 static char *elementtypes[ELEMENTTYPES][2] = {{"HTMLAnchorElement", "a"}, {"HTMLAudioElement", "audio"}, {"HTMLButtonElement", "button"}, {"HTMLCanvasElement", "canvas"}, {"HTMLDivElement", "div"}, {"HTMLFormElement", "form"}, {"HTMLIFrameElement", "iframe"}, {"HTMLImageElement", "img"}, {"HTMLInputElement", "input"}, {"HTMLLinkElement", "link"}, {"HTMLScriptElement", "script"}, {"HTMLSelectElement", "select"}, {"HTMLSpanElement", "span"}, {"HTMLTemplateElement", "template"}, {"HTMLTextAreaElement", "textarea"}, {"HTMLVideoElement", "video"}, {"SVGElement", "@svg"}, {"SVGSVGElement", "svg"}, {"HTMLStyleElement", "style"}, {"HTMLMetaElement", "meta"}, {"HTMLParagraphElement", "p"}, {"HTMLUListElement", "ul"}, {"HTMLOListElement", "ol"}, {"HTMLLIElement", "li"}, {"HTMLTableElement", "table"}, {"HTMLLabelElement", "label"}, {"HTMLOptionElement", "option"}, {"HTMLBodyElement", "body"}, {"HTMLHtmlElement", "html"}, {"HTMLHeadElement", "head"}, {"HTMLDialogElement", "dialog"}, {"HTMLDetailsElement", "details"}, {"HTMLSlotElement", "slot"}, {"HTMLPreElement", "pre"}, {"HTMLTableRowElement", "tr"}, {"HTMLTableCellElement", "td"}, {"HTMLTableSectionElement", "tbody"}, {"HTMLSourceElement", "source"}, {"HTMLPictureElement", "picture"}, {"HTMLFieldSetElement", "fieldset"}, {"HTMLLegendElement", "legend"}, {"HTMLHRElement", "hr"}, {"HTMLBRElement", "br"}, {"HTMLProgressElement", "progress"}, {"HTMLObjectElement", "object"}, {"HTMLEmbedElement", "embed"}, {"HTMLAreaElement", "area"}, {"HTMLTitleElement", "title"}, {"HTMLBaseElement", "base"}, {"HTMLOptGroupElement", "optgroup"}, {"HTMLOutputElement", "output"}, {"HTMLMeterElement", "meter"}, {"HTMLTimeElement", "time"}, {"HTMLQuoteElement", "blockquote"}, {"HTMLDListElement", "dl"}, {"HTMLNavElement", "nav"}, {"HTMLMediaElement", "video"}, {"HTMLTrackElement", "track"}};
-static struct method errornames[ERRORS] = {{"Error", NATIVE_ERROR}, {"TypeError", NATIVE_TYPEERROR}, {"RangeError", NATIVE_RANGEERROR}, {"ReferenceError", NATIVE_REFERENCEERROR}, {"SyntaxError", NATIVE_SYNTAXERROR}, {"EvalError", NATIVE_EVALERROR}, {"URIError", NATIVE_URIERROR}, {"DOMException", NATIVE_DOMEXCEPTION}};
+static struct method errornames[ERRORS] = {{"Error", NATIVE_ERROR}, {"TypeError", NATIVE_TYPEERROR}, {"RangeError", NATIVE_RANGEERROR}, {"ReferenceError", NATIVE_REFERENCEERROR}, {"SyntaxError", NATIVE_SYNTAXERROR}, {"EvalError", NATIVE_EVALERROR}, {"URIError", NATIVE_URIERROR}, {"DOMException", NATIVE_DOMEXCEPTION}, {"AggregateError", NATIVE_AGGREGATEERROR}};
 static char *pseudoclasses[PSEUDOCLASSES] = {
     "active", "any-link", "autofill", "blank", "checked", "current", "default", "defined", "dir", "disabled", "empty", "enabled",
     "first-child", "first-of-type", "focus", "focus-visible", "focus-within", "fullscreen", "future", "has", "host", "host-context",
@@ -974,13 +1047,15 @@ static char *navigatorfields[NAVIGATORFIELDS][2] = {{"appVersion", "5.0 (fudge)"
 static struct method collectionmethods[COLLECTIONMETHODS] = {
     {"set", NATIVE_COLLECTIONSET}, {"add", NATIVE_COLLECTIONSET}, {"get", NATIVE_COLLECTIONGET}, {"has", NATIVE_COLLECTIONHAS},
     {"delete", NATIVE_COLLECTIONDELETE}, {"clear", NATIVE_COLLECTIONCLEAR}, {"forEach", NATIVE_COLLECTIONFOREACH}, {"keys", NATIVE_COLLECTIONKEYS},
-    {"values", NATIVE_COLLECTIONVALUES}, {"entries", NATIVE_COLLECTIONENTRIES}, {"toString", NATIVE_TOSTRING}
+    {"values", NATIVE_COLLECTIONVALUES}, {"entries", NATIVE_COLLECTIONENTRIES}, {"toString", NATIVE_TOSTRING},
+    {"union", NATIVE_SETUNION}, {"intersection", NATIVE_SETINTERSECTION}, {"difference", NATIVE_SETDIFFERENCE}, {"symmetricDifference", NATIVE_SETSYMMETRIC},
+    {"isSubsetOf", NATIVE_SETSUBSET}, {"isSupersetOf", NATIVE_SETSUPERSET}, {"isDisjointFrom", NATIVE_SETDISJOINT}
 };
 static char *symbols[SYMBOLS] = {"iterator", "toStringTag", "asyncIterator", "hasInstance", "toPrimitive", "species", "isConcatSpreadable", "unscopables", "match", "matchAll", "replace", "search", "split"};
 static char *typednames[JS_TYPEDS] = {"Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array", "Float32Array", "Float64Array"};
 static unsigned int typedsizes[JS_TYPEDS] = {1, 1, 1, 2, 2, 4, 4, 4, 8};
 static unsigned int builtins[BUILTINS] = {NATIVE_ARRAY, NATIVE_STRING, NATIVE_NUMBER, NATIVE_BOOLEAN, NATIVE_REGEXP, NATIVE_PROMISE, NATIVE_NEWMAP, NATIVE_NEWSET, NATIVE_SYMBOL, NATIVE_DATE};
-static unsigned int prototyped[PROTOTYPED] = {NATIVE_DOMPARSER, NATIVE_NEWWEAKMAP, NATIVE_NEWWEAKSET, NATIVE_XPATHEVALUATOR, NATIVE_OBSERVER, NATIVE_INTERSECTIONOBSERVER, NATIVE_RESIZEOBSERVER, NATIVE_MESSAGECHANNEL, NATIVE_ABORTCONTROLLER, NATIVE_XHR, NATIVE_BIGINT, NATIVE_HEADERS, NATIVE_RESPONSE, NATIVE_REQUEST, NATIVE_UTTERANCE};
+static unsigned int prototyped[PROTOTYPED] = {NATIVE_DOMPARSER, NATIVE_NEWWEAKMAP, NATIVE_NEWWEAKSET, NATIVE_XPATHEVALUATOR, NATIVE_OBSERVER, NATIVE_INTERSECTIONOBSERVER, NATIVE_RESIZEOBSERVER, NATIVE_MESSAGECHANNEL, NATIVE_ABORTCONTROLLER, NATIVE_XHR, NATIVE_BIGINT, NATIVE_HEADERS, NATIVE_RESPONSE, NATIVE_REQUEST, NATIVE_UTTERANCE, NATIVE_WEAKREF, NATIVE_FINALIZATION};
 static char *voids[VOIDS] = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"};
 static struct binary binaries[BINARIES] = {
     {"??", OP_NULLISH, 1, 1}, {"||", OP_OR, 2, 1}, {"&&", OP_AND, 3, 1}, {"|", OP_BITOR, 4, 0}, {"^", OP_BITXOR, 5, 0}, {"&", OP_BITAND, 6, 0},
@@ -1023,6 +1098,11 @@ static unsigned int parsesource(struct js_engine *js, unsigned int text, unsigne
 static void addconstant(struct js_engine *js, char *owner, char *name, double number);
 static double typedcoerce(unsigned int type, double number);
 static unsigned int functiontext(struct js_engine *js, struct js_value *function);
+static char *regexflags(struct js_engine *js, struct js_value *regex);
+static unsigned int prototypeof(struct js_engine *js, struct js_value *target);
+static unsigned int functionscope(struct js_engine *js, unsigned int scope);
+static struct js_value promisevalue(struct js_engine *js, unsigned int state, struct js_value *result);
+static unsigned int isregex(struct js_engine *js, struct js_value *candidate);
 static unsigned int instanceof(struct js_engine *js, struct js_value *object, struct js_value *constructor);
 static unsigned int proxylength(struct js_engine *js, struct js_value *proxy);
 static void proxypush(struct js_engine *js, struct js_value *proxy, struct js_value *item);
@@ -1304,6 +1384,33 @@ static void putproperty(struct js_engine *js, unsigned int object, unsigned int 
     }
 
     property->value = copyvalue(value);
+
+}
+
+static unsigned int isenumerable(struct js_engine *js, unsigned int property)
+{
+
+    return property >= js->builtinproperties && !(js->hidden[property / 8] & (1 << (property % 8)));
+
+}
+
+static void setenumerable(struct js_engine *js, unsigned int property, unsigned int enumerable)
+{
+
+    if (enumerable)
+        js->hidden[property / 8] &= ~(1 << (property % 8));
+    else
+        js->hidden[property / 8] |= 1 << (property % 8);
+
+}
+
+static void hideproperty(struct js_engine *js, unsigned int object, unsigned int name)
+{
+
+    struct js_property *property = findproperty(js, object, name);
+
+    if (property)
+        setenumerable(js, property - js->properties, 0);
 
 }
 
@@ -1601,6 +1708,26 @@ static double toreal(struct js_engine *js, struct js_value *value)
 
 }
 
+static int relativeindex(struct js_engine *js, struct js_value *argument, int length, int fallback)
+{
+
+    double position;
+
+    if (argument->type == JS_UNDEFINED)
+        return fallback;
+
+    position = toreal(js, argument);
+
+    if (number_isnan(position))
+        return 0;
+
+    if (position < 0)
+        position += length;
+
+    return (position < 0) ? 0 : (position > length) ? length : (int)position;
+
+}
+
 static unsigned int numberstring(struct js_engine *js, int number)
 {
 
@@ -1760,6 +1887,9 @@ static unsigned int tostring(struct js_engine *js, struct js_value *value)
             }
 
         }
+
+        if (isregex(js, value))
+            return concat(js, concat(js, concat(js, internstring(js, "/"), js->objects[value->number].data), internstring(js, "/")), internstring(js, regexflags(js, value)));
 
         return (isfunction(js, value)) ? functiontext(js, value) : internstring(js, "[object Object]");
 
@@ -5705,7 +5835,8 @@ static void putescaped(struct output *output, char *text, unsigned int length, u
     for (i = 0; i < length; i++)
     {
 
-        char *entity = (text[i] == '&') ? "&amp;" : (text[i] == '<' && !attribute) ? "&lt;" : (text[i] == '>' && !attribute) ? "&gt;" : (text[i] == '"' && attribute) ? "&quot;" : 0;
+        unsigned int space = (unsigned char)text[i] == 0xC2 && i + 1 < length && (unsigned char)text[i + 1] == 0xA0;
+        char *entity = (text[i] == '&') ? "&amp;" : (space) ? "&nbsp;" : (text[i] == '<' && !attribute) ? "&lt;" : (text[i] == '>' && !attribute) ? "&gt;" : (text[i] == '"' && attribute) ? "&quot;" : 0;
 
         if (!entity)
             continue;
@@ -5713,6 +5844,7 @@ static void putescaped(struct output *output, char *text, unsigned int length, u
         put(output, text + start, i - start);
         put(output, entity, cstring_length(entity));
 
+        i += space;
         start = i + 1;
 
     }
@@ -5806,8 +5938,17 @@ static void serialize(struct output *output, unsigned int root, unsigned int dep
 {
 
     struct html_document *document = output->js->document;
-    unsigned int raw = document->nodes[root].tag == HTML_TAG_SCRIPT || document->nodes[root].tag == HTML_TAG_STYLE;
+    unsigned int raw = 0;
     unsigned int node;
+    unsigned int i;
+
+    for (i = 0; document->nodes[root].type == HTML_NODE_ELEMENT && i < RAWTEXTS; i++)
+    {
+
+        if (cstring_match(html_getstring(document, document->nodes[root].name), rawtexts[i]))
+            raw = 1;
+
+    }
 
     if (depth > HTML_DEPTH)
         return;
@@ -5979,21 +6120,7 @@ static void setreflected(struct js_engine *js, unsigned int node, struct reflect
 static unsigned int mediamatches(struct js_engine *js, char *query)
 {
 
-    unsigned int length = cstring_length(query);
-    unsigned int i;
-
-    for (i = 0; i + 4 <= length; i++)
-    {
-
-        if (buffer_match(query + i, "dark", 4))
-            return js->dark;
-
-        if (i + 5 <= length && buffer_match(query + i, "light", 5))
-            return !js->dark;
-
-    }
-
-    return 0;
+    return css_matchviewport(query, (js->viewwidth) ? (int)js->viewwidth : VIEWDEFAULT, js->dark);
 
 }
 
@@ -7098,13 +7225,13 @@ static struct js_value computedvalue(struct js_engine *js, unsigned int node, ch
 
 }
 
-static unsigned int storagekey(struct js_engine *js, int index, struct js_value *key)
+static unsigned int storagekey(struct js_engine *js, unsigned int store, int index, struct js_value *key)
 {
 
     unsigned int count = 0;
     unsigned int property;
 
-    for (property = js->objects[js->storage].property; property; property = js->properties[property].next)
+    for (property = js->objects[store].property; property; property = js->properties[property].next)
     {
 
         char *name = getstring(js, js->properties[property].name);
@@ -7343,6 +7470,648 @@ static struct js_value selectvalue(struct js_engine *js, unsigned int node)
         return stringvalue(js, html_getattribute(document, option, "value"));
 
     return value(JS_STRING, addstring(js, js->text, collecttext(js, option, js->text, TEXTSIZE)));
+
+}
+
+static unsigned int istag(struct js_engine *js, unsigned int node, char *name)
+{
+
+    return js->document->nodes[node].type == HTML_NODE_ELEMENT && cstring_match(html_getstring(js->document, js->document->nodes[node].name), name);
+
+}
+
+static unsigned int closestform(struct js_engine *js, unsigned int node)
+{
+
+    for (node = js->document->nodes[node].parent; node; node = js->document->nodes[node].parent)
+    {
+
+        if (istag(js, node, "form"))
+            return node;
+
+    }
+
+    return 0;
+
+}
+
+static int selectedindex(struct js_engine *js, unsigned int select)
+{
+
+    unsigned int node;
+    int index = 0;
+    int found = -1;
+
+    for (node = html_next(js->document, select, select); node; node = html_next(js->document, node, select))
+    {
+
+        if (js->document->nodes[node].tag != HTML_TAG_OPTION)
+            continue;
+
+        if (found < 0 || html_getattribute(js->document, node, "selected"))
+            found = index;
+
+        index++;
+
+    }
+
+    return found;
+
+}
+
+static void setselectedindex(struct js_engine *js, unsigned int select, int wanted)
+{
+
+    unsigned int node;
+    int index = 0;
+
+    for (node = html_next(js->document, select, select); node; node = html_next(js->document, node, select))
+    {
+
+        if (js->document->nodes[node].tag != HTML_TAG_OPTION)
+            continue;
+
+        if (index == wanted)
+            setattribute(js, node, "selected", "");
+        else if (html_getattribute(js->document, node, "selected"))
+            removeattribute(js, node, "selected");
+
+        index++;
+
+    }
+
+    js->changed++;
+
+}
+
+static int optionindex(struct js_engine *js, unsigned int option)
+{
+
+    unsigned int select;
+    unsigned int node;
+    int index = 0;
+
+    for (select = js->document->nodes[option].parent; select && js->document->nodes[select].tag != HTML_TAG_SELECT; select = js->document->nodes[select].parent);
+
+    for (node = (select) ? html_next(js->document, select, select) : 0; node; node = html_next(js->document, node, select))
+    {
+
+        if (node == option)
+            return index;
+
+        if (js->document->nodes[node].tag == HTML_TAG_OPTION)
+            index++;
+
+    }
+
+    return 0;
+
+}
+
+static void tablerows(struct js_engine *js, unsigned int table, struct js_value *rows)
+{
+
+    unsigned int node;
+
+    for (node = html_next(js->document, table, table); node; node = html_next(js->document, node, table))
+    {
+
+        unsigned int owner;
+        struct js_value row;
+
+        if (js->document->nodes[node].tag != HTML_TAG_TR)
+            continue;
+
+        for (owner = js->document->nodes[node].parent; owner && owner != table && js->document->nodes[owner].tag != HTML_TAG_TABLE; owner = js->document->nodes[owner].parent);
+
+        if (owner != table)
+            continue;
+
+        row = nodevalue(js, node);
+
+        pusharray(js, rows, &row);
+
+    }
+
+}
+
+static void childtags(struct js_engine *js, unsigned int parent, unsigned int first, unsigned int second, struct js_value *list)
+{
+
+    unsigned int node;
+
+    for (node = js->document->nodes[parent].first; node; node = js->document->nodes[node].next)
+    {
+
+        struct js_value child;
+
+        if (js->document->nodes[node].tag != first && js->document->nodes[node].tag != second)
+            continue;
+
+        child = nodevalue(js, node);
+
+        pusharray(js, list, &child);
+
+    }
+
+}
+
+static unsigned int controltext(struct js_engine *js, unsigned int node)
+{
+
+    char *text;
+
+    if (js->document->nodes[node].tag == HTML_TAG_TEXTAREA)
+        return textvalue(js, node).number;
+
+    if (js->document->nodes[node].tag == HTML_TAG_SELECT)
+        return selectvalue(js, node).number;
+
+    text = html_getattribute(js->document, node, "value");
+
+    return internstring(js, (text) ? text : "");
+
+}
+
+static unsigned int patternmatches(struct js_engine *js, char *pattern, char *text)
+{
+
+    unsigned int whole = concat(js, concat(js, internstring(js, "^(?:"), internstring(js, pattern)), internstring(js, ")$"));
+    struct regexp *re;
+    int found;
+
+    if (js->regexcount >= JS_REGEXNEST)
+        return 1;
+
+    re = &js->regexes[js->regexcount++];
+
+    if (!regexp_compile(re, getstring(js, whole), regexpflags("v")))
+    {
+
+        js->regexcount--;
+
+        return 1;
+
+    }
+
+    found = regexp_search(re, text, cstring_length(text), 0);
+    js->regexcount--;
+
+    return found >= 0;
+
+}
+
+static unsigned int invalidreason(struct js_engine *js, struct js_value *element, unsigned int node)
+{
+
+    char *type = html_getattribute(js->document, node, "type");
+    char *pattern = html_getattribute(js->document, node, "pattern");
+    char *minimum = html_getattribute(js->document, node, "min");
+    char *maximum = html_getattribute(js->document, node, "max");
+    struct js_value custom = getproperty(js, element, internstring(js, "@@validity"));
+    unsigned int tag = js->document->nodes[node].tag;
+    char *text;
+
+    if ((tag != HTML_TAG_INPUT && tag != HTML_TAG_TEXTAREA && tag != HTML_TAG_SELECT) || html_getattribute(js->document, node, "disabled"))
+        return VALIDITY_VALID;
+
+    text = getstring(js, controltext(js, node));
+
+    if (custom.type == JS_STRING && getstring(js, custom.number)[0])
+        return VALIDITY_CUSTOM;
+
+    if (type && (cstring_match(type, "checkbox") || cstring_match(type, "radio")))
+        return (html_getattribute(js->document, node, "required") && !html_getattribute(js->document, node, "checked")) ? VALIDITY_MISSING : VALIDITY_VALID;
+
+    if (!text[0])
+        return (html_getattribute(js->document, node, "required")) ? VALIDITY_MISSING : VALIDITY_VALID;
+
+    if (type && cstring_match(type, "email") && (buffer_findbyte(text, cstring_length(text), '@') == 0 || buffer_findbyte(text, cstring_length(text), '@') >= cstring_length(text) - 1 || buffer_findbyte(text, cstring_length(text), ' ') < cstring_length(text)))
+        return VALIDITY_TYPE;
+
+    if (type && cstring_match(type, "url") && buffer_findbyte(text, cstring_length(text), ':') >= cstring_length(text))
+        return VALIDITY_TYPE;
+
+    if (pattern && tag == HTML_TAG_INPUT && !patternmatches(js, pattern, text))
+        return VALIDITY_PATTERN;
+
+    if (type && (cstring_match(type, "number") || cstring_match(type, "range")))
+    {
+
+        double number = stringreal(text);
+
+        if (minimum && number < stringreal(minimum))
+            return VALIDITY_UNDERFLOW;
+
+        if (maximum && number > stringreal(maximum))
+            return VALIDITY_OVERFLOW;
+
+    }
+
+    return VALIDITY_VALID;
+
+}
+
+static unsigned int formgetter(struct js_engine *js, struct js_value *target, unsigned int node, char *text, struct js_value *result)
+{
+
+    unsigned int tag = js->document->nodes[node].tag;
+    unsigned int control = tag == HTML_TAG_INPUT || tag == HTML_TAG_TEXTAREA || tag == HTML_TAG_SELECT || tag == HTML_TAG_BUTTON;
+    unsigned int section = tag == HTML_TAG_TBODY || tag == HTML_TAG_THEAD || tag == HTML_TAG_TFOOT;
+    unsigned int form = istag(js, node, "form");
+
+    if (!control && !section && !form && tag != HTML_TAG_OPTION && tag != HTML_TAG_TABLE && tag != HTML_TAG_TR)
+        return 0;
+
+    if (findproperty(js, target->number, internstring(js, text)))
+        return 0;
+
+    if (tag == HTML_TAG_SELECT && (cstring_match(text, "options") || cstring_match(text, "selectedOptions") || cstring_match(text, "length")))
+    {
+
+        struct js_value list = namedcollection(js, node, "option");
+
+        if (cstring_match(text, "length"))
+        {
+
+            struct js_value count = value(JS_NUMBER, lengthof(js, &list));
+
+            movevalue(result, &count);
+
+            return 1;
+
+        }
+
+        if (cstring_match(text, "selectedOptions"))
+        {
+
+            int index = selectedindex(js, node);
+            struct js_value chosen = newarray(js);
+            struct js_value option = itemat(js, &list, (index < 0) ? 0 : index);
+
+            if (index >= 0)
+                pusharray(js, &chosen, &option);
+
+            movevalue(result, &chosen);
+
+            return 1;
+
+        }
+
+        movevalue(result, &list);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_SELECT && cstring_match(text, "selectedIndex"))
+    {
+
+        struct js_value index = value(JS_NUMBER, selectedindex(js, node));
+
+        movevalue(result, &index);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_SELECT && cstring_match(text, "add"))
+    {
+
+        struct js_value method = value(JS_OBJECT, nativefor(js, NATIVE_SELECTADD));
+
+        movevalue(result, &method);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_OPTION && (cstring_match(text, "text") || cstring_match(text, "label")))
+    {
+
+        unsigned int length = collecttext(js, node, js->text, TEXTSIZE);
+        unsigned int start = 0;
+        struct js_value label;
+
+        while (start < length && (js->text[start] == ' ' || js->text[start] == '\n' || js->text[start] == '\t'))
+            start++;
+
+        while (length > start && (js->text[length - 1] == ' ' || js->text[length - 1] == '\n' || js->text[length - 1] == '\t'))
+            length--;
+
+        label = value(JS_STRING, addstring(js, js->text + start, length - start));
+
+        movevalue(result, &label);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_OPTION && cstring_match(text, "index"))
+    {
+
+        struct js_value index = value(JS_NUMBER, optionindex(js, node));
+
+        movevalue(result, &index);
+
+        return 1;
+
+    }
+
+    if (form && (cstring_match(text, "length") || cstring_match(text, "reset")))
+    {
+
+        struct js_value elements = namedcollection(js, node, "button, fieldset, input, object, output, select, textarea");
+        struct js_value answer = (cstring_match(text, "length")) ? value(JS_NUMBER, lengthof(js, &elements)) : value(JS_OBJECT, nativefor(js, NATIVE_NOOP));
+
+        movevalue(result, &answer);
+
+        return 1;
+
+    }
+
+    if ((form || control) && (cstring_match(text, "checkValidity") || cstring_match(text, "reportValidity")))
+    {
+
+        struct js_value method = value(JS_OBJECT, nativefor(js, NATIVE_CHECKVALIDITY));
+
+        movevalue(result, &method);
+
+        return 1;
+
+    }
+
+    if (control && cstring_match(text, "setCustomValidity"))
+    {
+
+        struct js_value method = value(JS_OBJECT, nativefor(js, NATIVE_SETCUSTOMVALIDITY));
+
+        movevalue(result, &method);
+
+        return 1;
+
+    }
+
+    if (control && cstring_match(text, "willValidate"))
+    {
+
+        struct js_value yes = value(JS_BOOLEAN, tag != HTML_TAG_BUTTON);
+
+        movevalue(result, &yes);
+
+        return 1;
+
+    }
+
+    if (control && (cstring_match(text, "validity") || cstring_match(text, "validationMessage")))
+    {
+
+        unsigned int reason = invalidreason(js, target, node);
+        struct js_value validity;
+        unsigned int i;
+
+        if (cstring_match(text, "validationMessage"))
+        {
+
+            struct js_value custom = getproperty(js, target, internstring(js, "@@validity"));
+            struct js_value message = (reason == VALIDITY_CUSTOM) ? copyvalue(&custom) : stringvalue(js, validitymessages[reason]);
+
+            movevalue(result, &message);
+
+            return 1;
+
+        }
+
+        validity = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+
+        for (i = 0; validity.number && i < VALIDITYFLAGS; i++)
+        {
+
+            struct js_value flag = value(JS_BOOLEAN, (i == VALIDITY_VALID) ? reason == VALIDITY_VALID : reason == i);
+
+            putproperty(js, validity.number, internstring(js, validityflags[i]), &flag);
+
+        }
+
+        movevalue(result, &validity);
+
+        return 1;
+
+    }
+
+    if (control && cstring_match(text, "form"))
+    {
+
+        struct js_value owner = (closestform(js, node)) ? nodevalue(js, closestform(js, node)) : value(JS_NULL, 0);
+
+        movevalue(result, &owner);
+
+        return 1;
+
+    }
+
+    if ((tag == HTML_TAG_INPUT || tag == HTML_TAG_TEXTAREA) && (cstring_match(text, "selectionStart") || cstring_match(text, "selectionEnd")))
+    {
+
+        struct js_value end = value(JS_NUMBER, cstring_length(getstring(js, controltext(js, node))));
+
+        movevalue(result, &end);
+
+        return 1;
+
+    }
+
+    if ((tag == HTML_TAG_INPUT || tag == HTML_TAG_TEXTAREA) && (cstring_match(text, "setSelectionRange") || cstring_match(text, "select")))
+    {
+
+        struct js_value method = value(JS_OBJECT, nativefor(js, (cstring_match(text, "select")) ? NATIVE_SELECTTEXT : NATIVE_SETSELECTION));
+
+        movevalue(result, &method);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_TEXTAREA && (cstring_match(text, "textLength") || cstring_match(text, "type")))
+    {
+
+        struct js_value answer = (cstring_match(text, "type")) ? stringvalue(js, "textarea") : value(JS_NUMBER, cstring_length(getstring(js, controltext(js, node))));
+
+        movevalue(result, &answer);
+
+        return 1;
+
+    }
+
+    if ((tag == HTML_TAG_INPUT || tag == HTML_TAG_BUTTON || tag == HTML_TAG_SELECT) && cstring_match(text, "type"))
+    {
+
+        char *type = html_getattribute(js->document, node, "type");
+        char lower[SELECTORSIZE];
+        unsigned int i;
+        struct js_value answer;
+
+        for (i = 0; type && type[i] && i + 1 < SELECTORSIZE; i++)
+            lower[i] = (type[i] >= 'A' && type[i] <= 'Z') ? type[i] + 32 : type[i];
+
+        lower[i] = '\0';
+
+        if (tag == HTML_TAG_SELECT)
+            answer = stringvalue(js, (html_getattribute(js->document, node, "multiple")) ? "select-multiple" : "select-one");
+        else if (tag == HTML_TAG_BUTTON)
+            answer = stringvalue(js, (cstring_match(lower, "reset") || cstring_match(lower, "button")) ? lower : "submit");
+        else
+            answer = stringvalue(js, (i) ? lower : "text");
+
+        movevalue(result, &answer);
+
+        return 1;
+
+    }
+
+    if ((tag == HTML_TAG_TABLE || section) && cstring_match(text, "rows"))
+    {
+
+        struct js_value rows = newarray(js);
+
+        if (tag == HTML_TAG_TABLE)
+            tablerows(js, node, &rows);
+        else
+            childtags(js, node, HTML_TAG_TR, HTML_TAG_TR, &rows);
+
+        movevalue(result, &rows);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_TABLE && (cstring_match(text, "tBodies") || cstring_match(text, "tHead") || cstring_match(text, "tFoot")))
+    {
+
+        unsigned int wanted = (cstring_match(text, "tBodies")) ? HTML_TAG_TBODY : (cstring_match(text, "tHead")) ? HTML_TAG_THEAD : HTML_TAG_TFOOT;
+        struct js_value list = newarray(js);
+
+        childtags(js, node, wanted, wanted, &list);
+
+        if (cstring_match(text, "tBodies"))
+        {
+
+            movevalue(result, &list);
+
+        }
+
+        else
+        {
+
+            struct js_value first = (lengthof(js, &list)) ? itemat(js, &list, 0) : value(JS_NULL, 0);
+
+            movevalue(result, &first);
+
+        }
+
+        return 1;
+
+    }
+
+    if ((tag == HTML_TAG_TABLE || section) && (cstring_match(text, "insertRow") || cstring_match(text, "deleteRow")))
+    {
+
+        struct js_value method = value(JS_OBJECT, nativefor(js, (cstring_match(text, "insertRow")) ? NATIVE_INSERTROW : NATIVE_DELETEROW));
+
+        movevalue(result, &method);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_TR && cstring_match(text, "cells"))
+    {
+
+        struct js_value cells = newarray(js);
+
+        childtags(js, node, HTML_TAG_TD, HTML_TAG_TH, &cells);
+        movevalue(result, &cells);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_TR && (cstring_match(text, "insertCell") || cstring_match(text, "deleteCell")))
+    {
+
+        struct js_value method = value(JS_OBJECT, nativefor(js, (cstring_match(text, "insertCell")) ? NATIVE_INSERTCELL : NATIVE_DELETECELL));
+
+        movevalue(result, &method);
+
+        return 1;
+
+    }
+
+    if (tag == HTML_TAG_TR && cstring_match(text, "rowIndex"))
+    {
+
+        unsigned int table;
+        struct js_value rows = newarray(js);
+        struct js_value self = nodevalue(js, node);
+        struct js_value index = value(JS_NUMBER, -1);
+        unsigned int i;
+
+        for (table = js->document->nodes[node].parent; table && js->document->nodes[table].tag != HTML_TAG_TABLE; table = js->document->nodes[table].parent);
+
+        if (table)
+            tablerows(js, table, &rows);
+
+        for (i = 0; i < lengthof(js, &rows); i++)
+        {
+
+            struct js_value row = itemat(js, &rows, i);
+
+            if (strictequal(js, &row, &self))
+                index = value(JS_NUMBER, i);
+
+        }
+
+        movevalue(result, &index);
+
+        return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int formnamed(struct js_engine *js, unsigned int node, char *text, struct js_value *result)
+{
+
+    struct js_value elements;
+    unsigned int i;
+
+    if (!istag(js, node, "form") || !text[0] || cstring_isdigit(text[0]) || (text[0] == '@' && text[1] == '@'))
+        return 0;
+
+    elements = namedcollection(js, node, "button, fieldset, input, object, output, select, textarea");
+
+    for (i = 0; i < lengthof(js, &elements); i++)
+    {
+
+        struct js_value element = itemat(js, &elements, i);
+        unsigned int control = js->objects[element.number].data;
+        char *name = html_getattribute(js->document, control, "name");
+        char *id = html_getattribute(js->document, control, "id");
+
+        if ((name && cstring_match(name, text)) || (id && cstring_match(id, text)))
+        {
+
+            movevalue(result, &element);
+
+            return 1;
+
+        }
+
+    }
+
+    return 0;
 
 }
 
@@ -8045,11 +8814,68 @@ static struct js_value proxykeys(struct js_engine *js, struct js_value *proxy, u
     unsigned int i;
 
     if (!proxytrap(js, proxy, "ownKeys", &call))
-        keys = keysof(js, target.number, 0);
-    else
+    {
+
+        keys = keysof(js, target.number, values & KEYS_ALL);
+
+    }
+
+    else if (values & KEYS_ALL)
+    {
+
         keys = callfunction(js, &call);
 
-    if (!values)
+    }
+
+    else
+    {
+
+        struct js_value listed = callfunction(js, &call);
+
+        keys = newarray(js);
+
+        for (i = 0; i < lengthof(js, &listed) && !js->throwing; i++)
+        {
+
+            struct js_value key = itemat(js, &listed, i);
+            unsigned int name = keyname(js, &key);
+            unsigned int enumerable;
+            struct call inner;
+
+            if (getstring(js, name)[0] == '@' && getstring(js, name)[1] == '@')
+                continue;
+
+            if (proxytrap(js, proxy, "getOwnPropertyDescriptor", &inner))
+            {
+
+                struct js_value descriptor;
+                struct js_value flag;
+
+                inner.arguments[1] = value(JS_STRING, name);
+                inner.count = 2;
+                descriptor = callfunction(js, &inner);
+                flag = (descriptor.type == JS_OBJECT) ? getproperty(js, &descriptor, internstring(js, "enumerable")) : undefined();
+                enumerable = truthy(js, &flag);
+
+            }
+
+            else
+            {
+
+                struct js_property *property = (target.type == JS_OBJECT) ? findproperty(js, target.number, name) : 0;
+
+                enumerable = property && isenumerable(js, property - js->properties);
+
+            }
+
+            if (enumerable)
+                pusharray(js, &keys, &key);
+
+        }
+
+    }
+
+    if (!(values & KEYS_VALUES))
         return keys;
 
     result = newarray(js);
@@ -8148,6 +8974,15 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
     }
 
     object = &js->objects[target->number];
+
+    if (cstring_match(text, "__proto__") && !findproperty(js, target->number, name))
+    {
+
+        unsigned int prototype = prototypeof(js, target);
+
+        return (prototype) ? value(JS_OBJECT, prototype) : value(JS_NULL, 0);
+
+    }
 
     switch (object->kind)
     {
@@ -8309,7 +9144,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "compareDocumentPosition"))
             return value(JS_OBJECT, nativefor(js, NATIVE_COMPAREPOSITION));
 
-        if (cstring_match(text, "cssRules") && js->document->nodes[object->data].tag == HTML_TAG_STYLE)
+        if (cstring_match(text, "cssRules") && (js->document->nodes[object->data].tag == HTML_TAG_STYLE || js->document->nodes[object->data].tag == HTML_TAG_LINK))
             return objectvalue(cssrules(js, object->data));
 
         if ((cstring_match(text, "tagName") || cstring_match(text, "nodeName")) && js->document->nodes[object->data].type == HTML_NODE_ELEMENT && insvg(js, object->data))
@@ -8386,6 +9221,21 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (js->document->nodes[object->data].tag == HTML_TAG_CANVAS && (cstring_match(text, "width") || cstring_match(text, "height")))
             return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? 300 : 150));
 
+        if (js->document->nodes[object->data].tag == HTML_TAG_IMG && cstring_match(text, "complete") && !findproperty(js, target->number, name))
+            return value(JS_BOOLEAN, 1);
+
+        if (js->document->nodes[object->data].tag == HTML_TAG_IMG && (cstring_match(text, "naturalWidth") || cstring_match(text, "naturalHeight")) && !findproperty(js, target->number, name))
+            return value(JS_NUMBER, attributenumber(js, object->data, (text[7] == 'W') ? "width" : "height", 0));
+
+        if (js->document->nodes[object->data].tag == HTML_TAG_IMG && cstring_match(text, "decode") && !findproperty(js, target->number, name))
+            return value(JS_OBJECT, nativefor(js, NATIVE_RESOLVED));
+
+        if (istag(js, object->data, "dialog") && (cstring_match(text, "showModal") || cstring_match(text, "show") || cstring_match(text, "close")) && !findproperty(js, target->number, name))
+            return value(JS_OBJECT, nativefor(js, (cstring_match(text, "close")) ? NATIVE_DIALOGCLOSE : NATIVE_DIALOGSHOW));
+
+        if (istag(js, object->data, "dialog") && cstring_match(text, "returnValue") && !findproperty(js, target->number, name))
+            return stringvalue(js, "");
+
         if (js->document->nodes[object->data].tag == HTML_TAG_IMG && (cstring_match(text, "width") || cstring_match(text, "height")))
             return value(JS_NUMBER, attributenumber(js, object->data, text, (text[0] == 'w') ? measured(js, object->data, 'w') : measured(js, object->data, 'h')));
 
@@ -8404,11 +9254,14 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "replaceChildren"))
             return value(JS_OBJECT, nativefor(js, NATIVE_REPLACECHILDREN));
 
-        if (cstring_match(text, "sheet") && js->document->nodes[object->data].tag == HTML_TAG_STYLE)
+        if ((cstring_match(text, "sheet") || cstring_match(text, "ownerNode")) && (js->document->nodes[object->data].tag == HTML_TAG_STYLE || js->document->nodes[object->data].tag == HTML_TAG_LINK))
             return value(JS_OBJECT, target->number);
 
         if (cstring_match(text, "insertRule") && js->document->nodes[object->data].tag == HTML_TAG_STYLE)
             return value(JS_OBJECT, nativefor(js, NATIVE_INSERTRULE));
+
+        if (cstring_match(text, "deleteRule") && js->document->nodes[object->data].tag == HTML_TAG_STYLE)
+            return value(JS_OBJECT, nativefor(js, NATIVE_DELETERULE));
 
         if (cstring_match(text, "click"))
             return value(JS_OBJECT, nativefor(js, NATIVE_CLICK));
@@ -8416,7 +9269,10 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "dispatchEvent"))
             return value(JS_OBJECT, nativefor(js, NATIVE_DISPATCHEVENT));
 
-        if (cstring_match(text, "focus") || cstring_match(text, "blur") || cstring_match(text, "scrollIntoView"))
+        if (cstring_match(text, "focus") || cstring_match(text, "blur"))
+            return value(JS_OBJECT, nativefor(js, (cstring_match(text, "focus")) ? NATIVE_FOCUS : NATIVE_BLUR));
+
+        if (cstring_match(text, "scrollIntoView"))
             return value(JS_OBJECT, nativefor(js, NATIVE_NOOP));
 
         if (cstring_match(text, "insertBefore"))
@@ -8562,6 +9418,15 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         }
 
+        {
+
+            struct js_value found;
+
+            if (formgetter(js, target, object->data, text, &found))
+                return copyvalue(&found);
+
+        }
+
         if (cstring_match(text, "textContent") || cstring_match(text, "innerText") || (cstring_match(text, "value") && js->document->nodes[object->data].tag == HTML_TAG_TEXTAREA) || (cstring_match(text, "text") && js->document->nodes[object->data].tag == HTML_TAG_SCRIPT))
             return textvalue(js, object->data);
 
@@ -8581,6 +9446,16 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
                 return value(JS_STRING, absoluteurl(js, internstring(js, attribute)));
 
             return (attribute) ? stringvalue(js, attribute) : value(JS_STRING, internstring(js, ""));
+
+        }
+
+        if (!findchained(js, target->number, name))
+        {
+
+            struct js_value found;
+
+            if (formnamed(js, object->data, text, &found))
+                return copyvalue(&found);
 
         }
 
@@ -8628,7 +9503,80 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
             return elementvalue(js, js->document->body);
 
         if (cstring_match(text, "activeElement"))
-            return elementvalue(js, js->document->body);
+            return elementvalue(js, (js->focusnode && isconnected(js, js->focusnode)) ? js->focusnode : js->document->body);
+
+        if (cstring_match(text, "scrollingElement"))
+            return elementvalue(js, js->document->html);
+
+        if (cstring_match(text, "getSelection"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_GETSELECTION));
+
+        if (cstring_match(text, "createRange"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_CREATERANGE));
+
+        if (cstring_match(text, "adoptNode"))
+            return value(JS_OBJECT, nativefor(js, NATIVE_IDENTITY));
+
+        if (cstring_match(text, "compatMode"))
+            return stringvalue(js, "CSS1Compat");
+
+        if (cstring_match(text, "doctype") && !findproperty(js, target->number, name))
+        {
+
+            struct js_value doctype = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value html = stringvalue(js, "html");
+            struct js_value empty = stringvalue(js, "");
+            struct js_value type = value(JS_NUMBER, 10);
+
+            if (!doctype.number)
+                return undefined();
+
+            putproperty(js, doctype.number, internstring(js, "name"), &html);
+            putproperty(js, doctype.number, internstring(js, "nodeName"), &html);
+            putproperty(js, doctype.number, internstring(js, "publicId"), &empty);
+            putproperty(js, doctype.number, internstring(js, "systemId"), &empty);
+            putproperty(js, doctype.number, internstring(js, "nodeType"), &type);
+            putproperty(js, target->number, name, &doctype);
+
+            return copyvalue(&doctype);
+
+        }
+
+        if (cstring_match(text, "characterSet") || cstring_match(text, "charset") || cstring_match(text, "inputEncoding"))
+            return stringvalue(js, "UTF-8");
+
+        if (cstring_match(text, "contentType"))
+            return stringvalue(js, "text/html");
+
+        if (cstring_match(text, "fonts") && !findproperty(js, target->number, name))
+        {
+
+            struct js_value fonts = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value loaded = stringvalue(js, "loaded");
+            struct js_value zero = value(JS_NUMBER, 0);
+            struct js_value ready;
+
+            if (!fonts.number)
+                return undefined();
+
+            ready = promisevalue(js, PROMISE_FULFILLED, &fonts);
+
+            putproperty(js, fonts.number, internstring(js, "status"), &loaded);
+            putproperty(js, fonts.number, internstring(js, "size"), &zero);
+            putproperty(js, fonts.number, internstring(js, "ready"), &ready);
+            addnative(js, fonts.number, "check", NATIVE_YES);
+            addnative(js, fonts.number, "load", NATIVE_RESOLVED);
+            addnative(js, fonts.number, "add", NATIVE_NOOP);
+            addnative(js, fonts.number, "delete", NATIVE_NOOP);
+            addnative(js, fonts.number, "clear", NATIVE_NOOP);
+            addnative(js, fonts.number, "forEach", NATIVE_NOOP);
+            addnative(js, fonts.number, "addEventListener", NATIVE_NOOP);
+            addnative(js, fonts.number, "removeEventListener", NATIVE_NOOP);
+            putproperty(js, target->number, name, &fonts);
+
+            return copyvalue(&fonts);
+
+        }
 
         if (cstring_match(text, "defaultView"))
             return value(JS_OBJECT, js->global);
@@ -8683,6 +9631,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
 
         if (cstring_match(text, "forms"))
             return namedcollection(js, 0, "form");
+
+        if (cstring_match(text, "styleSheets"))
+            return namedcollection(js, 0, "style, link[rel~=stylesheet]");
 
         if (cstring_match(text, "images"))
             return namedcollection(js, 0, "img");
@@ -8955,8 +9906,8 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "clear"))
             return value(JS_OBJECT, nativefor(js, NATIVE_STORAGECLEAR));
 
-        if (cstring_match(text, "length") && !findproperty(js, js->storage, name))
-            return value(JS_NUMBER, storagekey(js, -1, 0));
+        if (cstring_match(text, "length") && !findproperty(js, target->number, name))
+            return value(JS_NUMBER, storagekey(js, target->number, -1, 0));
 
         break;
 
@@ -9005,6 +9956,9 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
         if (cstring_match(text, "source"))
             return value(JS_STRING, object->data);
 
+        if (cstring_match(text, "toString") && !findproperty(js, target->number, name))
+            return value(JS_OBJECT, nativefor(js, NATIVE_TOSTRING));
+
         if (cstring_match(text, "flags"))
             return stringvalue(js, regexflags(js, target));
 
@@ -9023,6 +9977,7 @@ static struct js_value getproperty(struct js_engine *js, struct js_value *target
                 return undefined();
 
             putproperty(js, prototype.number, internstring(js, "constructor"), target);
+            hideproperty(js, prototype.number, internstring(js, "constructor"));
             putproperty(js, target->number, name, &prototype);
 
             return copyvalue(&prototype);
@@ -9372,6 +10327,26 @@ static void writecookie(struct js_engine *js, char *line)
 
 }
 
+static void setprototype(struct js_engine *js, struct js_value *target, struct js_value *prototype)
+{
+
+    if (target->type == JS_OBJECT && (js->objects[target->number].kind == KIND_PLAIN || js->objects[target->number].kind == KIND_ARRAY))
+        js->objects[target->number].parent = (prototype->type == JS_OBJECT) ? (unsigned int)prototype->number : 0;
+
+    if (target->type == JS_OBJECT && js->objects[target->number].kind == KIND_PLAIN && prototype->type == JS_NULL)
+    {
+
+        struct js_value yes = value(JS_BOOLEAN, 1);
+
+        putproperty(js, target->number, internstring(js, "@@nullproto"), &yes);
+
+    }
+
+    if (target->type == JS_OBJECT && js->objects[target->number].kind == KIND_FUNCTION && prototype->type == JS_OBJECT)
+        putproperty(js, target->number, internstring(js, "@@proto"), prototype);
+
+}
+
 static void setproperty(struct js_engine *js, struct js_value *target, unsigned int name, struct js_value *newvalue)
 {
 
@@ -9400,6 +10375,15 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
     if (callsetter(js, target, name, newvalue))
         return;
+
+    if ((newvalue->type == JS_OBJECT || newvalue->type == JS_NULL) && cstring_match(getstring(js, name), "__proto__") && !findproperty(js, target->number, name))
+    {
+
+        setprototype(js, target, newvalue);
+
+        return;
+
+    }
 
     if (object->kind == KIND_DOCUMENT && cstring_match(getstring(js, name), "cookie"))
     {
@@ -9476,7 +10460,39 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
 
     }
 
-    if (object->kind == KIND_ELEMENT && (cstring_match(getstring(js, name), "textContent") || cstring_match(getstring(js, name), "innerText") || (cstring_match(getstring(js, name), "text") && js->document->nodes[object->data].tag == HTML_TAG_SCRIPT) || ((js->document->nodes[object->data].type == HTML_NODE_TEXT || js->document->nodes[object->data].type == HTML_NODE_COMMENT) && (cstring_match(getstring(js, name), "nodeValue") || cstring_match(getstring(js, name), "data")))))
+    if (object->kind == KIND_ELEMENT && cstring_match(getstring(js, name), "innerText") && js->document->nodes[object->data].type == HTML_NODE_ELEMENT && js->document->nodes[object->data].tag != HTML_TAG_TEXTAREA)
+    {
+
+        char *text = getstring(js, tostring(js, newvalue));
+        unsigned int markup = internstring(js, "");
+        unsigned int start = 0;
+        unsigned int i;
+
+        for (i = 0; text[i]; i++)
+        {
+
+            char *entity = (text[i] == '&') ? "&amp;" : (text[i] == '<') ? "&lt;" : (text[i] == '>') ? "&gt;" : (text[i] == '\n') ? "<br>" : 0;
+
+            if (!entity)
+                continue;
+
+            markup = concat(js, concat(js, markup, addstring(js, text + start, i - start)), internstring(js, entity));
+            text = getstring(js, tostring(js, newvalue));
+            start = i + 1;
+
+        }
+
+        markup = concat(js, markup, addstring(js, text + start, i - start));
+
+        replacechildren(js, object->data, getstring(js, markup), 1);
+
+        js->changed++;
+
+        return;
+
+    }
+
+    if (object->kind == KIND_ELEMENT && ((cstring_match(getstring(js, name), "value") && js->document->nodes[object->data].tag == HTML_TAG_TEXTAREA) || cstring_match(getstring(js, name), "textContent") || cstring_match(getstring(js, name), "innerText") || (cstring_match(getstring(js, name), "text") && js->document->nodes[object->data].tag == HTML_TAG_SCRIPT) || ((js->document->nodes[object->data].type == HTML_NODE_TEXT || js->document->nodes[object->data].type == HTML_NODE_COMMENT) && (cstring_match(getstring(js, name), "nodeValue") || cstring_match(getstring(js, name), "data")))))
     {
 
         replacechildren(js, object->data, getstring(js, tostring(js, newvalue)), 0);
@@ -9505,6 +10521,15 @@ static void setproperty(struct js_engine *js, struct js_value *target, unsigned 
         setattribute(js, object->data, getstring(js, name), getstring(js, tostring(js, newvalue)));
 
         js->changed++;
+
+        return;
+
+    }
+
+    if (object->kind == KIND_ELEMENT && js->document->nodes[object->data].tag == HTML_TAG_SELECT && cstring_match(getstring(js, name), "selectedIndex"))
+    {
+
+        setselectedindex(js, object->data, (int)tonumber(js, newvalue));
 
         return;
 
@@ -9985,12 +11010,31 @@ static int findentry(struct js_engine *js, struct js_value *entries, struct js_v
 
         struct js_value item = itemat(js, entries, i);
 
-        if (strictequal(js, &item, key))
+        if (strictequal(js, &item, key) || (item.type == JS_NUMBER && key->type == JS_NUMBER && number_isnan(item.real) && number_isnan(key->real)))
             return i;
 
     }
 
     return -1;
+
+}
+
+static unsigned int containsitem(struct js_engine *js, struct js_value *list, struct js_value *key)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < lengthof(js, list); i++)
+    {
+
+        struct js_value item = itemat(js, list, i);
+
+        if (strictequal(js, &item, key) || (item.type == JS_NUMBER && key->type == JS_NUMBER && number_isnan(item.real) && number_isnan(key->real)))
+            return 1;
+
+    }
+
+    return 0;
 
 }
 
@@ -10126,6 +11170,28 @@ static struct js_value listof(struct js_engine *js, struct js_value *source)
     if (kind == KIND_PLAIN)
         return drain(js, source);
 
+    if (kind == KIND_CLASSLIST)
+    {
+
+        unsigned int owner = js->objects[source->number].data;
+        unsigned int count = classword(js, owner, -1, 0);
+
+        result = newarray(js);
+
+        for (i = 0; i < count; i++)
+        {
+
+            struct js_value word = undefined();
+
+            classword(js, owner, i, &word);
+            pusharray(js, &result, &word);
+
+        }
+
+        return result;
+
+    }
+
     if (kind != KIND_MAP && kind != KIND_SET)
         return result;
 
@@ -10205,7 +11271,7 @@ static void pushkey(struct js_engine *js, struct js_value *result, unsigned int 
 
     struct js_value item;
 
-    if (values)
+    if (values & KEYS_VALUES)
         item = readbinding(js, &js->properties[property].value);
     else
         item = value(JS_STRING, js->properties[property].name);
@@ -10282,6 +11348,9 @@ static struct js_value keysof(struct js_engine *js, unsigned int object, unsigne
 
             int index = indexof(getstring(js, js->properties[property].name));
 
+            if (!(values & KEYS_ALL) && !isenumerable(js, property))
+                continue;
+
             if (index > last && (least < 0 || index < least))
             {
 
@@ -10314,7 +11383,7 @@ static struct js_value keysof(struct js_engine *js, unsigned int object, unsigne
 
         name = getstring(js, js->properties[property].name);
 
-        if (indexof(name) >= 0 || (name[0] == '@' && name[1] == '@'))
+        if (indexof(name) >= 0 || (name[0] == '@' && name[1] == '@') || (!(values & KEYS_ALL) && !isenumerable(js, property)))
             continue;
 
         pushkey(js, &result, property, values);
@@ -10381,15 +11450,17 @@ static void putindent(struct output *output, unsigned int depth)
 
 }
 
-static void stringify(struct output *output, struct js_value *item, unsigned int depth)
+static unsigned int isjsonsymbol(struct js_engine *js, struct js_value *item)
+{
+
+    return item->type == JS_STRING && buffer_match(getstring(js, item->number), "@@symbol(", 9);
+
+}
+
+static void jsonprepare(struct output *output, struct js_value *holder, struct js_value *key, struct js_value *item)
 {
 
     struct js_engine *js = output->js;
-    struct js_value json;
-    unsigned int i;
-
-    if (output->full || output->cyclic)
-        return;
 
     if (item->type == JS_OBJECT && js->objects[item->number].kind == KIND_PLAIN)
     {
@@ -10399,14 +11470,43 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
         if (isfunction(js, &method))
         {
 
-            json = callwith(js, &method, item);
-            item = &json;
+            struct js_value json = callargument(js, &method, item, key);
+
+            movevalue(item, &json);
 
         }
 
     }
 
-    if (isfunction(js, item) || item->type == JS_UNDEFINED || (item->type == JS_NUMBER && !number_isfinite(item->real)))
+    if (isfunction(js, output->replacer))
+    {
+
+        struct call call;
+        struct js_value replaced;
+
+        initcall(&call, output->replacer, holder);
+
+        call.arguments[0] = copyvalue(key);
+        call.arguments[1] = copyvalue(item);
+        call.count = 2;
+        replaced = callfunction(js, &call);
+
+        movevalue(item, &replaced);
+
+    }
+
+}
+
+static void stringify(struct output *output, struct js_value *item, unsigned int depth)
+{
+
+    struct js_engine *js = output->js;
+    unsigned int i;
+
+    if (output->full || output->cyclic)
+        return;
+
+    if (isfunction(js, item) || item->type == JS_UNDEFINED || isjsonsymbol(js, item) || (item->type == JS_NUMBER && !number_isfinite(item->real)))
     {
 
         put(output, "null", 4);
@@ -10505,6 +11605,9 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
         {
 
             struct js_value element = itemat(js, item, i);
+            struct js_value index = value(JS_STRING, numberstring(js, i));
+
+            jsonprepare(output, item, &index, &element);
 
             if (i)
                 put(output, ",", 1);
@@ -10525,7 +11628,7 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
     {
 
-        struct js_value keys = keysof(js, item->number, 0);
+        struct js_value keys = (output->replacer->type == JS_OBJECT && isarray(js, output->replacer)) ? copyvalue(output->replacer) : keysof(js, item->number, 0);
         unsigned int written = 0;
 
         put(output, "{", 1);
@@ -10533,10 +11636,18 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
         for (i = 0; i < lengthof(js, &keys); i++)
         {
 
-            struct js_value name = itemat(js, &keys, i);
-            struct js_value element = getproperty(js, item, name.number);
+            struct js_value key = itemat(js, &keys, i);
+            struct js_value name = value(JS_STRING, internstring(js, getstring(js, tostring(js, &key))));
+            struct js_value element;
 
-            if (isfunction(js, &element) || element.type == JS_UNDEFINED)
+            if (keys.number == output->replacer->number && !findproperty(js, item->number, name.number))
+                continue;
+
+            element = getproperty(js, item, name.number);
+
+            jsonprepare(output, item, &name, &element);
+
+            if (isfunction(js, &element) || element.type == JS_UNDEFINED || isjsonsymbol(js, &element))
                 continue;
 
             if (written++)
@@ -10558,11 +11669,12 @@ static void stringify(struct output *output, struct js_value *item, unsigned int
 
 }
 
-static struct js_value jsonstringify(struct js_engine *js, struct js_value *item, struct js_value *gap)
+static struct js_value jsonstringify(struct js_engine *js, struct js_value *item, struct js_value *replacer, struct js_value *gap)
 {
 
     struct output output;
     unsigned int path[JSONDEPTH];
+    struct js_value root;
 
     output.js = js;
     output.data = js->text;
@@ -10573,8 +11685,23 @@ static struct js_value jsonstringify(struct js_engine *js, struct js_value *item
     output.gaplength = 0;
     output.cyclic = 0;
     output.path = path;
+    output.replacer = replacer;
 
-    if (item->type == JS_UNDEFINED)
+    movevalue(&root, item);
+
+    {
+
+        struct js_value holder = (isfunction(js, replacer)) ? value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0)) : undefined();
+        struct js_value empty = value(JS_STRING, internstring(js, ""));
+
+        if (holder.type == JS_OBJECT && holder.number)
+            putproperty(js, holder.number, empty.number, item);
+
+        jsonprepare(&output, &holder, &empty, &root);
+
+    }
+
+    if (root.type == JS_UNDEFINED || isfunction(js, &root) || isjsonsymbol(js, &root))
         return undefined();
 
     if (gap->type == JS_NUMBER)
@@ -10589,7 +11716,7 @@ static struct js_value jsonstringify(struct js_engine *js, struct js_value *item
 
     }
 
-    stringify(&output, item, 0);
+    stringify(&output, &root, 0);
 
     if (output.cyclic)
     {
@@ -10618,6 +11745,28 @@ static void skipjsonspace(struct reader *reader)
 
     while (isspace(reader->text[reader->offset]))
         reader->offset++;
+
+}
+
+static int jsonhex(char *text)
+{
+
+    int codepoint = 0;
+    unsigned int i;
+
+    for (i = 0; i < 4; i++)
+    {
+
+        int digit = hexdigit(text[i]);
+
+        if (digit < 0)
+            return -1;
+
+        codepoint = codepoint * 16 + digit;
+
+    }
+
+    return codepoint;
 
 }
 
@@ -10652,20 +11801,57 @@ static struct js_value readjson(struct js_engine *js, struct reader *reader, uns
 
             char next = text[reader->offset++];
 
-            if (next == '\\' && text[reader->offset])
-            {
-
-                next = text[reader->offset++];
-                next = (next == 'n') ? '\n' : (next == 't') ? '\t' : (next == 'r') ? '\r' : next;
-
-            }
-
-            if (js->stringcount + 2 >= JS_STRINGSIZE)
+            if (js->stringcount + 6 >= JS_STRINGSIZE)
             {
 
                 reader->failed = 1;
 
                 return undefined();
+
+            }
+
+            if (next == '\\' && text[reader->offset] == 'u')
+            {
+
+                int codepoint = jsonhex(text + reader->offset + 1);
+
+                if (codepoint < 0)
+                {
+
+                    reader->failed = 1;
+
+                    return undefined();
+
+                }
+
+                reader->offset += 5;
+
+                if (codepoint >= 0xD800 && codepoint < 0xDC00 && text[reader->offset] == '\\' && text[reader->offset + 1] == 'u')
+                {
+
+                    int low = jsonhex(text + reader->offset + 2);
+
+                    if (low >= 0xDC00 && low < 0xE000)
+                    {
+
+                        codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (low - 0xDC00);
+                        reader->offset += 6;
+
+                    }
+
+                }
+
+                js->stringcount += utf8_write(js->strings + js->stringcount, 4, codepoint);
+
+                continue;
+
+            }
+
+            if (next == '\\' && text[reader->offset])
+            {
+
+                next = text[reader->offset++];
+                next = (next == 'n') ? '\n' : (next == 't') ? '\t' : (next == 'r') ? '\r' : (next == 'b') ? '\b' : (next == 'f') ? '\f' : next;
 
             }
 
@@ -10785,20 +11971,83 @@ static struct js_value readjson(struct js_engine *js, struct reader *reader, uns
     if (c == '-' || cstring_isdigit(c))
     {
 
-        int number = parseinteger(text + reader->offset);
+        unsigned int start = reader->offset;
 
         reader->offset++;
 
-        while (cstring_isdigit(text[reader->offset]) || text[reader->offset] == '.' || text[reader->offset] == 'e' || text[reader->offset] == 'E' || text[reader->offset] == '+' || text[reader->offset] == '-')
+        while (cstring_isdigit(text[reader->offset]) || text[reader->offset] == '.' || text[reader->offset] == 'e' || text[reader->offset] == 'E' || ((text[reader->offset] == '+' || text[reader->offset] == '-') && (text[reader->offset - 1] == 'e' || text[reader->offset - 1] == 'E')))
             reader->offset++;
 
-        return value(JS_NUMBER, number);
+        return numbervalue(literalreal(text + start, reader->offset - start));
 
     }
 
     reader->failed = 1;
 
     return undefined();
+
+}
+
+static void jsonrevive(struct js_engine *js, struct js_value *holder, struct js_value *name, struct js_value *reviver, unsigned int depth, struct js_value *result)
+{
+
+    struct js_value current = getproperty(js, holder, name->number);
+    struct js_value returned;
+    struct call call;
+
+    if (current.type == JS_OBJECT && !isfunction(js, &current) && depth < JSONDEPTH)
+    {
+
+        unsigned int i;
+
+        if (isarray(js, &current))
+        {
+
+            for (i = 0; i < lengthof(js, &current); i++)
+            {
+
+                struct js_value index = value(JS_STRING, internstring(js, getstring(js, numberstring(js, i))));
+                struct js_value revived;
+
+                jsonrevive(js, &current, &index, reviver, depth + 1, &revived);
+                setitem(js, &current, i, &revived);
+
+            }
+
+        }
+
+        else
+        {
+
+            struct js_value keys = keysof(js, current.number, 0);
+
+            for (i = 0; i < lengthof(js, &keys); i++)
+            {
+
+                struct js_value key = itemat(js, &keys, i);
+                struct js_value revived;
+
+                jsonrevive(js, &current, &key, reviver, depth + 1, &revived);
+
+                if (revived.type == JS_UNDEFINED)
+                    deleteproperty(js, &current, key.number);
+                else
+                    putproperty(js, current.number, key.number, &revived);
+
+            }
+
+        }
+
+    }
+
+    initcall(&call, reviver, holder);
+
+    call.arguments[0] = copyvalue(name);
+    call.arguments[1] = copyvalue(&current);
+    call.count = 2;
+    returned = callfunction(js, &call);
+
+    movevalue(result, &returned);
 
 }
 
@@ -10879,6 +12128,24 @@ static unsigned int expandreplacement(struct js_engine *js, struct regexp *re, s
 
         if (text[i] != '$')
             continue;
+
+        if (text[i + 1] == '`' || text[i + 1] == '\'')
+        {
+
+            result = concat(js, result, addstring(js, getstring(js, tostring(js, replacement)) + start, i - start));
+
+            if (text[i + 1] == '`')
+                result = concat(js, result, addstring(js, re->text, re->captures[0].start));
+            else
+                result = concat(js, result, addstring(js, re->text + re->captures[0].end, re->length - re->captures[0].end));
+
+            text = getstring(js, tostring(js, replacement));
+            start = i + 2;
+            i++;
+
+            continue;
+
+        }
 
         if (cstring_isdigit(text[i + 1]) || text[i + 1] == '&')
             group = (text[i + 1] == '&') ? 0 : (unsigned int)(text[i + 1] - '0');
@@ -11513,6 +12780,9 @@ static void defineproperty(struct js_engine *js, struct js_value *target, unsign
 
     struct js_value getter = getproperty(js, descriptor, internstring(js, "get"));
     struct js_value setter = getproperty(js, descriptor, internstring(js, "set"));
+    struct js_value enumerable = getproperty(js, descriptor, internstring(js, "enumerable"));
+    unsigned int existed = target->type == JS_OBJECT && findproperty(js, target->number, name);
+    struct js_property *property;
 
     if (isfunction(js, &getter) || isfunction(js, &setter))
     {
@@ -11529,10 +12799,21 @@ static void defineproperty(struct js_engine *js, struct js_value *target, unsign
     {
 
         struct js_value item = getproperty(js, descriptor, internstring(js, "value"));
+        struct js_property *current = (target->type == JS_OBJECT && !isproxy(js, target)) ? findproperty(js, target->number, name) : 0;
 
-        setproperty(js, target, name, &item);
+        if (current && current->value.type == JS_OBJECT && js->objects[current->value.number].kind == KIND_GETTER)
+            movevalue(&current->value, &item);
+        else if (target->type == JS_OBJECT && !isproxy(js, target) && (js->objects[target->number].kind == KIND_PLAIN || js->objects[target->number].kind == KIND_FUNCTION))
+            putproperty(js, target->number, name, &item);
+        else
+            setproperty(js, target, name, &item);
 
     }
+
+    property = (target->type == JS_OBJECT) ? findproperty(js, target->number, name) : 0;
+
+    if (property && (!existed || enumerable.type != JS_UNDEFINED))
+        setenumerable(js, property - js->properties, truthy(js, &enumerable));
 
 }
 
@@ -11898,7 +13179,7 @@ static void runreaction(struct js_engine *js, struct js_job *job)
             if (--derived->remaining == 0)
             {
 
-                struct js_value error = newerror(js, NATIVE_ERROR, "All promises were rejected");
+                struct js_value error = newerror(js, NATIVE_AGGREGATEERROR, "All promises were rejected");
 
                 if (error.type == JS_OBJECT)
                     putproperty(js, error.number, internstring(js, "errors"), &values);
@@ -12828,10 +14109,19 @@ static struct js_value callmath(struct js_engine *js, unsigned int function, str
         return numbervalue(number_log(x));
 
     case MATH_LOG2:
-        return numbervalue(number_log(x) / 0.6931471805599453);
-
     case MATH_LOG10:
-        return numbervalue(number_log(x) / 2.302585092994046);
+        {
+
+            double base = (function == MATH_LOG2) ? 2.0 : 10.0;
+            double result = number_log(x) / ((function == MATH_LOG2) ? 0.6931471805599453 : 2.302585092994046);
+            double whole = number_round(result);
+
+            if (number_isfinite(result) && result - whole < 1e-9 && whole - result < 1e-9 && number_pow(base, whole) == x)
+                result = whole;
+
+            return numbervalue(result);
+
+        }
 
     case MATH_SIN:
         return numbervalue(number_sin(x));
@@ -13123,11 +14413,11 @@ static unsigned int formatnumber(struct js_engine *js, unsigned int kind, double
 
 }
 
-static unsigned int localegrouped(struct js_engine *js, double number, unsigned int decimals, unsigned int trim)
+static unsigned int localegrouped(struct js_engine *js, double number, unsigned int decimals, unsigned int minimum, char *group, char *point)
 {
 
     char plain[NUMBER_TEXTSIZE * 4];
-    char text[NUMBER_TEXTSIZE * 5];
+    char text[NUMBER_TEXTSIZE * 8];
     unsigned int length;
     unsigned int whole;
     unsigned int offset = 0;
@@ -13137,12 +14427,23 @@ static unsigned int localegrouped(struct js_engine *js, double number, unsigned 
     if (!number_isfinite(number))
         return realstring(js, number);
 
+    if (decimals > 20)
+        decimals = 20;
+
     length = number_fixed(number, decimals, plain);
 
-    while (trim && decimals && length && plain[length - 1] == '0')
-        length--;
+    if (buffer_findbyte(plain, length, 'e') < length)
+        return internstring(js, plain);
 
-    if (decimals && length && plain[length - 1] == '.')
+    while (decimals > minimum && length && plain[length - 1] == '0')
+    {
+
+        length--;
+        decimals--;
+
+    }
+
+    if (length && plain[length - 1] == '.')
         length--;
 
     plain[length] = '\0';
@@ -13150,13 +14451,33 @@ static unsigned int localegrouped(struct js_engine *js, double number, unsigned 
 
     for (whole = start; whole < length && plain[whole] != '.'; whole++);
 
-    for (i = 0; i < length; i++)
+    for (i = 0; i < length && offset + 8 < NUMBER_TEXTSIZE * 8; i++)
     {
 
         if (i > start && i < whole && (whole - i) % 3 == 0)
-            text[offset++] = ',';
+        {
 
-        text[offset++] = plain[i];
+            buffer_copy(text + offset, group, cstring_length(group));
+
+            offset += cstring_length(group);
+
+        }
+
+        if (plain[i] == '.')
+        {
+
+            buffer_copy(text + offset, point, cstring_length(point));
+
+            offset += cstring_length(point);
+
+        }
+
+        else
+        {
+
+            text[offset++] = plain[i];
+
+        }
 
     }
 
@@ -13166,10 +14487,148 @@ static unsigned int localegrouped(struct js_engine *js, double number, unsigned 
 
 }
 
+static unsigned int localestyle(struct js_engine *js, struct js_value *locale)
+{
+
+    struct js_value first = (locale->type == JS_OBJECT && isarray(js, locale)) ? itemat(js, locale, 0) : copyvalue(locale);
+    char *name = (first.type == JS_STRING) ? getstring(js, first.number) : "en";
+    char *dotted = "de es it nl pt id da tr el ro hr sl sr";
+    char *spaced = "sv nb no fi ru pl cs sk uk hu bg lt lv et";
+    char language[3];
+
+    language[0] = (name[0] >= 'A' && name[0] <= 'Z') ? name[0] + 32 : name[0];
+    language[1] = (name[0] && name[1] >= 'A' && name[1] <= 'Z') ? name[1] + 32 : (name[0]) ? name[1] : '\0';
+    language[2] = '\0';
+
+    if (language[1] && findword(dotted, cstring_length(dotted), language))
+        return 1;
+
+    if (cstring_match(language, "fr"))
+        return 2;
+
+    if (language[1] && findword(spaced, cstring_length(spaced), language))
+        return 3;
+
+    return 0;
+
+}
+
+static unsigned int currencysymbol(struct js_engine *js, char *code)
+{
+
+    if (cstring_match(code, "USD"))
+        return internstring(js, "$");
+
+    if (cstring_match(code, "EUR"))
+        return internstring(js, "\xe2\x82\xac");
+
+    if (cstring_match(code, "GBP"))
+        return internstring(js, "\xc2\xa3");
+
+    if (cstring_match(code, "JPY"))
+        return internstring(js, "\xc2\xa5");
+
+    if (cstring_match(code, "INR"))
+        return internstring(js, "\xe2\x82\xb9");
+
+    if (cstring_match(code, "CNY"))
+        return internstring(js, "CN\xc2\xa5");
+
+    if (cstring_match(code, "KRW"))
+        return internstring(js, "\xe2\x82\xa9");
+
+    return concat(js, internstring(js, code), internstring(js, "\xc2\xa0"));
+
+}
+
+static unsigned int intlformat(struct js_engine *js, struct js_value *locale, struct js_value *options, double number)
+{
+
+    struct js_value style = (options->type == JS_OBJECT) ? getproperty(js, options, internstring(js, "style")) : undefined();
+    struct js_value currency = (options->type == JS_OBJECT) ? getproperty(js, options, internstring(js, "currency")) : undefined();
+    struct js_value least = (options->type == JS_OBJECT) ? getproperty(js, options, internstring(js, "minimumFractionDigits")) : undefined();
+    struct js_value most = (options->type == JS_OBJECT) ? getproperty(js, options, internstring(js, "maximumFractionDigits")) : undefined();
+    struct js_value notation = (options->type == JS_OBJECT) ? getproperty(js, options, internstring(js, "notation")) : undefined();
+    char *kind = (style.type == JS_STRING) ? getstring(js, style.number) : "decimal";
+    char *code = (currency.type == JS_STRING) ? getstring(js, currency.number) : "USD";
+    unsigned int iscurrency = cstring_match(kind, "currency");
+    unsigned int ispercent = cstring_match(kind, "percent");
+    unsigned int minimum = (iscurrency) ? ((cstring_match(code, "JPY") || cstring_match(code, "KRW")) ? 0 : 2) : 0;
+    unsigned int maximum = (iscurrency) ? minimum : (ispercent) ? 0 : 3;
+    unsigned int prefix = internstring(js, "");
+    unsigned int suffix = internstring(js, "");
+    unsigned int text;
+    unsigned int separators = localestyle(js, locale);
+    char *group = localegroups[separators];
+    char *point = localepoints[separators];
+
+    if (ispercent)
+    {
+
+        number *= 100;
+        suffix = internstring(js, "%");
+
+    }
+
+    if (notation.type == JS_STRING && cstring_match(getstring(js, notation.number), "compact"))
+    {
+
+        double magnitude = (number < 0) ? -number : number;
+        char *units[COMPACTUNITS] = {"K", "M", "B", "T"};
+        unsigned int i;
+
+        for (i = COMPACTUNITS; i > 0; i--)
+        {
+
+            double scale = number_pow(1000, i);
+
+            if (magnitude >= scale)
+            {
+
+                number /= scale;
+                suffix = concat(js, internstring(js, units[i - 1]), suffix);
+                maximum = (magnitude / scale < 10) ? 1 : 0;
+
+                break;
+
+            }
+
+        }
+
+        if (!i)
+            maximum = 0;
+
+    }
+
+    if (least.type != JS_UNDEFINED)
+        minimum = toreal(js, &least);
+
+    if (most.type != JS_UNDEFINED)
+        maximum = toreal(js, &most);
+    else if (minimum > maximum)
+        maximum = minimum;
+
+    if (minimum > maximum)
+        minimum = maximum;
+
+    if (iscurrency && cstring_match(point, ","))
+        suffix = concat(js, internstring(js, "\xc2\xa0"), concat(js, internstring(js, (cstring_match(code, "EUR")) ? "\xe2\x82\xac" : code), suffix));
+    else if (iscurrency)
+        prefix = currencysymbol(js, code);
+
+    text = localegrouped(js, (number < 0) ? -number : number, maximum, minimum, group, point);
+
+    if (number < 0 && !cstring_match(getstring(js, text), "0"))
+        prefix = concat(js, internstring(js, "-"), prefix);
+
+    return concat(js, concat(js, prefix, text), suffix);
+
+}
+
 static unsigned int localestring(struct js_engine *js, double number)
 {
 
-    return localegrouped(js, number, 3, 1);
+    return localegrouped(js, number, 3, 0, ",", ".");
 
 }
 
@@ -13782,17 +15241,18 @@ static void collectform(struct js_engine *js, struct js_value *entries, unsigned
         char *type = html_getattribute(js->document, node, "type");
         char *text = html_getattribute(js->document, node, "value");
         unsigned int tag = js->document->nodes[node].tag;
+        unsigned int checkable = type && (cstring_match(type, "checkbox") || cstring_match(type, "radio"));
 
-        if (!name || (tag != HTML_TAG_INPUT && tag != HTML_TAG_SELECT && tag != HTML_TAG_TEXTAREA))
+        if (!name || (tag != HTML_TAG_INPUT && tag != HTML_TAG_SELECT && tag != HTML_TAG_TEXTAREA) || html_getattribute(js->document, node, "disabled"))
             continue;
 
-        if (type && (cstring_match(type, "checkbox") || cstring_match(type, "radio")) && !html_getattribute(js->document, node, "checked"))
+        if (checkable && !html_getattribute(js->document, node, "checked"))
             continue;
 
-        if (type && (cstring_match(type, "submit") || cstring_match(type, "button") || cstring_match(type, "file")))
+        if (type && (cstring_match(type, "submit") || cstring_match(type, "button") || cstring_match(type, "file") || cstring_match(type, "reset") || cstring_match(type, "image")))
             continue;
 
-        addparam(js, entries, internstring(js, name), internstring(js, (text) ? text : ""));
+        addparam(js, entries, internstring(js, name), (checkable && !text) ? internstring(js, "on") : (tag == HTML_TAG_INPUT) ? internstring(js, (text) ? text : "") : controltext(js, node));
 
     }
 
@@ -13851,6 +15311,24 @@ static struct js_value newparams(struct js_engine *js, struct call *call, unsign
         {
 
             struct js_value pair = itemat(js, source, i);
+            struct js_value key = itemat(js, &pair, 0);
+            struct js_value item = itemat(js, &pair, 1);
+
+            addparam(js, &entries, tostring(js, &key), tostring(js, &item));
+
+        }
+
+    }
+
+    else if (source->type == JS_OBJECT && findproperty(js, source->number, internstring(js, "@@entries")))
+    {
+
+        struct js_value pairs = paramsof(js, source);
+
+        for (i = 0; i < lengthof(js, &pairs); i++)
+        {
+
+            struct js_value pair = itemat(js, &pairs, i);
             struct js_value key = itemat(js, &pair, 0);
             struct js_value item = itemat(js, &pair, 1);
 
@@ -14016,17 +15494,9 @@ static unsigned int intlnumber(struct js_engine *js, struct js_value *format, do
 {
 
     struct js_value options = getproperty(js, format, internstring(js, "@@options"));
-    struct js_value style = (options.type == JS_OBJECT) ? getproperty(js, &options, internstring(js, "style")) : undefined();
-    struct js_value fraction = (options.type == JS_OBJECT) ? getproperty(js, &options, internstring(js, "maximumFractionDigits")) : undefined();
-    char *kind = (style.type == JS_STRING) ? getstring(js, style.number) : "decimal";
+    struct js_value locale = getproperty(js, format, internstring(js, "@@locale"));
 
-    if (cstring_match(kind, "currency"))
-        return concat(js, internstring(js, (number < 0) ? "-$" : "$"), localegrouped(js, (number < 0) ? -number : number, 2, 0));
-
-    if (cstring_match(kind, "percent"))
-        return concat(js, localegrouped(js, number * 100, (fraction.type == JS_UNDEFINED) ? 0 : tonumber(js, &fraction), 1), internstring(js, "%"));
-
-    return localegrouped(js, number, (fraction.type == JS_UNDEFINED) ? 3 : tonumber(js, &fraction), 1);
+    return intlformat(js, &locale, &options, number);
 
 }
 
@@ -14876,6 +16346,117 @@ static unsigned int newdocument(struct js_engine *js, char *source)
 
 }
 
+static unsigned int ruleoffset(char *source, unsigned int index)
+{
+
+    unsigned int depth = 0;
+    unsigned int quote = 0;
+    unsigned int count = 0;
+    unsigned int i;
+
+    if (index == 0)
+        return 0;
+
+    for (i = 0; source[i]; i++)
+    {
+
+        char c = source[i];
+
+        if (quote)
+        {
+
+            if (c == '\\' && source[i + 1])
+                i++;
+            else if ((unsigned int)c == quote)
+                quote = 0;
+
+            continue;
+
+        }
+
+        if (c == '"' || c == '\'')
+            quote = (unsigned int)c;
+        else if (c == '{')
+            depth++;
+        else if ((c == '}' && depth && --depth == 0) || (c == ';' && !depth))
+            count++;
+        else
+            continue;
+
+        if (count == index && index != RULESCOUNT)
+            return i + 1;
+
+    }
+
+    return (index == RULESCOUNT) ? count : i;
+
+}
+
+static void ruledeclarations(struct js_engine *js, struct js_value *style, char *text)
+{
+
+    unsigned int i = 0;
+
+    while (text[i])
+    {
+
+        char name[SELECTORSIZE];
+        char camel[SELECTORSIZE];
+        unsigned int length = 0;
+        unsigned int count = 0;
+        unsigned int start;
+        unsigned int end;
+        unsigned int j;
+        struct js_value item;
+
+        while (text[i] == ' ' || text[i] == '\n' || text[i] == '\t' || text[i] == ';')
+            i++;
+
+        for (; text[i] && text[i] != ':' && text[i] != ';'; i++)
+        {
+
+            if (text[i] != ' ' && text[i] != '\n' && text[i] != '\t' && length + 1 < SELECTORSIZE)
+                name[length++] = text[i];
+
+        }
+
+        name[length] = '\0';
+
+        for (j = 0; j < length; j++)
+        {
+
+            if (name[j] == '-' && j && name[j + 1] >= 'a' && name[j + 1] <= 'z')
+                camel[count++] = name[++j] - 32;
+            else if (name[j] != '-')
+                camel[count++] = name[j];
+
+        }
+
+        camel[count] = '\0';
+
+        if (text[i] != ':')
+            continue;
+
+        for (start = ++i; text[start] == ' '; start++);
+        for (end = start; text[end] && text[end] != ';'; end++);
+
+        i = end;
+
+        while (end > start && (text[end - 1] == ' ' || text[end - 1] == '\n'))
+            end--;
+
+        if (!length)
+            continue;
+
+        item = value(JS_STRING, addstring(js, text + start, end - start));
+
+        putproperty(js, style->number, internstring(js, name), &item);
+        putproperty(js, style->number, internstring(js, camel), &item);
+
+    }
+
+}
+
 static unsigned int cssrules(struct js_engine *js, unsigned int element)
 {
 
@@ -14937,10 +16518,38 @@ static unsigned int cssrules(struct js_engine *js, unsigned int element)
                 break;
 
             css = value(JS_STRING, addstring(js, source + start, i + 1 - start));
-            selector = value(JS_STRING, addstring(js, source + start, (open > start) ? open - start : 0));
+
+            {
+
+                unsigned int stop = open;
+
+                while (stop > start && (source[stop - 1] == ' ' || source[stop - 1] == '\n' || source[stop - 1] == '\t'))
+                    stop--;
+
+                selector = value(JS_STRING, addstring(js, source + start, stop - start));
+
+            }
 
             putproperty(js, rule.number, internstring(js, "cssText"), &css);
             putproperty(js, rule.number, internstring(js, "selectorText"), &selector);
+
+            if (open < i)
+            {
+
+                struct js_value style = objectvalue(newobject(js, KIND_PLAIN, 0, 0));
+                struct js_value declarations = value(JS_STRING, addstring(js, source + open + 1, i - open - 1));
+
+                if (style.number)
+                {
+
+                    ruledeclarations(js, &style, getstring(js, declarations.number));
+                    putproperty(js, style.number, internstring(js, "cssText"), &declarations);
+                    putproperty(js, rule.number, internstring(js, "style"), &style);
+
+                }
+
+            }
+
             pusharray(js, &rules, &rule);
 
             start = i + 1;
@@ -15376,6 +16985,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     struct js_value *second = &call->arguments[1];
     unsigned int kind = (self->type == JS_OBJECT) ? js->objects[self->number].kind : 0;
     unsigned int element = (kind == KIND_ELEMENT) ? js->objects[self->number].data : 0;
+    unsigned int store = (kind == KIND_STORAGE) ? (unsigned int)self->number : js->storage;
     unsigned int node;
     unsigned int i;
 
@@ -15465,18 +17075,44 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_INSERTRULE:
+    case NATIVE_DELETERULE:
         if (element)
         {
 
-            unsigned int rules = concat(js, concat(js, textvalue(js, element).number, tostring(js, first)), internstring(js, "\n"));
+            struct js_value text = textvalue(js, element);
+            char *source = (text.type == JS_STRING) ? getstring(js, text.number) : "";
+            unsigned int index = (native->data == NATIVE_INSERTRULE) ? ((call->count >= 2) ? (unsigned int)tonumber(js, second) : 0) : (unsigned int)tonumber(js, first);
+            unsigned int count = ruleoffset(source, RULESCOUNT);
+            unsigned int length = ruleoffset(source, RULESALL);
+            unsigned int start = ruleoffset(source, index);
+            unsigned int end = (native->data == NATIVE_INSERTRULE) ? start : ruleoffset(source, index + 1);
+            unsigned int rules;
+
+            if (index > count || (native->data == NATIVE_DELETERULE && index == count))
+            {
+
+                throwerror(js, NATIVE_DOMEXCEPTION, "Index out of range");
+
+                return undefined();
+
+            }
+
+            rules = addstring(js, source, start);
+
+            if (native->data == NATIVE_INSERTRULE)
+                rules = concat(js, concat(js, rules, tostring(js, first)), internstring(js, "\n"));
+
+            rules = concat(js, rules, addstring(js, source + end, length - end));
 
             replacechildren(js, element, getstring(js, rules), 0);
 
             js->changed++;
 
+            return (native->data == NATIVE_INSERTRULE) ? value(JS_NUMBER, index) : undefined();
+
         }
 
-        return value(JS_NUMBER, (call->count >= 2) ? (int)tonumber(js, second) : 0);
+        return undefined();
 
     case NATIVE_ROOTNODE:
         node = topnode(js, element);
@@ -15632,11 +17268,41 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             char *old = getstring(js, tostring(js, first));
             char *fresh = getstring(js, tostring(js, second));
 
-            if (!hasword(html_getattribute(js->document, owner, "class"), old, cstring_length(old)))
+            char *list = html_getattribute(js->document, owner, "class");
+            unsigned int count = classword(js, owner, -1, 0);
+            unsigned int result = internstring(js, "");
+            unsigned int placed = 0;
+
+            if (!hasword(list, old, cstring_length(old)) || !fresh[0])
                 return value(JS_BOOLEAN, 0);
 
-            setclass(js, owner, old, 0);
-            setclass(js, owner, fresh, 1);
+            for (i = 0; i < count; i++)
+            {
+
+                struct js_value word = undefined();
+                char *token;
+
+                classword(js, owner, i, &word);
+
+                token = getstring(js, word.number);
+
+                if (cstring_match(token, old) || cstring_match(token, fresh))
+                {
+
+                    if (placed++)
+                        continue;
+
+                    token = fresh;
+
+                }
+
+                result = concat(js, concat(js, result, internstring(js, (cstring_length(getstring(js, result))) ? " " : "")), internstring(js, token));
+
+            }
+
+            setattribute(js, owner, "class", getstring(js, result));
+
+            js->changed++;
 
             return value(JS_BOOLEAN, 1);
 
@@ -16274,7 +17940,10 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_EVAL:
         {
 
+            unsigned int scope = (js->evalscope) ? js->evalscope : js->global;
             unsigned int node;
+
+            js->evalscope = 0;
 
             if (first->type != JS_STRING)
                 return copyvalue(first);
@@ -16282,7 +17951,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             node = parsesource(js, first->number, 1);
 
             if (node)
-                return evaluate(js, node, js->global);
+                return evaluate(js, node, scope);
 
             node = parsesource(js, first->number, 0);
 
@@ -16301,9 +17970,9 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
                 completion.type = COMPLETION_NORMAL;
 
-                hoistlist(js, js->global, node);
+                hoistlist(js, (scope == js->global) ? scope : functionscope(js, scope), node);
 
-                return execlist(js, node, js->global, &completion);
+                return execlist(js, node, scope, &completion);
 
             }
 
@@ -16350,7 +18019,20 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return value(JS_BOOLEAN, 1);
 
     case NATIVE_REFLECTOWNKEYS:
-        return (first->type == JS_OBJECT) ? keysof(js, first->number, 0) : newarray(js);
+    case NATIVE_OWNNAMES:
+        if (first->type == JS_OBJECT && js->objects[first->number].kind == KIND_ARRAY)
+        {
+
+            struct js_value result = keysof(js, first->number, KEYS_ALL);
+            struct js_value length = value(JS_STRING, internstring(js, "length"));
+
+            pusharray(js, &result, &length);
+
+            return copyvalue(&result);
+
+        }
+
+        return (first->type == JS_OBJECT) ? keysof(js, first->number, KEYS_ALL) : newarray(js);
 
     case NATIVE_REFLECTAPPLY:
         return reflectcall(js, first, second, &call->arguments[2], 0);
@@ -16518,6 +18200,14 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
                 putproperty(js, event.number, internstring(js, "detail"), &detail);
                 putproperty(js, event.number, internstring(js, "isTrusted"), &no);
                 putproperty(js, event.number, internstring(js, "eventPhase"), &zero);
+
+                for (i = 0; i < KEYFIELDS; i++)
+                {
+
+                    if (!findproperty(js, event.number, internstring(js, keyfields[i])))
+                        putproperty(js, event.number, internstring(js, keyfields[i]), &zero);
+
+                }
 
             }
 
@@ -16699,22 +18389,9 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_SETPROTOTYPE:
-        if (first->type == JS_OBJECT && (js->objects[first->number].kind == KIND_PLAIN || js->objects[first->number].kind == KIND_ARRAY))
-            js->objects[first->number].parent = (second->type == JS_OBJECT) ? (unsigned int)second->number : 0;
+        setprototype(js, first, second);
 
-        if (first->type == JS_OBJECT && js->objects[first->number].kind == KIND_PLAIN && second->type == JS_NULL)
-        {
-
-            struct js_value yes = value(JS_BOOLEAN, 1);
-
-            putproperty(js, first->number, internstring(js, "@@nullproto"), &yes);
-
-        }
-
-        if (first->type == JS_OBJECT && js->objects[first->number].kind == KIND_FUNCTION && second->type == JS_OBJECT)
-            putproperty(js, first->number, internstring(js, "@@proto"), second);
-
-        return call->arguments[0];
+        return copyvalue(&call->arguments[0]);
 
     case NATIVE_SYMBOL:
         {
@@ -16763,7 +18440,25 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             if (created.number && first->type == JS_NULL)
                 putproperty(js, created.number, internstring(js, "@@nullproto"), &yes);
 
-            return created;
+            if (created.number && second->type == JS_OBJECT)
+            {
+
+                struct js_value keys = keysof(js, second->number, 0);
+
+                for (i = 0; i < lengthof(js, &keys); i++)
+                {
+
+                    struct js_value key = itemat(js, &keys, i);
+                    struct js_value descriptor = getproperty(js, second, key.number);
+
+                    if (descriptor.type == JS_OBJECT)
+                        defineproperty(js, &created, key.number, &descriptor);
+
+                }
+
+            }
+
+            return copyvalue(&created);
 
         }
 
@@ -16810,6 +18505,37 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             }
 
         }
+
+    case NATIVE_WEAKREF:
+        if (self->type == JS_OBJECT && (unsigned int)self->number != js->global && first->type == JS_OBJECT)
+        {
+
+            putproperty(js, self->number, internstring(js, "@@target"), first);
+            addnative(js, self->number, "deref", NATIVE_DEREF);
+
+            return copyvalue(self);
+
+        }
+
+        throwerror(js, NATIVE_TYPEERROR, "WeakRef: target must be an object");
+
+        return undefined();
+
+    case NATIVE_DEREF:
+        return (self->type == JS_OBJECT) ? getproperty(js, self, internstring(js, "@@target")) : undefined();
+
+    case NATIVE_FINALIZATION:
+        if (self->type == JS_OBJECT && (unsigned int)self->number != js->global)
+        {
+
+            addnative(js, self->number, "register", NATIVE_NOOP);
+            addnative(js, self->number, "unregister", NATIVE_NOOP);
+
+            return copyvalue(self);
+
+        }
+
+        return undefined();
 
     case NATIVE_UTTERANCE:
         if (self->type == JS_OBJECT && (unsigned int)self->number != js->global)
@@ -17782,9 +19508,17 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             }
 
-            putproperty(js, descriptor.number, internstring(js, "writable"), &yes);
-            putproperty(js, descriptor.number, internstring(js, "enumerable"), &yes);
-            putproperty(js, descriptor.number, internstring(js, "configurable"), &yes);
+            {
+
+                struct js_value enumerable = value(JS_BOOLEAN, isenumerable(js, property - js->properties));
+
+                if (!(property->value.type == JS_OBJECT && js->objects[property->value.number].kind == KIND_GETTER))
+                    putproperty(js, descriptor.number, internstring(js, "writable"), &yes);
+
+                putproperty(js, descriptor.number, internstring(js, "enumerable"), &enumerable);
+                putproperty(js, descriptor.number, internstring(js, "configurable"), &yes);
+
+            }
 
             return copyvalue(&descriptor);
 
@@ -17815,7 +19549,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         return call->arguments[0];
 
     case NATIVE_STRINGIFY:
-        return jsonstringify(js, first, &call->arguments[2]);
+        return jsonstringify(js, first, second, &call->arguments[2]);
 
     case NATIVE_PARSE:
         {
@@ -17830,6 +19564,16 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             if (reader.failed)
                 throwerror(js, NATIVE_SYNTAXERROR, "Invalid JSON");
+            else if (isfunction(js, second))
+            {
+
+                struct js_value holder = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+                struct js_value empty = value(JS_STRING, internstring(js, ""));
+
+                putproperty(js, holder.number, empty.number, &result);
+                jsonrevive(js, &holder, &empty, second, 0, &result);
+
+            }
 
             return copyvalue(&result);
 
@@ -17883,11 +19627,27 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_ISINTEGER:
         return value(JS_BOOLEAN, first->type == JS_NUMBER && number_isfinite(first->real) && number_floor(first->real) == first->real);
 
+    case NATIVE_ISSAFEINTEGER:
+        return value(JS_BOOLEAN, first->type == JS_NUMBER && number_isfinite(first->real) && number_floor(first->real) == first->real && first->real <= 9007199254740991.0 && first->real >= -9007199254740991.0);
+
     case NATIVE_STRING:
         return value(JS_STRING, (call->count) ? tostring(js, first) : internstring(js, ""));
 
     case NATIVE_BOOLEAN:
         return value(JS_BOOLEAN, truthy(js, first));
+
+    case NATIVE_AGGREGATEERROR:
+        {
+
+            struct js_value error = newerror(js, NATIVE_AGGREGATEERROR, (second->type == JS_UNDEFINED) ? "" : getstring(js, tostring(js, second)));
+            struct js_value errors = listof(js, first);
+
+            if (error.type == JS_OBJECT)
+                putproperty(js, error.number, internstring(js, "errors"), &errors);
+
+            return copyvalue(&error);
+
+        }
 
     case NATIVE_ERROR:
     case NATIVE_TYPEERROR:
@@ -18209,6 +19969,9 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_TOPRECISION:
     case NATIVE_TOEXPONENTIAL:
     case NATIVE_TOLOCALESTRING:
+        if (native->data == NATIVE_TOLOCALESTRING && self->type == JS_NUMBER)
+            return value(JS_STRING, intlformat(js, first, second, self->real));
+
         return value(JS_STRING, formatnumber(js, native->data, toreal(js, self), first));
 
     case NATIVE_TOSTRING:
@@ -18324,7 +20087,12 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             int length = cstring_length(needle);
             int position;
 
-            for (position = (int)cstring_length(haystack) - length; position >= 0; position--)
+            position = (int)cstring_length(haystack) - length;
+
+            if (call->count > 1 && second->type != JS_UNDEFINED && !number_isnan(toreal(js, second)) && toreal(js, second) < position)
+                position = (toreal(js, second) < 0) ? 0 : (int)toreal(js, second);
+
+            for (; position >= 0; position--)
             {
 
                 if (buffer_match(haystack + position, needle, length))
@@ -18336,17 +20104,25 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
         }
 
-        for (i = lengthof(js, self); i > 0; i--)
         {
 
-            struct js_value item = itemat(js, self, i - 1);
+            int length = lengthof(js, self);
+            double from = (call->count > 1) ? toreal(js, second) : length - 1;
+            int position = (number_isnan(from)) ? 0 : (from < 0) ? length + (int)from : (from >= length) ? length - 1 : (int)from;
 
-            if (strictequal(js, &item, first))
-                return value(JS_NUMBER, i - 1);
+            for (; position >= 0; position--)
+            {
+
+                struct js_value item = itemat(js, self, position);
+
+                if (strictequal(js, &item, first))
+                    return value(JS_NUMBER, position);
+
+            }
+
+            return value(JS_NUMBER, -1);
 
         }
-
-        return value(JS_NUMBER, -1);
 
     case NATIVE_ARRAYITEM:
         return itemat(js, self, tonumber(js, first));
@@ -18572,14 +20348,17 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
     case NATIVE_TOSORTED:
     case NATIVE_TOREVERSED:
+    case NATIVE_TOSPLICED:
         {
 
             struct js_value copy = copyarray(js, self);
-            struct js_value method = value(JS_OBJECT, js->natives[(native->data == NATIVE_TOSORTED) ? NATIVE_SORT : NATIVE_REVERSE]);
+            struct js_value method = value(JS_OBJECT, js->natives[(native->data == NATIVE_TOSORTED) ? NATIVE_SORT : (native->data == NATIVE_TOSPLICED) ? NATIVE_SPLICE : NATIVE_REVERSE]);
             struct call inner;
 
             initcall(&inner, &method, &copy);
-            inner.arguments[0] = copyvalue(first);
+
+            for (i = 0; i < call->count; i++)
+                inner.arguments[i] = copyvalue(&call->arguments[i]);
 
             inner.count = call->count;
 
@@ -18588,6 +20367,117 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             return copyvalue(&copy);
 
         }
+
+    case NATIVE_WITH:
+        {
+
+            struct js_value copy = copyarray(js, self);
+            double position = toreal(js, first);
+            int length = lengthof(js, &copy);
+            int index = (number_isnan(position)) ? 0 : (position < 0) ? length + (int)position : (int)position;
+
+            if (index < 0 || index >= length)
+            {
+
+                throwerror(js, NATIVE_RANGEERROR, "Invalid index");
+
+                return undefined();
+
+            }
+
+            setitem(js, &copy, index, second);
+
+            return copyvalue(&copy);
+
+        }
+
+    case NATIVE_COPYWITHIN:
+        {
+
+            struct js_value copy = copyarray(js, self);
+            int length = lengthof(js, self);
+            int target = relativeindex(js, first, length, 0);
+            int start = relativeindex(js, second, length, 0);
+            int end = relativeindex(js, &call->arguments[2], length, length);
+            int k;
+
+            for (k = 0; start + k < end && target + k < length; k++)
+            {
+
+                struct js_value item = itemat(js, &copy, start + k);
+
+                setitem(js, self, target + k, &item);
+
+            }
+
+            return copyvalue(&call->self);
+
+        }
+
+    case NATIVE_GROUPBY:
+    case NATIVE_MAPGROUPBY:
+        {
+
+            struct js_value items = listof(js, first);
+            struct js_value result = value(JS_OBJECT, newobject(js, (native->data == NATIVE_MAPGROUPBY) ? KIND_MAP : KIND_PLAIN, 0, 0));
+            struct js_value entries = newarray(js);
+
+            if (!result.number || entries.type != JS_OBJECT)
+                return undefined();
+
+            if (native->data == NATIVE_MAPGROUPBY)
+                js->objects[result.number].data = entries.number;
+
+            for (i = 0; i < lengthof(js, &items) && !js->throwing; i++)
+            {
+
+                struct js_value item = itemat(js, &items, i);
+                struct js_value key = callback(js, second, &items, i, 0);
+                unsigned int name = (native->data == NATIVE_GROUPBY) ? internstring(js, getstring(js, tostring(js, &key))) : 0;
+                int found = (native->data == NATIVE_MAPGROUPBY) ? findentry(js, &entries, &key) : -1;
+                struct js_value existing = (native->data == NATIVE_MAPGROUPBY) ? ((found >= 0) ? itemat(js, &entries, found + 1) : undefined()) : getproperty(js, &result, name);
+
+                if (js->throwing)
+                    break;
+
+                if (existing.type != JS_OBJECT)
+                {
+
+                    struct js_value group = newarray(js);
+
+                    if (native->data == NATIVE_MAPGROUPBY)
+                        putentry(js, &entries, &key, &group);
+                    else
+                        putproperty(js, result.number, name, &group);
+
+                    pusharray(js, &group, &item);
+
+                }
+
+                else
+                {
+
+                    pusharray(js, &existing, &item);
+
+                }
+
+            }
+
+            if (native->data == NATIVE_GROUPBY)
+            {
+
+                struct js_value yes = value(JS_BOOLEAN, 1);
+
+                putproperty(js, result.number, internstring(js, "@@nullproto"), &yes);
+
+            }
+
+            return copyvalue(&result);
+
+        }
+
+    case NATIVE_WELLFORMED:
+        return value(JS_BOOLEAN, 1);
 
     case NATIVE_ARRAYOF:
         {
@@ -18770,6 +20660,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             if (second->type == JS_OBJECT)
                 putproperty(js, self->number, internstring(js, "@@options"), second);
 
+            putproperty(js, self->number, internstring(js, "@@locale"), first);
             addnative(js, self->number, "format", (native->data == NATIVE_NUMBERFORMAT) ? NATIVE_FORMATNUMBER : (native->data == NATIVE_DATETIMEFORMAT) ? NATIVE_FORMATDATE : NATIVE_FORMATRELATIVE);
             addnative(js, self->number, "select", NATIVE_PLURALSELECT);
             addnative(js, self->number, "compare", NATIVE_LOCALECOMPARE);
@@ -19074,7 +20965,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_FILL:
-        for (i = 0; i < lengthof(js, self); i++)
+        for (i = relativeindex(js, second, lengthof(js, self), 0); i < (unsigned int)relativeindex(js, &call->arguments[2], lengthof(js, self), lengthof(js, self)); i++)
             setitem(js, self, i, first);
 
         return call->self;
@@ -19161,6 +21052,133 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             }
 
             return copyvalue(&collection);
+
+        }
+
+    case NATIVE_SETUNION:
+    case NATIVE_SETINTERSECTION:
+    case NATIVE_SETDIFFERENCE:
+    case NATIVE_SETSYMMETRIC:
+    case NATIVE_SETSUBSET:
+    case NATIVE_SETSUPERSET:
+    case NATIVE_SETDISJOINT:
+        {
+
+            struct js_value own;
+            struct js_value mine = newarray(js);
+            struct js_value theirs = newarray(js);
+            struct js_value result;
+            struct js_value entries;
+            unsigned int answer = 1;
+
+            if (kind != KIND_SET)
+                return undefined();
+
+            own = value(JS_OBJECT, js->objects[self->number].data);
+
+            for (i = 0; i < lengthof(js, &own); i += 2)
+            {
+
+                struct js_value item = itemat(js, &own, i);
+
+                pusharray(js, &mine, &item);
+
+            }
+
+            if (first->type == JS_OBJECT && (js->objects[first->number].kind == KIND_SET || js->objects[first->number].kind == KIND_MAP))
+            {
+
+                struct js_value other = value(JS_OBJECT, js->objects[first->number].data);
+
+                for (i = 0; i < lengthof(js, &other); i += 2)
+                {
+
+                    struct js_value item = itemat(js, &other, i);
+
+                    pusharray(js, &theirs, &item);
+
+                }
+
+            }
+
+            else
+            {
+
+                struct js_value listed = listof(js, first);
+
+                movevalue(&theirs, &listed);
+
+            }
+
+            if (native->data == NATIVE_SETSUBSET || native->data == NATIVE_SETDISJOINT)
+            {
+
+                for (i = 0; i < lengthof(js, &mine) && answer; i++)
+                {
+
+                    struct js_value item = itemat(js, &mine, i);
+
+                    answer = containsitem(js, &theirs, &item) == (native->data == NATIVE_SETSUBSET);
+
+                }
+
+                return value(JS_BOOLEAN, answer);
+
+            }
+
+            if (native->data == NATIVE_SETSUPERSET)
+            {
+
+                for (i = 0; i < lengthof(js, &theirs) && answer; i++)
+                {
+
+                    struct js_value item = itemat(js, &theirs, i);
+
+                    answer = containsitem(js, &mine, &item);
+
+                }
+
+                return value(JS_BOOLEAN, answer);
+
+            }
+
+            {
+
+                struct js_value made = value(JS_OBJECT, newobject(js, KIND_SET, js->objects[self->number].parent, 0));
+                struct js_value fresh = newarray(js);
+
+                movevalue(&result, &made);
+                movevalue(&entries, &fresh);
+
+            }
+
+            if (!result.number || entries.type != JS_OBJECT)
+                return undefined();
+
+            js->objects[result.number].data = entries.number;
+
+            for (i = 0; i < lengthof(js, &mine); i++)
+            {
+
+                struct js_value item = itemat(js, &mine, i);
+                unsigned int shared = containsitem(js, &theirs, &item);
+
+                if (native->data == NATIVE_SETUNION || (native->data == NATIVE_SETINTERSECTION && shared) || ((native->data == NATIVE_SETDIFFERENCE || native->data == NATIVE_SETSYMMETRIC) && !shared))
+                    putentry(js, &entries, &item, &item);
+
+            }
+
+            for (i = 0; i < lengthof(js, &theirs) && (native->data == NATIVE_SETUNION || native->data == NATIVE_SETSYMMETRIC); i++)
+            {
+
+                struct js_value item = itemat(js, &theirs, i);
+
+                if (native->data == NATIVE_SETUNION || !containsitem(js, &mine, &item))
+                    putentry(js, &entries, &item, &item);
+
+            }
+
+            return copyvalue(&result);
 
         }
 
@@ -19325,6 +21343,15 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             putproperty(js, bound.number, internstring(js, "this"), first);
             putproperty(js, bound.number, internstring(js, "arguments"), &arguments);
 
+            {
+
+                struct js_value name = getproperty(js, self, internstring(js, "name"));
+                struct js_value bounded = value(JS_STRING, concat(js, internstring(js, "bound "), (name.type == JS_STRING) ? (unsigned int)name.number : internstring(js, "")));
+
+                putproperty(js, bound.number, internstring(js, "name"), &bounded);
+
+            }
+
             return copyvalue(&bound);
 
         }
@@ -19385,7 +21412,9 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             char *name = getstring(js, tostring(js, first));
 
-            return value(JS_BOOLEAN, self->type == JS_OBJECT && !(name[0] == '@' && name[1] == '@') && findproperty(js, self->number, internstring(js, name)) != 0);
+            struct js_property *property = (self->type == JS_OBJECT && !(name[0] == '@' && name[1] == '@')) ? findproperty(js, self->number, internstring(js, name)) : 0;
+
+            return value(JS_BOOLEAN, property && isenumerable(js, property - js->properties));
 
         }
 
@@ -19394,6 +21423,403 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
     case NATIVE_CREATEELEMENT:
         return createdelement(js, getstring(js, tostring(js, first)));
+
+    case NATIVE_SELECTADD:
+        if (element && first->type == JS_OBJECT && nodeof(js, first))
+        {
+
+            unsigned int before = (second->type == JS_OBJECT) ? nodeof(js, second) : 0;
+
+            if (second->type == JS_NUMBER)
+            {
+
+                struct js_value options = namedcollection(js, element, "option");
+                struct js_value option = itemat(js, &options, tonumber(js, second));
+
+                before = (option.type == JS_OBJECT) ? nodeof(js, &option) : 0;
+
+            }
+
+            insertnode(js, (before) ? js->document->nodes[before].parent : element, nodeof(js, first), before);
+
+        }
+
+        return undefined();
+
+    case NATIVE_CHECKVALIDITY:
+        if (element && istag(js, element, "form"))
+        {
+
+            struct js_value elements = namedcollection(js, element, "input, select, textarea");
+
+            for (i = 0; i < lengthof(js, &elements); i++)
+            {
+
+                struct js_value control = itemat(js, &elements, i);
+
+                if (invalidreason(js, &control, nodeof(js, &control)) != VALIDITY_VALID)
+                    return value(JS_BOOLEAN, 0);
+
+            }
+
+            return value(JS_BOOLEAN, 1);
+
+        }
+
+        return value(JS_BOOLEAN, !element || invalidreason(js, self, element) == VALIDITY_VALID);
+
+    case NATIVE_SETCUSTOMVALIDITY:
+        if (self->type == JS_OBJECT)
+        {
+
+            struct js_value message = value(JS_STRING, tostring(js, first));
+
+            putproperty(js, self->number, internstring(js, "@@validity"), &message);
+
+        }
+
+        return undefined();
+
+    case NATIVE_SETSELECTION:
+    case NATIVE_SELECTTEXT:
+        if (self->type == JS_OBJECT && element)
+        {
+
+            int length = cstring_length(getstring(js, controltext(js, element)));
+            struct js_value start = value(JS_NUMBER, (native->data == NATIVE_SELECTTEXT) ? 0 : relativeindex(js, first, length, 0));
+            struct js_value end = value(JS_NUMBER, (native->data == NATIVE_SELECTTEXT) ? length : relativeindex(js, second, length, length));
+
+            if (start.number > end.number)
+                start.number = start.real = end.number;
+
+            putproperty(js, self->number, internstring(js, "selectionStart"), &start);
+            putproperty(js, self->number, internstring(js, "selectionEnd"), &end);
+
+        }
+
+        return undefined();
+
+    case NATIVE_INSERTROW:
+    case NATIVE_INSERTCELL:
+        if (element)
+        {
+
+            struct js_value list = newarray(js);
+            struct js_value made = createdelement(js, (native->data == NATIVE_INSERTROW) ? "tr" : "td");
+            int index = (first->type == JS_UNDEFINED) ? -1 : (int)tonumber(js, first);
+            unsigned int parent = element;
+            unsigned int before = 0;
+
+            if (made.type != JS_OBJECT)
+                return undefined();
+
+            if (native->data == NATIVE_INSERTCELL)
+                childtags(js, element, HTML_TAG_TD, HTML_TAG_TH, &list);
+            else if (js->document->nodes[element].tag == HTML_TAG_TABLE)
+                tablerows(js, element, &list);
+            else
+                childtags(js, element, HTML_TAG_TR, HTML_TAG_TR, &list);
+
+            if (index < -1 || index > (int)lengthof(js, &list))
+            {
+
+                throwerror(js, NATIVE_DOMEXCEPTION, "Index out of range");
+
+                return undefined();
+
+            }
+
+            if (index >= 0 && index < (int)lengthof(js, &list))
+            {
+
+                struct js_value next = itemat(js, &list, index);
+
+                before = nodeof(js, &next);
+                parent = js->document->nodes[before].parent;
+
+            }
+
+            else if (native->data == NATIVE_INSERTROW && js->document->nodes[element].tag == HTML_TAG_TABLE)
+            {
+
+                struct js_value last = itemat(js, &list, lengthof(js, &list) - 1);
+
+                if (lengthof(js, &list))
+                {
+
+                    parent = js->document->nodes[nodeof(js, &last)].parent;
+
+                }
+
+                else
+                {
+
+                    struct js_value body = createdelement(js, "tbody");
+
+                    if (body.type != JS_OBJECT)
+                        return undefined();
+
+                    insertnode(js, element, nodeof(js, &body), 0);
+
+                    parent = nodeof(js, &body);
+
+                }
+
+            }
+
+            insertnode(js, parent, nodeof(js, &made), before);
+
+            return copyvalue(&made);
+
+        }
+
+        return undefined();
+
+    case NATIVE_DELETEROW:
+    case NATIVE_DELETECELL:
+        if (element)
+        {
+
+            struct js_value list = newarray(js);
+            int index = (int)tonumber(js, first);
+            struct js_value doomed;
+
+            if (native->data == NATIVE_DELETECELL)
+                childtags(js, element, HTML_TAG_TD, HTML_TAG_TH, &list);
+            else if (js->document->nodes[element].tag == HTML_TAG_TABLE)
+                tablerows(js, element, &list);
+            else
+                childtags(js, element, HTML_TAG_TR, HTML_TAG_TR, &list);
+
+            if (index == -1)
+                index = lengthof(js, &list) - 1;
+
+            if (index < 0 || index >= (int)lengthof(js, &list))
+            {
+
+                if (index != -1 && lengthof(js, &list))
+                    throwerror(js, NATIVE_DOMEXCEPTION, "Index out of range");
+
+                return undefined();
+
+            }
+
+            doomed = itemat(js, &list, index);
+
+            dropnode(js, nodeof(js, &doomed));
+
+            js->changed++;
+
+        }
+
+        return undefined();
+
+    case NATIVE_OPTION:
+        {
+
+            struct js_value option = createdelement(js, "option");
+
+            if (option.type != JS_OBJECT)
+                return undefined();
+
+            if (call->count > 0 && first->type != JS_UNDEFINED)
+                insertnode(js, js->objects[option.number].data, html_createtext(js->document, getstring(js, tostring(js, first))), 0);
+
+            if (call->count > 1 && second->type != JS_UNDEFINED)
+                setattribute(js, js->objects[option.number].data, "value", getstring(js, tostring(js, second)));
+
+            if ((call->count > 2 && truthy(js, &call->arguments[2])) || (call->count > 3 && truthy(js, &call->arguments[3])))
+                setattribute(js, js->objects[option.number].data, "selected", "");
+
+            return copyvalue(&option);
+
+        }
+
+    case NATIVE_PROMPT:
+        return value(JS_NULL, 0);
+
+    case NATIVE_YES:
+        return value(JS_BOOLEAN, 1);
+
+    case NATIVE_RESOLVED:
+        {
+
+            struct js_value result = (kind == KIND_PLAIN) ? newarray(js) : undefined();
+
+            return promisevalue(js, PROMISE_FULFILLED, &result);
+
+        }
+
+    case NATIVE_DIALOGSHOW:
+    case NATIVE_DIALOGCLOSE:
+        if (element)
+        {
+
+            if (native->data == NATIVE_DIALOGSHOW)
+            {
+
+                setattribute(js, element, "open", "");
+
+            }
+
+            else if (html_getattribute(js->document, element, "open"))
+            {
+
+                if (call->count && first->type != JS_UNDEFINED)
+                {
+
+                    struct js_value answer = value(JS_STRING, tostring(js, first));
+
+                    putproperty(js, self->number, internstring(js, "returnValue"), &answer);
+
+                }
+
+                removeattribute(js, element, "open");
+                bubble(js, element, internstring(js, "close"), 0);
+
+            }
+
+            js->changed++;
+
+        }
+
+        return undefined();
+
+    case NATIVE_FOCUS:
+        if (element && isconnected(js, element) && js->focusnode != element)
+        {
+
+            js->focusnode = element;
+
+            bubble(js, element, internstring(js, "focusin"), 0);
+
+        }
+
+        return undefined();
+
+    case NATIVE_BLUR:
+        if (element && js->focusnode == element)
+        {
+
+            js->focusnode = 0;
+
+            bubble(js, element, internstring(js, "focusout"), 0);
+
+        }
+
+        return undefined();
+
+    case NATIVE_GETSELECTION:
+    case NATIVE_CREATERANGE:
+        {
+
+            struct js_value made = value(JS_OBJECT, newobject(js, KIND_PLAIN, 0, 0));
+            struct js_value zero = value(JS_NUMBER, 0);
+            struct js_value yes = value(JS_BOOLEAN, 1);
+            struct js_value document = value(JS_OBJECT, js->documentobject);
+
+            if (!made.number)
+                return undefined();
+
+            if (native->data == NATIVE_GETSELECTION)
+            {
+
+                struct js_value none = stringvalue(js, "None");
+                struct js_value nothing = value(JS_NULL, 0);
+
+                putproperty(js, made.number, internstring(js, "rangeCount"), &zero);
+                putproperty(js, made.number, internstring(js, "isCollapsed"), &yes);
+                putproperty(js, made.number, internstring(js, "type"), &none);
+                putproperty(js, made.number, internstring(js, "anchorNode"), &nothing);
+                putproperty(js, made.number, internstring(js, "focusNode"), &nothing);
+                putproperty(js, made.number, internstring(js, "anchorOffset"), &zero);
+                putproperty(js, made.number, internstring(js, "focusOffset"), &zero);
+
+                for (i = 0; i < SELECTIONMETHODS; i++)
+                    addnative(js, made.number, selectionmethods[i], NATIVE_NOOP);
+
+                addnative(js, made.number, "getRangeAt", NATIVE_CREATERANGE);
+                addnative(js, made.number, "toString", NATIVE_RANGETEXT);
+
+                return copyvalue(&made);
+
+            }
+
+            putproperty(js, made.number, internstring(js, "collapsed"), &yes);
+            putproperty(js, made.number, internstring(js, "startOffset"), &zero);
+            putproperty(js, made.number, internstring(js, "endOffset"), &zero);
+            putproperty(js, made.number, internstring(js, "startContainer"), &document);
+            putproperty(js, made.number, internstring(js, "endContainer"), &document);
+            putproperty(js, made.number, internstring(js, "commonAncestorContainer"), &document);
+
+            for (i = 0; i < RANGEMETHODS; i++)
+                addnative(js, made.number, rangemethods[i], NATIVE_NOOP);
+
+            addnative(js, made.number, "selectNode", NATIVE_RANGESELECT);
+            addnative(js, made.number, "selectNodeContents", NATIVE_RANGESELECT);
+            addnative(js, made.number, "toString", NATIVE_RANGETEXT);
+            addnative(js, made.number, "createContextualFragment", NATIVE_RANGEFRAGMENT);
+            addnative(js, made.number, "getBoundingClientRect", NATIVE_RANGERECT);
+            addnative(js, made.number, "getClientRects", NATIVE_RANGERECT);
+            addnative(js, made.number, "cloneRange", NATIVE_SELF);
+
+            return copyvalue(&made);
+
+        }
+
+    case NATIVE_RANGESELECT:
+        if (self->type == JS_OBJECT && first->type == JS_OBJECT && nodeof(js, first))
+        {
+
+            struct js_value no = value(JS_BOOLEAN, 0);
+            struct js_value count = value(JS_NUMBER, 0);
+
+            for (node = js->document->nodes[nodeof(js, first)].first; node; node = js->document->nodes[node].next)
+                count.number++;
+
+            count.real = count.number;
+
+            putproperty(js, self->number, internstring(js, "@@node"), first);
+            putproperty(js, self->number, internstring(js, "collapsed"), &no);
+            putproperty(js, self->number, internstring(js, "startContainer"), first);
+            putproperty(js, self->number, internstring(js, "endContainer"), first);
+            putproperty(js, self->number, internstring(js, "commonAncestorContainer"), first);
+            putproperty(js, self->number, internstring(js, "endOffset"), &count);
+
+        }
+
+        return undefined();
+
+    case NATIVE_RANGETEXT:
+        {
+
+            struct js_value target = (self->type == JS_OBJECT) ? getproperty(js, self, internstring(js, "@@node")) : undefined();
+
+            return (target.type == JS_OBJECT && nodeof(js, &target)) ? textvalue(js, nodeof(js, &target)) : stringvalue(js, "");
+
+        }
+
+    case NATIVE_RANGEFRAGMENT:
+        {
+
+            struct js_value fragment = elementvalue(js, html_createelement(js->document, "#document-fragment"));
+
+            if (fragment.type == JS_OBJECT)
+                replacechildren(js, nodeof(js, &fragment), getstring(js, tostring(js, first)), 1);
+
+            return copyvalue(&fragment);
+
+        }
+
+    case NATIVE_RANGERECT:
+        {
+
+            struct js_value target = (self->type == JS_OBJECT) ? getproperty(js, self, internstring(js, "@@node")) : undefined();
+            struct js_value rect = objectvalue(rectobject(js, (target.type == JS_OBJECT) ? nodeof(js, &target) : 0, 0));
+
+            return copyvalue(&rect);
+
+        }
 
     case NATIVE_IMAGE:
         {
@@ -20292,17 +22718,21 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             char *needle = getstring(js, tostring(js, first));
             unsigned int length = cstring_length(haystack);
             unsigned int size = cstring_length(needle);
+            unsigned int start = (second->type == JS_UNDEFINED || toreal(js, second) < 0) ? 0 : (unsigned int)relativeindex(js, second, length, 0);
 
-            if (size > length)
+            if (native->data == NATIVE_ENDSWITH)
+                length = relativeindex(js, second, length, length);
+
+            if (native->data == NATIVE_ENDSWITH)
+                return value(JS_BOOLEAN, size <= length && buffer_match(haystack + length - size, needle, size));
+
+            if (start + size > length)
                 return value(JS_BOOLEAN, 0);
 
             if (native->data == NATIVE_STARTSWITH)
-                return value(JS_BOOLEAN, buffer_match(haystack, needle, size));
+                return value(JS_BOOLEAN, buffer_match(haystack + start, needle, size));
 
-            if (native->data == NATIVE_ENDSWITH)
-                return value(JS_BOOLEAN, buffer_match(haystack + length - size, needle, size));
-
-            for (i = 0; i + size <= length; i++)
+            for (i = start; i + size <= length; i++)
             {
 
                 if (buffer_match(haystack + i, needle, size))
@@ -20317,7 +22747,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         if (native->data == NATIVE_INCLUDES && self->type == JS_OBJECT && js->objects[self->number].kind == KIND_ARRAY)
         {
 
-            for (i = 0; i < js->objects[self->number].data; i++)
+            for (i = relativeindex(js, second, js->objects[self->number].data, 0); i < js->objects[self->number].data; i++)
             {
 
                 struct js_value item = getproperty(js, self, numberstring(js, i));
@@ -20421,10 +22851,25 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         }
 
     case NATIVE_SPLIT:
-        if (self->type == JS_STRING && isregex(js, first))
-            return regexsplit(js, self, first);
+        if (self->type == JS_STRING)
+        {
 
-        return (self->type == JS_STRING) ? split(js, self, first) : undefined();
+            struct js_value result = (isregex(js, first)) ? regexsplit(js, self, first) : split(js, self, first);
+
+            if (second->type != JS_UNDEFINED && result.type == JS_OBJECT && lengthof(js, &result) > (unsigned int)toreal(js, second))
+            {
+
+                struct js_value limit = value(JS_NUMBER, (int)toreal(js, second));
+
+                setproperty(js, &result, internstring(js, "length"), &limit);
+
+            }
+
+            return copyvalue(&result);
+
+        }
+
+        return undefined();
 
     case NATIVE_REPLACE:
         if (self->type == JS_STRING && isregex(js, first))
@@ -20443,10 +22888,24 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
                 if (buffer_match(text + i, pattern, size))
                 {
 
-                    unsigned int head = addstring(js, text, i);
-                    unsigned int tail = concat(js, tostring(js, second), addstring(js, getstring(js, self->number) + i + size, cstring_length(getstring(js, self->number) + i + size)));
+                    struct regexp *re;
+                    unsigned int result;
 
-                    return value(JS_STRING, concat(js, head, tail));
+                    if (js->regexcount >= JS_REGEXNEST)
+                        return value(JS_STRING, self->number);
+
+                    re = &js->regexes[js->regexcount++];
+                    re->text = text;
+                    re->length = cstring_length(text);
+                    re->groups = 1;
+                    re->namecount = 0;
+                    re->captures[0].start = i;
+                    re->captures[0].end = i + size;
+                    result = expandreplacement(js, re, second, addstring(js, text, i));
+                    js->regexcount--;
+                    text = getstring(js, self->number);
+
+                    return value(JS_STRING, concat(js, result, addstring(js, text + i + size, cstring_length(text + i + size))));
 
                 }
 
@@ -20606,7 +23065,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
     case NATIVE_GETITEM:
         {
 
-            struct js_property *property = findproperty(js, js->storage, internstring(js, getstring(js, tostring(js, first))));
+            struct js_property *property = findproperty(js, store, internstring(js, getstring(js, tostring(js, first))));
 
             return (property) ? copyvalue(&property->value) : value(JS_NULL, 0);
 
@@ -20617,14 +23076,14 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value text = value(JS_STRING, tostring(js, second));
 
-            putproperty(js, js->storage, internstring(js, getstring(js, tostring(js, first))), &text);
+            putproperty(js, store, internstring(js, getstring(js, tostring(js, first))), &text);
 
         }
 
         return undefined();
 
     case NATIVE_REMOVEITEM:
-        removeproperty(js, js->storage, internstring(js, getstring(js, tostring(js, first))));
+        removeproperty(js, store, internstring(js, getstring(js, tostring(js, first))));
 
         return undefined();
 
@@ -20633,15 +23092,15 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
             struct js_value key = value(JS_NULL, 0);
 
-            storagekey(js, (int)toreal(js, first), &key);
+            storagekey(js, store, (int)toreal(js, first), &key);
 
             return copyvalue(&key);
 
         }
 
     case NATIVE_STORAGECLEAR:
-        while (js->objects[js->storage].property)
-            removeproperty(js, js->storage, js->properties[js->objects[js->storage].property].name);
+        while (js->objects[store].property)
+            removeproperty(js, store, js->properties[js->objects[store].property].name);
 
         return undefined();
 
@@ -20653,7 +23112,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
             char *needle = getstring(js, tostring(js, first));
             unsigned int length = cstring_length(needle);
 
-            for (i = 0; i + length <= cstring_length(haystack); i++)
+            for (i = (second->type == JS_UNDEFINED || toreal(js, second) < 0) ? 0 : (unsigned int)relativeindex(js, second, cstring_length(haystack), 0); i + length <= cstring_length(haystack); i++)
             {
 
                 if (buffer_match(haystack + i, needle, length))
@@ -20668,7 +23127,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
         if (self->type == JS_OBJECT && js->objects[self->number].kind == KIND_ARRAY)
         {
 
-            for (i = 0; i < js->objects[self->number].data; i++)
+            for (i = relativeindex(js, second, js->objects[self->number].data, 0); i < js->objects[self->number].data; i++)
             {
 
                 struct js_property *property = findproperty(js, self->number, numberstring(js, i));
@@ -20697,7 +23156,7 @@ static struct js_value callnative(struct js_engine *js, struct call *call)
 
     case NATIVE_JOIN:
         if (self->type == JS_OBJECT && js->objects[self->number].kind == KIND_ARRAY)
-            return value(JS_STRING, joinarray(js, self->number, (call->count) ? getstring(js, tostring(js, first)) : ","));
+            return value(JS_STRING, joinarray(js, self->number, (call->count && first->type != JS_UNDEFINED) ? getstring(js, tostring(js, first)) : ","));
 
         return undefined();
 
@@ -20834,12 +23293,13 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
     struct js_node *node;
     struct completion completion;
     struct js_value result;
-    struct js_value target = (js->constructing) ? copyvalue(&call->function) : undefined();
+    struct js_value target = (!js->constructing) ? undefined() : (js->newtarget) ? value(JS_OBJECT, js->newtarget) : copyvalue(&call->function);
     unsigned int scope;
     unsigned int parameter;
     unsigned int i = 0;
 
     js->constructing = 0;
+    js->newtarget = 0;
 
     if (!isfunction(js, &call->function))
     {
@@ -20925,7 +23385,7 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
         if (node->value && !(node->c & FUNCTION_INFERRED))
             declare(js, scope, node->value, &call->function);
 
-        if (node->c & FUNCTION_NEWTARGET)
+        if (node->c & (FUNCTION_NEWTARGET | FUNCTION_CLASS))
             declare(js, scope, internstring(js, "new.target"), &target);
 
     }
@@ -20984,6 +23444,14 @@ static struct js_value callfunction(struct js_engine *js, struct call *call)
                 parent.arguments[i] = copyvalue(&call->arguments[i]);
 
             parent.count = call->count;
+
+            if (target.type == JS_OBJECT && constructor.type == JS_OBJECT && js->objects[constructor.number].kind == KIND_FUNCTION)
+            {
+
+                js->constructing = 1;
+                js->newtarget = target.number;
+
+            }
 
             made = callfunction(js, &parent);
 
@@ -21740,7 +24208,32 @@ static struct js_value evaluatecall(struct js_engine *js, struct js_node *node, 
     call.self = value(JS_OBJECT, js->global);
 
     if (preparecall(js, node, scope, &call))
+    {
+
+        if (!node->op && js->nodes[node->a].type == NODE_NAME && cstring_match(getstring(js, js->nodes[node->a].value), "super") && call.function.type == JS_OBJECT && js->objects[call.function.number].kind == KIND_FUNCTION)
+        {
+
+            struct js_value target = lookup(js, scope, internstring(js, "new.target"));
+
+            js->throwing = 0;
+
+            if (target.type == JS_OBJECT)
+            {
+
+                js->constructing = 1;
+                js->newtarget = target.number;
+
+            }
+
+        }
+
+        if (!node->op && js->nodes[node->a].type == NODE_NAME && cstring_match(getstring(js, js->nodes[node->a].value), "eval") && call.function.type == JS_OBJECT && (unsigned int)call.function.number == js->natives[NATIVE_EVAL])
+            js->evalscope = scope;
+
         result = (node->op) ? construct(js, &call) : callfunction(js, &call);
+        js->evalscope = 0;
+
+    }
 
     if (!node->op && js->nodes[node->a].type == NODE_NAME && cstring_match(getstring(js, js->nodes[node->a].value), "super") && call.function.type == JS_OBJECT && js->objects[call.function.number].kind == KIND_NATIVE)
         adoptnative(js, &call.self, &result);
@@ -21806,6 +24299,7 @@ static struct js_value evaluateclass(struct js_engine *js, struct js_node *node,
     fields = newarray(js);
 
     putproperty(js, prototype.number, internstring(js, "constructor"), &constructor);
+    hideproperty(js, prototype.number, internstring(js, "constructor"));
     putproperty(js, constructor.number, internstring(js, "prototype"), &prototype);
     putproperty(js, constructor.number, internstring(js, "@@fields"), &fields);
 
@@ -21828,6 +24322,7 @@ static struct js_value evaluateclass(struct js_engine *js, struct js_node *node,
                 item = value(JS_OBJECT, newobject(js, KIND_GETTER, js->objects[item.number].parent, js->objects[item.number].data));
 
             putproperty(js, constructor.number, js->properties[property].name, &item);
+            hideproperty(js, constructor.number, js->properties[property].name);
 
         }
 
@@ -21871,6 +24366,8 @@ static struct js_value evaluateclass(struct js_engine *js, struct js_node *node,
             putaccessor(js, (flags & MEMBER_STATIC) ? (unsigned int)constructor.number : (unsigned int)prototype.number, key, js->nodes[member].op, &method);
         else
             putproperty(js, (flags & MEMBER_STATIC) ? (unsigned int)constructor.number : (unsigned int)prototype.number, key, &method);
+
+        hideproperty(js, (flags & MEMBER_STATIC) ? (unsigned int)constructor.number : (unsigned int)prototype.number, key);
 
     }
 
@@ -22090,7 +24587,13 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
                     if ((node->op == OP_AND) ? !truthy(js, &a) : (node->op == OP_OR) ? truthy(js, &a) : a.type > JS_NULL)
                         return a;
 
-                    b = evaluate(js, node->b, scope);
+                    {
+
+                        struct js_value right = evaluate(js, node->b, scope);
+
+                        movevalue(&b, &right);
+
+                    }
 
                 }
 
@@ -22147,6 +24650,16 @@ static struct js_value evaluate(struct js_engine *js, unsigned int index, unsign
         return b;
 
     case NODE_BINARY:
+        if (node->op == OP_IN && js->nodes[node->a].type == NODE_NAME && getstring(js, js->nodes[node->a].value)[0] == '#')
+        {
+
+            struct js_value key = value(JS_STRING, js->nodes[node->a].value);
+            struct js_value right = evaluate(js, node->b, scope);
+
+            return combine(js, node->op, &key, &right);
+
+        }
+
         a = evaluate(js, node->a, scope);
         b = evaluate(js, node->b, scope);
 
@@ -22603,7 +25116,52 @@ static void executeforeach(struct js_engine *js, struct js_node *node, unsigned 
         bindloop(js, node, inner, &item);
 
         if (!loopstep(js, (unsigned int)node->value, inner, completion, label))
-            break;
+            return;
+
+    }
+
+    if (!isproxy(js, &source))
+    {
+
+        struct js_value chain = value(JS_OBJECT, prototypeof(js, &source));
+        unsigned int depth;
+
+        for (depth = 0; chain.number && depth < CHAINDEPTH; depth++)
+        {
+
+            keys = keysof(js, chain.number, 0);
+
+            for (i = 0; i < lengthof(js, &keys); i++)
+            {
+
+                struct js_value below = value(JS_OBJECT, source.number);
+                unsigned int shadowed = 0;
+
+                item = itemat(js, &keys, i);
+
+                while (below.number && below.number != chain.number && !shadowed)
+                {
+
+                    shadowed = findproperty(js, below.number, item.number) != 0;
+                    below.number = prototypeof(js, &below);
+
+                }
+
+                if (shadowed || !findproperty(js, chain.number, item.number))
+                    continue;
+
+                inner = (islexical(js, node->a)) ? blockscope(js, scope) : scope;
+
+                bindloop(js, node, inner, &item);
+
+                if (!loopstep(js, (unsigned int)node->value, inner, completion, label))
+                    return;
+
+            }
+
+            chain.number = prototypeof(js, &chain);
+
+        }
 
     }
 
@@ -23048,6 +25606,10 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->nodecount = 1;
     js->objectcount = 1;
     js->propertycount = 1;
+    js->builtinproperties = 0;
+    js->newtarget = 0;
+    js->evalscope = 0;
+    js->focusnode = 0;
     js->stringcount = 0;
     js->interncount = 0;
     js->listenercount = 0;
@@ -23062,6 +25624,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     js->computed = 0;
 
     buffer_clear(js->interns, sizeof (js->interns));
+    buffer_clear(js->hidden, sizeof (js->hidden));
 
     js->dark = dark;
     js->steps = 0;
@@ -23124,7 +25687,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
 
     }
 
-    addglobal(js, "sessionStorage", js->storage);
+    addglobal(js, "sessionStorage", newobject(js, KIND_STORAGE, 0, 0));
 
     {
 
@@ -23174,7 +25737,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "Number", "isNaN", NATIVE_NUMBERISNAN);
     addmethod(js, "Number", "isFinite", NATIVE_NUMBERISFINITE);
     addmethod(js, "Number", "isInteger", NATIVE_ISINTEGER);
-    addmethod(js, "Number", "isSafeInteger", NATIVE_ISINTEGER);
+    addmethod(js, "Number", "isSafeInteger", NATIVE_ISSAFEINTEGER);
 
     for (i = 0; i < NUMBERCONSTANTS; i++)
         addconstant(js, "Number", numberconstants[i].name, numberconstants[i].value);
@@ -23257,6 +25820,14 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addglobal(js, "URLSearchParams", js->natives[NATIVE_SEARCHPARAMS]);
     addglobal(js, "FormData", js->natives[NATIVE_FORMDATA]);
     addglobal(js, "Image", js->natives[NATIVE_IMAGE]);
+    addglobal(js, "Option", js->natives[NATIVE_OPTION]);
+    addglobal(js, "alert", js->natives[NATIVE_NOOP]);
+    addglobal(js, "print", js->natives[NATIVE_NOOP]);
+    addglobal(js, "close", js->natives[NATIVE_NOOP]);
+    addglobal(js, "confirm", js->natives[NATIVE_FALSE]);
+    addglobal(js, "prompt", js->natives[NATIVE_PROMPT]);
+    addglobal(js, "open", js->natives[NATIVE_PROMPT]);
+    addglobal(js, "getSelection", js->natives[NATIVE_GETSELECTION]);
     addglobal(js, "@@import", js->natives[NATIVE_IMPORT]);
     addglobal(js, "reportError", js->natives[NATIVE_NOOP]);
     addglobal(js, "XMLHttpRequest", js->natives[NATIVE_XHR]);
@@ -23277,6 +25848,12 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "performance", "now", NATIVE_PERFORMANCENOW);
     addmethod(js, "performance", "mark", NATIVE_NOOP);
     addmethod(js, "performance", "measure", NATIVE_NOOP);
+    addmethod(js, "performance", "getEntriesByType", NATIVE_NORECORDS);
+    addmethod(js, "performance", "getEntriesByName", NATIVE_NORECORDS);
+    addmethod(js, "performance", "getEntries", NATIVE_NORECORDS);
+    addmethod(js, "performance", "clearMarks", NATIVE_NOOP);
+    addmethod(js, "performance", "clearMeasures", NATIVE_NOOP);
+    addconstant(js, "performance", "timeOrigin", unixtime * 1000.0);
     addtiming(js);
     addglobal(js, "crypto", newobject(js, KIND_PLAIN, 0, 0));
     addmethod(js, "crypto", "getRandomValues", NATIVE_RANDOMVALUES);
@@ -23291,6 +25868,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "speechSynthesis", "addEventListener", NATIVE_XHRLISTEN);
     addmethod(js, "speechSynthesis", "removeEventListener", NATIVE_NOOP);
     addglobal(js, "SpeechSynthesisUtterance", js->natives[NATIVE_UTTERANCE]);
+    addglobal(js, "WeakRef", js->natives[NATIVE_WEAKREF]);
+    addglobal(js, "FinalizationRegistry", js->natives[NATIVE_FINALIZATION]);
     addmethod(js, "history", "pushState", NATIVE_HISTORYPUSH);
     addmethod(js, "history", "replaceState", NATIVE_HISTORYSTATE);
     addmethod(js, "history", "back", NATIVE_NOOP);
@@ -23420,7 +25999,7 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "Object", "keys", NATIVE_KEYS);
     addmethod(js, "Object", "values", NATIVE_VALUES);
     addmethod(js, "Object", "entries", NATIVE_ENTRIES);
-    addmethod(js, "Object", "getOwnPropertyNames", NATIVE_KEYS);
+    addmethod(js, "Object", "getOwnPropertyNames", NATIVE_OWNNAMES);
     addmethod(js, "Object", "getOwnPropertySymbols", NATIVE_OWNSYMBOLS);
     addmethod(js, "Object", "isFrozen", NATIVE_ISFROZEN);
     addmethod(js, "Object", "isSealed", NATIVE_FALSE);
@@ -23430,7 +26009,6 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "Object", "setPrototypeOf", NATIVE_SETPROTOTYPE);
     addmethod(js, "Number", "parseInt", NATIVE_PARSEINT);
     addmethod(js, "Number", "parseFloat", NATIVE_PARSEINT);
-    addmethod(js, "Number", "isNaN", NATIVE_ISNAN);
     addmethod(js, "Object", "assign", NATIVE_ASSIGN);
     addmethod(js, "Object", "create", NATIVE_CREATE);
     addmethod(js, "Object", "freeze", NATIVE_FREEZE);
@@ -23438,6 +26016,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
     addmethod(js, "Object", "getOwnPropertyDescriptor", NATIVE_GETOWNDESCRIPTOR);
     addmethod(js, "Object", "hasOwn", NATIVE_HASOWN);
     addmethod(js, "Object", "fromEntries", NATIVE_FROMENTRIES);
+    addmethod(js, "Object", "groupBy", NATIVE_GROUPBY);
+    addmethod(js, "Map", "groupBy", NATIVE_MAPGROUPBY);
     addmethod(js, "Object", "isExtensible", NATIVE_ISEXTENSIBLE);
     addglobal(js, "Proxy", js->natives[NATIVE_PROXY]);
     addglobal(js, "Reflect", newobject(js, KIND_PLAIN, 0, 0));
@@ -23612,7 +26192,17 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
             struct js_value languages = newarray(js);
             struct js_value english = stringvalue(js, "en-US");
 
+            struct js_value yes = value(JS_BOOLEAN, 1);
+            struct js_value cores = value(JS_NUMBER, 4);
+            struct js_value memory = value(JS_NUMBER, 8);
+            struct js_value zero = value(JS_NUMBER, 0);
+
             putproperty(js, navigator->value.number, internstring(js, "webdriver"), &no);
+            putproperty(js, navigator->value.number, internstring(js, "onLine"), &yes);
+            putproperty(js, navigator->value.number, internstring(js, "hardwareConcurrency"), &cores);
+            putproperty(js, navigator->value.number, internstring(js, "deviceMemory"), &memory);
+            putproperty(js, navigator->value.number, internstring(js, "maxTouchPoints"), &zero);
+            addnative(js, navigator->value.number, "sendBeacon", NATIVE_YES);
             pusharray(js, &languages, &english);
             putproperty(js, navigator->value.number, internstring(js, "languages"), &languages);
 
@@ -23775,6 +26365,8 @@ void js_reset(struct js_engine *js, struct html_document *document, unsigned int
         addglobal(js, nodeinterfaces[i][0], constructor.number);
 
     }
+
+    js->builtinproperties = js->propertycount;
 
 }
 

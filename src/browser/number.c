@@ -632,15 +632,45 @@ static unsigned int writeinteger(double value, char *buffer)
     unsigned int count = 0;
     unsigned int i;
 
-    do
+    if (value < TWO32 * TWO32)
     {
 
-        double next = number_floor(value / 10.0);
+        unsigned long high = (unsigned long)number_floor(value / TWO32);
+        unsigned long low = (unsigned long)(value - (double)high * TWO32);
 
-        digits[count++] = '0' + (int)(value - next * 10.0);
-        value = next;
+        do
+        {
 
-    } while (value >= 1.0 && count < NUMBER_TEXTSIZE - 1);
+            unsigned long rest = high % 10;
+            unsigned long upper;
+            unsigned long lower;
+
+            high /= 10;
+            upper = ((rest << 16) | (low >> 16)) / 10;
+            rest = ((rest << 16) | (low >> 16)) % 10;
+            lower = ((rest << 16) | (low & 0xFFFF)) / 10;
+            rest = ((rest << 16) | (low & 0xFFFF)) % 10;
+            low = (upper << 16) | lower;
+            digits[count++] = '0' + (char)rest;
+
+        } while ((high || low) && count < NUMBER_TEXTSIZE - 1);
+
+    }
+
+    else
+    {
+
+        do
+        {
+
+            double next = number_floor(value / 10.0);
+
+            digits[count++] = '0' + (int)(value - next * 10.0);
+            value = next;
+
+        } while (value >= 1.0 && count < NUMBER_TEXTSIZE - 1);
+
+    }
 
     for (i = 0; i < count; i++)
         buffer[i] = digits[count - 1 - i];
@@ -848,7 +878,25 @@ unsigned int number_fixed(double value, unsigned int digits, char *buffer)
     if (digits > 20)
         digits = 20;
 
-    scaled = number_floor(((value < 0) ? -value : value) * power10((int)digits) + 0.5);
+    {
+
+        double magnitude = (value < 0) ? -value : value;
+        double factor = power10((int)digits);
+        double product = magnitude * factor;
+        double split = 134217729.0 * magnitude;
+        double high = split - (split - magnitude);
+        double low = magnitude - high;
+        double fsplit = 134217729.0 * factor;
+        double fhigh = fsplit - (fsplit - factor);
+        double flow = factor - fhigh;
+        double error = ((high * fhigh - product) + high * flow + low * fhigh) + low * flow;
+
+        scaled = number_floor(product + 0.5);
+
+        if (scaled - product == 0.5 && error < 0)
+            scaled -= 1;
+
+    }
 
     if (value < 0 && scaled > 0)
         buffer[offset++] = '-';
@@ -868,7 +916,7 @@ unsigned int number_fixed(double value, unsigned int digits, char *buffer)
 
     }
 
-    if (digits && count <= digits)
+    if (digits && count < digits)
     {
 
         unsigned int start = (value < 0 && scaled > 0) ? 1 : 0;

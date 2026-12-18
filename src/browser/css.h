@@ -510,5 +510,6 @@ char *css_maskurl(struct css_sheet *sheet, struct css_style *style);
 char *css_maskbase(struct css_sheet *sheet, struct css_style *style);
 char *css_findcustom(struct css_sheet *sheet, struct html_document *document, unsigned int node, char *name, unsigned int length);
 unsigned int css_matchmedia(char *media);
+unsigned int css_matchviewport(char *media, int width, unsigned int dark);
 void css_parse(struct css_sheet *sheet, char *media, char *text, unsigned int count, unsigned int origin);
 void css_compute(struct css_sheet *sheet, struct html_document *document, struct css_style *styles, unsigned int width, unsigned int height, unsigned int scheme);

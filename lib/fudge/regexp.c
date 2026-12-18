@@ -406,6 +406,15 @@ static unsigned int recompileescape(struct regexp *re, unsigned int index)
 
         re->nodes[index].type = RE_CHAR;
 
+        if (c == 'c' && ((re->pattern[re->offset] >= 'a' && re->pattern[re->offset] <= 'z') || (re->pattern[re->offset] >= 'A' && re->pattern[re->offset] <= 'Z')))
+        {
+
+            re->nodes[index].value = re->pattern[re->offset++] % 32;
+
+            return index;
+
+        }
+
         if (c == 'f' || c == 'v' || c == '0')
         {
 
@@ -643,9 +652,6 @@ static unsigned int recompilesequence(struct regexp *re)
 
                 re->nodes[index].child = re->offset;
 
-                if (re->pattern[re->offset] == ']')
-                    re->offset++;
-
                 while (re->pattern[re->offset] && re->pattern[re->offset] != ']')
                     re->offset += (re->pattern[re->offset] == '\\' && re->pattern[re->offset + 1]) ? 2 : 1;
 
@@ -874,15 +880,13 @@ static unsigned int reclass(struct regexp *re, struct regexp_node *node, char c)
     char *pattern = re->pattern;
     unsigned int byte = (unsigned char)c;
     unsigned int i = node->child;
-    unsigned int first = 1;
 
-    while (pattern[i] && (pattern[i] != ']' || first))
+    while (pattern[i] && pattern[i] != ']')
     {
 
         struct classitem low = reclassitem(pattern, i);
         struct classitem high;
 
-        first = 0;
         i = low.next;
 
         if (low.shorthand)

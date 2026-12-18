@@ -197,6 +197,7 @@ static unsigned int viewheight;
 static unsigned int scrolly;
 static unsigned int scrolled;
 static unsigned int fetching;
+static unsigned int httpstatus;
 static unsigned int scheme = CSS_SCHEME_LIGHT;
 static struct settings settings = {1, 1, "Mozilla/5.0 (fudge)"};
 static char *fontpaths[FONT_FACES] = {
@@ -941,6 +942,8 @@ static unsigned int loadhttp(char *url, struct request *request, struct page *re
         if (chunked)
             count = dechunk(source, count);
 
+        httpstatus = status;
+
         return setpage(result, count, kind);
 
     }
@@ -957,6 +960,7 @@ static unsigned int fetchpage(char *url, struct request *request, struct page *r
     unsigned int scheme = findscheme(url);
 
     error[0] = '\0';
+    httpstatus = 200;
 
     copystring(fetched, URLSIZE, url, cstring_length(url));
 
@@ -2335,7 +2339,7 @@ static void fetchurl(struct js_request *request, struct js_response *response)
     buffer_copy(saved, error, ERRORSIZE);
 
     response->count = fetchpage(url, &how, &fetched);
-    response->status = (error[0]) ? 0 : 200;
+    response->status = (error[0]) ? 0 : httpstatus;
 
     buffer_copy(error, saved, ERRORSIZE);
 
