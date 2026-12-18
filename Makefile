@@ -2,7 +2,7 @@ CONFIG:=config
 KERNEL:=fudge
 RAMDISK_TYPE:=cpio
 RAMDISK:=$(KERNEL).$(RAMDISK_TYPE)
-RAMDISK_DATA:=alfi font ssl wallpaper-small.png help.txt keys motd.txt mq sh
+RAMDISK_DATA:=font ssl wallpaper-small.png help.txt keys motd.txt mq sh
 ROOT_DATA:=doom gameboy html nes pop tone.wav ttf wallpaper.png
 INIT=init
 ISO_TYPE:=iso
@@ -250,7 +250,7 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 	$(foreach object,$(sort $(BUILDOBJ)),$(file >>$@,asm -arch $(ARCH) $(object:.o=.s) $(object)))
 	$(foreach step,$(BUILDSTEPS),$(file >>$@,$(subst |,$(SPACE),$(step))))
 	$(file >>$@,cp $(DIR_PKG)/kernel/src/$(KERNEL) $(KERNEL))
-	$(file >>$@,mkdir -parents on $(addprefix $(DIR_BUILDINITRD)/,boot bin kernel data/toffee $(addprefix data/,$(shell cd data && find $(RAMDISK_DATA) -type d))))
+	$(file >>$@,mkdir -parents on $(addprefix $(DIR_BUILDINITRD)/,boot bin kernel data/alfi data/toffee $(addprefix data/,$(shell cd data && find $(RAMDISK_DATA) -type d))))
 	$(file >>$@,cp $(KERNEL) $(DIR_BUILDINITRD)/boot)
 	$(foreach bin,$(INITRD_BIN),$(file >>$@,cp $(bin) $(DIR_BUILDINITRD)/bin))
 	$(foreach data,$(shell cd data && find $(RAMDISK_DATA) -type f),$(file >>$@,cp data/$(data) $(DIR_BUILDINITRD)/data/$(data)))

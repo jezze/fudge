@@ -19,6 +19,7 @@ INITRD_MQ:=\
 
 INITRD_ALFI:=\
     $(WM_ALFI) \
+    $(WPANEL_ALFI) \
     $(WUTILS_ALFI) \
 
 INITRD_TOFFEE:=\
