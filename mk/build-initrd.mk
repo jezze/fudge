@@ -12,6 +12,7 @@ INITRD_BIN:=\
     $(WUTILS_BIN) \
 
 INITRD_MQ:=\
+    $(KERNEL_MQ) \
     $(UTILS_MQ) \
     $(WM_MQ) \
     $(WPANEL_MQ) \

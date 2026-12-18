@@ -138,7 +138,7 @@ $(error No configuration in $(DIR_MK)/$(CONFIG).mk, set one with make <config> (
 endif
 else
 include $(DIR_MK)/$(ARCH)-$(LOADER).mk
-MODULES_ARCH:=$(firstword $(wildcard $(DIR_PKG)/kernel/mq/modules-$(ARCH)-$(LOADER).mq) $(DIR_PKG)/kernel/mq/modules-$(ARCH).mq)
+MODULES_ARCH:=$(DIR_PKG)/kernel/mq/modules-$(ARCH)-$(LOADER).mq
 include $(DIR_LIB)/rules.mk
 include $(DIR_PKG)/rules.mk
 include $(DIR_TEST)/rules.mk
