@@ -18,6 +18,7 @@ static unsigned int loaded;
 static unsigned int exists;
 static unsigned int saving;
 static unsigned int choosing;
+static char savedata[SAVESIZE];
 
 static void sendcursor(unsigned int position)
 {
@@ -199,44 +200,10 @@ static unsigned int replacefile(unsigned int target, unsigned int parent, char *
 static unsigned int writefile(void)
 {
 
-    unsigned int memtarget = fs_auth("mem:");
-    unsigned int memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
-    unsigned int memid = 0;
-    char *savedata = 0;
     unsigned int count = 0;
     unsigned int total = 0;
     unsigned int saved = 0;
-    unsigned int i;
     struct message *message;
-
-    for (i = 0; i < 64 && memparent && !memid; i++)
-    {
-
-        char name[32];
-
-        cstring_write_fmt(name, 32, 0, "wedit%u\\0", &i);
-
-        memid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
-
-    }
-
-    if (memid)
-    {
-
-        savedata = fs_mmap(memtarget, memid, SAVESIZE);
-
-        fs_remove(memtarget, memparent, memid);
-
-    }
-
-    if (!savedata)
-    {
-
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save %s, out of memory\n", path);
-
-        return 0;
-
-    }
 
     channel_sendtext(wm, MESSAGE_TYPE_WMREAD, "content");
 
@@ -274,8 +241,6 @@ static unsigned int writefile(void)
         }
 
     }
-
-    fs_munmap(memtarget, memid);
 
     if (total != count)
         channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save %s, the text is too large\n", path);
