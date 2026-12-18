@@ -227,7 +227,8 @@ $ sudo ./vmctrl disk_setup fudge.qcow2
 filesystem label, not by position (data/config/mount.mq): FUDGE_EFI as efi:,
 FUDGE_BOOT as boot:, FUDGE_ROOT as root:, FUDGE_HOME as home: and an ISO with the
 volume ID FUDGE_MEDIA as media:. disk_setup sets the first three; partitions without one of
-these labels are left alone. GRUB finds FUDGE_ROOT the same way to load bin/init.
+these labels are left alone. GRUB loads the kernel, ramdisk and bin/init from
+the boot partition.
 An image made before labels were added can be labelled in place with e2label and
 fatlabel (on the partitions after ./vmctrl disk_connect).
 

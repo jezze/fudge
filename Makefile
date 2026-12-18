@@ -45,7 +45,7 @@ check:
 check-full:
 	@cppcheck -I$(DIR_INCLUDE) -I$(DIR_LIB) -I$(DIR_SRC) --std=c89 --report-progress --xml --enable=all --check-level=exhaustive . 2> $(REPORT)
 
-install: $(DIR_INSTALL)/$(KERNEL) $(DIR_INSTALL)/$(RAMDISK) $(DIR_INSTALL)/$(INIT)
+install: $(DIR_INSTALL)/$(KERNEL) $(DIR_INSTALL)/$(RAMDISK) $(DIR_INSTALL)/bin/$(INIT)
 
 aarch64-virt:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
@@ -161,12 +161,14 @@ $(DIR_BUILD):
 	@echo BUILD $@
 	@mkdir -p $@
 
-$(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) | $(DIR_BUILD)
+$(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) $(DIR_SRC)/utils/$(INIT) | $(DIR_BUILD)
 	@echo BUILD BOOT $@
 	@rm -rf $@
 	@mkdir -p $@
 	@cp $(KERNEL) $@
 	@cp $(RAMDISK) $@
+	@mkdir -p $@/bin
+	@cp $(DIR_SRC)/utils/$(INIT) $@/bin
 	@mkdir -p $@/efi
 	@mkdir -p $@/grub
 	$(if $(wildcard grub/$(LOADER).cfg),@cp -f grub/$(LOADER).cfg $@/grub/grub.cfg)
@@ -220,7 +222,7 @@ $(DIR_ISO): $(KERNEL) $(RAMDISK) $(DIR_SRC)/utils/$(INIT)
 	@cp $(KERNEL) $@
 	@cp $(RAMDISK) $@
 	@cp $(DIR_SRC)/utils/$(INIT) $@/bin
-	@sed -e '/--set=fudgeroot/,/^$$/d' -e 's|($$fudgeroot)/bin/|/bin/|' grub/$(LOADER).cfg > $@/boot/grub/grub.cfg
+	@cp grub/$(LOADER).cfg $@/boot/grub/grub.cfg
 
 $(KERNEL): $(DIR_SRC)/kernel/$(KERNEL)
 	@echo KERNEL $@
@@ -273,6 +275,6 @@ $(DIR_INSTALL)/$(RAMDISK): $(RAMDISK)
 	@echo INSTALL $@
 	@install -m 644 $^ $@
 
-$(DIR_INSTALL)/$(INIT): $(DIR_SRC)/utils/$(INIT)
+$(DIR_INSTALL)/bin/$(INIT): $(DIR_SRC)/utils/$(INIT)
 	@echo INSTALL $@
-	@install -m 644 $^ $@
+	@install -D -m 644 $^ $@
