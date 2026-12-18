@@ -32,19 +32,28 @@ static unsigned int parse(struct mq_document *document, char *data, unsigned int
 
 }
 
-static unsigned int readfile(char *program, char *suffix, char *buffer)
+static unsigned int readpath(char *prefix, char *program, char *suffix, char *buffer)
 {
 
     char path[CONFIG_PATHSIZE];
     unsigned int target;
     unsigned int id;
 
-    cstring_write_fmt(path, CONFIG_PATHSIZE, 0, "initrd:data/config/%s%s\\0", program + fs_dirlength(program), suffix);
+    cstring_write_fmt(path, CONFIG_PATHSIZE, 0, "%s%s%s\\0", prefix, program + fs_dirlength(program), suffix);
 
     target = fs_auth(path);
     id = (target) ? fs_walk(target, 0, path) : 0;
 
     return (id) ? fs_read_full(target, id, buffer, CONFIG_DATASIZE, 0) : 0;
+
+}
+
+static unsigned int readfile(char *program, char *suffix, char *buffer)
+{
+
+    unsigned int count = readpath("initrd:data/config/", program, suffix, buffer);
+
+    return (count) ? count : readpath(CONFIG_ROOTPATH, program, suffix, buffer);
 
 }
 

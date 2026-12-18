@@ -13,7 +13,7 @@ $(B): $(O) $(L)
 	@$(LD) $(LD_FLAGS_BIN) -o $@ $^
 
 BIN:=$(BIN) $(B)
-PKGFILES:=$(PKGFILES) $(addsuffix :bin,$(B))
+PKGFILES:=$(PKGFILES) $(addsuffix :bin,$(B)) $(addsuffix :data/config,$(wildcard $(addsuffix .mq,$(B)) $(addsuffix .mqs,$(B)) $(addsuffix -*.mq,$(B)) $(addsuffix -*.mqs,$(B))))
 BUILDOBJ:=$(BUILDOBJ) $(O)
 BUILDSTEPS:=$(BUILDSTEPS) $(subst $(SPACE),|,elflink $(strip $(O) $(L) $(B)))
 OBJ:=$(OBJ) $(O)

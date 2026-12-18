@@ -265,10 +265,17 @@ static unsigned int loaddocument(struct mq_document *document, char *prefix, str
 
 }
 
+static unsigned int loadconfig(struct mq_document *document, struct mq_text key, char *suffix)
+{
+
+    return loaddocument(document, config_getstring("path"), key, suffix) || loaddocument(document, CONFIG_ROOTPATH, key, suffix);
+
+}
+
 static unsigned int loadsaved(struct mq_document *document, struct mq_text key)
 {
 
-    return loaddocument(document, CONFIG_STATEPATH, key, ".mq") || loaddocument(document, config_getstring("path"), key, ".mq");
+    return loaddocument(document, CONFIG_STATEPATH, key, ".mq") || loadconfig(document, key, ".mq");
 
 }
 
@@ -504,7 +511,7 @@ static unsigned int storesection(struct mq_text key, struct mq_text value)
     if (!mq_parse(&out))
         return 0;
 
-    if (loaddocument(&schema, config_getstring("path"), key, ".mqs"))
+    if (loadconfig(&schema, key, ".mqs"))
     {
 
         unsigned int merging = loadsaved(&state, key);
@@ -615,10 +622,10 @@ static void prunesection(struct mq_text key)
     unsigned int field = MQ_NONE;
     unsigned int changed = 0;
 
-    if (!loaddocument(&schema, config_getstring("path"), key, ".mqs") || !loaddocument(&out, CONFIG_STATEPATH, key, ".mq"))
+    if (!loadconfig(&schema, key, ".mqs") || !loaddocument(&out, CONFIG_STATEPATH, key, ".mq"))
         return;
 
-    loaddocument(&disk, config_getstring("path"), key, ".mq");
+    loadconfig(&disk, key, ".mq");
 
     while ((field = nextrecords(field)) != MQ_NONE && out.nnodes)
         changed |= prunerecords(field);
