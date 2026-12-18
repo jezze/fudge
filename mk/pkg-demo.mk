@@ -2,7 +2,7 @@ DEMO_BIN:=\
     $(DIR_PKG)/demo/src/demo \
 
 DEMO_MQ:=\
-    $(DIR_PKG)/demo/schema/demo.mqs \
+    $(DIR_PKG)/demo/mq/demo.mqs \
 
 $(DIR_BUILDPKG)/demo.tar.gz: $(DEMO_BIN) $(DEMO_MQ)
 	@echo PKG $@

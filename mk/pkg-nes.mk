@@ -2,16 +2,20 @@ NES_BIN:=\
     $(DIR_PKG)/nes/src/nes \
 
 NES_MQ:=\
-    $(DIR_PKG)/nes/schema/nes.mqs \
+    $(DIR_PKG)/nes/mq/nes.mqs \
 
 NES_ALFI:=\
     $(DIR_PKG)/nes/alfi/nes.alfi \
 
-$(DIR_BUILDPKG)/nes.tar.gz: $(NES_BIN) $(NES_MQ) $(NES_ALFI)
+NES_ROM:=\
+    $(DIR_PKG)/nes/rom/wolfling14.nes \
+
+$(DIR_BUILDPKG)/nes.tar.gz: $(NES_BIN) $(NES_MQ) $(NES_ALFI) $(NES_ROM)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/nes
-	@mkdir -p $(DIR_BUILDPKG)/nes/bin $(DIR_BUILDPKG)/nes/data/mq $(DIR_BUILDPKG)/nes/data/alfi
+	@mkdir -p $(DIR_BUILDPKG)/nes/bin $(DIR_BUILDPKG)/nes/data/mq $(DIR_BUILDPKG)/nes/data/alfi $(DIR_BUILDPKG)/nes/data/nes
 	@cp $(NES_BIN) $(DIR_BUILDPKG)/nes/bin
 	@cp $(NES_MQ) $(DIR_BUILDPKG)/nes/data/mq
 	@cp $(NES_ALFI) $(DIR_BUILDPKG)/nes/data/alfi
+	@cp $(NES_ROM) $(DIR_BUILDPKG)/nes/data/nes
 	@tar -czf $@ -C $(DIR_BUILDPKG)/nes .

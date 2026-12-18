@@ -2,7 +2,7 @@ ASM_BIN:=\
     $(DIR_PKG)/asm/src/asm \
 
 ASM_MQ:=\
-    $(DIR_PKG)/asm/schema/asm.mqs \
+    $(DIR_PKG)/asm/mq/asm.mqs \
 
 $(DIR_BUILDPKG)/asm.tar.gz: $(ASM_BIN) $(ASM_MQ)
 	@echo PKG $@

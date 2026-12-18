@@ -4,9 +4,9 @@ WPANEL_BIN:=\
     $(DIR_PKG)/wpanel/src/wnotify \
 
 WPANEL_MQ:=\
-    $(DIR_PKG)/wpanel/schema/walfi.mqs \
-    $(DIR_PKG)/wpanel/schema/wclock.mqs \
-    $(DIR_PKG)/wpanel/schema/wnotify.mqs \
+    $(DIR_PKG)/wpanel/mq/walfi.mqs \
+    $(DIR_PKG)/wpanel/mq/wclock.mqs \
+    $(DIR_PKG)/wpanel/mq/wnotify.mqs \
 
 WPANEL_ALFI:=\
     $(DIR_PKG)/wpanel/alfi/menu.alfi \

@@ -12,17 +12,17 @@ WUTILS_BIN:=\
     $(DIR_PKG)/wutils/src/wimage \
 
 WUTILS_MQ:=\
-    $(DIR_PKG)/wutils/schema/wabout.mqs \
-    $(DIR_PKG)/wutils/schema/wdisk.mqs \
-    $(DIR_PKG)/wutils/schema/wmonitor.mqs \
-    $(DIR_PKG)/wutils/schema/winstall.mqs \
-    $(DIR_PKG)/wutils/schema/wedit.mqs \
-    $(DIR_PKG)/wutils/schema/wcalc.mqs \
-    $(DIR_PKG)/wutils/schema/wfile.mqs \
-    $(DIR_PKG)/wutils/schema/wconnect.mqs \
-    $(DIR_PKG)/wutils/schema/wshell.mqs \
-    $(DIR_PKG)/wutils/schema/wsettings.mqs \
-    $(DIR_PKG)/wutils/schema/wimage.mqs \
+    $(DIR_PKG)/wutils/mq/wabout.mqs \
+    $(DIR_PKG)/wutils/mq/wdisk.mqs \
+    $(DIR_PKG)/wutils/mq/wmonitor.mqs \
+    $(DIR_PKG)/wutils/mq/winstall.mqs \
+    $(DIR_PKG)/wutils/mq/wedit.mqs \
+    $(DIR_PKG)/wutils/mq/wcalc.mqs \
+    $(DIR_PKG)/wutils/mq/wfile.mqs \
+    $(DIR_PKG)/wutils/mq/wconnect.mqs \
+    $(DIR_PKG)/wutils/mq/wshell.mqs \
+    $(DIR_PKG)/wutils/mq/wsettings.mqs \
+    $(DIR_PKG)/wutils/mq/wimage.mqs \
 
 WUTILS_ALFI:=\
     $(DIR_PKG)/wutils/alfi/wabout.alfi \

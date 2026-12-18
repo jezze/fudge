@@ -2,7 +2,7 @@ BROWSER_BIN:=\
     $(DIR_PKG)/browser/src/browser \
 
 BROWSER_MQ:=\
-    $(DIR_PKG)/browser/schema/browser.mqs \
+    $(DIR_PKG)/browser/mq/browser.mqs \
 
 BROWSER_ALFI:=\
     $(DIR_PKG)/browser/alfi/browser.alfi \

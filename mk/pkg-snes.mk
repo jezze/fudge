@@ -2,7 +2,7 @@ SNES_BIN:=\
     $(DIR_PKG)/snes/src/snes \
 
 SNES_MQ:=\
-    $(DIR_PKG)/snes/schema/snes.mqs \
+    $(DIR_PKG)/snes/mq/snes.mqs \
 
 SNES_ALFI:=\
     $(DIR_PKG)/snes/alfi/snes.alfi \
