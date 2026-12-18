@@ -2,10 +2,10 @@ SNES_BIN:=\
     $(DIR_SRC)/snes/snes \
 
 SNES_CONFIG:=\
-    $(DIR_SRC)/snes/snes.mqs \
+    $(DIR_SRC)/snes/mqs/snes.mqs \
 
 SNES_ALFI:=\
-    $(DIR_SRC)/snes/snes.alfi \
+    $(DIR_SRC)/snes/alfi/snes.alfi \
 
 $(DIR_BUILDPKG)/snes.tar.gz: $(SNES_BIN) $(SNES_CONFIG) $(SNES_ALFI)
 	@echo PKG $@

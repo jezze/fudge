@@ -4,9 +4,9 @@ WPANEL_BIN:=\
     $(DIR_SRC)/wpanel/wnotify \
 
 WPANEL_CONFIG:=\
-    $(DIR_SRC)/wpanel/walfi.mqs \
-    $(DIR_SRC)/wpanel/wclock.mqs \
-    $(DIR_SRC)/wpanel/wnotify.mqs \
+    $(DIR_SRC)/wpanel/mqs/walfi.mqs \
+    $(DIR_SRC)/wpanel/mqs/wclock.mqs \
+    $(DIR_SRC)/wpanel/mqs/wnotify.mqs \
 
 $(DIR_BUILDPKG)/wpanel.tar.gz: $(WPANEL_BIN) $(WPANEL_CONFIG)
 	@echo PKG $@
