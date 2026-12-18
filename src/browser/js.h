@@ -19,7 +19,7 @@
 #define JS_INTERNS                      65536
 #define JS_LISTENERS                    1024
 #define JS_OBSERVATIONS                 64
-#define JS_NATIVES                      576
+#define JS_NATIVES                      640
 #define JS_TIMERS                       256
 #define JS_PROMISES                     4096
 #define JS_REACTIONS                    4096

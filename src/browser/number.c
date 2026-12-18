@@ -1,6 +1,8 @@
 #include <fudge.h>
 #include "number.h"
 
+#define TINYPOWER                       300
+
 #define LN2HI                           6.93147180369123816490e-01
 #define LN2LO                           1.90821492927058770002e-10
 #define PIO2HI                          1.57079632673412561417e+00
@@ -116,6 +118,9 @@ static double power10(int n)
     double result = 1.0;
     double base = 10.0;
     unsigned int count = (n < 0) ? -n : n;
+
+    if (n < -TINYPOWER)
+        return power10(n + TINYPOWER) / power10(TINYPOWER);
 
     while (count)
     {
@@ -707,7 +712,7 @@ static struct digits shortest(double value, char *digits)
     {
 
         int shift = (int)precision - 1 - exponent;
-        double scaled = number_round((shift >= 0) ? value * power10(shift) : value / power10(-shift));
+        double scaled = number_round((shift > TINYPOWER) ? value * power10(shift - TINYPOWER) * power10(TINYPOWER) : (shift >= 0) ? value * power10(shift) : value / power10(-shift));
         int top = exponent;
         char text[NUMBER_TEXTSIZE + 8];
         unsigned int count;
