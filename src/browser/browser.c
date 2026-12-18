@@ -3017,7 +3017,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        char *alfi = "initrd:data/alfi/browser.alfi";
+        char *alfi = "root:data/alfi/browser.alfi";
         char *url = (starturl[0]) ? starturl : config_getstring("url");
 
         createimage(&engine, createimage(&tables, createimage(&heap, createimage(&images[1], createimage(&images[0], 0)))));

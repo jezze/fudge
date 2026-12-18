@@ -5567,9 +5567,6 @@ static void setsettings(unsigned int source, char *data, unsigned int count)
     cstring_write_fmt(path, REFERENCESIZE, 0, "%wdata/config/%w.mqs\\0", alfi, &volume, alfi + dir, &name);
 
     if (!hassettings(path))
-        cstring_write_fmt(path, REFERENCESIZE, 0, "%s%w.mqs\\0", CONFIG_ROOTPATH, alfi + dir, &name);
-
-    if (!hassettings(path))
         path[0] = '\0';
 
     while ((current = pool_nextsource(current, source)))

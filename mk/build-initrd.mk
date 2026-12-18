@@ -17,6 +17,10 @@ INITRD_CONFIG:=\
     $(WPANEL_CONFIG) \
     $(WUTILS_CONFIG) \
 
+INITRD_ALFI:=\
+    $(WM_ALFI) \
+    $(WUTILS_ALFI) \
+
 ifneq ($(filter x86 x86_64,$(ARCH)),)
 INITRD_PKG:=$(INITRD_PKG) $(DIR_BUILDPKG)/demo.tar.gz
 INITRD_BIN:=$(INITRD_BIN) $(DEMO_BIN)

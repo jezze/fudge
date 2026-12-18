@@ -812,7 +812,7 @@ static unsigned int createscreen(void)
 static void showwindow(void)
 {
 
-    char *alfi = "initrd:data/alfi/pop.alfi";
+    char *alfi = "root:data/alfi/pop.alfi";
     unsigned int width = SCREENWIDTH;
     unsigned int height = SCREENHEIGHT;
 

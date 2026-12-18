@@ -658,7 +658,7 @@ static void destroyscreen(void)
 static void showwindow(char *path)
 {
 
-    char *alfi = "initrd:data/alfi/nes.alfi";
+    char *alfi = "root:data/alfi/nes.alfi";
     unsigned int width = VISIBLE_DOTS;
     unsigned int height = VISIBLE_SCANLINES;
 
