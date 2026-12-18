@@ -7,7 +7,6 @@
 **.raw
 build/
 iso/
-pkg/
 /fudge
 /fs-uae/hd/fudgeboot
 fudge.cpio

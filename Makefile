@@ -21,7 +21,6 @@ DIR_BUILDUEFI:=$(DIR_BUILD)/uefi
 DIR_INCLUDE:=include
 DIR_ISO:=iso
 DIR_MK:=mk
-DIR_PKG:=pkg
 DIR_LIB:=lib
 DIR_SRC:=src
 DIR_TEST:=test
@@ -37,7 +36,7 @@ BUILDFILE:=$(KERNEL).build
 all: $(DIR_BUILDBOOT) $(DIR_BUILDROOT) $(DIR_BUILDUEFI)
 
 clean:
-	@rm -rf $(DIR_BUILD) $(DIR_ISO) $(DIR_PKG) $(KERNEL) $(RAMDISK) $(ISO) $(OBJ) $(DEP) $(LIB) $(BIN) $(KBIN) $(KMAP) $(KMOD) $(REPORT) $(TESTBIN) $(TESTRAMDISK) $(TESTISO)
+	@rm -rf $(DIR_BUILD) $(DIR_ISO) $(KERNEL) $(RAMDISK) $(ISO) $(OBJ) $(DEP) $(LIB) $(BIN) $(KBIN) $(KMAP) $(KMOD) $(REPORT) $(TESTBIN) $(TESTRAMDISK) $(TESTISO)
 
 check:
 	@cppcheck -I$(DIR_INCLUDE) -I$(DIR_LIB) -I$(DIR_SRC) --std=c89 --report-progress --xml --enable=all --check-level=exhaustive --suppress=unusedStructMember --suppress=constParameterPointer --suppress=constVariablePointer --suppress=constParameterCallback --suppress=unusedFunction --suppress=cert-API01-C --suppress=cert-EXP15-C --suppress=cert-STR05-C . 2> $(REPORT)
@@ -173,7 +172,7 @@ $(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) $(DIR_SRC)/utils/$(INIT) | $(DIR_BUILD)
 	@mkdir -p $@/grub
 	$(if $(wildcard grub/$(LOADER).cfg),@cp -f grub/$(LOADER).cfg $@/grub/grub.cfg)
 
-$(DIR_BUILDINITRD): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(INITRD_PKG))) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
+$(DIR_BUILDINITRD): $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(filter $(PKG),$(INITRD_PKG))) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
 	@echo BUILD INITRD $@
 	@rm -rf $@
 	@mkdir -p $@
@@ -182,11 +181,13 @@ $(DIR_BUILDINITRD): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(INITRD_PK
 	@cp -r $(addprefix data/,$(RAMDISK_DATA)) $@/data
 	@cp $(MODULES_ARCH) $@/data/config/modules-arch.mq
 
-$(DIR_BUILDROOT): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(ROOT_PKG))) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find $(addprefix data/,$(ROOT_DATA))) | $(DIR_BUILD)
+$(DIR_BUILDROOT): $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(PKG)) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find $(addprefix data/,$(ROOT_DATA))) | $(DIR_BUILD)
 	@echo BUILD ROOT $@
 	@rm -rf $@
 	@mkdir -p $@
-	@for pkg in $(filter %.tar.gz,$^); do tar -xzf $$pkg -C $@ || exit 1; done
+	@for pkg in $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(filter $(PKG),$(ROOT_PKG))); do tar -xzf $$pkg -C $@ || exit 1; done
+	@mkdir -p $@/pkg
+	@cp $(patsubst %,$(DIR_BUILDPKG)/%.tar.gz,$(PKG)) $@/pkg
 	@mkdir -p $@/boot
 	@mkdir -p $@/lib
 	@cp $(LIB) $@/lib
@@ -198,12 +199,12 @@ $(DIR_BUILDSRC): | $(DIR_BUILD)
 	@echo BUILD $@
 	@mkdir -p $@
 
-$(DIR_PKG):
+$(DIR_BUILDPKG): | $(DIR_BUILD)
 	@echo BUILD $@
 	@mkdir -p $@
 
 .SECONDEXPANSION:
-$(DIR_PKG)/%.tar.gz: $$(call PKGDEPSOF,$$*) | $(DIR_PKG)
+$(DIR_BUILDPKG)/%.tar.gz: $$(call PKGDEPSOF,$$*) | $(DIR_BUILDPKG)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/$*
 	@for file in $(call PKGFILESOF,$*); do mkdir -p $(DIR_BUILDPKG)/$*/$${file#*:} && cp $${file%:*} $(DIR_BUILDPKG)/$*/$${file#*:} || exit 1; done
