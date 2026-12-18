@@ -32,8 +32,6 @@
 #define SCROLL_STEP         4
 #define MOUSE_RAMP          8
 #define FONTS               4
-#define ROOT                1
-#define ROOTRECORDS         2
 #define VIDEOS              4
 #define ANYVIDEO            VIDEOS
 #define INPUTS              16
@@ -85,21 +83,6 @@
 #define SCROLL_PAGEMIN      16
 #define CONFIG_LINKS        "wm video keyboard mouse touch wm-bindings"
 #define BINDINGS_LIST       "wm-bindings.binding"
-
-struct listing
-{
-
-    struct record records[ROOTRECORDS];
-
-};
-
-struct statresult
-{
-
-    struct message_statresponse response;
-    struct record record;
-
-};
 
 struct video
 {
@@ -4075,89 +4058,6 @@ static void onkeyrelease(struct message *message)
 
 }
 
-static unsigned int walk(unsigned int parent, unsigned int length, char *path)
-{
-
-    if (!parent || parent == ROOT)
-    {
-
-        unsigned int offset = 0;
-
-        while (offset < length)
-        {
-
-            char *cp = path + offset;
-            unsigned int cl = buffer_findbyte(cp, length - offset, '/');
-
-            if (cl > 2 || (cl && !buffer_match(cp, "..", cl)))
-                return 0;
-
-            offset += cl + 1;
-
-        }
-
-        return ROOT;
-
-    }
-
-    return 0;
-
-}
-
-static void onreadrequest(struct message *message)
-{
-
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
-    struct listing *listing = (request) ? page_address(request->page) : 0;
-    unsigned int c = 0;
-    unsigned int i;
-
-    if (!listing)
-        return;
-
-    for (i = request->offset; request->id == ROOT && i < ROOTRECORDS && (c + 1) * sizeof (struct record) <= request->count; i++)
-        record_init(&listing->records[c++], ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
-
-    channel_give(message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
-
-}
-
-static void onstatrequest(struct message *message)
-{
-
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
-    struct statresult result;
-
-    if (request)
-    {
-
-        record_init(&result.record, ROOT, RECORD_TYPE_DIRECTORY, 0, 1, 1, ".");
-
-        result.response.count = (request->id == ROOT) ? sizeof (struct record) : 0;
-
-        channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + result.response.count, &result);
-
-    }
-
-}
-
-static void onwalkrequest(struct message *message)
-{
-
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
-    struct message_walkresponse response;
-
-    if (request)
-    {
-
-        response.id = walk(request->parent, request->length, (char *)(request + 1));
-
-        channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
-
-    }
-
-}
-
 static void onmain(struct message *message)
 {
 
@@ -5724,9 +5624,6 @@ void init(void)
     render_init();
     bindinput(1);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);
-    channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);
-    channel_bind(MESSAGE_TYPE_WALKREQUEST, onwalkrequest);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_WMFLUSH, onwmflush);

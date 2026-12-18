@@ -11,27 +11,10 @@
 #define SMOOTH                          16
 #define MARGIN                          (RATE / 50 * FRAMESIZE)
 #define STRETCH                         1000
-#define ROOT                            1
-#define ROOTRECORDS                     2
 #define DEVICES                         4
 #define DEVICENAME                      32
 #define VOLUME_FULL                     100
 #define PATHSIZE                        64
-
-struct listing
-{
-
-    struct record records[ROOTRECORDS];
-
-};
-
-struct statresult
-{
-
-    struct message_statresponse response;
-    struct record record;
-
-};
 
 struct client
 {
@@ -672,94 +655,6 @@ static void onchange(struct message *message)
 
 }
 
-static unsigned int walk(unsigned int parent, unsigned int length, char *path)
-{
-
-    if (!parent || parent == ROOT)
-    {
-
-        unsigned int offset = 0;
-
-        while (offset < length)
-        {
-
-            char *cp = path + offset;
-            unsigned int cl = buffer_findbyte(cp, length - offset, '/');
-
-            if (cl > 2 || (cl && !buffer_match(cp, "..", cl)))
-                return 0;
-
-            offset += cl + 1;
-
-        }
-
-        return ROOT;
-
-    }
-
-    return 0;
-
-}
-
-static void onreadrequest(struct message *message)
-{
-
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
-    struct listing *listing = (request) ? page_address(request->page) : 0;
-
-    if (listing)
-    {
-
-        unsigned int c = 0;
-        unsigned int i;
-
-        for (i = request->offset; request->id == ROOT && i < ROOTRECORDS && (c + 1) * sizeof (struct record) <= request->count; i++)
-            record_init(&listing->records[c++], ROOT, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
-
-        channel_give(message->source, MESSAGE_TYPE_DATA, c * sizeof (struct record), listing);
-
-    }
-
-}
-
-static void onstatrequest(struct message *message)
-{
-
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
-
-    if (request)
-    {
-
-        struct statresult result;
-
-        record_init(&result.record, ROOT, RECORD_TYPE_DIRECTORY, 0, 1, 1, ".");
-
-        result.response.count = (request->id == ROOT) ? sizeof (struct record) : 0;
-
-        channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + result.response.count, &result);
-
-    }
-
-}
-
-static void onwalkrequest(struct message *message)
-{
-
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
-
-    if (request)
-    {
-
-        struct message_walkresponse response;
-
-        response.id = walk(request->parent, request->length, (char *)(request + 1));
-
-        channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
-
-    }
-
-}
-
 static void onmain(struct message *message)
 {
 
@@ -837,10 +732,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_READREQUEST, onreadrequest);
-    channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-    channel_bind(MESSAGE_TYPE_WALKREQUEST, onwalkrequest);
 
 }
 
