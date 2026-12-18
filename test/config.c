@@ -136,11 +136,11 @@ static void checkoptions(unsigned int source)
 {
 
     char text[MESSAGE_SIZE];
-    unsigned int count = config_writeusage("initrd:bin/doom", text, MESSAGE_SIZE);
+    unsigned int count = config_writeusage("initrd:bin/automount", text, MESSAGE_SIZE);
 
     option(source, "wm", "service", 1, "service");
     option(source, "initrd:bin/wm", "lay", 1, "layout");
-    option(source, "doom", "vol", 1, "volume");
+    option(source, "automount", "part", 1, "partition");
     option(source, "wm", "se", 2, "service, settings");
     option(source, "wm", "volum", 0, "");
     option(source, "mouse", "devices", 0, "");
@@ -148,8 +148,8 @@ static void checkoptions(unsigned int source)
     option(source, "echo", "h", 1, "help");
     option(source, "echo", "x", 0, "");
 
-    if (count < 17 || !buffer_match(text, "Options for doom:", 17))
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the usage of doom was not written\n");
+    if (count < 22 || !buffer_match(text, "Options for automount:", 22))
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the usage of automount was not written\n");
 
 }
 
