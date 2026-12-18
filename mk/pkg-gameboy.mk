@@ -1,11 +1,11 @@
 GAMEBOY_BIN:=\
-    $(DIR_SRC)/gameboy/gameboy \
+    $(DIR_PKG)/gameboy/src/gameboy \
 
 GAMEBOY_MQ:=\
-    $(DIR_SRC)/gameboy/schema/gameboy.mqs \
+    $(DIR_PKG)/gameboy/schema/gameboy.mqs \
 
 GAMEBOY_ALFI:=\
-    $(DIR_SRC)/gameboy/alfi/gameboy.alfi \
+    $(DIR_PKG)/gameboy/alfi/gameboy.alfi \
 
 $(DIR_BUILDPKG)/gameboy.tar.gz: $(GAMEBOY_BIN) $(GAMEBOY_MQ) $(GAMEBOY_ALFI)
 	@echo PKG $@

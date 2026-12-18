@@ -1,5 +1,5 @@
 KERNEL_BOOT:=\
-    $(DIR_SRC)/kernel/$(KERNEL) \
+    $(DIR_PKG)/kernel/src/$(KERNEL) \
 
 $(DIR_BUILDPKG)/kernel.tar.gz: $(KERNEL_BOOT) $(KMAP) $(KMOD)
 	@echo PKG $@

@@ -1,11 +1,11 @@
 NES_BIN:=\
-    $(DIR_SRC)/nes/nes \
+    $(DIR_PKG)/nes/src/nes \
 
 NES_MQ:=\
-    $(DIR_SRC)/nes/schema/nes.mqs \
+    $(DIR_PKG)/nes/schema/nes.mqs \
 
 NES_ALFI:=\
-    $(DIR_SRC)/nes/alfi/nes.alfi \
+    $(DIR_PKG)/nes/alfi/nes.alfi \
 
 $(DIR_BUILDPKG)/nes.tar.gz: $(NES_BIN) $(NES_MQ) $(NES_ALFI)
 	@echo PKG $@

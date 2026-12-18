@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include <cpu.h>
 #include <arch.h>
-#include <kernel/x86/udebug.h>
+#include <kernel/src/x86/udebug.h>
 #include <binary.h>
 #include <disk.h>
 #include <mboot2/cpio.h>

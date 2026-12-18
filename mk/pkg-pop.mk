@@ -1,11 +1,11 @@
 POP_BIN:=\
-    $(DIR_SRC)/pop/pop \
+    $(DIR_PKG)/pop/src/pop \
 
 POP_MQ:=\
-    $(DIR_SRC)/pop/schema/pop.mqs \
+    $(DIR_PKG)/pop/schema/pop.mqs \
 
 POP_ALFI:=\
-    $(DIR_SRC)/pop/alfi/pop.alfi \
+    $(DIR_PKG)/pop/alfi/pop.alfi \
 
 $(DIR_BUILDPKG)/pop.tar.gz: $(POP_BIN) $(POP_MQ) $(POP_ALFI)
 	@echo PKG $@

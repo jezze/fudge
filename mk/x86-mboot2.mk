@@ -12,7 +12,7 @@ LD_FLAGS_BIN=-s -static -nostdlib
 LD_FLAGS_KBIN=-static -nostdlib -T$(DIR_MK)/x86-mboot2.ld
 LD_FLAGS_KMOD=-T$(DIR_MK)/kmod.ld -r
 NM_FLAGS=-gp
-PP_FLAGS=-Wall -Werror -nostdinc -std=c89 -pedantic -E -I$(DIR_INCLUDE) -I$(DIR_LIB) -I$(DIR_SRC) -I$(DIR_SRC)/kernel/$(ARCH)
+PP_FLAGS=-Wall -Werror -nostdinc -std=c89 -pedantic -E -I$(DIR_INCLUDE) -I$(DIR_LIB) -I$(DIR_PKG) -I$(DIR_PKG)/kernel/src -I$(DIR_PKG)/kernel/src/$(ARCH)
 
 %.i: %.c
 	@echo PP $@

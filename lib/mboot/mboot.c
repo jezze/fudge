@@ -1,7 +1,7 @@
 #include <fudge.h>
 #include <kernel.h>
-#include <kernel/x86/cpu.h>
-#include <kernel/x86/arch.h>
+#include <kernel/src/x86/cpu.h>
+#include <kernel/src/x86/arch.h>
 #include <binary.h>
 #include <disk.h>
 #include "cpio.h"

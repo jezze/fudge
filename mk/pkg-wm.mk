@@ -1,36 +1,36 @@
 WM_BIN:=\
-    $(DIR_SRC)/wm/wm \
+    $(DIR_PKG)/wm/src/wm \
 
 WM_MQ:=\
-    $(DIR_SRC)/wm/schema/wm.mq \
-    $(DIR_SRC)/wm/schema/wm.mqs \
-    $(DIR_SRC)/wm/schema/wm-bindings.mq \
-    $(DIR_SRC)/wm/schema/wm-filetypes.mq \
-    $(DIR_SRC)/wm/schema/wm-theme-default.mq \
-    $(DIR_SRC)/wm/schema/wm-bindings.mqs \
-    $(DIR_SRC)/wm/schema/wm-filetypes.mqs \
+    $(DIR_PKG)/wm/schema/wm.mq \
+    $(DIR_PKG)/wm/schema/wm.mqs \
+    $(DIR_PKG)/wm/schema/wm-bindings.mq \
+    $(DIR_PKG)/wm/schema/wm-filetypes.mq \
+    $(DIR_PKG)/wm/schema/wm-theme-default.mq \
+    $(DIR_PKG)/wm/schema/wm-bindings.mqs \
+    $(DIR_PKG)/wm/schema/wm-filetypes.mqs \
 
 WM_ALFI:=\
-    $(DIR_SRC)/wm/alfi/wm.alfi \
+    $(DIR_PKG)/wm/alfi/wm.alfi \
 
 WM_TOFFEE:=\
-    $(DIR_SRC)/wm/toffee/arrow.tof \
-    $(DIR_SRC)/wm/toffee/arrowdown.tof \
-    $(DIR_SRC)/wm/toffee/arrowleft.tof \
-    $(DIR_SRC)/wm/toffee/arrowright.tof \
-    $(DIR_SRC)/wm/toffee/critical.tof \
-    $(DIR_SRC)/wm/toffee/directory.tof \
-    $(DIR_SRC)/wm/toffee/error.tof \
-    $(DIR_SRC)/wm/toffee/file.tof \
-    $(DIR_SRC)/wm/toffee/hamburger.tof \
-    $(DIR_SRC)/wm/toffee/hand.tof \
-    $(DIR_SRC)/wm/toffee/info.tof \
-    $(DIR_SRC)/wm/toffee/maximize.tof \
-    $(DIR_SRC)/wm/toffee/power.tof \
-    $(DIR_SRC)/wm/toffee/settings.tof \
-    $(DIR_SRC)/wm/toffee/text.tof \
-    $(DIR_SRC)/wm/toffee/warning.tof \
-    $(DIR_SRC)/wm/toffee/x.tof \
+    $(DIR_PKG)/wm/toffee/arrow.tof \
+    $(DIR_PKG)/wm/toffee/arrowdown.tof \
+    $(DIR_PKG)/wm/toffee/arrowleft.tof \
+    $(DIR_PKG)/wm/toffee/arrowright.tof \
+    $(DIR_PKG)/wm/toffee/critical.tof \
+    $(DIR_PKG)/wm/toffee/directory.tof \
+    $(DIR_PKG)/wm/toffee/error.tof \
+    $(DIR_PKG)/wm/toffee/file.tof \
+    $(DIR_PKG)/wm/toffee/hamburger.tof \
+    $(DIR_PKG)/wm/toffee/hand.tof \
+    $(DIR_PKG)/wm/toffee/info.tof \
+    $(DIR_PKG)/wm/toffee/maximize.tof \
+    $(DIR_PKG)/wm/toffee/power.tof \
+    $(DIR_PKG)/wm/toffee/settings.tof \
+    $(DIR_PKG)/wm/toffee/text.tof \
+    $(DIR_PKG)/wm/toffee/warning.tof \
+    $(DIR_PKG)/wm/toffee/x.tof \
 
 $(DIR_BUILDPKG)/wm.tar.gz: $(WM_BIN) $(WM_MQ) $(WM_ALFI) $(WM_TOFFEE)
 	@echo PKG $@

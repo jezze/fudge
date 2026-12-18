@@ -1,11 +1,11 @@
 BROWSER_BIN:=\
-    $(DIR_SRC)/browser/browser \
+    $(DIR_PKG)/browser/src/browser \
 
 BROWSER_MQ:=\
-    $(DIR_SRC)/browser/schema/browser.mqs \
+    $(DIR_PKG)/browser/schema/browser.mqs \
 
 BROWSER_ALFI:=\
-    $(DIR_SRC)/browser/alfi/browser.alfi \
+    $(DIR_PKG)/browser/alfi/browser.alfi \
 
 $(DIR_BUILDPKG)/browser.tar.gz: $(BROWSER_BIN) $(BROWSER_MQ) $(BROWSER_ALFI)
 	@echo PKG $@

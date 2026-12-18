@@ -1,12 +1,12 @@
 WPANEL_BIN:=\
-    $(DIR_SRC)/wpanel/walfi \
-    $(DIR_SRC)/wpanel/wclock \
-    $(DIR_SRC)/wpanel/wnotify \
+    $(DIR_PKG)/wpanel/src/walfi \
+    $(DIR_PKG)/wpanel/src/wclock \
+    $(DIR_PKG)/wpanel/src/wnotify \
 
 WPANEL_MQ:=\
-    $(DIR_SRC)/wpanel/schema/walfi.mqs \
-    $(DIR_SRC)/wpanel/schema/wclock.mqs \
-    $(DIR_SRC)/wpanel/schema/wnotify.mqs \
+    $(DIR_PKG)/wpanel/schema/walfi.mqs \
+    $(DIR_PKG)/wpanel/schema/wclock.mqs \
+    $(DIR_PKG)/wpanel/schema/wnotify.mqs \
 
 $(DIR_BUILDPKG)/wpanel.tar.gz: $(WPANEL_BIN) $(WPANEL_MQ)
 	@echo PKG $@

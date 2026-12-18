@@ -1,11 +1,11 @@
 DOOM_BIN:=\
-    $(DIR_SRC)/doom/doom \
+    $(DIR_PKG)/doom/src/doom \
 
 DOOM_MQ:=\
-    $(DIR_SRC)/doom/schema/doom.mqs \
+    $(DIR_PKG)/doom/schema/doom.mqs \
 
 DOOM_ALFI:=\
-    $(DIR_SRC)/doom/alfi/doom.alfi \
+    $(DIR_PKG)/doom/alfi/doom.alfi \
 
 $(DIR_BUILDPKG)/doom.tar.gz: $(DOOM_BIN) $(DOOM_MQ) $(DOOM_ALFI)
 	@echo PKG $@
