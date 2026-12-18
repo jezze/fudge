@@ -1,6 +1,7 @@
 INITRD_PKG:=\
     $(DIR_BUILDPKG)/kernel.tar.gz \
     $(DIR_BUILDPKG)/utils.tar.gz \
+    $(DIR_BUILDPKG)/volume-initrd.tar.gz \
     $(DIR_BUILDPKG)/wm.tar.gz \
     $(DIR_BUILDPKG)/wpanel.tar.gz \
     $(DIR_BUILDPKG)/wutils.tar.gz \
