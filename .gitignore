@@ -6,7 +6,6 @@
 **.qcow2
 **.raw
 build/
-iso/
 /fudge
 /fs-uae/hd/fudgeboot
 fudge.cpio

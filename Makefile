@@ -11,13 +11,13 @@ DIR_BUILD:=build
 DIR_BUILDBOOT:=$(DIR_BUILD)/boot
 DIR_BUILDPKG:=$(DIR_BUILD)/pkg
 DIR_BUILDINITRD:=$(DIR_BUILD)/initrd
+DIR_BUILDISO:=$(DIR_BUILD)/iso
 DIR_BUILDTESTINITRD:=$(DIR_BUILD)/testinitrd
 DIR_BUILDTESTISO:=$(DIR_BUILD)/testiso
 DIR_BUILDROOT:=$(DIR_BUILD)/root
 DIR_BUILDSRC:=$(DIR_BUILD)/src
 DIR_BUILDUEFI:=$(DIR_BUILD)/uefi
 DIR_INCLUDE:=include
-DIR_ISO:=iso
 DIR_MK:=mk
 DIR_LIB:=lib
 DIR_PKG:=pkg
@@ -34,7 +34,7 @@ BUILDFILE:=$(KERNEL).build
 all: $(DIR_BUILDBOOT) $(DIR_BUILDROOT) $(DIR_BUILDUEFI)
 
 clean:
-	@rm -rf $(DIR_BUILD) $(DIR_ISO) $(KERNEL) $(RAMDISK) $(ISO) $(OBJ) $(DEP) $(LIB) $(BIN) $(KBIN) $(KMAP) $(KMOD) $(REPORT) $(TESTBIN) $(TESTRAMDISK) $(TESTISO)
+	@rm -rf $(DIR_BUILD) $(KERNEL) $(RAMDISK) $(ISO) $(OBJ) $(DEP) $(LIB) $(BIN) $(KBIN) $(KMAP) $(KMOD) $(REPORT) $(TESTBIN) $(TESTRAMDISK) $(TESTISO)
 
 check:
 	@cppcheck -I$(DIR_INCLUDE) -I$(DIR_LIB) -I$(DIR_PKG)/kernel/src --std=c89 --report-progress --xml --enable=all --check-level=exhaustive --suppress=unusedStructMember --suppress=constParameterPointer --suppress=constVariablePointer --suppress=constParameterCallback --suppress=unusedFunction --suppress=cert-API01-C --suppress=cert-EXP15-C --suppress=cert-STR05-C . 2> $(REPORT)
@@ -205,7 +205,7 @@ $(DIR_BUILDUEFI):
 	@mkdir -p $@
 	@mkdir -p $@/EFI/BOOT
 
-$(DIR_ISO): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT) $(INITRD_PKG) $(ROOT_PKG)
+$(DIR_BUILDISO): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT) $(INITRD_PKG) $(ROOT_PKG)
 	@echo ISO $@
 	@rm -rf $@
 	@mkdir -p $@/bin
@@ -258,7 +258,7 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 	$(foreach kernel,$(KMAP) $(KMOD),$(file >>$@,cp $(kernel) $(DIR_BUILDINITRD)/kernel))
 	$(file >>$@,cpio -create on $(DIR_BUILDINITRD) $(RAMDISK))
 
-$(KERNEL).iso: $(DIR_ISO)
+$(KERNEL).iso: $(DIR_BUILDISO)
 	@echo ISO $@
 	@grub-mkrescue -o $@ $^ -- -volid FUDGE_MEDIA
 
