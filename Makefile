@@ -142,13 +142,14 @@ MODULES_ARCH:=$(firstword $(wildcard data/config/modules-$(ARCH)-$(LOADER).mq) d
 include $(DIR_LIB)/rules.mk
 include $(DIR_SRC)/rules.mk
 include $(DIR_TEST)/rules.mk
+include $(DIR_MK)/build-initrd.mk
+include $(DIR_MK)/build-root.mk
 -include $(DEP)
 PKGNAME=$(word 2,$(subst /, ,$(1)))
 PKGFILESOF=$(filter $(DIR_SRC)/$(1)/%,$(PKGFILES))
 PKGDEPSOF=$(foreach file,$(call PKGFILESOF,$(1)),$(firstword $(subst :, ,$(file))))
 PKG:=$(sort $(foreach file,$(filter $(DIR_SRC)/%,$(PKGFILES)),$(call PKGNAME,$(file))))
-INITRDPKG:=$(filter-out $(ROOTPKG),$(PKG))
-INITRDBIN:=$(patsubst %:bin,%,$(filter %:bin,$(foreach pkg,$(INITRDPKG),$(call PKGFILESOF,$(pkg)))))
+INITRD_BIN:=$(patsubst %:bin,%,$(filter %:bin,$(foreach pkg,$(filter $(PKG),$(INITRD_PKG)),$(call PKGFILESOF,$(pkg)))))
 endif
 
 test: $(TESTRAMDISK) $(if $(filter mboot2,$(LOADER)),$(TESTISO))
@@ -167,7 +168,7 @@ $(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) | $(DIR_BUILD)
 	@mkdir -p $@/grub
 	$(if $(wildcard grub/$(LOADER).cfg),@cp -f grub/$(LOADER).cfg $@/grub/grub.cfg)
 
-$(DIR_BUILDINITRD): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(INITRDPKG)) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
+$(DIR_BUILDINITRD): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(INITRD_PKG))) $(MODULES_ARCH) $(shell find $(addprefix data/,$(RAMDISK_DATA))) | $(DIR_BUILD)
 	@echo BUILD INITRD $@
 	@rm -rf $@
 	@mkdir -p $@
@@ -176,7 +177,7 @@ $(DIR_BUILDINITRD): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(INITRDPKG)) $(MODULES_ARC
 	@cp -r $(addprefix data/,$(RAMDISK_DATA)) $@/data
 	@cp $(MODULES_ARCH) $@/data/config/modules-arch.mq
 
-$(DIR_BUILDROOT): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(PKG)) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find data) | $(DIR_BUILD)
+$(DIR_BUILDROOT): $(patsubst %,$(DIR_PKG)/%.tar.gz,$(filter $(PKG),$(ROOT_PKG))) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) $(shell find data) | $(DIR_BUILD)
 	@echo BUILD ROOT $@
 	@rm -rf $@
 	@mkdir -p $@
@@ -250,7 +251,7 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 	$(file >>$@,cp $(DIR_SRC)/kernel/$(KERNEL) $(KERNEL))
 	$(file >>$@,mkdir -parents on $(addprefix $(DIR_BUILDINITRD)/,boot bin kernel $(addprefix data/,$(shell cd data && find $(RAMDISK_DATA) -type d))))
 	$(file >>$@,cp $(KERNEL) $(DIR_BUILDINITRD)/boot)
-	$(foreach bin,$(INITRDBIN),$(file >>$@,cp $(bin) $(DIR_BUILDINITRD)/bin))
+	$(foreach bin,$(INITRD_BIN),$(file >>$@,cp $(bin) $(DIR_BUILDINITRD)/bin))
 	$(foreach data,$(shell cd data && find $(RAMDISK_DATA) -type f),$(file >>$@,cp data/$(data) $(DIR_BUILDINITRD)/data/$(data)))
 	$(file >>$@,cp $(MODULES_ARCH) $(DIR_BUILDINITRD)/data/config/modules-arch.mq)
 	$(foreach kernel,$(KMAP) $(KMOD),$(file >>$@,cp $(kernel) $(DIR_BUILDINITRD)/kernel))

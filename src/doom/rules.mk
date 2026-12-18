@@ -98,5 +98,3 @@ $(DIR_SRC)/doom/%.s: PP_FLAGS:=$(PP_FLAGS) -DHAVE_CONFIG_H
 $(DIR_SRC)/doom/%.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS)) $(CC_FLAGS_FPU) -fcommon -fno-short-enums $(DOOM_WARNINGS)
 
 include $(DIR_MK)/bin.mk
-
-ROOTPKG:=$(ROOTPKG) doom

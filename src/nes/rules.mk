@@ -29,5 +29,3 @@ L:=\
     $(DIR_LIB)/fudge/fudge.a \
 
 include $(DIR_MK)/bin.mk
-
-ROOTPKG:=$(ROOTPKG) nes

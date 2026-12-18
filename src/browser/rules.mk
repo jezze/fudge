@@ -28,5 +28,3 @@ $(DIR_SRC)/browser/date.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS)
 $(DIR_SRC)/browser/svg.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 
 include $(DIR_MK)/bin.mk
-
-ROOTPKG:=$(ROOTPKG) browser
