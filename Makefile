@@ -145,10 +145,9 @@ include $(DIR_TEST)/rules.mk
 include $(DIR_MK)/build-initrd.mk
 include $(DIR_MK)/build-root.mk
 -include $(DEP)
-PKGNAME=$(word 2,$(subst /, ,$(1)))
-PKGFILESOF=$(filter $(DIR_SRC)/$(1)/%,$(PKGFILES))
+PKGFILESOF=$(patsubst $(1):%,%,$(filter $(1):%,$(PKGFILES)))
 PKGDEPSOF=$(foreach file,$(call PKGFILESOF,$(1)),$(firstword $(subst :, ,$(file))))
-PKG:=$(sort $(foreach file,$(filter $(DIR_SRC)/%,$(PKGFILES)),$(call PKGNAME,$(file))))
+PKG:=$(sort $(foreach file,$(PKGFILES),$(firstword $(subst :, ,$(file)))))
 INITRD_FILES:=$(foreach pkg,$(filter $(PKG),$(INITRD_PKG)),$(call PKGFILESOF,$(pkg)))
 INITRD_BIN:=$(patsubst %:bin,%,$(filter %:bin,$(INITRD_FILES)))
 INITRD_CONFIG:=$(patsubst %:data/config,%,$(filter %:data/config,$(INITRD_FILES)))
