@@ -23,6 +23,7 @@
 #define VIRTIO_QUEUEMEMORY              0x4000
 #define VIRTIO_TYPE_NETWORK             1
 #define VIRTIO_TYPE_BLOCK               2
+#define VIRTIO_TYPE_CONSOLE             3
 #define VIRTIO_TYPE_GPU                 16
 #define VIRTIO_TYPE_INPUT               18
 #define VIRTIO_TYPE_SOUND               25

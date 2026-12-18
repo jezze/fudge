@@ -31,6 +31,7 @@
 #define FEATURE_VERSION1                (1 << 0)
 #define DEVICE_LEGACYNETWORK            0x1000
 #define DEVICE_LEGACYBLOCK              0x1001
+#define DEVICE_LEGACYCONSOLE            0x1003
 #define DEVICE_MODERN                   0x1040
 
 static unsigned long pagealign(unsigned long value)
@@ -190,7 +191,7 @@ unsigned int virtio_match(unsigned int bus, unsigned int id, unsigned int type)
 
         device = pci_inw(id, PCI_CONFIG_DEVICE);
 
-        return device == DEVICE_MODERN + type || (type == VIRTIO_TYPE_NETWORK && device == DEVICE_LEGACYNETWORK) || (type == VIRTIO_TYPE_BLOCK && device == DEVICE_LEGACYBLOCK);
+        return device == DEVICE_MODERN + type || (type == VIRTIO_TYPE_NETWORK && device == DEVICE_LEGACYNETWORK) || (type == VIRTIO_TYPE_BLOCK && device == DEVICE_LEGACYBLOCK) || (type == VIRTIO_TYPE_CONSOLE && device == DEVICE_LEGACYCONSOLE);
 
     }
 

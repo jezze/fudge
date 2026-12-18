@@ -9,6 +9,7 @@
     { path "initrd:kernel/virtio-keyboard.ko" }
     { path "initrd:kernel/virtio-mouse.ko" }
     { path "initrd:kernel/virtio-sound.ko" }
+    { path "initrd:kernel/virtio-console.ko" }
     { path "initrd:kernel/virtio-gpu.ko" }
   ]
 }

@@ -93,3 +93,19 @@ L:=\
     $(DIR_LIB)/fudge/fudge.a \
 
 include $(DIR_MK)/kmod.mk
+
+M:=\
+    $(DIR_SRC)/modules/virtio/virtio-console.ko \
+
+N:=\
+    $(DIR_SRC)/modules/virtio/virtio-console.ko.map \
+
+O:=\
+    $(DIR_SRC)/modules/virtio/virtio.o \
+    $(DIR_SRC)/modules/virtio/queue.o \
+    $(DIR_SRC)/modules/virtio/console.o \
+
+L:=\
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/kmod.mk

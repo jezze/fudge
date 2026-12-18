@@ -45,6 +45,7 @@
     { path "initrd:kernel/usb-network.ko" }
     { path "initrd:kernel/virtio-block.ko" }
     { path "initrd:kernel/virtio-sound.ko" }
+    { path "initrd:kernel/virtio-console.ko" }
     { path "initrd:kernel/smp.ko" }
   ]
 }
