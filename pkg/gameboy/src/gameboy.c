@@ -526,7 +526,7 @@ static void destroyscreen(void)
 static void showwindow(void)
 {
 
-    char *alfi = "root:data/alfi/gameboy.alfi";
+    char *alfi = "root:data/gameboy/alfi/gameboy.alfi";
     unsigned int width = LCD_WIDTH;
     unsigned int height = LCD_HEIGHT;
 

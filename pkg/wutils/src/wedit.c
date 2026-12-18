@@ -356,7 +356,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        char *alfi = "initrd:data/alfi/wedit.alfi";
+        char *alfi = "initrd:data/wutils/alfi/wedit.alfi";
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, "content");

@@ -7,15 +7,15 @@ POP_MQ:=\
 POP_ALFI:=\
     $(DIR_PKG)/pop/alfi/pop.alfi \
 
-POP_DATA:=\
-    $(DIR_PKG)/pop/data \
+POP_GAME:=\
+    $(DIR_PKG)/pop/game \
 
-$(DIR_BUILDPKG)/pop.tar.gz: $(POP_BIN) $(POP_MQ) $(POP_ALFI) $(shell find $(POP_DATA))
+$(DIR_BUILDPKG)/pop.tar.gz: $(POP_BIN) $(POP_MQ) $(POP_ALFI) $(shell find $(POP_GAME))
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/pop
-	@mkdir -p $(DIR_BUILDPKG)/pop/bin $(DIR_BUILDPKG)/pop/data/mq $(DIR_BUILDPKG)/pop/data/alfi
+	@mkdir -p $(DIR_BUILDPKG)/pop/bin $(DIR_BUILDPKG)/pop/data/mq $(DIR_BUILDPKG)/pop/data/pop/alfi
 	@cp $(POP_BIN) $(DIR_BUILDPKG)/pop/bin
 	@cp $(POP_MQ) $(DIR_BUILDPKG)/pop/data/mq
-	@cp $(POP_ALFI) $(DIR_BUILDPKG)/pop/data/alfi
-	@cp -r $(POP_DATA) $(DIR_BUILDPKG)/pop/data/pop
+	@cp $(POP_ALFI) $(DIR_BUILDPKG)/pop/data/pop/alfi
+	@cp -r $(POP_GAME) $(DIR_BUILDPKG)/pop/data/pop/game
 	@tar -czf $@ -C $(DIR_BUILDPKG)/pop .

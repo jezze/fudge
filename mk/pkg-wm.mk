@@ -35,9 +35,9 @@ WM_TOFFEE:=\
 $(DIR_BUILDPKG)/wm.tar.gz: $(WM_BIN) $(WM_MQ) $(WM_ALFI) $(WM_TOFFEE)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/wm
-	@mkdir -p $(DIR_BUILDPKG)/wm/bin $(DIR_BUILDPKG)/wm/data/mq $(DIR_BUILDPKG)/wm/data/alfi $(DIR_BUILDPKG)/wm/data/toffee
+	@mkdir -p $(DIR_BUILDPKG)/wm/bin $(DIR_BUILDPKG)/wm/data/mq $(DIR_BUILDPKG)/wm/data/wm/alfi $(DIR_BUILDPKG)/wm/data/wm/toffee
 	@cp $(WM_BIN) $(DIR_BUILDPKG)/wm/bin
 	@cp $(WM_MQ) $(DIR_BUILDPKG)/wm/data/mq
-	@cp $(WM_ALFI) $(DIR_BUILDPKG)/wm/data/alfi
-	@cp $(WM_TOFFEE) $(DIR_BUILDPKG)/wm/data/toffee
+	@cp $(WM_ALFI) $(DIR_BUILDPKG)/wm/data/wm/alfi
+	@cp $(WM_TOFFEE) $(DIR_BUILDPKG)/wm/data/wm/toffee
 	@tar -czf $@ -C $(DIR_BUILDPKG)/wm .

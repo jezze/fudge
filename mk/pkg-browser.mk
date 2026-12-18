@@ -10,8 +10,8 @@ BROWSER_ALFI:=\
 $(DIR_BUILDPKG)/browser.tar.gz: $(BROWSER_BIN) $(BROWSER_MQ) $(BROWSER_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/browser
-	@mkdir -p $(DIR_BUILDPKG)/browser/bin $(DIR_BUILDPKG)/browser/data/mq $(DIR_BUILDPKG)/browser/data/alfi
+	@mkdir -p $(DIR_BUILDPKG)/browser/bin $(DIR_BUILDPKG)/browser/data/mq $(DIR_BUILDPKG)/browser/data/browser/alfi
 	@cp $(BROWSER_BIN) $(DIR_BUILDPKG)/browser/bin
 	@cp $(BROWSER_MQ) $(DIR_BUILDPKG)/browser/data/mq
-	@cp $(BROWSER_ALFI) $(DIR_BUILDPKG)/browser/data/alfi
+	@cp $(BROWSER_ALFI) $(DIR_BUILDPKG)/browser/data/browser/alfi
 	@tar -czf $@ -C $(DIR_BUILDPKG)/browser .

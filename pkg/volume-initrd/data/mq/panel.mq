@@ -1,4 +1,4 @@
 {
   settings "initrd:bin/wsettings initrd:data/mq/wm.mqs initrd:data/mq/localization.mqs initrd:data/mq/video.mqs initrd:data/mq/audio.mqs initrd:data/mq/keyboard.mqs initrd:data/mq/mouse.mqs initrd:data/mq/touch.mqs initrd:data/mq/network.mqs initrd:data/mq/wm-bindings.mqs"
-  quit "initrd:bin/walfi -alfi initrd:data/alfi/quit.alfi -commands initrd:data/mq/quit.mq"
+  quit "initrd:bin/walfi -alfi initrd:data/wpanel/alfi/quit.alfi -commands initrd:data/mq/quit.mq"
 }

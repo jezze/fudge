@@ -2154,7 +2154,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        char *alfi = "initrd:data/alfi/wsettings.alfi";
+        char *alfi = "initrd:data/wutils/alfi/wsettings.alfi";
         unsigned int target;
         unsigned int i;
 

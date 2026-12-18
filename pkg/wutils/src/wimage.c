@@ -555,7 +555,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        char *alfi = "initrd:data/alfi/wimage.alfi";
+        char *alfi = "initrd:data/wutils/alfi/wimage.alfi";
         unsigned int i;
 
         createcrcs();

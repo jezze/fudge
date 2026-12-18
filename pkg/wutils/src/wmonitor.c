@@ -842,7 +842,7 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        char *alfi = "initrd:data/alfi/wmonitor.alfi";
+        char *alfi = "initrd:data/wutils/alfi/wmonitor.alfi";
         unsigned int i;
 
         createmarker();

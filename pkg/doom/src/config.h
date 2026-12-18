@@ -5,7 +5,7 @@
 #define PACKAGE_TARNAME                 "prboom-plus"
 #define PACKAGE_VERSION                 "2.5.1.5"
 #define PACKAGE_STRING                  "prboom-plus 2.5.1.5"
-#define DOOMWADDIR                      "root:data/doom/"
+#define DOOMWADDIR                      "root:data/doom/wad/"
 #define DOGS                            1
 #define SIMPLECHECKS                    1
 #define ZONEIDCHECK                     1

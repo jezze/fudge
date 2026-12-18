@@ -4,7 +4,7 @@
     width "1024"
     height "768"
     bpp "4"
-    data "root:data/pop/"
+    data "root:data/pop/game/"
     audio-service "mixer"
     config-service "config"
     keyboard-service "keyboard/0"

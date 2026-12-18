@@ -14,9 +14,9 @@ GAMEBOY_ROM:=\
 $(DIR_BUILDPKG)/gameboy.tar.gz: $(GAMEBOY_BIN) $(GAMEBOY_MQ) $(GAMEBOY_ALFI) $(GAMEBOY_ROM)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/gameboy
-	@mkdir -p $(DIR_BUILDPKG)/gameboy/bin $(DIR_BUILDPKG)/gameboy/data/mq $(DIR_BUILDPKG)/gameboy/data/alfi $(DIR_BUILDPKG)/gameboy/data/gameboy
+	@mkdir -p $(DIR_BUILDPKG)/gameboy/bin $(DIR_BUILDPKG)/gameboy/data/mq $(DIR_BUILDPKG)/gameboy/data/gameboy/alfi $(DIR_BUILDPKG)/gameboy/data/gameboy/rom
 	@cp $(GAMEBOY_BIN) $(DIR_BUILDPKG)/gameboy/bin
 	@cp $(GAMEBOY_MQ) $(DIR_BUILDPKG)/gameboy/data/mq
-	@cp $(GAMEBOY_ALFI) $(DIR_BUILDPKG)/gameboy/data/alfi
-	@cp $(GAMEBOY_ROM) $(DIR_BUILDPKG)/gameboy/data/gameboy
+	@cp $(GAMEBOY_ALFI) $(DIR_BUILDPKG)/gameboy/data/gameboy/alfi
+	@cp $(GAMEBOY_ROM) $(DIR_BUILDPKG)/gameboy/data/gameboy/rom
 	@tar -czf $@ -C $(DIR_BUILDPKG)/gameboy .

@@ -753,7 +753,7 @@ static unsigned int createscreen(void)
 static void showwindow(void)
 {
 
-    char *alfi = "root:data/alfi/doom.alfi";
+    char *alfi = "root:data/doom/alfi/doom.alfi";
 
     channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= screen source \"mem:%s\" width \"%u\" height \"%u\"\n", screenname, &screenwidth, &screenheight);

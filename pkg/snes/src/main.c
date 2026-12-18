@@ -739,7 +739,7 @@ static void destroyscreen(void)
 static void showwindow(char *path)
 {
 
-    char *alfi = "root:data/alfi/snes.alfi";
+    char *alfi = "root:data/snes/alfi/snes.alfi";
     unsigned int width = WIDTH;
     unsigned int height = HEIGHT;
 

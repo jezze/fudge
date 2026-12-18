@@ -562,7 +562,7 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     if (image->pixels)
         fs_munmap(target, fs_walk(target, 0, path));
 
-    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -width %u -scale %u -palette \"%s\" initrd:data/toffee/%s.tof %s", &size, &scale, palette, name, path);
+    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -width %u -scale %u -palette \"%s\" initrd:data/wm/toffee/%s.tof %s", &size, &scale, palette, name, path);
     image->pixels = 0;
     image->width = getquotednumber(reply, count, 0);
     image->height = getquotednumber(reply, count, 1);
@@ -579,7 +579,7 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     }
 
     if (!image->pixels)
-        channel_notify(state.owner, MESSAGE_NOTIFY_ERROR, "Could not load image: initrd:data/toffee/%s.tof\n", name);
+        channel_notify(state.owner, MESSAGE_NOTIFY_ERROR, "Could not load image: initrd:data/wm/toffee/%s.tof\n", name);
 
 }
 
@@ -5688,7 +5688,7 @@ static void setupwidgets(void)
     unsigned int i;
 
     parser_parse(0, "", cstring_length(data0), data0);
-    parsefile(0, "initrd:data/alfi/wm.alfi");
+    parsefile(0, "initrd:data/wm/alfi/wm.alfi");
     pool_loadresources();
 
     state.rootwidget = pool_getwidgetbyid(0, "root");

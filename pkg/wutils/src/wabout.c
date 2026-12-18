@@ -672,7 +672,7 @@ static void onmain(struct message *message)
     {
 
         unsigned int timer = channel_lookup(config_getstring("timer-service"));
-        char *alfi = "initrd:data/alfi/wabout.alfi";
+        char *alfi = "initrd:data/wutils/alfi/wabout.alfi";
         unsigned int width = WIDTH;
         unsigned int height = HEIGHT;
 
