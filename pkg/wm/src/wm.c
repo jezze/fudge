@@ -5719,6 +5719,10 @@ void init(void)
     state.cursorsize = 0;
     state.cursorscale = 100;
     state.fontfactor = FONTS;
+
+    if (!strpool_setup())
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not map string pool\n");
+
     pool_setup();
     setupwidgets();
     render_init();

@@ -2,8 +2,8 @@
 #include <abi.h>
 
 #define CHUNKSIZE                       768
-#define MAXSIZE                         0x4000
-#define SAVESIZE                        0x8000
+#define MAXSIZE                         0x40000
+#define SAVESIZE                        0x80000
 #define NUM_WRAPS                       3
 #define CHOOSE_OPEN                     1
 #define CHOOSE_SAVE                     2
@@ -18,7 +18,6 @@ static unsigned int loaded;
 static unsigned int exists;
 static unsigned int saving;
 static unsigned int choosing;
-static char savedata[SAVESIZE];
 
 static void sendcursor(unsigned int position)
 {
@@ -143,8 +142,8 @@ static void showfile(void)
             if (offset >= MAXSIZE)
             {
 
-                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 16 KB are shown)\"\n", &chunks);
-                channel_notify(0, MESSAGE_NOTIFY_WARNING, "%s is larger than 16 KB, opened read-only\n", path);
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 256 KB are shown)\"\n", &chunks);
+                channel_notify(0, MESSAGE_NOTIFY_WARNING, "%s is larger than 256 KB, opened read-only\n", path);
 
                 chunks++;
 
@@ -183,7 +182,7 @@ static void showfile(void)
 
 }
 
-static unsigned int replacefile(unsigned int target, unsigned int parent, char *name, unsigned int count)
+static unsigned int replacefile(unsigned int target, unsigned int parent, char *name, char *data, unsigned int count)
 {
 
     unsigned int id = fs_walk(target, parent, name);
@@ -193,17 +192,51 @@ static unsigned int replacefile(unsigned int target, unsigned int parent, char *
 
     id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
-    return id && fs_write(target, id, savedata, count, 0) == count;
+    return id && fs_write(target, id, data, count, 0) == count;
 
 }
 
 static unsigned int writefile(void)
 {
 
+    unsigned int memtarget = fs_auth("mem:");
+    unsigned int memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;
+    unsigned int memid = 0;
+    char *savedata = 0;
     unsigned int count = 0;
     unsigned int total = 0;
     unsigned int saved = 0;
+    unsigned int i;
     struct message *message;
+
+    for (i = 0; i < 64 && memparent && !memid; i++)
+    {
+
+        char name[32];
+
+        cstring_write_fmt(name, 32, 0, "wedit%u\\0", &i);
+
+        memid = fs_create(memtarget, memparent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    }
+
+    if (memid)
+    {
+
+        savedata = fs_mmap(memtarget, memid, SAVESIZE);
+
+        fs_remove(memtarget, memparent, memid);
+
+    }
+
+    if (!savedata)
+    {
+
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save %s, out of memory\n", path);
+
+        return 0;
+
+    }
 
     channel_sendtext(wm, MESSAGE_TYPE_WMREAD, "content");
 
@@ -228,7 +261,7 @@ static unsigned int writefile(void)
         target = fs_auth(path);
         parent = (target) ? fs_walkparent(target, path) : 0;
 
-        if (parent && replacefile(target, parent, backup, count) && replacefile(target, parent, name, count))
+        if (parent && replacefile(target, parent, backup, savedata, count) && replacefile(target, parent, name, savedata, count))
         {
 
             unsigned int id = fs_walk(target, parent, backup);
@@ -241,6 +274,8 @@ static unsigned int writefile(void)
         }
 
     }
+
+    fs_munmap(memtarget, memid);
 
     if (total != count)
         channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not save %s, the text is too large\n", path);
