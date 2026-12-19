@@ -42,9 +42,9 @@ void io_error(unsigned int line, char *message, char *text, unsigned int length)
         text = "";
 
     if (line)
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s:%u: %s%w\n", inpath, &line, message, text, &length);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s:%u: %s%w\n", inpath.path, &line, message, text, &length);
     else
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s: %s%w\n", inpath, message, text, &length);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s: %s%w\n", inpath.path, message, text, &length);
 
 }
 
@@ -82,6 +82,20 @@ static void createfile(struct file *file, struct message_path *path)
 
 }
 
+static unsigned int resolveoutput(struct message_path *path)
+{
+
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+        return 0;
+
+    path->target = fs_auth(path->path);
+    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    return 1;
+
+}
+
 static struct arch *findarch(char *name)
 {
 
@@ -105,8 +119,6 @@ static void onpath(struct message *message)
 
     if (!paths)
         buffer_copy(&inpath, path, sizeof (struct message_path));
-    else if (paths == 1)
-        buffer_copy(&outpath, path, sizeof (struct message_path));
 
     paths++;
 
@@ -119,10 +131,10 @@ static void onterm(struct message *message)
 
     source = message->source;
 
-    if (paths != 2)
+    if (paths != 1 || !cstring_length(config_getstring("output")))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: asm [-arch x86|x86_64] <input> <output>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: asm [-arch x86|x86_64] -output <file> <input>\n");
 
         return;
 
@@ -143,6 +155,15 @@ static void onterm(struct message *message)
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", inpath.path);
+
+        return;
+
+    }
+
+    if (!resolveoutput(&outpath))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
 
         return;
 

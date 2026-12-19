@@ -257,9 +257,9 @@ static char *operators[LEVELS] = {"|", "&", "+-", "*/"};
 static unsigned int source;
 static unsigned int paths[PATHS];
 static unsigned int pathtargets[PATHS];
-static unsigned int pathparents[PATHS];
 static unsigned int pathids[PATHS];
 static unsigned int npaths;
+static char outpath[PATHSIZE];
 static struct file files[PATHS];
 static struct object objects[OBJECTS];
 static unsigned int nobjects;
@@ -1150,7 +1150,7 @@ static unsigned int loadinputs(void)
 
     unsigned int i;
 
-    for (i = 0; i < npaths - 1; i++)
+    for (i = 0; i < npaths; i++)
     {
 
         char *path = &pool[paths[i]];
@@ -2442,14 +2442,14 @@ static void assignoffsets(void)
 
 }
 
-static unsigned int createfile(char *path, unsigned int target, unsigned int parent, unsigned int id, struct file *file)
+static unsigned int createfile(char *path, struct file *file)
 {
 
     char *name = path + fs_dirlength(path);
 
-    file->target = target;
-    file->parent = parent;
-    file->id = (parent) ? id : 0;
+    file->target = fs_auth(path);
+    file->parent = (file->target) ? fs_walkparent(file->target, path) : 0;
+    file->id = (file->parent) ? fs_walk(file->target, file->parent, name) : 0;
 
     if (file->id)
     {
@@ -3131,7 +3131,7 @@ static unsigned int writesections(void)
             return 0;
 
         if (!writezeros(offset) || !writeout(data, section->size, offset))
-            return fail("Could not write: ", &pool[paths[npaths - 1]]);
+            return fail("Could not write: ", outpath);
 
         writecursor = offset + section->size;
 
@@ -3859,13 +3859,11 @@ static void putmapline(struct symbol *symbol)
 static unsigned int writemap(char *path)
 {
 
-    unsigned int target = fs_auth(path);
-    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
     unsigned int count = 0;
     unsigned int gap;
     unsigned int i;
 
-    if (!createfile(path, target, parent, (parent) ? fs_walk(target, parent, path + fs_dirlength(path)) : 0, &mapfile))
+    if (!createfile(path, &mapfile))
         return 0;
 
     for (i = 0; i < nsymbols; i++)
@@ -3944,12 +3942,12 @@ static unsigned int writeoutput(unsigned long start)
 static unsigned int link(void)
 {
 
-    char *outpath = &pool[paths[npaths - 1]];
     char *mappath = config_getstring("map");
     unsigned long start = 0;
     unsigned int index = NONE;
 
     relocatable = cstring_match(config_getstring("relocatable"), "on");
+    fs_absolute(outpath, PATHSIZE, fs_getpwd(), config_getstring("output"));
 
     if (!loadscript())
         return 0;
@@ -4003,7 +4001,7 @@ static unsigned int link(void)
 
     }
 
-    if (!createfile(outpath, pathtargets[npaths - 1], pathparents[npaths - 1], pathids[npaths - 1], &output))
+    if (!createfile(outpath, &output))
         return 0;
 
     if (!writeoutput(start))
@@ -4043,7 +4041,6 @@ static void onpath(struct message *message)
 
         paths[npaths] = addname(path->path, cstring_length_zero(path->path) - 1);
         pathtargets[npaths] = path->target;
-        pathparents[npaths] = path->parent;
         pathids[npaths] = path->id;
 
     }
@@ -4057,10 +4054,10 @@ static void onterm(struct message *message)
 
     source = message->source;
 
-    if (npaths < 2 || npaths > PATHS)
+    if (npaths < 1 || npaths > PATHS || !cstring_length(config_getstring("output")))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: elflink [-script <file>] [-map <file>] [-relocatable on] <input>... <output>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: elflink [-script <file>] [-map <file>] [-relocatable on] -output <file> <input>...\n");
 
         return;
 

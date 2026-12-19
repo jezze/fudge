@@ -412,6 +412,20 @@ static unsigned int fit(unsigned int target, unsigned int id)
 
 }
 
+static unsigned int resolveoutput(struct message_path *path)
+{
+
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+        return 0;
+
+    path->target = fs_auth(path->path);
+    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    return 1;
+
+}
+
 static void convert(unsigned int reply, struct message_path *to)
 {
 
@@ -482,8 +496,6 @@ static void onpath(struct message *message)
 
     if (!paths)
         buffer_copy(&from, path, sizeof (struct message_path));
-    else if (paths == 1)
-        convert(message->source, path);
 
     paths++;
 
@@ -492,8 +504,14 @@ static void onpath(struct message *message)
 static void onterm(struct message *message)
 {
 
-    if (paths != 2)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: mapimage [-width <n>] [-height <n>] [-scale <percent>] [-palette <colors>] <image> <file>\n");
+    struct message_path to;
+
+    if (paths != 1 || !cstring_length(config_getstring("output")))
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: mapimage [-width <n>] [-height <n>] [-scale <percent>] [-palette <colors>] -output <file> <image>\n");
+    else if (!resolveoutput(&to))
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
+    else
+        convert(message->source, &to);
 
 }
 

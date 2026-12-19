@@ -14,6 +14,6 @@ $(B): $(O) $(L)
 
 BIN:=$(BIN) $(B)
 BUILDOBJ:=$(BUILDOBJ) $(O)
-BUILDSTEPS:=$(BUILDSTEPS) $(subst $(SPACE),|,elflink $(strip $(O) $(L) $(B)))
+BUILDSTEPS:=$(BUILDSTEPS) $(subst $(SPACE),|,elflink -output $(B) $(strip $(O) $(L)))
 OBJ:=$(OBJ) $(O)
 DEP:=$(DEP) $(O:.o=.d)

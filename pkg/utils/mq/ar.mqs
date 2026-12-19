@@ -1,5 +1,5 @@
 {
   defaults {
-    create "off"
+    output ""
   }
 }

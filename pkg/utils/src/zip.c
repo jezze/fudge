@@ -608,15 +608,41 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
 
 }
 
+static unsigned int resolveoutput(struct message_path *path)
+{
+
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+        return 0;
+
+    path->target = fs_auth(path->path);
+    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    return 1;
+
+}
+
 static void createarchive(unsigned int source)
 {
 
-    char *base = destination.path + fs_dirlength(destination.path);
-    unsigned int length = cstring_length(base);
     unsigned int starget = archive.target;
     unsigned int sid = archive.id;
     unsigned int parent;
+    unsigned int length;
     struct record record;
+    char *base;
+
+    if (!resolveoutput(&destination))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
+
+        return;
+
+    }
+
+    base = destination.path + fs_dirlength(destination.path);
+    length = cstring_length(base);
 
     if (length < 4 || !cstring_match(base + length - 3, ".gz"))
     {
@@ -701,7 +727,7 @@ static void onpath(struct message *message)
 static void onterm(struct message *message)
 {
 
-    unsigned int creating = cstring_match(config_getstring("create"), "on");
+    unsigned int creating = cstring_length(config_getstring("output"));
     unsigned int starget = archive.target;
     unsigned int sid = archive.id;
     unsigned int dtarget = (paths == 2) ? destination.target : starget;
@@ -709,10 +735,10 @@ static void onterm(struct message *message)
     struct record record;
     unsigned char magic[4];
 
-    if ((creating && paths != 2) || (!creating && (paths < 1 || paths > 2)))
+    if ((creating && paths != 1) || (!creating && (paths < 1 || paths > 2)))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -create on <file> <archive>.gz\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -output <archive>.gz <file>\n");
 
         return;
 

@@ -489,7 +489,7 @@ static void loadbackground(char *path, unsigned int length)
         buffer_copy(name, path, length);
 
         name[length] = 0;
-        count = system_feed(0, 0, size, REPLYSIZE - 1, "mapimage %s mem:background", name);
+        count = system_feed(0, 0, size, REPLYSIZE - 1, "mapimage -output mem:background %s", name);
         size[count] = 0;
 
         if (count)
@@ -547,7 +547,7 @@ static void loadimage(struct blit_image *image, char *directory, char *name, uns
     if (image->pixels)
         fs_munmap(target, fs_walk(target, 0, path));
 
-    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -width %u -scale %u -palette \"%s\" initrd:data/wm/toffee/%s.tof %s", &size, &scale, palette, name, path);
+    count = system_feed(0, 0, reply, REPLYSIZE - 1, "mapimage -width %u -scale %u -palette \"%s\" -output %s initrd:data/wm/toffee/%s.tof", &size, &scale, palette, path, name);
     image->pixels = 0;
     image->width = getquotednumber(reply, count, 0);
     image->height = getquotednumber(reply, count, 1);

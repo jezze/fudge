@@ -443,20 +443,45 @@ static unsigned int putmember(unsigned int index)
 
 }
 
+static unsigned int resolveoutput(struct message_path *path)
+{
+
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+        return 0;
+
+    path->target = fs_auth(path->path);
+    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    return 1;
+
+}
+
 static void createarchive(void)
 {
 
-    char *path = getpath(npaths - 1);
-    char *base = getbase(npaths - 1);
-    unsigned int count = npaths - 1;
+    struct message_path output;
+    char *path = output.path;
+    char *base;
+    unsigned int count = npaths;
     unsigned int parent;
+
+    if (!resolveoutput(&output))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
+
+        return;
+
+    }
 
     if (!readmembers(count))
         return;
 
-    archivetarget = pathtargets[npaths - 1];
-    parent = pathparents[npaths - 1];
-    archiveid = pathids[npaths - 1];
+    base = path + fs_dirlength(path);
+    archivetarget = output.target;
+    parent = output.parent;
+    archiveid = output.id;
 
     if (!parent)
     {
@@ -634,15 +659,15 @@ static void onpath(struct message *message)
 static void onterm(struct message *message)
 {
 
-    unsigned int creating = cstring_match(config_getstring("create"), "on");
-    unsigned int valid = (creating) ? npaths >= 2 && npaths <= PATHS : npaths == 1;
+    unsigned int creating = cstring_length(config_getstring("output"));
+    unsigned int valid = (creating) ? npaths >= 1 && npaths <= PATHS : npaths == 1;
 
     source = message->source;
 
     if (!valid)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: ar <archive> or ar -create on <file>... <archive>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: ar <archive> or ar -output <archive> <file>...\n");
 
         return;
 

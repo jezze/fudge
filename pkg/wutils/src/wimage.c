@@ -153,7 +153,7 @@ static void showimage(void)
     {
 
         char size[64];
-        unsigned int count = system_feed(0, 0, size, 64, "mapimage %s mem:%s", path, memnames[front]);
+        unsigned int count = system_feed(0, 0, size, 64, "mapimage -output mem:%s %s", memnames[front], path);
 
         width = readquoted(size, count, 0);
         height = readquoted(size, count, 1);

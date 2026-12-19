@@ -1,5 +1,6 @@
 {
   defaults {
     arch "x86_64"
+    output ""
   }
 }

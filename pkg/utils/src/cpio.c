@@ -240,17 +240,42 @@ static unsigned int addpath(unsigned int index)
 
 }
 
+static unsigned int resolveoutput(struct message_path *path)
+{
+
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+        return 0;
+
+    path->target = fs_auth(path->path);
+    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    return 1;
+
+}
+
 static void createarchive(void)
 {
 
-    char *path = paths[npaths - 1].path;
-    char *base = path + fs_dirlength(path);
+    struct message_path output;
+    char *path = output.path;
+    char *base;
     unsigned int parent;
     unsigned int i;
 
-    archivetarget = paths[npaths - 1].target;
-    parent = paths[npaths - 1].parent;
-    archiveid = paths[npaths - 1].id;
+    if (!resolveoutput(&output))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
+
+        return;
+
+    }
+
+    base = path + fs_dirlength(path);
+    archivetarget = output.target;
+    parent = output.parent;
+    archiveid = output.id;
 
     if (!parent)
     {
@@ -281,7 +306,7 @@ static void createarchive(void)
 
     }
 
-    for (i = 0; i < npaths - 1; i++)
+    for (i = 0; i < npaths; i++)
     {
 
         if (!addpath(i))
@@ -289,7 +314,7 @@ static void createarchive(void)
 
     }
 
-    if (i < npaths - 1 || !writeheader(0, 0, buffer_write(name, PATHSIZE, TRAILER, cstring_length(TRAILER), 0)))
+    if (i < npaths || !writeheader(0, 0, buffer_write(name, PATHSIZE, TRAILER, cstring_length(TRAILER), 0)))
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", path);
@@ -550,14 +575,14 @@ static void onpath(struct message *message)
 static void onterm(struct message *message)
 {
 
-    unsigned int creating = cstring_match(config_getstring("create"), "on");
+    unsigned int creating = cstring_length(config_getstring("output"));
 
     source = message->source;
 
-    if (npaths > PATHS || (creating && npaths < 2) || (!creating && (npaths < 1 || npaths > 2)))
+    if (npaths < 1 || npaths > PATHS || (!creating && npaths > 2))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: cpio <archive> [<directory>] or cpio -create on <path>... <archive>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: cpio <archive> [<directory>] or cpio -output <archive> <path>...\n");
 
         return;
 
