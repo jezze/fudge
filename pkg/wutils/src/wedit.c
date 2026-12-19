@@ -113,6 +113,10 @@ static void clearfile(void)
 static void showfile(void)
 {
 
+    unsigned int goal = config_getdecimal("line");
+    unsigned int line = 1;
+    unsigned int cursor = 0;
+
     if (!wm)
         return;
 
@@ -133,6 +137,21 @@ static void showfile(void)
 
             while (offset < MAXSIZE && (count = fs_read(target, id, data, CHUNKSIZE, offset)))
             {
+
+                unsigned int i;
+
+                for (i = 0; i < count && line < goal; i++)
+                {
+
+                    if (data[i] == '\n')
+                    {
+
+                        line++;
+                        cursor = offset + i + 1;
+
+                    }
+
+                }
 
                 sendchunk(data, count);
 
@@ -175,7 +194,7 @@ static void showfile(void)
     }
 
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" display \"inline\" wrap \"%s\"\n", &chunks, wraps[wrap]);
-    sendcursor(0);
+    sendcursor(cursor);
 
     chunks++;
 
@@ -422,6 +441,18 @@ static void onwmevent(struct message *message)
 
         if (line_iskind(data, length, "save"))
             save();
+
+        if (line_iskind(data, length, "plumb") && length + 1 < event->length)
+        {
+
+            unsigned int directory = fs_dirlength(path);
+
+            if (directory)
+                system_run(0, "plumb -pwd \"%w\" -data \"%s\" &", path, &directory, data + length + 1);
+            else
+                system_run(0, "plumb -data \"%s\" &", data + length + 1);
+
+        }
 
     }
 

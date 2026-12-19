@@ -68,7 +68,7 @@
 #define PALETTESIZE         64
 #define COLORNAMESIZE       64
 #define COMMANDSIZE         128
-#define PLUMBSIZE           256
+#define PLUMBSIZE           160
 #define CMAPSIZE            768
 #define KEYMAPSIZE          0x2000
 #define KEYLEVELS           4
@@ -3008,6 +3008,21 @@ static unsigned int isplumbchar(unsigned char c)
 
 }
 
+static void sendplumb(struct widget *widget, char *data, unsigned int count)
+{
+
+    char text[PLUMBSIZE + 1];
+
+    if (count && buffer_findbyte(data, count, '"') == count && buffer_findbyte(data, count, '\n') == count)
+    {
+
+        cstring_write_fmt(text, PLUMBSIZE + 1, 0, "%w\\0", data, &count);
+        sendwmevent(widget->source, "plumb", strpool_getstring(widget->attributes.id), 0, "", text);
+
+    }
+
+}
+
 static void plumbat(int x, int y)
 {
 
@@ -3020,15 +3035,11 @@ static void plumbat(int x, int y)
         unsigned int start = getmarkstart(widget);
         unsigned int end = getmarkend(widget);
         char data[PLUMBSIZE];
-        unsigned int count;
 
-        if (start <= index && index < end && end - start < PLUMBSIZE)
+        if (start <= index && index < end && end - start <= PLUMBSIZE)
         {
 
-            count = copytextrange(widget, start, end, data);
-
-            if (buffer_findbyte(data, count, '"') == count && buffer_findbyte(data, count, '\n') == count)
-                system_run(0, "plumb -data \"%w\" &", data, &count);
+            sendplumb(widget, data, copytextrange(widget, start, end, data));
 
         }
 
@@ -3050,9 +3061,7 @@ static void plumbat(int x, int y)
                 while (wordend < length && isplumbchar(data[wordend]))
                     wordend++;
 
-                count = wordend - wordstart;
-
-                system_run(0, "plumb -data \"%w\" &", data + wordstart, &count);
+                sendplumb(widget, data + wordstart, wordend - wordstart);
 
             }
 

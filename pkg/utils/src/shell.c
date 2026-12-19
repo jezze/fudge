@@ -549,6 +549,9 @@ static void onstatus(struct message *message)
 
         sh = 0;
 
+        if (!cstring_length(config_getstring("console-service")))
+            channel_send_fmt(console, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" }", config_getstring("pwd"));
+
         if (status && status->code == MESSAGE_STATUS_EXIT)
             channel_close();
         else

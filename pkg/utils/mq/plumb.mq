@@ -6,6 +6,11 @@
       command "root:bin/browser -url $0"
     }
     {
+      match "^(.+):([0-9]+)$"
+      label "Edit"
+      command "wedit -line $2 $1"
+    }
+    {
       match ".*\.alfi$"
       label "View"
       command "wedit $0"

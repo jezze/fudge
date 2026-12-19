@@ -3,6 +3,7 @@
   defaults {
     wm-service "wm"
     config-service "config"
+    line "0"
   }
   sections [
     {
