@@ -231,8 +231,8 @@ void job_run(struct job *job)
         for (j = 0; j < command->npaths; j++)
         {
 
-            char absolute[1024];
-            unsigned int length = fs_absolute(absolute, 1024, fs_getpwd(), command->paths[j]);
+            char absolute[MESSAGE_PATHSIZE];
+            unsigned int length = fs_absolute(absolute, MESSAGE_PATHSIZE, fs_getpwd(), command->paths[j]);
 
             if (length)
                 channel_sendpath(command->target, absolute);

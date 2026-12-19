@@ -1,7 +1,7 @@
 #include <fudge.h>
 #include <abi.h>
 
-static char from[1024];
+static struct message_path from;
 static unsigned int paths;
 
 static void onpath(struct message *message)
@@ -15,9 +15,9 @@ static void onpath(struct message *message)
     paths++;
 
     if (paths == 1)
-        buffer_write(from, 1024, path->path, cstring_length_zero(path->path), 0);
-    else if (paths == 2 && system_run(message->source, "cp \"%s\" \"%s\"", from, path->path))
-        system_run(message->source, "rm \"%s\"", from);
+        buffer_copy(&from, path, sizeof (struct message_path));
+    else if (paths == 2 && system_run(message->source, "cp \"%s\" \"%s\"", from.path, path->path))
+        system_run(message->source, "rm \"%s\"", from.path);
 
 }
 

@@ -15,11 +15,8 @@
 #define TRAILERSIZE                     8
 
 static unsigned int crctable[CRCTABLE];
-static char archive[PATHSIZE];
-static char destination[PATHSIZE];
-static unsigned int pathtargets[2];
-static unsigned int pathparents[2];
-static unsigned int pathids[2];
+static struct message_path archive;
+static struct message_path destination;
 static unsigned int paths;
 static unsigned int memtarget;
 static unsigned int memparent;
@@ -299,7 +296,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
 {
 
     char name[PATHSIZE];
-    char *base = archive + fs_dirlength(archive);
+    char *base = archive.path + fs_dirlength(archive.path);
     unsigned int length = cstring_length(base);
     unsigned int offset = 10;
     unsigned int flags;
@@ -309,7 +306,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (!fit(size, 0))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive %s: %s\n", fiterror(size, 0), archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive %s: %s\n", fiterror(size, 0), archive.path);
 
         return;
 
@@ -335,7 +332,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", archive.path);
 
         return;
 
@@ -344,7 +341,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (fs_read_full(starget, sid, data, size, 0) != size || data[2] != 8 || size < 18)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive.path);
 
         return;
 
@@ -375,7 +372,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (offset + 8 > size)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
 
         return;
 
@@ -384,7 +381,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (!fit(size, usize))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File %s: %s\n", fiterror(size, usize), archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File %s: %s\n", fiterror(size, usize), archive.path);
 
         return;
 
@@ -393,7 +390,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     if (!inflate(data + offset, size - offset - 8, data + size, usize, &consumed) || crc32(data + size, usize) != read32(data + offset + consumed))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
 
         return;
 
@@ -495,7 +492,7 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     if (tail < EOCDSIZE || !fit(tail, 0) || fs_read_full(starget, sid, data, tail, size - tail) != tail)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive.path);
 
         return;
 
@@ -506,7 +503,7 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     if (!i)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
 
         return;
 
@@ -518,7 +515,7 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
     if (entries == 0xFFFF || offset == 0xFFFFFFFF)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Zip64 is not supported: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Zip64 is not supported: %s\n", archive.path);
 
         return;
 
@@ -532,7 +529,7 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
         if (count < 46 || read32(header) != 0x02014B50 || 46 + read16(header + 28) > count || read16(header + 28) >= PATHSIZE)
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
 
             return;
 
@@ -585,7 +582,7 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
         if (count && fs_read_full(target, id, stored, count, total) != count)
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", archive);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", archive.path);
 
             return 0;
 
@@ -614,17 +611,17 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
 static void createarchive(unsigned int source)
 {
 
-    char *base = destination + fs_dirlength(destination);
+    char *base = destination.path + fs_dirlength(destination.path);
     unsigned int length = cstring_length(base);
-    unsigned int starget = pathtargets[0];
-    unsigned int sid = pathids[0];
+    unsigned int starget = archive.target;
+    unsigned int sid = archive.id;
     unsigned int parent;
     struct record record;
 
     if (length < 4 || !cstring_match(base + length - 3, ".gz"))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", destination);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", destination.path);
 
         return;
 
@@ -633,20 +630,20 @@ static void createarchive(unsigned int source)
     if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive.path);
 
         return;
 
     }
 
-    archivetarget = pathtargets[1];
-    parent = pathparents[1];
-    archiveid = (parent) ? pathids[1] : 0;
+    archivetarget = destination.target;
+    parent = destination.parent;
+    archiveid = destination.id;
 
     if (!parent)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", destination);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", destination.path);
 
         return;
 
@@ -655,7 +652,7 @@ static void createarchive(unsigned int source)
     if (archiveid && (isdirectory(archivetarget, archiveid) || !fs_remove(archivetarget, parent, archiveid)))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", destination);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", destination.path);
 
         return;
 
@@ -666,7 +663,7 @@ static void createarchive(unsigned int source)
     if (!archiveid)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", destination);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", destination.path);
 
         return;
 
@@ -675,7 +672,7 @@ static void createarchive(unsigned int source)
     if (!compress(source, starget, sid, record.size))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", destination);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", destination.path);
         fs_remove(archivetarget, parent, archiveid);
 
     }
@@ -693,11 +690,7 @@ static void onpath(struct message *message)
     if (paths < 2)
     {
 
-        buffer_write((paths) ? destination : archive, PATHSIZE, path->path, cstring_length_zero(path->path), 0);
-
-        pathtargets[paths] = path->target;
-        pathparents[paths] = path->parent;
-        pathids[paths] = path->id;
+        buffer_copy((paths) ? &destination : &archive, path, sizeof (struct message_path));
 
     }
 
@@ -709,9 +702,9 @@ static void onterm(struct message *message)
 {
 
     unsigned int creating = cstring_match(config_getstring("create"), "on");
-    unsigned int starget = pathtargets[0];
-    unsigned int sid = pathids[0];
-    unsigned int dtarget = (paths == 2) ? pathtargets[1] : starget;
+    unsigned int starget = archive.target;
+    unsigned int sid = archive.id;
+    unsigned int dtarget = (paths == 2) ? destination.target : starget;
     unsigned int did = 0;
     struct record record;
     unsigned char magic[4];
@@ -737,19 +730,19 @@ static void onterm(struct message *message)
     if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive.path);
 
         return;
 
     }
 
     if (dtarget)
-        did = (paths == 2) ? pathids[1] : pathparents[0];
+        did = (paths == 2) ? destination.id : archive.parent;
 
     if (!did || !isdirectory(dtarget, did))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (paths == 2) ? destination : archive);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (paths == 2) ? destination.path : archive.path);
 
         return;
 
@@ -761,7 +754,7 @@ static void onterm(struct message *message)
     if (!(magic[0] == 0x1F && magic[1] == 0x8B) && !(magic[0] == 'P' && magic[1] == 'K'))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a zip or gzip file: %s\n", archive);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a zip or gzip file: %s\n", archive.path);
 
         return;
 

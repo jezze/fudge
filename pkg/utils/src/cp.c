@@ -16,9 +16,6 @@ static unsigned int isdirectory(unsigned int target, unsigned int id)
 static unsigned int copy(unsigned int source, struct message_path *to)
 {
 
-    unsigned int starget = from.target;
-    unsigned int dtarget = to->target;
-    unsigned int sid = from.id;
     unsigned int did = to->id;
     unsigned int parent;
     char *name;
@@ -27,7 +24,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
     unsigned int count;
     unsigned int id;
 
-    if (!sid)
+    if (!from.id)
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from.path);
@@ -36,7 +33,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 
     }
 
-    if (isdirectory(starget, sid))
+    if (isdirectory(from.target, from.id))
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory can not be copied: %s\n", from.path);
@@ -45,12 +42,12 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 
     }
 
-    if (did && isdirectory(dtarget, did))
+    if (did && isdirectory(to->target, did))
     {
 
         parent = did;
         name = from.path + fs_dirlength(from.path);
-        did = fs_walk(dtarget, parent, name);
+        did = fs_walk(to->target, parent, name);
 
     }
 
@@ -74,7 +71,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
     if (did)
     {
 
-        if (isdirectory(dtarget, did))
+        if (isdirectory(to->target, did))
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
@@ -83,7 +80,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 
         }
 
-        if (dtarget == starget && did == sid)
+        if (to->target == from.target && did == from.id)
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "Same file: %s\n", from.path);
@@ -92,7 +89,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 
         }
 
-        if (!fs_remove(dtarget, parent, did))
+        if (!fs_remove(to->target, parent, did))
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
@@ -103,7 +100,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 
     }
 
-    id = fs_create(dtarget, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+    id = fs_create(to->target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     if (!id)
     {
@@ -114,10 +111,10 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 
     }
 
-    for (offset = 0; (count = fs_read(starget, sid, buffer, 0x800, offset)); offset += count)
+    for (offset = 0; (count = fs_read(from.target, from.id, buffer, 0x800, offset)); offset += count)
     {
 
-        if (fs_write(dtarget, id, buffer, count, offset) != count)
+        if (fs_write(to->target, id, buffer, count, offset) != count)
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);

@@ -5,7 +5,6 @@
 #include "core.h"
 #include "x86.h"
 
-
 struct file
 {
 
@@ -58,44 +57,28 @@ static unsigned int isdirectory(unsigned int target, unsigned int id)
 
 }
 
-static struct file openfile(struct message_path *path)
+static void openfile(struct file *file, struct message_path *path)
 {
 
-    struct file file;
-
-    file.target = path->target;
-    file.parent = 0;
-    file.id = path->id;
-
-    if (file.id && isdirectory(file.target, file.id))
-        file.id = 0;
-
-    return file;
+    file->target = path->target;
+    file->parent = 0;
+    file->id = (path->id && !isdirectory(path->target, path->id)) ? path->id : 0;
 
 }
 
-static struct file createfile(struct message_path *path)
+static void createfile(struct file *file, struct message_path *path)
 {
 
-    struct file file;
     char *name = path->path + fs_dirlength(path->path);
 
-    file.target = path->target;
-    file.parent = path->parent;
-    file.id = (file.parent) ? path->id : 0;
+    file->target = path->target;
+    file->parent = path->parent;
+    file->id = path->id;
 
-    if (file.id && (isdirectory(file.target, file.id) || !fs_remove(file.target, file.parent, file.id)))
-    {
-
-        file.id = 0;
-
-        return file;
-
-    }
-
-    file.id = (file.parent) ? fs_create(file.target, file.parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
-
-    return file;
+    if (file->id && (isdirectory(file->target, file->id) || !fs_remove(file->target, file->parent, file->id)))
+        file->id = 0;
+    else
+        file->id = (file->parent) ? fs_create(file->target, file->parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
 
 }
 
@@ -154,7 +137,7 @@ static void onterm(struct message *message)
 
     }
 
-    infile = openfile(&inpath);
+    openfile(&infile, &inpath);
 
     if (!infile.id)
     {
@@ -165,7 +148,7 @@ static void onterm(struct message *message)
 
     }
 
-    outfile = createfile(&outpath);
+    createfile(&outfile, &outpath);
 
     if (!outfile.id)
     {

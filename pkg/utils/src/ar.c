@@ -456,7 +456,7 @@ static void createarchive(void)
 
     archivetarget = pathtargets[npaths - 1];
     parent = pathparents[npaths - 1];
-    archiveid = (parent) ? pathids[npaths - 1] : 0;
+    archiveid = pathids[npaths - 1];
 
     if (!parent)
     {

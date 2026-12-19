@@ -13,14 +13,7 @@ static void onpath(struct message *message)
 
     paths++;
 
-    if (!path->target)
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
-
-    }
-
-    else if (!path->id)
+    if (!path->id)
     {
 
         char *name = path->path + fs_dirlength(path->path);

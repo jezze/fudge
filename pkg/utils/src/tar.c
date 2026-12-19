@@ -4,20 +4,14 @@
 
 #define PATHS                           16
 #define PATHSIZE                        1024
-#define PATHDATASIZE                    (PATHS * PATHSIZE)
 #define COPYSIZE                        0x1000
 #define NAMESIZE                        100
 #define PREFIXSIZE                      155
 #define CHECKSUMOFFSET                  148
 #define CHECKSUMSIZE                    8
 
-static char pathdata[PATHDATASIZE];
-static unsigned int pathoffsets[PATHS];
-static unsigned int pathtargets[PATHS];
-static unsigned int pathparents[PATHS];
-static unsigned int pathids[PATHS];
+static struct message_path paths[PATHS];
 static unsigned int npaths;
-static unsigned int pathcount;
 static unsigned int source;
 static unsigned int archivetarget;
 static unsigned int archiveid;
@@ -308,9 +302,9 @@ static unsigned int adddirectory(unsigned int target, unsigned int id, unsigned 
 static unsigned int addpath(unsigned int index)
 {
 
-    char *path = pathdata + pathoffsets[index];
-    unsigned int target = pathtargets[index];
-    unsigned int id = pathids[index];
+    char *path = paths[index].path;
+    unsigned int target = paths[index].target;
+    unsigned int id = paths[index].id;
     unsigned int service = buffer_eachbyte(path, cstring_length(path), ':', 0);
     unsigned int end = cstring_length(path);
     unsigned int start;
@@ -355,14 +349,14 @@ static unsigned int addpath(unsigned int index)
 static void createarchive(void)
 {
 
-    char *path = pathdata + pathoffsets[npaths - 1];
+    char *path = paths[npaths - 1].path;
     char *base = path + fs_dirlength(path);
     unsigned int parent;
     unsigned int i;
 
-    archivetarget = pathtargets[npaths - 1];
-    parent = pathparents[npaths - 1];
-    archiveid = (parent) ? pathids[npaths - 1] : 0;
+    archivetarget = paths[npaths - 1].target;
+    parent = paths[npaths - 1].parent;
+    archiveid = paths[npaths - 1].id;
 
     if (!parent)
     {
@@ -667,11 +661,11 @@ static void extract(char *archive, unsigned int starget, unsigned int sid, unsig
 static void readarchive(void)
 {
 
-    char *archive = pathdata + pathoffsets[0];
-    char *destination = (npaths == 2) ? pathdata + pathoffsets[1] : 0;
-    unsigned int starget = pathtargets[0];
-    unsigned int sid = pathids[0];
-    unsigned int dtarget = (destination) ? pathtargets[1] : starget;
+    char *archive = paths[0].path;
+    char *destination = (npaths == 2) ? paths[1].path : 0;
+    unsigned int starget = paths[0].target;
+    unsigned int sid = paths[0].id;
+    unsigned int dtarget = (destination) ? paths[1].target : starget;
     unsigned int did = 0;
     struct record record;
 
@@ -685,7 +679,7 @@ static void readarchive(void)
     }
 
     if (dtarget)
-        did = (destination) ? pathids[1] : pathparents[0];
+        did = (destination) ? paths[1].id : paths[0].parent;
 
     if (!did || !isdirectory(dtarget, did))
     {
@@ -704,31 +698,14 @@ static void onpath(struct message *message)
 {
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
-    unsigned int length;
 
     if (!path)
         return;
 
-    length = cstring_length_zero(path->path);
-
-    if (npaths < PATHS && pathcount + length <= PATHDATASIZE)
-    {
-
-        pathoffsets[npaths] = pathcount;
-        pathtargets[npaths] = path->target;
-        pathparents[npaths] = path->parent;
-        pathids[npaths] = path->id;
-        pathcount += buffer_write(pathdata, PATHDATASIZE, path->path, length, pathcount);
-        npaths++;
-
-    }
-
+    if (npaths < PATHS)
+        buffer_copy(&paths[npaths++], path, sizeof (struct message_path));
     else
-    {
-
         npaths = PATHS + 1;
-
-    }
 
 }
 

@@ -25,7 +25,7 @@ static void onpath(struct message *message)
     path[length] = '\0';
     name = path + fs_dirlength(path);
 
-    if (!argument->target || !cstring_length(name))
+    if (!argument->parent || !cstring_length(name))
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
@@ -36,13 +36,6 @@ static void onpath(struct message *message)
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path already exists: %s\n", path);
-
-    }
-
-    else if (!argument->parent)
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
     }
 
