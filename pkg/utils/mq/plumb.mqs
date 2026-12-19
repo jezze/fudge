@@ -18,6 +18,10 @@
               label "Match"
             }
             {
+              path "isfile"
+              label "File"
+            }
+            {
               path "label"
               label "Action"
             }

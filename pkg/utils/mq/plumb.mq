@@ -7,111 +7,133 @@
     }
     {
       match "^(.+):([0-9]+)$"
+      isfile "$1"
       label "Edit"
       command "wedit -line $2 $1"
     }
     {
       match ".*\.alfi$"
+      isfile "$0"
       label "View"
       command "wedit $0"
     }
     {
       match ".*\.gb$"
+      isfile "$0"
       label "Play"
       command "root:bin/gameboy $0"
     }
     {
       match ".*\.html$"
+      isfile "$0"
       label "View"
       command "wedit $0"
     }
     {
       match ".*\.html$"
+      isfile "$0"
       label "Browse"
       command "root:bin/browser $0"
     }
     {
       match ".*\.pcx$"
+      isfile "$0"
       label "View"
       command "wimage $0"
     }
     {
       match ".*\.png$"
+      isfile "$0"
       label "View"
       command "wimage $0"
     }
     {
       match ".*\.jpg$"
+      isfile "$0"
       label "View"
       command "wimage $0"
     }
     {
       match ".*\.jpeg$"
+      isfile "$0"
       label "View"
       command "wimage $0"
     }
     {
       match ".*\.gif$"
+      isfile "$0"
       label "View"
       command "wimage $0"
     }
     {
       match ".*\.ko$"
+      isfile "$0"
       label "Load"
       command "elfload $0"
     }
     {
       match ".*\.ko$"
+      isfile "$0"
       label "Unload"
       command "elfunload $0"
     }
     {
       match ".*\.mq$"
+      isfile "$0"
       label "View"
       command "wedit $0"
     }
     {
       match ".*\.mqs$"
+      isfile "$0"
       label "View"
       command "wedit $0"
     }
     {
       match ".*\.mqs$"
+      isfile "$0"
       label "Edit"
       command "wsettings $0"
     }
     {
       match ".*\.nes$"
+      isfile "$0"
       label "Play"
       command "root:bin/nes $0"
     }
     {
       match ".*\.sfc$"
+      isfile "$0"
       label "Play"
       command "root:bin/snes $0"
     }
     {
       match ".*\.sh$"
+      isfile "$0"
       label "View"
       command "wedit $0"
     }
     {
       match ".*\.tof$"
+      isfile "$0"
       label "View"
       command "wimage $0"
     }
     {
       match ".*\.tof$"
+      isfile "$0"
       label "Edit"
       command "wedit $0"
     }
     {
       match ".*\.txt$"
+      isfile "$0"
       label "View"
       command "wedit $0"
     }
     {
       match ".*\.wav$"
+      isfile "$0"
       label "Play"
       command "sound $0"
     }

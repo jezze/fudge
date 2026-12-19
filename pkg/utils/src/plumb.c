@@ -3,6 +3,7 @@
 
 #define RULES_SIZE                      0x4000
 #define RULES_NODES                     1024
+#define PATHSIZE                        256
 
 static char rules[RULES_SIZE];
 static struct mq_node nodes[RULES_NODES];
@@ -44,25 +45,7 @@ static char *getfield(unsigned int rule, char *key)
 
 }
 
-static unsigned int matchrule(unsigned int source, unsigned int rule, char *data)
-{
-
-    char *match = getfield(rule, "match");
-
-    if (!regexp_compile(&regexp, match, 0))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Invalid regexp: %s\n", match);
-
-        return 0;
-
-    }
-
-    return regexp_search(&regexp, data, cstring_length(data), 0) >= 0;
-
-}
-
-static unsigned int expand(char *out, unsigned int size, char *command, char *data)
+static unsigned int expand(char *out, unsigned int size, char *command, char *data, unsigned int quote)
 {
 
     unsigned int count = 0;
@@ -81,7 +64,7 @@ static unsigned int expand(char *out, unsigned int size, char *command, char *da
             if (buffer_findbyte(start, length, '"') < length)
                 return 0;
 
-            count += cstring_write_fmt(out, size, count, "\"%w\"", start, &length);
+            count += cstring_write_fmt(out, size, count, (quote) ? "\"%w\"" : "%w", start, &length);
             i++;
 
         }
@@ -99,11 +82,54 @@ static unsigned int expand(char *out, unsigned int size, char *command, char *da
 
 }
 
+static unsigned int isfile(char *isfile, char *data)
+{
+
+    char name[PATHSIZE];
+    char path[PATHSIZE];
+    unsigned int count = expand(name, PATHSIZE - 1, isfile, data, 0);
+    unsigned int target;
+
+    if (!count)
+        return 0;
+
+    name[count] = '\0';
+
+    if (!fs_absolute(path, PATHSIZE, config_getstring("pwd"), name))
+        return 0;
+
+    target = fs_auth(path);
+
+    return target && fs_walk(target, 0, path);
+
+}
+
+static unsigned int matchrule(unsigned int source, unsigned int rule, char *data)
+{
+
+    char *match = getfield(rule, "match");
+
+    if (!regexp_compile(&regexp, match, 0))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Invalid regexp: %s\n", match);
+
+        return 0;
+
+    }
+
+    if (regexp_search(&regexp, data, cstring_length(data), 0) < 0)
+        return 0;
+
+    return !cstring_length(getfield(rule, "isfile")) || isfile(getfield(rule, "isfile"), data);
+
+}
+
 static void run(unsigned int source, unsigned int rule, char *data)
 {
 
     char command[MESSAGE_SIZE];
-    unsigned int count = expand(command, MESSAGE_SIZE - 2, getfield(rule, "command"), data);
+    unsigned int count = expand(command, MESSAGE_SIZE - 2, getfield(rule, "command"), data, 1);
 
     if (count)
         system_run(0, "%w &", command, &count);
