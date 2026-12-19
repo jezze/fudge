@@ -1,6 +1,6 @@
-#define SYMBOL_MAX                      8192
-#define SYMBOL_HASHSIZE                 4096
-#define SYMBOL_POOLSIZE                 0x20000
+#define SYMBOL_MAX                      32768
+#define SYMBOL_HASHSIZE                 16384
+#define SYMBOL_POOLSIZE                 0x80000
 #define SYMBOL_DOT                      1
 #define SYMBOL_FLAG_DEFINED             0x0001
 #define SYMBOL_FLAG_GLOBAL              0x0002
