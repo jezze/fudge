@@ -3,7 +3,6 @@
     wm-service "wm"
     clipboard "mem:clipboard"
     mode "browse"
-    command ""
     path "initrd:"
   }
 }

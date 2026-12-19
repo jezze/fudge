@@ -822,7 +822,7 @@ static unsigned int loadfile(char *url, struct page *result)
     if (matchsuffix(url, ".png") || matchsuffix(url, ".jpg") || matchsuffix(url, ".jpeg") || matchsuffix(url, ".gif"))
         return setpage(result, count, PAGE_OTHER);
 
-    return setpage(result, count, PAGE_TEXT);
+    return setpage(result, count, (buffer_findbyte(source, count, '\0') < count) ? PAGE_OTHER : PAGE_TEXT);
 
 }
 
@@ -2874,6 +2874,14 @@ static void navigate(char *url, unsigned int push, struct request *request)
         {
 
             loaded.count = cstring_write_fmt(source, SOURCESIZE, 0, "<html><body style=\"margin:0\"><img src=\"%s\"></body></html>", current);
+            loaded.kind = PAGE_HTML;
+
+        }
+
+        else if (!findscheme(current) && system_run(0, "plumb -data \"%s\"", current))
+        {
+
+            loaded.count = cstring_write_fmt(source, SOURCESIZE, 0, "<html><body><p>Opened <code>%s</code> in another program.</p></body></html>", current);
             loaded.kind = PAGE_HTML;
 
         }

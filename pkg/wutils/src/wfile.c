@@ -323,10 +323,8 @@ static void updatecontent(unsigned int wm)
         else if (opener)
         {
 
-            char *command = config_getstring("command");
-
-            if (cstring_length(command))
-                system_run(0, "%s \"%s\" &", command, path);
+            if (cstring_match(config_getstring("mode"), "plumb"))
+                system_run(0, "plumb -data \"%s\"", path);
             else
                 channel_sendpath(opener, path);
 
@@ -554,7 +552,7 @@ static void onmain(struct message *message)
 
     unsigned int wm = channel_lookup(config_getstring("wm-service"));
 
-    if (cstring_match(config_getstring("mode"), "select"))
+    if (cstring_match(config_getstring("mode"), "select") || cstring_match(config_getstring("mode"), "plumb"))
         opener = message->source;
 
     if (cstring_match(config_getstring("mode"), "save"))
