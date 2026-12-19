@@ -71,23 +71,6 @@ static struct message_route *findroute(struct message_pipe *pipe, unsigned int e
 
 }
 
-static unsigned int hasflag(struct job_command *command, char *key)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < command->noptions; i++)
-    {
-
-        if (cstring_match(command->keys[i], key))
-            return 1;
-
-    }
-
-    return 0;
-
-}
-
 static unsigned int writeflag(char *data, unsigned int count, char *key, char *value)
 {
 
@@ -95,7 +78,7 @@ static unsigned int writeflag(char *data, unsigned int count, char *key, char *v
 
 }
 
-static void sendflags(struct job_command *command, char *pwd)
+static void sendflags(struct job_command *command)
 {
 
     char data[MESSAGE_SIZE];
@@ -104,9 +87,6 @@ static void sendflags(struct job_command *command, char *pwd)
 
     for (i = 0; i < command->noptions; i++)
         count += writeflag(data, count, command->keys[i], command->values[i]);
-
-    if (!hasflag(command, "pwd"))
-        count += writeflag(data, count, "pwd", pwd);
 
     count += cstring_write_fmt(data, MESSAGE_SIZE, count, "}\n");
 
@@ -229,7 +209,7 @@ unsigned int job_spawn(struct job *job)
 
 }
 
-void job_run(struct job *job, char *pwd)
+void job_run(struct job *job)
 {
 
     unsigned int i;
@@ -243,7 +223,7 @@ void job_run(struct job *job, char *pwd)
 
         setpipe(job, i - 1, &pipe);
         config_load(command->target, command->program);
-        sendflags(command, pwd);
+        sendflags(command);
 
         channel_send(command->target, MESSAGE_TYPE_PIPE, sizeof (struct message_pipe), &pipe);
         channel_send(command->target, MESSAGE_TYPE_MAIN, 0, 0);
@@ -252,7 +232,7 @@ void job_run(struct job *job, char *pwd)
         {
 
             char absolute[1024];
-            unsigned int length = fs_absolute(absolute, 1024, pwd, command->paths[j]);
+            unsigned int length = fs_absolute(absolute, 1024, fs_getpwd(), command->paths[j]);
 
             if (length)
                 channel_sendpath(command->target, absolute);

@@ -1590,7 +1590,7 @@ static unsigned int loadscript(void)
 
         char path[PATHSIZE];
 
-        fs_absolute(path, PATHSIZE, config_getstring("pwd"), option);
+        fs_absolute(path, PATHSIZE, fs_getpwd(), option);
 
         scriptcount = fs_read_path(path, script, SCRIPTSIZE);
 
@@ -4020,7 +4020,7 @@ static unsigned int link(void)
 
         char path[PATHSIZE];
 
-        fs_absolute(path, PATHSIZE, config_getstring("pwd"), mappath);
+        fs_absolute(path, PATHSIZE, fs_getpwd(), mappath);
 
         return writemap(path);
 

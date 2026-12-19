@@ -710,7 +710,7 @@ static unsigned int showhelp(struct job *job)
 
 }
 
-static void run(char *pwd)
+static void run(void)
 {
 
     struct parser parser;
@@ -750,7 +750,7 @@ static void run(char *pwd)
         if (job.background)
             job.output = channel_lookup("log");
 
-        job_run(&job, pwd);
+        job_run(&job);
 
         if (!inputopen || job.background)
             job_sendfirst(&job, MESSAGE_TYPE_TERM, 0, 0);
@@ -919,10 +919,10 @@ static void onterm(struct message *message)
     running = 1;
     inputopen = config_getdecimal("input");
 
-    run(config_getstring("pwd"));
+    run();
 
     if (config_getdecimal("export"))
-        channel_send_fmt(output, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" }", config_getstring("pwd"));
+        fs_sendpwd(output, fs_getpwd());
 
 }
 

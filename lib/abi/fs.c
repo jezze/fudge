@@ -10,6 +10,8 @@
 #define FS_NAMESIZE                     32
 #define FS_PATHSIZE                     1024
 
+static char pwd[MESSAGE_PATHSIZE] = "initrd:";
+
 unsigned int fs_auth(char *path)
 {
 
@@ -111,20 +113,57 @@ static unsigned int canonical(char *out, unsigned int size, char *path)
 
 }
 
-unsigned int fs_absolute(char *out, unsigned int size, char *pwd, char *path)
+unsigned int fs_absolute(char *out, unsigned int size, char *base, char *path)
 {
 
     char full[FS_PATHSIZE];
-    unsigned int service = buffer_eachbyte(pwd, cstring_length(pwd), ':', 0);
+    unsigned int service = buffer_eachbyte(base, cstring_length(base), ':', 0);
 
     if (buffer_eachbyte(path, cstring_length(path), ':', 0))
         cstring_write_fmt(full, FS_PATHSIZE, 0, "%s\\0", path);
     else if (path[0] == '/')
-        cstring_write_fmt(full, FS_PATHSIZE, 0, "%w%s\\0", pwd, &service, path);
+        cstring_write_fmt(full, FS_PATHSIZE, 0, "%w%s\\0", base, &service, path);
     else
-        cstring_write_fmt(full, FS_PATHSIZE, 0, "%s%s\\0", pwd, path);
+        cstring_write_fmt(full, FS_PATHSIZE, 0, "%s%s\\0", base, path);
 
     return canonical(out, size, full);
+
+}
+
+char *fs_getpwd(void)
+{
+
+    return pwd;
+
+}
+
+unsigned int fs_setpwd(char *path)
+{
+
+    unsigned int length = cstring_length(path);
+
+    if (length >= MESSAGE_PATHSIZE)
+        return 0;
+
+    buffer_write(pwd, MESSAGE_PATHSIZE, path, length + 1, 0);
+
+    return 1;
+
+}
+
+unsigned int fs_sendpwd(unsigned int target, char *path)
+{
+
+    return channel_send(target, MESSAGE_TYPE_PWD, cstring_length_zero(path), path);
+
+}
+
+unsigned int fs_requestpwd(unsigned int target, char *buffer, unsigned int size)
+{
+
+    unsigned int count = channel_request(target, MESSAGE_TYPE_PWD, 0, 0, MESSAGE_TYPE_PWD, size, buffer);
+
+    return (message_validate(MESSAGE_TYPE_PWD, buffer, count)) ? count : 0;
 
 }
 
@@ -401,9 +440,12 @@ unsigned int fs_spawn(char *path)
     {
 
         unsigned int id = fs_walk(target, 0, path);
+        unsigned int task = (id) ? spawn(target, id) : 0;
 
-        if (id)
-            return spawn(target, id);
+        if (task)
+            fs_sendpwd(task, pwd);
+
+        return task;
 
     }
 

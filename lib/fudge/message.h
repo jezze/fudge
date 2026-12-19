@@ -115,6 +115,7 @@
 #define MESSAGE_TYPE_VOLUMEINFO         0x6A
 #define MESSAGE_TYPE_CHANGE             0x6B
 #define MESSAGE_TYPE_TASKEXIT           0x6C
+#define MESSAGE_TYPE_PWD                0x6D
 #define PIPE_ROUTES                     10
 
 struct message

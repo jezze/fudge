@@ -110,6 +110,17 @@ static void clearfile(void)
 
 }
 
+static void setpwd(void)
+{
+
+    char directory[256];
+    unsigned int length = fs_dirlength(path);
+
+    cstring_write_fmt(directory, 256, 0, "%w\\0", path, &length);
+    fs_setpwd(directory);
+
+}
+
 static void showfile(void)
 {
 
@@ -171,6 +182,8 @@ static void showfile(void)
 
             loaded = offset < MAXSIZE;
             exists = 1;
+
+            setpwd();
 
         }
 
@@ -298,9 +311,20 @@ static void saveas(char *newpath)
     cstring_write_fmt(path, 256, 0, "%s\\0", newpath);
 
     if (writefile())
+    {
+
         exists = 1;
+
+        setpwd();
+
+    }
+
     else
+    {
+
         cstring_write_fmt(path, 256, 0, "%s\\0", oldpath);
+
+    }
 
     saving = 0;
 
@@ -443,16 +467,7 @@ static void onwmevent(struct message *message)
             save();
 
         if (line_iskind(data, length, "plumb") && length + 1 < event->length)
-        {
-
-            unsigned int directory = fs_dirlength(path);
-
-            if (directory)
-                system_run(0, "plumb -pwd \"%w\" -data \"%s\" &", path, &directory, data + length + 1);
-            else
-                system_run(0, "plumb -data \"%s\" &", data + length + 1);
-
-        }
+            system_run(0, "plumb -data \"%s\" &", data + length + 1);
 
     }
 

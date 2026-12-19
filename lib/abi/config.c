@@ -216,10 +216,7 @@ static struct mq_text getname(struct mq_document *schema, unsigned int index)
     if (index == 0)
         return mq_maketext("help");
 
-    if (index == 1)
-        return mq_maketext("pwd");
-
-    index -= 2;
+    index -= 1;
 
     while (mq_getchild(schema, defaults, count) != MQ_NONE)
         count++;

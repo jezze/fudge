@@ -45,7 +45,7 @@ struct job
 };
 
 unsigned int job_spawn(struct job *job);
-void job_run(struct job *job, char *pwd);
+void job_run(struct job *job);
 void job_abort(struct job *job);
 void job_detach(struct job *job);
 unsigned int job_exist(struct job *job, unsigned int target);

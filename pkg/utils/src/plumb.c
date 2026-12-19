@@ -95,7 +95,7 @@ static unsigned int isfile(char *isfile, char *data)
 
     name[count] = '\0';
 
-    if (!fs_absolute(path, PATHSIZE, config_getstring("pwd"), name))
+    if (!fs_absolute(path, PATHSIZE, fs_getpwd(), name))
         return 0;
 
     target = fs_auth(path);

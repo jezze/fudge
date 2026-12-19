@@ -226,6 +226,12 @@ static void dispatch(struct message *message)
     if (message->type == MESSAGE_TYPE_CONFIG)
         config_store(message->data, message->length);
 
+    if (message->type == MESSAGE_TYPE_PWD && !message->length)
+        place(message->source, MESSAGE_TYPE_PWD, cstring_length_zero(fs_getpwd()), fs_getpwd(), 0);
+
+    if (message->type == MESSAGE_TYPE_PWD && message_validate(MESSAGE_TYPE_PWD, message->data, message->length))
+        fs_setpwd(message->data);
+
     if (message->type < CHANNEL_EVENTS && listeners[message->type])
         listeners[message->type](message);
     else

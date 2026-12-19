@@ -220,7 +220,7 @@ static void submit(void)
     if (sh)
     {
 
-        channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" export \"1\" }", config_getstring("pwd"));
+        channel_send_fmt(sh, MESSAGE_TYPE_CONFIG, "{ export \"1\" }");
         channel_send(sh, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(sh, MESSAGE_TYPE_DATA, linecount, line);
         channel_send(sh, MESSAGE_TYPE_TERM, 0, 0);
@@ -550,7 +550,7 @@ static void onstatus(struct message *message)
         sh = 0;
 
         if (!cstring_length(config_getstring("console-service")))
-            channel_send_fmt(console, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" }", config_getstring("pwd"));
+            fs_sendpwd(console, fs_getpwd());
 
         if (status && status->code == MESSAGE_STATUS_EXIT)
             channel_close();

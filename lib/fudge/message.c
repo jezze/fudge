@@ -67,6 +67,9 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
 
         return 0;
 
+    case MESSAGE_TYPE_PWD:
+        return (count && count <= MESSAGE_PATHSIZE && buffer_findbyte(data, count, '\0') < count) ? data : 0;
+
     case MESSAGE_TYPE_NOTIFY:
         if (count == sizeof (struct message_notify))
         {

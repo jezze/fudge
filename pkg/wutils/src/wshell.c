@@ -958,7 +958,7 @@ static void onmain(struct message *message)
         if (shell)
         {
 
-            channel_send_fmt(shell, MESSAGE_TYPE_CONFIG, "{ pwd \"%s\" console-service \"\" keyboard-service \"\" }", config_getstring("pwd"));
+            channel_send_fmt(shell, MESSAGE_TYPE_CONFIG, "{ console-service \"\" keyboard-service \"\" }");
             channel_send(shell, MESSAGE_TYPE_MAIN, 0, 0);
 
         }

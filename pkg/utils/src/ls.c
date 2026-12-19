@@ -64,7 +64,7 @@ static void onterm(struct message *message)
     if (!paths)
     {
 
-        char *pwd = config_getstring("pwd");
+        char *pwd = fs_getpwd();
         unsigned int target = fs_auth(pwd);
 
         list(message->source, target, (target) ? fs_walk(target, 0, pwd) : 0, pwd);

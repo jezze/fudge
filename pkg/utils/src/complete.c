@@ -164,7 +164,7 @@ static void onterm(struct message *message)
         char path[INPUTSIZE];
 
         cstring_write_fmt(path, INPUTSIZE, 0, "%w\\0", input + start, &dircount);
-        fs_absolute(directory, INPUTSIZE * 2, config_getstring("pwd"), path);
+        fs_absolute(directory, INPUTSIZE * 2, fs_getpwd(), path);
         scandirectory(directory, 0, input + split, prefixcount);
 
     }
@@ -180,7 +180,7 @@ static void onterm(struct message *message)
     else
     {
 
-        scandirectory(config_getstring("pwd"), 0, input + split, prefixcount);
+        scandirectory(fs_getpwd(), 0, input + split, prefixcount);
 
     }
 

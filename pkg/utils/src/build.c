@@ -82,7 +82,7 @@ static unsigned int writeconfig(char *config)
 
     }
 
-    count += cstring_write_fmt(config, MESSAGE_SIZE, count, "    pwd \"%s\"\n}\n", config_getstring("pwd"));
+    count += cstring_write_fmt(config, MESSAGE_SIZE, count, "}\n");
 
     return (count < MESSAGE_SIZE - 1) ? count : 0;
 
@@ -181,7 +181,7 @@ static unsigned int runline(void)
 
         }
 
-        fs_absolute(absolute, PATHSIZE, config_getstring("pwd"), &line[words[i]]);
+        fs_absolute(absolute, PATHSIZE, fs_getpwd(), &line[words[i]]);
         channel_sendpath(target, absolute);
 
         last = i;

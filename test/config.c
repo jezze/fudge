@@ -144,7 +144,6 @@ static void checkoptions(unsigned int source)
     option(source, "wm", "se", 2, "service, settings");
     option(source, "wm", "volum", 0, "");
     option(source, "mouse", "devices", 0, "");
-    option(source, "echo", "p", 1, "pwd");
     option(source, "echo", "h", 1, "help");
     option(source, "echo", "x", 0, "");
 
