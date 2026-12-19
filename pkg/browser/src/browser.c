@@ -3109,18 +3109,24 @@ static void onchange(struct message *message)
 
 }
 
-static void onpath(struct message *message)
+static void ondata(struct message *message)
 {
 
-    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    char url[MESSAGE_PATHSIZE];
+    unsigned int length = buffer_write(url, MESSAGE_PATHSIZE - 1, message->data, message->length, 0);
 
-    if (!path)
+    while (length && (url[length - 1] == '\n' || url[length - 1] == '\r' || url[length - 1] == ' '))
+        length--;
+
+    if (!length)
         return;
 
+    url[length] = '\0';
+
     if (wm)
-        navigate(path->path, 1, &get);
+        navigate(url, 1, &get);
     else
-        cstring_write_fmt(starturl, MESSAGE_PATHSIZE, 0, "%s\\0", path->path);
+        buffer_write(starturl, MESSAGE_PATHSIZE, url, length + 1, 0);
 
 }
 
@@ -3289,8 +3295,8 @@ void init(void)
 
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
+    channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_PATH, onpath);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
 

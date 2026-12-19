@@ -1,5 +1,4 @@
 {
   defaults {
-    parents "off"
   }
 }

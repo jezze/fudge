@@ -238,6 +238,8 @@ $(DIR_BUILDSRC)/%.s: %.s %.o | $(DIR_BUILDSRC)
 	@mkdir -p $(@D)
 	@cp $< $@
 
+BUILDDIRS=$(shell for dir in $(patsubst %/,%,$(addprefix $(DIR_BUILDINITRD)/,boot bin kernel $(patsubst $(DIR_PKG)/%/,data/%,$(sort $(dir $(INITRD_ALFI) $(INITRD_TOFFEE)))) $(addprefix data/,$(shell cd $(VOLUME_INITRD_DATA) && find * -type d)))); do while [ "$$dir" != . ]; do echo $$dir; dir=$$(dirname $$dir); done; done | sort -u)
+
 $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(INITRD_MQ) $(INITRD_ALFI) $(INITRD_TOFFEE) $(MODULES_ARCH) $(shell find $(VOLUME_INITRD_DATA)) | $(DIR_BUILDSRC)
 	@echo BUILD $@
 	@rm -rf $(DIR_BUILDSRC)/$(DIR_MK) $(DIR_BUILDSRC)/$(VOLUME_INITRD_DATA)
@@ -249,7 +251,7 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 	$(foreach object,$(sort $(BUILDOBJ)),$(file >>$@,asm -arch $(ARCH) $(object:.o=.s) $(object)))
 	$(foreach step,$(BUILDSTEPS),$(file >>$@,$(subst |,$(SPACE),$(step))))
 	$(file >>$@,cp $(DIR_PKG)/kernel/src/$(KERNEL) $(KERNEL))
-	$(file >>$@,mkdir -parents on $(addprefix $(DIR_BUILDINITRD)/,boot bin kernel $(patsubst $(DIR_PKG)/%/,data/%,$(sort $(dir $(INITRD_ALFI) $(INITRD_TOFFEE)))) $(addprefix data/,$(shell cd $(VOLUME_INITRD_DATA) && find * -type d))))
+	$(foreach dir,$(BUILDDIRS),$(file >>$@,mkdir $(dir)))
 	$(file >>$@,cp $(KERNEL) $(DIR_BUILDINITRD)/boot)
 	$(foreach bin,$(INITRD_BIN),$(file >>$@,cp $(bin) $(DIR_BUILDINITRD)/bin))
 	$(foreach data,$(shell cd $(VOLUME_INITRD_DATA) && find * -type f),$(file >>$@,cp $(strip $(VOLUME_INITRD_DATA))/$(data) $(DIR_BUILDINITRD)/data/$(data)))
