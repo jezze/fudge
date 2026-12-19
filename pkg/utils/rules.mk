@@ -563,6 +563,18 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
+    $(DIR_PKG)/utils/src/plumb \
+
+O:=\
+    $(DIR_PKG)/utils/src/plumb.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
     $(DIR_PKG)/utils/src/pwd \
 
 O:=\

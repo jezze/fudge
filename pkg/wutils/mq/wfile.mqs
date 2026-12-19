@@ -1,6 +1,5 @@
 {
   defaults {
-    config "initrd:data/mq/wm-filetypes.mq"
     wm-service "wm"
     clipboard "mem:clipboard"
     mode "browse"

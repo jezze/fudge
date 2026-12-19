@@ -1,15 +1,21 @@
 {
+  defaults {
+    config "initrd:data/mq/plumb.mq"
+    data ""
+    mode "run"
+    index "0"
+  }
   sections [
     {
-      label "File types"
+      label "Plumbing"
       fields [
         {
-          path "filetypes"
+          path "plumb"
           type "table"
           columns [
             {
-              path "suffix"
-              label "Suffix"
+              path "match"
+              label "Match"
             }
             {
               path "label"

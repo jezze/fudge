@@ -153,17 +153,6 @@ static unsigned int getline(char *data, unsigned int count, unsigned int index, 
 
 }
 
-static char *getsuffix(char *name)
-{
-
-    unsigned int length = cstring_length(name);
-    unsigned int start = buffer_lastbyte(name, length, '/');
-    unsigned int dot = buffer_lastbyte(name + start, length - start, '.');
-
-    return (dot) ? name + start + dot - 1 : 0;
-
-}
-
 static unsigned int writeproperty(char *out, unsigned int size, unsigned int offset, char *id, char *label, char *widget, char *attributes)
 {
 
@@ -213,9 +202,8 @@ static void updatefile(unsigned int wm, struct record *record)
 {
 
     char *name = filepath + fs_dirlength(filepath);
-    char *suffix = getsuffix(filepath);
     char labels[1024];
-    unsigned int nlabels = (suffix) ? system_feed(0, 0, labels, 1024, "mq -query \".filetypes[suffix=%s].label\" %s", suffix, config_getstring("config")) : 0;
+    unsigned int nlabels = system_feed(0, 0, labels, 1024, "plumb -mode list -data \"%s\"", filepath);
     char label[64];
     unsigned int i;
 
@@ -695,13 +683,7 @@ static void onwmevent(struct message *message)
         else if (line_iskind(data, length, "action"))
         {
 
-            char *suffix = getsuffix(filepath);
-            char commands[64];
-            char name[64];
-            unsigned int ncommands = (suffix) ? system_feed(0, 0, commands, 64, "mq -query \".filetypes[suffix=%s][%u].command\" %s", suffix, &row, config_getstring("config")) : 0;
-
-            if (getline(commands, ncommands, 0, name, 64))
-                system_run(0, "%s \"%s\" &", name, filepath);
+            system_run(0, "plumb -index %u -data \"%s\"", &row, filepath);
 
         }
 

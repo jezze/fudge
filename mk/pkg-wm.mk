@@ -5,10 +5,8 @@ WM_MQ:=\
     $(DIR_PKG)/wm/mq/wm.mq \
     $(DIR_PKG)/wm/mq/wm.mqs \
     $(DIR_PKG)/wm/mq/wm-bindings.mq \
-    $(DIR_PKG)/wm/mq/wm-filetypes.mq \
     $(DIR_PKG)/wm/mq/wm-theme-default.mq \
     $(DIR_PKG)/wm/mq/wm-bindings.mqs \
-    $(DIR_PKG)/wm/mq/wm-filetypes.mqs \
 
 WM_ALFI:=\
     $(DIR_PKG)/wm/alfi/wm.alfi \

@@ -44,6 +44,7 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/notify \
     $(DIR_PKG)/utils/src/p9psrv \
     $(DIR_PKG)/utils/src/play \
+    $(DIR_PKG)/utils/src/plumb \
     $(DIR_PKG)/utils/src/pwd \
     $(DIR_PKG)/utils/src/random \
     $(DIR_PKG)/utils/src/reboot \
@@ -115,6 +116,8 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/notify.mqs \
     $(DIR_PKG)/utils/mq/p9psrv.mqs \
     $(DIR_PKG)/utils/mq/play.mqs \
+    $(DIR_PKG)/utils/mq/plumb.mq \
+    $(DIR_PKG)/utils/mq/plumb.mqs \
     $(DIR_PKG)/utils/mq/pwd.mqs \
     $(DIR_PKG)/utils/mq/random.mqs \
     $(DIR_PKG)/utils/mq/reboot.mqs \

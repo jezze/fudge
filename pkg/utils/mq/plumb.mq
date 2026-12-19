@@ -1,0 +1,109 @@
+{
+  plumb [
+    {
+      match ".*\.alfi$"
+      label "View"
+      command "wedit $0"
+    }
+    {
+      match ".*\.gb$"
+      label "Play"
+      command "root:bin/gameboy $0"
+    }
+    {
+      match ".*\.html$"
+      label "View"
+      command "wedit $0"
+    }
+    {
+      match ".*\.html$"
+      label "Browse"
+      command "root:bin/browser $0"
+    }
+    {
+      match ".*\.pcx$"
+      label "View"
+      command "wimage $0"
+    }
+    {
+      match ".*\.png$"
+      label "View"
+      command "wimage $0"
+    }
+    {
+      match ".*\.jpg$"
+      label "View"
+      command "wimage $0"
+    }
+    {
+      match ".*\.jpeg$"
+      label "View"
+      command "wimage $0"
+    }
+    {
+      match ".*\.gif$"
+      label "View"
+      command "wimage $0"
+    }
+    {
+      match ".*\.ko$"
+      label "Load"
+      command "elfload $0"
+    }
+    {
+      match ".*\.ko$"
+      label "Unload"
+      command "elfunload $0"
+    }
+    {
+      match ".*\.mq$"
+      label "View"
+      command "wedit $0"
+    }
+    {
+      match ".*\.mqs$"
+      label "View"
+      command "wedit $0"
+    }
+    {
+      match ".*\.mqs$"
+      label "Edit"
+      command "wsettings $0"
+    }
+    {
+      match ".*\.nes$"
+      label "Play"
+      command "root:bin/nes $0"
+    }
+    {
+      match ".*\.sfc$"
+      label "Play"
+      command "root:bin/snes $0"
+    }
+    {
+      match ".*\.sh$"
+      label "View"
+      command "wedit $0"
+    }
+    {
+      match ".*\.tof$"
+      label "View"
+      command "wimage $0"
+    }
+    {
+      match ".*\.tof$"
+      label "Edit"
+      command "wedit $0"
+    }
+    {
+      match ".*\.txt$"
+      label "View"
+      command "wedit $0"
+    }
+    {
+      match ".*\.wav$"
+      label "Play"
+      command "sound $0"
+    }
+  ]
+}
