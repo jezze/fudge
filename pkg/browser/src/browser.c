@@ -3112,10 +3112,15 @@ static void onchange(struct message *message)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
     if (wm)
-        navigate(message->data, 1, &get);
+        navigate(path->path, 1, &get);
     else
-        cstring_write_fmt(starturl, MESSAGE_PATHSIZE, 0, "%s\\0", message->data);
+        cstring_write_fmt(starturl, MESSAGE_PATHSIZE, 0, "%s\\0", path->path);
 
 }
 

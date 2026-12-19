@@ -6,7 +6,7 @@
 #define WORDS                           2048
 #define CHUNKSIZE                       0x1000
 
-static char buildpath[PATHSIZE];
+static struct message_path buildpath;
 static unsigned int paths;
 static unsigned int source;
 static char line[LINESIZE];
@@ -182,7 +182,7 @@ static unsigned int runline(void)
         }
 
         fs_absolute(absolute, PATHSIZE, config_getstring("pwd"), &line[words[i]]);
-        channel_sendtext(target, MESSAGE_TYPE_PATH, absolute);
+        channel_sendpath(target, absolute);
 
         last = i;
 
@@ -207,15 +207,15 @@ static unsigned int runline(void)
 static void build(void)
 {
 
-    unsigned int target = fs_auth(buildpath);
-    unsigned int id = (target) ? fs_walk(target, 0, buildpath) : 0;
+    unsigned int target = buildpath.target;
+    unsigned int id = buildpath.id;
     unsigned int offset = 0;
     unsigned int count;
 
     if (!id)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", buildpath);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", buildpath.path);
 
         return;
 
@@ -273,8 +273,13 @@ static void build(void)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
     if (!paths)
-        buffer_write(buildpath, PATHSIZE, message->data, cstring_length_zero(message->data), 0);
+        buffer_copy(&buildpath, path, sizeof (struct message_path));
 
     paths++;
 

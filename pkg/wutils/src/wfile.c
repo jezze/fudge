@@ -340,7 +340,7 @@ static void updatecontent(unsigned int wm)
             if (cstring_length(command))
                 system_run(0, "%s \"%s\" &", command, path);
             else
-                channel_sendtext(opener, MESSAGE_TYPE_PATH, path);
+                channel_sendpath(opener, path);
 
             channel_close();
 
@@ -513,7 +513,7 @@ static void savefile(void)
         char full[256];
 
         fs_absolute(full, 256, path, filename);
-        channel_sendtext(saver, MESSAGE_TYPE_PATH, full);
+        channel_sendpath(saver, full);
         channel_close();
 
     }

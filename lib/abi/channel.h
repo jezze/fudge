@@ -2,6 +2,7 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 unsigned int channel_give(unsigned int target, unsigned int event, unsigned int count, void *page);
 unsigned int channel_forward(unsigned int target, unsigned int event, struct message *message);
 unsigned int channel_send_fmt(unsigned int target, unsigned int event, char *fmt, ...);
+unsigned int channel_sendpath(unsigned int target, char *path);
 unsigned int channel_sendtext(unsigned int target, unsigned int event, char *text);
 unsigned int channel_send_fmtv(unsigned int target, unsigned int event, char *fmt, void **args);
 unsigned int channel_notify(unsigned int target, unsigned int level, char *fmt, ...);

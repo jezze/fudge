@@ -94,14 +94,20 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    char *path = message->data;
-    char *name = path + fs_dirlength(path);
+    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
     unsigned int create = config_getdecimal("create");
     unsigned int append = config_getdecimal("append");
     unsigned int parent;
+    char *path;
+    char *name;
 
-    target = fs_auth(path);
-    id = (target) ? fs_walk(target, 0, path) : 0;
+    if (!argument)
+        return;
+
+    path = argument->path;
+    name = path + fs_dirlength(path);
+    target = argument->target;
+    id = argument->id;
     offset = 0;
 
     if (!create && !append)
@@ -114,7 +120,7 @@ static void onpath(struct message *message)
 
     }
 
-    parent = (target) ? fs_walkparent(target, path) : 0;
+    parent = argument->parent;
 
     if (!parent)
     {

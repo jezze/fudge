@@ -53,21 +53,24 @@ static unsigned int makeparents(unsigned int target, char *path, unsigned int le
 static void onpath(struct message *message)
 {
 
+    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
     char path[PATHSIZE];
-    unsigned int length = buffer_write(path, PATHSIZE - 1, message->data, cstring_length(message->data), 0);
-    unsigned int target;
+    unsigned int length;
     char *name;
 
+    if (!argument)
+        return;
+
     paths++;
+    length = buffer_write(path, PATHSIZE - 1, argument->path, cstring_length(argument->path), 0);
 
     while (length > 1 && path[length - 1] == '/' && path[length - 2] != ':')
         length--;
 
     path[length] = '\0';
-    target = fs_auth(path);
     name = path + fs_dirlength(path);
 
-    if (!target || !cstring_length(name))
+    if (!argument->target || !cstring_length(name))
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
@@ -77,12 +80,12 @@ static void onpath(struct message *message)
     else if (cstring_match(config_getstring("parents"), "on"))
     {
 
-        if (!makeparents(target, path, length))
+        if (!makeparents(argument->target, path, length))
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
 
     }
 
-    else if (fs_walk(target, 0, path))
+    else if (argument->id)
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path already exists: %s\n", path);
@@ -92,11 +95,9 @@ static void onpath(struct message *message)
     else
     {
 
-        unsigned int parent = fs_walkparent(target, path);
-
-        if (!parent)
+        if (!argument->parent)
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-        else if (!fs_create(target, parent, RECORD_TYPE_DIRECTORY, name, cstring_length(name)))
+        else if (!fs_create(argument->target, argument->parent, RECORD_TYPE_DIRECTORY, name, cstring_length(name)))
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
 
     }

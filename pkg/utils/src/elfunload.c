@@ -36,12 +36,19 @@ static unsigned int marksymbols(char from, char to)
 static void onpath(struct message *message)
 {
 
-    char *path = message->data;
-    char *name = path + fs_dirlength(path);
+    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
     char copyname[NAMESIZE];
     char mapname[NAMESIZE];
     unsigned int target;
     unsigned int id;
+    char *path;
+    char *name;
+
+    if (!argument)
+        return;
+
+    path = argument->path;
+    name = path + fs_dirlength(path);
 
     cstring_write_fmt(copyname, NAMESIZE, 0, "mem:%s\\0", name);
     cstring_write_fmt(mapname, NAMESIZE, 0, "mem:%s.map\\0", name);

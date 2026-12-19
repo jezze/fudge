@@ -17,6 +17,9 @@
 static unsigned int crctable[CRCTABLE];
 static char archive[PATHSIZE];
 static char destination[PATHSIZE];
+static unsigned int pathtargets[2];
+static unsigned int pathparents[2];
+static unsigned int pathids[2];
 static unsigned int paths;
 static unsigned int memtarget;
 static unsigned int memparent;
@@ -613,8 +616,8 @@ static void createarchive(unsigned int source)
 
     char *base = destination + fs_dirlength(destination);
     unsigned int length = cstring_length(base);
-    unsigned int starget = fs_auth(archive);
-    unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
+    unsigned int starget = pathtargets[0];
+    unsigned int sid = pathids[0];
     unsigned int parent;
     struct record record;
 
@@ -636,9 +639,9 @@ static void createarchive(unsigned int source)
 
     }
 
-    archivetarget = fs_auth(destination);
-    parent = (archivetarget) ? fs_walkparent(archivetarget, destination) : 0;
-    archiveid = (parent) ? fs_walk(archivetarget, parent, base) : 0;
+    archivetarget = pathtargets[1];
+    parent = pathparents[1];
+    archiveid = (parent) ? pathids[1] : 0;
 
     if (!parent)
     {
@@ -682,10 +685,21 @@ static void createarchive(unsigned int source)
 static void onpath(struct message *message)
 {
 
-    if (!paths)
-        buffer_write(archive, PATHSIZE, message->data, cstring_length_zero(message->data), 0);
-    else if (paths == 1)
-        buffer_write(destination, PATHSIZE, message->data, cstring_length_zero(message->data), 0);
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
+    if (paths < 2)
+    {
+
+        buffer_write((paths) ? destination : archive, PATHSIZE, path->path, cstring_length_zero(path->path), 0);
+
+        pathtargets[paths] = path->target;
+        pathparents[paths] = path->parent;
+        pathids[paths] = path->id;
+
+    }
 
     paths++;
 
@@ -695,9 +709,9 @@ static void onterm(struct message *message)
 {
 
     unsigned int creating = cstring_match(config_getstring("create"), "on");
-    unsigned int starget = fs_auth(archive);
-    unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
-    unsigned int dtarget = (paths == 2) ? fs_auth(destination) : starget;
+    unsigned int starget = pathtargets[0];
+    unsigned int sid = pathids[0];
+    unsigned int dtarget = (paths == 2) ? pathtargets[1] : starget;
     unsigned int did = 0;
     struct record record;
     unsigned char magic[4];
@@ -730,7 +744,7 @@ static void onterm(struct message *message)
     }
 
     if (dtarget)
-        did = (paths == 2) ? fs_walk(dtarget, 0, destination) : fs_walkparent(dtarget, archive);
+        did = (paths == 2) ? pathids[1] : pathparents[0];
 
     if (!did || !isdirectory(dtarget, did))
     {

@@ -318,20 +318,44 @@ unsigned int channel_forward(unsigned int target, unsigned int event, struct mes
 
 }
 
-unsigned int channel_sendtext(unsigned int target, unsigned int event, char *text)
+unsigned int channel_sendpath(unsigned int target, char *path)
 {
 
     struct message_path message;
-    unsigned int size = (event == MESSAGE_TYPE_PATH) ? sizeof (struct message_path) : sizeof (struct message_id);
-    unsigned int length = cstring_length(text);
+    char trimmed[MESSAGE_PATHSIZE];
+    unsigned int length = cstring_length(path);
 
-    if (length >= size)
+    if (length >= MESSAGE_PATHSIZE)
         return toolong();
 
     buffer_clear(&message, sizeof (struct message_path));
-    buffer_copy(message.path, text, length);
+    buffer_copy(message.path, path, length);
+    buffer_copy(trimmed, path, length + 1);
 
-    return channel_send(target, event, size, &message);
+    while (length > 1 && trimmed[length - 1] == '/' && trimmed[length - 2] != ':')
+        trimmed[--length] = '\0';
+
+    message.target = fs_auth(trimmed);
+    message.parent = (message.target) ? fs_walkparent(message.target, trimmed) : 0;
+    message.id = (message.target) ? fs_walk(message.target, 0, trimmed) : 0;
+
+    return channel_send(target, MESSAGE_TYPE_PATH, sizeof (struct message_path), &message);
+
+}
+
+unsigned int channel_sendtext(unsigned int target, unsigned int event, char *text)
+{
+
+    struct message_id message;
+    unsigned int length = cstring_length(text);
+
+    if (length >= MESSAGE_IDSIZE)
+        return toolong();
+
+    buffer_clear(&message, sizeof (struct message_id));
+    buffer_copy(message.id, text, length);
+
+    return channel_send(target, event, sizeof (struct message_id), &message);
 
 }
 

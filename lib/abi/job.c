@@ -255,7 +255,7 @@ void job_run(struct job *job, char *pwd)
             unsigned int length = fs_absolute(absolute, 1024, pwd, command->paths[j]);
 
             if (length)
-                channel_sendtext(command->target, MESSAGE_TYPE_PATH, absolute);
+                channel_sendpath(command->target, absolute);
 
         }
 

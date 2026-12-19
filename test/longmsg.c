@@ -10,7 +10,7 @@ static void onmain(struct message *message)
 
     buffer_clear(text, LONG + 1);
     buffer_write(text, LONG, "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", LONG, 0);
-    channel_sendtext(message->source, MESSAGE_TYPE_PATH, text);
+    channel_sendpath(message->source, text);
 
 }
 

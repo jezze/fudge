@@ -14,22 +14,24 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    unsigned int target = fs_auth(message->data);
-    unsigned int id = (target) ? fs_walk(target, 0, message->data) : 0;
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
     char data[MESSAGE_SIZE];
     unsigned int offset;
     unsigned int count;
 
-    if (!id)
+    if (!path)
+        return;
+
+    if (!path->id)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
         return;
 
     }
 
-    for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
+    for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
         md5_read(&sum, data, count);
 
 }

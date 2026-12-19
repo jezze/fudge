@@ -999,11 +999,9 @@ static void link(unsigned int source, char *path, unsigned int target, unsigned 
 
 }
 
-static void load(unsigned int source, char *path)
+static void load(unsigned int source, char *path, unsigned int target, unsigned int id)
 {
 
-    unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
     struct elf64_header header;
     char mapname[256];
     char copyname[NAMESIZE];
@@ -1074,7 +1072,13 @@ static void onterm(struct message *message)
             lines[end] = '\0';
 
             if (end > start)
-                load(message->source, lines + start);
+            {
+
+                unsigned int target = fs_auth(lines + start);
+
+                load(message->source, lines + start, target, (target) ? fs_walk(target, 0, lines + start) : 0);
+
+            }
 
             start = end + 1;
 
@@ -1087,7 +1091,10 @@ static void onterm(struct message *message)
 static void onpath(struct message *message)
 {
 
-    load(message->source, message->data);
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (path)
+        load(message->source, path->path, path->target, path->id);
 
 }
 

@@ -11,7 +11,7 @@
 #define TYPE_JPEG                       3
 #define TYPE_GIF                        4
 
-static char source[1024];
+static struct message_path from;
 static unsigned int paths;
 static unsigned int filetarget;
 static unsigned int fileid;
@@ -384,24 +384,15 @@ static unsigned int decode(unsigned int type, struct pcx_header *header)
 
 }
 
-static unsigned int findtarget(unsigned int target, char *path)
+static unsigned int findtarget(struct message_path *to)
 {
 
-    unsigned int id = fs_walk(target, 0, path);
+    char *name = to->path + fs_dirlength(to->path);
 
-    if (!id)
-    {
+    if (to->id)
+        return to->id;
 
-        char *name = path + fs_dirlength(path);
-        unsigned int parent;
-
-        parent = fs_walkparent(target, path);
-
-        return (parent && cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
-
-    }
-
-    return id;
+    return (to->parent && cstring_length(name)) ? fs_create(to->target, to->parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
 
 }
 
@@ -421,21 +412,21 @@ static unsigned int fit(unsigned int target, unsigned int id)
 
 }
 
-static void convert(unsigned int reply, char *path, char *to)
+static void convert(unsigned int reply, struct message_path *to)
 {
 
-    unsigned int type = gettype(path);
-    unsigned int target = fs_auth(to);
+    unsigned int type = gettype(from.path);
+    unsigned int target = to->target;
     struct pcx_header header;
     unsigned int id;
 
-    filetarget = fs_auth(path);
-    fileid = (filetarget) ? fs_walk(filetarget, 0, path) : 0;
+    filetarget = from.target;
+    fileid = from.id;
 
     if (!fileid)
     {
 
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from.path);
 
         return;
 
@@ -444,18 +435,18 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!open(type, &header))
     {
 
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Not an image: %s\n", path);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Not an image: %s\n", from.path);
 
         return;
 
     }
 
-    id = (target) ? findtarget(target, to) : 0;
+    id = (target) ? findtarget(to) : 0;
 
     if (!id || !fit(target, id))
     {
 
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image does not fit: %s\n", to);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image does not fit: %s\n", to->path);
 
         return;
 
@@ -466,7 +457,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (!pixels)
     {
 
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "File could not be mapped: %s\n", to);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "File could not be mapped: %s\n", to->path);
 
         return;
 
@@ -475,7 +466,7 @@ static void convert(unsigned int reply, char *path, char *to)
     if (decode(type, &header))
         channel_send_fmt(reply, MESSAGE_TYPE_DATA, "width \"%u\" height \"%u\"\n", &width, &height);
     else
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image could not be decoded: %s\n", path);
+        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image could not be decoded: %s\n", from.path);
 
     fs_munmap(target, id);
 
@@ -484,10 +475,15 @@ static void convert(unsigned int reply, char *path, char *to)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
     if (!paths)
-        buffer_write(source, 1024, message->data, cstring_length_zero(message->data), 0);
+        buffer_copy(&from, path, sizeof (struct message_path));
     else if (paths == 1)
-        convert(message->source, source, message->data);
+        convert(message->source, path);
 
     paths++;
 

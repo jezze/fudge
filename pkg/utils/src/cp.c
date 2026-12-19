@@ -1,7 +1,7 @@
 #include <fudge.h>
 #include <abi.h>
 
-static char source[1024];
+static struct message_path from;
 static unsigned int paths;
 
 static unsigned int isdirectory(unsigned int target, unsigned int id)
@@ -13,13 +13,13 @@ static unsigned int isdirectory(unsigned int target, unsigned int id)
 
 }
 
-static unsigned int copy(unsigned int source, char *from, char *to)
+static unsigned int copy(unsigned int source, struct message_path *to)
 {
 
-    unsigned int starget = fs_auth(from);
-    unsigned int dtarget = fs_auth(to);
-    unsigned int sid = (starget) ? fs_walk(starget, 0, from) : 0;
-    unsigned int did = (dtarget) ? fs_walk(dtarget, 0, to) : 0;
+    unsigned int starget = from.target;
+    unsigned int dtarget = to->target;
+    unsigned int sid = from.id;
+    unsigned int did = to->id;
     unsigned int parent;
     char *name;
     char buffer[0x800];
@@ -30,7 +30,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
     if (!sid)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from.path);
 
         return 0;
 
@@ -39,7 +39,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
     if (isdirectory(starget, sid))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory can not be copied: %s\n", from);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory can not be copied: %s\n", from.path);
 
         return 0;
 
@@ -49,7 +49,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
     {
 
         parent = did;
-        name = from + fs_dirlength(from);
+        name = from.path + fs_dirlength(from.path);
         did = fs_walk(dtarget, parent, name);
 
     }
@@ -57,15 +57,15 @@ static unsigned int copy(unsigned int source, char *from, char *to)
     else
     {
 
-        parent = (dtarget) ? fs_walkparent(dtarget, to) : 0;
-        name = to + fs_dirlength(to);
+        parent = to->parent;
+        name = to->path + fs_dirlength(to->path);
 
     }
 
     if (!parent)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", to);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", to->path);
 
         return 0;
 
@@ -77,7 +77,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
         if (isdirectory(dtarget, did))
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
 
             return 0;
 
@@ -86,7 +86,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
         if (dtarget == starget && did == sid)
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Same file: %s\n", from);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Same file: %s\n", from.path);
 
             return 0;
 
@@ -95,7 +95,7 @@ static unsigned int copy(unsigned int source, char *from, char *to)
         if (!fs_remove(dtarget, parent, did))
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
 
             return 0;
 
@@ -135,10 +135,15 @@ static unsigned int copy(unsigned int source, char *from, char *to)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
     if (!paths)
-        buffer_write(source, 1024, message->data, cstring_length_zero(message->data), 0);
+        buffer_copy(&from, path, sizeof (struct message_path));
     else if (paths == 1)
-        copy(message->source, source, message->data);
+        copy(message->source, path);
 
     paths++;
 

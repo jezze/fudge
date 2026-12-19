@@ -4,36 +4,37 @@
 static void onpath(struct message *message)
 {
 
-    unsigned int target = fs_auth(message->data);
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (target)
+    if (!path)
+        return;
+
+    if (path->target)
     {
 
-        unsigned int id = fs_walk(target, 0, message->data);
         struct record record;
 
-        if (id && fs_stat(target, id, &record) && record.type != RECORD_TYPE_DIRECTORY)
+        if (path->id && fs_stat(path->target, path->id, &record) && record.type != RECORD_TYPE_DIRECTORY)
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a directory: %s\n", message->data);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a directory: %s\n", path->path);
 
         }
 
-        else if (id)
+        else if (path->id)
         {
 
-            char *path = message->data;
-            unsigned int length = cstring_length(path);
-            char *slash = (length && path[length - 1] != '/' && path[length - 1] != ':') ? "/" : "";
+            unsigned int length = cstring_length(path->path);
+            char *slash = (length && path->path[length - 1] != '/' && path->path[length - 1] != ':') ? "/" : "";
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_CONFIG, "{ pwd \"%s%s\" }", path, slash);
+            channel_send_fmt(message->source, MESSAGE_TYPE_CONFIG, "{ pwd \"%s%s\" }", path->path, slash);
 
         }
 
         else
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", message->data);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", path->path);
 
         }
 
@@ -42,7 +43,7 @@ static void onpath(struct message *message)
     else
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path->path);
 
     }
 

@@ -172,6 +172,9 @@ struct message_path
 {
 
     char path[MESSAGE_PATHSIZE];
+    unsigned int target;
+    unsigned int parent;
+    unsigned int id;
 
 };
 

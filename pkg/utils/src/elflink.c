@@ -256,6 +256,9 @@ static struct reltype reltypes[RELTYPES] = {
 static char *operators[LEVELS] = {"|", "&", "+-", "*/"};
 static unsigned int source;
 static unsigned int paths[PATHS];
+static unsigned int pathtargets[PATHS];
+static unsigned int pathparents[PATHS];
+static unsigned int pathids[PATHS];
 static unsigned int npaths;
 static struct file files[PATHS];
 static struct object objects[OBJECTS];
@@ -1153,8 +1156,8 @@ static unsigned int loadinputs(void)
         char *path = &pool[paths[i]];
         char magic[ARMAGICSIZE];
 
-        files[i].target = fs_auth(path);
-        files[i].id = (files[i].target) ? fs_walk(files[i].target, 0, path) : 0;
+        files[i].target = pathtargets[i];
+        files[i].id = pathids[i];
 
         if (!files[i].id)
             return fail("File not found: ", path);
@@ -2439,14 +2442,14 @@ static void assignoffsets(void)
 
 }
 
-static unsigned int createfile(char *path, struct file *file)
+static unsigned int createfile(char *path, unsigned int target, unsigned int parent, unsigned int id, struct file *file)
 {
 
     char *name = path + fs_dirlength(path);
 
-    file->target = fs_auth(path);
-    file->parent = (file->target) ? fs_walkparent(file->target, path) : 0;
-    file->id = (file->parent) ? fs_walk(file->target, file->parent, name) : 0;
+    file->target = target;
+    file->parent = parent;
+    file->id = (parent) ? id : 0;
 
     if (file->id)
     {
@@ -3856,11 +3859,13 @@ static void putmapline(struct symbol *symbol)
 static unsigned int writemap(char *path)
 {
 
+    unsigned int target = fs_auth(path);
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
     unsigned int count = 0;
     unsigned int gap;
     unsigned int i;
 
-    if (!createfile(path, &mapfile))
+    if (!createfile(path, target, parent, (parent) ? fs_walk(target, parent, path + fs_dirlength(path)) : 0, &mapfile))
         return 0;
 
     for (i = 0; i < nsymbols; i++)
@@ -3998,7 +4003,7 @@ static unsigned int link(void)
 
     }
 
-    if (!createfile(outpath, &output))
+    if (!createfile(outpath, pathtargets[npaths - 1], pathparents[npaths - 1], pathids[npaths - 1], &output))
         return 0;
 
     if (!writeoutput(start))
@@ -4028,8 +4033,20 @@ static unsigned int link(void)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
     if (npaths < PATHS)
-        paths[npaths] = addname(message->data, cstring_length_zero(message->data) - 1);
+    {
+
+        paths[npaths] = addname(path->path, cstring_length_zero(path->path) - 1);
+        pathtargets[npaths] = path->target;
+        pathparents[npaths] = path->parent;
+        pathids[npaths] = path->id;
+
+    }
 
     npaths++;
 

@@ -34,6 +34,9 @@ struct arheader
 
 static char pathdata[PATHDATASIZE];
 static unsigned int pathoffsets[PATHS];
+static unsigned int pathtargets[PATHS];
+static unsigned int pathparents[PATHS];
+static unsigned int pathids[PATHS];
 static unsigned int npaths;
 static unsigned int pathcount;
 static unsigned int membersizes[PATHS];
@@ -315,8 +318,8 @@ static unsigned int readmembers(unsigned int count)
         char *path = getpath(i);
         char *base = getbase(i);
         unsigned int length = cstring_length(base);
-        unsigned int target = fs_auth(path);
-        unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+        unsigned int target = pathtargets[i];
+        unsigned int id = pathids[i];
         struct record record;
 
         if (!id || !fs_stat(target, id, &record) || record.type == RECORD_TYPE_DIRECTORY)
@@ -408,11 +411,10 @@ static unsigned int putindex(unsigned int count)
 static unsigned int putmember(unsigned int index)
 {
 
-    char *path = getpath(index);
     char *base = getbase(index);
     unsigned int length = cstring_length(base);
-    unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    unsigned int target = pathtargets[index];
+    unsigned int id = pathids[index];
     unsigned int size = membersizes[index];
     unsigned int total = 0;
     char name[NAMESIZE];
@@ -452,9 +454,9 @@ static void createarchive(void)
     if (!readmembers(count))
         return;
 
-    archivetarget = fs_auth(path);
-    parent = (archivetarget) ? fs_walkparent(archivetarget, path) : 0;
-    archiveid = (parent) ? fs_walk(archivetarget, parent, base) : 0;
+    archivetarget = pathtargets[npaths - 1];
+    parent = pathparents[npaths - 1];
+    archiveid = (parent) ? pathids[npaths - 1] : 0;
 
     if (!parent)
     {
@@ -518,8 +520,8 @@ static void listarchive(void)
 {
 
     char *path = getpath(0);
-    unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    unsigned int target = pathtargets[0];
+    unsigned int id = pathids[0];
     unsigned int offset = MAGICSIZE;
     char magic[MAGICSIZE];
     struct record record;
@@ -600,13 +602,22 @@ static void listarchive(void)
 static void onpath(struct message *message)
 {
 
-    unsigned int length = cstring_length_zero(message->data);
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    unsigned int length;
+
+    if (!path)
+        return;
+
+    length = cstring_length_zero(path->path);
 
     if (npaths < PATHS && pathcount + length <= PATHDATASIZE)
     {
 
         pathoffsets[npaths] = pathcount;
-        pathcount += buffer_write(pathdata, PATHDATASIZE, message->data, length, pathcount);
+        pathtargets[npaths] = path->target;
+        pathparents[npaths] = path->parent;
+        pathids[npaths] = path->id;
+        pathcount += buffer_write(pathdata, PATHDATASIZE, path->path, length, pathcount);
         npaths++;
 
     }

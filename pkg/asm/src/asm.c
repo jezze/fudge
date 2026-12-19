@@ -5,7 +5,6 @@
 #include "core.h"
 #include "x86.h"
 
-#define PATHSIZE                        1024
 
 struct file
 {
@@ -16,8 +15,8 @@ struct file
 
 };
 
-static char inpath[PATHSIZE];
-static char outpath[PATHSIZE];
+static struct message_path inpath;
+static struct message_path outpath;
 static unsigned int paths;
 static unsigned int source;
 static struct file infile;
@@ -59,14 +58,14 @@ static unsigned int isdirectory(unsigned int target, unsigned int id)
 
 }
 
-static struct file openfile(char *path)
+static struct file openfile(struct message_path *path)
 {
 
     struct file file;
 
-    file.target = fs_auth(path);
+    file.target = path->target;
     file.parent = 0;
-    file.id = (file.target) ? fs_walk(file.target, 0, path) : 0;
+    file.id = path->id;
 
     if (file.id && isdirectory(file.target, file.id))
         file.id = 0;
@@ -75,15 +74,15 @@ static struct file openfile(char *path)
 
 }
 
-static struct file createfile(char *path)
+static struct file createfile(struct message_path *path)
 {
 
     struct file file;
-    char *name = path + fs_dirlength(path);
+    char *name = path->path + fs_dirlength(path->path);
 
-    file.target = fs_auth(path);
-    file.parent = (file.target) ? fs_walkparent(file.target, path) : 0;
-    file.id = (file.parent) ? fs_walk(file.target, file.parent, name) : 0;
+    file.target = path->target;
+    file.parent = path->parent;
+    file.id = (file.parent) ? path->id : 0;
 
     if (file.id && (isdirectory(file.target, file.id) || !fs_remove(file.target, file.parent, file.id)))
     {
@@ -116,10 +115,15 @@ static struct arch *findarch(char *name)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path)
+        return;
+
     if (!paths)
-        buffer_write(inpath, PATHSIZE, message->data, cstring_length_zero(message->data), 0);
+        buffer_copy(&inpath, path, sizeof (struct message_path));
     else if (paths == 1)
-        buffer_write(outpath, PATHSIZE, message->data, cstring_length_zero(message->data), 0);
+        buffer_copy(&outpath, path, sizeof (struct message_path));
 
     paths++;
 
@@ -150,23 +154,23 @@ static void onterm(struct message *message)
 
     }
 
-    infile = openfile(inpath);
+    infile = openfile(&inpath);
 
     if (!infile.id)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", inpath);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", inpath.path);
 
         return;
 
     }
 
-    outfile = createfile(outpath);
+    outfile = createfile(&outpath);
 
     if (!outfile.id)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", outpath);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", outpath.path);
 
         return;
 

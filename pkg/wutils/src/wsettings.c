@@ -2260,7 +2260,11 @@ static void onchange(struct message *message)
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
     struct opened opened;
+
+    if (!path)
+        return;
 
     if (isselecting)
     {
@@ -2268,18 +2272,18 @@ static void onpath(struct message *message)
         isselecting = 0;
 
         if (nfiles && selectingfile == areas[area].file)
-            edit(wm, &selecting, message->data, 1);
+            edit(wm, &selecting, path->path, 1);
 
         return;
 
     }
 
-    opened = openschema(message->data);
+    opened = openschema(path->path);
 
     if (opened.error && wm)
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, message->data);
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, path->path);
     else if (opened.error && !pending[0])
-        cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, message->data);
+        cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, path->path);
 
     if (!wm)
         return;

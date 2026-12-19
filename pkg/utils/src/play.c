@@ -4,18 +4,20 @@
 static void onpath(struct message *message)
 {
 
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
     unsigned int event = config_getdecimal("event");
-    unsigned int target = fs_auth(message->data);
-    unsigned int id = (target) ? fs_walk(target, 0, message->data) : 0;
     char data[MESSAGE_SIZE];
     unsigned int header[2];
     unsigned int offset = 0;
     unsigned int count;
 
-    if (!id)
+    if (!path)
+        return;
+
+    if (!path->id)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
         return;
 
@@ -24,7 +26,7 @@ static void onpath(struct message *message)
     if (!event || event == MESSAGE_TYPE_DATA || event == MESSAGE_TYPE_NOTIFY)
     {
 
-        for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
+        for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
         {
 
             if (event == MESSAGE_TYPE_NOTIFY)
@@ -38,10 +40,10 @@ static void onpath(struct message *message)
 
     }
 
-    while (fs_read_full(target, id, header, 8, offset) == 8 && header[1] <= MESSAGE_SIZE)
+    while (fs_read_full(path->target, path->id, header, 8, offset) == 8 && header[1] <= MESSAGE_SIZE)
     {
 
-        if (fs_read_full(target, id, data, header[1], offset + 8) != header[1])
+        if (fs_read_full(path->target, path->id, data, header[1], offset + 8) != header[1])
             break;
 
         channel_send(message->source, event, header[1], data);

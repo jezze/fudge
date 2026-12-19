@@ -2408,6 +2408,11 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
+    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!argument)
+        return;
+
     if (path[0] || modified)
     {
 
@@ -2418,7 +2423,7 @@ static void onpath(struct message *message)
     else
     {
 
-        cstring_write_fmt(path, PATHSIZE, 0, "%s\\0", message->data);
+        cstring_write_fmt(path, PATHSIZE, 0, "%s\\0", argument->path);
         loadfile();
 
     }

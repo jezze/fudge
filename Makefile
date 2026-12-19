@@ -183,6 +183,7 @@ $(DIR_BUILDINITRD): $(INITRD_PKG) | $(DIR_BUILD)
 	@rm -rf $@
 	@mkdir -p $@
 	@for pkg in $(INITRD_PKG); do tar -xzf $$pkg -C $@ || exit 1; done
+	@touch $@
 
 $(DIR_BUILDROOT): $(INITRD_PKG) $(ROOT_PKG) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) | $(DIR_BUILD)
 	@echo BUILD ROOT $@
@@ -195,6 +196,7 @@ $(DIR_BUILDROOT): $(INITRD_PKG) $(ROOT_PKG) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) 
 	@mkdir -p $@/lib
 	@cp $(LIB) $@/lib
 	@cp -r $(DIR_BUILDSRC) $@/src
+	@touch $@
 
 $(DIR_BUILDSRC): | $(DIR_BUILD)
 	@echo BUILD $@

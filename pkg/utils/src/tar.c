@@ -13,6 +13,9 @@
 
 static char pathdata[PATHDATASIZE];
 static unsigned int pathoffsets[PATHS];
+static unsigned int pathtargets[PATHS];
+static unsigned int pathparents[PATHS];
+static unsigned int pathids[PATHS];
 static unsigned int npaths;
 static unsigned int pathcount;
 static unsigned int source;
@@ -302,11 +305,12 @@ static unsigned int adddirectory(unsigned int target, unsigned int id, unsigned 
 
 }
 
-static unsigned int addpath(char *path)
+static unsigned int addpath(unsigned int index)
 {
 
-    unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    char *path = pathdata + pathoffsets[index];
+    unsigned int target = pathtargets[index];
+    unsigned int id = pathids[index];
     unsigned int service = buffer_eachbyte(path, cstring_length(path), ':', 0);
     unsigned int end = cstring_length(path);
     unsigned int start;
@@ -356,9 +360,9 @@ static void createarchive(void)
     unsigned int parent;
     unsigned int i;
 
-    archivetarget = fs_auth(path);
-    parent = (archivetarget) ? fs_walkparent(archivetarget, path) : 0;
-    archiveid = (parent) ? fs_walk(archivetarget, parent, base) : 0;
+    archivetarget = pathtargets[npaths - 1];
+    parent = pathparents[npaths - 1];
+    archiveid = (parent) ? pathids[npaths - 1] : 0;
 
     if (!parent)
     {
@@ -392,7 +396,7 @@ static void createarchive(void)
     for (i = 0; i < npaths - 1; i++)
     {
 
-        if (!addpath(pathdata + pathoffsets[i]))
+        if (!addpath(i))
             break;
 
     }
@@ -665,9 +669,9 @@ static void readarchive(void)
 
     char *archive = pathdata + pathoffsets[0];
     char *destination = (npaths == 2) ? pathdata + pathoffsets[1] : 0;
-    unsigned int starget = fs_auth(archive);
-    unsigned int sid = (starget) ? fs_walk(starget, 0, archive) : 0;
-    unsigned int dtarget = (destination) ? fs_auth(destination) : starget;
+    unsigned int starget = pathtargets[0];
+    unsigned int sid = pathids[0];
+    unsigned int dtarget = (destination) ? pathtargets[1] : starget;
     unsigned int did = 0;
     struct record record;
 
@@ -681,7 +685,7 @@ static void readarchive(void)
     }
 
     if (dtarget)
-        did = (destination) ? fs_walk(dtarget, 0, destination) : fs_walkparent(dtarget, archive);
+        did = (destination) ? pathids[1] : pathparents[0];
 
     if (!did || !isdirectory(dtarget, did))
     {
@@ -699,13 +703,22 @@ static void readarchive(void)
 static void onpath(struct message *message)
 {
 
-    unsigned int length = cstring_length_zero(message->data);
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    unsigned int length;
+
+    if (!path)
+        return;
+
+    length = cstring_length_zero(path->path);
 
     if (npaths < PATHS && pathcount + length <= PATHDATASIZE)
     {
 
         pathoffsets[npaths] = pathcount;
-        pathcount += buffer_write(pathdata, PATHDATASIZE, message->data, length, pathcount);
+        pathtargets[npaths] = path->target;
+        pathparents[npaths] = path->parent;
+        pathids[npaths] = path->id;
+        pathcount += buffer_write(pathdata, PATHDATASIZE, path->path, length, pathcount);
         npaths++;
 
     }

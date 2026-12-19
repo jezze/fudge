@@ -4,32 +4,26 @@
 static void onpath(struct message *message)
 {
 
-    char *path = message->data;
-    unsigned int length = cstring_length(path);
-    unsigned int target;
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (length && path[length - 1] == '/')
-        path[length - 1] = '\0';
+    if (!path)
+        return;
 
-    target = fs_auth(path);
-
-    if (target)
+    if (path->target)
     {
 
-        unsigned int id = fs_walk(target, 0, path);
-
-        if (id)
+        if (path->id)
         {
 
-            if (!fs_remove(target, fs_walkparent(target, path), id))
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be removed: %s\n", path);
+            if (!fs_remove(path->target, path->parent, path->id))
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be removed: %s\n", path->path);
 
         }
 
         else
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
         }
 

@@ -538,10 +538,9 @@ static void showwindow(void)
 static void onpath(struct message *message)
 {
 
-    unsigned int target;
-    unsigned int id;
+    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (path[0])
+    if (!argument || path[0])
         return;
 
     keyboard = channel_lookup(config_getstring("keyboard-service"));
@@ -551,19 +550,16 @@ static void onpath(struct message *message)
     config = channel_lookup(config_getstring("config-service"));
 
     readconfig();
-    buffer_write(path, 128, message->data, message->length, 0);
+    buffer_write(path, 128, argument->path, cstring_length_zero(argument->path), 0);
 
     if (!keyboard || !timer || !video)
         return;
 
-    target = fs_auth(path);
-    id = (target) ? fs_walk(target, 0, path) : 0;
-
-    if (!id)
+    if (!argument->id)
         return;
 
     setupaudio();
-    load(target, id);
+    load(argument->target, argument->id);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);

@@ -667,11 +667,12 @@ static void showwindow(char *path)
 
 }
 
-static unsigned int load(unsigned int source, char *path)
+static unsigned int load(unsigned int source, struct message_path *rom)
 {
 
-    unsigned int target = fs_auth(path);
-    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    char *path = rom->path;
+    unsigned int target = rom->target;
+    unsigned int id = rom->id;
     struct record record;
     ROMData data;
 
@@ -715,7 +716,9 @@ static unsigned int load(unsigned int source, char *path)
 static void onpath(struct message *message)
 {
 
-    if (started)
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!path || started)
         return;
 
     started = 1;
@@ -747,7 +750,7 @@ static void onpath(struct message *message)
 
     setupaudio();
 
-    if (load(message->source, message->data))
+    if (load(message->source, path))
     {
 
         channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
@@ -757,7 +760,7 @@ static void onpath(struct message *message)
         channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
 
         if (wm && createscreen())
-            showwindow(message->data);
+            showwindow(path->path);
         else
             enterfullscreen();
 

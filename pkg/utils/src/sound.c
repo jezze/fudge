@@ -507,20 +507,22 @@ static void ondata(struct message *message)
 static void onpath(struct message *message)
 {
 
-    unsigned int target = fs_auth(message->data);
-    unsigned int id = (target) ? fs_walk(target, 0, message->data) : 0;
+    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!id)
+    if (!path)
+        return;
+
+    if (!path->id)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", message->data);
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
         return;
 
     }
 
     if (audio || lookup(message->source))
-        playwav(message->source, message->data, target, id);
+        playwav(message->source, path->path, path->target, path->id);
 
 }
 

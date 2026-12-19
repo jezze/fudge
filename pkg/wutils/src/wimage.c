@@ -589,7 +589,9 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    if (busy)
+    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+
+    if (!argument || busy)
         return;
 
     if (choosing == CHOOSE_SAVE)
@@ -597,7 +599,7 @@ static void onpath(struct message *message)
 
         choosing = 0;
 
-        saveas(message->data);
+        saveas(argument->path);
 
         return;
 
@@ -608,7 +610,7 @@ static void onpath(struct message *message)
     if (loaded)
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= image source \"\"\n");
 
-    cstring_write_fmt(path, 256, 0, "%s\\0", message->data);
+    cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
     showimage();
 
 }
