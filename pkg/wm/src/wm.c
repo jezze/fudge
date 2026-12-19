@@ -68,6 +68,7 @@
 #define PALETTESIZE         64
 #define COLORNAMESIZE       64
 #define COMMANDSIZE         128
+#define PLUMBSIZE           256
 #define CMAPSIZE            768
 #define KEYMAPSIZE          0x2000
 #define KEYLEVELS           4
@@ -209,6 +210,7 @@ struct state
     struct util_position mouseremainder;
     unsigned int mousebuttonleft;
     unsigned int mousebuttonright;
+    unsigned int mouserightmoved;
     unsigned int mousebuttonsource;
     struct widget *rootwidget;
     struct widget *hoverwidget;
@@ -2960,6 +2962,106 @@ static unsigned int copymarked(struct widget *widget)
 
 }
 
+static unsigned int copytextrange(struct widget *widget, unsigned int start, unsigned int end, char *buffer)
+{
+
+    struct list_item *current = 0;
+    unsigned int base = 0;
+    unsigned int count = 0;
+
+    while ((current = pool_nextin(current, widget)))
+    {
+
+        struct widget *child = current->data;
+
+        if (child->type == WIDGET_TYPE_TEXT)
+        {
+
+            char *label = strpool_getstring(child->attributes.label);
+            unsigned int length = gettextlength(child);
+            unsigned int offset = util_clamp((int)start - (int)base, 0, length);
+            unsigned int stop = util_clamp((int)end - (int)base, 0, length);
+
+            if (offset < stop)
+            {
+
+                buffer_copy(buffer + count, label + offset, stop - offset);
+
+                count += stop - offset;
+
+            }
+
+            base += length;
+
+        }
+
+    }
+
+    return count;
+
+}
+
+static unsigned int isplumbchar(unsigned char c)
+{
+
+    return c > ' ' && c != '"' && c != '\'' && c != '`';
+
+}
+
+static void plumbat(int x, int y)
+{
+
+    struct widget *widget = getwidgetoftypeat(WIDGET_TYPE_BOX, x, y);
+
+    if (widget && pool_gettextat(widget, 0))
+    {
+
+        unsigned int index = getmarkindex(widget, x, y);
+        unsigned int start = getmarkstart(widget);
+        unsigned int end = getmarkend(widget);
+        char data[PLUMBSIZE];
+        unsigned int count;
+
+        if (start <= index && index < end && end - start < PLUMBSIZE)
+        {
+
+            count = copytextrange(widget, start, end, data);
+
+            if (buffer_findbyte(data, count, '"') == count && buffer_findbyte(data, count, '\n') == count)
+                system_run(0, "plumb -data \"%w\" &", data, &count);
+
+        }
+
+        else
+        {
+
+            unsigned int first = (index > PLUMBSIZE / 2) ? index - PLUMBSIZE / 2 : 0;
+            unsigned int length = copytextrange(widget, first, first + PLUMBSIZE, data);
+            unsigned int clicked = index - first;
+            unsigned int wordstart = clicked;
+            unsigned int wordend = clicked;
+
+            if (clicked < length && isplumbchar(data[clicked]))
+            {
+
+                while (wordstart > 0 && isplumbchar(data[wordstart - 1]))
+                    wordstart--;
+
+                while (wordend < length && isplumbchar(data[wordend]))
+                    wordend++;
+
+                count = wordend - wordstart;
+
+                system_run(0, "plumb -data \"%w\" &", data + wordstart, &count);
+
+            }
+
+        }
+
+    }
+
+}
+
 static void pastetext(struct widget *widget)
 {
 
@@ -4179,6 +4281,9 @@ static void releasebutton(unsigned int button)
         break;
 
     case BUTTON_RIGHT:
+        if (state.mousebuttonright && !state.mouserightmoved)
+            plumbat(state.mouseposition.x, state.mouseposition.y);
+
         state.mousebuttonright = 0;
 
         break;
@@ -4224,6 +4329,9 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
     state.mousemovement.y = y - state.mouseposition.y;
     state.mouseposition.x = x;
     state.mouseposition.y = y;
+
+    if (state.mousebuttonright && (state.mousemovement.x || state.mousemovement.y))
+        state.mouserightmoved = 1;
 
     widget = getinteractivewidgetat(state.mouseposition.x, state.mouseposition.y);
 
@@ -4401,6 +4509,7 @@ static void pressbutton(unsigned int button)
 
     case BUTTON_RIGHT:
         state.mousebuttonright = 1;
+        state.mouserightmoved = 0;
 
         break;
 

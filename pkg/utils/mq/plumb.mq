@@ -1,6 +1,11 @@
 {
   plumb [
     {
+      match "^https?://.*"
+      label "Browse"
+      command "root:bin/browser -url $0"
+    }
+    {
       match ".*\.alfi$"
       label "View"
       command "wedit $0"
