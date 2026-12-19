@@ -723,7 +723,10 @@ static unsigned int writerow(struct terminal *terminal, char *line, unsigned int
     if (row < terminal->shown)
         offset = cstring_write_fmt(line, LINESIZE, 0, "= r%u label \"", &row);
     else
-        offset = cstring_write_fmt(line, LINESIZE, 0, "+ text id \"r%u\" in \"screen\" wrap \"none\" label \"", &row);
+        offset = cstring_write_fmt(line, LINESIZE, 0, "+ text id \"r%u\" in \"screen\" display \"inline\" wrap \"none\" label \"", &row);
+
+    if (row)
+        offset += buffer_write(line, LINESIZE, "\n", 1, offset);
 
     for (column = 0; column < end; column++)
     {
@@ -825,6 +828,9 @@ static void render(struct terminal *terminal)
 
         if (terminal->dirty[row] || row >= terminal->shown)
             addoutput(&output, line, writerow(terminal, line, row, stop));
+
+        if (row)
+            total++;
 
         for (column = 0; column < stop; column++)
         {
