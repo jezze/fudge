@@ -22,7 +22,7 @@
 #define NAMESIZE                        0x4000
 #define TABLESIZE                       0x40000
 #define STRINGSIZE                      0x10000
-#define DATASIZE                        0x60000
+#define DATASIZE                        0x100000
 #define CHUNKSIZE                       0x1800
 #define INDEXSIZE                       0x10000
 #define LONGNAMESIZE                    0x4000
