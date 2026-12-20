@@ -1,0 +1,7 @@
+{
+  snes {
+    menu "games"
+    label "SNES"
+    command "initrd:bin/wfile -mode plumb -path {volume}data/snes/"
+  }
+}

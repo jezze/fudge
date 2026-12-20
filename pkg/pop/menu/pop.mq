@@ -1,0 +1,7 @@
+{
+  pop {
+    menu "games"
+    label "Prince of Persia"
+    command "{volume}bin/pop"
+  }
+}

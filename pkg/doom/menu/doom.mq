@@ -1,0 +1,7 @@
+{
+  doom {
+    menu "games"
+    label "Doom"
+    command "{volume}bin/doom"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  gameboy {
+    menu "games"
+    label "Gameboy"
+    command "initrd:bin/wfile -mode plumb -path {volume}data/gameboy/rom/"
+  }
+}

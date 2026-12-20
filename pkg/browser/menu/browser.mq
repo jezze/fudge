@@ -1,0 +1,7 @@
+{
+  browser {
+    menu "apps"
+    label "Browser"
+    command "{volume}bin/browser"
+  }
+}

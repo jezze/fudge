@@ -1,0 +1,7 @@
+{
+  nes {
+    menu "games"
+    label "NES"
+    command "initrd:bin/wfile -mode plumb -path {volume}data/nes/rom/"
+  }
+}

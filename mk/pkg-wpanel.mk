@@ -1,15 +1,16 @@
 WPANEL_BIN:=\
     $(DIR_PKG)/wpanel/src/walfi \
     $(DIR_PKG)/wpanel/src/wclock \
+    $(DIR_PKG)/wpanel/src/wmenu \
     $(DIR_PKG)/wpanel/src/wnotify \
 
 WPANEL_MQ:=\
     $(DIR_PKG)/wpanel/mq/walfi.mqs \
     $(DIR_PKG)/wpanel/mq/wclock.mqs \
+    $(DIR_PKG)/wpanel/mq/wmenu.mqs \
     $(DIR_PKG)/wpanel/mq/wnotify.mqs \
 
 WPANEL_ALFI:=\
-    $(DIR_PKG)/wpanel/alfi/menu.alfi \
     $(DIR_PKG)/wpanel/alfi/panel.alfi \
     $(DIR_PKG)/wpanel/alfi/quit.alfi \
 

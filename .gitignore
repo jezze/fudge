@@ -99,6 +99,7 @@ pkg/utils/src/zip
 pkg/wm/src/wm
 pkg/wpanel/src/walfi
 pkg/wpanel/src/wclock
+pkg/wpanel/src/wmenu
 pkg/wpanel/src/wnotify
 pkg/wutils/src/wabout
 pkg/wutils/src/wcalc

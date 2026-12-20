@@ -1,8 +1,0 @@
-{
-  browser "root:bin/browser"
-  doom "root:bin/doom"
-  pop "root:bin/pop"
-  nes "initrd:bin/wfile -mode plumb -path root:data/nes/rom/"
-  snes "initrd:bin/wfile -mode plumb -path root:data/snes/"
-  gameboy "initrd:bin/wfile -mode plumb -path root:data/gameboy/rom/"
-}
