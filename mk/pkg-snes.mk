@@ -7,7 +7,7 @@ SNES_MQ:=\
 SNES_ALFI:=\
     $(DIR_PKG)/snes/alfi/snes.alfi \
 
-$(DIR_BUILDPKG)/snes.tar.gz: $(SNES_BIN) $(SNES_MQ) $(SNES_ALFI)
+$(DIR_BUILDPKG)/snes.pkg: $(SNES_BIN) $(SNES_MQ) $(SNES_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/snes
 	@mkdir -p $(DIR_BUILDPKG)/snes/bin $(DIR_BUILDPKG)/snes/data/mq $(DIR_BUILDPKG)/snes/data/snes/alfi

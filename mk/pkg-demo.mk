@@ -4,7 +4,7 @@ DEMO_BIN:=\
 DEMO_MQ:=\
     $(DIR_PKG)/demo/mq/demo.mqs \
 
-$(DIR_BUILDPKG)/demo.tar.gz: $(DEMO_BIN) $(DEMO_MQ)
+$(DIR_BUILDPKG)/demo.pkg: $(DEMO_BIN) $(DEMO_MQ)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/demo
 	@mkdir -p $(DIR_BUILDPKG)/demo/bin $(DIR_BUILDPKG)/demo/data/mq

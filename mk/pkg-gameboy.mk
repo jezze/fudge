@@ -11,7 +11,7 @@ GAMEBOY_ROM:=\
     $(DIR_PKG)/gameboy/rom/gejmboj.gb \
     $(DIR_PKG)/gameboy/rom/pocket.gb \
 
-$(DIR_BUILDPKG)/gameboy.tar.gz: $(GAMEBOY_BIN) $(GAMEBOY_MQ) $(GAMEBOY_ALFI) $(GAMEBOY_ROM)
+$(DIR_BUILDPKG)/gameboy.pkg: $(GAMEBOY_BIN) $(GAMEBOY_MQ) $(GAMEBOY_ALFI) $(GAMEBOY_ROM)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/gameboy
 	@mkdir -p $(DIR_BUILDPKG)/gameboy/bin $(DIR_BUILDPKG)/gameboy/data/mq $(DIR_BUILDPKG)/gameboy/data/gameboy/alfi $(DIR_BUILDPKG)/gameboy/data/gameboy/rom

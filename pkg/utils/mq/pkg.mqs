@@ -1,0 +1,6 @@
+{
+  defaults {
+    install ""
+    volume "root:"
+  }
+}

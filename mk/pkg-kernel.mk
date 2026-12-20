@@ -4,7 +4,7 @@ KERNEL_BOOT:=\
 KERNEL_MQ:=\
     $(DIR_PKG)/kernel/mq/modules.mq \
 
-$(DIR_BUILDPKG)/kernel.tar.gz: $(KERNEL_BOOT) $(KMAP) $(KMOD) $(KERNEL_MQ) $(MODULES_ARCH)
+$(DIR_BUILDPKG)/kernel.pkg: $(KERNEL_BOOT) $(KMAP) $(KMOD) $(KERNEL_MQ) $(MODULES_ARCH)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/kernel
 	@mkdir -p $(DIR_BUILDPKG)/kernel/boot $(DIR_BUILDPKG)/kernel/kernel $(DIR_BUILDPKG)/kernel/data/mq

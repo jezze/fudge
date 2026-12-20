@@ -486,7 +486,7 @@ static unsigned int makedirectories(unsigned int target, unsigned int directory,
         unsigned int end = buffer_eachbyte(path + start, length - start, '/', 0);
         unsigned int count = (end) ? end - 1 : length - start;
 
-        if (count)
+        if (count && (count != 1 || path[start] != '.'))
         {
 
             char component[RECORD_NAMESIZE];

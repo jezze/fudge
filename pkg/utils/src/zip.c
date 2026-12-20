@@ -321,7 +321,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
 
     }
 
-    else if (length > 4 && cstring_match(base + length - 4, ".tgz"))
+    else if (length > 4 && (cstring_match(base + length - 4, ".tgz") || cstring_match(base + length - 4, ".pkg")))
     {
 
         buffer_write(name, PATHSIZE, base, length - 4, 0);
@@ -332,7 +332,7 @@ static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, 
     else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", archive.path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz, .tgz or .pkg: %s\n", archive.path);
 
         return;
 

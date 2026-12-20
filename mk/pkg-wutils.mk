@@ -37,7 +37,7 @@ WUTILS_ALFI:=\
     $(DIR_PKG)/wutils/alfi/wsettings.alfi \
     $(DIR_PKG)/wutils/alfi/wshell.alfi \
 
-$(DIR_BUILDPKG)/wutils.tar.gz: $(WUTILS_BIN) $(WUTILS_MQ) $(WUTILS_ALFI)
+$(DIR_BUILDPKG)/wutils.pkg: $(WUTILS_BIN) $(WUTILS_MQ) $(WUTILS_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/wutils
 	@mkdir -p $(DIR_BUILDPKG)/wutils/bin $(DIR_BUILDPKG)/wutils/data/mq $(DIR_BUILDPKG)/wutils/data/wutils/alfi

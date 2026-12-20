@@ -70,6 +70,7 @@ pkg/utils/src/netdump
 pkg/utils/src/notify
 pkg/utils/src/p9psrv
 pkg/utils/src/play
+pkg/utils/src/pkg
 pkg/utils/src/plumb
 pkg/utils/src/pwd
 pkg/utils/src/random

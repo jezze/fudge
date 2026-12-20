@@ -44,6 +44,7 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/notify \
     $(DIR_PKG)/utils/src/p9psrv \
     $(DIR_PKG)/utils/src/play \
+    $(DIR_PKG)/utils/src/pkg \
     $(DIR_PKG)/utils/src/plumb \
     $(DIR_PKG)/utils/src/pwd \
     $(DIR_PKG)/utils/src/random \
@@ -117,6 +118,7 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/p9psrv.mqs \
     $(DIR_PKG)/utils/mq/play.mqs \
     $(DIR_PKG)/utils/mq/plumb.mq \
+    $(DIR_PKG)/utils/mq/pkg.mqs \
     $(DIR_PKG)/utils/mq/plumb.mqs \
     $(DIR_PKG)/utils/mq/pwd.mqs \
     $(DIR_PKG)/utils/mq/random.mqs \
@@ -143,7 +145,7 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/write.mqs \
     $(DIR_PKG)/utils/mq/zip.mqs \
 
-$(DIR_BUILDPKG)/utils.tar.gz: $(UTILS_BIN) $(UTILS_MQ)
+$(DIR_BUILDPKG)/utils.pkg: $(UTILS_BIN) $(UTILS_MQ)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/utils
 	@mkdir -p $(DIR_BUILDPKG)/utils/bin $(DIR_BUILDPKG)/utils/data/mq

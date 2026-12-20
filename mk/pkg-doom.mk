@@ -11,7 +11,7 @@ DOOM_WAD:=\
     $(DIR_PKG)/doom/wad/doom.wad \
     $(DIR_PKG)/doom/wad/prboom-plus.wad \
 
-$(DIR_BUILDPKG)/doom.tar.gz: $(DOOM_BIN) $(DOOM_MQ) $(DOOM_ALFI) $(DOOM_WAD)
+$(DIR_BUILDPKG)/doom.pkg: $(DOOM_BIN) $(DOOM_MQ) $(DOOM_ALFI) $(DOOM_WAD)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/doom
 	@mkdir -p $(DIR_BUILDPKG)/doom/bin $(DIR_BUILDPKG)/doom/data/mq $(DIR_BUILDPKG)/doom/data/doom/alfi $(DIR_BUILDPKG)/doom/data/doom/wad

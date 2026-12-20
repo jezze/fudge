@@ -30,7 +30,7 @@ WM_TOFFEE:=\
     $(DIR_PKG)/wm/toffee/warning.tof \
     $(DIR_PKG)/wm/toffee/x.tof \
 
-$(DIR_BUILDPKG)/wm.tar.gz: $(WM_BIN) $(WM_MQ) $(WM_ALFI) $(WM_TOFFEE)
+$(DIR_BUILDPKG)/wm.pkg: $(WM_BIN) $(WM_MQ) $(WM_ALFI) $(WM_TOFFEE)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/wm
 	@mkdir -p $(DIR_BUILDPKG)/wm/bin $(DIR_BUILDPKG)/wm/data/mq $(DIR_BUILDPKG)/wm/data/wm/alfi $(DIR_BUILDPKG)/wm/data/wm/toffee

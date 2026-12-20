@@ -13,7 +13,7 @@ WPANEL_ALFI:=\
     $(DIR_PKG)/wpanel/alfi/panel.alfi \
     $(DIR_PKG)/wpanel/alfi/quit.alfi \
 
-$(DIR_BUILDPKG)/wpanel.tar.gz: $(WPANEL_BIN) $(WPANEL_MQ) $(WPANEL_ALFI)
+$(DIR_BUILDPKG)/wpanel.pkg: $(WPANEL_BIN) $(WPANEL_MQ) $(WPANEL_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/wpanel
 	@mkdir -p $(DIR_BUILDPKG)/wpanel/bin $(DIR_BUILDPKG)/wpanel/data/mq $(DIR_BUILDPKG)/wpanel/data/wpanel/alfi
