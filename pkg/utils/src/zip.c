@@ -644,10 +644,10 @@ static void createarchive(unsigned int source)
     base = destination.path + fs_dirlength(destination.path);
     length = cstring_length(base);
 
-    if (length < 4 || !cstring_match(base + length - 3, ".gz"))
+    if ((length < 4 || !cstring_match(base + length - 3, ".gz")) && (length < 5 || !cstring_match(base + length - 4, ".pkg")))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz: %s\n", destination.path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz or .pkg: %s\n", destination.path);
 
         return;
 
@@ -738,7 +738,7 @@ static void onterm(struct message *message)
     if ((creating && paths != 1) || (!creating && (paths < 1 || paths > 2)))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -output <archive>.gz <file>\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -output <archive>.gz|.pkg <file>\n");
 
         return;
 

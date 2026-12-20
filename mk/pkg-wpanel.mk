@@ -13,6 +13,8 @@ WPANEL_ALFI:=\
     $(DIR_PKG)/wpanel/alfi/panel.alfi \
     $(DIR_PKG)/wpanel/alfi/quit.alfi \
 
+PKG_wpanel:=$(call PKGFILES,bin,$(WPANEL_BIN)) $(call PKGFILES,data/mq,$(WPANEL_MQ)) $(call PKGFILES,data/wpanel/alfi,$(WPANEL_ALFI))
+
 $(DIR_BUILDPKG)/wpanel.pkg: $(WPANEL_BIN) $(WPANEL_MQ) $(WPANEL_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/wpanel

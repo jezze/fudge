@@ -27,6 +27,12 @@ REPORT:=report.xml
 EMPTY:=
 SPACE:=$(EMPTY) $(EMPTY)
 BUILDFILE:=$(KERNEL).build
+PKGFILES=$(foreach file,$(2),$(1)/$(notdir $(file)):$(file))
+PKGDEST=$(word 1,$(subst :, ,$(1)))
+PKGSOURCE=$(word 2,$(subst :, ,$(1)))
+PKGDESTS=$(foreach entry,$(PKG_$(1)),$(call PKGDEST,$(entry)))
+PKGDIRS=$(shell for dir in $(patsubst %/,%,$(sort $(dir $(call PKGDESTS,$(1))))); do while [ "$$dir" != . ]; do echo $$dir; dir=$$(dirname $$dir); done; done | sort -u)
+PKGTOPS=$(sort $(foreach dest,$(call PKGDESTS,$(1)),$(firstword $(subst /, ,$(dest)))))
 
 .PHONY: all clean check check-full install help test
 .SUFFIXES:
@@ -261,6 +267,8 @@ $(DIR_BUILDSRC)/$(BUILDFILE): $(addprefix $(DIR_BUILDSRC)/,$(BUILDOBJ:.o=.s)) $(
 	$(file >>$@,cp $(MODULES_ARCH) $(DIR_BUILDINITRD)/data/mq/modules-arch.mq)
 	$(foreach kernel,$(KMAP) $(KMOD),$(file >>$@,cp $(kernel) $(DIR_BUILDINITRD)/kernel))
 	$(file >>$@,cpio -output $(RAMDISK) $(DIR_BUILDINITRD))
+	$(file >>$@,mkdir $(DIR_BUILDPKG))
+	$(foreach pkg,$(basename $(notdir $(INITRD_PKG))),$(file >>$@,mkdir $(DIR_BUILDPKG)/$(pkg))$(foreach dir,$(call PKGDIRS,$(pkg)),$(file >>$@,mkdir $(DIR_BUILDPKG)/$(pkg)/$(dir)))$(foreach entry,$(PKG_$(pkg)),$(file >>$@,cp $(call PKGSOURCE,$(entry)) $(DIR_BUILDPKG)/$(pkg)/$(call PKGDEST,$(entry))))$(file >>$@,tar -output $(DIR_BUILDPKG)/$(pkg).tar $(addprefix $(DIR_BUILDPKG)/$(pkg)/,$(call PKGTOPS,$(pkg))))$(file >>$@,zip -output $(DIR_BUILDPKG)/$(pkg).pkg $(DIR_BUILDPKG)/$(pkg).tar)$(file >>$@,rm $(DIR_BUILDPKG)/$(pkg).tar))
 
 $(KERNEL).iso: $(DIR_BUILDISO)
 	@echo ISO $@

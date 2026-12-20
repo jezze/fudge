@@ -4,6 +4,8 @@ DEMO_BIN:=\
 DEMO_MQ:=\
     $(DIR_PKG)/demo/mq/demo.mqs \
 
+PKG_demo:=$(call PKGFILES,bin,$(DEMO_BIN)) $(call PKGFILES,data/mq,$(DEMO_MQ))
+
 $(DIR_BUILDPKG)/demo.pkg: $(DEMO_BIN) $(DEMO_MQ)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/demo

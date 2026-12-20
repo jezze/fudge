@@ -145,6 +145,8 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/write.mqs \
     $(DIR_PKG)/utils/mq/zip.mqs \
 
+PKG_utils:=$(call PKGFILES,bin,$(UTILS_BIN)) $(call PKGFILES,data/mq,$(UTILS_MQ))
+
 $(DIR_BUILDPKG)/utils.pkg: $(UTILS_BIN) $(UTILS_MQ)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/utils

@@ -4,6 +4,8 @@ KERNEL_BOOT:=\
 KERNEL_MQ:=\
     $(DIR_PKG)/kernel/mq/modules.mq \
 
+PKG_kernel:=$(call PKGFILES,boot,$(KERNEL_BOOT)) $(call PKGFILES,kernel,$(KMAP) $(KMOD)) $(call PKGFILES,data/mq,$(KERNEL_MQ)) data/mq/modules-arch.mq:$(MODULES_ARCH)
+
 $(DIR_BUILDPKG)/kernel.pkg: $(KERNEL_BOOT) $(KMAP) $(KMOD) $(KERNEL_MQ) $(MODULES_ARCH)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/kernel
