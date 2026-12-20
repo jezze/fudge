@@ -876,7 +876,7 @@ static void onmain(struct message *message)
 
     }
 
-    if (!port_init(config_getstring("data")))
+    if (!port_init(config_getstring("data"), config_getstring("save")))
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");

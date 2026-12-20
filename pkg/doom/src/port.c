@@ -26,6 +26,9 @@ struct port_file
     unsigned int size;
     unsigned int offset;
     unsigned int used;
+    unsigned int writing;
+    unsigned int capacity;
+    char path[PATHSIZE];
 
 };
 
@@ -871,12 +874,64 @@ int stat(const char *path, struct stat *out)
 
 }
 
-/* nothing is written, so files are only read, all at once */
+/* a binary file opened for writing is kept in memory and written on close */
+static FILE *openwrite(const char *path)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < FILES; i++)
+    {
+
+        struct port_file *file = &files[i];
+
+        if (file->used)
+            continue;
+
+        if (!resolve(file->path, path))
+            return 0;
+
+        file->data = 0;
+        file->size = 0;
+        file->offset = 0;
+        file->capacity = 0;
+        file->writing = 1;
+        file->used = 1;
+
+        return file;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int savefile(char *path, unsigned char *data, unsigned int size)
+{
+
+    char *name = path + fs_dirlength(path);
+    unsigned int target = fs_auth(path);
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
+
+    if (!parent || (id && !fs_remove(target, parent, id)))
+        return 0;
+
+    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    return id && fs_write(target, id, data, size, 0) == size;
+
+}
+
+/* other files are only read, all at once */
 FILE *fopen(const char *path, const char *mode)
 {
 
     struct location location;
     unsigned int i;
+
+    if (mode[0] == 'w' && strchr(mode, 'b'))
+        return openwrite(path);
 
     if (mode[0] != 'r')
         return 0;
@@ -901,6 +956,7 @@ FILE *fopen(const char *path, const char *mode)
 
         file->size = fs_read_full(location.target, location.id, file->data, location.size, 0);
         file->offset = 0;
+        file->writing = 0;
         file->used = 1;
 
         return file;
@@ -914,11 +970,14 @@ FILE *fopen(const char *path, const char *mode)
 int fclose(FILE *file)
 {
 
+    int result = (file->writing && !savefile(file->path, file->data, file->size)) ? EOF : 0;
+
     free(file->data);
 
     file->used = 0;
+    file->writing = 0;
 
-    return 0;
+    return result;
 
 }
 
@@ -946,7 +1005,33 @@ size_t fread(void *out, size_t size, size_t count, FILE *file)
 size_t fwrite(const void *in, size_t size, size_t count, FILE *file)
 {
 
-    return 0;
+    size_t total = size * count;
+
+    if (!file->writing || !total)
+        return 0;
+
+    if (file->offset + total > file->capacity)
+    {
+
+        unsigned int capacity = (file->offset + total) * 2;
+        unsigned char *data = realloc(file->data, capacity);
+
+        if (!data)
+            return 0;
+
+        file->data = data;
+        file->capacity = capacity;
+
+    }
+
+    memcpy(file->data + file->offset, in, total);
+
+    file->offset += total;
+
+    if (file->offset > file->size)
+        file->size = file->offset;
+
+    return count;
 
 }
 

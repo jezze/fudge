@@ -14,6 +14,8 @@
 #define HELD_PAUSE                      1
 #define HELD_RESET                      2
 #define BUTTONS                         12
+#define SAVEFRAMES                      120
+#define SAVEPATHSIZE                    (MESSAGE_PATHSIZE + 8)
 #define SCREENS                         16
 #define SCREENSIZE                      (WIDTH * HEIGHT * 4)
 #define VOLUME_FULL                     100
@@ -142,6 +144,9 @@ static unsigned int counting;
 static unsigned int paused;
 static unsigned int held;
 static unsigned int started;
+static unsigned char *saved;
+static unsigned int savesize;
+static char savepath[SAVEPATHSIZE];
 static short audiobuffer[AUDIOSIZE];
 static unsigned char audiodata[AUDIOSIZE * 2];
 static unsigned int columns[SCALEDWIDTH];
@@ -527,6 +532,62 @@ static void switchscreen(unsigned int on)
 
 }
 
+static void setsavepath(char *path)
+{
+
+    unsigned int length = cstring_length(path);
+    unsigned int dot = length;
+    unsigned int i;
+
+    for (i = fs_dirlength(path); i < length; i++)
+    {
+
+        if (path[i] == '.')
+            dot = i;
+
+    }
+
+    cstring_write_fmt(savepath, SAVEPATHSIZE, 0, "%w.srm\\0", path, &dot);
+
+}
+
+static void readsave(void)
+{
+
+    unsigned int target = fs_auth(savepath);
+    unsigned int id = (target) ? fs_walk(target, 0, savepath) : 0;
+
+    if (id)
+        fs_read_full(target, id, snes->cart->ram, savesize, 0);
+
+    buffer_copy(saved, snes->cart->ram, savesize);
+
+}
+
+static void writesave(void)
+{
+
+    char *name = savepath + fs_dirlength(savepath);
+    unsigned int target = fs_auth(savepath);
+    unsigned int parent = (target) ? fs_walkparent(target, savepath) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, savepath) : 0;
+
+    if (parent && !id)
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    if (id && fs_write(target, id, snes->cart->ram, savesize, 0) == savesize)
+        buffer_copy(saved, snes->cart->ram, savesize);
+
+}
+
+static void checksave(void)
+{
+
+    if (savesize && !buffer_match(saved, snes->cart->ram, savesize))
+        writesave();
+
+}
+
 static void run(void)
 {
 
@@ -562,6 +623,9 @@ static void run(void)
 
             if (frames == due)
                 present();
+
+            if (!(frames % SAVEFRAMES))
+                checksave();
 
         }
 
@@ -788,6 +852,23 @@ static unsigned int load(unsigned int source, struct message_path *rom)
 
     }
 
+    if (snes->cart->hasBattery && snes->cart->ram)
+    {
+
+        saved = malloc(snes->cart->ramSize);
+
+        if (saved)
+        {
+
+            savesize = snes->cart->ramSize;
+
+            setsavepath(path);
+            readsave();
+
+        }
+
+    }
+
     return 1;
 
 }
@@ -849,6 +930,7 @@ static void onpath(struct message *message)
         channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
         run();
         channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        checksave();
 
         if (config)
             channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);

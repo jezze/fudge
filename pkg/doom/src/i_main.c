@@ -350,6 +350,7 @@ static void onmain(struct message *message)
     addargument("-file", "file");
     addargument("-warp", "warp");
     addargument("-skill", "skill");
+    addargument("-save", "save");
 
     myargv = arguments;
 

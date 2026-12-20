@@ -14,6 +14,8 @@
 #define VOLUME_FULL                     100
 #define KEYNAMES                        60
 #define BUTTONS                         10
+#define SAVEFRAMES                      120
+#define SAVEPATHSIZE                    (MESSAGE_PATHSIZE + 8)
 
 struct keyname
 {
@@ -136,6 +138,9 @@ static unsigned int counting;
 static unsigned int paused;
 static unsigned int held;
 static unsigned int started;
+static unsigned char *saved;
+static unsigned int savesize;
+static char savepath[SAVEPATHSIZE];
 static unsigned char audiobuffer[AUDIO_BUFF_SIZE * 4];
 static unsigned int scaled[4096];
 
@@ -449,6 +454,62 @@ static void switchscreen(unsigned int on)
 
 }
 
+static void setsavepath(char *path)
+{
+
+    unsigned int length = cstring_length(path);
+    unsigned int dot = length;
+    unsigned int i;
+
+    for (i = fs_dirlength(path); i < length; i++)
+    {
+
+        if (path[i] == '.')
+            dot = i;
+
+    }
+
+    cstring_write_fmt(savepath, SAVEPATHSIZE, 0, "%w.sav\\0", path, &dot);
+
+}
+
+static void readsave(void)
+{
+
+    unsigned int target = fs_auth(savepath);
+    unsigned int id = (target) ? fs_walk(target, 0, savepath) : 0;
+
+    if (id)
+        fs_read_full(target, id, emulator.mapper.PRG_RAM, savesize, 0);
+
+    buffer_copy(saved, emulator.mapper.PRG_RAM, savesize);
+
+}
+
+static void writesave(void)
+{
+
+    char *name = savepath + fs_dirlength(savepath);
+    unsigned int target = fs_auth(savepath);
+    unsigned int parent = (target) ? fs_walkparent(target, savepath) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, savepath) : 0;
+
+    if (parent && !id)
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    if (id && fs_write(target, id, emulator.mapper.PRG_RAM, savesize, 0) == savesize)
+        buffer_copy(saved, emulator.mapper.PRG_RAM, savesize);
+
+}
+
+static void checksave(void)
+{
+
+    if (savesize && !buffer_match(saved, emulator.mapper.PRG_RAM, savesize))
+        writesave();
+
+}
+
 static void run(void)
 {
 
@@ -483,6 +544,9 @@ static void run(void)
 
             if (frames == due)
                 present();
+
+            if (!(frames % SAVEFRAMES))
+                checksave();
 
         }
 
@@ -709,6 +773,23 @@ static unsigned int load(unsigned int source, struct message_path *rom)
 
     }
 
+    if ((data.rom[6] & 0x02) && emulator.mapper.PRG_RAM)
+    {
+
+        saved = malloc(emulator.mapper.RAM_size);
+
+        if (saved)
+        {
+
+            savesize = emulator.mapper.RAM_size;
+
+            setsavepath(path);
+            readsave();
+
+        }
+
+    }
+
     return 1;
 
 }
@@ -770,6 +851,7 @@ static void onpath(struct message *message)
         channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
         run();
         channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        checksave();
 
         if (config)
             channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);

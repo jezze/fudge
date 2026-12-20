@@ -56,3 +56,4 @@ int port_exists(const char *path);
 int port_isdirectory(const char *path);
 unsigned int cstring_write_fmt(void *out, unsigned int count, unsigned int offset, char *fmt, ...);
 int port_filesize(FILE *file);
+const char *port_savepath(char *out, unsigned int size, const char *name);

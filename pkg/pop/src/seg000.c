@@ -2045,7 +2045,7 @@ void save_game() {
 		if (fwrite(&hitp_beg_lev, 1, 2, handle) != 2) goto error;
 		success = 1;
 		error:
-		fclose(handle);
+		if (fclose(handle) != 0) success = 0;
 		if (!success) {
 			remove(save_path);
 		}
@@ -2288,6 +2288,6 @@ void show_quotes() {
 
 /* fudge: nothing is written, saves and the hall of fame stay in memory */
 const char* get_writable_file_path(char* custom_path_buffer, size_t max_len, const char* file_name) {
-	return file_name;
+	return port_savepath(custom_path_buffer, max_len, file_name);
 }
 

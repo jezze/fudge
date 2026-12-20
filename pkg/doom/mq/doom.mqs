@@ -6,6 +6,7 @@
     file ""
     warp ""
     skill ""
+    save "root:data/doom"
     width "1024"
     height "768"
     renderwidth "640"

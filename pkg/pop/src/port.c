@@ -36,6 +36,9 @@ struct port_file
     unsigned int size;
     unsigned int offset;
     unsigned int used;
+    unsigned int writing;
+    unsigned int capacity;
+    char path[PATHSIZE];
 
 };
 
@@ -47,6 +50,7 @@ static unsigned int heapsize;
 static unsigned int rover;
 static struct port_file files[FILES];
 static char root[PATHSIZE];
+static char savedir[PATHSIZE];
 static struct directory directories[DIRECTORIES];
 static unsigned int ndirectories;
 
@@ -454,17 +458,56 @@ static unsigned int resolve(char *out, const char *path)
 
     unsigned int offset = 0;
 
+    char *prefix = (strchr(path, ':')) ? "" : root;
+
     if (!strncmp(path, "./", 2))
         path += 2;
 
     if (!strncasecmp(path, "data/", 5))
         path += 5;
 
-    offset += cstring_write(out, PATHSIZE, root, offset);
+    offset += cstring_write(out, PATHSIZE, prefix, offset);
     offset += cstring_write(out, PATHSIZE, (char *)path, offset);
     offset += cstring_write_zero(out, PATHSIZE, offset);
 
-    return offset == strlen(root) + strlen(path) + 1;
+    return offset == strlen(prefix) + strlen(path) + 1;
+
+}
+
+static void listdirectory(struct directory *directory)
+{
+
+    unsigned char data[MESSAGE_SIZE];
+    unsigned int offset = 0;
+    unsigned int count;
+    unsigned int id;
+    unsigned int i;
+
+    directory->count = 0;
+    directory->target = fs_auth(directory->path);
+    id = (directory->target) ? fs_walk(directory->target, 0, directory->path) : 0;
+
+    while (id && (count = fs_read(directory->target, id, data, MESSAGE_SIZE, offset)))
+    {
+
+        struct record *records = realloc(directory->records, (directory->count + count / sizeof (struct record)) * sizeof (struct record));
+
+        if (!records)
+            break;
+
+        directory->records = records;
+
+        for (i = 0; i < count; i += sizeof (struct record))
+        {
+
+            struct record *record = (struct record *)(data + i);
+
+            buffer_copy(&directory->records[directory->count++], record, sizeof (struct record));
+            offset = record->offset;
+
+        }
+
+    }
 
 }
 
@@ -473,10 +516,6 @@ static struct directory *getdirectory(char *path, unsigned int length)
 {
 
     struct directory *directory;
-    unsigned char data[MESSAGE_SIZE];
-    unsigned int offset = 0;
-    unsigned int count;
-    unsigned int id;
     unsigned int i;
 
     for (i = 0; i < ndirectories; i++)
@@ -500,30 +539,8 @@ static struct directory *getdirectory(char *path, unsigned int length)
     memcpy(directory->path, path, length);
 
     directory->path[length] = '\0';
-    directory->target = fs_auth(directory->path);
-    id = (directory->target) ? fs_walk(directory->target, 0, directory->path) : 0;
 
-    while (id && (count = fs_read(directory->target, id, data, MESSAGE_SIZE, offset)))
-    {
-
-        struct record *records = realloc(directory->records, (directory->count + count / sizeof (struct record)) * sizeof (struct record));
-
-        if (!records)
-            break;
-
-        directory->records = records;
-
-        for (i = 0; i < count; i += sizeof (struct record))
-        {
-
-            struct record *record = (struct record *)(data + i);
-
-            directory->records[directory->count++] = record[0];
-            offset = record->offset;
-
-        }
-
-    }
+    listdirectory(directory);
 
     return directory;
 
@@ -598,6 +615,67 @@ int port_isdirectory(const char *path)
 
 }
 
+/* a binary file opened for writing is kept in memory and written on close */
+static FILE *openwrite(const char *path)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < FILES; i++)
+    {
+
+        struct port_file *file = &files[i];
+
+        if (file->used)
+            continue;
+
+        if (!resolve(file->path, path))
+            return 0;
+
+        file->data = 0;
+        file->size = 0;
+        file->offset = 0;
+        file->capacity = 0;
+        file->writing = 1;
+        file->used = 1;
+
+        return file;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int savefile(char *path, unsigned char *data, unsigned int size)
+{
+
+    char *name = path + fs_dirlength(path);
+    unsigned int target = fs_auth(path);
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
+    unsigned int i;
+
+    if (!parent || (id && !fs_remove(target, parent, id)))
+        return 0;
+
+    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    if (id && size && fs_write(target, id, data, size, 0) != size)
+        id = 0;
+
+    for (i = 0; i < ndirectories; i++)
+    {
+
+        if (directories[i].length == fs_dirlength(path) - 1 && !strncmp(directories[i].path, path, directories[i].length))
+            listdirectory(&directories[i]);
+
+    }
+
+    return id != 0;
+
+}
+
 FILE *fopen(const char *path, const char *mode)
 {
 
@@ -605,6 +683,9 @@ FILE *fopen(const char *path, const char *mode)
     unsigned int target;
     unsigned int id;
     unsigned int i;
+
+    if (mode[0] == 'w' && strchr(mode, 'b'))
+        return openwrite(path);
 
     if (mode[0] != 'r')
         return 0;
@@ -634,6 +715,7 @@ FILE *fopen(const char *path, const char *mode)
         file->size = fs_read_full(target, id, file->data, record.size, 0);
 
         file->offset = 0;
+        file->writing = 0;
         file->used = 1;
 
         return file;
@@ -665,11 +747,36 @@ size_t fread(void *out, size_t size, size_t count, FILE *file)
 
 }
 
-/* nothing is ever opened for writing */
 size_t fwrite(const void *in, size_t size, size_t count, FILE *file)
 {
 
-    return 0;
+    size_t total = size * count;
+
+    if (!file->writing || !total)
+        return 0;
+
+    if (file->offset + total > file->capacity)
+    {
+
+        unsigned int capacity = (file->offset + total) * 2;
+        unsigned char *data = realloc(file->data, capacity);
+
+        if (!data)
+            return 0;
+
+        file->data = data;
+        file->capacity = capacity;
+
+    }
+
+    memcpy(file->data + file->offset, in, total);
+
+    file->offset += total;
+
+    if (file->offset > file->size)
+        file->size = file->offset;
+
+    return count;
 
 }
 
@@ -704,11 +811,23 @@ long ftell(FILE *file)
 int fclose(FILE *file)
 {
 
+    int result = (file->writing && !savefile(file->path, file->data, file->size)) ? -1 : 0;
+
     free(file->data);
 
     file->used = 0;
+    file->writing = 0;
 
-    return 0;
+    return result;
+
+}
+
+const char *port_savepath(char *out, unsigned int size, const char *name)
+{
+
+    cstring_write_fmt(out, size, 0, "%s%s\\0", savedir, name);
+
+    return out;
 
 }
 
@@ -734,13 +853,14 @@ void exit(int status)
 }
 
 /* a mem: file of our own holds the heap, named pop and the first free number */
-unsigned int port_init(char *path)
+unsigned int port_init(char *path, char *save)
 {
 
     unsigned int memparent;
     unsigned int i;
 
     cstring_write_zero(root, PATHSIZE, cstring_write(root, PATHSIZE, path, 0));
+    cstring_write_zero(savedir, PATHSIZE, cstring_write(savedir, PATHSIZE, save, 0));
 
     memtarget = fs_auth("mem:");
     memparent = (memtarget) ? fs_walk(memtarget, 0, "mem:") : 0;

@@ -94,7 +94,8 @@ dboolean M_WriteFile(char const *name, const void *source, size_t length)
 
   I_BeginRead();                       /* Disk icon on */
   length = fwrite(source, 1, length, fp) == (size_t)length;   /* Write data */
-  fclose(fp);
+  if (fclose(fp))
+    length = 0;
   I_EndRead();                         /* Disk icon off */
 
   if (!length)                         /* Remove partially written file */

@@ -5,6 +5,7 @@
     height "768"
     bpp "4"
     data "root:data/pop/game/"
+    save "root:data/pop/"
     audio-service "mixer"
     config-service "config"
     keyboard-service "keyboard/0"

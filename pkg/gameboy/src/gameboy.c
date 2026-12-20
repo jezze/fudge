@@ -9,6 +9,9 @@
 #define VOLUME_FULL                     100
 #define KEYNAMES                        60
 #define BUTTONS                         8
+#define RAMSIZES                        6
+#define SAVEFRAMES                      120
+#define SAVEPATHSIZE                    (MESSAGE_PATHSIZE + 8)
 
 struct keyname
 {
@@ -104,6 +107,10 @@ static struct button buttons[BUTTONS] = {
 
 static unsigned char rom[0x80000];
 static unsigned char cart_ram[0x20000];
+static unsigned char saved[0x20000];
+static unsigned int savesize;
+static unsigned int saveframes;
+static char savepath[SAVEPATHSIZE];
 static unsigned int *framebuffer;
 static unsigned int w, h, scalew, scaleh, totw, toth, offx, offy;
 static struct keys keys;
@@ -146,13 +153,81 @@ static void gb_cart_ram_write(struct gb_s *gb, const unsigned int addr, const un
 
 }
 
-static unsigned int getsavesize(struct gb_s *gb)
+static unsigned int getsavesize(void)
 {
 
-    static const unsigned int ram_sizes[] = { 0x00, 0x800, 0x2000, 0x8000, 0x20000 };
-    unsigned char ram_size = gb->gb_rom_read(gb, 0x0149);
+    static const unsigned int sizes[RAMSIZES] = {0x00, 0x800, 0x2000, 0x8000, 0x20000, 0x10000};
 
-    return ram_sizes[ram_size];
+    switch (rom[0x0147])
+    {
+
+    case 0x03:
+    case 0x09:
+    case 0x10:
+    case 0x13:
+    case 0x1B:
+    case 0x1E:
+        return (rom[0x0149] < RAMSIZES) ? sizes[rom[0x0149]] : 0;
+
+    }
+
+    return 0;
+
+}
+
+static void setsavepath(char *path)
+{
+
+    unsigned int length = cstring_length(path);
+    unsigned int dot = length;
+    unsigned int i;
+
+    for (i = fs_dirlength(path); i < length; i++)
+    {
+
+        if (path[i] == '.')
+            dot = i;
+
+    }
+
+    cstring_write_fmt(savepath, SAVEPATHSIZE, 0, "%w.sav\\0", path, &dot);
+
+}
+
+static void readsave(void)
+{
+
+    unsigned int target = fs_auth(savepath);
+    unsigned int id = (target) ? fs_walk(target, 0, savepath) : 0;
+
+    if (id)
+        fs_read_full(target, id, cart_ram, savesize, 0);
+
+    buffer_copy(saved, cart_ram, savesize);
+
+}
+
+static void writesave(void)
+{
+
+    char *name = savepath + fs_dirlength(savepath);
+    unsigned int target = fs_auth(savepath);
+    unsigned int parent = (target) ? fs_walkparent(target, savepath) : 0;
+    unsigned int id = (parent) ? fs_walk(target, 0, savepath) : 0;
+
+    if (parent && !id)
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    if (id && fs_write(target, id, cart_ram, savesize, 0) == savesize)
+        buffer_copy(saved, cart_ram, savesize);
+
+}
+
+static void checksave(void)
+{
+
+    if (savesize && !buffer_match(saved, cart_ram, savesize))
+        writesave();
 
 }
 
@@ -196,6 +271,15 @@ static void ontimertick(struct message *message)
 {
 
     gb_run_frame(&gb);
+
+    if (++saveframes == SAVEFRAMES)
+    {
+
+        saveframes = 0;
+
+        checksave();
+
+    }
 
     if (fullscreen && framebuffer)
     {
@@ -414,8 +498,10 @@ static void load(unsigned int target, unsigned int id)
     gb_init(&gb, &gb_rom_read, &gb_cart_ram_read, &gb_cart_ram_write, &gb_error);
     audio_init();
 
-    if (getsavesize(&gb))
-        fs_read_full(target, id, cart_ram, getsavesize(&gb), 0x80000);
+    savesize = getsavesize();
+
+    if (savesize)
+        readsave();
 
 }
 
@@ -559,6 +645,7 @@ static void onpath(struct message *message)
         return;
 
     setupaudio();
+    setsavepath(argument->path);
     load(argument->target, argument->id);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
@@ -577,6 +664,7 @@ static void onpath(struct message *message)
     channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
     run();
     channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+    checksave();
 
     if (config)
         channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
