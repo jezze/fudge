@@ -10,6 +10,12 @@
 #define BLOCK_NONE                      0
 #define BLOCK_STORED                    1
 #define BLOCK_CODES                     2
+#define WINDOW                          DEFLATE_WINDOW
+#define HASHSIZE                        DEFLATE_HASHSIZE
+#define BUFFER                          DEFLATE_BUFFER
+#define MINMATCH                        3
+#define MAXMATCH                        258
+#define MAXCHAIN                        64
 
 static unsigned short lengthbase[LENGTHS] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
 static unsigned char lengthextra[LENGTHS] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
@@ -555,6 +561,229 @@ void deflate_initring(struct deflate *d, void *window, unsigned int count, unsig
 
     d->ring = 1;
     d->refill = refill;
+
+}
+
+static void putbits(struct deflate_compressor *c, unsigned int value, unsigned int count)
+{
+
+    c->bits |= value << c->nbits;
+    c->nbits += count;
+
+    while (c->nbits >= 8)
+    {
+
+        c->out[c->ooffset++] = c->bits & 0xFF;
+        c->bits >>= 8;
+        c->nbits -= 8;
+
+    }
+
+}
+
+static void putcode(struct deflate_compressor *c, unsigned int code, unsigned int length)
+{
+
+    unsigned int reversed = 0;
+    unsigned int i;
+
+    for (i = 0; i < length; i++)
+        reversed |= ((code >> i) & 1) << (length - 1 - i);
+
+    putbits(c, reversed, length);
+
+}
+
+static void putliteral(struct deflate_compressor *c, unsigned int value)
+{
+
+    if (value < 144)
+        putcode(c, 0x30 + value, 8);
+    else if (value < 256)
+        putcode(c, 0x190 + value - 144, 9);
+    else if (value < 280)
+        putcode(c, value - 256, 7);
+    else
+        putcode(c, 0xC0 + value - 280, 8);
+
+}
+
+static void putmatch(struct deflate_compressor *c, unsigned int length, unsigned int distance)
+{
+
+    unsigned int i;
+
+    for (i = LENGTHS - 1; lengthbase[i] > length; i--);
+
+    putliteral(c, 257 + i);
+    putbits(c, length - lengthbase[i], lengthextra[i]);
+
+    for (i = DISTANCES - 1; distancebase[i] > distance; i--);
+
+    putcode(c, i, 5);
+    putbits(c, distance - distancebase[i], distanceextra[i]);
+
+}
+
+static unsigned int hash(struct deflate_compressor *c, unsigned int index)
+{
+
+    return ((c->window[index] << 10) ^ (c->window[index + 1] << 5) ^ c->window[index + 2]) & (HASHSIZE - 1);
+
+}
+
+static void insert(struct deflate_compressor *c, unsigned int index)
+{
+
+    unsigned int h = hash(c, index);
+
+    c->prev[index & (WINDOW - 1)] = c->head[h];
+    c->head[h] = index + 1;
+
+}
+
+static unsigned int findmatch(struct deflate_compressor *c, unsigned int index, unsigned int available)
+{
+
+    unsigned int limit = (available < MAXMATCH) ? available : MAXMATCH;
+    unsigned int candidate = c->head[hash(c, index)];
+    unsigned int best = 0;
+    unsigned int chain;
+
+    for (chain = 0; candidate && chain < MAXCHAIN; chain++)
+    {
+
+        unsigned int start = candidate - 1;
+        unsigned int length = 0;
+
+        if (start >= index || index - start > WINDOW)
+            break;
+
+        while (length < limit && c->window[start + length] == c->window[index + length])
+            length++;
+
+        if (length > best)
+        {
+
+            best = length;
+            c->distance = index - start;
+
+            if (best == limit)
+                break;
+
+        }
+
+        candidate = c->prev[start & (WINDOW - 1)];
+
+    }
+
+    return (best >= MINMATCH) ? best : 0;
+
+}
+
+static void slide(struct deflate_compressor *c)
+{
+
+    unsigned int shift = (c->position - WINDOW) / WINDOW * WINDOW;
+    unsigned int i;
+
+    for (i = shift; i < c->count; i++)
+        c->window[i - shift] = c->window[i];
+
+    c->count -= shift;
+    c->position -= shift;
+
+    for (i = 0; i < HASHSIZE; i++)
+        c->head[i] = (c->head[i] > shift) ? c->head[i] - shift : 0;
+
+    for (i = 0; i < WINDOW; i++)
+        c->prev[i] = (c->prev[i] > shift) ? c->prev[i] - shift : 0;
+
+}
+
+unsigned int deflate_compress(struct deflate_compressor *c, void *in, unsigned int icount, unsigned int last, void *out)
+{
+
+    unsigned char *input = in;
+    unsigned int i;
+
+    c->out = out;
+    c->ooffset = 0;
+
+    if (icount > WINDOW)
+        return 0;
+
+    if (c->count + icount > BUFFER)
+        slide(c);
+
+    for (i = 0; i < icount; i++)
+        c->window[c->count++] = input[i];
+
+    putbits(c, last, 1);
+    putbits(c, 1, 2);
+
+    while (c->position < c->count && (last || c->count - c->position >= MAXMATCH))
+    {
+
+        unsigned int available = c->count - c->position;
+        unsigned int length = (available >= MINMATCH) ? findmatch(c, c->position, available) : 0;
+
+        if (length)
+        {
+
+            putmatch(c, length, c->distance);
+
+            for (i = 0; i < length; i++, c->position++)
+            {
+
+                if (c->count - c->position >= MINMATCH)
+                    insert(c, c->position);
+
+            }
+
+        }
+
+        else
+        {
+
+            putliteral(c, c->window[c->position]);
+
+            if (available >= MINMATCH)
+                insert(c, c->position);
+
+            c->position++;
+
+        }
+
+    }
+
+    putliteral(c, 256);
+
+    if (last && c->nbits)
+        putbits(c, 0, 8 - c->nbits);
+
+    return c->ooffset;
+
+}
+
+void deflate_initcompressor(struct deflate_compressor *c)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < HASHSIZE; i++)
+        c->head[i] = 0;
+
+    for (i = 0; i < WINDOW; i++)
+        c->prev[i] = 0;
+
+    c->count = 0;
+    c->position = 0;
+    c->distance = 0;
+    c->bits = 0;
+    c->nbits = 0;
+    c->out = 0;
+    c->ooffset = 0;
 
 }
 

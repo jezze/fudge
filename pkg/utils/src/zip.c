@@ -9,9 +9,9 @@
 #define EOCDSIZE                        22
 #define EOCDMAX                         (EOCDSIZE + 0xFFFF)
 #define MEMSIZE                         0x02000000
-#define STOREDSIZE                      0x8000
+#define CHUNKSIZE                       0x8000
 #define GZIPHEADERSIZE                  10
-#define BLOCKHEADERSIZE                 5
+#define PACKEDSIZE                      DEFLATE_BOUND(CHUNKSIZE)
 #define TRAILERSIZE                     8
 
 static unsigned int crctable[CRCTABLE];
@@ -25,7 +25,9 @@ static unsigned char *data;
 static unsigned int archivetarget;
 static unsigned int archiveid;
 static unsigned int archiveoffset;
-static unsigned char stored[STOREDSIZE];
+static unsigned char chunk[CHUNKSIZE];
+static unsigned char packed[PACKEDSIZE];
+static struct deflate_compressor compressor;
 
 static unsigned int read16(unsigned char *data)
 {
@@ -559,7 +561,6 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
 {
 
     unsigned char header[GZIPHEADERSIZE];
-    unsigned char block[BLOCKHEADERSIZE];
     unsigned char trailer[TRAILERSIZE];
     unsigned int crc = 0xFFFFFFFF;
     unsigned int total = 0;
@@ -574,12 +575,14 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
     if (!put(header, GZIPHEADERSIZE))
         return 0;
 
+    deflate_initcompressor(&compressor);
+
     do
     {
 
-        unsigned int count = (size - total < STOREDSIZE) ? size - total : STOREDSIZE;
+        unsigned int count = (size - total < CHUNKSIZE) ? size - total : CHUNKSIZE;
 
-        if (count && fs_read_full(target, id, stored, count, total) != count)
+        if (count && fs_read_full(target, id, chunk, count, total) != count)
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", archive.path);
@@ -588,16 +591,11 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
 
         }
 
-        block[0] = (total + count == size) ? 1 : 0;
-
-        write16(block + 1, count);
-        write16(block + 3, ~count & 0xFFFF);
-
-        if (!put(block, BLOCKHEADERSIZE) || !put(stored, count))
-            return 0;
-
-        crc = crcupdate(crc, stored, count);
+        crc = crcupdate(crc, chunk, count);
         total += count;
+
+        if (!put(packed, deflate_compress(&compressor, chunk, count, total == size, packed)))
+            return 0;
 
     } while (total < size);
 
