@@ -10,6 +10,8 @@ POP_ALFI:=\
 POP_GAME:=\
     $(DIR_PKG)/pop/game \
 
+PKG_pop:=$(call PKGFILES,bin,$(POP_BIN)) $(call PKGFILES,data/mq,$(POP_MQ)) $(call PKGFILES,data/pop/alfi,$(POP_ALFI)) $(foreach file,$(shell cd $(POP_GAME) && find * -type f),data/pop/game/$(file):$(strip $(POP_GAME))/$(file))
+
 $(DIR_BUILDPKG)/pop.pkg: $(POP_BIN) $(POP_MQ) $(POP_ALFI) $(shell find $(POP_GAME))
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/pop

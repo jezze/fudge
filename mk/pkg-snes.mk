@@ -7,6 +7,8 @@ SNES_MQ:=\
 SNES_ALFI:=\
     $(DIR_PKG)/snes/alfi/snes.alfi \
 
+PKG_snes:=$(call PKGFILES,bin,$(SNES_BIN)) $(call PKGFILES,data/mq,$(SNES_MQ)) $(call PKGFILES,data/snes/alfi,$(SNES_ALFI))
+
 $(DIR_BUILDPKG)/snes.pkg: $(SNES_BIN) $(SNES_MQ) $(SNES_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/snes

@@ -11,6 +11,8 @@ DOOM_WAD:=\
     $(DIR_PKG)/doom/wad/doom.wad \
     $(DIR_PKG)/doom/wad/prboom-plus.wad \
 
+PKG_doom:=$(call PKGFILES,bin,$(DOOM_BIN)) $(call PKGFILES,data/mq,$(DOOM_MQ)) $(call PKGFILES,data/doom/alfi,$(DOOM_ALFI)) $(call PKGFILES,data/doom/wad,$(DOOM_WAD))
+
 $(DIR_BUILDPKG)/doom.pkg: $(DOOM_BIN) $(DOOM_MQ) $(DOOM_ALFI) $(DOOM_WAD)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/doom

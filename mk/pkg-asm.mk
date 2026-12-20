@@ -4,6 +4,8 @@ ASM_BIN:=\
 ASM_MQ:=\
     $(DIR_PKG)/asm/mq/asm.mqs \
 
+PKG_asm:=$(call PKGFILES,bin,$(ASM_BIN)) $(call PKGFILES,data/mq,$(ASM_MQ))
+
 $(DIR_BUILDPKG)/asm.pkg: $(ASM_BIN) $(ASM_MQ)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/asm

@@ -7,6 +7,8 @@ BROWSER_MQ:=\
 BROWSER_ALFI:=\
     $(DIR_PKG)/browser/alfi/browser.alfi \
 
+PKG_browser:=$(call PKGFILES,bin,$(BROWSER_BIN)) $(call PKGFILES,data/mq,$(BROWSER_MQ)) $(call PKGFILES,data/browser/alfi,$(BROWSER_ALFI))
+
 $(DIR_BUILDPKG)/browser.pkg: $(BROWSER_BIN) $(BROWSER_MQ) $(BROWSER_ALFI)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/browser

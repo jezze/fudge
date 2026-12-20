@@ -11,6 +11,8 @@ GAMEBOY_ROM:=\
     $(DIR_PKG)/gameboy/rom/gejmboj.gb \
     $(DIR_PKG)/gameboy/rom/pocket.gb \
 
+PKG_gameboy:=$(call PKGFILES,bin,$(GAMEBOY_BIN)) $(call PKGFILES,data/mq,$(GAMEBOY_MQ)) $(call PKGFILES,data/gameboy/alfi,$(GAMEBOY_ALFI)) $(call PKGFILES,data/gameboy/rom,$(GAMEBOY_ROM))
+
 $(DIR_BUILDPKG)/gameboy.pkg: $(GAMEBOY_BIN) $(GAMEBOY_MQ) $(GAMEBOY_ALFI) $(GAMEBOY_ROM)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/gameboy

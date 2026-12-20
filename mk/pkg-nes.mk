@@ -10,6 +10,8 @@ NES_ALFI:=\
 NES_ROM:=\
     $(DIR_PKG)/nes/rom/wolfling14.nes \
 
+PKG_nes:=$(call PKGFILES,bin,$(NES_BIN)) $(call PKGFILES,data/mq,$(NES_MQ)) $(call PKGFILES,data/nes/alfi,$(NES_ALFI)) $(call PKGFILES,data/nes/rom,$(NES_ROM))
+
 $(DIR_BUILDPKG)/nes.pkg: $(NES_BIN) $(NES_MQ) $(NES_ALFI) $(NES_ROM)
 	@echo PKG $@
 	@rm -rf $(DIR_BUILDPKG)/nes
