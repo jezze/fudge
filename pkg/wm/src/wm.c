@@ -3086,19 +3086,38 @@ static struct widget *getwindowof(struct widget *widget)
 
 }
 
+static struct widget *getshowntextat(int x, int y)
+{
+
+    struct list_item *current = 0;
+
+    while ((current = pool_prev(current)))
+    {
+
+        struct widget *child = current->data;
+
+        if (child->type == WIDGET_TYPE_TEXT && widget_intersects(child, x, y) && !widget_ishidden(child))
+            return child;
+
+    }
+
+    return 0;
+
+}
+
 static void plumbat(int x, int y)
 {
 
     struct widget *window = getwidgetoftypeat(WIDGET_TYPE_WINDOW, x, y);
-    struct widget *box = getwidgetoftypeat(WIDGET_TYPE_BOX, x, y);
-    struct widget *text = getwidgetoftypeat(WIDGET_TYPE_TEXT, x, y);
+    struct widget *text = getshowntextat(x, y);
+    struct widget *parent = (text) ? getparent(text) : 0;
 
-    if (!window)
+    if (!window || !text || getwindowof(text) != window)
         return;
 
-    if (box && getwindowof(box) == window && pool_gettextat(box, 0))
-        plumbbox(box, x, y);
-    else if (text && getwindowof(text) == window)
+    if (parent && parent->type == WIDGET_TYPE_BOX)
+        plumbbox(parent, x, y);
+    else
         plumbword(text, strpool_getstring(text->attributes.label), gettextlength(text), gettextoffsetat(text, x, y));
 
 }

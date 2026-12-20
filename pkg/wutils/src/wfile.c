@@ -353,6 +353,7 @@ static void updatecontent(unsigned int wm)
         if (length && path[length - 1] != '/' && path[length - 1] != ':')
             cstring_write_fmt(path, 256, length, "/\\0");
 
+        fs_setpwd(path);
         listdirectory(wm, target, id);
 
     }
