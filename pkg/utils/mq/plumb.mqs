@@ -4,6 +4,7 @@
     data ""
     mode "run"
     index "0"
+    pwd-from "0"
   }
   sections [
     {

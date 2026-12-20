@@ -1016,9 +1016,6 @@ static void onwmevent(struct message *message)
 
         }
 
-        if (line_iskind(data, length, "plumb") && length + 1 < event->length)
-            system_run(0, "plumb -data \"%s\" &", data + length + 1);
-
     }
 
 }

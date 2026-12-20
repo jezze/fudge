@@ -3008,66 +3008,98 @@ static unsigned int isplumbchar(unsigned char c)
 
 }
 
-static void sendplumb(struct widget *widget, char *data, unsigned int count)
+static void runplumb(struct widget *widget, char *data, unsigned int count)
 {
 
-    char text[PLUMBSIZE + 1];
-
-    if (count && buffer_findbyte(data, count, '"') == count && buffer_findbyte(data, count, '\n') == count)
+    if (count && count <= PLUMBSIZE && buffer_findbyte(data, count, '"') == count && buffer_findbyte(data, count, '\n') == count)
     {
 
-        cstring_write_fmt(text, PLUMBSIZE + 1, 0, "%w\\0", data, &count);
-        sendwmevent(widget->source, "plumb", strpool_getstring(widget->attributes.id), 0, "", text);
+        unsigned int plumb = config_spawn("initrd:bin/plumb");
+
+        if (plumb)
+        {
+
+            channel_send_fmt(plumb, MESSAGE_TYPE_CONFIG, "{ data \"%w\" pwd-from \"%u\" }", data, &count, &widget->source);
+            channel_send(plumb, MESSAGE_TYPE_MAIN, 0, 0);
+            channel_send(plumb, MESSAGE_TYPE_TERM, 0, 0);
+
+        }
 
     }
+
+}
+
+static void plumbword(struct widget *widget, char *data, unsigned int length, unsigned int clicked)
+{
+
+    unsigned int start = clicked;
+    unsigned int end = clicked;
+
+    if (clicked < length && isplumbchar(data[clicked]))
+    {
+
+        while (start > 0 && isplumbchar(data[start - 1]))
+            start--;
+
+        while (end < length && isplumbchar(data[end]))
+            end++;
+
+        runplumb(widget, data + start, end - start);
+
+    }
+
+}
+
+static void plumbbox(struct widget *box, int x, int y)
+{
+
+    unsigned int index = getmarkindex(box, x, y);
+    unsigned int start = getmarkstart(box);
+    unsigned int end = getmarkend(box);
+    char data[PLUMBSIZE];
+
+    if (start <= index && index < end && end - start <= PLUMBSIZE)
+    {
+
+        runplumb(box, data, copytextrange(box, start, end, data));
+
+    }
+
+    else
+    {
+
+        unsigned int first = (index > PLUMBSIZE / 2) ? index - PLUMBSIZE / 2 : 0;
+
+        plumbword(box, data, copytextrange(box, first, first + PLUMBSIZE, data), index - first);
+
+    }
+
+}
+
+static struct widget *getwindowof(struct widget *widget)
+{
+
+    while (widget && widget->type != WIDGET_TYPE_WINDOW)
+        widget = getparent(widget);
+
+    return widget;
 
 }
 
 static void plumbat(int x, int y)
 {
 
-    struct widget *widget = getwidgetoftypeat(WIDGET_TYPE_BOX, x, y);
+    struct widget *window = getwidgetoftypeat(WIDGET_TYPE_WINDOW, x, y);
+    struct widget *box = getwidgetoftypeat(WIDGET_TYPE_BOX, x, y);
+    struct widget *text = getwidgetoftypeat(WIDGET_TYPE_TEXT, x, y);
 
-    if (widget && pool_gettextat(widget, 0))
-    {
+    if (!window)
+        return;
 
-        unsigned int index = getmarkindex(widget, x, y);
-        unsigned int start = getmarkstart(widget);
-        unsigned int end = getmarkend(widget);
-        char data[PLUMBSIZE];
-
-        if (start <= index && index < end && end - start <= PLUMBSIZE)
-        {
-
-            sendplumb(widget, data, copytextrange(widget, start, end, data));
-
-        }
-
-        else
-        {
-
-            unsigned int first = (index > PLUMBSIZE / 2) ? index - PLUMBSIZE / 2 : 0;
-            unsigned int length = copytextrange(widget, first, first + PLUMBSIZE, data);
-            unsigned int clicked = index - first;
-            unsigned int wordstart = clicked;
-            unsigned int wordend = clicked;
-
-            if (clicked < length && isplumbchar(data[clicked]))
-            {
-
-                while (wordstart > 0 && isplumbchar(data[wordstart - 1]))
-                    wordstart--;
-
-                while (wordend < length && isplumbchar(data[wordend]))
-                    wordend++;
-
-                sendplumb(widget, data + wordstart, wordend - wordstart);
-
-            }
-
-        }
-
-    }
+    if (box && getwindowof(box) == window && pool_gettextat(box, 0))
+        plumbbox(box, x, y);
+    else if (text && getwindowof(text) == window)
+        plumbword(text, strpool_getstring(text->attributes.label), gettextlength(text), gettextoffsetat(text, x, y));
 
 }
 

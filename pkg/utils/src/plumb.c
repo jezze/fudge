@@ -144,9 +144,14 @@ static void onmain(struct message *message)
     char *data = config_getstring("data");
     unsigned int list = cstring_match(config_getstring("mode"), "list");
     unsigned int index = config_getdecimal("index");
+    unsigned int from = config_getdecimal("pwd-from");
     unsigned int matches = 0;
     unsigned int plumb;
     unsigned int rule;
+    char pwd[MESSAGE_PATHSIZE];
+
+    if (from && fs_requestpwd(from, pwd, MESSAGE_PATHSIZE))
+        fs_setpwd(pwd);
 
     if (!load(config_getstring("config")))
     {
