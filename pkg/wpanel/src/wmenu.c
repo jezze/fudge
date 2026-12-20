@@ -189,6 +189,7 @@ static void scanvolume(unsigned int wm, char *volume)
 
     char path[PATHSIZE];
     unsigned char data[MESSAGE_SIZE];
+    struct record directory;
     unsigned int target;
     unsigned int id;
     unsigned int count;
@@ -198,6 +199,9 @@ static void scanvolume(unsigned int wm, char *volume)
 
     target = fs_auth(path);
     id = (target) ? fs_walk(target, 0, path) : 0;
+
+    if (id && (!fs_stat(target, id, &directory) || directory.type != RECORD_TYPE_DIRECTORY))
+        return;
 
     while (id && (count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
     {

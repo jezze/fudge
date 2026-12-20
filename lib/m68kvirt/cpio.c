@@ -110,6 +110,9 @@ static unsigned int getchild(unsigned int id, char *path, unsigned int length)
         if (cpio_namesize(cheader) != cpio_namesize(header) + length + 1)
             continue;
 
+        if (!buffer_match(cheader + 1, header + 1, cpio_namesize(header) - 1) || !buffer_match((char *)(cheader + 1) + cpio_namesize(header) - 1, "/", 1))
+            continue;
+
         if (buffer_match((char *)(cheader + 1) + cpio_namesize(header), path, length))
             return current;
 
