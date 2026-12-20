@@ -310,9 +310,22 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
     case MESSAGE_TYPE_WALKREQUEST:
         return onwalkrequest(source, count, data);
 
+    case MESSAGE_TYPE_LINK:
+        return kernel_linknode(&server, source);
+
+    case MESSAGE_TYPE_UNLINK:
+        return kernel_unlinknode(&server, source);
+
     }
 
     return MESSAGE_FAILED;
+
+}
+
+void namesrv_notify(void)
+{
+
+    kernel_notify(&server, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 

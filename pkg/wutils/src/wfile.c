@@ -3,7 +3,6 @@
 
 #define ROWS                            512
 #define CLIPBOARD_SIZE                  0x4000
-#define SERVICES_SIZE                   0x1000
 
 static char path[256];
 static char names[ROWS][RECORD_NAMESIZE + 2];
@@ -509,36 +508,52 @@ static void savefile(void)
 static void sendvolumes(unsigned int wm)
 {
 
-    char services[SERVICES_SIZE];
-    unsigned int count = system_feed(0, 0, services, SERVICES_SIZE, "services | mq -query .services -format \"{name}\"");
+    unsigned int service = channel_lookup("namesrv");
+    unsigned int root = (service) ? fs_walk(service, 0, "namesrv:") : 0;
+    unsigned char data[MESSAGE_SIZE];
     unsigned char d[MESSAGE_SIZE];
-    char name[64];
+    unsigned int count;
+    unsigned int offset = 0;
     unsigned int c = 0;
-    unsigned int i;
 
-    for (i = 0; getline(services, count, i, name, 64); i++)
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@- volumes\n");
+
+    while (root && (count = fs_read(service, root, data, MESSAGE_SIZE, offset)))
     {
 
-        char volume[64];
-        unsigned int target;
+        unsigned int i;
 
-        cstring_write_fmt(volume, 64, 0, "%s:\\0", name);
-
-        target = fs_auth(volume);
-
-        if (!target || !fs_walk(target, 0, volume))
-            continue;
-
-        if (c + 512 > MESSAGE_SIZE)
+        for (i = 0; i < count; i += sizeof (struct record))
         {
 
-            channel_send(wm, MESSAGE_TYPE_DATA, c, d);
+            struct record *record = (struct record *)(data + i);
+            char volume[RECORD_NAMESIZE + 2];
+            unsigned int target;
 
-            c = 0;
+            offset = record->offset;
+
+            if (record->name[0] == '.')
+                continue;
+
+            cstring_write_fmt(volume, RECORD_NAMESIZE + 2, 0, "%w:\\0", record->name, &record->length);
+
+            target = fs_auth(volume);
+
+            if (!target || !fs_walk(target, 0, volume))
+                continue;
+
+            if (c + 512 > MESSAGE_SIZE)
+            {
+
+                channel_send(wm, MESSAGE_TYPE_DATA, c, d);
+
+                c = 0;
+
+            }
+
+            c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ volumes %w\n", record->name, &record->length);
 
         }
-
-        c += cstring_write_fmt(d, MESSAGE_SIZE, c, "@ volumes %s\n", name);
 
     }
 
@@ -547,10 +562,25 @@ static void sendvolumes(unsigned int wm)
 
 }
 
+static void refreshcontent(unsigned int wm)
+{
+
+    unsigned int target = fs_auth(path);
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    struct record record;
+
+    if (listing && !id)
+        updatecontent(wm);
+    else if (!listing && id && fs_stat(target, id, &record) && record.type == RECORD_TYPE_DIRECTORY)
+        updatecontent(wm);
+
+}
+
 static void onmain(struct message *message)
 {
 
     unsigned int wm = channel_lookup(config_getstring("wm-service"));
+    unsigned int service = channel_lookup("namesrv");
 
     if (cstring_match(config_getstring("mode"), "select") || cstring_match(config_getstring("mode"), "plumb"))
         opener = message->source;
@@ -570,10 +600,27 @@ static void onmain(struct message *message)
         else if (opener)
             channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= window label \"Open\"\n= browse display \"none\"\n= openas display \"block\"\n");
 
+        channel_send(service, MESSAGE_TYPE_LINK, 0, 0);
         sendvolumes(wm);
         changepath(wm, config_getstring("path"));
         channel_hold();
+        channel_send(service, MESSAGE_TYPE_UNLINK, 0, 0);
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+
+    }
+
+}
+
+static void onchange(struct message *message)
+{
+
+    unsigned int wm = channel_lookup(config_getstring("wm-service"));
+
+    if (wm && message->source == channel_lookup("namesrv"))
+    {
+
+        sendvolumes(wm);
+        refreshcontent(wm);
 
     }
 
@@ -792,6 +839,7 @@ void init(void)
 {
 
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_WMEVENT, onwmevent);
     channel_bind(MESSAGE_TYPE_WMCOPY, onwmcopy);
     channel_bind(MESSAGE_TYPE_WMCUT, onwmcut);

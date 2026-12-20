@@ -10,6 +10,7 @@
 #include "core.h"
 #include "pool.h"
 #include "kernel.h"
+#include "namesrv.h"
 
 static struct core *(*getcorecallback)(void);
 static void (*assigncorecallback)(unsigned int itask);
@@ -87,6 +88,7 @@ static void retiretask(unsigned int itask)
     struct message_taskexit taskexit[MESSAGE_CHANNELS];
     unsigned int code = task->code;
     unsigned int nexits = 0;
+    unsigned int named = 0;
     unsigned int i;
 
     for (i = 0; i < MESSAGE_CHANNELS; i++)
@@ -98,6 +100,9 @@ static void retiretask(unsigned int itask)
         {
 
             unsigned int inode = mailbox->resource.inode;
+
+            if (mailbox->service.inode)
+                named = 1;
 
             mailbox_reset(mailbox);
             service_unregister(&mailbox->service);
@@ -122,6 +127,9 @@ static void retiretask(unsigned int itask)
 
     for (i = 0; i < nexits; i++)
         kernel_event(MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit[i]);
+
+    if (named)
+        namesrv_notify();
 
     reap(itask);
 
@@ -505,6 +513,7 @@ unsigned int kernel_announce(unsigned int inode, char *name)
         service_unregister(&mailbox->service);
         service_init(&mailbox->service, name);
         service_register(&mailbox->service, inode);
+        namesrv_notify();
 
         return MESSAGE_OK;
 

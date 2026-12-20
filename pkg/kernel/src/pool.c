@@ -277,6 +277,7 @@ void pool_setroot(struct resource *resource)
 {
 
     noderows[MESSAGE_ROOT].resource = resource;
+    resource->inode = MESSAGE_ROOT;
 
 }
 
