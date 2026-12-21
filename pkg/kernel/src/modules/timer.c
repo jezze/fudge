@@ -256,6 +256,7 @@ void timer_registerinterface(struct timer_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -263,6 +264,7 @@ void timer_unregisterinterface(struct timer_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 

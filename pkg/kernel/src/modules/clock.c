@@ -56,6 +56,7 @@ void clock_registerinterface(struct clock_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -63,6 +64,7 @@ void clock_unregisterinterface(struct clock_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 

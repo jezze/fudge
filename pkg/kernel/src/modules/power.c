@@ -35,6 +35,7 @@ void power_registerinterface(struct power_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -42,6 +43,7 @@ void power_unregisterinterface(struct power_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 

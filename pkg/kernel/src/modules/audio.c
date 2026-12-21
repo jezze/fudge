@@ -89,6 +89,7 @@ void audio_registerinterface(struct audio_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -96,6 +97,7 @@ void audio_unregisterinterface(struct audio_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 

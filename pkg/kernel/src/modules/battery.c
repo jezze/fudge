@@ -50,6 +50,7 @@ void battery_registerinterface(struct battery_interface *interface)
 {
 
     resource_register(&interface->resource);
+    unit_notify(&unit);
 
 }
 
@@ -57,6 +58,7 @@ void battery_unregisterinterface(struct battery_interface *interface)
 {
 
     resource_unregister(&interface->resource);
+    unit_notify(&unit);
 
 }
 
