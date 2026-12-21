@@ -183,13 +183,15 @@ static void push(Uint32 type, SDL_Scancode scancode)
 
     unsigned int next = (eventhead + 1) % EVENTS;
 
-    if (next == eventtail)
-        return;
+    if (next != eventtail)
+    {
 
-    events[eventhead].key.type = type;
-    events[eventhead].key.keysym.scancode = scancode;
-    events[eventhead].key.keysym.mod = modifiers;
-    eventhead = next;
+        events[eventhead].key.type = type;
+        events[eventhead].key.keysym.scancode = scancode;
+        events[eventhead].key.keysym.mod = modifiers;
+        eventhead = next;
+
+    }
 
 }
 
@@ -236,13 +238,15 @@ static SDL_Scancode translate(unsigned int id)
 static void release(SDL_Scancode scancode)
 {
 
-    if (!scancode)
-        return;
+    if (scancode)
+    {
 
-    modifiers &= ~modifier(scancode);
-    keystate[scancode] = 0;
+        modifiers &= ~modifier(scancode);
+        keystate[scancode] = 0;
 
-    push(SDL_KEYUP, scancode);
+        push(SDL_KEYUP, scancode);
+
+    }
 
 }
 
@@ -268,22 +272,27 @@ static void press(unsigned int id, unsigned int mod)
 
     SDL_Scancode scancode = translate(id);
 
-    if (screen && (mod & KEYS_MOD_ALT) && (id == KEYS_KEY_F || id == KEYS_KEY_W))
+    if (!screen || !(mod & KEYS_MOD_ALT) || (id != KEYS_KEY_F && id != KEYS_KEY_W))
+    {
+
+        if (scancode)
+        {
+
+            modifiers |= modifier(scancode);
+            keystate[scancode] = 1;
+
+            push(SDL_KEYDOWN, scancode);
+
+        }
+
+    }
+
+    else
     {
 
         wanted = (id == KEYS_KEY_F);
 
-        return;
-
     }
-
-    if (!scancode)
-        return;
-
-    modifiers |= modifier(scancode);
-    keystate[scancode] = 1;
-
-    push(SDL_KEYDOWN, scancode);
 
 }
 
@@ -551,11 +560,27 @@ static void onchange(struct message *message)
 int SDL_OpenAudio(SDL_AudioSpec *desired, SDL_AudioSpec *obtained)
 {
 
-    unsigned int i;
-
     audio = channel_lookup(config_getstring("audio-service"));
 
-    if (!audio || desired->channels != 2 || desired->format != AUDIO_S16SYS)
+    if (audio && desired->channels == 2 && desired->format == AUDIO_S16SYS)
+    {
+
+        unsigned int i;
+
+        desired->freq = 48000;
+        desired->silence = 0;
+        desired->samples = desired->freq / TICKRATE;
+        audiospec = desired;
+        audiopaused = 1;
+
+        for (i = 0; i < AUDIOCUSHION; i++)
+            sendaudio();
+
+        audioticks = ticks + AUDIOCUSHION;
+
+    }
+
+    else
     {
 
         audio = 0;
@@ -563,17 +588,6 @@ int SDL_OpenAudio(SDL_AudioSpec *desired, SDL_AudioSpec *obtained)
         return -1;
 
     }
-
-    desired->freq = 48000;
-    desired->silence = 0;
-    desired->samples = desired->freq / TICKRATE;
-    audiospec = desired;
-    audiopaused = 1;
-
-    for (i = 0; i < AUDIOCUSHION; i++)
-        sendaudio();
-
-    audioticks = ticks + AUDIOCUSHION;
 
     return 0;
 
@@ -622,20 +636,32 @@ int SDL_PollEvent(SDL_Event *event)
     if (!closed && wanted != fullscreen)
         switchscreen(wanted);
 
-    if (closed)
+    if (!closed)
+    {
+
+        if (eventtail != eventhead)
+        {
+
+            event[0] = events[eventtail];
+            eventtail = (eventtail + 1) % EVENTS;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         event->type = SDL_QUIT;
 
-        return 1;
-
     }
-
-    if (eventtail == eventhead)
-        return 0;
-
-    event[0] = events[eventtail];
-    eventtail = (eventtail + 1) % EVENTS;
 
     return 1;
 
@@ -733,52 +759,58 @@ void glue_present(SDL_Surface *surface)
     unsigned int toth = SCREENHEIGHT * scale;
     unsigned int offx = (fbwidth - totw) / 2;
     unsigned int offy = (fbheight - toth) / 2;
-    struct message_videoflush videoflush;
-    unsigned int y;
 
-    if (!fullscreen)
+    if (fullscreen)
+    {
+
+        if (framebuffer && scale && totw <= 4096)
+        {
+
+            struct message_videoflush videoflush;
+            unsigned int y;
+
+            for (y = 0; y < SCREENHEIGHT; y++)
+            {
+
+                unsigned char *row = (unsigned char *)surface->pixels + y * surface->pitch;
+                unsigned int x;
+                unsigned int i;
+
+                for (x = 0; x < SCREENWIDTH; x++)
+                {
+
+                    unsigned char *p = row + x * 3;
+                    unsigned int colour = (p[0] << 16) | (p[1] << 8) | p[2];
+                    unsigned int *out = scaled + x * scale;
+
+                    for (i = 0; i < scale; i++)
+                        out[i] = colour;
+
+                }
+
+                for (i = 0; i < scale; i++)
+                    buffer_copy(framebuffer + (offy + y * scale + i) * fbwidth + offx, scaled, totw * 4);
+
+            }
+
+            videoflush.x = offx;
+            videoflush.y = offy;
+            videoflush.width = totw;
+            videoflush.height = toth;
+
+            channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+
+        }
+
+    }
+
+    else
     {
 
         if (screen)
             present(surface);
 
-        return;
-
     }
-
-    if (!framebuffer || !scale || totw > 4096)
-        return;
-
-    for (y = 0; y < SCREENHEIGHT; y++)
-    {
-
-        unsigned char *row = (unsigned char *)surface->pixels + y * surface->pitch;
-        unsigned int x;
-        unsigned int i;
-
-        for (x = 0; x < SCREENWIDTH; x++)
-        {
-
-            unsigned char *p = row + x * 3;
-            unsigned int colour = (p[0] << 16) | (p[1] << 8) | p[2];
-            unsigned int *out = scaled + x * scale;
-
-            for (i = 0; i < scale; i++)
-                out[i] = colour;
-
-        }
-
-        for (i = 0; i < scale; i++)
-            buffer_copy(framebuffer + (offy + y * scale + i) * fbwidth + offx, scaled, totw * 4);
-
-    }
-
-    videoflush.x = offx;
-    videoflush.y = offy;
-    videoflush.width = totw;
-    videoflush.height = toth;
-
-    channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
 }
 
@@ -866,45 +898,51 @@ static void onmain(struct message *message)
     timer = channel_lookup(config_getstring("timer-service"));
     video = channel_lookup(config_getstring("video-service"));
 
-    if (!keyboard || !timer || !video)
+    if (keyboard && timer && video)
+    {
+
+        if (port_init(config_getstring("data"), config_getstring("save")))
+        {
+
+            config = channel_lookup(config_getstring("config-service"));
+
+            readconfig();
+
+            if (wm && createscreen())
+                showwindow();
+            else
+                enterfullscreen();
+
+            if (config)
+                channel_send(config, MESSAGE_TYPE_LINK, cstring_length("pop"), "pop");
+
+            channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+
+            g_argc = 1;
+            g_argv = arguments;
+
+            pop_main();
+            glue_exit(0);
+
+        }
+
+        else
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
+            channel_close();
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
         channel_close();
 
-        return;
-
     }
-
-    if (!port_init(config_getstring("data"), config_getstring("save")))
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
-        channel_close();
-
-        return;
-
-    }
-
-    config = channel_lookup(config_getstring("config-service"));
-
-    readconfig();
-
-    if (wm && createscreen())
-        showwindow();
-    else
-        enterfullscreen();
-
-    if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("pop"), "pop");
-
-    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-
-    g_argc = 1;
-    g_argv = arguments;
-
-    pop_main();
-    glue_exit(0);
 
 }
 

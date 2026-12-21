@@ -230,21 +230,24 @@ static void blitpcfbitmap(struct blit_display *display, int rx, int x0, int x2, 
     int offset = rx - display->region.position.x;
     int r0 = (x0 > rx) ? x0 - rx : 0;
     int r1 = (x2 - rx < (int)width) ? x2 - rx : (int)width;
-    int r;
 
-    if (!alpha)
-        return;
-
-    for (r = r0; r < r1; r++)
+    if (alpha)
     {
 
-        if ((data[r >> 3] ^ flip) & (0x80 >> (r & 7)))
+        int r;
+
+        for (r = r0; r < r1; r++)
         {
 
-            if (solid)
-                linebuffer[offset + r] = pixel;
-            else
-                blendline(display, color, rx + r, rx + r + 1);
+            if ((data[r >> 3] ^ flip) & (0x80 >> (r & 7)))
+            {
+
+                if (solid)
+                    linebuffer[offset + r] = pixel;
+                else
+                    blendline(display, color, rx + r, rx + r + 1);
+
+            }
 
         }
 

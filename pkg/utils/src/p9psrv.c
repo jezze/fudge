@@ -111,43 +111,47 @@ static void pump(void)
 {
 
     unsigned int count = socket_receive(ethernet, &local, &remote, 1, &gateway, received, MSIZE);
-    unsigned int i;
 
-    if (!count || streamcount + count > STREAMSIZE)
+    if (count && streamcount + count <= STREAMSIZE)
     {
 
-        connected = 0;
+        unsigned int i;
 
-        return;
+        streamcount += buffer_write(stream, STREAMSIZE, received, count, streamcount);
 
-    }
-
-    streamcount += buffer_write(stream, STREAMSIZE, received, count, streamcount);
-
-    while (streamcount >= sizeof (struct p9p_header))
-    {
-
-        unsigned int size = p9p_read4(stream, P9P_OFFSET_SIZE);
-
-        if (size < sizeof (struct p9p_header) || size > msize)
+        while (streamcount >= sizeof (struct p9p_header))
         {
 
-            connected = 0;
+            unsigned int size = p9p_read4(stream, P9P_OFFSET_SIZE);
 
-            return;
+            if (size < sizeof (struct p9p_header) || size > msize)
+            {
+
+                connected = 0;
+
+                return;
+
+            }
+
+            if (streamcount < size)
+                break;
+
+            buffer_copy(transfer, stream, size);
+
+            replied = 1;
+            streamcount -= size;
+
+            for (i = 0; i < streamcount; i++)
+                stream[i] = stream[i + size];
 
         }
 
-        if (streamcount < size)
-            break;
+    }
 
-        buffer_copy(transfer, stream, size);
+    else
+    {
 
-        replied = 1;
-        streamcount -= size;
-
-        for (i = 0; i < streamcount; i++)
-            stream[i] = stream[i + size];
+        connected = 0;
 
     }
 
@@ -158,11 +162,20 @@ static unsigned int exchange(unsigned int count)
 
     replied = 0;
 
-    if (!connected || !socket_send_tcp(ethernet, &local, &remote, &gateway, count, transfer))
+    if (connected && socket_send_tcp(ethernet, &local, &remote, &gateway, count, transfer))
+    {
+
+        while (connected && !replied)
+            pump();
+
+    }
+
+    else
+    {
+
         return 0;
 
-    while (connected && !replied)
-        pump();
+    }
 
     return (replied) ? p9p_read1(transfer, P9P_OFFSET_TYPE) : 0;
 
@@ -180,45 +193,55 @@ static unsigned int walkpath(char *path)
 
     unsigned int length = cstring_length(path);
     unsigned int from = ROOTFID;
-    unsigned int offset = 0;
-    char names[PATHSIZE];
-    char *wname[WALKNAMES];
 
-    if (refusing || length >= PATHSIZE)
-        return 0;
-
-    buffer_write(names, PATHSIZE, path, length + 1, 0);
-
-    do
+    if (!refusing && length < PATHSIZE)
     {
 
-        unsigned int count = 0;
+        unsigned int offset = 0;
+        char names[PATHSIZE];
+        char *wname[WALKNAMES];
 
-        while (offset < length && count < WALKNAMES)
+        buffer_write(names, PATHSIZE, path, length + 1, 0);
+
+        do
         {
 
-            unsigned int end = offset + buffer_findbyte(names + offset, length - offset, '/');
+            unsigned int count = 0;
 
-            names[end] = '\0';
-            wname[count] = names + offset;
-            offset = end + 1;
-            count++;
+            while (offset < length && count < WALKNAMES)
+            {
 
-        }
+                unsigned int end = offset + buffer_findbyte(names + offset, length - offset, '/');
 
-        if (exchange(p9p_mktwalk(transfer, TAG, from, FID, count, wname)) != P9P_RWALK || p9p_read2(transfer, OFFSET_RWALK_COUNT) != count)
-        {
+                names[end] = '\0';
+                wname[count] = names + offset;
+                offset = end + 1;
+                count++;
 
-            if (from == FID)
-                clunk();
+            }
 
-            return 0;
+            if (exchange(p9p_mktwalk(transfer, TAG, from, FID, count, wname)) != P9P_RWALK || p9p_read2(transfer, OFFSET_RWALK_COUNT) != count)
+            {
 
-        }
+                if (from == FID)
+                    clunk();
 
-        from = FID;
+                return 0;
 
-    } while (offset < length);
+            }
+
+            from = FID;
+
+        } while (offset < length);
+
+    }
+
+    else
+    {
+
+        return 0;
+
+    }
 
     return 1;
 
@@ -435,10 +458,19 @@ static unsigned int walk(unsigned int parent, char *path, unsigned int length)
     char *base = getpath(parent);
     char full[PATHSIZE];
 
-    if (!base || !joinpath(full, base, path, length) || !walkpath(full))
+    if (base && joinpath(full, base, path, length) && walkpath(full))
+    {
+
+        clunk();
+
+    }
+
+    else
+    {
+
         return 0;
 
-    clunk();
+    }
 
     return addnode(full);
 
@@ -450,21 +482,30 @@ static unsigned int stat(unsigned int id, struct record *record)
     char *path = getpath(id);
     unsigned int count = 0;
 
-    if (!path || !walkpath(path))
-        return 0;
-
-    if (exchange(p9p_mktstat(transfer, TAG, FID)) == P9P_RSTAT)
+    if (path && walkpath(path))
     {
 
-        struct entry entry = readentry(OFFSET_RSTAT_STAT);
+        if (exchange(p9p_mktstat(transfer, TAG, FID)) == P9P_RSTAT)
+        {
 
-        record_init(record, id, entry.type, entry.size, 0, entry.length, entry.name);
+            struct entry entry = readentry(OFFSET_RSTAT_STAT);
 
-        count = sizeof (struct record);
+            record_init(record, id, entry.type, entry.size, 0, entry.length, entry.name);
+
+            count = sizeof (struct record);
+
+        }
+
+        clunk();
 
     }
 
-    clunk();
+    else
+    {
+
+        return 0;
+
+    }
 
     return count;
 
@@ -476,13 +517,22 @@ static unsigned int readnode(unsigned int id, unsigned int offset, unsigned int 
     char *path = getpath(id);
     unsigned int total = 0;
 
-    if (!path || !walkpath(path))
+    if (path && walkpath(path))
+    {
+
+        if (exchange(p9p_mktopen(transfer, TAG, FID, MODE_READ)) == P9P_ROPEN)
+            total = (p9p_read1(transfer, OFFSET_ROPEN_QIDTYPE) & QTDIR) ? readdirectory(id, offset, capacity, data) : readfile(offset, (count < capacity) ? count : capacity, data);
+
+        clunk();
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (exchange(p9p_mktopen(transfer, TAG, FID, MODE_READ)) == P9P_ROPEN)
-        total = (p9p_read1(transfer, OFFSET_ROPEN_QIDTYPE) & QTDIR) ? readdirectory(id, offset, capacity, data) : readfile(offset, (count < capacity) ? count : capacity, data);
-
-    clunk();
+    }
 
     return total;
 
@@ -494,33 +544,42 @@ static unsigned int writenode(unsigned int id, unsigned int offset, unsigned int
     char *path = getpath(id);
     unsigned int total = 0;
 
-    if (!path || !walkpath(path))
-        return 0;
-
-    if (exchange(p9p_mktopen(transfer, TAG, FID, MODE_WRITE)) == P9P_ROPEN)
+    if (path && walkpath(path))
     {
 
-        while (total < count)
+        if (exchange(p9p_mktopen(transfer, TAG, FID, MODE_WRITE)) == P9P_ROPEN)
         {
 
-            unsigned int chunk = (count - total < msize - IOHEADER) ? count - total : msize - IOHEADER;
-            unsigned int written;
+            while (total < count)
+            {
 
-            if (exchange(p9p_mktwrite(transfer, TAG, FID, offset + total, 0, chunk, data + total)) != P9P_RWRITE)
-                break;
+                unsigned int chunk = (count - total < msize - IOHEADER) ? count - total : msize - IOHEADER;
+                unsigned int written;
 
-            written = p9p_read4(transfer, OFFSET_RWRITE_COUNT);
+                if (exchange(p9p_mktwrite(transfer, TAG, FID, offset + total, 0, chunk, data + total)) != P9P_RWRITE)
+                    break;
 
-            if (!written || written > chunk)
-                break;
+                written = p9p_read4(transfer, OFFSET_RWRITE_COUNT);
 
-            total += written;
+                if (!written || written > chunk)
+                    break;
+
+                total += written;
+
+            }
 
         }
 
+        clunk();
+
     }
 
-    clunk();
+    else
+    {
+
+        return 0;
+
+    }
 
     return total;
 
@@ -532,24 +591,44 @@ static unsigned int createnode(unsigned int parent, unsigned int type, char *nam
     unsigned int id = walk(parent, name, length);
     unsigned int directory = type == RECORD_TYPE_DIRECTORY;
     char *base = getpath(parent);
-    char child[PATHSIZE];
-    char filename[RECORD_NAMESIZE];
     struct record record;
 
-    if (id)
+    if (!id)
+    {
+
+        char child[PATHSIZE];
+
+        if ((type == RECORD_TYPE_NORMAL || directory) && base && length && length < RECORD_NAMESIZE && buffer_findbyte(name, length, '/') >= length && joinpath(child, base, name, length) && walkpath(base))
+        {
+
+            char filename[RECORD_NAMESIZE];
+
+            buffer_write(filename, RECORD_NAMESIZE, name, length, 0);
+
+            filename[length] = '\0';
+
+            if (exchange(p9p_mktcreate(transfer, TAG, FID, filename, (directory) ? PERMISSION_DIRECTORY : PERMISSION, (directory) ? MODE_READ : MODE_WRITE)) == P9P_RCREATE)
+                id = addnode(child);
+
+            clunk();
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return (stat(id, &record) && record.type == type) ? id : 0;
 
-    if ((type != RECORD_TYPE_NORMAL && !directory) || !base || !length || length >= RECORD_NAMESIZE || buffer_findbyte(name, length, '/') < length || !joinpath(child, base, name, length) || !walkpath(base))
-        return 0;
-
-    buffer_write(filename, RECORD_NAMESIZE, name, length, 0);
-
-    filename[length] = '\0';
-
-    if (exchange(p9p_mktcreate(transfer, TAG, FID, filename, (directory) ? PERMISSION_DIRECTORY : PERMISSION, (directory) ? MODE_READ : MODE_WRITE)) == P9P_RCREATE)
-        id = addnode(child);
-
-    clunk();
+    }
 
     return id;
 
@@ -560,13 +639,31 @@ static unsigned int removenode(unsigned int id)
 
     char *path = getpath(id);
 
-    if (!path || id == ROOT || !walkpath(path))
+    if (path && id != ROOT && walkpath(path))
+    {
+
+        if (exchange(p9p_mktremove(transfer, TAG, FID)) == P9P_RREMOVE)
+        {
+
+            nodes[id - 1].used = 0;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (exchange(p9p_mktremove(transfer, TAG, FID)) != P9P_RREMOVE)
-        return 0;
-
-    nodes[id - 1].used = 0;
+    }
 
     return 1;
 
@@ -680,7 +777,34 @@ static void serve(struct message *message)
 static void onrequest(struct message *message)
 {
 
-    if (busy)
+    if (!busy)
+    {
+
+        busy = 1;
+
+        serve(message);
+
+        while (requestcount)
+        {
+
+            struct request *request = &requests[requestfirst];
+            struct message queued;
+
+            message_init(&queued, request->type, request->source, request->length, request->data);
+
+            queued.page = 0;
+            requestfirst = (requestfirst + 1) % REQUESTS;
+            requestcount--;
+
+            serve(&queued);
+
+        }
+
+        busy = 0;
+
+    }
+
+    else
     {
 
         if (requestcount < REQUESTS && message->length <= MESSAGE_CONTROLSIZE)
@@ -706,47 +830,41 @@ static void onrequest(struct message *message)
 
         }
 
-        return;
-
     }
-
-    busy = 1;
-
-    serve(message);
-
-    while (requestcount)
-    {
-
-        struct request *request = &requests[requestfirst];
-        struct message queued;
-
-        message_init(&queued, request->type, request->source, request->length, request->data);
-
-        queued.page = 0;
-        requestfirst = (requestfirst + 1) % REQUESTS;
-        requestcount--;
-
-        serve(&queued);
-
-    }
-
-    busy = 0;
 
 }
 
 static unsigned int attach(void)
 {
 
-    unsigned int size;
+    if (exchange(p9p_mktversion(transfer, NOTAG, MSIZE, "9P2000")) == P9P_RVERSION)
+    {
 
-    if (exchange(p9p_mktversion(transfer, NOTAG, MSIZE, "9P2000")) != P9P_RVERSION)
+        if (p9p_readstringlength(transfer, OFFSET_RVERSION_VERSION) == 6 && buffer_match(p9p_readstringdata(transfer, OFFSET_RVERSION_VERSION), "9P2000", 6))
+        {
+
+            unsigned int size;
+
+            size = p9p_read4(transfer, OFFSET_RVERSION_MSIZE);
+            msize = (size < MSIZE) ? size : MSIZE;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (p9p_readstringlength(transfer, OFFSET_RVERSION_VERSION) != 6 || !buffer_match(p9p_readstringdata(transfer, OFFSET_RVERSION_VERSION), "9P2000", 6))
-        return 0;
-
-    size = p9p_read4(transfer, OFFSET_RVERSION_MSIZE);
-    msize = (size < MSIZE) ? size : MSIZE;
+    }
 
     return msize > IOHEADER && exchange(p9p_mktattach(transfer, TAG, ROOTFID, NOFID, config_getstring("user"), config_getstring("aname"))) == P9P_RATTACH;
 
@@ -802,40 +920,43 @@ static void onmain(struct message *message)
 
     ethernet = channel_lookup(config_getstring("ethernet-service"));
 
-    if (!ethernet)
+    if (ethernet)
+    {
+
+        connect(message->source);
+
+        if (connected)
+        {
+
+            if (channel_announce(config_getstring("service")))
+            {
+
+                while (connected)
+                    pump();
+
+            }
+
+            else
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+
+            }
+
+        }
+
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+        channel_close();
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", config_getstring("ethernet-service"));
         channel_close();
 
-        return;
-
     }
-
-    connect(message->source);
-
-    if (connected)
-    {
-
-        if (channel_announce(config_getstring("service")))
-        {
-
-            while (connected)
-                pump();
-
-        }
-
-        else
-        {
-
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
-
-        }
-
-    }
-
-    channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
-    channel_close();
 
 }
 

@@ -115,37 +115,52 @@ struct dataentry *record_create(unsigned int source, char *set, char *key)
 {
 
     struct dataentry *record;
-    unsigned int i;
 
-    if (nrecords >= RECORD_COUNT)
-        return 0;
-
-    record = &records[nrecords];
-    record->source = source;
-    record->set = strpool_updatestring(0, set);
-    record->key = strpool_updatestring(0, key);
-    record->hash = djb_hash(cstring_length(key), key);
-    record->selected = 0;
-    record->anchor = 0;
-
-    for (i = 0; i < RECORD_FIELDS; i++)
+    if (nrecords < RECORD_COUNT)
     {
 
-        record->names[i] = 0;
-        record->values[i] = 0;
+        unsigned int i;
+
+        record = &records[nrecords];
+        record->source = source;
+        record->set = strpool_updatestring(0, set);
+        record->key = strpool_updatestring(0, key);
+        record->hash = djb_hash(cstring_length(key), key);
+        record->selected = 0;
+        record->anchor = 0;
+
+        for (i = 0; i < RECORD_FIELDS; i++)
+        {
+
+            record->names[i] = 0;
+            record->values[i] = 0;
+
+        }
+
+        if (record->set && record->key)
+        {
+
+            nrecords++;
+
+        }
+
+        else
+        {
+
+            clearrecord(record);
+
+            return 0;
+
+        }
 
     }
 
-    if (!record->set || !record->key)
+    else
     {
-
-        clearrecord(record);
 
         return 0;
 
     }
-
-    nrecords++;
 
     return record;
 
@@ -236,16 +251,25 @@ char *record_getkey(struct dataentry *record)
 char *record_getfield(struct dataentry *record, char *name, unsigned int length)
 {
 
-    unsigned int i;
-
-    if (length == 3 && buffer_match(name, "key", 3))
-        return strpool_getstring(record->key);
-
-    for (i = 0; i < RECORD_FIELDS; i++)
+    if (length != 3 || !buffer_match(name, "key", 3))
     {
 
-        if (record->names[i] && strpool_getcstringlength(record->names[i]) == length && buffer_match(strpool_getstring(record->names[i]), name, length))
-            return strpool_getstring(record->values[i]);
+        unsigned int i;
+
+        for (i = 0; i < RECORD_FIELDS; i++)
+        {
+
+            if (record->names[i] && strpool_getcstringlength(record->names[i]) == length && buffer_match(strpool_getstring(record->names[i]), name, length))
+                return strpool_getstring(record->values[i]);
+
+        }
+
+    }
+
+    else
+    {
+
+        return strpool_getstring(record->key);
 
     }
 

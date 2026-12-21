@@ -112,11 +112,20 @@ static unsigned int getcounter(void)
 
     struct message_timerinfo timerinfo;
 
-    if (!timer || !channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo))
+    if (timer && channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo))
+    {
+
+        if (timerinfo.hz)
+            timerhz = timerinfo.hz;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (timerinfo.hz)
-        timerhz = timerinfo.hz;
+    }
 
     return timerinfo.counter;
 
@@ -207,15 +216,17 @@ void I_uSleep(unsigned long usecs)
     timerrequest.ms = (usecs < 1000) ? 1 : usecs / 1000;
     timerrequest.repeat = 0;
 
-    if (closed || !channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest))
-        return;
-
-    if (!channel_poll(timer, MESSAGE_TYPE_TIMEREXPIRE))
+    if (!closed && channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &timerrequest))
     {
 
-        closed = 1;
+        if (!channel_poll(timer, MESSAGE_TYPE_TIMEREXPIRE))
+        {
 
-        I_SafeExit(0);
+            closed = 1;
+
+            I_SafeExit(0);
+
+        }
 
     }
 
@@ -224,10 +235,19 @@ void I_uSleep(unsigned long usecs)
 int atexit(void (*function)(void))
 {
 
-    if (nexits == EXITS)
+    if (nexits != EXITS)
+    {
+
+        exits[nexits++] = function;
+
+    }
+
+    else
+    {
+
         return -1;
 
-    exits[nexits++] = function;
+    }
 
     return 0;
 
@@ -300,17 +320,20 @@ static void addargument(char *name, char *option)
 {
 
     char *value = config_getstring(option);
-    char *token;
 
-    if (!cstring_length(value) || myargc + 1 >= ARGUMENTS || valuesoffset + cstring_length(value) + 1 > ARGUMENTSIZE)
-        return;
+    if (cstring_length(value) && myargc + 1 < ARGUMENTS && valuesoffset + cstring_length(value) + 1 <= ARGUMENTSIZE)
+    {
 
-    arguments[myargc++] = name;
-    token = strtok(strcpy(values + valuesoffset, value), " ");
-    valuesoffset += cstring_length(value) + 1;
+        char *token;
 
-    for (; token && myargc < ARGUMENTS; token = strtok(NULL, " "))
-        arguments[myargc++] = token;
+        arguments[myargc++] = name;
+        token = strtok(strcpy(values + valuesoffset, value), " ");
+        valuesoffset += cstring_length(value) + 1;
+
+        for (; token && myargc < ARGUMENTS; token = strtok(NULL, " "))
+            arguments[myargc++] = token;
+
+    }
 
 }
 
@@ -320,47 +343,53 @@ static void onmain(struct message *message)
     source = message->source;
     timer = channel_lookup(config_getstring("timer-service"));
 
-    if (!timer)
+    if (timer)
+    {
+
+        if (port_init(config_getstring("data")))
+        {
+
+            calibrate();
+            I_SetDataDir(config_getstring("data"));
+
+            arguments[0] = "doom";
+            myargc = 1;
+
+            addargument("-iwad", "iwad");
+            addargument("-file", "file");
+            addargument("-warp", "warp");
+            addargument("-skill", "skill");
+            addargument("-save", "save");
+
+            myargv = arguments;
+
+            ParamsMatchingCheck();
+            M_LoadDefaults();
+            atexit(Z_Close);
+            Z_Init();
+            atexit(quit);
+            D_DoomMain();
+            I_SafeExit(0);
+
+        }
+
+        else
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
+            channel_close();
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the timer service\n");
         channel_close();
 
-        return;
-
     }
-
-    if (!port_init(config_getstring("data")))
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
-        channel_close();
-
-        return;
-
-    }
-
-    calibrate();
-    I_SetDataDir(config_getstring("data"));
-
-    arguments[0] = "doom";
-    myargc = 1;
-
-    addargument("-iwad", "iwad");
-    addargument("-file", "file");
-    addargument("-warp", "warp");
-    addargument("-skill", "skill");
-    addargument("-save", "save");
-
-    myargv = arguments;
-
-    ParamsMatchingCheck();
-    M_LoadDefaults();
-    atexit(Z_Close);
-    Z_Init();
-    atexit(quit);
-    D_DoomMain();
-    I_SafeExit(0);
 
 }
 

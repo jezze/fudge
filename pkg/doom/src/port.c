@@ -337,38 +337,52 @@ char *strtok(char *in, const char *delimiters)
     if (in)
         tokenizer = in;
 
-    if (!tokenizer)
-        return 0;
-
-    while (tokenizer[0] && strchr(delimiters, tokenizer[0]))
-        tokenizer++;
-
-    if (!tokenizer[0])
+    if (tokenizer)
     {
 
-        tokenizer = 0;
+        while (tokenizer[0] && strchr(delimiters, tokenizer[0]))
+            tokenizer++;
 
-        return 0;
+        if (tokenizer[0])
+        {
 
-    }
+            start = tokenizer;
 
-    start = tokenizer;
+            while (tokenizer[0] && !strchr(delimiters, tokenizer[0]))
+                tokenizer++;
 
-    while (tokenizer[0] && !strchr(delimiters, tokenizer[0]))
-        tokenizer++;
+            if (tokenizer[0])
+            {
 
-    if (tokenizer[0])
-    {
+                tokenizer[0] = '\0';
+                tokenizer++;
 
-        tokenizer[0] = '\0';
-        tokenizer++;
+            }
+
+            else
+            {
+
+                tokenizer = 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            tokenizer = 0;
+
+            return 0;
+
+        }
 
     }
 
     else
     {
 
-        tokenizer = 0;
+        return 0;
 
     }
 
@@ -449,14 +463,32 @@ int isalnum(int c)
 static int digitvalue(int c)
 {
 
-    if (isdigit(c))
+    if (!isdigit(c))
+    {
+
+        if (c < 'a' || c > 'z')
+        {
+
+            if (c >= 'A' && c <= 'Z')
+                return c - 'A' + 10;
+
+        }
+
+        else
+        {
+
+            return c - 'a' + 10;
+
+        }
+
+    }
+
+    else
+    {
+
         return c - '0';
 
-    if (c >= 'a' && c <= 'z')
-        return c - 'a' + 10;
-
-    if (c >= 'A' && c <= 'Z')
-        return c - 'A' + 10;
+    }
 
     return 36;
 
@@ -630,18 +662,28 @@ static struct block *getblock(unsigned int offset)
 static unsigned int grow(unsigned int size)
 {
 
-    unsigned char zero = 0;
+    if (size > heapsize)
+    {
 
-    if (size <= heapsize)
-        return 1;
+        unsigned char zero = 0;
 
-    size = (size + HEAPGROW - 1) & ~(HEAPGROW - 1);
+        size = (size + HEAPGROW - 1) & ~(HEAPGROW - 1);
 
-    if (size > HEAPSIZE || fs_write(memtarget, memid, &zero, 1, size - 1) != 1)
-        return 0;
+        if (size <= HEAPSIZE && fs_write(memtarget, memid, &zero, 1, size - 1) == 1)
+        {
 
+            heapsize = size;
 
-    heapsize = size;
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
 
     return 1;
 
@@ -673,69 +715,88 @@ void *malloc(size_t size)
 
     unsigned int need = sizeof (struct block) + ((size + 7) & ~7);
     unsigned int offset = rover;
-    unsigned int wrapped = 0;
 
-    if (!heap)
-        return 0;
-
-    while (!wrapped || offset < rover)
+    if (heap)
     {
 
-        struct block *block;
+        unsigned int wrapped = 0;
 
-        if (offset >= heaptop)
+        while (!wrapped || offset < rover)
         {
 
-            if (wrapped)
-                break;
+            struct block *block;
 
-            wrapped = 1;
-            offset = 0;
-
-            continue;
-
-        }
-
-        block = getblock(offset);
-
-        if (block->free)
-        {
-
-            merge(block, offset);
-
-            if (block->size >= need)
+            if (offset >= heaptop)
             {
 
-                if (block->size - need >= sizeof (struct block) + 16)
-                {
+                if (wrapped)
+                    break;
 
-                    struct block *rest = getblock(offset + need);
+                wrapped = 1;
+                offset = 0;
 
-                    rest->size = block->size - need;
-                    rest->free = 1;
-                    block->size = need;
-
-                }
-
-                block->free = 0;
-                rover = offset;
-
-                return block + 1;
+                continue;
 
             }
 
+            block = getblock(offset);
+
+            if (block->free)
+            {
+
+                merge(block, offset);
+
+                if (block->size >= need)
+                {
+
+                    if (block->size - need >= sizeof (struct block) + 16)
+                    {
+
+                        struct block *rest = getblock(offset + need);
+
+                        rest->size = block->size - need;
+                        rest->free = 1;
+                        block->size = need;
+
+                    }
+
+                    block->free = 0;
+                    rover = offset;
+
+                    return block + 1;
+
+                }
+
+            }
+
+            offset += block->size;
+
         }
 
-        offset += block->size;
+        if (grow(heaptop + need))
+        {
+
+            getblock(heaptop)->size = need;
+            getblock(heaptop)->free = 0;
+            heaptop += need;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
-    if (!grow(heaptop + need))
+    else
+    {
+
         return 0;
 
-    getblock(heaptop)->size = need;
-    getblock(heaptop)->free = 0;
-    heaptop += need;
+    }
 
     return getblock(heaptop - need) + 1;
 
@@ -744,25 +805,27 @@ void *malloc(size_t size)
 void free(void *pointer)
 {
 
-    struct block *block;
-    unsigned int offset;
-
-    if (!pointer)
-        return;
-
-    block = (struct block *)pointer - 1;
-    offset = (unsigned char *)block - heap;
-    block->free = 1;
-
-    merge(block, offset);
-
-    if (offset + block->size >= heaptop)
+    if (pointer)
     {
 
-        heaptop = offset;
+        struct block *block;
+        unsigned int offset;
 
-        if (rover >= heaptop)
-            rover = 0;
+        block = (struct block *)pointer - 1;
+        offset = (unsigned char *)block - heap;
+        block->free = 1;
+
+        merge(block, offset);
+
+        if (offset + block->size >= heaptop)
+        {
+
+            heaptop = offset;
+
+            if (rover >= heaptop)
+                rover = 0;
+
+        }
 
     }
 
@@ -772,23 +835,42 @@ void *realloc(void *pointer, size_t size)
 {
 
     void *out;
-    unsigned int old;
 
-    if (!pointer)
-        return malloc(size);
-
-    old = ((struct block *)pointer - 1)->size - sizeof (struct block);
-
-    if (old >= size)
-        return pointer;
-
-    out = malloc(size);
-
-    if (out)
+    if (pointer)
     {
 
-        memcpy(out, pointer, old);
-        free(pointer);
+        unsigned int old;
+
+        old = ((struct block *)pointer - 1)->size - sizeof (struct block);
+
+        if (old < size)
+        {
+
+            out = malloc(size);
+
+            if (out)
+            {
+
+                memcpy(out, pointer, old);
+                free(pointer);
+
+            }
+
+        }
+
+        else
+        {
+
+            return pointer;
+
+        }
+
+    }
+
+    else
+    {
+
+        return malloc(size);
 
     }
 
@@ -819,29 +901,32 @@ static struct location locate(const char *path)
 {
 
     struct location location;
-    struct record record;
     char full[PATHSIZE];
 
     buffer_clear(&location, sizeof (struct location));
 
-    if (!resolve(full, path))
-        return location;
-
-    location.target = fs_auth(full);
-    location.id = (location.target) ? fs_walk(location.target, 0, full) : 0;
-
-    if (location.id && fs_stat(location.target, location.id, &record))
+    if (resolve(full, path))
     {
 
-        location.type = record.type;
-        location.size = record.size;
+        struct record record;
 
-    }
+        location.target = fs_auth(full);
+        location.id = (location.target) ? fs_walk(location.target, 0, full) : 0;
 
-    else
-    {
+        if (location.id && fs_stat(location.target, location.id, &record))
+        {
 
-        location.id = 0;
+            location.type = record.type;
+            location.size = record.size;
+
+        }
+
+        else
+        {
+
+            location.id = 0;
+
+        }
 
     }
 
@@ -864,11 +949,20 @@ int stat(const char *path, struct stat *out)
 
     struct location location = locate(path);
 
-    if (!location.id)
+    if (location.id)
+    {
+
+        out->st_mode = (location.type == RECORD_TYPE_DIRECTORY) ? 0x4000 : 0x8000;
+        out->st_size = location.size;
+
+    }
+
+    else
+    {
+
         return -1;
 
-    out->st_mode = (location.type == RECORD_TYPE_DIRECTORY) ? 0x4000 : 0x8000;
-    out->st_size = location.size;
+    }
 
     return 0;
 
@@ -914,10 +1008,19 @@ static unsigned int savefile(char *path, unsigned char *data, unsigned int size)
     unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
     unsigned int id = (parent) ? fs_walk(target, 0, path) : 0;
 
-    if (!parent || (id && !fs_remove(target, parent, id)))
+    if (parent && (!id || fs_remove(target, parent, id)))
+    {
+
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    }
+
+    else
+    {
+
         return 0;
 
-    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+    }
 
     return id && fs_write(target, id, data, size, 0) == size;
 
@@ -927,39 +1030,53 @@ static unsigned int savefile(char *path, unsigned char *data, unsigned int size)
 FILE *fopen(const char *path, const char *mode)
 {
 
-    struct location location;
-    unsigned int i;
-
-    if (mode[0] == 'w' && strchr(mode, 'b'))
-        return openwrite(path);
-
-    if (mode[0] != 'r')
-        return 0;
-
-    location = locate(path);
-
-    if (!location.id || location.type != RECORD_TYPE_NORMAL)
-        return 0;
-
-    for (i = 0; i < FILES; i++)
+    if (mode[0] != 'w' || !strchr(mode, 'b'))
     {
 
-        struct port_file *file = &files[i];
+        if (mode[0] == 'r')
+        {
 
-        if (file->used)
-            continue;
+            struct location location;
 
-        file->data = malloc(location.size + 1);
+            location = locate(path);
 
-        if (!file->data)
-            return 0;
+            if (location.id && location.type == RECORD_TYPE_NORMAL)
+            {
 
-        file->size = fs_read_full(location.target, location.id, file->data, location.size, 0);
-        file->offset = 0;
-        file->writing = 0;
-        file->used = 1;
+                unsigned int i;
 
-        return file;
+                for (i = 0; i < FILES; i++)
+                {
+
+                    struct port_file *file = &files[i];
+
+                    if (file->used)
+                        continue;
+
+                    file->data = malloc(location.size + 1);
+
+                    if (!file->data)
+                        return 0;
+
+                    file->size = fs_read_full(location.target, location.id, file->data, location.size, 0);
+                    file->offset = 0;
+                    file->writing = 0;
+                    file->used = 1;
+
+                    return file;
+
+                }
+
+            }
+
+        }
+
+    }
+
+    else
+    {
+
+        return openwrite(path);
 
     }
 
@@ -1007,29 +1124,38 @@ size_t fwrite(const void *in, size_t size, size_t count, FILE *file)
 
     size_t total = size * count;
 
-    if (!file->writing || !total)
-        return 0;
-
-    if (file->offset + total > file->capacity)
+    if (file->writing && total)
     {
 
-        unsigned int capacity = (file->offset + total) * 2;
-        unsigned char *data = realloc(file->data, capacity);
+        if (file->offset + total > file->capacity)
+        {
 
-        if (!data)
-            return 0;
+            unsigned int capacity = (file->offset + total) * 2;
+            unsigned char *data = realloc(file->data, capacity);
 
-        file->data = data;
-        file->capacity = capacity;
+            if (!data)
+                return 0;
+
+            file->data = data;
+            file->capacity = capacity;
+
+        }
+
+        memcpy(file->data + file->offset, in, total);
+
+        file->offset += total;
+
+        if (file->offset > file->size)
+            file->size = file->offset;
 
     }
 
-    memcpy(file->data + file->offset, in, total);
+    else
+    {
 
-    file->offset += total;
+        return 0;
 
-    if (file->offset > file->size)
-        file->size = file->offset;
+    }
 
     return count;
 
@@ -1040,10 +1166,19 @@ int fseek(FILE *file, long offset, int whence)
 
     long base = (whence == SEEK_END) ? (long)file->size : (whence == SEEK_CUR) ? (long)file->offset : 0;
 
-    if (base + offset < 0 || base + offset > (long)file->size)
+    if (base + offset >= 0 && base + offset <= (long)file->size)
+    {
+
+        file->offset = base + offset;
+
+    }
+
+    else
+    {
+
         return -1;
 
-    file->offset = base + offset;
+    }
 
     return 0;
 
@@ -1069,24 +1204,33 @@ int fgetc(FILE *file)
 char *fgets(char *out, int count, FILE *file)
 {
 
-    int k = 0;
-
-    if (file->offset >= file->size || count < 1)
-        return 0;
-
-    while (k < count - 1 && file->offset < file->size)
+    if (file->offset < file->size && count >= 1)
     {
 
-        char c = file->data[file->offset++];
+        int k = 0;
 
-        out[k++] = c;
+        while (k < count - 1 && file->offset < file->size)
+        {
 
-        if (c == '\n')
-            break;
+            char c = file->data[file->offset++];
+
+            out[k++] = c;
+
+            if (c == '\n')
+                break;
+
+        }
+
+        out[k] = '\0';
 
     }
 
-    out[k] = '\0';
+    else
+    {
+
+        return 0;
+
+    }
 
     return out;
 
@@ -1136,32 +1280,37 @@ char *mktemp(char *template)
 int open(const char *path, int flags, ...)
 {
 
-    struct location location;
-    int i;
-
-    if (flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC))
-        return -1;
-
-    location = locate(path);
-
-    if (!location.id || location.type != RECORD_TYPE_NORMAL)
-        return -1;
-
-    for (i = 0; i < DESCRIPTORS; i++)
+    if (!(flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)))
     {
 
-        struct descriptor *descriptor = &descriptors[i];
+        struct location location;
 
-        if (descriptor->used)
-            continue;
+        location = locate(path);
 
-        descriptor->target = location.target;
-        descriptor->id = location.id;
-        descriptor->size = location.size;
-        descriptor->offset = 0;
-        descriptor->used = 1;
+        if (location.id && location.type == RECORD_TYPE_NORMAL)
+        {
 
-        return i;
+            int i;
+
+            for (i = 0; i < DESCRIPTORS; i++)
+            {
+
+                struct descriptor *descriptor = &descriptors[i];
+
+                if (descriptor->used)
+                    continue;
+
+                descriptor->target = location.target;
+                descriptor->id = location.id;
+                descriptor->size = location.size;
+                descriptor->offset = 0;
+                descriptor->used = 1;
+
+                return i;
+
+            }
+
+        }
 
     }
 
@@ -1172,10 +1321,19 @@ int open(const char *path, int flags, ...)
 int close(int fd)
 {
 
-    if (fd < 0 || fd >= DESCRIPTORS)
+    if (fd >= 0 && fd < DESCRIPTORS)
+    {
+
+        descriptors[fd].used = 0;
+
+    }
+
+    else
+    {
+
         return -1;
 
-    descriptors[fd].used = 0;
+    }
 
     return 0;
 
@@ -1184,19 +1342,29 @@ int close(int fd)
 int read(int fd, void *out, size_t count)
 {
 
-    struct descriptor *descriptor;
     unsigned int total;
 
-    if (fd < 0 || fd >= DESCRIPTORS || !descriptors[fd].used)
+    if (fd >= 0 && fd < DESCRIPTORS && descriptors[fd].used)
+    {
+
+        struct descriptor *descriptor;
+
+        descriptor = &descriptors[fd];
+
+        if (descriptor->offset + count > descriptor->size)
+            count = descriptor->size - descriptor->offset;
+
+        total = fs_read_full(descriptor->target, descriptor->id, out, count, descriptor->offset);
+        descriptor->offset += total;
+
+    }
+
+    else
+    {
+
         return -1;
 
-    descriptor = &descriptors[fd];
-
-    if (descriptor->offset + count > descriptor->size)
-        count = descriptor->size - descriptor->offset;
-
-    total = fs_read_full(descriptor->target, descriptor->id, out, count, descriptor->offset);
-    descriptor->offset += total;
+    }
 
     return total;
 
@@ -1206,18 +1374,37 @@ off_t lseek(int fd, off_t offset, int whence)
 {
 
     struct descriptor *descriptor;
-    long base;
 
-    if (fd < 0 || fd >= DESCRIPTORS || !descriptors[fd].used)
+    if (fd >= 0 && fd < DESCRIPTORS && descriptors[fd].used)
+    {
+
+        long base;
+
+        descriptor = &descriptors[fd];
+        base = (whence == SEEK_END) ? (long)descriptor->size : (whence == SEEK_CUR) ? (long)descriptor->offset : 0;
+
+        if (base + offset >= 0)
+        {
+
+            descriptor->offset = base + offset;
+
+        }
+
+        else
+        {
+
+            return -1;
+
+        }
+
+    }
+
+    else
+    {
+
         return -1;
 
-    descriptor = &descriptors[fd];
-    base = (whence == SEEK_END) ? (long)descriptor->size : (whence == SEEK_CUR) ? (long)descriptor->offset : 0;
-
-    if (base + offset < 0)
-        return -1;
-
-    descriptor->offset = base + offset;
+    }
 
     return descriptor->offset;
 
@@ -1337,14 +1524,32 @@ static void putdigits(struct output *output, struct spec *spec, char *prefix, ch
 static char *sign(struct spec *spec, unsigned int negative)
 {
 
-    if (negative)
+    if (!negative)
+    {
+
+        if (!spec->plus)
+        {
+
+            if (spec->space)
+                return " ";
+
+        }
+
+        else
+        {
+
+            return "+";
+
+        }
+
+    }
+
+    else
+    {
+
         return "-";
 
-    if (spec->plus)
-        return "+";
-
-    if (spec->space)
-        return " ";
+    }
 
     return "";
 
@@ -1938,31 +2143,41 @@ double sqrt(double x)
 
     double scale = 1.0;
     double result;
-    unsigned int i;
 
-    if (x <= 0)
+    if (x > 0)
+    {
+
+        unsigned int i;
+
+        while (x >= 4.0)
+        {
+
+            x *= 0.25;
+            scale *= 2.0;
+
+        }
+
+        while (x < 1.0)
+        {
+
+            x *= 4.0;
+            scale *= 0.5;
+
+        }
+
+        result = (x + 1.0) * 0.5;
+
+        for (i = 0; i < 6; i++)
+            result = (result + x / result) * 0.5;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    while (x >= 4.0)
-    {
-
-        x *= 0.25;
-        scale *= 2.0;
-
     }
-
-    while (x < 1.0)
-    {
-
-        x *= 4.0;
-        scale *= 0.5;
-
-    }
-
-    result = (x + 1.0) * 0.5;
-
-    for (i = 0; i < 6; i++)
-        result = (result + x / result) * 0.5;
 
     return result * scale;
 
@@ -2043,17 +2258,44 @@ static double atanseries(double x)
 double atan2(double y, double x)
 {
 
-    if (x > 0)
+    if (x <= 0)
+    {
+
+        if (x >= 0)
+        {
+
+            if (y <= 0)
+            {
+
+                if (y < 0)
+                    return -PI / 2;
+
+            }
+
+            else
+            {
+
+                return PI / 2;
+
+            }
+
+        }
+
+        else
+        {
+
+            return (y >= 0) ? atanseries(y / x) + PI : atanseries(y / x) - PI;
+
+        }
+
+    }
+
+    else
+    {
+
         return atanseries(y / x);
 
-    if (x < 0)
-        return (y >= 0) ? atanseries(y / x) + PI : atanseries(y / x) - PI;
-
-    if (y > 0)
-        return PI / 2;
-
-    if (y < 0)
-        return -PI / 2;
+    }
 
     return 0;
 
@@ -2135,33 +2377,43 @@ static double logarithm(double x)
 double pow(double x, double y)
 {
 
-    double exponent;
-    double whole;
-    double fraction;
     double term = 1.0;
     double result = 1.0;
-    unsigned int i;
 
-    if (x <= 0)
-        return 0;
-
-    exponent = y * logarithm(x) / LN2;
-    whole = floor(exponent);
-    fraction = (exponent - whole) * LN2;
-
-    for (i = 1; i < 20; i++)
+    if (x > 0)
     {
 
-        term *= fraction / i;
-        result += term;
+        double exponent;
+        double whole;
+        double fraction;
+        unsigned int i;
+
+        exponent = y * logarithm(x) / LN2;
+        whole = floor(exponent);
+        fraction = (exponent - whole) * LN2;
+
+        for (i = 1; i < 20; i++)
+        {
+
+            term *= fraction / i;
+            result += term;
+
+        }
+
+        for (; whole > 0; whole--)
+            result *= 2.0;
+
+        for (; whole < 0; whole++)
+            result *= 0.5;
 
     }
 
-    for (; whole > 0; whole--)
-        result *= 2.0;
+    else
+    {
 
-    for (; whole < 0; whole++)
-        result *= 0.5;
+        return 0;
+
+    }
 
     return result;
 
@@ -2195,11 +2447,20 @@ uint64_t __fixunsdfdi(double x)
     exponent = (unsigned int)(number.bits >> 52) & 0x7FF;
     mantissa = (number.bits & (((uint64_t)1 << 52) - 1)) | ((uint64_t)1 << 52);
 
-    if ((number.bits >> 63) || exponent < 1023)
+    if (!(number.bits >> 63) && exponent >= 1023)
+    {
+
+        if (exponent >= 1023 + 64)
+            return ~(uint64_t)0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (exponent >= 1023 + 64)
-        return ~(uint64_t)0;
+    }
 
     return (exponent >= 1075) ? mantissa << (exponent - 1075) : mantissa >> (1075 - exponent);
 

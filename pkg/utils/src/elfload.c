@@ -417,10 +417,19 @@ static unsigned int relocateaarch64(unsigned int write, unsigned int target, uns
 
     }
 
-    if (!word)
+    if (word)
+    {
+
+        writeword(write, target, id, fileoffset, word);
+
+    }
+
+    else
+    {
+
         return RELOCATE_RANGE;
 
-    writeword(write, target, id, fileoffset, word);
+    }
 
     return RELOCATE_OK;
 
@@ -606,42 +615,71 @@ static unsigned int apply32(unsigned int source, unsigned int target, unsigned i
 static unsigned int link32(unsigned int source, unsigned int target, unsigned int id, struct elf_header *header, unsigned int base)
 {
 
-    struct elf_sectionheader sectionheaders[64];
     unsigned int textoffset = 0;
-    unsigned int i;
 
-    if (header->shcount >= 64)
-        return 0;
-
-    fs_read_full(target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
-
-    if (findunresolved32(source, target, id, sectionheaders, header->shcount))
-        return 0;
-
-    for (i = 0; i < header->shcount; i++)
+    if (header->shcount < 64)
     {
 
-        if (!textoffset && sectionheaders[i].type == ELF_SECTION_TYPE_PROGBITS)
-            textoffset = sectionheaders[i].offset;
+        struct elf_sectionheader sectionheaders[64];
+
+        fs_read_full(target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
+
+        if (!findunresolved32(source, target, id, sectionheaders, header->shcount))
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < header->shcount; i++)
+            {
+
+                if (!textoffset && sectionheaders[i].type == ELF_SECTION_TYPE_PROGBITS)
+                    textoffset = sectionheaders[i].offset;
+
+            }
+
+            if (!apply32(source, target, id, header, sectionheaders, base, 0))
+            {
+
+                apply32(source, target, id, header, sectionheaders, base, 1);
+
+                for (i = 0; i < header->shcount; i++)
+                {
+
+                    if (sectionheaders[i].type == ELF_SECTION_TYPE_REL || sectionheaders[i].type == ELF_SECTION_TYPE_RELA)
+                    {
+
+                        sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
+
+                        fs_write(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
+
+                    }
+
+                }
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
-    if (apply32(source, target, id, header, sectionheaders, base, 0))
-        return 0;
-
-    apply32(source, target, id, header, sectionheaders, base, 1);
-
-    for (i = 0; i < header->shcount; i++)
+    else
     {
 
-        if (sectionheaders[i].type == ELF_SECTION_TYPE_REL || sectionheaders[i].type == ELF_SECTION_TYPE_RELA)
-        {
-
-            sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
-
-            fs_write(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
-
-        }
+        return 0;
 
     }
 
@@ -820,42 +858,71 @@ static unsigned int apply64(unsigned int source, unsigned int target, unsigned i
 static unsigned int link64(unsigned int source, unsigned int target, unsigned int id, struct elf64_header *header, unsigned int base)
 {
 
-    struct elf64_sectionheader sectionheaders[64];
     unsigned int textoffset = 0;
-    unsigned int i;
 
-    if (header->shcount >= 64)
-        return 0;
-
-    fs_read_full(target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
-
-    if (findunresolved64(source, target, id, sectionheaders, header->shcount))
-        return 0;
-
-    for (i = 0; i < header->shcount; i++)
+    if (header->shcount < 64)
     {
 
-        if (!textoffset && sectionheaders[i].type == ELF_SECTION_TYPE_PROGBITS)
-            textoffset = sectionheaders[i].offset;
+        struct elf64_sectionheader sectionheaders[64];
+
+        fs_read_full(target, id, sectionheaders, header->shsize * header->shcount, header->shoffset);
+
+        if (!findunresolved64(source, target, id, sectionheaders, header->shcount))
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < header->shcount; i++)
+            {
+
+                if (!textoffset && sectionheaders[i].type == ELF_SECTION_TYPE_PROGBITS)
+                    textoffset = sectionheaders[i].offset;
+
+            }
+
+            if (!apply64(source, target, id, header, sectionheaders, base, 0))
+            {
+
+                apply64(source, target, id, header, sectionheaders, base, 1);
+
+                for (i = 0; i < header->shcount; i++)
+                {
+
+                    if (sectionheaders[i].type == ELF_SECTION_TYPE_RELA)
+                    {
+
+                        sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
+
+                        fs_write(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
+
+                    }
+
+                }
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
-    if (apply64(source, target, id, header, sectionheaders, base, 0))
-        return 0;
-
-    apply64(source, target, id, header, sectionheaders, base, 1);
-
-    for (i = 0; i < header->shcount; i++)
+    else
     {
 
-        if (sectionheaders[i].type == ELF_SECTION_TYPE_RELA)
-        {
-
-            sectionheaders[i].type = ELF_SECTION_TYPE_NULL;
-
-            fs_write(target, id, &sectionheaders[i], header->shsize, header->shoffset + i * header->shsize);
-
-        }
+        return 0;
 
     }
 
@@ -875,31 +942,52 @@ static unsigned int copyfile(unsigned int target, unsigned int id, char *name)
 
     unsigned int memtarget = fs_auth(name);
     unsigned int memid = (memtarget) ? fs_walk(memtarget, 0, name) : 0;
-    unsigned int offset = 0;
-    unsigned int count;
 
-    if (!memtarget || memid)
-        return memid;
-
-    memid = fs_create(memtarget, fs_walkparent(memtarget, name), RECORD_TYPE_NORMAL, name + fs_dirlength(name), cstring_length(name + fs_dirlength(name)));
-
-    if (!memid)
-        return 0;
-
-    while ((count = fs_read(target, id, chunk, CHUNKSIZE, offset)))
+    if (memtarget && !memid)
     {
 
-        if (fs_write(memtarget, memid, chunk, count, offset) != count)
-            break;
+        memid = fs_create(memtarget, fs_walkparent(memtarget, name), RECORD_TYPE_NORMAL, name + fs_dirlength(name), cstring_length(name + fs_dirlength(name)));
 
-        offset += count;
+        if (memid)
+        {
+
+            unsigned int offset = 0;
+            unsigned int count;
+
+            while ((count = fs_read(target, id, chunk, CHUNKSIZE, offset)))
+            {
+
+                if (fs_write(memtarget, memid, chunk, count, offset) != count)
+                    break;
+
+                offset += count;
+
+            }
+
+            if (count || !offset)
+            {
+
+                fs_remove(memtarget, fs_walkparent(memtarget, name), memid);
+
+            }
+
+            else
+            {
+
+                return memid;
+
+            }
+
+        }
 
     }
 
-    if (!count && offset)
+    else
+    {
+
         return memid;
 
-    fs_remove(memtarget, fs_walkparent(memtarget, name), memid);
+    }
 
     return 0;
 
@@ -909,47 +997,57 @@ static unsigned int allocatebss(unsigned int target, unsigned int id, struct elf
 {
 
     struct record record;
-    unsigned int size;
-    unsigned int i;
 
-    if (!fs_stat(target, id, &record))
-        return 0;
-
-    size = record.size;
-
-    buffer_clear(chunk, CHUNKSIZE);
-
-    for (i = 0; i < header->shcount; i++)
+    if (fs_stat(target, id, &record))
     {
 
-        struct elf64_sectionheader sectionheader;
-        unsigned int offset;
+        unsigned int size;
+        unsigned int i;
 
-        fs_read_full(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize);
+        size = record.size;
 
-        if (sectionheader.type != ELF_SECTION_TYPE_NOBITS || !sectionheader.size)
-            continue;
+        buffer_clear(chunk, CHUNKSIZE);
 
-        if (sectionheader.align > 1)
-            size = (size + sectionheader.align - 1) & ~(sectionheader.align - 1);
-
-        sectionheader.type = ELF_SECTION_TYPE_PROGBITS;
-        sectionheader.offset = size;
-
-        for (offset = 0; offset < sectionheader.size; offset += CHUNKSIZE)
+        for (i = 0; i < header->shcount; i++)
         {
 
-            unsigned int count = (sectionheader.size - offset < CHUNKSIZE) ? sectionheader.size - offset : CHUNKSIZE;
+            struct elf64_sectionheader sectionheader;
+            unsigned int offset;
 
-            if (fs_write(target, id, chunk, count, size + offset) != count)
+            fs_read_full(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize);
+
+            if (sectionheader.type != ELF_SECTION_TYPE_NOBITS || !sectionheader.size)
+                continue;
+
+            if (sectionheader.align > 1)
+                size = (size + sectionheader.align - 1) & ~(sectionheader.align - 1);
+
+            sectionheader.type = ELF_SECTION_TYPE_PROGBITS;
+            sectionheader.offset = size;
+
+            for (offset = 0; offset < sectionheader.size; offset += CHUNKSIZE)
+            {
+
+                unsigned int count = (sectionheader.size - offset < CHUNKSIZE) ? sectionheader.size - offset : CHUNKSIZE;
+
+                if (fs_write(target, id, chunk, count, size + offset) != count)
+                    return 0;
+
+            }
+
+            if (fs_write(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize) != header->shsize)
                 return 0;
+
+            size += sectionheader.size;
 
         }
 
-        if (fs_write(target, id, &sectionheader, header->shsize, header->shoffset + i * header->shsize) != header->shsize)
-            return 0;
+    }
 
-        size += sectionheader.size;
+    else
+    {
+
+        return 0;
 
     }
 
@@ -963,37 +1061,40 @@ static void link(unsigned int source, char *path, unsigned int target, unsigned 
     unsigned int class = header->identify[ELF_IDENTITY_CLASS];
     unsigned int address = fs_map(target, id);
 
-    if (!address)
+    if (address)
+    {
+
+        mapcount = fs_read_path(mapname, mapdata, 4096);
+
+        if (mapcount && countsymbols('L'))
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Already loaded: %s\n", path);
+
+        }
+
+        else if (mapcount && !updateundefined(source))
+        {
+
+            unsigned int textoffset = (class == ELF_IDENTITY_CLASS_64) ? link64(source, target, id, header, address) : link32(source, target, id, (struct elf_header *)header, address);
+
+            if (textoffset)
+            {
+
+                relocate(address + textoffset);
+                fs_write(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
+                call_load(target, id);
+
+            }
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not map module: %s\n", path);
-
-        return;
-
-    }
-
-    mapcount = fs_read_path(mapname, mapdata, 4096);
-
-    if (mapcount && countsymbols('L'))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Already loaded: %s\n", path);
-
-    }
-
-    else if (mapcount && !updateundefined(source))
-    {
-
-        unsigned int textoffset = (class == ELF_IDENTITY_CLASS_64) ? link64(source, target, id, header, address) : link32(source, target, id, (struct elf_header *)header, address);
-
-        if (textoffset)
-        {
-
-            relocate(address + textoffset);
-            fs_write(target, fs_walk(target, 0, mapname), mapdata, mapcount, 0);
-            call_load(target, id);
-
-        }
 
     }
 
@@ -1002,51 +1103,63 @@ static void link(unsigned int source, char *path, unsigned int target, unsigned 
 static void load(unsigned int source, char *path, unsigned int target, unsigned int id)
 {
 
-    struct elf64_header header;
-    char mapname[256];
-    char copyname[NAMESIZE];
-    char copymapname[NAMESIZE];
-    unsigned int copyid;
-    unsigned int copymapid;
+    if (id)
+    {
 
-    if (!id)
+        struct elf64_header header;
+
+        if (fs_read_full(target, id, &header, sizeof (struct elf64_header), 0) >= ELF_HEADER_SIZE && elf_validate((struct elf_header *)&header))
+        {
+
+            if (header.identify[ELF_IDENTITY_CLASS] == ((sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32))
+            {
+
+                char mapname[256];
+                char copyname[NAMESIZE];
+                char copymapname[NAMESIZE];
+                unsigned int copyid;
+                unsigned int copymapid;
+
+                cstring_write_fmt(mapname, 256, 0, "%s.map\\0", path);
+                cstring_write_fmt(copyname, NAMESIZE, 0, "mem:%s\\0", path + fs_dirlength(path));
+                cstring_write_fmt(copymapname, NAMESIZE, 0, "mem:%s.map\\0", path + fs_dirlength(path));
+
+                copyid = copyfile(target, id, copyname);
+                copymapid = copyfile(target, fs_walk(target, 0, mapname), copymapname);
+
+                if (copyid && copymapid && allocatebss(fs_auth(copyname), copyid, &header))
+                {
+
+                    link(source, path, fs_auth(copyname), copyid, &header, copymapname);
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not copy module: %s\n", path);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported module format: %s\n", path);
+
+            }
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
-        return;
-
     }
-
-    if (fs_read_full(target, id, &header, sizeof (struct elf64_header), 0) < ELF_HEADER_SIZE || !elf_validate((struct elf_header *)&header))
-        return;
-
-    if (header.identify[ELF_IDENTITY_CLASS] != ((sizeof (void *) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported module format: %s\n", path);
-
-        return;
-
-    }
-
-    cstring_write_fmt(mapname, 256, 0, "%s.map\\0", path);
-    cstring_write_fmt(copyname, NAMESIZE, 0, "mem:%s\\0", path + fs_dirlength(path));
-    cstring_write_fmt(copymapname, NAMESIZE, 0, "mem:%s.map\\0", path + fs_dirlength(path));
-
-    copyid = copyfile(target, id, copyname);
-    copymapid = copyfile(target, fs_walk(target, 0, mapname), copymapname);
-
-    if (!copyid || !copymapid || !allocatebss(fs_auth(copyname), copyid, &header))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not copy module: %s\n", path);
-
-        return;
-
-    }
-
-    link(source, path, fs_auth(copyname), copyid, &header, copymapname);
 
 }
 

@@ -38,11 +38,20 @@ static unsigned int readpng(struct png *png, void *buffer, unsigned int count, u
 static unsigned int openpng(void)
 {
 
-    if (!png_open(&png, readpng))
+    if (png_open(&png, readpng))
+    {
+
+        width = png.width;
+        height = png.height;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    width = png.width;
-    height = png.height;
+    }
 
     return 1;
 
@@ -75,11 +84,20 @@ static unsigned int readgif(struct gif *gif, void *buffer, unsigned int count, u
 static unsigned int opengif(void)
 {
 
-    if (!gif_open(&gif, readgif))
+    if (gif_open(&gif, readgif))
+    {
+
+        width = gif.width;
+        height = gif.height;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    width = gif.width;
-    height = gif.height;
+    }
 
     return 1;
 
@@ -95,11 +113,20 @@ static unsigned int readjpeg(struct jpeg *jpeg, void *buffer, unsigned int count
 static unsigned int openjpeg(void)
 {
 
-    if (!jpeg_open(&jpeg, readjpeg) || jpeg.needed)
+    if (jpeg_open(&jpeg, readjpeg) && !jpeg.needed)
+    {
+
+        width = jpeg.width;
+        height = jpeg.height;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    width = jpeg.width;
-    height = jpeg.height;
+    }
 
     return 1;
 
@@ -125,39 +152,75 @@ static unsigned int decodejpeg(void)
 static unsigned int openpcx(struct pcx_header *header)
 {
 
-    struct record record;
-
-    if (fs_read_full(filetarget, fileid, header, sizeof (struct pcx_header), 0) != sizeof (struct pcx_header))
-        return 0;
-
-    pcx_convertheader(header);
-
-    if (header->identifier != PCX_IDENTIFIER || header->version != PCX_VERSION || header->encoding != PCX_ENCODING)
-        return 0;
-
-    if (header->bpp != 8 || header->nplanes != 1)
-        return 0;
-
-    if ((unsigned short)header->bpl > ROWSIZE || (unsigned short)header->xend - (unsigned short)header->xstart >= (unsigned short)header->bpl)
-        return 0;
-
-    buffer_clear(colormap, 768);
-    buffer_copy(colormap, header->palette, 48);
-
-    if (fs_stat(filetarget, fileid, &record) && record.size > sizeof (struct pcx_header) + 768 + 1)
+    if (fs_read_full(filetarget, fileid, header, sizeof (struct pcx_header), 0) == sizeof (struct pcx_header))
     {
 
-        unsigned char magic;
+        pcx_convertheader(header);
 
-        fs_read_full(filetarget, fileid, &magic, 1, record.size - 768 - 1);
+        if (header->identifier == PCX_IDENTIFIER && header->version == PCX_VERSION && header->encoding == PCX_ENCODING)
+        {
 
-        if (magic == PCX_COLORMAP_MAGIC)
-            fs_read_full(filetarget, fileid, colormap, 768, record.size - 768);
+            if (header->bpp == 8 && header->nplanes == 1)
+            {
+
+                if ((unsigned short)header->bpl <= ROWSIZE && (unsigned short)header->xend - (unsigned short)header->xstart < (unsigned short)header->bpl)
+                {
+
+                    struct record record;
+
+                    buffer_clear(colormap, 768);
+                    buffer_copy(colormap, header->palette, 48);
+
+                    if (fs_stat(filetarget, fileid, &record) && record.size > sizeof (struct pcx_header) + 768 + 1)
+                    {
+
+                        unsigned char magic;
+
+                        fs_read_full(filetarget, fileid, &magic, 1, record.size - 768 - 1);
+
+                        if (magic == PCX_COLORMAP_MAGIC)
+                            fs_read_full(filetarget, fileid, colormap, 768, record.size - 768);
+
+                    }
+
+                    width = (unsigned short)header->xend - (unsigned short)header->xstart + 1;
+                    height = (unsigned short)header->yend - (unsigned short)header->ystart + 1;
+
+                }
+
+                else
+                {
+
+                    return 0;
+
+                }
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
-    width = (unsigned short)header->xend - (unsigned short)header->xstart + 1;
-    height = (unsigned short)header->yend - (unsigned short)header->ystart + 1;
+    else
+    {
+
+        return 0;
+
+    }
 
     return 1;
 
@@ -198,34 +261,52 @@ static unsigned int decodepcx(struct pcx_header *header)
 static unsigned int opentoffee(void)
 {
 
-    if (!toffee_parse(&toffee, text, fs_read_full(filetarget, fileid, text, TEXTSIZE, 0)))
-        return 0;
-
-    width = config_getdecimal("width");
-    height = config_getdecimal("height");
-
-    if (width > TOFFEE_SIZE || height > TOFFEE_SIZE)
-        return 0;
-
-    if (!width && !height)
+    if (toffee_parse(&toffee, text, fs_read_full(filetarget, fileid, text, TEXTSIZE, 0)))
     {
 
-        width = toffee.width * config_getdecimal("scale") / 100;
-        height = toffee.height * config_getdecimal("scale") / 100;
+        width = config_getdecimal("width");
+        height = config_getdecimal("height");
+
+        if (width <= TOFFEE_SIZE && height <= TOFFEE_SIZE)
+        {
+
+            if (!width && !height)
+            {
+
+                width = toffee.width * config_getdecimal("scale") / 100;
+                height = toffee.height * config_getdecimal("scale") / 100;
+
+            }
+
+            else if (!width)
+            {
+
+                width = height * toffee.width / toffee.height;
+
+            }
+
+            else if (!height)
+            {
+
+                height = width * toffee.height / toffee.width;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
-    else if (!width)
+    else
     {
 
-        width = height * toffee.width / toffee.height;
-
-    }
-
-    else if (!height)
-    {
-
-        height = width * toffee.height / toffee.width;
+        return 0;
 
     }
 
@@ -240,13 +321,23 @@ static unsigned int blend(unsigned int bg, unsigned int color)
     unsigned int ba = (bg >> 24) * (255 - a) / 255;
     unsigned int oa = a + ba;
     unsigned int result = oa << 24;
-    unsigned int shift;
 
-    if (!oa)
+    if (oa)
+    {
+
+        unsigned int shift;
+
+        for (shift = 0; shift < 24; shift += 8)
+            result |= ((((color >> shift) & 0xFF) * a + ((bg >> shift) & 0xFF) * ba) / oa) << shift;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    for (shift = 0; shift < 24; shift += 8)
-        result |= ((((color >> shift) & 0xFF) * a + ((bg >> shift) & 0xFF) * ba) / oa) << shift;
+    }
 
     return result;
 
@@ -320,17 +411,44 @@ static unsigned int gettype(char *path)
 
     unsigned int length = cstring_length(path);
 
-    if (length > 4 && cstring_match(path + length - 4, ".png"))
+    if (length <= 4 || !cstring_match(path + length - 4, ".png"))
+    {
+
+        if (length <= 4 || !cstring_match(path + length - 4, ".tof"))
+        {
+
+            if (length <= 4 || !cstring_match(path + length - 4, ".gif"))
+            {
+
+                if ((length > 4 && cstring_match(path + length - 4, ".jpg")) || (length > 5 && cstring_match(path + length - 5, ".jpeg")))
+                    return TYPE_JPEG;
+
+            }
+
+            else
+            {
+
+                return TYPE_GIF;
+
+            }
+
+        }
+
+        else
+        {
+
+            return TYPE_TOFFEE;
+
+        }
+
+    }
+
+    else
+    {
+
         return TYPE_PNG;
 
-    if (length > 4 && cstring_match(path + length - 4, ".tof"))
-        return TYPE_TOFFEE;
-
-    if (length > 4 && cstring_match(path + length - 4, ".gif"))
-        return TYPE_GIF;
-
-    if ((length > 4 && cstring_match(path + length - 4, ".jpg")) || (length > 5 && cstring_match(path + length - 5, ".jpeg")))
-        return TYPE_JPEG;
+    }
 
     return TYPE_PCX;
 
@@ -415,12 +533,21 @@ static unsigned int fit(unsigned int target, unsigned int id)
 static unsigned int resolveoutput(struct message_path *path)
 {
 
-    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) < MESSAGE_PATHSIZE - 1)
+    {
+
+        path->target = fs_auth(path->path);
+        path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+        path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    path->target = fs_auth(path->path);
-    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
-    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+    }
 
     return 1;
 
@@ -431,58 +558,71 @@ static void convert(unsigned int reply, struct message_path *to)
 
     unsigned int type = gettype(from.path);
     unsigned int target = to->target;
-    struct pcx_header header;
     unsigned int id;
 
     filetarget = from.target;
     fileid = from.id;
 
-    if (!fileid)
+    if (fileid)
+    {
+
+        struct pcx_header header;
+
+        if (open(type, &header))
+        {
+
+            id = (target) ? findtarget(to) : 0;
+
+            if (id && fit(target, id))
+            {
+
+                pixels = fs_mmap(target, id, 0);
+
+                if (pixels)
+                {
+
+                    if (decode(type, &header))
+                        channel_send_fmt(reply, MESSAGE_TYPE_DATA, "width \"%u\" height \"%u\"\n", &width, &height);
+                    else
+                        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image could not be decoded: %s\n", from.path);
+
+                    fs_munmap(target, id);
+
+                }
+
+                else
+                {
+
+                    channel_notify(reply, MESSAGE_NOTIFY_ERROR, "File could not be mapped: %s\n", to->path);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image does not fit: %s\n", to->path);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Not an image: %s\n", from.path);
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from.path);
 
-        return;
-
     }
-
-    if (!open(type, &header))
-    {
-
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Not an image: %s\n", from.path);
-
-        return;
-
-    }
-
-    id = (target) ? findtarget(to) : 0;
-
-    if (!id || !fit(target, id))
-    {
-
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image does not fit: %s\n", to->path);
-
-        return;
-
-    }
-
-    pixels = fs_mmap(target, id, 0);
-
-    if (!pixels)
-    {
-
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "File could not be mapped: %s\n", to->path);
-
-        return;
-
-    }
-
-    if (decode(type, &header))
-        channel_send_fmt(reply, MESSAGE_TYPE_DATA, "width \"%u\" height \"%u\"\n", &width, &height);
-    else
-        channel_notify(reply, MESSAGE_NOTIFY_ERROR, "Image could not be decoded: %s\n", from.path);
-
-    fs_munmap(target, id);
 
 }
 

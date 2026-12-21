@@ -212,23 +212,25 @@ static unsigned int findmod(char *name, unsigned int length)
 void bind_add(char *key, char *mod, char *action, char *command)
 {
 
-    struct bind_binding *binding;
+    if (nbindings < NUM_BINDINGS)
+    {
 
-    if (nbindings >= NUM_BINDINGS)
-        return;
+        struct bind_binding *binding;
 
-    binding = &bindings[nbindings];
+        binding = &bindings[nbindings];
 
-    binding->key = findname(keys, NUM_KEYS, key, cstring_length(key));
-    binding->mod = findmod(mod, cstring_length(mod));
-    binding->action = findname(actions, NUM_ACTIONS, action, cstring_length(action));
-    binding->command[0] = '\0';
+        binding->key = findname(keys, NUM_KEYS, key, cstring_length(key));
+        binding->mod = findmod(mod, cstring_length(mod));
+        binding->action = findname(actions, NUM_ACTIONS, action, cstring_length(action));
+        binding->command[0] = '\0';
 
-    if (cstring_length(command) < BIND_COMMANDSIZE)
-        cstring_write_fmt(binding->command, BIND_COMMANDSIZE, 0, "%s\\0", command);
+        if (cstring_length(command) < BIND_COMMANDSIZE)
+            cstring_write_fmt(binding->command, BIND_COMMANDSIZE, 0, "%s\\0", command);
 
-    if (binding->key && binding->action)
-        nbindings++;
+        if (binding->key && binding->action)
+            nbindings++;
+
+    }
 
 }
 

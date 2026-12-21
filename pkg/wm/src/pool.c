@@ -200,19 +200,21 @@ void pool_setparent(struct widget *widget)
 
     widget->parent = 0;
 
-    if (!strpool_getcstringlength(widget->attributes.in))
-        return;
-
-    widget->parent = findparent(widget, widget->source);
-
-    if (!widget->parent && widget->source)
-        widget->parent = findparent(widget, 0);
-
-    if (widget->parent)
+    if (strpool_getcstringlength(widget->attributes.in))
     {
 
-        list_insert(&children[widget->parent - entries], &siblings[widget - entries], findnextsibling(widget));
-        placeinparent(widget);
+        widget->parent = findparent(widget, widget->source);
+
+        if (!widget->parent && widget->source)
+            widget->parent = findparent(widget, 0);
+
+        if (widget->parent)
+        {
+
+            list_insert(&children[widget->parent - entries], &siblings[widget - entries], findnextsibling(widget));
+            placeinparent(widget);
+
+        }
 
     }
 

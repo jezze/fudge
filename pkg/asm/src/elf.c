@@ -78,11 +78,20 @@ static unsigned int haslocal(unsigned int index)
 
     struct symbol *symbol = symbol_get(index);
 
-    if (symbol_isexternal(index))
+    if (!symbol_isexternal(index))
+    {
+
+        if (symbol_istemporary(index) && !(symbol->flags & SYMBOL_FLAG_RELOC))
+            return 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (symbol_istemporary(index) && !(symbol->flags & SYMBOL_FLAG_RELOC))
-        return 0;
+    }
 
     return (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section != SYMBOL_SECTION_COMMON;
 
@@ -93,11 +102,20 @@ static unsigned int hasglobal(unsigned int index)
 
     struct symbol *symbol = symbol_get(index);
 
-    if (symbol_istemporary(index))
+    if (!symbol_istemporary(index))
+    {
+
+        if (symbol_isexternal(index))
+            return 1;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (symbol_isexternal(index))
-        return 1;
+    }
 
     return (symbol->flags & SYMBOL_FLAG_USED) && !(symbol->flags & SYMBOL_FLAG_DEFINED);
 
@@ -330,14 +348,32 @@ static unsigned int putsymbol(unsigned int offset, unsigned int name, struct num
 static unsigned int symbolshndx(struct symbol *symbol)
 {
 
-    if (!(symbol->flags & SYMBOL_FLAG_DEFINED))
+    if (symbol->flags & SYMBOL_FLAG_DEFINED)
+    {
+
+        if (symbol->section != SYMBOL_SECTION_ABSOLUTE)
+        {
+
+            if (symbol->section == SYMBOL_SECTION_COMMON)
+                return SHN_COMMON;
+
+        }
+
+        else
+        {
+
+            return SHN_ABS;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (symbol->section == SYMBOL_SECTION_ABSOLUTE)
-        return SHN_ABS;
-
-    if (symbol->section == SYMBOL_SECTION_COMMON)
-        return SHN_COMMON;
+    }
 
     return section_get(symbol->section)->index;
 

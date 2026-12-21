@@ -122,79 +122,98 @@ static unsigned int waitfor(unsigned int target)
 static unsigned int runline(void)
 {
 
-    char config[MESSAGE_SIZE];
-    char *program;
-    unsigned int target;
-    unsigned int count;
-    unsigned int last = 0;
-    unsigned int i;
-
-    if (!splitline())
+    if (splitline())
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: too many words\n", &linenumber);
-
-        return 0;
-
-    }
-
-    if (!nwords || line[words[0]] == '#')
-        return 1;
-
-    program = &line[words[0]];
-    count = writeconfig(config);
-
-    if (!count)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: invalid options for %s\n", &linenumber, program);
-
-        return 0;
-
-    }
-
-    target = fs_spawn_command(program);
-
-    if (!target)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: command not found: %s\n", &linenumber, program);
-
-        return 0;
-
-    }
-
-    channel_send(target, MESSAGE_TYPE_CONFIG, count, config);
-    channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
-
-    for (i = 1; i < nwords; i++)
-    {
-
-        char absolute[PATHSIZE];
-
-        if (isoption(i))
+        if (nwords && line[words[0]] != '#')
         {
 
-            i++;
+            char config[MESSAGE_SIZE];
+            char *program;
+            unsigned int count;
 
-            continue;
+            program = &line[words[0]];
+            count = writeconfig(config);
+
+            if (count)
+            {
+
+                unsigned int target;
+
+                target = fs_spawn_command(program);
+
+                if (target)
+                {
+
+                    unsigned int last = 0;
+                    unsigned int i;
+
+                    channel_send(target, MESSAGE_TYPE_CONFIG, count, config);
+                    channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
+
+                    for (i = 1; i < nwords; i++)
+                    {
+
+                        char absolute[PATHSIZE];
+
+                        if (isoption(i))
+                        {
+
+                            i++;
+
+                            continue;
+
+                        }
+
+                        fs_absolute(absolute, PATHSIZE, fs_getpwd(), &line[words[i]]);
+                        channel_sendpath(target, absolute);
+
+                        last = i;
+
+                    }
+
+                    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
+                    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s %s\n", program, (last) ? &line[words[last]] : "");
+
+                    if (!waitfor(target))
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: %s failed\n", &linenumber, program);
+
+                        return 0;
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: command not found: %s\n", &linenumber, program);
+
+                    return 0;
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: invalid options for %s\n", &linenumber, program);
+
+                return 0;
+
+            }
 
         }
 
-        fs_absolute(absolute, PATHSIZE, fs_getpwd(), &line[words[i]]);
-        channel_sendpath(target, absolute);
-
-        last = i;
-
     }
 
-    channel_send(target, MESSAGE_TYPE_TERM, 0, 0);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s %s\n", program, (last) ? &line[words[last]] : "");
-
-    if (!waitfor(target))
+    else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: %s failed\n", &linenumber, program);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: too many words\n", &linenumber);
 
         return 0;
 
@@ -209,64 +228,68 @@ static void build(void)
 
     unsigned int target = buildpath.target;
     unsigned int id = buildpath.id;
-    unsigned int offset = 0;
-    unsigned int count;
 
-    if (!id)
+    if (id)
+    {
+
+        unsigned int offset = 0;
+        unsigned int count;
+
+        linecount = 0;
+        linenumber = 1;
+
+        while ((count = fs_read(target, id, chunk, CHUNKSIZE, offset)))
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < count; i++)
+            {
+
+                if (chunk[i] == '\n')
+                {
+
+                    if (!runline())
+                        return;
+
+                    linecount = 0;
+                    linenumber++;
+
+                }
+
+                else if (linecount + 1 < LINESIZE)
+                {
+
+                    line[linecount++] = chunk[i];
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: too long\n", &linenumber);
+
+                    return;
+
+                }
+
+            }
+
+            offset += count;
+
+        }
+
+        if (linecount)
+            runline();
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", buildpath.path);
 
-        return;
-
     }
-
-    linecount = 0;
-    linenumber = 1;
-
-    while ((count = fs_read(target, id, chunk, CHUNKSIZE, offset)))
-    {
-
-        unsigned int i;
-
-        for (i = 0; i < count; i++)
-        {
-
-            if (chunk[i] == '\n')
-            {
-
-                if (!runline())
-                    return;
-
-                linecount = 0;
-                linenumber++;
-
-            }
-
-            else if (linecount + 1 < LINESIZE)
-            {
-
-                line[linecount++] = chunk[i];
-
-            }
-
-            else
-            {
-
-                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Line %u: too long\n", &linenumber);
-
-                return;
-
-            }
-
-        }
-
-        offset += count;
-
-    }
-
-    if (linecount)
-        runline();
 
 }
 
@@ -292,16 +315,19 @@ static void onterm(struct message *message)
 
     source = message->source;
 
-    if (paths != 1)
+    if (paths == 1)
+    {
+
+        build();
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: build <file>\n");
 
-        return;
-
     }
-
-    build();
 
 }
 

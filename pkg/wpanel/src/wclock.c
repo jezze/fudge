@@ -26,27 +26,37 @@ static unsigned int drawclock(void)
 
     struct message_clockinfo clockinfo;
     struct time_date date;
-    unsigned int now;
 
-    if (!channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
-        return 0;
-
-    now = time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);
-    date = time_fromunix(now + time_offset(config_getstring("localization.timezone"), now));
-
-    if (cstring_match(config_getstring("localization.clock"), "24"))
+    if (channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
     {
 
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2u:%2u\"\n", &date.hours, &date.minutes);
+        unsigned int now;
+
+        now = time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);
+        date = time_fromunix(now + time_offset(config_getstring("localization.timezone"), now));
+
+        if (cstring_match(config_getstring("localization.clock"), "24"))
+        {
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2u:%2u\"\n", &date.hours, &date.minutes);
+
+        }
+
+        else
+        {
+
+            unsigned int hours = (date.hours % 12) ? date.hours % 12 : 12;
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2u:%2u %s\"\n", &hours, &date.minutes, (date.hours < 12) ? "AM" : "PM");
+
+        }
 
     }
 
     else
     {
 
-        unsigned int hours = (date.hours % 12) ? date.hours % 12 : 12;
-
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= clock label \"%2u:%2u %s\"\n", &hours, &date.minutes, (date.hours < 12) ? "AM" : "PM");
+        return 0;
 
     }
 

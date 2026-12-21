@@ -152,10 +152,19 @@ static unsigned int sendpart(unsigned int target, unsigned int own, struct mq_te
     char data[MESSAGE_SIZE];
     unsigned int count;
 
-    if (own)
+    if (!own)
+    {
+
+        count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{ %w %w }", key.start, &key.length, value.start, &value.length);
+
+    }
+
+    else
+    {
+
         return channel_send(target, MESSAGE_TYPE_CONFIG, value.length, value.start);
 
-    count = cstring_write_fmt(data, MESSAGE_SIZE, 0, "{ %w %w }", key.start, &key.length, value.start, &value.length);
+    }
 
     return count >= MESSAGE_SIZE || channel_send(target, MESSAGE_TYPE_CONFIG, count, data);
 
@@ -168,7 +177,6 @@ static struct instance getinstance(struct mq_text key)
     unsigned int offset = 0;
     unsigned int dash = key.length;
     unsigned int next;
-    char digits[DEVICESIZE];
 
     instance.base = key;
     instance.id = 0;
@@ -181,15 +189,19 @@ static struct instance getinstance(struct mq_text key)
 
     }
 
-    if (dash == key.length || key.length - dash - 1 >= DEVICESIZE)
-        return instance;
+    if (dash != key.length && key.length - dash - 1 < DEVICESIZE)
+    {
 
-    instance.id = cstring_read_value(key.start + dash + 1, key.length - dash - 1, 10);
+        char digits[DEVICESIZE];
 
-    if (cstring_write_fmt(digits, DEVICESIZE, 0, "%u", &instance.id) != key.length - dash - 1 || !buffer_match(digits, key.start + dash + 1, key.length - dash - 1))
-        instance.id = 0;
-    else
-        instance.base.length = dash;
+        instance.id = cstring_read_value(key.start + dash + 1, key.length - dash - 1, 10);
+
+        if (cstring_write_fmt(digits, DEVICESIZE, 0, "%u", &instance.id) != key.length - dash - 1 || !buffer_match(digits, key.start + dash + 1, key.length - dash - 1))
+            instance.id = 0;
+        else
+            instance.base.length = dash;
+
+    }
 
     return instance;
 
@@ -318,23 +330,25 @@ static unsigned int nextrecords(unsigned int id)
 
     unsigned int sections = mq_findchild(&schema, 0, mq_maketext("sections"));
 
-    if (sections == MQ_NONE)
-        return MQ_NONE;
-
-    for (id = (id == MQ_NONE) ? 0 : id + 1; id < schema.nnodes; id++)
+    if (sections != MQ_NONE)
     {
 
-        unsigned int fields = schema.nodes[id].parent;
-        unsigned int section = (fields != MQ_NONE) ? schema.nodes[fields].parent : MQ_NONE;
-
-        if (section != MQ_NONE && schema.nodes[section].parent == sections)
+        for (id = (id == MQ_NONE) ? 0 : id + 1; id < schema.nnodes; id++)
         {
 
-            if (mq_matchtext(mq_getkey(&schema, fields), mq_maketext("fields")))
+            unsigned int fields = schema.nodes[id].parent;
+            unsigned int section = (fields != MQ_NONE) ? schema.nodes[fields].parent : MQ_NONE;
+
+            if (section != MQ_NONE && schema.nodes[section].parent == sections)
             {
 
-                if (mq_istyped(&schema, id, MQ_NODE_OBJECT) && mq_matchtext(getscalar(&schema, id, mq_maketext("type")), mq_maketext("records")))
-                    return id;
+                if (mq_matchtext(mq_getkey(&schema, fields), mq_maketext("fields")))
+                {
+
+                    if (mq_istyped(&schema, id, MQ_NODE_OBJECT) && mq_matchtext(getscalar(&schema, id, mq_maketext("type")), mq_maketext("records")))
+                        return id;
+
+                }
 
             }
 
@@ -349,16 +363,18 @@ static unsigned int nextrecords(unsigned int id)
 static unsigned int findelement(struct mq_document *document, unsigned int array, struct mq_text key, struct mq_text value)
 {
 
-    unsigned int element;
-
-    if (!value.length || !mq_istyped(document, array, MQ_NODE_ARRAY))
-        return MQ_NONE;
-
-    for (element = array + 1; element < document->nodes[array].next; element = document->nodes[element].next)
+    if (value.length && mq_istyped(document, array, MQ_NODE_ARRAY))
     {
 
-        if (mq_matchtext(getscalar(document, element, key), value))
-            return element;
+        unsigned int element;
+
+        for (element = array + 1; element < document->nodes[array].next; element = document->nodes[element].next)
+        {
+
+            if (mq_matchtext(getscalar(document, element, key), value))
+                return element;
+
+        }
 
     }
 
@@ -384,27 +400,39 @@ static unsigned int splice(unsigned int offset, unsigned int removed, struct mq_
 
     unsigned int count = 0;
 
-    if (out.count - removed + text.length >= MESSAGE_SIZE)
+    if (out.count - removed + text.length < MESSAGE_SIZE)
+    {
+
+        count += buffer_write(workdata, MESSAGE_SIZE, out.data, offset, count);
+        count += buffer_write(workdata, MESSAGE_SIZE, text.start, text.length, count);
+        count += buffer_write(workdata, MESSAGE_SIZE, out.data + offset + removed, out.count - offset - removed, count);
+
+        buffer_copy(out.data, workdata, count);
+
+        out.count = count;
+
+        if (!mq_parse(&out))
+        {
+
+            out.nnodes = 0;
+
+        }
+
+        else
+        {
+
+            return 1;
+
+        }
+
+    }
+
+    else
     {
 
         out.nnodes = 0;
 
-        return 0;
-
     }
-
-    count += buffer_write(workdata, MESSAGE_SIZE, out.data, offset, count);
-    count += buffer_write(workdata, MESSAGE_SIZE, text.start, text.length, count);
-    count += buffer_write(workdata, MESSAGE_SIZE, out.data + offset + removed, out.count - offset - removed, count);
-
-    buffer_copy(out.data, workdata, count);
-
-    out.count = count;
-
-    if (mq_parse(&out))
-        return 1;
-
-    out.nnodes = 0;
 
     return 0;
 
@@ -423,10 +451,19 @@ static unsigned int linkunit(unsigned int unit)
 
     }
 
-    if (nunits == NUM_UNITS || !channel_send(unit, MESSAGE_TYPE_LINK, 0, 0))
+    if (nunits != NUM_UNITS && channel_send(unit, MESSAGE_TYPE_LINK, 0, 0))
+    {
+
+        units[nunits++] = unit;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    units[nunits++] = unit;
+    }
 
     return 1;
 
@@ -435,36 +472,43 @@ static unsigned int linkunit(unsigned int unit)
 static void addwatch(struct mq_text discover, struct mq_text section)
 {
 
-    char name[DEVICESIZE];
-    unsigned int unit;
-    unsigned int i;
-
-    if (!discover.length || discover.length >= DEVICESIZE || nwatches == NUM_WATCHES)
-        return;
-
-    cstring_write_fmt(name, DEVICESIZE, 0, "%w\\0", discover.start, &discover.length);
-
-    unit = channel_lookup(name);
-
-    if (!unit)
-        return;
-
-    for (i = 0; i < nwatches; i++)
+    if (discover.length && discover.length < DEVICESIZE && nwatches != NUM_WATCHES)
     {
 
-        if (watches[i].unit == unit && mq_matchtext(mq_maketext(watches[i].section), section))
-            return;
+        char name[DEVICESIZE];
+        unsigned int unit;
+
+        cstring_write_fmt(name, DEVICESIZE, 0, "%w\\0", discover.start, &discover.length);
+
+        unit = channel_lookup(name);
+
+        if (unit)
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < nwatches; i++)
+            {
+
+                if (watches[i].unit == unit && mq_matchtext(mq_maketext(watches[i].section), section))
+                    return;
+
+            }
+
+            if (linkunit(unit))
+            {
+
+                watches[nwatches].unit = unit;
+
+                cstring_write_fmt(watches[nwatches].section, STATENAMESIZE + 1, 0, "%w\\0", section.start, &section.length);
+
+                nwatches++;
+
+            }
+
+        }
 
     }
-
-    if (!linkunit(unit))
-        return;
-
-    watches[nwatches].unit = unit;
-
-    cstring_write_fmt(watches[nwatches].section, STATENAMESIZE + 1, 0, "%w\\0", section.start, &section.length);
-
-    nwatches++;
 
 }
 
@@ -474,25 +518,28 @@ static void mergerecords(unsigned int field)
     struct mq_text path = getscalar(&schema, field, mq_maketext("path"));
     struct mq_text key = getscalar(&schema, field, mq_maketext("key"));
     unsigned int array = mq_findchild(&state, 0, path);
-    unsigned int element;
 
-    if (!mq_istyped(&state, array, MQ_NODE_ARRAY))
-        return;
-
-    for (element = array + 1; element < state.nodes[array].next && out.nnodes; element = state.nodes[element].next)
+    if (mq_istyped(&state, array, MQ_NODE_ARRAY))
     {
 
-        unsigned int target = mq_findchild(&out, 0, path);
-        struct mq_text value = getscalar(&state, element, key);
-        unsigned int offset;
+        unsigned int element;
 
-        if (!mq_istyped(&out, target, MQ_NODE_ARRAY) || !value.length || findelement(&out, target, key, value) != MQ_NONE)
-            continue;
+        for (element = array + 1; element < state.nodes[array].next && out.nnodes; element = state.nodes[element].next)
+        {
 
-        offset = getend(&out, target);
+            unsigned int target = mq_findchild(&out, 0, path);
+            struct mq_text value = getscalar(&state, element, key);
+            unsigned int offset;
 
-        if (splice(offset, 0, mq_maketext(" ")))
-            splice(offset + 1, 0, mq_getraw(&state, element));
+            if (!mq_istyped(&out, target, MQ_NODE_ARRAY) || !value.length || findelement(&out, target, key, value) != MQ_NONE)
+                continue;
+
+            offset = getend(&out, target);
+
+            if (splice(offset, 0, mq_maketext(" ")))
+                splice(offset + 1, 0, mq_getraw(&state, element));
+
+        }
 
     }
 
@@ -501,41 +548,59 @@ static void mergerecords(unsigned int field)
 static unsigned int storesection(struct mq_text key, struct mq_text value)
 {
 
-    struct mq_text text;
-
-    if (key.length > STATENAMESIZE)
-        return 0;
-
-    out.count = buffer_write(out.data, MESSAGE_SIZE, value.start, value.length, 0);
-
-    if (!mq_parse(&out))
-        return 0;
-
-    if (loadconfig(&schema, key, ".mqs"))
+    if (key.length <= STATENAMESIZE)
     {
 
-        unsigned int merging = loadsaved(&state, key);
-        unsigned int field = MQ_NONE;
+        out.count = buffer_write(out.data, MESSAGE_SIZE, value.start, value.length, 0);
 
-        while ((field = nextrecords(field)) != MQ_NONE)
+        if (mq_parse(&out))
         {
 
-            addwatch(getscalar(&schema, field, mq_maketext("discover")), key);
+            struct mq_text text;
 
-            if (merging)
-                mergerecords(field);
+            if (loadconfig(&schema, key, ".mqs"))
+            {
+
+                unsigned int merging = loadsaved(&state, key);
+                unsigned int field = MQ_NONE;
+
+                while ((field = nextrecords(field)) != MQ_NONE)
+                {
+
+                    addwatch(getscalar(&schema, field, mq_maketext("discover")), key);
+
+                    if (merging)
+                        mergerecords(field);
+
+                }
+
+            }
+
+            if (!out.nnodes)
+                out.count = buffer_write(out.data, MESSAGE_SIZE, value.start, value.length, 0);
+
+            text.start = out.data;
+            text.length = out.count;
+
+            writestate(key, text);
+
+        }
+
+        else
+        {
+
+            return 0;
 
         }
 
     }
 
-    if (!out.nnodes)
-        out.count = buffer_write(out.data, MESSAGE_SIZE, value.start, value.length, 0);
+    else
+    {
 
-    text.start = out.data;
-    text.length = out.count;
+        return 0;
 
-    writestate(key, text);
+    }
 
     return 1;
 
@@ -546,10 +611,19 @@ static unsigned int ispresent(struct mq_text device)
 
     char name[DEVICESIZE];
 
-    if (!device.length || device.length >= DEVICESIZE)
+    if (device.length && device.length < DEVICESIZE)
+    {
+
+        cstring_write_fmt(name, DEVICESIZE, 0, "%w\\0", device.start, &device.length);
+
+    }
+
+    else
+    {
+
         return 1;
 
-    cstring_write_fmt(name, DEVICESIZE, 0, "%w\\0", device.start, &device.length);
+    }
 
     return channel_lookup(name) != 0;
 
@@ -620,21 +694,24 @@ static void prunesection(struct mq_text key)
 {
 
     unsigned int field = MQ_NONE;
-    unsigned int changed = 0;
 
-    if (!loadconfig(&schema, key, ".mqs") || !loaddocument(&out, CONFIG_STATEPATH, key, ".mq"))
-        return;
-
-    loadconfig(&disk, key, ".mq");
-
-    while ((field = nextrecords(field)) != MQ_NONE && out.nnodes)
-        changed |= prunerecords(field);
-
-    if (changed && out.nnodes)
+    if (loadconfig(&schema, key, ".mqs") && loaddocument(&out, CONFIG_STATEPATH, key, ".mq"))
     {
 
-        writestate(key, mq_getraw(&out, 0));
-        notify(key);
+        unsigned int changed = 0;
+
+        loadconfig(&disk, key, ".mq");
+
+        while ((field = nextrecords(field)) != MQ_NONE && out.nnodes)
+            changed |= prunerecords(field);
+
+        if (changed && out.nnodes)
+        {
+
+            writestate(key, mq_getraw(&out, 0));
+            notify(key);
+
+        }
 
     }
 
@@ -643,30 +720,33 @@ static void prunesection(struct mq_text key)
 static void onconfig(struct message *message)
 {
 
-    struct mq_text keys[NUM_SECTIONS];
     struct mq_document document;
-    unsigned int nkeys = 0;
-    unsigned int child;
-    unsigned int i;
 
     document.data = message->data;
     document.count = message->length;
     document.nodes = documentnodes;
     document.maxnodes = DOCUMENTNODES;
 
-    if (!mq_parse(&document) || !mq_istyped(&document, 0, MQ_NODE_OBJECT))
-        return;
-
-    for (i = 0; (child = mq_getchild(&document, 0, i)) != MQ_NONE && nkeys < NUM_SECTIONS; i++)
+    if (mq_parse(&document) && mq_istyped(&document, 0, MQ_NODE_OBJECT))
     {
 
-        if (mq_istyped(&document, child, MQ_NODE_OBJECT) && storesection(mq_getkey(&document, child), mq_getraw(&document, child)))
-            keys[nkeys++] = mq_getkey(&document, child);
+        struct mq_text keys[NUM_SECTIONS];
+        unsigned int nkeys = 0;
+        unsigned int child;
+        unsigned int i;
+
+        for (i = 0; (child = mq_getchild(&document, 0, i)) != MQ_NONE && nkeys < NUM_SECTIONS; i++)
+        {
+
+            if (mq_istyped(&document, child, MQ_NODE_OBJECT) && storesection(mq_getkey(&document, child), mq_getraw(&document, child)))
+                keys[nkeys++] = mq_getkey(&document, child);
+
+        }
+
+        for (i = 0; i < nkeys; i++)
+            notify(keys[i]);
 
     }
-
-    for (i = 0; i < nkeys; i++)
-        notify(keys[i]);
 
 }
 
@@ -729,46 +809,51 @@ static void onqueryrequest(struct message *message)
 
     struct request *request;
 
-    if (nrequests == REQUESTS || message->length >= NAMESSIZE)
+    if (nrequests != REQUESTS && message->length < NAMESSIZE)
+    {
+
+        request = &requests[(firstrequest + nrequests) % REQUESTS];
+        request->source = message->source;
+        request->own = !message->length;
+
+        if (request->own)
+            cstring_write_fmt(request->names, NAMESSIZE, 0, "%s\\0", (findlink(message->source) < nlinks) ? links[findlink(message->source)].names : "");
+        else
+            cstring_write_fmt(request->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
+
+        nrequests++;
+
+        if (!serving)
+        {
+
+            serving = 1;
+
+            while (nrequests)
+            {
+
+                struct request current;
+
+                buffer_copy(&current, &requests[firstrequest], sizeof (struct request));
+
+                firstrequest = (firstrequest + 1) % REQUESTS;
+                nrequests--;
+
+                serve(&current);
+
+            }
+
+            serving = 0;
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not take request on service: %s\n", config_getstring("service"));
 
-        return;
-
     }
-
-    request = &requests[(firstrequest + nrequests) % REQUESTS];
-    request->source = message->source;
-    request->own = !message->length;
-
-    if (request->own)
-        cstring_write_fmt(request->names, NAMESSIZE, 0, "%s\\0", (findlink(message->source) < nlinks) ? links[findlink(message->source)].names : "");
-    else
-        cstring_write_fmt(request->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
-
-    nrequests++;
-
-    if (serving)
-        return;
-
-    serving = 1;
-
-    while (nrequests)
-    {
-
-        struct request current;
-
-        buffer_copy(&current, &requests[firstrequest], sizeof (struct request));
-
-        firstrequest = (firstrequest + 1) % REQUESTS;
-        nrequests--;
-
-        serve(&current);
-
-    }
-
-    serving = 0;
 
 }
 
@@ -778,22 +863,25 @@ static void onlink(struct message *message)
     unsigned int index = findlink(message->source);
     struct link *link;
 
-    if ((index == nlinks && nlinks == NUM_LINKS) || message->length >= NAMESSIZE)
+    if ((index != nlinks || nlinks != NUM_LINKS) && message->length < NAMESSIZE)
+    {
+
+        if (index == nlinks)
+            nlinks++;
+
+        link = &links[index];
+        link->target = message->source;
+
+        cstring_write_fmt(link->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not link to service: %s\n", config_getstring("service"));
 
-        return;
-
     }
-
-    if (index == nlinks)
-        nlinks++;
-
-    link = &links[index];
-    link->target = message->source;
-
-    cstring_write_fmt(link->names, NAMESSIZE, 0, "%w\\0", message->data, &message->length);
 
 }
 

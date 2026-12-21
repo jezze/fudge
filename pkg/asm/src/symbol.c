@@ -58,27 +58,39 @@ unsigned int symbol_create(char *name, unsigned int length)
 {
 
     unsigned int index = symbol_find(name, length);
-    unsigned int bucket;
-    struct symbol *symbol;
 
-    if (index)
-        return index;
+    if (!index)
+    {
 
-    if (nsymbols >= SYMBOL_MAX || poolused + length + 1 > SYMBOL_POOLSIZE)
-        return 0;
+        if (nsymbols < SYMBOL_MAX && poolused + length + 1 <= SYMBOL_POOLSIZE)
+        {
 
-    bucket = hash(name, length);
-    index = nsymbols++;
-    symbol = &symbols[index];
-    symbol->name = poolused;
-    symbol->length = length;
-    symbol->next = hashtable[bucket];
-    hashtable[bucket] = index;
+            unsigned int bucket;
+            struct symbol *symbol;
 
-    buffer_copy(&pool[poolused], name, length);
+            bucket = hash(name, length);
+            index = nsymbols++;
+            symbol = &symbols[index];
+            symbol->name = poolused;
+            symbol->length = length;
+            symbol->next = hashtable[bucket];
+            hashtable[bucket] = index;
 
-    poolused += length;
-    pool[poolused++] = '\0';
+            buffer_copy(&pool[poolused], name, length);
+
+            poolused += length;
+            pool[poolused++] = '\0';
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
 
     return index;
 
@@ -141,16 +153,25 @@ static unsigned int makekey(char *digits, unsigned int length, unsigned int mark
 
     unsigned int count;
 
-    if (length + 12 > KEYSIZE)
+    if (length + 12 <= KEYSIZE)
+    {
+
+        buffer_copy(key, digits, length);
+
+        key[length] = marker;
+        count = length + 1;
+
+        if (marker == 2)
+            count += cstring_write_value(key, KEYSIZE, instance, 10, 0, count);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    buffer_copy(key, digits, length);
-
-    key[length] = marker;
-    count = length + 1;
-
-    if (marker == 2)
-        count += cstring_write_value(key, KEYSIZE, instance, 10, 0, count);
+    }
 
     return count;
 
@@ -161,19 +182,29 @@ static unsigned int counter(char *digits, unsigned int length, unsigned int pass
 
     unsigned int count = makekey(digits, length, 1, 0);
     unsigned int index = (count) ? symbol_create(key, count) : 0;
-    struct symbol *symbol;
 
-    if (!index)
-        return 0;
-
-    symbol = &symbols[index];
-    symbol->flags |= SYMBOL_FLAG_INTERNAL;
-
-    if (symbol->pass != pass)
+    if (index)
     {
 
-        symbol->pass = pass;
-        symbol->value = num_make(0);
+        struct symbol *symbol;
+
+        symbol = &symbols[index];
+        symbol->flags |= SYMBOL_FLAG_INTERNAL;
+
+        if (symbol->pass != pass)
+        {
+
+            symbol->pass = pass;
+            symbol->value = num_make(0);
+
+        }
+
+    }
+
+    else
+    {
+
+        return 0;
 
     }
 
@@ -211,10 +242,19 @@ unsigned int symbol_numericdefine(char *digits, unsigned int length, unsigned in
 
     unsigned int index = counter(digits, length, pass);
 
-    if (!index)
+    if (index)
+    {
+
+        symbols[index].value.low++;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    symbols[index].value.low++;
+    }
 
     return instance(digits, length, symbols[index].value.low);
 

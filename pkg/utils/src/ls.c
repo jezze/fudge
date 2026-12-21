@@ -6,37 +6,40 @@ static unsigned int paths;
 static void list(unsigned int source, unsigned int target, unsigned int id, char *path)
 {
 
-    unsigned char data[MESSAGE_SIZE];
-    unsigned int count;
-    unsigned int offset = 0;
-
-    if (!id)
+    if (id)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+        unsigned char data[MESSAGE_SIZE];
+        unsigned int count;
+        unsigned int offset = 0;
 
-        return;
+        while ((count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < count; i += sizeof (struct record))
+            {
+
+                struct record *record = (struct record *)(data + i);
+
+                if (record->type == RECORD_TYPE_DIRECTORY)
+                    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w/\n", record->name, &record->length);
+                else
+                    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w\n", record->name, &record->length);
+
+                offset = record->offset;
+
+            }
+
+        }
 
     }
 
-    while ((count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
+    else
     {
 
-        unsigned int i;
-
-        for (i = 0; i < count; i += sizeof (struct record))
-        {
-
-            struct record *record = (struct record *)(data + i);
-
-            if (record->type == RECORD_TYPE_DIRECTORY)
-                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w/\n", record->name, &record->length);
-            else
-                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%w\n", record->name, &record->length);
-
-            offset = record->offset;
-
-        }
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
     }
 

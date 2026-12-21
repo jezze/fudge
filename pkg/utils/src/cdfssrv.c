@@ -71,12 +71,21 @@ static unsigned int readsector(unsigned int sector)
     if (cached != sector + 1)
     {
 
-        if (sendblockrequest(sector, CDFS_SECTORSIZE) != CDFS_SECTORSIZE)
+        if (sendblockrequest(sector, CDFS_SECTORSIZE) == CDFS_SECTORSIZE)
+        {
+
+            buffer_copy(cache, blockbuffer, CDFS_SECTORSIZE);
+
+            cached = sector + 1;
+
+        }
+
+        else
+        {
+
             return 0;
 
-        buffer_copy(cache, blockbuffer, CDFS_SECTORSIZE);
-
-        cached = sector + 1;
+        }
 
     }
 
@@ -132,20 +141,30 @@ static unsigned int getentryoffset(unsigned int id)
 {
 
     unsigned int offset = 0;
-    unsigned int index;
 
-    if (!id || !readsector(id / ENTRIES))
-        return CDFS_SECTORSIZE;
-
-    for (index = id % ENTRIES; index; index--)
+    if (id && readsector(id / ENTRIES))
     {
 
-        struct cdfs_entry *entry = (struct cdfs_entry *)&cache[offset];
+        unsigned int index;
 
-        if (!checkentry(offset))
-            return CDFS_SECTORSIZE;
+        for (index = id % ENTRIES; index; index--)
+        {
 
-        offset += entry->length;
+            struct cdfs_entry *entry = (struct cdfs_entry *)&cache[offset];
+
+            if (!checkentry(offset))
+                return CDFS_SECTORSIZE;
+
+            offset += entry->length;
+
+        }
+
+    }
+
+    else
+    {
+
+        return CDFS_SECTORSIZE;
 
     }
 
@@ -159,13 +178,22 @@ static struct node getnode(unsigned int id)
     unsigned int offset = getentryoffset(id);
     struct node node;
 
-    if (checkentry(offset))
+    if (!checkentry(offset))
+    {
+
+        node.found = 0;
+        node.extent = 0;
+        node.size = 0;
+        node.type = RECORD_TYPE_NORMAL;
+
+    }
+
+    else
+    {
+
         return getentrynode(offset);
 
-    node.found = 0;
-    node.extent = 0;
-    node.size = 0;
-    node.type = RECORD_TYPE_NORMAL;
+    }
 
     return node;
 
@@ -364,18 +392,21 @@ static unsigned int findentry(unsigned int id, char *path, unsigned int length)
 {
 
     struct node node = getnode(id);
-    struct cursor cursor;
 
-    if (node.type != RECORD_TYPE_DIRECTORY)
-        return 0;
-
-    initcursor(&cursor, &node, 0);
-
-    while (nextentry(&cursor))
+    if (node.type == RECORD_TYPE_DIRECTORY)
     {
 
-        if (cursor.length == length && buffer_match(cursor.name, path, length))
-            return cursor.id;
+        struct cursor cursor;
+
+        initcursor(&cursor, &node, 0);
+
+        while (nextentry(&cursor))
+        {
+
+            if (cursor.length == length && buffer_match(cursor.name, path, length))
+                return cursor.id;
+
+        }
 
     }
 
@@ -479,17 +510,27 @@ static unsigned int stat(unsigned int id, struct record *record)
 {
 
     struct node node = getnode(id);
-    struct cursor cursor;
 
-    if (!node.found)
+    if (node.found)
+    {
+
+        struct cursor cursor;
+
+        cursor.length = 0;
+
+        if (node.type != RECORD_TYPE_DIRECTORY)
+            getname(&cursor, getentryoffset(id));
+
+        record_init(record, id, node.type, node.size, 0, cursor.length, cursor.name);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    cursor.length = 0;
-
-    if (node.type != RECORD_TYPE_DIRECTORY)
-        getname(&cursor, getentryoffset(id));
-
-    record_init(record, id, node.type, node.size, 0, cursor.length, cursor.name);
+    }
 
     return sizeof (struct record);
 
@@ -642,22 +683,27 @@ static void onmain(struct message *message)
     if (block)
     {
 
-        if (!channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
-            return;
-
-        if (findroot())
+        if (channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
         {
 
-            if (!channel_announce(config_getstring("service")))
+            if (findroot())
             {
 
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+                if (channel_announce(config_getstring("service")))
+                {
 
-                return;
+                    channel_hold();
+
+                }
+
+                else
+                {
+
+                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+
+                }
 
             }
-
-            channel_hold();
 
         }
 

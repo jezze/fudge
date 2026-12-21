@@ -54,21 +54,40 @@ static unsigned int matchlabel(void *field, unsigned int size)
     char *label = config_getstring("label");
     unsigned int length = cstring_length(label);
     char padded[LABELSIZE];
-    unsigned int i;
 
-    if (!length)
-        return 1;
-
-    if (length > size)
-        return 0;
-
-    buffer_copy(padded, field, size);
-
-    for (i = length; i < size; i++)
+    if (length)
     {
 
-        if (padded[i] != ' ' && padded[i] != '\0')
+        if (length <= size)
+        {
+
+            unsigned int i;
+
+            buffer_copy(padded, field, size);
+
+            for (i = length; i < size; i++)
+            {
+
+                if (padded[i] != ' ' && padded[i] != '\0')
+                    return 0;
+
+            }
+
+        }
+
+        else
+        {
+
             return 0;
+
+        }
+
+    }
+
+    else
+    {
+
+        return 1;
 
     }
 
@@ -119,11 +138,20 @@ static unsigned int mountcdfs(unsigned int source, unsigned int target, char *na
 
     struct cdfs_descriptor *descriptor = (struct cdfs_descriptor *)blockbuffer;
 
-    if (sendblockreadrequest(blockbuffer, target, CDFS_DESCRIPTORSECTOR * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE), CDFS_SECTORSIZE) != CDFS_SECTORSIZE)
+    if (sendblockreadrequest(blockbuffer, target, CDFS_DESCRIPTORSECTOR * (CDFS_SECTORSIZE / MESSAGE_SECTORSIZE), CDFS_SECTORSIZE) == CDFS_SECTORSIZE)
+    {
+
+        if (!cdfs_validate(descriptor) || !matchlabel(descriptor->volume, CDFSLABELSIZE))
+            return 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (!cdfs_validate(descriptor) || !matchlabel(descriptor->volume, CDFSLABELSIZE))
-        return 0;
+    }
 
     return system_run(source, "initrd:bin/cdfssrv -service %s -block-service %s/%u &", name, service, &index);
 
@@ -136,23 +164,25 @@ static unsigned int mountmbr(unsigned int source, unsigned int target, struct mb
     unsigned int total = (partition->sectortotal[3] << 24) | (partition->sectortotal[2] << 16) | (partition->sectortotal[1] << 8) | (partition->sectortotal[0]);
     unsigned int sector = lba * getsectors();
 
-    if (!reachable(lba, total))
-        return 0;
-
-    switch (partition->systemid)
+    if (reachable(lba, total))
     {
 
-    case 0x83:
-        return mountfat(source, target, sector, name, service, index) || mountext2(source, target, sector, name, service, index);
+        switch (partition->systemid)
+        {
 
-    case 0x01:
-    case 0x04:
-    case 0x06:
-    case 0x0B:
-    case 0x0C:
-    case 0x0E:
-    case 0xEF:
-        return mountfat(source, target, sector, name, service, index);
+        case 0x83:
+            return mountfat(source, target, sector, name, service, index) || mountext2(source, target, sector, name, service, index);
+
+        case 0x01:
+        case 0x04:
+        case 0x06:
+        case 0x0B:
+        case 0x0C:
+        case 0x0E:
+        case 0xEF:
+            return mountfat(source, target, sector, name, service, index);
+
+        }
 
     }
 
@@ -167,14 +197,32 @@ static unsigned int mountgptentry(unsigned int source, unsigned int target, stru
     unsigned int last = gpt_read32(entry->lastlba);
     unsigned int sector = first * getsectors();
 
-    if (gpt_read32(entry->firstlba + 4) || gpt_read32(entry->lastlba + 4))
+    if (!gpt_read32(entry->firstlba + 4) && !gpt_read32(entry->lastlba + 4))
+    {
+
+        if (last >= first && reachable(last, 1))
+        {
+
+            if ((buffer_match(entry->type, gptlinux, 16) || buffer_match(entry->type, gptefi, 16) || buffer_match(entry->type, gptbasic, 16)) && mountfat(source, target, sector, name, service, index))
+                return 1;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (last < first || !reachable(last, 1))
-        return 0;
-
-    if ((buffer_match(entry->type, gptlinux, 16) || buffer_match(entry->type, gptefi, 16) || buffer_match(entry->type, gptbasic, 16)) && mountfat(source, target, sector, name, service, index))
-        return 1;
+    }
 
     return buffer_match(entry->type, gptlinux, 16) && mountext2(source, target, sector, name, service, index);
 
@@ -183,39 +231,44 @@ static unsigned int mountgptentry(unsigned int source, unsigned int target, stru
 static unsigned int mountgpt(unsigned int source, unsigned int target, unsigned int ipartition, unsigned int count, char *name, char *service, unsigned int index)
 {
 
-    struct gpt_header header;
-    unsigned int loaded = 0xFFFFFFFF;
-    unsigned int i;
-
-    if (sendblockreadrequest(blockbuffer, target, getsectors(), blockinfo.blocksize) != blockinfo.blocksize)
-        return 0;
-
-    buffer_copy(&header, blockbuffer, sizeof (struct gpt_header));
-
-    if (!gpt_validate(&header))
-        return 0;
-
-    for (i = ipartition; i - ipartition < count && i < gpt_read32(header.entrycount); i++)
+    if (sendblockreadrequest(blockbuffer, target, getsectors(), blockinfo.blocksize) == blockinfo.blocksize)
     {
 
-        unsigned int entryoffset = i * gpt_read32(header.entrysize);
-        unsigned int block = entryoffset / blockinfo.blocksize;
-        struct gpt_entry entry;
+        struct gpt_header header;
 
-        if (block != loaded)
+        buffer_copy(&header, blockbuffer, sizeof (struct gpt_header));
+
+        if (gpt_validate(&header))
         {
 
-            if (sendblockreadrequest(entrybuffer, target, (gpt_read32(header.entrylba) + block) * getsectors(), blockinfo.blocksize) != blockinfo.blocksize)
-                return 0;
+            unsigned int loaded = 0xFFFFFFFF;
+            unsigned int i;
 
-            loaded = block;
+            for (i = ipartition; i - ipartition < count && i < gpt_read32(header.entrycount); i++)
+            {
+
+                unsigned int entryoffset = i * gpt_read32(header.entrysize);
+                unsigned int block = entryoffset / blockinfo.blocksize;
+                struct gpt_entry entry;
+
+                if (block != loaded)
+                {
+
+                    if (sendblockreadrequest(entrybuffer, target, (gpt_read32(header.entrylba) + block) * getsectors(), blockinfo.blocksize) != blockinfo.blocksize)
+                        return 0;
+
+                    loaded = block;
+
+                }
+
+                buffer_copy(&entry, entrybuffer + entryoffset % blockinfo.blocksize, sizeof (struct gpt_entry));
+
+                if (mountgptentry(source, target, &entry, name, service, index))
+                    return 1;
+
+            }
 
         }
-
-        buffer_copy(&entry, entrybuffer + entryoffset % blockinfo.blocksize, sizeof (struct gpt_entry));
-
-        if (mountgptentry(source, target, &entry, name, service, index))
-            return 1;
 
     }
 
@@ -226,31 +279,56 @@ static unsigned int mountgpt(unsigned int source, unsigned int target, unsigned 
 static unsigned int mountdisk(unsigned int source, unsigned int target, unsigned int ipartition, unsigned int count, char *name, char *service, unsigned int index)
 {
 
-    struct mbr mbr;
-    unsigned int i;
-
-    if (!channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo) || blockinfo.blocksize < MESSAGE_SECTORSIZE)
-        return 0;
-
-    if (!ipartition && mountcdfs(source, target, name, service, index))
-        return 1;
-
-    if (sendblockreadrequest(blockbuffer, target, 0, blockinfo.blocksize) != 512)
-        return 0;
-
-    buffer_copy(&mbr, blockbuffer, sizeof (struct mbr));
-
-    if (!mbr_validate(&mbr))
-        return 0;
-
-    if (mbr.partition[0].systemid == 0xEE)
-        return mountgpt(source, target, ipartition, count, name, service, index);
-
-    for (i = ipartition; i - ipartition < count && i < MBRPARTITIONS; i++)
+    if (channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo) && blockinfo.blocksize >= MESSAGE_SECTORSIZE)
     {
 
-        if (mbr.partition[i].systemid && mountmbr(source, target, &mbr.partition[i], name, service, index))
+        if (ipartition || !mountcdfs(source, target, name, service, index))
+        {
+
+            if (sendblockreadrequest(blockbuffer, target, 0, blockinfo.blocksize) == 512)
+            {
+
+                struct mbr mbr;
+
+                buffer_copy(&mbr, blockbuffer, sizeof (struct mbr));
+
+                if (mbr_validate(&mbr))
+                {
+
+                    if (mbr.partition[0].systemid != 0xEE)
+                    {
+
+                        unsigned int i;
+
+                        for (i = ipartition; i - ipartition < count && i < MBRPARTITIONS; i++)
+                        {
+
+                            if (mbr.partition[i].systemid && mountmbr(source, target, &mbr.partition[i], name, service, index))
+                                return 1;
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        return mountgpt(source, target, ipartition, count, name, service, index);
+
+                    }
+
+                }
+
+            }
+
+        }
+
+        else
+        {
+
             return 1;
+
+        }
 
     }
 
@@ -264,14 +342,23 @@ static unsigned int waitdevice(char *service, char *path)
     unsigned int unit = channel_lookup(service);
     unsigned int target;
 
-    if (!unit)
+    if (unit)
+    {
+
+        channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+
+        while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
+
+        channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    else
+    {
+
         return channel_lookup(path);
 
-    channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
-
-    while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
-
-    channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+    }
 
     return target;
 

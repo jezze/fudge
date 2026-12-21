@@ -17,15 +17,25 @@ static unsigned int createfile(unsigned int target, char *path)
 
     char *name = path + fs_dirlength(path);
     unsigned int parent = fs_walkparent(target, path);
-    unsigned int id;
 
-    if (!parent)
+    if (parent)
+    {
+
+        unsigned int id;
+
+        id = fs_walk(target, 0, path);
+
+        if (id && !fs_remove(target, parent, id))
+            return 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    id = fs_walk(target, 0, path);
-
-    if (id && !fs_remove(target, parent, id))
-        return 0;
+    }
 
     return fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
@@ -39,21 +49,40 @@ static char *copyfile(char *from, char *to)
     unsigned int target = fs_auth(to);
     unsigned int targetid = (target && sourceid) ? createfile(target, to) : 0;
     unsigned int offset = 0;
-    unsigned int count;
 
-    if (!sourceid)
-        return "not found";
-
-    if (!targetid)
-        return "file could not be created";
-
-    while ((count = fs_read(source, sourceid, chunk, CHUNKSIZE, offset)))
+    if (sourceid)
     {
 
-        if (fs_write(target, targetid, chunk, count, offset) != count)
-            return "write failed";
+        if (targetid)
+        {
 
-        offset += count;
+            unsigned int count;
+
+            while ((count = fs_read(source, sourceid, chunk, CHUNKSIZE, offset)))
+            {
+
+                if (fs_write(target, targetid, chunk, count, offset) != count)
+                    return "write failed";
+
+                offset += count;
+
+            }
+
+        }
+
+        else
+        {
+
+            return "file could not be created";
+
+        }
+
+    }
+
+    else
+    {
+
+        return "not found";
 
     }
 

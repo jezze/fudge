@@ -17,111 +17,133 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 {
 
     unsigned int did = to->id;
-    unsigned int parent;
-    char *name;
-    char buffer[0x800];
-    unsigned int offset;
-    unsigned int count;
     unsigned int id;
 
-    if (!from.id)
+    if (from.id)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from.path);
+        if (!isdirectory(from.target, from.id))
+        {
 
-        return 0;
+            unsigned int parent;
+            char *name;
 
-    }
+            if (did && isdirectory(to->target, did))
+            {
 
-    if (isdirectory(from.target, from.id))
-    {
+                parent = did;
+                name = from.path + fs_dirlength(from.path);
+                did = fs_walk(to->target, parent, name);
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory can not be copied: %s\n", from.path);
+            }
 
-        return 0;
+            else
+            {
 
-    }
+                parent = to->parent;
+                name = to->path + fs_dirlength(to->path);
 
-    if (did && isdirectory(to->target, did))
-    {
+            }
 
-        parent = did;
-        name = from.path + fs_dirlength(from.path);
-        did = fs_walk(to->target, parent, name);
+            if (parent)
+            {
+
+                if (did)
+                {
+
+                    if (isdirectory(to->target, did))
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
+
+                        return 0;
+
+                    }
+
+                    if (to->target == from.target && did == from.id)
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Same file: %s\n", from.path);
+
+                        return 0;
+
+                    }
+
+                    if (!fs_remove(to->target, parent, did))
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
+
+                        return 0;
+
+                    }
+
+                }
+
+                id = fs_create(to->target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+                if (id)
+                {
+
+                    char buffer[0x800];
+                    unsigned int offset;
+                    unsigned int count;
+
+                    for (offset = 0; (count = fs_read(from.target, from.id, buffer, 0x800, offset)); offset += count)
+                    {
+
+                        if (fs_write(to->target, id, buffer, count, offset) != count)
+                        {
+
+                            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);
+
+                            return 0;
+
+                        }
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", name);
+
+                    return 0;
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", to->path);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory can not be copied: %s\n", from.path);
+
+            return 0;
+
+        }
 
     }
 
     else
     {
 
-        parent = to->parent;
-        name = to->path + fs_dirlength(to->path);
-
-    }
-
-    if (!parent)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", to->path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", from.path);
 
         return 0;
-
-    }
-
-    if (did)
-    {
-
-        if (isdirectory(to->target, did))
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
-
-            return 0;
-
-        }
-
-        if (to->target == from.target && did == from.id)
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Same file: %s\n", from.path);
-
-            return 0;
-
-        }
-
-        if (!fs_remove(to->target, parent, did))
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", to->path);
-
-            return 0;
-
-        }
-
-    }
-
-    id = fs_create(to->target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
-
-    if (!id)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", name);
-
-        return 0;
-
-    }
-
-    for (offset = 0; (count = fs_read(from.target, from.id, buffer, 0x800, offset)); offset += count)
-    {
-
-        if (fs_write(to->target, id, buffer, count, offset) != count)
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);
-
-            return 0;
-
-        }
 
     }
 

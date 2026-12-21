@@ -701,11 +701,20 @@ static unsigned int getkeymap(unsigned int index, char *path)
 
     }
 
-    if (slot >= KEYMAPS)
+    if (slot < KEYMAPS)
+    {
+
+        if (!cstring_match(state.keymaps[slot].path, path) || !state.keymaps[slot].keys.map)
+            loadkeymap(&state.keymaps[slot], path);
+
+    }
+
+    else
+    {
+
         return KEYMAPS;
 
-    if (!cstring_match(state.keymaps[slot].path, path) || !state.keymaps[slot].keys.map)
-        loadkeymap(&state.keymaps[slot], path);
+    }
 
     return slot;
 
@@ -731,17 +740,44 @@ static unsigned int findinputname(char *name)
 static unsigned int readarea(char *value, unsigned int fallback)
 {
 
-    if (cstring_match(value, "left"))
+    if (!cstring_match(value, "left"))
+    {
+
+        if (!cstring_match(value, "right"))
+        {
+
+            if (!cstring_match(value, "middle"))
+            {
+
+                if (cstring_match(value, "off"))
+                    return 0;
+
+            }
+
+            else
+            {
+
+                return BUTTON_MIDDLE;
+
+            }
+
+        }
+
+        else
+        {
+
+            return BUTTON_RIGHT;
+
+        }
+
+    }
+
+    else
+    {
+
         return BUTTON_LEFT;
 
-    if (cstring_match(value, "right"))
-        return BUTTON_RIGHT;
-
-    if (cstring_match(value, "middle"))
-        return BUTTON_MIDDLE;
-
-    if (cstring_match(value, "off"))
-        return 0;
+    }
 
     return fallback;
 
@@ -757,34 +793,53 @@ static unsigned int readspeed(char *value)
 static unsigned int addinput(unsigned int type, char *name)
 {
 
-    struct input *input;
     unsigned int index;
 
-    if (!name[0] || cstring_length(name) >= DEVICENAME)
+    if (name[0] && cstring_length(name) < DEVICENAME)
+    {
+
+        index = findinputname(name);
+
+        if (index != INPUTS)
+        {
+
+            struct input *input;
+
+            if (index == state.inputs.count)
+                state.inputs.count++;
+
+            input = &state.inputs.list[index];
+
+            buffer_clear(input, sizeof (struct input));
+            cstring_write_fmt(input->name, DEVICENAME, 0, "%s\\0", name);
+
+            input->type = type;
+            input->enabled = 1;
+            input->speed = MOUSE_NORMAL;
+            input->scroll = SCROLL_NORMAL;
+            input->keymap = KEYMAPS;
+            input->doubletap = DOUBLETAP_DRAG;
+            input->areas[0] = BUTTON_LEFT;
+            input->areas[1] = BUTTON_MIDDLE;
+            input->areas[2] = BUTTON_RIGHT;
+
+        }
+
+        else
+        {
+
+            return INPUTS;
+
+        }
+
+    }
+
+    else
+    {
+
         return INPUTS;
 
-    index = findinputname(name);
-
-    if (index == INPUTS)
-        return INPUTS;
-
-    if (index == state.inputs.count)
-        state.inputs.count++;
-
-    input = &state.inputs.list[index];
-
-    buffer_clear(input, sizeof (struct input));
-    cstring_write_fmt(input->name, DEVICENAME, 0, "%s\\0", name);
-
-    input->type = type;
-    input->enabled = 1;
-    input->speed = MOUSE_NORMAL;
-    input->scroll = SCROLL_NORMAL;
-    input->keymap = KEYMAPS;
-    input->doubletap = DOUBLETAP_DRAG;
-    input->areas[0] = BUTTON_LEFT;
-    input->areas[1] = BUTTON_MIDDLE;
-    input->areas[2] = BUTTON_RIGHT;
+    }
 
     return index;
 
@@ -794,39 +849,42 @@ static void readinput(unsigned int type, char *list, unsigned int i)
 {
 
     unsigned int index = addinput(type, getfield(list, i, "device"));
-    struct input *input;
-    char *map;
 
-    if (index == INPUTS)
-        return;
-
-    input = &state.inputs.list[index];
-    input->enabled = !cstring_match(getfield(list, i, "enabled"), "off");
-    input->scroll = util_clamp(readnumber(getfield(list, i, "scroll"), 10, SCROLL_NORMAL), 1, SCROLL_FASTEST);
-    input->invert = cstring_match(getfield(list, i, "invert"), "on");
-
-    switch (type)
+    if (index != INPUTS)
     {
 
-    case INPUT_KEYBOARD:
-        map = getfield(list, i, "map");
-        input->keymap = getkeymap(index, (map[0] && cstring_length(map) < REFERENCESIZE) ? map : KEYMAP_DEFAULT);
+        struct input *input;
+        char *map;
 
-        break;
+        input = &state.inputs.list[index];
+        input->enabled = !cstring_match(getfield(list, i, "enabled"), "off");
+        input->scroll = util_clamp(readnumber(getfield(list, i, "scroll"), 10, SCROLL_NORMAL), 1, SCROLL_FASTEST);
+        input->invert = cstring_match(getfield(list, i, "invert"), "on");
 
-    case INPUT_MOUSE:
-        input->speed = readspeed(getfield(list, i, "speed"));
+        switch (type)
+        {
 
-        break;
+        case INPUT_KEYBOARD:
+            map = getfield(list, i, "map");
+            input->keymap = getkeymap(index, (map[0] && cstring_length(map) < REFERENCESIZE) ? map : KEYMAP_DEFAULT);
 
-    case INPUT_TOUCH:
-        input->doubletap = cstring_match(getfield(list, i, "doubletap"), "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
-        input->areas[0] = readarea(getfield(list, i, "bottomleft"), BUTTON_LEFT);
-        input->areas[1] = readarea(getfield(list, i, "bottommiddle"), BUTTON_MIDDLE);
-        input->areas[2] = readarea(getfield(list, i, "bottomright"), BUTTON_RIGHT);
-        input->speed = readspeed(getfield(list, i, "speed"));
+            break;
 
-        break;
+        case INPUT_MOUSE:
+            input->speed = readspeed(getfield(list, i, "speed"));
+
+            break;
+
+        case INPUT_TOUCH:
+            input->doubletap = cstring_match(getfield(list, i, "doubletap"), "right") ? DOUBLETAP_RIGHT : DOUBLETAP_DRAG;
+            input->areas[0] = readarea(getfield(list, i, "bottomleft"), BUTTON_LEFT);
+            input->areas[1] = readarea(getfield(list, i, "bottommiddle"), BUTTON_MIDDLE);
+            input->areas[2] = readarea(getfield(list, i, "bottomright"), BUTTON_RIGHT);
+            input->speed = readspeed(getfield(list, i, "speed"));
+
+            break;
+
+        }
 
     }
 
@@ -1051,30 +1109,32 @@ static void loadtheme(char *path)
     document.nodes = nodes;
     document.maxnodes = THEMENODES;
 
-    if (document.count >= THEMESIZE || !mq_parse(&document))
-        return;
-
-    colors = mq_find(&document, "colors");
-
-    for (i = 0; (color = mq_getchild(&document, colors, i)) != MQ_NONE; i++)
+    if (document.count < THEMESIZE && mq_parse(&document))
     {
 
-        unsigned int name = mq_findchild(&document, color, mq_maketext("name"));
-        unsigned int value = mq_findchild(&document, color, mq_maketext("value"));
+        colors = mq_find(&document, "colors");
 
-        if (mq_istyped(&document, name, MQ_NODE_SCALAR) && mq_istyped(&document, value, MQ_NODE_SCALAR))
+        for (i = 0; (color = mq_getchild(&document, colors, i)) != MQ_NONE; i++)
         {
 
-            struct mq_text n = mq_gettext(&document, name);
-            struct mq_text v = mq_gettext(&document, value);
+            unsigned int name = mq_findchild(&document, color, mq_maketext("name"));
+            unsigned int value = mq_findchild(&document, color, mq_maketext("value"));
 
-            if (n.length && n.length < COLORNAMESIZE && v.length)
+            if (mq_istyped(&document, name, MQ_NODE_SCALAR) && mq_istyped(&document, value, MQ_NODE_SCALAR))
             {
 
-                char text[COLORNAMESIZE];
+                struct mq_text n = mq_gettext(&document, name);
+                struct mq_text v = mq_gettext(&document, value);
 
-                cstring_write_fmt(text, COLORNAMESIZE, 0, "%w\\0", n.start, &n.length);
-                cmap_set(text, cstring_read_value(v.start, v.length, 16));
+                if (n.length && n.length < COLORNAMESIZE && v.length)
+                {
+
+                    char text[COLORNAMESIZE];
+
+                    cstring_write_fmt(text, COLORNAMESIZE, 0, "%w\\0", n.start, &n.length);
+                    cmap_set(text, cstring_read_value(v.start, v.length, 16));
+
+                }
 
             }
 
@@ -1633,7 +1693,45 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
     struct {struct message_wmevent wmevent; char data[MESSAGE_TEXTSIZE];} message;
     unsigned int count = 0;
 
-    if (!source)
+    if (source)
+    {
+
+        buffer_clear(&message, sizeof (message));
+
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", action);
+
+        if (cstring_length(id))
+            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " id \"%s\"", id);
+
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", pairs);
+
+        if (record)
+            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " key \"%s\"", record_getkey(record));
+
+        if (cstring_length(text))
+            count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "\n");
+
+        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", text);
+
+        if (count < MESSAGE_TEXTSIZE)
+        {
+
+            message.wmevent.length = count + 1;
+
+            channel_send(source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
+
+        }
+
+        else
+        {
+
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Control message too long\n");
+
+        }
+
+    }
+
+    else
     {
 
         char *run = (record) ? record_getfield(record, "run", 3) : "";
@@ -1641,39 +1739,7 @@ static void sendwmevent(unsigned int source, char *action, char *id, struct data
         if (cstring_match(action, "run") && cstring_length(run))
             launch(run);
 
-        return;
-
     }
-
-    buffer_clear(&message, sizeof (message));
-
-    count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", action);
-
-    if (cstring_length(id))
-        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " id \"%s\"", id);
-
-    count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", pairs);
-
-    if (record)
-        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, " key \"%s\"", record_getkey(record));
-
-    if (cstring_length(text))
-        count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "\n");
-
-    count += cstring_write_fmt(message.data, MESSAGE_TEXTSIZE, count, "%s", text);
-
-    if (count >= MESSAGE_TEXTSIZE)
-    {
-
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Control message too long\n");
-
-        return;
-
-    }
-
-    message.wmevent.length = count + 1;
-
-    channel_send(source, MESSAGE_TYPE_WMEVENT, sizeof (message), &message);
 
 }
 
@@ -1750,22 +1816,24 @@ static void selectrecord(struct widget *each, struct dataentry *record, unsigned
     struct widget *copy = getcopy(each, record);
     struct widget *item = (copy) ? copy : gettemplateitem(each);
 
-    if (record_isselected(record) == selected)
-        return;
-
-    record_select(record, selected);
-
-    if (copy)
+    if (record_isselected(record) != selected)
     {
 
-        copy->selected = selected;
+        record_select(record, selected);
 
-        damage(copy);
+        if (copy)
+        {
+
+            copy->selected = selected;
+
+            damage(copy);
+
+        }
+
+        if (item && item->attributes.onselect)
+            sendwmevent(each->source, strpool_getstring(item->attributes.onselect), strpool_getstring(item->attributes.id), record, (selected) ? " value \"1\"" : " value \"0\"", "");
 
     }
-
-    if (item && item->attributes.onselect)
-        sendwmevent(each->source, strpool_getstring(item->attributes.onselect), strpool_getstring(item->attributes.id), record, (selected) ? " value \"1\"" : " value \"0\"", "");
 
 }
 
@@ -1792,50 +1860,53 @@ static void selectrecords(struct widget *item, unsigned int range, unsigned int 
 
     struct widget *each = getlist(item);
     struct dataentry *target = getrecord(item);
-    struct dataentry *anchor = 0;
-    struct dataentry *record = 0;
 
-    if (!target)
-        return;
-
-    while (range && (record = record_next(record, each->source, widget_getdata(each))) && !anchor)
-        anchor = (record_isanchor(record)) ? record : 0;
-
-    if (toggle)
+    if (target)
     {
 
-        selectrecord(each, target, !record_isselected(target));
+        struct dataentry *anchor = 0;
+        struct dataentry *record = 0;
 
-    }
+        while (range && (record = record_next(record, each->source, widget_getdata(each))) && !anchor)
+            anchor = (record_isanchor(record)) ? record : 0;
 
-    else
-    {
-
-        unsigned int inside = 0;
-
-        record = 0;
-
-        while ((record = record_next(record, each->source, widget_getdata(each))))
+        if (toggle)
         {
 
-            unsigned int edge = (record == target) + (record == anchor);
-
-            if (!anchor)
-                selectrecord(each, record, record == target);
-            else if (edge)
-                selectrecord(each, record, 1);
-            else
-                selectrecord(each, record, inside);
-
-            if (anchor && edge)
-                inside = !inside && edge == 1;
+            selectrecord(each, target, !record_isselected(target));
 
         }
 
-    }
+        else
+        {
 
-    if (!anchor)
-        anchorrecord(each, target);
+            unsigned int inside = 0;
+
+            record = 0;
+
+            while ((record = record_next(record, each->source, widget_getdata(each))))
+            {
+
+                unsigned int edge = (record == target) + (record == anchor);
+
+                if (!anchor)
+                    selectrecord(each, record, record == target);
+                else if (edge)
+                    selectrecord(each, record, 1);
+                else
+                    selectrecord(each, record, inside);
+
+                if (anchor && edge)
+                    inside = !inside && edge == 1;
+
+            }
+
+        }
+
+        if (!anchor)
+            anchorrecord(each, target);
+
+    }
 
 }
 
@@ -1902,9 +1973,26 @@ static void setanchor(struct widget *item)
 
     struct widget *parent = getparent(item);
     struct widget *each = getlist(item);
-    struct list_item *current = 0;
 
-    if (each)
+    if (!each)
+    {
+
+        struct list_item *current = 0;
+
+        while (parent && (current = pool_nextin(current, parent)))
+        {
+
+            struct widget *child = current->data;
+
+            child->anchor = 0;
+
+        }
+
+        item->anchor = 1;
+
+    }
+
+    else
     {
 
         struct dataentry *record = getrecord(item);
@@ -1912,31 +2000,27 @@ static void setanchor(struct widget *item)
         if (record)
             anchorrecord(each, record);
 
-        return;
-
     }
-
-    while (parent && (current = pool_nextin(current, parent)))
-    {
-
-        struct widget *child = current->data;
-
-        child->anchor = 0;
-
-    }
-
-    item->anchor = 1;
 
 }
 
 static unsigned int selectinlist(struct widget *item, unsigned int range, unsigned int toggle)
 {
 
-    if (!getlist(item))
+    if (getlist(item))
+    {
+
+        selectrecords(item, range, toggle);
+        notifyselection(getparent(item));
+
+    }
+
+    else
+    {
+
         return 0;
 
-    selectrecords(item, range, toggle);
-    notifyselection(getparent(item));
+    }
 
     return 1;
 
@@ -1946,35 +2030,40 @@ static void selectitem(struct widget *item)
 {
 
     struct widget *parent = getparent(item);
-    struct list_item *current = 0;
 
-    if (selectinlist(item, 0, 0))
-        return;
-
-    while (parent && (current = pool_nextin(current, parent)))
+    if (!selectinlist(item, 0, 0))
     {
 
-        struct widget *child = current->data;
+        struct list_item *current = 0;
 
-        if (child->type == WIDGET_TYPE_ITEM)
-            setselected(child, child == item);
+        while (parent && (current = pool_nextin(current, parent)))
+        {
+
+            struct widget *child = current->data;
+
+            if (child->type == WIDGET_TYPE_ITEM)
+                setselected(child, child == item);
+
+        }
+
+        setanchor(item);
+        notifyselection(parent);
 
     }
-
-    setanchor(item);
-    notifyselection(parent);
 
 }
 
 static void toggleitem(struct widget *item)
 {
 
-    if (selectinlist(item, 0, 1))
-        return;
+    if (!selectinlist(item, 0, 1))
+    {
 
-    setselected(item, !item->selected);
-    setanchor(item);
-    notifyselection(getparent(item));
+        setselected(item, !item->selected);
+        setanchor(item);
+        notifyselection(getparent(item));
+
+    }
 
 }
 
@@ -1982,63 +2071,70 @@ static void selectrange(struct widget *item)
 {
 
     struct widget *parent = getparent(item);
-    struct list_item *current = 0;
-    unsigned int inside = 0;
 
-    if (selectinlist(item, 1, 0))
-        return;
-
-    while (parent && (current = pool_nextin(current, parent)))
+    if (!selectinlist(item, 1, 0))
     {
 
-        struct widget *child = current->data;
+        struct list_item *current = 0;
 
-        if (child->anchor)
-            break;
-
-    }
-
-    if (!current)
-    {
-
-        selectitem(item);
-
-        return;
-
-    }
-
-    current = 0;
-
-    while ((current = pool_nextin(current, parent)))
-    {
-
-        struct widget *child = current->data;
-        unsigned int edge;
-
-        if (child->type != WIDGET_TYPE_ITEM || !widget_isshown(child))
-            continue;
-
-        edge = (child == item) + child->anchor;
-
-        if (edge)
+        while (parent && (current = pool_nextin(current, parent)))
         {
 
-            setselected(child, 1);
+            struct widget *child = current->data;
 
-            inside = !inside && edge == 1;
+            if (child->anchor)
+                break;
+
+        }
+
+        if (current)
+        {
+
+            unsigned int inside = 0;
+
+            current = 0;
+
+            while ((current = pool_nextin(current, parent)))
+            {
+
+                struct widget *child = current->data;
+                unsigned int edge;
+
+                if (child->type != WIDGET_TYPE_ITEM || !widget_isshown(child))
+                    continue;
+
+                edge = (child == item) + child->anchor;
+
+                if (edge)
+                {
+
+                    setselected(child, 1);
+
+                    inside = !inside && edge == 1;
+
+                }
+
+                else
+                {
+
+                    setselected(child, inside);
+
+                }
+
+            }
+
+            notifyselection(parent);
 
         }
 
         else
         {
 
-            setselected(child, inside);
+            selectitem(item);
 
         }
 
     }
-
-    notifyselection(parent);
 
 }
 
@@ -2178,23 +2274,25 @@ static unsigned int moveindex(struct widget *widget, unsigned int index, unsigne
 
     }
 
-    if (!cursor.size.h)
-        return index;
-
-    switch (id)
+    if (cursor.size.h)
     {
 
-    case KEYS_KEY_CURSORUP:
-        return keepcolumn(widget, x, getmarkindex(widget, x, y - (int)cursor.size.h));
+        switch (id)
+        {
 
-    case KEYS_KEY_CURSORDOWN:
-        return keepcolumn(widget, x, getmarkindex(widget, x, y + (int)cursor.size.h));
+        case KEYS_KEY_CURSORUP:
+            return keepcolumn(widget, x, getmarkindex(widget, x, y - (int)cursor.size.h));
 
-    case KEYS_KEY_HOME:
-        return getmarkindex(widget, -ROW_FAR, y);
+        case KEYS_KEY_CURSORDOWN:
+            return keepcolumn(widget, x, getmarkindex(widget, x, y + (int)cursor.size.h));
 
-    case KEYS_KEY_END:
-        return getmarkindex(widget, ROW_FAR, y);
+        case KEYS_KEY_HOME:
+            return getmarkindex(widget, -ROW_FAR, y);
+
+        case KEYS_KEY_END:
+            return getmarkindex(widget, ROW_FAR, y);
+
+        }
 
     }
 
@@ -2308,18 +2406,20 @@ static void setfocuswindow(struct widget *widget)
 static void sethover(struct widget *widget)
 {
 
-    if (widget == state.hoverwidget)
-        return;
+    if (widget != state.hoverwidget)
+    {
 
-    if (state.hoverwidget)
-        damageall(state.hoverwidget);
+        if (state.hoverwidget)
+            damageall(state.hoverwidget);
 
-    state.hoverwidget = widget;
+        state.hoverwidget = widget;
 
-    if (state.hoverwidget)
-        damageall(state.hoverwidget);
+        if (state.hoverwidget)
+            damageall(state.hoverwidget);
 
-    render_setstate(state.hoverwidget, state.focusedwidget, state.focusedwindow);
+        render_setstate(state.hoverwidget, state.focusedwidget, state.focusedwindow);
+
+    }
 
 }
 
@@ -2486,18 +2586,20 @@ static unsigned int getadjacentvideo(int direction)
 static void switchvideo(unsigned int video)
 {
 
-    struct util_region region;
+    if (video != state.active)
+    {
 
-    if (video == state.active)
-        return;
+        struct util_region region;
 
-    state.active = video;
-    region = getactiveregion();
-    state.mouseposition.x = region.position.x + region.size.w / 2;
-    state.mouseposition.y = region.position.y + region.size.h / 2;
+        state.active = video;
+        region = getactiveregion();
+        state.mouseposition.x = region.position.x + region.size.w / 2;
+        state.mouseposition.y = region.position.y + region.size.h / 2;
 
-    setfocuswindow(getadjacentwindow(state.windows + 1, -1, video));
-    setfocus(0);
+        setfocuswindow(getadjacentwindow(state.windows + 1, -1, video));
+        setfocus(0);
+
+    }
 
 }
 
@@ -2772,118 +2874,128 @@ static unsigned int edittextbox(struct widget *widget, unsigned int id)
     unsigned int count = (printable) ? state.keys.code.length : 0;
     unsigned int previous = util_min(widget->cursor, pool_gettextlength(widget));
     unsigned int cursor = previous;
-    unsigned int changed = 0;
-    unsigned int moved = 0;
-    unsigned int removed = 0;
-    unsigned int start;
-    unsigned int end;
 
-    if (!text)
+    if (text)
+    {
+
+        unsigned int changed = 0;
+        unsigned int moved = 0;
+        unsigned int removed = 0;
+        unsigned int start;
+        unsigned int end;
+
+        if (id == KEYS_KEY_ENTER)
+        {
+
+            if (widget->attributes.onenter)
+            {
+
+                copytexts(widget);
+                sendevent(widget, widget->attributes.onenter, "", textbuffer);
+
+                return 1;
+
+            }
+
+            if (!widget_isscrollable(widget))
+                return 0;
+
+            data = "\n";
+            count = 1;
+
+        }
+
+        start = getmarkstart(widget);
+        end = getmarkend(widget);
+
+        if (start < end && (count || id == KEYS_KEY_BACKSPACE || id == KEYS_KEY_DELETE))
+        {
+
+            cursor = removemarked(widget, cursor);
+            changed = 1;
+            removed = 1;
+
+        }
+
+        switch (id)
+        {
+
+        case KEYS_KEY_BACKSPACE:
+            if (!removed && cursor > 0)
+            {
+
+                unsigned int left = stepleft(widget, cursor);
+
+                removetext(widget, left, cursor - left);
+
+                cursor = left;
+
+                changed = 1;
+
+            }
+
+            break;
+
+        case KEYS_KEY_DELETE:
+            if (!removed && cursor < pool_gettextlength(widget))
+            {
+
+                removetext(widget, cursor, stepright(widget, cursor) - cursor);
+
+                changed = 1;
+
+            }
+
+            break;
+
+        case KEYS_KEY_CURSORLEFT:
+        case KEYS_KEY_CURSORRIGHT:
+        case KEYS_KEY_CURSORUP:
+        case KEYS_KEY_CURSORDOWN:
+        case KEYS_KEY_HOME:
+        case KEYS_KEY_END:
+            cursor = moveindex(widget, cursor, id);
+            moved = 1;
+
+            break;
+
+        default:
+            if (!count)
+                return 0;
+
+            if (inserttext(widget, cursor, data, count) == count)
+            {
+
+                cursor += count;
+                changed = 1;
+
+            }
+
+            break;
+
+        }
+
+        if (moved && (state.keys.mod & KEYS_MOD_SHIFT))
+            setmark(widget, (getmarkstart(widget) < getmarkend(widget)) ? widget->markstart : previous, cursor);
+        else if (moved || changed)
+            setmark(widget, 0, 0);
+
+        widget->cursor = cursor;
+        widget->followcursor = 1;
+
+        if (changed)
+            notifychange(widget);
+
+        damageall(widget);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (id == KEYS_KEY_ENTER)
-    {
-
-        if (widget->attributes.onenter)
-        {
-
-            copytexts(widget);
-            sendevent(widget, widget->attributes.onenter, "", textbuffer);
-
-            return 1;
-
-        }
-
-        if (!widget_isscrollable(widget))
-            return 0;
-
-        data = "\n";
-        count = 1;
-
     }
-
-    start = getmarkstart(widget);
-    end = getmarkend(widget);
-
-    if (start < end && (count || id == KEYS_KEY_BACKSPACE || id == KEYS_KEY_DELETE))
-    {
-
-        cursor = removemarked(widget, cursor);
-        changed = 1;
-        removed = 1;
-
-    }
-
-    switch (id)
-    {
-
-    case KEYS_KEY_BACKSPACE:
-        if (!removed && cursor > 0)
-        {
-
-            unsigned int left = stepleft(widget, cursor);
-
-            removetext(widget, left, cursor - left);
-
-            cursor = left;
-
-            changed = 1;
-
-        }
-
-        break;
-
-    case KEYS_KEY_DELETE:
-        if (!removed && cursor < pool_gettextlength(widget))
-        {
-
-            removetext(widget, cursor, stepright(widget, cursor) - cursor);
-
-            changed = 1;
-
-        }
-
-        break;
-
-    case KEYS_KEY_CURSORLEFT:
-    case KEYS_KEY_CURSORRIGHT:
-    case KEYS_KEY_CURSORUP:
-    case KEYS_KEY_CURSORDOWN:
-    case KEYS_KEY_HOME:
-    case KEYS_KEY_END:
-        cursor = moveindex(widget, cursor, id);
-        moved = 1;
-
-        break;
-
-    default:
-        if (!count)
-            return 0;
-
-        if (inserttext(widget, cursor, data, count) == count)
-        {
-
-            cursor += count;
-            changed = 1;
-
-        }
-
-        break;
-
-    }
-
-    if (moved && (state.keys.mod & KEYS_MOD_SHIFT))
-        setmark(widget, (getmarkstart(widget) < getmarkend(widget)) ? widget->markstart : previous, cursor);
-    else if (moved || changed)
-        setmark(widget, 0, 0);
-
-    widget->cursor = cursor;
-    widget->followcursor = 1;
-
-    if (changed)
-        notifychange(widget);
-
-    damageall(widget);
 
     return 1;
 
@@ -2900,10 +3012,8 @@ static unsigned int createclipboard(unsigned int target, char *path)
 
         unsigned int id = fs_walk(target, 0, path);
 
-        if (id && !fs_remove(target, parent, id))
-            return 0;
-
-        return fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+        if (!id || fs_remove(target, parent, id))
+            return fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
     }
 
@@ -2920,41 +3030,44 @@ static unsigned int copymarked(struct widget *widget)
     if (start < end)
     {
 
-        struct list_item *current = 0;
-        unsigned int base = 0;
-        unsigned int count = 0;
         unsigned int target;
         unsigned int id;
 
         target = fs_auth(config_getstring("clipboard"));
         id = createclipboard(target, config_getstring("clipboard"));
 
-        if (!id)
-            return 0;
-
-        while ((current = pool_nextin(current, widget)))
+        if (id)
         {
 
-            struct widget *child = current->data;
+            struct list_item *current = 0;
+            unsigned int base = 0;
+            unsigned int count = 0;
 
-            if (child->type == WIDGET_TYPE_TEXT)
+            while ((current = pool_nextin(current, widget)))
             {
 
-                char *label = strpool_getstring(child->attributes.label);
-                unsigned int length = gettextlength(child);
-                unsigned int offset = util_clamp((int)start - (int)base, 0, length);
-                unsigned int stop = util_clamp((int)end - (int)base, 0, length);
+                struct widget *child = current->data;
 
-                if (offset < stop)
-                    count += fs_write(target, id, label + offset, stop - offset, count);
+                if (child->type == WIDGET_TYPE_TEXT)
+                {
 
-                base += length;
+                    char *label = strpool_getstring(child->attributes.label);
+                    unsigned int length = gettextlength(child);
+                    unsigned int offset = util_clamp((int)start - (int)base, 0, length);
+                    unsigned int stop = util_clamp((int)end - (int)base, 0, length);
+
+                    if (offset < stop)
+                        count += fs_write(target, id, label + offset, stop - offset, count);
+
+                    base += length;
+
+                }
 
             }
 
-        }
+            return count == end - start;
 
-        return count == end - start;
+        }
 
     }
 
@@ -3112,13 +3225,15 @@ static void plumbat(int x, int y)
     struct widget *text = getshowntextat(x, y);
     struct widget *parent = (text) ? getparent(text) : 0;
 
-    if (!window || !text || getwindowof(text) != window)
-        return;
+    if (window && text && getwindowof(text) == window)
+    {
 
-    if (parent && parent->type == WIDGET_TYPE_BOX)
-        plumbbox(parent, x, y);
-    else
-        plumbword(text, strpool_getstring(text->attributes.label), gettextlength(text), gettextoffsetat(text, x, y));
+        if (parent && parent->type == WIDGET_TYPE_BOX)
+            plumbbox(parent, x, y);
+        else
+            plumbword(text, strpool_getstring(text->attributes.label), gettextlength(text), gettextoffsetat(text, x, y));
+
+    }
 
 }
 
@@ -3418,25 +3533,27 @@ static void damagechanged(void)
 static void reportscrolls(void)
 {
 
-    struct list_item *current = 0;
-
-    if (state.mousebuttonleft || state.mousebuttonright)
-        return;
-
-    while ((current = pool_next(current)))
+    if (!state.mousebuttonleft && !state.mousebuttonright)
     {
 
-        struct widget *widget = current->data;
+        struct list_item *current = 0;
 
-        if (widget->attributes.onscroll && widget->source && widget->scroll.y != widget->reportedscroll)
+        while ((current = pool_next(current)))
         {
 
-            char pairs[EVENTPAIRS_SIZE];
+            struct widget *widget = current->data;
 
-            widget->reportedscroll = widget->scroll.y;
+            if (widget->attributes.onscroll && widget->source && widget->scroll.y != widget->reportedscroll)
+            {
 
-            cstring_write_fmt(pairs, EVENTPAIRS_SIZE, 0, " y \"%u\"\\0", &widget->scroll.y);
-            sendevent(widget, widget->attributes.onscroll, pairs, "");
+                char pairs[EVENTPAIRS_SIZE];
+
+                widget->reportedscroll = widget->scroll.y;
+
+                cstring_write_fmt(pairs, EVENTPAIRS_SIZE, 0, " y \"%u\"\\0", &widget->scroll.y);
+                sendevent(widget, widget->attributes.onscroll, pairs, "");
+
+            }
 
         }
 
@@ -3447,37 +3564,39 @@ static void reportscrolls(void)
 static void reportsizes(void)
 {
 
-    struct list_item *current = 0;
-
-    if (state.mousebuttonleft || state.mousebuttonright)
-        return;
-
-    while ((current = pool_next(current)))
+    if (!state.mousebuttonleft && !state.mousebuttonright)
     {
 
-        struct widget *widget = current->data;
+        struct list_item *current = 0;
 
-        if (widget->attributes.onresize && widget->source)
+        while ((current = pool_next(current)))
         {
 
-            struct text_font *font = pool_getfont(widget->attributes.weight);
-            struct util_region view = widget_getview(widget);
-            unsigned int width = util_max(text_getatlas(font, 'M')->width, 1);
-            unsigned int columns = util_max((int)view.size.w - CONFIG_CURSOR_WIDTH, 0) / width;
-            unsigned int rows = view.size.h / font->lineheight;
+            struct widget *widget = current->data;
 
-            if (columns != widget->columns || rows != widget->rows || view.size.w != widget->viewwidth || view.size.h != widget->viewheight)
+            if (widget->attributes.onresize && widget->source)
             {
 
-                char pairs[EVENTPAIRS_SIZE];
+                struct text_font *font = pool_getfont(widget->attributes.weight);
+                struct util_region view = widget_getview(widget);
+                unsigned int width = util_max(text_getatlas(font, 'M')->width, 1);
+                unsigned int columns = util_max((int)view.size.w - CONFIG_CURSOR_WIDTH, 0) / width;
+                unsigned int rows = view.size.h / font->lineheight;
 
-                widget->columns = columns;
-                widget->rows = rows;
-                widget->viewwidth = view.size.w;
-                widget->viewheight = view.size.h;
+                if (columns != widget->columns || rows != widget->rows || view.size.w != widget->viewwidth || view.size.h != widget->viewheight)
+                {
 
-                cstring_write_fmt(pairs, EVENTPAIRS_SIZE, 0, " columns \"%u\" rows \"%u\" width \"%u\" height \"%u\"\\0", &columns, &rows, &view.size.w, &view.size.h);
-                sendevent(widget, widget->attributes.onresize, pairs, "");
+                    char pairs[EVENTPAIRS_SIZE];
+
+                    widget->columns = columns;
+                    widget->rows = rows;
+                    widget->viewwidth = view.size.w;
+                    widget->viewheight = view.size.h;
+
+                    cstring_write_fmt(pairs, EVENTPAIRS_SIZE, 0, " columns \"%u\" rows \"%u\" width \"%u\" height \"%u\"\\0", &columns, &rows, &view.size.w, &view.size.h);
+                    sendevent(widget, widget->attributes.onresize, pairs, "");
+
+                }
 
             }
 
@@ -3515,20 +3634,29 @@ static struct widget *getcopyroot(struct widget *widget)
 static struct widget *walkcopy(struct widget *widget, struct widget *target, unsigned int *index)
 {
 
-    struct list_item *current = 0;
-
-    if (widget == target || !*index)
-        return widget;
-
-    (*index)--;
-
-    while ((current = pool_nextin(current, widget)))
+    if (widget != target && *index)
     {
 
-        struct widget *found = walkcopy(current->data, target, index);
+        struct list_item *current = 0;
 
-        if (found)
-            return found;
+        (*index)--;
+
+        while ((current = pool_nextin(current, widget)))
+        {
+
+            struct widget *found = walkcopy(current->data, target, index);
+
+            if (found)
+                return found;
+
+        }
+
+    }
+
+    else
+    {
+
+        return widget;
 
     }
 
@@ -3539,18 +3667,27 @@ static struct widget *walkcopy(struct widget *widget, struct widget *target, uns
 static unsigned int countto(struct widget *widget, struct widget *target, unsigned int *index)
 {
 
-    struct list_item *current = 0;
-
-    if (widget == target)
-        return 1;
-
-    (*index)++;
-
-    while ((current = pool_nextin(current, widget)))
+    if (widget != target)
     {
 
-        if (countto(current->data, target, index))
-            return 1;
+        struct list_item *current = 0;
+
+        (*index)++;
+
+        while ((current = pool_nextin(current, widget)))
+        {
+
+            if (countto(current->data, target, index))
+                return 1;
+
+        }
+
+    }
+
+    else
+    {
+
+        return 1;
 
     }
 
@@ -3751,28 +3888,34 @@ static unsigned int isfocusable(struct widget *widget)
     struct widget *parent = getparent(widget);
     struct widget *select = getselect(widget);
 
-    if (widget->attributes.mode == ATTR_MODE_DISABLED)
-        return 0;
-
-    if (select && select != widget)
-        return 0;
-
-    if (parent && parent->type == WIDGET_TYPE_ITEM)
-        return 0;
-
-    switch (widget->type)
+    if (widget->attributes.mode != ATTR_MODE_DISABLED)
     {
 
-    case WIDGET_TYPE_BUTTON:
-    case WIDGET_TYPE_CYCLE:
-    case WIDGET_TYPE_SELECT:
-        return 1;
+        if (!select || select == widget)
+        {
 
-    case WIDGET_TYPE_ITEM:
-        return parent && widget == getgroupitem(parent);
+            if (!parent || parent->type != WIDGET_TYPE_ITEM)
+            {
 
-    case WIDGET_TYPE_BOX:
-        return widget->attributes.mode == ATTR_MODE_EDIT;
+                switch (widget->type)
+                {
+
+                case WIDGET_TYPE_BUTTON:
+                case WIDGET_TYPE_CYCLE:
+                case WIDGET_TYPE_SELECT:
+                    return 1;
+
+                case WIDGET_TYPE_ITEM:
+                    return parent && widget == getgroupitem(parent);
+
+                case WIDGET_TYPE_BOX:
+                    return widget->attributes.mode == ATTR_MODE_EDIT;
+
+                }
+
+            }
+
+        }
 
     }
 
@@ -3823,26 +3966,44 @@ static unsigned int cyclefocus(unsigned int forward)
     unsigned int current;
     unsigned int i;
 
-    if (!state.focusedwindow)
-        return 0;
-
-    count = collectfocusable(state.focusedwindow, list, 0);
-
-    if (!count)
-        return 0;
-
-    for (current = 0; current < count; current++)
+    if (state.focusedwindow)
     {
 
-        if (list[current] == state.focusedwidget || (item && list[current]->type == WIDGET_TYPE_ITEM && getparent(list[current]) == getparent(item)))
-            break;
+        count = collectfocusable(state.focusedwindow, list, 0);
+
+        if (count)
+        {
+
+            for (current = 0; current < count; current++)
+            {
+
+                if (list[current] == state.focusedwidget || (item && list[current]->type == WIDGET_TYPE_ITEM && getparent(list[current]) == getparent(item)))
+                    break;
+
+            }
+
+            i = stepwrap(current, count, forward);
+
+            setfocus(list[i]);
+            showwidget(list[i]);
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
-    i = stepwrap(current, count, forward);
+    else
+    {
 
-    setfocus(list[i]);
-    showwidget(list[i]);
+        return 0;
+
+    }
 
     return 1;
 
@@ -3879,26 +4040,28 @@ static void stepitem(struct widget *select, unsigned int forward)
     unsigned int count = collectitems(select, list, 0);
     unsigned int current;
 
-    if (!count)
-        return;
-
-    for (current = 0; current < count; current++)
+    if (count)
     {
 
-        if (list[current] == state.hoverwidget)
-            break;
+        for (current = 0; current < count; current++)
+        {
+
+            if (list[current] == state.hoverwidget)
+                break;
+
+        }
+
+        if (current == count)
+            current = (forward) ? 0 : count - 1;
+        else if (forward && current + 1 < count)
+            current++;
+        else if (!forward && current > 0)
+            current--;
+
+        sethover(list[current]);
+        showwidget(list[current]);
 
     }
-
-    if (current == count)
-        current = (forward) ? 0 : count - 1;
-    else if (forward && current + 1 < count)
-        current++;
-    else if (!forward && current > 0)
-        current--;
-
-    sethover(list[current]);
-    showwidget(list[current]);
 
 }
 
@@ -3907,14 +4070,16 @@ static void chooseitem(struct widget *select)
 
     struct widget *item = (state.hoverwidget) ? getitem(state.hoverwidget) : 0;
 
-    if (!item || getselect(item) != select)
-        return;
+    if (item && getselect(item) == select)
+    {
 
-    setfocus(item);
-    sendselect(item);
+        setfocus(item);
+        sendselect(item);
 
-    if (item->attributes.onclick)
-        sendevent(item, item->attributes.onclick, "", "");
+        if (item->attributes.onclick)
+            sendevent(item, item->attributes.onclick, "", "");
+
+    }
 
 }
 
@@ -3924,28 +4089,33 @@ static void stepcycle(struct widget *cycle, unsigned int forward)
     char *set = widget_getdata(cycle);
     char *label = strpool_getstring(cycle->attributes.label);
     unsigned int count = record_count(cycle->source, set);
-    struct dataentry *record = 0;
-    unsigned int current = 0;
 
-    if (!count)
-        return;
+    if (count)
+    {
 
-    while ((record = record_next(record, cycle->source, set)) && !cstring_match(record_getfield(record, "label", 5), label))
-        current++;
+        struct dataentry *record = 0;
+        unsigned int current = 0;
 
-    record = record_at(cycle->source, set, stepwrap(current, count, forward));
+        while ((record = record_next(record, cycle->source, set)) && !cstring_match(record_getfield(record, "label", 5), label))
+            current++;
 
-    if (!record)
-        return;
+        record = record_at(cycle->source, set, stepwrap(current, count, forward));
 
-    if (cycle->attributes.onclick)
-        sendwmevent(cycle->source, strpool_getstring(cycle->attributes.onclick), strpool_getstring(cycle->attributes.id), record, "", "");
+        if (record)
+        {
 
-    cstring_write_fmt(textbuffer, TEXTBOX_SIZE, 0, "%s\\0", record_getfield(record, "label", 5));
+            if (cycle->attributes.onclick)
+                sendwmevent(cycle->source, strpool_getstring(cycle->attributes.onclick), strpool_getstring(cycle->attributes.id), record, "", "");
 
-    cycle->attributes.label = strpool_updatestring(cycle->attributes.label, textbuffer);
+            cstring_write_fmt(textbuffer, TEXTBOX_SIZE, 0, "%s\\0", record_getfield(record, "label", 5));
 
-    damage(cycle);
+            cycle->attributes.label = strpool_updatestring(cycle->attributes.label, textbuffer);
+
+            damage(cycle);
+
+        }
+
+    }
 
 }
 
@@ -3993,10 +4163,19 @@ static unsigned int markall(struct widget *widget)
 static unsigned int sendaction(unsigned int type)
 {
 
-    if (!state.focusedwindow)
+    if (state.focusedwindow)
+    {
+
+        channel_send(state.focusedwindow->source, type, 0, 0);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    channel_send(state.focusedwindow->source, type, 0, 0);
+    }
 
     return 1;
 
@@ -4118,22 +4297,24 @@ static struct keys *usekeymap(unsigned int source)
 static void sendkeypress(unsigned int scancode)
 {
 
-    struct message_wmkeypress wmkeypress;
+    if (state.focusedwindow)
+    {
 
-    if (!state.focusedwindow)
-        return;
+        struct message_wmkeypress wmkeypress;
 
-    wmkeypress.id = state.keys.id;
-    wmkeypress.scancode = scancode;
-    wmkeypress.unicode = 0;
-    wmkeypress.length = state.keys.code.length;
+        wmkeypress.id = state.keys.id;
+        wmkeypress.scancode = scancode;
+        wmkeypress.unicode = 0;
+        wmkeypress.length = state.keys.code.length;
 
-    buffer_copy(&wmkeypress.unicode, state.keys.code.value, wmkeypress.length);
-    wmkeypress.keymod = state.keys.mod;
+        buffer_copy(&wmkeypress.unicode, state.keys.code.value, wmkeypress.length);
+        wmkeypress.keymod = state.keys.mod;
 
-    channel_send(state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
+        channel_send(state.focusedwindow->source, MESSAGE_TYPE_WMKEYPRESS, sizeof (struct message_wmkeypress), &wmkeypress);
 
-    state.pressedsources[scancode & (KEYS_MAPSIZE - 1)] = state.focusedwindow->source;
+        state.pressedsources[scancode & (KEYS_MAPSIZE - 1)] = state.focusedwindow->source;
+
+    }
 
 }
 
@@ -4235,7 +4416,49 @@ static void onmain(struct message *message)
 
     state.video[0].channel = channel_lookup(state.video[0].device);
 
-    if (!channel_announce(config_getstring("service")))
+    if (channel_announce(config_getstring("service")))
+    {
+
+        applyinputs();
+        linkunits(MESSAGE_TYPE_LINK);
+        configurevideo(state.video[0].channel);
+        setupvideos();
+        linkvideos(1);
+
+        draw();
+
+        if (cstring_length(config_getstring("startup")))
+            system_run(0, "sh %s &", config_getstring("startup"));
+
+        while (channel_wait(MESSAGE_FLAG_BLOCK))
+        {
+
+            if (state.reconfigure)
+                reconfigure();
+
+            if (state.rescan)
+                rescan();
+
+            if (state.videochanged)
+                refreshvideos();
+
+            draw();
+
+        }
+
+        linkvideos(0);
+        linkunits(MESSAGE_TYPE_UNLINK);
+
+        state.inputs.count = 0;
+
+        applyinputs();
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
@@ -4243,46 +4466,7 @@ static void onmain(struct message *message)
         if (config)
             channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
-        return;
-
     }
-
-    applyinputs();
-    linkunits(MESSAGE_TYPE_LINK);
-    configurevideo(state.video[0].channel);
-    setupvideos();
-    linkvideos(1);
-
-    draw();
-
-    if (cstring_length(config_getstring("startup")))
-        system_run(0, "sh %s &", config_getstring("startup"));
-
-    while (channel_wait(MESSAGE_FLAG_BLOCK))
-    {
-
-        if (state.reconfigure)
-            reconfigure();
-
-        if (state.rescan)
-            rescan();
-
-        if (state.videochanged)
-            refreshvideos();
-
-        draw();
-
-    }
-
-    linkvideos(0);
-    linkunits(MESSAGE_TYPE_UNLINK);
-
-    state.inputs.count = 0;
-
-    applyinputs();
-
-    if (config)
-        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 
@@ -4649,12 +4833,21 @@ static int scaletouch(int delta, int *accumulator, unsigned int range, unsigned 
 
     int quotient;
 
-    if (!range)
+    if (range)
+    {
+
+        *accumulator += delta * (int)counts;
+        quotient = (*accumulator >= 0) ? *accumulator / (int)range : -(-*accumulator / (int)range);
+        *accumulator -= quotient * (int)range;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    *accumulator += delta * (int)counts;
-    quotient = (*accumulator >= 0) ? *accumulator / (int)range : -(-*accumulator / (int)range);
-    *accumulator -= quotient * (int)range;
+    }
 
     return quotient;
 
@@ -4833,118 +5026,134 @@ static void handlecontact(struct input *input, struct touchevent *contact)
 
     }
 
-    if (index == TOUCH_CONTACTS)
-        return;
-
-    slot = &touch.contacts[index];
-
-    if (!contact->tip)
-        slot->active = 0;
-
-    if (slot->area)
+    if (index != TOUCH_CONTACTS)
     {
 
-        if (!contact->tip && !slot->pressed && !touch.button)
+        slot = &touch.contacts[index];
+
+        if (!contact->tip)
+            slot->active = 0;
+
+        if (!slot->area)
         {
 
-            if (touch.pointer == TOUCH_CONTACTS && !countfingers() && istap(contact, slot->downtime, slot->travel))
+            if (touch.pointer != TOUCH_CONTACTS)
             {
 
-                touch.secondtap = 0;
+                touch.fingers = util_max(touch.fingers, countfingers());
 
-                endtap(contact->time, 1);
+                if (index == touch.pointer)
+                {
+
+                    if (!contact->tip)
+                    {
+
+                        touch.pointer = TOUCH_CONTACTS;
+
+                        flushtouch();
+
+                        if (!touch.dragging)
+                        {
+
+                            if (istap(contact, touch.downtime, touch.travel) && !slot->pressed && !touch.button)
+                                endtap(contact->time, touch.fingers);
+
+                        }
+
+                        else
+                        {
+
+                            releasebutton(BUTTON_LEFT);
+                            redraw(1);
+
+                            touch.dragging = 0;
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        touch.travel += gettravel(dx, dy);
+
+                        if (touch.fingers >= 2)
+                        {
+
+                            touch.wheel += getscroll(input, -scaletouch(dy, &touch.accw, contact->ymax, TOUCH_WHEELCOUNTS));
+
+                        }
+
+                        else
+                        {
+
+                            touch.motionx += scaletouch(dx, &touch.accx, contact->xmax, TOUCH_PADCOUNTS);
+                            touch.motiony += scaletouch(dy, &touch.accy, contact->xmax, TOUCH_PADCOUNTS);
+
+                        }
+
+                    }
+
+                }
 
             }
 
-        }
-
-        return;
-
-    }
-
-    if (touch.pointer == TOUCH_CONTACTS)
-    {
-
-        if (contact->tip)
-        {
-
-            touch.pointer = index;
-            touch.downtime = contact->time;
-            touch.travel = 0;
-            touch.fingers = countfingers();
-            touch.accx = 0;
-            touch.accy = 0;
-            touch.accw = 0;
-
-            touch.secondtap = touch.tapped && contact->time - touch.taptime <= TOUCH_TAPTICKS && !touch.button;
-
-            if (touch.secondtap && !(input && input->doubletap == DOUBLETAP_RIGHT))
+            else
             {
 
-                touch.dragging = 1;
-                touch.secondtap = 0;
-                state.mousebuttonsource = touch.source;
+                if (contact->tip)
+                {
 
-                pressbutton(BUTTON_LEFT);
-                redraw(1);
+                    touch.pointer = index;
+                    touch.downtime = contact->time;
+                    touch.travel = 0;
+                    touch.fingers = countfingers();
+                    touch.accx = 0;
+                    touch.accy = 0;
+                    touch.accw = 0;
+
+                    touch.secondtap = touch.tapped && contact->time - touch.taptime <= TOUCH_TAPTICKS && !touch.button;
+
+                    if (touch.secondtap && !(input && input->doubletap == DOUBLETAP_RIGHT))
+                    {
+
+                        touch.dragging = 1;
+                        touch.secondtap = 0;
+                        state.mousebuttonsource = touch.source;
+
+                        pressbutton(BUTTON_LEFT);
+                        redraw(1);
+
+                    }
+
+                    touch.tapped = 0;
+
+                }
 
             }
-
-            touch.tapped = 0;
-
-        }
-
-        return;
-
-    }
-
-    touch.fingers = util_max(touch.fingers, countfingers());
-
-    if (index != touch.pointer)
-        return;
-
-    if (contact->tip)
-    {
-
-        touch.travel += gettravel(dx, dy);
-
-        if (touch.fingers >= 2)
-        {
-
-            touch.wheel += getscroll(input, -scaletouch(dy, &touch.accw, contact->ymax, TOUCH_WHEELCOUNTS));
 
         }
 
         else
         {
 
-            touch.motionx += scaletouch(dx, &touch.accx, contact->xmax, TOUCH_PADCOUNTS);
-            touch.motiony += scaletouch(dy, &touch.accy, contact->xmax, TOUCH_PADCOUNTS);
+            if (!contact->tip && !slot->pressed && !touch.button)
+            {
+
+                if (touch.pointer == TOUCH_CONTACTS && !countfingers() && istap(contact, slot->downtime, slot->travel))
+                {
+
+                    touch.secondtap = 0;
+
+                    endtap(contact->time, 1);
+
+                }
+
+            }
 
         }
 
-        return;
-
     }
-
-    touch.pointer = TOUCH_CONTACTS;
-
-    flushtouch();
-
-    if (touch.dragging)
-    {
-
-        releasebutton(BUTTON_LEFT);
-        redraw(1);
-
-        touch.dragging = 0;
-
-        return;
-
-    }
-
-    if (istap(contact, touch.downtime, touch.travel) && !slot->pressed && !touch.button)
-        endtap(contact->time, touch.fingers);
 
 }
 
@@ -5271,17 +5480,19 @@ static void applyfonts(unsigned int height)
     unsigned int factor = (size >= 1 && size <= FONTS) ? size - 1 : getfontfactor(height);
     unsigned int lineheight = FONT_LINEHEIGHT + factor * FONT_LINESTEP;
 
-    if (factor == state.fontfactor)
-        return;
+    if (factor != state.fontfactor)
+    {
 
-    state.fontfactor = factor;
+        state.fontfactor = factor;
 
-    pool_loadfont(0, fontn[factor]);
-    pool_setfont(0, lineheight);
-    pool_loadfont(1, fontb[factor]);
-    pool_setfont(1, lineheight);
-    render_setunit(factor + 1);
-    loadicons(util_max(lineheight / 2, ICON_MINSIZE));
+        pool_loadfont(0, fontn[factor]);
+        pool_setfont(0, lineheight);
+        pool_loadfont(1, fontb[factor]);
+        pool_setfont(1, lineheight);
+        render_setunit(factor + 1);
+        loadicons(util_max(lineheight / 2, ICON_MINSIZE));
+
+    }
 
 }
 
@@ -5308,46 +5519,51 @@ static void reconfigure(void)
 static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo)
 {
 
-    struct util_region area;
-
-    if (index == VIDEOS || videoinfo->width > LINEBUFFER)
-        return;
-
-    if (index)
+    if (index != VIDEOS && videoinfo->width <= LINEBUFFER)
     {
 
-        if (videoinfo->framebuffer && videoinfo->connected)
-            setupvideo(index, videoinfo);
+        if (!index)
+        {
+
+            struct util_region area;
+
+            setupvideo(0, videoinfo);
+            arrangevideos();
+            applyfonts(videoinfo->height);
+
+            if (getcursorscale() != state.cursorscale)
+                loadcursors();
+
+            state.active = 0;
+            state.mouseposition.x = videoinfo->width / 4;
+            state.mouseposition.y = videoinfo->height / 4;
+
+            render_setmouse(state.mouseposition.x, state.mouseposition.y, BLIT_MOUSE_ARROW);
+
+            area = getarea();
+
+            render_damage(0, 0, area.size.w, area.size.h);
+            render_place(state.rootwidget, &state.video[0].blit.region, &area);
+            placeroots();
+            update();
+
+        }
+
         else
-            hidevideo(index);
+        {
 
-        arrangevideos();
-        damagescreen();
-        redraw(1);
+            if (videoinfo->framebuffer && videoinfo->connected)
+                setupvideo(index, videoinfo);
+            else
+                hidevideo(index);
 
-        return;
+            arrangevideos();
+            damagescreen();
+            redraw(1);
+
+        }
 
     }
-
-    setupvideo(0, videoinfo);
-    arrangevideos();
-    applyfonts(videoinfo->height);
-
-    if (getcursorscale() != state.cursorscale)
-        loadcursors();
-
-    state.active = 0;
-    state.mouseposition.x = videoinfo->width / 4;
-    state.mouseposition.y = videoinfo->height / 4;
-
-    render_setmouse(state.mouseposition.x, state.mouseposition.y, BLIT_MOUSE_ARROW);
-
-    area = getarea();
-
-    render_damage(0, 0, area.size.w, area.size.h);
-    render_place(state.rootwidget, &state.video[0].blit.region, &area);
-    placeroots();
-    update();
 
 }
 
@@ -5448,12 +5664,21 @@ static struct widget *getaddressed(struct message *message, unsigned int size)
     char id[IDSIZE];
     unsigned int length;
 
-    if (message->length <= size)
+    if (message->length > size)
+    {
+
+        length = message->length - size;
+
+        cstring_write_fmt(id, IDSIZE, 0, "%w\\0", (char *)message->data + size, &length);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    length = message->length - size;
-
-    cstring_write_fmt(id, IDSIZE, 0, "%w\\0", (char *)message->data + size, &length);
+    }
 
     return pool_getwidgetbyid(message->source, id);
 
@@ -5504,20 +5729,26 @@ static void onwmfocus(struct message *message)
 
     struct widget *widget = getaddressed(message, 0);
 
-    if (!widget || widget->type == WIDGET_TYPE_WINDOW)
-        return;
+    if (widget && widget->type != WIDGET_TYPE_WINDOW)
+    {
 
-    if (!widget_isinteractive(widget) || !widget_isshown(widget))
-        return;
+        if (widget_isinteractive(widget) && widget_isshown(widget))
+        {
 
-    if (!state.focusedwindow || state.focusedwindow->source != message->source)
-        return;
+            if (state.focusedwindow && state.focusedwindow->source == message->source)
+            {
 
-    if (widget != state.focusedwidget)
-        setfocus(widget);
+                if (widget != state.focusedwidget)
+                    setfocus(widget);
 
-    showwidget(widget);
-    redraw(0);
+                showwidget(widget);
+                redraw(0);
+
+            }
+
+        }
+
+    }
 
 }
 

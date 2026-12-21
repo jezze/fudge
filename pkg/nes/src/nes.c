@@ -166,14 +166,16 @@ static void setbutton(unsigned int id, unsigned int pressed)
 
     unsigned int button = getbutton(id);
 
-    if (!button)
-        return;
+    if (button)
+    {
 
-    update_joypad(&emulator.mem.joy1, button, pressed);
-    update_joypad(&emulator.mem.joy2, button, pressed);
+        update_joypad(&emulator.mem.joy1, button, pressed);
+        update_joypad(&emulator.mem.joy2, button, pressed);
 
-    if ((emulator.mem.joy1.status & 0xC) == 0xC)
-        reset_emulator(&emulator);
+        if ((emulator.mem.joy1.status & 0xC) == 0xC)
+            reset_emulator(&emulator);
+
+    }
 
 }
 
@@ -197,74 +199,82 @@ static void present(void)
     unsigned int toth = VISIBLE_SCANLINES * scale;
     unsigned int offx = (fbwidth - totw) / 2;
     unsigned int offy = (fbheight - toth) / 2;
-    struct message_videoflush videoflush;
-    unsigned int y;
 
-    if (!fullscreen)
+    if (fullscreen)
+    {
+
+        if (framebuffer && scale && totw <= 4096)
+        {
+
+            struct message_videoflush videoflush;
+            unsigned int y;
+
+            for (y = 0; y < VISIBLE_SCANLINES; y++)
+            {
+
+                unsigned int *row = emulator.ppu.screen + y * VISIBLE_DOTS;
+                unsigned int x;
+                unsigned int i;
+
+                for (x = 0; x < VISIBLE_DOTS; x++)
+                {
+
+                    for (i = 0; i < scale; i++)
+                        scaled[x * scale + i] = row[x];
+
+                }
+
+                for (i = 0; i < scale; i++)
+                    buffer_copy(framebuffer + (offy + y * scale + i) * fbwidth + offx, scaled, totw * 4);
+
+            }
+
+            videoflush.x = offx;
+            videoflush.y = offy;
+            videoflush.width = totw;
+            videoflush.height = toth;
+
+            channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+
+        }
+
+    }
+
+    else
     {
 
         if (screen)
             flush();
 
-        return;
-
     }
-
-    if (!framebuffer || !scale || totw > 4096)
-        return;
-
-    for (y = 0; y < VISIBLE_SCANLINES; y++)
-    {
-
-        unsigned int *row = emulator.ppu.screen + y * VISIBLE_DOTS;
-        unsigned int x;
-        unsigned int i;
-
-        for (x = 0; x < VISIBLE_DOTS; x++)
-        {
-
-            for (i = 0; i < scale; i++)
-                scaled[x * scale + i] = row[x];
-
-        }
-
-        for (i = 0; i < scale; i++)
-            buffer_copy(framebuffer + (offy + y * scale + i) * fbwidth + offx, scaled, totw * 4);
-
-    }
-
-    videoflush.x = offx;
-    videoflush.y = offy;
-    videoflush.width = totw;
-    videoflush.height = toth;
-
-    channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
 }
 
 static void sendaudio(short *samples, unsigned int count)
 {
 
-    unsigned int i;
-
-    if (audioahead > (int)(rate / TICKRATE * AUDIOLIMIT))
-        return;
-
-    for (i = 0; i < count; i++)
+    if (audioahead <= (int)(rate / TICKRATE * AUDIOLIMIT))
     {
 
-        short sample = (samples) ? samples[i] * (int)volume / VOLUME_FULL : 0;
+        unsigned int i;
 
-        audiobuffer[i * 4] = sample;
-        audiobuffer[i * 4 + 1] = sample >> 8;
-        audiobuffer[i * 4 + 2] = sample;
-        audiobuffer[i * 4 + 3] = sample >> 8;
+        for (i = 0; i < count; i++)
+        {
+
+            short sample = (samples) ? samples[i] * (int)volume / VOLUME_FULL : 0;
+
+            audiobuffer[i * 4] = sample;
+            audiobuffer[i * 4 + 1] = sample >> 8;
+            audiobuffer[i * 4 + 2] = sample;
+            audiobuffer[i * 4 + 3] = sample >> 8;
+
+        }
+
+        channel_send(audio, MESSAGE_TYPE_DATA, count * 4, audiobuffer);
+
+        audioahead += count;
 
     }
-
-    channel_send(audio, MESSAGE_TYPE_DATA, count * 4, audiobuffer);
-
-    audioahead += count;
 
 }
 
@@ -560,38 +570,41 @@ static void run(void)
 static void press(unsigned int id, unsigned int mod)
 {
 
-    if (screen && (mod & KEYS_MOD_ALT) && (id == KEYS_KEY_F || id == KEYS_KEY_W))
+    if (!screen || !(mod & KEYS_MOD_ALT) || (id != KEYS_KEY_F && id != KEYS_KEY_W))
     {
 
-        wanted = (id == KEYS_KEY_F);
+        switch (id)
+        {
 
-        return;
+        case KEYS_KEY_SPACE:
+            if (!(held & HELD_SPACE))
+                paused = !paused;
+
+            held |= HELD_SPACE;
+
+            break;
+
+        case KEYS_KEY_F5:
+            if (!(held & HELD_F5))
+                reset_emulator(&emulator);
+
+            held |= HELD_F5;
+
+            break;
+
+        default:
+            setbutton(id, 1);
+
+            break;
+
+        }
 
     }
 
-    switch (id)
+    else
     {
 
-    case KEYS_KEY_SPACE:
-        if (!(held & HELD_SPACE))
-            paused = !paused;
-
-        held |= HELD_SPACE;
-
-        break;
-
-    case KEYS_KEY_F5:
-        if (!(held & HELD_F5))
-            reset_emulator(&emulator);
-
-        held |= HELD_F5;
-
-        break;
-
-    default:
-        setbutton(id, 1);
-
-        break;
+        wanted = (id == KEYS_KEY_F);
 
     }
 
@@ -738,55 +751,71 @@ static unsigned int load(unsigned int source, struct message_path *rom)
     unsigned int target = rom->target;
     unsigned int id = rom->id;
     struct record record;
-    ROMData data;
 
-    if (!id || !fs_stat(target, id, &record))
+    if (id && fs_stat(target, id, &record))
+    {
+
+        ROMData data;
+
+        data.rom_name = path;
+        data.rom_size = record.size;
+        data.rom = malloc(record.size);
+
+        if (data.rom && fs_read_full(target, id, data.rom, record.size, 0) == record.size)
+        {
+
+            if (init_emulator(&emulator, &data, (audio) ? rate : 48000) >= 0)
+            {
+
+                if ((data.rom[6] & 0x02) && emulator.mapper.PRG_RAM)
+                {
+
+                    saved = malloc(emulator.mapper.RAM_size);
+
+                    if (saved)
+                    {
+
+                        savesize = emulator.mapper.RAM_size;
+
+                        setsavepath(path);
+                        readsave();
+
+                    }
+
+                }
+
+            }
+
+            else
+            {
+
+                unsigned int mapper = emulator.mapper.mapper_num;
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported NES ROM (mapper %u): %s\n", &mapper, path);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not read: %s\n", path);
+
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return 0;
-
-    }
-
-    data.rom_name = path;
-    data.rom_size = record.size;
-    data.rom = malloc(record.size);
-
-    if (!data.rom || fs_read_full(target, id, data.rom, record.size, 0) != record.size)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not read: %s\n", path);
-
-        return 0;
-
-    }
-
-    if (init_emulator(&emulator, &data, (audio) ? rate : 48000) < 0)
-    {
-
-        unsigned int mapper = emulator.mapper.mapper_num;
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported NES ROM (mapper %u): %s\n", &mapper, path);
-
-        return 0;
-
-    }
-
-    if ((data.rom[6] & 0x02) && emulator.mapper.PRG_RAM)
-    {
-
-        saved = malloc(emulator.mapper.RAM_size);
-
-        if (saved)
-        {
-
-            savesize = emulator.mapper.RAM_size;
-
-            setsavepath(path);
-            readsave();
-
-        }
 
     }
 
@@ -811,61 +840,67 @@ static void onpath(struct message *message)
 
         readconfig();
 
-        if (!keyboard || !timer || !video)
+        if (keyboard && timer && video)
+        {
+
+            if (port_init())
+            {
+
+                setupaudio();
+
+                if (load(message->source, path))
+                {
+
+                    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+                    channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
+                    channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
+                    channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
+                    channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
+
+                    if (wm && createscreen())
+                        showwindow(path->path);
+                    else
+                        enterfullscreen();
+
+                    if (config)
+                        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("nes"), "nes");
+
+                    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+                    run();
+                    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+                    checksave();
+
+                    if (config)
+                        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+                    if (fullscreen)
+                        leavefullscreen();
+
+                    if (screen)
+                        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+
+                }
+
+                destroyscreen();
+                port_destroy();
+
+            }
+
+            else
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
+
+            }
+
+        }
+
+        else
         {
 
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
 
-            return;
-
         }
-
-        if (!port_init())
-        {
-
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
-
-            return;
-
-        }
-
-        setupaudio();
-
-        if (load(message->source, path))
-        {
-
-            channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-            channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
-            channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
-            channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
-            channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
-
-            if (wm && createscreen())
-                showwindow(path->path);
-            else
-                enterfullscreen();
-
-            if (config)
-                channel_send(config, MESSAGE_TYPE_LINK, cstring_length("nes"), "nes");
-
-            channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-            run();
-            channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
-            checksave();
-
-            if (config)
-                channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
-
-            if (fullscreen)
-                leavefullscreen();
-
-            if (screen)
-                channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-
-        }
-
-        destroyscreen();
-        port_destroy();
 
     }
 

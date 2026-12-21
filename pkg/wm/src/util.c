@@ -33,11 +33,20 @@ int util_abs(int v)
 int util_clamp(int v, int min, int max)
 {
 
-    if (v < min)
+    if (v >= min)
+    {
+
+        if (v > max)
+            return max;
+
+    }
+
+    else
+    {
+
         return min;
 
-    if (v > max)
-        return max;
+    }
 
     return v;
 

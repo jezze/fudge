@@ -131,38 +131,51 @@ unsigned int section_create(char *name, unsigned int length)
 {
 
     unsigned int index = section_find(name, length);
-    struct section *section;
 
-    if (index)
-        return index;
-
-    if (nsections >= SECTION_MAX)
+    if (!index)
     {
 
-        core_error("Too many sections");
+        if (nsections < SECTION_MAX)
+        {
 
-        return 0;
+            if (length < SECTION_NAMESIZE)
+            {
+
+                struct section *section;
+
+                index = nsections++;
+                section = &sections[index];
+
+                buffer_copy(section->name, name, length);
+
+                section->name[length] = '\0';
+                section->length = length;
+                section->type = SECTION_TYPE_PROGBITS;
+                section->align = 1;
+
+            }
+
+            else
+            {
+
+                core_error("Section name too long");
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            core_error("Too many sections");
+
+            return 0;
+
+        }
 
     }
-
-    if (length >= SECTION_NAMESIZE)
-    {
-
-        core_error("Section name too long");
-
-        return 0;
-
-    }
-
-    index = nsections++;
-    section = &sections[index];
-
-    buffer_copy(section->name, name, length);
-
-    section->name[length] = '\0';
-    section->length = length;
-    section->type = SECTION_TYPE_PROGBITS;
-    section->align = 1;
 
     return index;
 
@@ -264,36 +277,39 @@ void section_emitbyte(unsigned int value)
 
     struct section *section = &sections[current];
 
-    if (!current)
+    if (current)
+    {
+
+        if (core_isfinal())
+        {
+
+            if (section->type == SECTION_TYPE_NOBITS)
+            {
+
+                if (value & 0xFF)
+                    core_errorlate("Non-zero value in nobits section");
+
+            }
+
+            else
+            {
+
+                cache_put(&section->data, section->fileoffset + section->size, value);
+
+            }
+
+        }
+
+        section->size++;
+
+    }
+
+    else
     {
 
         core_error("No section selected");
 
-        return;
-
     }
-
-    if (core_isfinal())
-    {
-
-        if (section->type == SECTION_TYPE_NOBITS)
-        {
-
-            if (value & 0xFF)
-                core_errorlate("Non-zero value in nobits section");
-
-        }
-
-        else
-        {
-
-            cache_put(&section->data, section->fileoffset + section->size, value);
-
-        }
-
-    }
-
-    section->size++;
 
 }
 
@@ -363,9 +379,6 @@ void section_emitexpr(struct expr expr, unsigned int size, unsigned int kind)
     unsigned int pcrel = (kind == CORE_RELOC_PCREL || kind == CORE_RELOC_BRANCH || kind == CORE_RELOC_CALL);
     struct num offset = (pcrel && !arch->rela) ? num_add(expr.value, num_make(size)) : expr.value;
     struct symbol *symbol;
-    unsigned int external;
-    unsigned int symbolindex;
-    unsigned int type;
 
     expr = expr_reduce(expr);
 
@@ -396,7 +409,82 @@ void section_emitexpr(struct expr expr, unsigned int size, unsigned int kind)
 
     }
 
-    if (!expr.add)
+    if (expr.add)
+    {
+
+        unsigned int external;
+
+        symbol = symbol_get(expr.add);
+
+        if (!(symbol->flags & SYMBOL_FLAG_DEFINED) && symbol_istemporary(expr.add))
+            core_errorlatesymbol("Undefined local symbol: ", expr.add);
+
+        external = symbol_isexternal(expr.add) || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section == SYMBOL_SECTION_COMMON;
+
+        if (!pcrel || external || symbol->section != current || expr.modifier != EXPR_MODIFIER_NONE)
+        {
+
+            if (!pcrel || kind != CORE_RELOC_BRANCH || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section != current || (symbol->flags & SYMBOL_FLAG_WEAK) || expr.modifier != EXPR_MODIFIER_NONE)
+            {
+
+                unsigned int symbolindex;
+                unsigned int type;
+
+                if (external)
+                {
+
+                    symbolindex = symbol->index;
+
+                }
+
+                else if ((sections[symbol->section].flags & SECTION_FLAG_MERGE) && !num_iszero(offset))
+                {
+
+                    symbol->flags |= SYMBOL_FLAG_RELOC;
+                    symbolindex = symbol->index;
+
+                }
+
+                else
+                {
+
+                    struct section *target = &sections[symbol->section];
+
+                    target->used = 1;
+                    symbolindex = target->symbolindex;
+                    expr.value = num_add(expr.value, symbol->value);
+
+                }
+
+                type = arch->reloctype(kind, size, expr.modifier, external);
+
+                if (!type)
+                    core_errorlate("Unsupported relocation");
+
+                addreloc(place, symbolindex, type, expr.value);
+                section_emitnum((arch->rela) ? num_make(0) : expr.value, size);
+
+            }
+
+            else
+            {
+
+                section_emitnum(num_sub(num_add(symbol->value, expr.value), num_make(place)), size);
+
+            }
+
+        }
+
+        else
+        {
+
+            section_emitnum(num_sub(num_add(symbol->value, expr.value), num_make(place)), size);
+
+        }
+
+    }
+
+    else
     {
 
         if (pcrel)
@@ -404,68 +492,7 @@ void section_emitexpr(struct expr expr, unsigned int size, unsigned int kind)
 
         section_emitnum(expr.value, size);
 
-        return;
-
     }
-
-    symbol = symbol_get(expr.add);
-
-    if (!(symbol->flags & SYMBOL_FLAG_DEFINED) && symbol_istemporary(expr.add))
-        core_errorlatesymbol("Undefined local symbol: ", expr.add);
-
-    external = symbol_isexternal(expr.add) || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section == SYMBOL_SECTION_COMMON;
-
-    if (pcrel && !external && symbol->section == current && expr.modifier == EXPR_MODIFIER_NONE)
-    {
-
-        section_emitnum(num_sub(num_add(symbol->value, expr.value), num_make(place)), size);
-
-        return;
-
-    }
-
-    if (pcrel && kind == CORE_RELOC_BRANCH && (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == current && !(symbol->flags & SYMBOL_FLAG_WEAK) && expr.modifier == EXPR_MODIFIER_NONE)
-    {
-
-        section_emitnum(num_sub(num_add(symbol->value, expr.value), num_make(place)), size);
-
-        return;
-
-    }
-
-    if (external)
-    {
-
-        symbolindex = symbol->index;
-
-    }
-
-    else if ((sections[symbol->section].flags & SECTION_FLAG_MERGE) && !num_iszero(offset))
-    {
-
-        symbol->flags |= SYMBOL_FLAG_RELOC;
-        symbolindex = symbol->index;
-
-    }
-
-    else
-    {
-
-        struct section *target = &sections[symbol->section];
-
-        target->used = 1;
-        symbolindex = target->symbolindex;
-        expr.value = num_add(expr.value, symbol->value);
-
-    }
-
-    type = arch->reloctype(kind, size, expr.modifier, external);
-
-    if (!type)
-        core_errorlate("Unsupported relocation");
-
-    addreloc(place, symbolindex, type, expr.value);
-    section_emitnum((arch->rela) ? num_make(0) : expr.value, size);
 
 }
 
@@ -474,26 +501,32 @@ void section_fill(unsigned int count, unsigned int value)
 
     struct section *section = &sections[current];
 
-    if (!current)
+    if (current)
+    {
+
+        if (core_isfinal() && (section->type != SECTION_TYPE_NOBITS || (value & 0xFF)))
+        {
+
+            while (count--)
+                section_emitbyte(value);
+
+        }
+
+        else
+        {
+
+            section->size += count;
+
+        }
+
+    }
+
+    else
     {
 
         core_error("No section selected");
 
-        return;
-
     }
-
-    if (!core_isfinal() || (section->type == SECTION_TYPE_NOBITS && !(value & 0xFF)))
-    {
-
-        section->size += count;
-
-        return;
-
-    }
-
-    while (count--)
-        section_emitbyte(value);
 
 }
 
@@ -536,16 +569,25 @@ unsigned int section_alignseq(void)
 unsigned int section_alignsbetween(unsigned int from, unsigned int to)
 {
 
-    unsigned int i;
-
-    if (to > SECTION_ALIGNS)
-        return 1;
-
-    for (i = from; i < to; i++)
+    if (to <= SECTION_ALIGNS)
     {
 
-        if (alignsection[i] == current)
-            return 1;
+        unsigned int i;
+
+        for (i = from; i < to; i++)
+        {
+
+            if (alignsection[i] == current)
+                return 1;
+
+        }
+
+    }
+
+    else
+    {
+
+        return 1;
 
     }
 
@@ -571,36 +613,43 @@ void section_align(unsigned int alignment, unsigned int fill, unsigned int hasfi
 {
 
     struct section *section = &sections[current];
-    unsigned int pad;
 
-    if (!current)
-        return;
-
-    if (naligns < SECTION_ALIGNS)
+    if (current)
     {
 
-        alignsection[naligns] = current;
-        alignpower[naligns] = powerof(alignment);
+        if (naligns < SECTION_ALIGNS)
+        {
+
+            alignsection[naligns] = current;
+            alignpower[naligns] = powerof(alignment);
+
+        }
+
+        naligns++;
+
+        if (alignment >= 2)
+        {
+
+            unsigned int pad;
+
+            section_recordalign(alignment);
+
+            pad = padding(section->size, alignment, max);
+            section->stretch += (int)pad - (int)padding(section->size - section->stretch, alignment, max);
+
+            if (pad)
+            {
+
+                if (!hasfill && (section->flags & SECTION_FLAG_EXEC))
+                    core_arch()->padding(pad, section->normal);
+                else
+                    section_fill(pad, fill);
+
+            }
+
+        }
 
     }
-
-    naligns++;
-
-    if (alignment < 2)
-        return;
-
-    section_recordalign(alignment);
-
-    pad = padding(section->size, alignment, max);
-    section->stretch += (int)pad - (int)padding(section->size - section->stretch, alignment, max);
-
-    if (!pad)
-        return;
-
-    if (!hasfill && (section->flags & SECTION_FLAG_EXEC))
-        core_arch()->padding(pad, section->normal);
-    else
-        section_fill(pad, fill);
 
 }
 

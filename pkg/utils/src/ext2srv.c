@@ -142,16 +142,25 @@ static char *readmeta(unsigned int sector)
 
     }
 
-    if (sendblockreadrequest(blocksize, sector, blocksize) != blocksize || blocksize > EXT2_MAXBLOCKSIZE)
+    if (sendblockreadrequest(blocksize, sector, blocksize) == blocksize && blocksize <= EXT2_MAXBLOCKSIZE)
+    {
+
+        slot = &cache[cachenext];
+        cachenext = (cachenext + 1) % CACHESLOTS;
+
+        buffer_copy(slot->data, blockbuffer, blocksize);
+
+        slot->sector = first;
+        slot->count = blocksize;
+
+    }
+
+    else
+    {
+
         return blockbuffer;
 
-    slot = &cache[cachenext];
-    cachenext = (cachenext + 1) % CACHESLOTS;
-
-    buffer_copy(slot->data, blockbuffer, blocksize);
-
-    slot->sector = first;
-    slot->count = blocksize;
+    }
 
     return slot->data;
 
@@ -408,40 +417,42 @@ static unsigned int allocblockgroup(unsigned int blockgroup)
 
     readblockgroup(&bg, blockgroup);
 
-    if (hasgroupchecksums() && (bg.flags & EXT2_GROUP_BLOCKUNINIT))
-        return 0;
-
-    if (bg.blockCountUnalloc)
+    if (!hasgroupchecksums() || !(bg.flags & EXT2_GROUP_BLOCKUNINIT))
     {
 
-        unsigned char *bitmap = (unsigned char *)blockbuffer;
-        unsigned int i;
-
-        sendblockreadrequest(blocksize, bg.blockUsageAddress, blocksize);
-
-        for (i = 0; i < sb.blockCountGroup; i++)
+        if (bg.blockCountUnalloc)
         {
 
-            unsigned int index = i / 8;
-            unsigned int bit = 1 << (i % 8);
+            unsigned char *bitmap = (unsigned char *)blockbuffer;
+            unsigned int i;
 
-            if (!(bitmap[index] & bit))
+            sendblockreadrequest(blocksize, bg.blockUsageAddress, blocksize);
+
+            for (i = 0; i < sb.blockCountGroup; i++)
             {
 
-                bitmap[index] |= bit;
+                unsigned int index = i / 8;
+                unsigned int bit = 1 << (i % 8);
 
-                sendblockwriterequest(blocksize, bg.blockUsageAddress, blocksize);
-                setblockusagechecksum(&bg, bitmap);
+                if (!(bitmap[index] & bit))
+                {
 
-                bg.blockCountUnalloc--;
+                    bitmap[index] |= bit;
 
-                writeblockgroup(&bg, blockgroup);
+                    sendblockwriterequest(blocksize, bg.blockUsageAddress, blocksize);
+                    setblockusagechecksum(&bg, bitmap);
 
-                sb.blockCountUnalloc--;
+                    bg.blockCountUnalloc--;
 
-                writesuperblock();
+                    writeblockgroup(&bg, blockgroup);
 
-                return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
+                    sb.blockCountUnalloc--;
+
+                    writesuperblock();
+
+                    return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
+
+                }
 
             }
 
@@ -460,43 +471,45 @@ static unsigned int allocnodegroup(unsigned int igroup)
 
     readblockgroup(&bg, igroup);
 
-    if (hasgroupchecksums() && (bg.flags & EXT2_GROUP_NODEUNINIT))
-        return 0;
-
-    if (bg.nodeCountUnalloc)
+    if (!hasgroupchecksums() || !(bg.flags & EXT2_GROUP_NODEUNINIT))
     {
 
-        unsigned char *bitmap = (unsigned char *)blockbuffer;
-        unsigned int i;
-
-        sendblockreadrequest(blocksize, bg.nodeUsageAddress, blocksize);
-
-        for (i = 0; i < sb.nodeCountGroup; i++)
+        if (bg.nodeCountUnalloc)
         {
 
-            unsigned int index = i / 8;
-            unsigned int bit = 1 << (i % 8);
+            unsigned char *bitmap = (unsigned char *)blockbuffer;
+            unsigned int i;
 
-            if (!(bitmap[index] & bit))
+            sendblockreadrequest(blocksize, bg.nodeUsageAddress, blocksize);
+
+            for (i = 0; i < sb.nodeCountGroup; i++)
             {
 
-                bitmap[index] |= bit;
+                unsigned int index = i / 8;
+                unsigned int bit = 1 << (i % 8);
 
-                sendblockwriterequest(blocksize, bg.nodeUsageAddress, blocksize);
-                setnodeusagechecksum(&bg, bitmap);
+                if (!(bitmap[index] & bit))
+                {
 
-                bg.nodeCountUnalloc--;
+                    bitmap[index] |= bit;
 
-                if (hasgroupchecksums() && i >= sb.nodeCountGroup - bg.nodeCountUnused)
-                    bg.nodeCountUnused = sb.nodeCountGroup - i - 1;
+                    sendblockwriterequest(blocksize, bg.nodeUsageAddress, blocksize);
+                    setnodeusagechecksum(&bg, bitmap);
 
-                writeblockgroup(&bg, igroup);
+                    bg.nodeCountUnalloc--;
 
-                sb.nodeCountUnalloc--;
+                    if (hasgroupchecksums() && i >= sb.nodeCountGroup - bg.nodeCountUnused)
+                        bg.nodeCountUnused = sb.nodeCountGroup - i - 1;
 
-                writesuperblock();
+                    writeblockgroup(&bg, igroup);
 
-                return igroup * sb.nodeCountGroup + i + 1;
+                    sb.nodeCountUnalloc--;
+
+                    writesuperblock();
+
+                    return igroup * sb.nodeCountGroup + i + 1;
+
+                }
 
             }
 
@@ -790,7 +803,6 @@ static unsigned int insertextent(struct ext2_extentheader *header, unsigned int 
     struct ext2_extent *extent = first;
     unsigned int entries = ext2_read16(&header->entries);
     unsigned int position = 0;
-    unsigned int i;
 
     while (position < entries && ext2_read32(&extent->block) <= index)
     {
@@ -826,17 +838,28 @@ static unsigned int insertextent(struct ext2_extentheader *header, unsigned int 
 
     }
 
-    if (entries == ext2_read16(&header->max))
+    if (entries != ext2_read16(&header->max))
+    {
+
+        unsigned int i;
+
+        for (i = entries; i > position; i--)
+            buffer_copy(first + i, first + i - 1, sizeof (struct ext2_extent));
+
+        ext2_write32(&extent->block, index);
+        ext2_write16(&extent->length, 1);
+        ext2_write16(&extent->startHigh, 0);
+        ext2_write32(&extent->start, sector);
+        ext2_write16(&header->entries, entries + 1);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    for (i = entries; i > position; i--)
-        buffer_copy(first + i, first + i - 1, sizeof (struct ext2_extent));
-
-    ext2_write32(&extent->block, index);
-    ext2_write16(&extent->length, 1);
-    ext2_write16(&extent->startHigh, 0);
-    ext2_write32(&extent->start, sector);
-    ext2_write16(&header->entries, entries + 1);
+    }
 
     return 1;
 
@@ -865,43 +888,66 @@ static unsigned int allocextent(struct ext2_node *node, unsigned int index, unsi
 
     leaf = findextentleaf((struct ext2_extentheader *)root.data, index);
 
-    if (!leaf.header || ext2_read16(&leaf.header->depth) || index < leaf.first)
-        return 0;
-
-    if (leaf.block)
-        buffer_copy(data, leaf.header, blocksize);
-
-    sector = allocblock((id - 1) / sb.nodeCountGroup);
-
-    if (!sector)
-        return 0;
-
-    if (!insertextent((leaf.block) ? (struct ext2_extentheader *)data : (struct ext2_extentheader *)root.data, index, sector))
+    if (leaf.header && !ext2_read16(&leaf.header->depth) && index >= leaf.first)
     {
 
-        freeblock(sector);
+        if (leaf.block)
+            buffer_copy(data, leaf.header, blocksize);
 
-        return 0;
+        sector = allocblock((id - 1) / sb.nodeCountGroup);
 
-    }
+        if (sector)
+        {
 
-    if (leaf.block)
-    {
+            if (insertextent((leaf.block) ? (struct ext2_extentheader *)data : (struct ext2_extentheader *)root.data, index, sector))
+            {
 
-        buffer_copy(blockbuffer, data, blocksize);
-        setextentchecksum(blockbuffer, node, id);
-        sendblockwriterequest(blocksize, leaf.block, blocksize);
+                if (leaf.block)
+                {
+
+                    buffer_copy(blockbuffer, data, blocksize);
+                    setextentchecksum(blockbuffer, node, id);
+                    sendblockwriterequest(blocksize, leaf.block, blocksize);
+
+                }
+
+                else
+                {
+
+                    setextentroot(node, &root);
+
+                }
+
+                node->sectorCount += blocksize / 512;
+
+            }
+
+            else
+            {
+
+                freeblock(sector);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
     else
     {
 
-        setextentroot(node, &root);
+        return 0;
 
     }
-
-    node->sectorCount += blocksize / 512;
 
     return sector;
 
@@ -912,80 +958,90 @@ static struct run getrun(struct ext2_node *node, unsigned int offset, unsigned i
 
     unsigned int index = offset / blocksize;
     unsigned int direct = index < 12;
-    unsigned int *entries;
-    unsigned int available;
-    unsigned int first;
     struct run run;
 
-    if (node->flags & EXT2_NODE_EXTENTS)
-        return getextentrun(node, index, max);
-
-    run.sector = 0;
-    run.blocks = 1;
-
-    if (direct)
+    if (!(node->flags & EXT2_NODE_EXTENTS))
     {
 
-        entries = node->pointer + index;
-        available = 12 - index;
+        unsigned int *entries;
+        unsigned int available;
+        unsigned int first;
 
-    }
+        run.sector = 0;
+        run.blocks = 1;
 
-    else
-    {
-
-        unsigned int slots = blocksize / 4;
-        unsigned int table;
-
-        index -= 12;
-
-        if (index < slots)
+        if (direct)
         {
 
-            table = node->singlyIndirectPointer;
-
-        }
-
-        else if (index - slots < slots * slots)
-        {
-
-            index -= slots;
-            table = getindirect(node->doublyIndirectPointer, index / slots);
+            entries = node->pointer + index;
+            available = 12 - index;
 
         }
 
         else
         {
 
-            index -= slots + slots * slots;
-            table = getindirect(getindirect(node->tripplyIndirectPointer, index / (slots * slots)), (index / slots) % slots);
+            unsigned int slots = blocksize / 4;
+            unsigned int table;
+
+            index -= 12;
+
+            if (index < slots)
+            {
+
+                table = node->singlyIndirectPointer;
+
+            }
+
+            else if (index - slots < slots * slots)
+            {
+
+                index -= slots;
+                table = getindirect(node->doublyIndirectPointer, index / slots);
+
+            }
+
+            else
+            {
+
+                index -= slots + slots * slots;
+                table = getindirect(getindirect(node->tripplyIndirectPointer, index / (slots * slots)), (index / slots) % slots);
+
+            }
+
+            if (!table)
+                return run;
+
+            entries = (unsigned int *)readmeta(table) + index % slots;
+            available = slots - index % slots;
 
         }
 
-        if (!table)
-            return run;
+        if (available > max)
+            available = max;
 
-        entries = (unsigned int *)readmeta(table) + index % slots;
-        available = slots - index % slots;
+        first = (direct) ? entries[0] : ext2_read32(entries);
+
+        for (run.blocks = 1; run.blocks < available; run.blocks++)
+        {
+
+            unsigned int next = (direct) ? entries[run.blocks] : ext2_read32(&entries[run.blocks]);
+
+            if (next != ((first) ? first + run.blocks : 0))
+                break;
+
+        }
+
+        run.sector = first;
 
     }
 
-    if (available > max)
-        available = max;
-
-    first = (direct) ? entries[0] : ext2_read32(entries);
-
-    for (run.blocks = 1; run.blocks < available; run.blocks++)
+    else
     {
 
-        unsigned int next = (direct) ? entries[run.blocks] : ext2_read32(&entries[run.blocks]);
-
-        if (next != ((first) ? first + run.blocks : 0))
-            break;
+        return getextentrun(node, index, max);
 
     }
-
-    run.sector = first;
 
     return run;
 
@@ -1071,76 +1127,91 @@ static unsigned int allocsector(struct ext2_node *node, unsigned int offset, uns
     unsigned int igroup = (id - 1) / sb.nodeCountGroup;
     unsigned int index = offset / blocksize;
     unsigned int slots = blocksize / 4;
-    unsigned int depth;
     unsigned int table;
 
-    if (node->flags & EXT2_NODE_EXTENTS)
-        return allocextent(node, index, id);
-
-    if (index < 12)
+    if (!(node->flags & EXT2_NODE_EXTENTS))
     {
 
-        unsigned int sector = allocblock(igroup);
-
-        if (sector)
+        if (index >= 12)
         {
 
-            node->pointer[index] = sector;
-            node->sectorCount += blocksize / 512;
+            unsigned int depth;
+
+            index -= 12;
+
+            if (index < slots)
+            {
+
+                if (!node->singlyIndirectPointer)
+                    node->singlyIndirectPointer = alloctable(node, igroup);
+
+                table = node->singlyIndirectPointer;
+                depth = 1;
+
+            }
+
+            else if (index - slots < slots * slots)
+            {
+
+                if (!node->doublyIndirectPointer)
+                    node->doublyIndirectPointer = alloctable(node, igroup);
+
+                index -= slots;
+                table = node->doublyIndirectPointer;
+                depth = 2;
+
+            }
+
+            else
+            {
+
+                if (!node->tripplyIndirectPointer)
+                    node->tripplyIndirectPointer = alloctable(node, igroup);
+
+                index -= slots + slots * slots;
+                table = node->tripplyIndirectPointer;
+                depth = 3;
+
+            }
+
+            for (; table && depth; depth--)
+            {
+
+                unsigned int divisor = 1;
+                unsigned int i;
+
+                for (i = 1; i < depth; i++)
+                    divisor *= slots;
+
+                table = allocentry(node, table, (index / divisor) % slots, depth > 1, igroup);
+
+            }
 
         }
 
-        return sector;
+        else
+        {
 
-    }
+            unsigned int sector = allocblock(igroup);
 
-    index -= 12;
+            if (sector)
+            {
 
-    if (index < slots)
-    {
+                node->pointer[index] = sector;
+                node->sectorCount += blocksize / 512;
 
-        if (!node->singlyIndirectPointer)
-            node->singlyIndirectPointer = alloctable(node, igroup);
+            }
 
-        table = node->singlyIndirectPointer;
-        depth = 1;
+            return sector;
 
-    }
-
-    else if (index - slots < slots * slots)
-    {
-
-        if (!node->doublyIndirectPointer)
-            node->doublyIndirectPointer = alloctable(node, igroup);
-
-        index -= slots;
-        table = node->doublyIndirectPointer;
-        depth = 2;
+        }
 
     }
 
     else
     {
 
-        if (!node->tripplyIndirectPointer)
-            node->tripplyIndirectPointer = alloctable(node, igroup);
-
-        index -= slots + slots * slots;
-        table = node->tripplyIndirectPointer;
-        depth = 3;
-
-    }
-
-    for (; table && depth; depth--)
-    {
-
-        unsigned int divisor = 1;
-        unsigned int i;
-
-        for (i = 1; i < depth; i++)
-            divisor *= slots;
-
-        table = allocentry(node, table, (index / divisor) % slots, depth > 1, igroup);
+        return allocextent(node, index, id);
 
     }
 
@@ -1538,7 +1609,16 @@ static unsigned int readfile(struct ext2_node *node, unsigned int roffset, unsig
 
         struct span span = getspan(node, roffset, rcount, capacity);
 
-        if (span.sector)
+        if (!span.sector)
+        {
+
+            buffer_clear(data, span.count);
+
+            return span.count;
+
+        }
+
+        else
         {
 
             sendblockreadrequest(span.blocks * blocksize, span.sector, blocksize);
@@ -1546,10 +1626,6 @@ static unsigned int readfile(struct ext2_node *node, unsigned int roffset, unsig
             return buffer_write(data, capacity, blockbuffer + roffset % blocksize, span.count, 0);
 
         }
-
-        buffer_clear(data, span.count);
-
-        return span.count;
 
     }
 
@@ -1564,79 +1640,91 @@ static void cleartail(struct ext2_node *node, unsigned int roffset)
     unsigned int sector = getsector(node, node->sizeLow);
     unsigned int count = blocksize - blockoffset;
 
-    if (!blockoffset || !sector)
-        return;
+    if (blockoffset && sector)
+    {
 
-    if (count > roffset - node->sizeLow)
-        count = roffset - node->sizeLow;
+        if (count > roffset - node->sizeLow)
+            count = roffset - node->sizeLow;
 
-    sendblockreadrequest(blocksize, sector, blocksize);
-    buffer_clear(blockbuffer + blockoffset, count);
-    sendblockwriterequest(blocksize, sector, blocksize);
+        sendblockreadrequest(blocksize, sector, blocksize);
+        buffer_clear(blockbuffer + blockoffset, count);
+        sendblockwriterequest(blocksize, sector, blocksize);
+
+    }
 
 }
 
 static unsigned int writefile(struct ext2_node *node, unsigned int roffset, unsigned int rcount, unsigned int rid, void *data)
 {
 
-    unsigned int changed = 0;
     unsigned int total = 0;
 
-    if (node->sizeHigh)
-        return 0;
-
-    if (roffset > node->sizeLow)
-        cleartail(node, roffset);
-
-    while (total < rcount)
+    if (!node->sizeHigh)
     {
 
-        unsigned int offset = roffset + total;
-        unsigned int blockoffset = offset % blocksize;
-        unsigned int sector = getsector(node, offset);
-        unsigned int count = rcount - total;
+        unsigned int changed = 0;
 
-        if (count > blocksize - blockoffset)
-            count = blocksize - blockoffset;
+        if (roffset > node->sizeLow)
+            cleartail(node, roffset);
 
-        if (sector)
+        while (total < rcount)
         {
 
-            if (count < blocksize)
-                sendblockreadrequest(blocksize, sector, blocksize);
+            unsigned int offset = roffset + total;
+            unsigned int blockoffset = offset % blocksize;
+            unsigned int sector = getsector(node, offset);
+            unsigned int count = rcount - total;
+
+            if (count > blocksize - blockoffset)
+                count = blocksize - blockoffset;
+
+            if (sector)
+            {
+
+                if (count < blocksize)
+                    sendblockreadrequest(blocksize, sector, blocksize);
+
+            }
+
+            else
+            {
+
+                sector = allocsector(node, offset, rid);
+                changed = 1;
+
+                if (!sector)
+                    break;
+
+                buffer_clear(blockbuffer, blocksize);
+
+            }
+
+            buffer_copy(blockbuffer + blockoffset, (char *)data + total, count);
+            sendblockwriterequest(blocksize, sector, blocksize);
+
+            total += count;
 
         }
 
-        else
+        if (roffset + total > node->sizeLow)
         {
 
-            sector = allocsector(node, offset, rid);
+            node->sizeLow = roffset + total;
             changed = 1;
 
-            if (!sector)
-                break;
-
-            buffer_clear(blockbuffer, blocksize);
-
         }
 
-        buffer_copy(blockbuffer + blockoffset, (char *)data + total, count);
-        sendblockwriterequest(blocksize, sector, blocksize);
-
-        total += count;
+        if (changed)
+            simplewrite(node, rid, 0);
 
     }
 
-    if (roffset + total > node->sizeLow)
+    else
     {
 
-        node->sizeLow = roffset + total;
-        changed = 1;
+        return 0;
 
     }
-
-    if (changed)
-        simplewrite(node, rid, 0);
 
     return total;
 
@@ -1738,75 +1826,113 @@ static unsigned int createnode(unsigned int parentid, unsigned int type, char *n
 
     unsigned int directory = type == RECORD_TYPE_DIRECTORY;
     struct ext2_node parent;
-    struct ext2_node node;
     unsigned int id;
 
     simpleread(&parent, parentid);
 
-    if ((parent.type & 0xF000) != 0x4000 || (type != RECORD_TYPE_NORMAL && !directory))
-        return 0;
-
-    id = matchentry(&parent, name, length);
-
-    if (id)
+    if ((parent.type & 0xF000) == 0x4000 && (type == RECORD_TYPE_NORMAL || directory))
     {
 
-        simpleread(&node, id);
+        struct ext2_node node;
 
-        return ((node.type & 0xF000) == ((directory) ? 0x4000 : 0x8000)) ? id : 0;
+        id = matchentry(&parent, name, length);
 
-    }
-
-    if (parent.flags & EXT2_NODE_INDEX)
-        return 0;
-
-    id = allocnode((parentid - 1) / sb.nodeCountGroup);
-
-    if (!id)
-        return 0;
-
-    buffer_clear(&node, sizeof (struct ext2_node));
-
-    node.type = (directory) ? 0x41ED : 0x81A4;
-    node.hardCount = (directory) ? 2 : 1;
-
-    simplewrite(&node, id, 1);
-
-    if (directory)
-    {
-
-        if (!addentry(&node, id, id, 1, 2, ".") || !addentry(&node, id, parentid, 2, 2, ".."))
+        if (!id)
         {
 
-            dropnode(&node, id);
+            if (!(parent.flags & EXT2_NODE_INDEX))
+            {
 
-            return 0;
+                id = allocnode((parentid - 1) / sb.nodeCountGroup);
+
+                if (id)
+                {
+
+                    buffer_clear(&node, sizeof (struct ext2_node));
+
+                    node.type = (directory) ? 0x41ED : 0x81A4;
+                    node.hardCount = (directory) ? 2 : 1;
+
+                    simplewrite(&node, id, 1);
+
+                    if (directory)
+                    {
+
+                        if (!addentry(&node, id, id, 1, 2, ".") || !addentry(&node, id, parentid, 2, 2, ".."))
+                        {
+
+                            dropnode(&node, id);
+
+                            return 0;
+
+                        }
+
+                        simplewrite(&node, id, 0);
+
+                    }
+
+                    if (addentry(&parent, parentid, id, length, (directory) ? 2 : 1, name))
+                    {
+
+                        if (directory)
+                        {
+
+                            parent.hardCount++;
+
+                            adddirectorycount(id);
+
+                        }
+
+                        simplewrite(&parent, parentid, 0);
+
+                    }
+
+                    else
+                    {
+
+                        dropnode(&node, id);
+
+                        return 0;
+
+                    }
+
+                }
+
+                else
+                {
+
+                    return 0;
+
+                }
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
 
         }
 
-        simplewrite(&node, id, 0);
+        else
+        {
+
+            simpleread(&node, id);
+
+            return ((node.type & 0xF000) == ((directory) ? 0x4000 : 0x8000)) ? id : 0;
+
+        }
 
     }
 
-    if (!addentry(&parent, parentid, id, length, (directory) ? 2 : 1, name))
+    else
     {
-
-        dropnode(&node, id);
 
         return 0;
 
     }
-
-    if (directory)
-    {
-
-        parent.hardCount++;
-
-        adddirectorycount(id);
-
-    }
-
-    simplewrite(&parent, parentid, 0);
 
     return id;
 
@@ -1891,50 +2017,53 @@ static void freeextents(struct ext2_extentheader *header, unsigned int size, uns
 {
 
     unsigned int entries = ext2_read16(&header->entries);
-    unsigned int i;
 
-    if (!isextentheader(header, size) || level > EXT2_EXTENTMAXDEPTH)
-        return;
-
-    if (ext2_read16(&header->depth))
+    if (isextentheader(header, size) && level <= EXT2_EXTENTMAXDEPTH)
     {
 
-        struct ext2_extentindex *entry = (struct ext2_extentindex *)(header + 1);
+        unsigned int i;
 
-        for (i = 0; i < entries; i++, entry++)
+        if (ext2_read16(&header->depth))
         {
 
-            unsigned int leaf = ext2_read32(&entry->leaf);
-            char data[EXT2_MAXBLOCKSIZE];
+            struct ext2_extentindex *entry = (struct ext2_extentindex *)(header + 1);
 
-            if (ext2_read16(&entry->leafHigh) || sendblockreadrequest(blocksize, leaf, blocksize) != blocksize)
-                continue;
+            for (i = 0; i < entries; i++, entry++)
+            {
 
-            buffer_copy(data, blockbuffer, blocksize);
-            freeextents((struct ext2_extentheader *)data, blocksize, level + 1);
-            freeblock(leaf);
+                unsigned int leaf = ext2_read32(&entry->leaf);
+                char data[EXT2_MAXBLOCKSIZE];
+
+                if (ext2_read16(&entry->leafHigh) || sendblockreadrequest(blocksize, leaf, blocksize) != blocksize)
+                    continue;
+
+                buffer_copy(data, blockbuffer, blocksize);
+                freeextents((struct ext2_extentheader *)data, blocksize, level + 1);
+                freeblock(leaf);
+
+            }
 
         }
 
-    }
-
-    else
-    {
-
-        struct ext2_extent *extent = (struct ext2_extent *)(header + 1);
-
-        for (i = 0; i < entries; i++, extent++)
+        else
         {
 
-            unsigned int start = ext2_read32(&extent->start);
-            unsigned int length = getextentlength(extent);
-            unsigned int j;
+            struct ext2_extent *extent = (struct ext2_extent *)(header + 1);
 
-            if (ext2_read16(&extent->startHigh))
-                continue;
+            for (i = 0; i < entries; i++, extent++)
+            {
 
-            for (j = 0; j < length; j++)
-                freeblock(start + j);
+                unsigned int start = ext2_read32(&extent->start);
+                unsigned int length = getextentlength(extent);
+                unsigned int j;
+
+                if (ext2_read16(&extent->startHigh))
+                    continue;
+
+                for (j = 0; j < length; j++)
+                    freeblock(start + j);
+
+            }
 
         }
 
@@ -1948,136 +2077,170 @@ static void freeattributes(unsigned int block)
     char *data = readmeta(block);
     unsigned int refcount = ext2_read32(data + EXT2_ATTRIBUTE_REFCOUNT);
 
-    if (ext2_read32(data) != EXT2_ATTRIBUTEMAGIC)
-        return;
-
-    if (refcount <= 1)
+    if (ext2_read32(data) == EXT2_ATTRIBUTEMAGIC)
     {
 
-        freeblock(block);
+        if (refcount > 1)
+        {
 
-        return;
+            buffer_copy(blockbuffer, data, blocksize);
+            ext2_write32(blockbuffer + EXT2_ATTRIBUTE_REFCOUNT, refcount - 1);
+
+            if (hasmetadatachecksums())
+            {
+
+                unsigned char number[8];
+
+                ext2_write32(number, block);
+                ext2_write32(number + 4, 0);
+                ext2_write32(blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, 0);
+                ext2_write32(blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, ext2_crc32c(ext2_crc32c(csumseed, number, 8), blockbuffer, blocksize));
+
+            }
+
+            sendblockwriterequest(blocksize, block, blocksize);
+
+        }
+
+        else
+        {
+
+            freeblock(block);
+
+        }
 
     }
-
-    buffer_copy(blockbuffer, data, blocksize);
-    ext2_write32(blockbuffer + EXT2_ATTRIBUTE_REFCOUNT, refcount - 1);
-
-    if (hasmetadatachecksums())
-    {
-
-        unsigned char number[8];
-
-        ext2_write32(number, block);
-        ext2_write32(number + 4, 0);
-        ext2_write32(blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, 0);
-        ext2_write32(blockbuffer + EXT2_ATTRIBUTE_CHECKSUM, ext2_crc32c(ext2_crc32c(csumseed, number, 8), blockbuffer, blocksize));
-
-    }
-
-    sendblockwriterequest(blocksize, block, blocksize);
 
 }
 
 static unsigned int removenode(unsigned int parentid, unsigned int id)
 {
 
-    struct ext2_node parent;
-    struct ext2_node node;
-    unsigned int directory;
-    unsigned int i;
-
-    if (id == 2 || id == parentid)
-        return 0;
-
-    simpleread(&parent, parentid);
-    simpleread(&node, id);
-
-    if ((parent.type & 0xF000) != 0x4000)
-        return 0;
-
-    switch (node.type & 0xF000)
+    if (id != 2 && id != parentid)
     {
 
-    case 0x4000:
-        if (!isempty(&node))
+        struct ext2_node parent;
+        struct ext2_node node;
+
+        simpleread(&parent, parentid);
+        simpleread(&node, id);
+
+        if ((parent.type & 0xF000) == 0x4000)
+        {
+
+            unsigned int directory;
+
+            switch (node.type & 0xF000)
+            {
+
+            case 0x4000:
+                if (!isempty(&node))
+                    return 0;
+
+                directory = 1;
+
+                break;
+
+            case 0x8000:
+                directory = 0;
+
+                break;
+
+            default:
+                return 0;
+
+            }
+
+            if (removeentry(&parent, parentid, id))
+            {
+
+                unsigned int i;
+
+                if (directory)
+                {
+
+                    parent.hardCount--;
+
+                    simplewrite(&parent, parentid, 0);
+
+                }
+
+                else if (node.hardCount > 1)
+                {
+
+                    node.hardCount--;
+
+                    simplewrite(&node, id, 0);
+
+                    return 1;
+
+                }
+
+                if (node.flags & EXT2_NODE_EXTENTS)
+                {
+
+                    struct extentroot root;
+
+                    getextentroot(&node, &root);
+                    freeextents((struct ext2_extentheader *)root.data, EXTENTROOTSIZE, 0);
+
+                }
+
+                else
+                {
+
+                    for (i = 0; i < 12; i++)
+                    {
+
+                        if (node.pointer[i])
+                            freeblock(node.pointer[i]);
+
+                    }
+
+                    if (node.singlyIndirectPointer)
+                        freeindirect(node.singlyIndirectPointer, 1);
+
+                    if (node.doublyIndirectPointer)
+                        freeindirect(node.doublyIndirectPointer, 2);
+
+                    if (node.tripplyIndirectPointer)
+                        freeindirect(node.tripplyIndirectPointer, 3);
+
+                }
+
+                if (node.extendedAttributes)
+                    freeattributes(node.extendedAttributes);
+
+                buffer_clear(&node, sizeof (struct ext2_node));
+                simplewrite(&node, id, 0);
+                freenode(id, directory);
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
             return 0;
 
-        directory = 1;
-
-        break;
-
-    case 0x8000:
-        directory = 0;
-
-        break;
-
-    default:
-        return 0;
-
-    }
-
-    if (!removeentry(&parent, parentid, id))
-        return 0;
-
-    if (directory)
-    {
-
-        parent.hardCount--;
-
-        simplewrite(&parent, parentid, 0);
-
-    }
-
-    else if (node.hardCount > 1)
-    {
-
-        node.hardCount--;
-
-        simplewrite(&node, id, 0);
-
-        return 1;
-
-    }
-
-    if (node.flags & EXT2_NODE_EXTENTS)
-    {
-
-        struct extentroot root;
-
-        getextentroot(&node, &root);
-        freeextents((struct ext2_extentheader *)root.data, EXTENTROOTSIZE, 0);
+        }
 
     }
 
     else
     {
 
-        for (i = 0; i < 12; i++)
-        {
-
-            if (node.pointer[i])
-                freeblock(node.pointer[i]);
-
-        }
-
-        if (node.singlyIndirectPointer)
-            freeindirect(node.singlyIndirectPointer, 1);
-
-        if (node.doublyIndirectPointer)
-            freeindirect(node.doublyIndirectPointer, 2);
-
-        if (node.tripplyIndirectPointer)
-            freeindirect(node.tripplyIndirectPointer, 3);
+        return 0;
 
     }
-
-    if (node.extendedAttributes)
-        freeattributes(node.extendedAttributes);
-
-    buffer_clear(&node, sizeof (struct ext2_node));
-    simplewrite(&node, id, 0);
-    freenode(id, directory);
 
     return 1;
 
@@ -2190,35 +2353,43 @@ static void onmain(struct message *message)
     if (block)
     {
 
-        if (!channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
-            return;
-
-        readsuperblock();
-
-        mode = ext2_validate((struct ext2_superblock *)blockbuffer);
-
-        if (mode)
+        if (channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
         {
 
-            if (sb.blockCount > (0xFFFFFFFF - partsector) / (blocksize / MESSAGE_SECTORSIZE) || ((sb.requiredFeatures & EXT2_INCOMPAT_64BIT) && sb.blockCountHigh))
+            readsuperblock();
+
+            mode = ext2_validate((struct ext2_superblock *)blockbuffer);
+
+            if (mode)
             {
 
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Volume too large: %s\n", config_getstring("service"));
+                if (sb.blockCount <= (0xFFFFFFFF - partsector) / (blocksize / MESSAGE_SECTORSIZE) && (!(sb.requiredFeatures & EXT2_INCOMPAT_64BIT) || !sb.blockCountHigh))
+                {
 
-                return;
+                    if (channel_announce(config_getstring("service")))
+                    {
+
+                        channel_hold();
+
+                    }
+
+                    else
+                    {
+
+                        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Volume too large: %s\n", config_getstring("service"));
+
+                }
 
             }
-
-            if (!channel_announce(config_getstring("service")))
-            {
-
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
-
-                return;
-
-            }
-
-            channel_hold();
 
         }
 

@@ -126,44 +126,50 @@ void core_define(unsigned int index, unsigned int section, struct num value, uns
 
     struct symbol *symbol = symbol_get(index);
 
-    if (!equate && (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->pass == pass)
+    if (equate || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->pass != pass)
+    {
+
+        if (!(symbol->flags & SYMBOL_FLAG_COMMON))
+        {
+
+            if (!(symbol->flags & SYMBOL_FLAG_EQUATE) && (!(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section != section || !num_equal(symbol->value, value)))
+                changed = 1;
+
+            if (!equate && section == section_current())
+            {
+
+                if ((symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == section)
+                    section_setstretch((int)(value.low - symbol->value.low));
+
+                symbol->alignseq = section_alignseq();
+
+            }
+
+            symbol->section = section;
+            symbol->value = value;
+            symbol->pass = pass;
+            symbol->flags |= SYMBOL_FLAG_DEFINED;
+
+            if (equate)
+                symbol->flags |= SYMBOL_FLAG_EQUATE;
+
+        }
+
+        else
+        {
+
+            core_error("Symbol already defined as common");
+
+        }
+
+    }
+
+    else
     {
 
         errorsymbol("Symbol already defined: ", index);
 
-        return;
-
     }
-
-    if (symbol->flags & SYMBOL_FLAG_COMMON)
-    {
-
-        core_error("Symbol already defined as common");
-
-        return;
-
-    }
-
-    if (!(symbol->flags & SYMBOL_FLAG_EQUATE) && (!(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section != section || !num_equal(symbol->value, value)))
-        changed = 1;
-
-    if (!equate && section == section_current())
-    {
-
-        if ((symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == section)
-            section_setstretch((int)(value.low - symbol->value.low));
-
-        symbol->alignseq = section_alignseq();
-
-    }
-
-    symbol->section = section;
-    symbol->value = value;
-    symbol->pass = pass;
-    symbol->flags |= SYMBOL_FLAG_DEFINED;
-
-    if (equate)
-        symbol->flags |= SYMBOL_FLAG_EQUATE;
 
 }
 
@@ -251,72 +257,91 @@ static void statement(struct line *line)
 {
 
     unsigned int skipping = directive_skipping();
-    struct token name;
-    unsigned int macro;
 
     section_setdot();
     labels(line, skipping);
 
-    if (line_atend(line))
-        return;
-
-    name = line_ident(line);
-
-    if (!name.length)
+    if (!line_atend(line))
     {
 
-        if (!skipping)
-            core_errortoken("Invalid statement: ", line, line_rest(line));
+        struct token name;
 
-        return;
+        name = line_ident(line);
+
+        if (name.length)
+        {
+
+            if (!skipping)
+            {
+
+                if (line_text(line, name)[0] != '.' || name.length <= 1)
+                {
+
+                    line_skipspace(line);
+
+                    if (line_peek(line) != '=' || line_peekat(line, 1) == '=')
+                    {
+
+                        unsigned int macro;
+
+                        macro = input_findmacro(line_text(line, name), name.length);
+
+                        if (macro >= INPUT_MACROS)
+                        {
+
+                            arch->instruction(line, name);
+
+                        }
+
+                        else
+                        {
+
+                            input_expand(macro, line);
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        line->offset++;
+
+                        directive_equate(line, name);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    if (!directive_handle(line, name) && !arch->directive(line, name))
+                        core_errortoken("Unknown directive: ", line, name);
+
+                }
+
+            }
+
+            else
+            {
+
+                if (directive_isconditional(line, name))
+                    directive_handle(line, name);
+
+            }
+
+        }
+
+        else
+        {
+
+            if (!skipping)
+                core_errortoken("Invalid statement: ", line, line_rest(line));
+
+        }
 
     }
-
-    if (skipping)
-    {
-
-        if (directive_isconditional(line, name))
-            directive_handle(line, name);
-
-        return;
-
-    }
-
-    if (line_text(line, name)[0] == '.' && name.length > 1)
-    {
-
-        if (!directive_handle(line, name) && !arch->directive(line, name))
-            core_errortoken("Unknown directive: ", line, name);
-
-        return;
-
-    }
-
-    line_skipspace(line);
-
-    if (line_peek(line) == '=' && line_peekat(line, 1) != '=')
-    {
-
-        line->offset++;
-
-        directive_equate(line, name);
-
-        return;
-
-    }
-
-    macro = input_findmacro(line_text(line, name), name.length);
-
-    if (macro < INPUT_MACROS)
-    {
-
-        input_expand(macro, line);
-
-        return;
-
-    }
-
-    arch->instruction(line, name);
 
 }
 
@@ -374,28 +399,40 @@ unsigned int core_run(struct arch *current)
 
     }
 
-    if (pass > PASSES)
+    if (pass <= PASSES)
+    {
+
+        if (elf_layout())
+        {
+
+            final = 1;
+            pass++;
+
+            runpass();
+
+            if (!errors && section_changed())
+                core_error("Internal error: final pass changed layout");
+
+            if (!errors)
+                elf_finish();
+
+        }
+
+        else
+        {
+
+            return errors + 1;
+
+        }
+
+    }
+
+    else
     {
 
         core_error("Code size did not converge");
 
-        return errors;
-
     }
-
-    if (!elf_layout())
-        return errors + 1;
-
-    final = 1;
-    pass++;
-
-    runpass();
-
-    if (!errors && section_changed())
-        core_error("Internal error: final pass changed layout");
-
-    if (!errors)
-        elf_finish();
 
     return errors;
 

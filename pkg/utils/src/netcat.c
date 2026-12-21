@@ -16,32 +16,35 @@ static void onconsoledata(struct message *message)
     struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
     unsigned char data[MESSAGE_CONSOLESIZE];
     unsigned int count = (consoledata) ? buffer_read(data, MESSAGE_CONSOLESIZE, consoledata->data, consoledata->count, 0) : 0;
-    unsigned int i;
 
-    if (!ethernet || !remotes[0].resolved)
-        return;
-
-    for (i = 0; i < count; i++)
+    if (ethernet && remotes[0].resolved)
     {
 
-        switch (data[i])
+        unsigned int i;
+
+        for (i = 0; i < count; i++)
         {
 
-        case '\0':
-        case '\f':
-        case '\t':
-        case '\b':
-        case 0x7F:
-            break;
+            switch (data[i])
+            {
 
-        case '\r':
-            data[i] = '\n';
+            case '\0':
+            case '\f':
+            case '\t':
+            case '\b':
+            case 0x7F:
+                break;
 
-        default:
-            if (socket_send_tcp(ethernet, &local, &remotes[0], &gateway, 1, &data[i]))
-                channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
+            case '\r':
+                data[i] = '\n';
 
-            break;
+            default:
+                if (socket_send_tcp(ethernet, &local, &remotes[0], &gateway, 1, &data[i]))
+                    channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
+
+                break;
+
+            }
 
         }
 

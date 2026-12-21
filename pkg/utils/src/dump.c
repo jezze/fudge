@@ -79,21 +79,24 @@ static void onpath(struct message *message)
     if (path)
     {
 
-        unsigned char data[MESSAGE_SIZE];
-        unsigned int offset;
-        unsigned int count;
+        if (path->id)
+        {
 
-        if (!path->id)
+            unsigned char data[MESSAGE_SIZE];
+            unsigned int offset;
+            unsigned int count;
+
+            for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
+                print(message->source, data, count);
+
+        }
+
+        else
         {
 
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
-            return;
-
         }
-
-        for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
-            print(message->source, data, count);
 
     }
 

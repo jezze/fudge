@@ -123,14 +123,32 @@ static unsigned int isscrollablex(struct widget *widget)
 static unsigned int getshade(struct widget *widget)
 {
 
-    if (widget->attributes.mode == ATTR_MODE_DISABLED)
+    if (widget->attributes.mode != ATTR_MODE_DISABLED)
+    {
+
+        if (!isfocused(widget))
+        {
+
+            if (widget == hoverwidget)
+                return SHADE_HOVER;
+
+        }
+
+        else
+        {
+
+            return SHADE_FOCUS;
+
+        }
+
+    }
+
+    else
+    {
+
         return SHADE_DISABLED;
 
-    if (isfocused(widget))
-        return SHADE_FOCUS;
-
-    if (widget == hoverwidget)
-        return SHADE_HOVER;
+    }
 
     return SHADE_NORMAL;
 
@@ -168,21 +186,23 @@ static void blithoverframe(struct blit_display *display, struct util_region *reg
     int left = region->position.x + 1;
     int right = region->position.x + (int)region->size.w - 2;
 
-    if (shade != SHADE_HOVER || line < top || line > bottom)
-        return;
-
-    if (line == top || line == bottom)
+    if (shade == SHADE_HOVER && line >= top && line <= bottom)
     {
 
-        blit_tintline(display, color, util_max(x0, left), util_min(x2, right + 1));
+        if (line == top || line == bottom)
+        {
 
-    }
+            blit_tintline(display, color, util_max(x0, left), util_min(x2, right + 1));
 
-    else
-    {
+        }
 
-        blit_tintline(display, color, util_max(x0, left), util_min(x2, left + 1));
-        blit_tintline(display, color, util_max(x0, right), util_min(x2, right + 1));
+        else
+        {
+
+            blit_tintline(display, color, util_max(x0, left), util_min(x2, left + 1));
+            blit_tintline(display, color, util_max(x0, right), util_min(x2, right + 1));
+
+        }
 
     }
 
@@ -799,17 +819,20 @@ static void place(struct widget *widget, struct util_region *placement, struct u
         widget->scroll.x = util_clamp(widget->scroll.x, 0, scrollmaxx);
         widget->scroll.y = util_clamp(widget->scroll.y, 0, widget->scrollmax);
 
-        if (widget->scroll.x != scroll.x || widget->scroll.y != scroll.y)
+        if (widget->scroll.x == scroll.x && widget->scroll.y == scroll.y)
+        {
+
+            if (widget_hasscrollbar(widget))
+                placethumb(widget, view.size.h);
+
+        }
+
+        else
         {
 
             place(widget, placement, clip);
 
-            return;
-
         }
-
-        if (widget_hasscrollbar(widget))
-            placethumb(widget, view.size.h);
 
     }
 
@@ -1514,68 +1537,86 @@ struct util_region render_update(struct blit_display *display)
     struct area clipped;
     int line;
 
-    if (!hasdamage)
-        return util_region(0, 0, 0, 0);
-
-    clipped.position0.x = util_clamp(area.position0.x, display->region.position.x, display->region.position.x + (int)display->region.size.w);
-    clipped.position0.y = util_clamp(area.position0.y, display->region.position.y, display->region.position.y + (int)display->region.size.h);
-    clipped.position2.x = util_clamp(area.position2.x, display->region.position.x, display->region.position.x + (int)display->region.size.w);
-    clipped.position2.y = util_clamp(area.position2.y, display->region.position.y, display->region.position.y + (int)display->region.size.h);
-
-    if (clipped.position0.x >= clipped.position2.x || clipped.position0.y >= clipped.position2.y)
-        return util_region(0, 0, 0, 0);
-
-    while ((current = pool_next(current)) && ndamaged < POOL_WIDGETS)
+    if (hasdamage)
     {
 
-        struct widget *widget = current->data;
-        struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);
+        clipped.position0.x = util_clamp(area.position0.x, display->region.position.x, display->region.position.x + (int)display->region.size.w);
+        clipped.position0.y = util_clamp(area.position0.y, display->region.position.y, display->region.position.y + (int)display->region.size.h);
+        clipped.position2.x = util_clamp(area.position2.x, display->region.position.x, display->region.position.x + (int)display->region.size.w);
+        clipped.position2.y = util_clamp(area.position2.y, display->region.position.y, display->region.position.y + (int)display->region.size.h);
 
-        if (visible.position.x < clipped.position2.x && visible.position.x + (int)visible.size.w > clipped.position0.x)
+        if (clipped.position0.x < clipped.position2.x && clipped.position0.y < clipped.position2.y)
         {
 
-            if (visible.position.y < clipped.position2.y && visible.position.y + (int)visible.size.h > clipped.position0.y)
+            while ((current = pool_next(current)) && ndamaged < POOL_WIDGETS)
             {
 
-                struct damaged *entry = &damaged[ndamaged++];
+                struct widget *widget = current->data;
+                struct util_region visible = util_region_intersection(&widget->placement, &widget->clip);
 
-                entry->widget = widget;
-                entry->scrollbar = widget_hasscrollbar(widget);
-                entry->x0 = util_max(visible.position.x, clipped.position0.x);
-                entry->x2 = util_min(visible.position.x + visible.size.w, clipped.position2.x);
-                entry->y0 = visible.position.y;
-                entry->y2 = visible.position.y + visible.size.h;
+                if (visible.position.x < clipped.position2.x && visible.position.x + (int)visible.size.w > clipped.position0.x)
+                {
+
+                    if (visible.position.y < clipped.position2.y && visible.position.y + (int)visible.size.h > clipped.position0.y)
+                    {
+
+                        struct damaged *entry = &damaged[ndamaged++];
+
+                        entry->widget = widget;
+                        entry->scrollbar = widget_hasscrollbar(widget);
+                        entry->x0 = util_max(visible.position.x, clipped.position0.x);
+                        entry->x2 = util_min(visible.position.x + visible.size.w, clipped.position2.x);
+                        entry->y0 = visible.position.y;
+                        entry->y2 = visible.position.y + visible.size.h;
+
+                    }
+
+                }
 
             }
+
+            for (line = clipped.position0.y; line < clipped.position2.y; line++)
+            {
+
+                unsigned int i;
+
+                for (i = 0; i < ndamaged; i++)
+                {
+
+                    struct damaged *entry = &damaged[i];
+
+                    if (line >= entry->y0 && line < entry->y2)
+                    {
+
+                        calls[entry->widget->type].render(display, entry->widget, line, entry->x0, entry->x2);
+
+                        if (entry->scrollbar)
+                            renderthumb(display, entry->widget, line, entry->x0, entry->x2);
+
+                    }
+
+                }
+
+                blit_mouse(display, mousetype, mouse.x, mouse.y, line, clipped.position0.x, clipped.position2.x);
+                blit(display, line, clipped.position0.x, clipped.position2.x);
+
+            }
+
+        }
+
+        else
+        {
+
+            return util_region(0, 0, 0, 0);
 
         }
 
     }
 
-    for (line = clipped.position0.y; line < clipped.position2.y; line++)
+    else
     {
 
-        unsigned int i;
-
-        for (i = 0; i < ndamaged; i++)
-        {
-
-            struct damaged *entry = &damaged[i];
-
-            if (line >= entry->y0 && line < entry->y2)
-            {
-
-                calls[entry->widget->type].render(display, entry->widget, line, entry->x0, entry->x2);
-
-                if (entry->scrollbar)
-                    renderthumb(display, entry->widget, line, entry->x0, entry->x2);
-
-            }
-
-        }
-
-        blit_mouse(display, mousetype, mouse.x, mouse.y, line, clipped.position0.x, clipped.position2.x);
-        blit(display, line, clipped.position0.x, clipped.position2.x);
+        return util_region(0, 0, 0, 0);
 
     }
 

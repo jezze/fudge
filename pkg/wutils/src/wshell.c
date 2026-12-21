@@ -193,11 +193,20 @@ static void put(struct terminal *terminal, unsigned char c)
 static unsigned char tocell(unsigned int codepoint)
 {
 
-    if (codepoint < 0x80 || (codepoint >= 0xA0 && codepoint < 0x100))
+    if (codepoint >= 0x80 && (codepoint < 0xA0 || codepoint >= 0x100))
+    {
+
+        if (codepoint == 0x20AC)
+            return 0x80;
+
+    }
+
+    else
+    {
+
         return codepoint;
 
-    if (codepoint == 0x20AC)
-        return 0x80;
+    }
 
     return '?';
 
@@ -279,60 +288,64 @@ static void savecursor(struct terminal *terminal)
 static void setscreen(struct terminal *terminal, unsigned int screen)
 {
 
-    if (screen == terminal->screen)
-        return;
-
-    if (screen)
+    if (screen != terminal->screen)
     {
 
-        terminal->screen = screen;
+        if (screen)
+        {
 
-        savecursor(terminal);
-        clearrows(terminal, 0, terminal->rows);
+            terminal->screen = screen;
+
+            savecursor(terminal);
+            clearrows(terminal, 0, terminal->rows);
+
+        }
+
+        else
+        {
+
+            terminal->screen = screen;
+
+            setcursor(terminal, terminal->saved.row, terminal->saved.column);
+
+        }
+
+        markall(terminal);
 
     }
-
-    else
-    {
-
-        terminal->screen = screen;
-
-        setcursor(terminal, terminal->saved.row, terminal->saved.column);
-
-    }
-
-    markall(terminal);
 
 }
 
 static void setmode(struct terminal *terminal, unsigned int on)
 {
 
-    unsigned int i;
-
-    if (!terminal->private)
-        return;
-
-    for (i = 0; i < terminal->nparams; i++)
+    if (terminal->private)
     {
 
-        switch (terminal->params[i])
+        unsigned int i;
+
+        for (i = 0; i < terminal->nparams; i++)
         {
 
-        case 47:
-        case 1047:
-        case 1049:
-            setscreen(terminal, on);
+            switch (terminal->params[i])
+            {
 
-            break;
+            case 47:
+            case 1047:
+            case 1049:
+                setscreen(terminal, on);
 
-        case 2048:
-            terminal->reports = on;
+                break;
 
-            if (on)
-                sendreport(terminal);
+            case 2048:
+                terminal->reports = on;
 
-            break;
+                if (on)
+                    sendreport(terminal);
+
+                break;
+
+            }
 
         }
 
@@ -478,7 +491,43 @@ static void feedcontrol(struct terminal *terminal, unsigned char c)
 static void feednormal(struct terminal *terminal, unsigned char c)
 {
 
-    if (c >= 0x80 && c < 0xC0)
+    if (c < 0x80 || c >= 0xC0)
+    {
+
+        if (terminal->pending)
+        {
+
+            terminal->pending = 0;
+
+            put(terminal, '?');
+
+        }
+
+        if (c >= 0xC0)
+        {
+
+            terminal->pending = (c >= 0xF0) ? 3 : (c >= 0xE0) ? 2 : 1;
+            terminal->codepoint = c & (0x3F >> terminal->pending);
+
+        }
+
+        else if (c < 0x20 || c == 0x7F)
+        {
+
+            feedcontrol(terminal, c);
+
+        }
+
+        else
+        {
+
+            put(terminal, c);
+
+        }
+
+    }
+
+    else
     {
 
         if (terminal->pending)
@@ -497,39 +546,6 @@ static void feednormal(struct terminal *terminal, unsigned char c)
             put(terminal, '?');
 
         }
-
-        return;
-
-    }
-
-    if (terminal->pending)
-    {
-
-        terminal->pending = 0;
-
-        put(terminal, '?');
-
-    }
-
-    if (c >= 0xC0)
-    {
-
-        terminal->pending = (c >= 0xF0) ? 3 : (c >= 0xE0) ? 2 : 1;
-        terminal->codepoint = c & (0x3F >> terminal->pending);
-
-    }
-
-    else if (c < 0x20 || c == 0x7F)
-    {
-
-        feedcontrol(terminal, c);
-
-    }
-
-    else
-    {
-
-        put(terminal, c);
 
     }
 
@@ -652,48 +668,57 @@ static void feed(struct terminal *terminal, void *buffer, unsigned int count)
 static unsigned int resize(struct terminal *terminal, unsigned int rows, unsigned int columns)
 {
 
-    unsigned int screen;
-    unsigned int row;
-
     rows = (rows < 1) ? 1 : (rows > ROWS) ? ROWS : rows;
     columns = (columns < 1) ? 1 : (columns > COLUMNS) ? COLUMNS : columns;
 
-    if (rows == terminal->rows && columns == terminal->columns)
+    if (rows != terminal->rows || columns != terminal->columns)
+    {
+
+        unsigned int screen;
+        unsigned int row;
+
+        if (terminal->cursor.row >= rows)
+        {
+
+            unsigned int count = terminal->cursor.row - rows + 1;
+
+            scrollup(terminal, count);
+
+            terminal->cursor.row -= count;
+
+        }
+
+        for (screen = 0; screen < SCREENS; screen++)
+        {
+
+            for (row = 0; row < ROWS; row++)
+                clearcells(terminal, screen, row, (row < rows) ? columns : 0, COLUMNS);
+
+        }
+
+        terminal->rows = rows;
+        terminal->columns = columns;
+
+        setcursor(terminal, terminal->cursor.row, terminal->cursor.column);
+
+        if (terminal->saved.row >= rows)
+            terminal->saved.row = rows - 1;
+
+        if (terminal->saved.column >= columns)
+            terminal->saved.column = columns - 1;
+
+        markall(terminal);
+
+        terminal->changed = 1;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (terminal->cursor.row >= rows)
-    {
-
-        unsigned int count = terminal->cursor.row - rows + 1;
-
-        scrollup(terminal, count);
-
-        terminal->cursor.row -= count;
-
     }
-
-    for (screen = 0; screen < SCREENS; screen++)
-    {
-
-        for (row = 0; row < ROWS; row++)
-            clearcells(terminal, screen, row, (row < rows) ? columns : 0, COLUMNS);
-
-    }
-
-    terminal->rows = rows;
-    terminal->columns = columns;
-
-    setcursor(terminal, terminal->cursor.row, terminal->cursor.column);
-
-    if (terminal->saved.row >= rows)
-        terminal->saved.row = rows - 1;
-
-    if (terminal->saved.column >= columns)
-        terminal->saved.column = columns - 1;
-
-    markall(terminal);
-
-    terminal->changed = 1;
 
     return 1;
 

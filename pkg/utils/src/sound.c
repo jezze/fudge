@@ -164,23 +164,25 @@ static int decode(struct wav *wav, void *data)
 static unsigned int checkwav(struct wav *wav)
 {
 
-    if (!wav->channels || !wav->rate || wav->align % wav->channels)
-        return 0;
-
-    wav->size = wav->align / wav->channels;
-
-    switch (wav->tag)
+    if (wav->channels && wav->rate && !(wav->align % wav->channels))
     {
 
-    case TAG_PCM:
-        return wav->size >= 1 && wav->size <= 4;
+        wav->size = wav->align / wav->channels;
 
-    case TAG_FLOAT:
-        return wav->size == 4 || wav->size == 8;
+        switch (wav->tag)
+        {
 
-    case TAG_ALAW:
-    case TAG_MULAW:
-        return wav->size == 1;
+        case TAG_PCM:
+            return wav->size >= 1 && wav->size <= 4;
+
+        case TAG_FLOAT:
+            return wav->size == 4 || wav->size == 8;
+
+        case TAG_ALAW:
+        case TAG_MULAW:
+            return wav->size == 1;
+
+        }
 
     }
 
@@ -213,16 +215,34 @@ static unsigned int choose(struct wav *wav, struct output *output)
 
     getinfo(&audioinfo);
 
-    if (!audioinfo.rate || audioinfo.bits != 16 || !audioinfo.channels || audioinfo.channels > CHANNELS)
+    if (audioinfo.rate && audioinfo.bits == 16 && audioinfo.channels && audioinfo.channels <= CHANNELS)
+    {
+
+        if (wav->tag != TAG_PCM || wav->size != 2 || wav->rate != audioinfo.rate || wav->channels != audioinfo.channels)
+        {
+
+            output->rate = audioinfo.rate;
+            output->channels = audioinfo.channels;
+            output->framesize = audioinfo.channels * 2;
+            output->count = 0;
+
+        }
+
+        else
+        {
+
+            return 1;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (wav->tag == TAG_PCM && wav->size == 2 && wav->rate == audioinfo.rate && wav->channels == audioinfo.channels)
-        return 1;
-
-    output->rate = audioinfo.rate;
-    output->channels = audioinfo.channels;
-    output->framesize = audioinfo.channels * 2;
-    output->count = 0;
+    }
 
     return 2;
 
@@ -344,17 +364,26 @@ static unsigned int readwav(struct wav *wav, unsigned int target, unsigned int i
     unsigned char fmt[FMTSIZE];
     unsigned int count = (size < FMTSIZE) ? size : FMTSIZE;
 
-    if (size < 16 || fs_read_full(target, id, fmt, count, offset) != count)
+    if (size >= 16 && fs_read_full(target, id, fmt, count, offset) == count)
+    {
+
+        wav->tag = read16(fmt);
+        wav->channels = read16(fmt + 2);
+        wav->rate = read32(fmt + 4);
+        wav->align = read16(fmt + 12);
+        wav->bits = read16(fmt + 14);
+
+        if (wav->tag == TAG_EXTENSIBLE && count >= FMTSIZE)
+            wav->tag = read16(fmt + 24);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    wav->tag = read16(fmt);
-    wav->channels = read16(fmt + 2);
-    wav->rate = read32(fmt + 4);
-    wav->align = read16(fmt + 12);
-    wav->bits = read16(fmt + 14);
-
-    if (wav->tag == TAG_EXTENSIBLE && count >= FMTSIZE)
-        wav->tag = read16(fmt + 24);
+    }
 
     return 1;
 
@@ -364,42 +393,46 @@ static void play(unsigned int source, struct wav *wav, unsigned int target, unsi
 {
 
     struct output output;
-    struct resampler resampler;
-    char buffer[MESSAGE_SIZE];
     unsigned int chunksize = MESSAGE_SIZE - MESSAGE_SIZE % wav->align;
     unsigned int passthrough;
-    unsigned int count;
 
     passthrough = choose(wav, &output);
 
-    if (!passthrough)
+    if (passthrough)
+    {
+
+        struct resampler resampler;
+        char buffer[MESSAGE_SIZE];
+        unsigned int count;
+
+        resampler.from = wav->rate;
+        resampler.to = (passthrough == 1) ? wav->rate : output.rate;
+        resampler.phase = 0;
+        resampler.started = 0;
+
+        while (offset < end && (count = fs_read_full(target, id, buffer, (end - offset < chunksize) ? end - offset : chunksize, offset)))
+        {
+
+            if (passthrough == 1)
+                senddata(count, buffer);
+            else
+                convert(wav, &output, &resampler, buffer, count);
+
+            offset += count;
+
+        }
+
+        if (passthrough == 2)
+            flush(&output);
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "No 16-bit format from audio service: %s\n", config_getstring("audio-service"));
 
-        return;
-
     }
-
-    resampler.from = wav->rate;
-    resampler.to = (passthrough == 1) ? wav->rate : output.rate;
-    resampler.phase = 0;
-    resampler.started = 0;
-
-    while (offset < end && (count = fs_read_full(target, id, buffer, (end - offset < chunksize) ? end - offset : chunksize, offset)))
-    {
-
-        if (passthrough == 1)
-            senddata(count, buffer);
-        else
-            convert(wav, &output, &resampler, buffer, count);
-
-        offset += count;
-
-    }
-
-    if (passthrough == 2)
-        flush(&output);
 
 }
 
@@ -407,47 +440,51 @@ static void playwav(unsigned int source, char *path, unsigned int target, unsign
 {
 
     struct riff riff;
-    struct chunk chunk;
-    struct wav wav;
     unsigned int offset = sizeof (struct riff);
-    unsigned int found = 0;
 
-    if (fs_read_full(target, id, &riff, sizeof (struct riff), 0) != sizeof (struct riff) || !buffer_match(riff.id, "RIFF", 4) || !buffer_match(riff.format, "WAVE", 4))
+    if (fs_read_full(target, id, &riff, sizeof (struct riff), 0) == sizeof (struct riff) && buffer_match(riff.id, "RIFF", 4) && buffer_match(riff.format, "WAVE", 4))
+    {
+
+        struct chunk chunk;
+        struct wav wav;
+        unsigned int found = 0;
+
+        while (fs_read_full(target, id, &chunk, sizeof (struct chunk), offset) == sizeof (struct chunk))
+        {
+
+            unsigned int size = read32(&chunk.size);
+
+            offset += sizeof (struct chunk);
+
+            if (buffer_match(chunk.id, "fmt ", 4))
+                found = readwav(&wav, target, id, offset, size);
+
+            if (buffer_match(chunk.id, "data", 4))
+            {
+
+                if (!found || !checkwav(&wav))
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported WAV file: %s\n", path);
+                else
+                    play(source, &wav, target, id, offset, (size > 0xFFFFFFFF - offset) ? 0xFFFFFFFF : offset + size);
+
+                return;
+
+            }
+
+            offset += (size + 1) & ~1;
+
+        }
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "No sound data in: %s\n", path);
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a WAV file: %s\n", path);
 
-        return;
-
     }
-
-    while (fs_read_full(target, id, &chunk, sizeof (struct chunk), offset) == sizeof (struct chunk))
-    {
-
-        unsigned int size = read32(&chunk.size);
-
-        offset += sizeof (struct chunk);
-
-        if (buffer_match(chunk.id, "fmt ", 4))
-            found = readwav(&wav, target, id, offset, size);
-
-        if (buffer_match(chunk.id, "data", 4))
-        {
-
-            if (!found || !checkwav(&wav))
-                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported WAV file: %s\n", path);
-            else
-                play(source, &wav, target, id, offset, (size > 0xFFFFFFFF - offset) ? 0xFFFFFFFF : offset + size);
-
-            return;
-
-        }
-
-        offset += (size + 1) & ~1;
-
-    }
-
-    channel_notify(source, MESSAGE_NOTIFY_ERROR, "No sound data in: %s\n", path);
 
 }
 
@@ -512,17 +549,20 @@ static void onpath(struct message *message)
     if (path)
     {
 
-        if (!path->id)
+        if (path->id)
+        {
+
+            if (audio || lookup(message->source))
+                playwav(message->source, path->path, path->target, path->id);
+
+        }
+
+        else
         {
 
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
-            return;
-
         }
-
-        if (audio || lookup(message->source))
-            playwav(message->source, path->path, path->target, path->id);
 
     }
 

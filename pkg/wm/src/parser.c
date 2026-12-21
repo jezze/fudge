@@ -350,17 +350,20 @@ static void parsedelete(struct state *state, unsigned int source)
 
     struct widget *widget = (readword(state, strbuffer, STRBUFFER_SIZE)) ? pool_getwidgetbyid(source, strbuffer) : 0;
 
-    if (!widget)
+    if (widget)
+    {
+
+        widget->destroyed = 1;
+        deletechildren(widget);
+
+    }
+
+    else
     {
 
         fail(state);
 
-        return;
-
     }
-
-    widget->destroyed = 1;
-    deletechildren(widget);
 
 }
 
@@ -369,13 +372,15 @@ static void saveraw(struct widget *widget, char *text, unsigned int count)
 
     static char raw[TEMPLATE_SIZE];
 
-    if (!buffer_findbyte(text, count, '{') || count >= TEMPLATE_SIZE)
-        return;
+    if (buffer_findbyte(text, count, '{') && count < TEMPLATE_SIZE)
+    {
 
-    buffer_write(raw, TEMPLATE_SIZE, text, count, 0);
+        buffer_write(raw, TEMPLATE_SIZE, text, count, 0);
 
-    raw[count] = '\0';
-    widget->raw = strpool_updatestring(widget->raw, raw);
+        raw[count] = '\0';
+        widget->raw = strpool_updatestring(widget->raw, raw);
+
+    }
 
 }
 
@@ -442,16 +447,26 @@ static struct widget *clone(struct widget *template, struct widget *parent, stru
 {
 
     struct widget *widget = pool_create(template->source, template->type, "", "");
-    struct list_item *current = 0;
 
-    if (!widget)
+    if (widget)
+    {
+
+        struct list_item *current = 0;
+
+        pool_attach(widget, parent);
+        applyrecord(widget, template, record);
+
+        while ((current = pool_nextin(current, template)))
+            clone(current->data, widget, record);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    pool_attach(widget, parent);
-    applyrecord(widget, template, record);
-
-    while ((current = pool_nextin(current, template)))
-        clone(current->data, widget, record);
+    }
 
     return widget;
 
@@ -682,11 +697,20 @@ static unsigned int getstride(struct widget *each)
 
     }
 
-    if (next)
+    if (!next)
+    {
+
+        if (last)
+            return getend(last, horizontal) - getstart(first, horizontal) + render_unit(each->attributes.spacing);
+
+    }
+
+    else
+    {
+
         return getstart(next, horizontal) - getstart(first, horizontal);
 
-    if (last)
-        return getend(last, horizontal) - getstart(first, horizontal) + render_unit(each->attributes.spacing);
+    }
 
     return each->rowstride;
 
@@ -779,56 +803,64 @@ static void parserecord(struct state *state, unsigned int source)
 {
 
     char set[NAME_SIZE];
-    char key[NAME_SIZE];
-    struct dataentry *record;
-    struct list_item *current = 0;
 
     readword(state, set, NAME_SIZE);
 
-    if (state->linebreak)
+    if (!state->linebreak)
     {
 
-        fail(state);
+        char key[NAME_SIZE];
+        struct dataentry *record;
 
-        return;
+        readword(state, key, NAME_SIZE);
 
-    }
+        record = record_find(source, set, key);
 
-    readword(state, key, NAME_SIZE);
+        if (!record)
+            record = record_create(source, set, key);
 
-    record = record_find(source, set, key);
+        if (record)
+        {
 
-    if (!record)
-        record = record_create(source, set, key);
+            struct list_item *current = 0;
 
-    if (!record)
-    {
+            while (!state->errors && !state->linebreak)
+            {
 
-        fail(state);
+                char name[NAME_SIZE];
 
-        return;
+                readword(state, name, NAME_SIZE);
 
-    }
+                if (state->linebreak)
+                    fail(state);
+                else
+                    record_setfield(record, name, (readword(state, strbuffer, STRBUFFER_SIZE)) ? strbuffer : "");
 
-    while (!state->errors && !state->linebreak)
-    {
+            }
 
-        char name[NAME_SIZE];
+            while ((current = pool_nextsource(current, source)))
+            {
 
-        readword(state, name, NAME_SIZE);
+                if (iseachof(current->data, source, set))
+                    fill(current->data, record);
 
-        if (state->linebreak)
-            fail(state);
+            }
+
+        }
+
         else
-            record_setfield(record, name, (readword(state, strbuffer, STRBUFFER_SIZE)) ? strbuffer : "");
+        {
+
+            fail(state);
+
+        }
 
     }
 
-    while ((current = pool_nextsource(current, source)))
+    else
     {
 
-        if (iseachof(current->data, source, set))
-            fill(current->data, record);
+        fail(state);
 
     }
 
@@ -860,27 +892,31 @@ static void parseunset(struct state *state, unsigned int source)
 {
 
     char set[NAME_SIZE];
-    char key[NAME_SIZE];
 
     readword(state, set, NAME_SIZE);
 
-    if (state->linebreak)
+    if (!state->linebreak)
+    {
+
+        char key[NAME_SIZE];
+
+        readword(state, key, NAME_SIZE);
+        empty(source, set);
+        record_remove(source, set, key);
+
+        while (!state->linebreak)
+            readword(state, strbuffer, STRBUFFER_SIZE);
+
+    }
+
+    else
     {
 
         empty(source, set);
         record_remove(source, set, 0);
         rewind(source, set);
 
-        return;
-
     }
-
-    readword(state, key, NAME_SIZE);
-    empty(source, set);
-    record_remove(source, set, key);
-
-    while (!state->linebreak)
-        readword(state, strbuffer, STRBUFFER_SIZE);
 
 }
 
@@ -891,17 +927,20 @@ static void parseinsert(struct state *state, unsigned int source, char *in)
     struct widget *widget = (type) ? pool_create(source, type, "", in) : 0;
     unsigned int start = state->offset;
 
-    if (!widget)
+    if (widget)
+    {
+
+        parseattributes(state, widget);
+        saveraw(widget, state->data + start, state->offset - start);
+
+    }
+
+    else
     {
 
         fail(state);
 
-        return;
-
     }
-
-    parseattributes(state, widget);
-    saveraw(widget, state->data + start, state->offset - start);
 
 }
 

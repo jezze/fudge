@@ -49,10 +49,19 @@ unsigned int line_accept(struct line *line, unsigned int c)
 
     line_skipspace(line);
 
-    if (line_peek(line) != c)
+    if (line_peek(line) == c)
+    {
+
+        line->offset++;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    line->offset++;
+    }
 
     return 1;
 
@@ -126,47 +135,56 @@ char *line_text(struct line *line, struct token token)
 unsigned int line_nextstatement(struct line *line, unsigned int separator)
 {
 
-    unsigned int quoted = 0;
-    unsigned int i;
-
-    if (line->next > line->count)
-        return 0;
-
-    line->offset = line->next;
-
-    for (i = line->offset; i < line->count; i++)
+    if (line->next <= line->count)
     {
 
-        char c = line->data[i];
+        unsigned int quoted = 0;
+        unsigned int i;
 
-        if (quoted)
+        line->offset = line->next;
+
+        for (i = line->offset; i < line->count; i++)
         {
 
-            if (c == '\\' && i + 1 < line->count)
-                i++;
+            char c = line->data[i];
+
+            if (quoted)
+            {
+
+                if (c == '\\' && i + 1 < line->count)
+                    i++;
+                else if (c == '"')
+                    quoted = 0;
+
+            }
+
             else if (c == '"')
-                quoted = 0;
+            {
+
+                quoted = 1;
+
+            }
+
+            else if (c == (char)separator)
+            {
+
+                break;
+
+            }
 
         }
 
-        else if (c == '"')
-        {
-
-            quoted = 1;
-
-        }
-
-        else if (c == (char)separator)
-        {
-
-            break;
-
-        }
+        line->end = i;
+        line->next = i + 1;
 
     }
 
-    line->end = i;
-    line->next = i + 1;
+    else
+    {
+
+        return 0;
+
+    }
 
     return 1;
 

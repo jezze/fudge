@@ -133,10 +133,19 @@ static unsigned int inflate(unsigned char *in, unsigned int icount, unsigned cha
 
     deflate_init(&d, out, ocount, in, icount);
 
-    if (deflate_decompress(&d) != DEFLATE_OK)
+    if (deflate_decompress(&d) == DEFLATE_OK)
+    {
+
+        *consumed = d.ioffset;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    *consumed = d.ioffset;
+    }
 
     return d.ooffset == ocount;
 
@@ -268,7 +277,28 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
 
         id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
 
-        if (!id)
+        if (id)
+        {
+
+            if (fs_write(target, id, output, count, 0) == count)
+            {
+
+                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", name);
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);
+
+                return 0;
+
+            }
+
+        }
+
+        else
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", name);
@@ -276,17 +306,6 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
             return 0;
 
         }
-
-        if (fs_write(target, id, output, count, 0) != count)
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", name);
-
-            return 0;
-
-        }
-
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", name);
 
     }
 
@@ -297,115 +316,132 @@ static unsigned int writefile(unsigned int source, unsigned int target, unsigned
 static void gunzip(unsigned int source, unsigned int starget, unsigned int sid, unsigned int size, unsigned int dtarget, unsigned int did)
 {
 
-    char name[PATHSIZE];
     char *base = archive.path + fs_dirlength(archive.path);
     unsigned int length = cstring_length(base);
-    unsigned int offset = 10;
-    unsigned int flags;
-    unsigned int consumed;
-    unsigned int usize;
 
-    if (!fit(size, 0))
+    if (fit(size, 0))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive %s: %s\n", fiterror(size, 0), archive.path);
+        char name[PATHSIZE];
 
-        return;
+        if (length > 3 && cstring_match(base + length - 3, ".gz"))
+        {
 
-    }
+            buffer_write(name, PATHSIZE, base, length - 3, 0);
 
-    if (length > 3 && cstring_match(base + length - 3, ".gz"))
-    {
+            name[length - 3] = '\0';
 
-        buffer_write(name, PATHSIZE, base, length - 3, 0);
+        }
 
-        name[length - 3] = '\0';
+        else if (length > 4 && (cstring_match(base + length - 4, ".tgz") || cstring_match(base + length - 4, ".pkg")))
+        {
 
-    }
+            buffer_write(name, PATHSIZE, base, length - 4, 0);
+            buffer_write(name, PATHSIZE, ".tar", 5, length - 4);
 
-    else if (length > 4 && (cstring_match(base + length - 4, ".tgz") || cstring_match(base + length - 4, ".pkg")))
-    {
+        }
 
-        buffer_write(name, PATHSIZE, base, length - 4, 0);
-        buffer_write(name, PATHSIZE, ".tar", 5, length - 4);
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz, .tgz or .pkg: %s\n", archive.path);
+
+            return;
+
+        }
+
+        if (fs_read_full(starget, sid, data, size, 0) == size && data[2] == 8 && size >= 18)
+        {
+
+            unsigned int offset = 10;
+            unsigned int flags;
+            unsigned int usize;
+
+            flags = data[3];
+
+            if (flags & 0x04)
+                offset += 2 + read16(data + offset);
+
+            if (flags & 0x08)
+                for (; offset < size && data[offset]; offset++);
+
+            if (flags & 0x08)
+                offset++;
+
+            if (flags & 0x10)
+                for (; offset < size && data[offset]; offset++);
+
+            if (flags & 0x10)
+                offset++;
+
+            if (flags & 0x02)
+                offset += 2;
+
+            usize = read32(data + size - 4);
+
+            if (offset + 8 <= size)
+            {
+
+                if (fit(size, usize))
+                {
+
+                    unsigned int consumed;
+
+                    if (inflate(data + offset, size - offset - 8, data + size, usize, &consumed) && crc32(data + size, usize) == read32(data + offset + consumed))
+                    {
+
+                        writefile(source, dtarget, did, name, data + size, usize);
+
+                    }
+
+                    else
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "File %s: %s\n", fiterror(size, usize), archive.path);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive.path);
+
+        }
 
     }
 
     else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz, .tgz or .pkg: %s\n", archive.path);
-
-        return;
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive %s: %s\n", fiterror(size, 0), archive.path);
 
     }
-
-    if (fs_read_full(starget, sid, data, size, 0) != size || data[2] != 8 || size < 18)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive.path);
-
-        return;
-
-    }
-
-    flags = data[3];
-
-    if (flags & 0x04)
-        offset += 2 + read16(data + offset);
-
-    if (flags & 0x08)
-        for (; offset < size && data[offset]; offset++);
-
-    if (flags & 0x08)
-        offset++;
-
-    if (flags & 0x10)
-        for (; offset < size && data[offset]; offset++);
-
-    if (flags & 0x10)
-        offset++;
-
-    if (flags & 0x02)
-        offset += 2;
-
-    usize = read32(data + size - 4);
-
-    if (offset + 8 > size)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
-
-        return;
-
-    }
-
-    if (!fit(size, usize))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File %s: %s\n", fiterror(size, usize), archive.path);
-
-        return;
-
-    }
-
-    if (!inflate(data + offset, size - offset - 8, data + size, usize, &consumed) || crc32(data + size, usize) != read32(data + offset + consumed))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
-
-        return;
-
-    }
-
-    writefile(source, dtarget, did, name, data + size, usize);
 
 }
 
 static void extract(unsigned int source, unsigned int starget, unsigned int sid, unsigned char *header, unsigned int dtarget, unsigned int did)
 {
 
-    unsigned char local[30];
     char name[PATHSIZE];
     unsigned int method = read16(header + 10);
     unsigned int crc = read32(header + 16);
@@ -413,133 +449,167 @@ static void extract(unsigned int source, unsigned int starget, unsigned int sid,
     unsigned int usize = read32(header + 24);
     unsigned int length = read16(header + 28);
     unsigned int offset = read32(header + 42);
-    unsigned char *output;
-    unsigned int consumed;
 
     buffer_write(name, PATHSIZE, header + 46, length, 0);
 
     name[length] = '\0';
 
-    if (!safename(name))
+    if (safename(name))
+    {
+
+        if (!(read16(header + 8) & 0x01) && (method == 0 || method == 8))
+        {
+
+            if (fit(csize, (method) ? usize : 0))
+            {
+
+                unsigned char local[30];
+
+                if (fs_read_full(starget, sid, local, 30, offset) == 30 && read32(local) == 0x04034B50)
+                {
+
+                    unsigned char *output;
+
+                    offset += 30 + read16(local + 26) + read16(local + 28);
+
+                    output = (method) ? data + csize : data;
+
+                    if (fs_read_full(starget, sid, data, csize, offset) == csize)
+                    {
+
+                        unsigned int consumed;
+
+                        if ((!method || inflate(data, csize, output, usize, &consumed)) && (method || csize == usize) && crc32(output, usize) == crc)
+                        {
+
+                            writefile(source, dtarget, did, name, output, usize);
+
+                        }
+
+                        else
+                        {
+
+                            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File is damaged: %s\n", name);
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", name);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", name);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File %s: %s\n", fiterror(csize, (method) ? usize : 0), name);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported method or encryption: %s\n", name);
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsafe name skipped: %s\n", name);
 
-        return;
-
     }
-
-    if (read16(header + 8) & 0x01 || (method != 0 && method != 8))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported method or encryption: %s\n", name);
-
-        return;
-
-    }
-
-    if (!fit(csize, (method) ? usize : 0))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File %s: %s\n", fiterror(csize, (method) ? usize : 0), name);
-
-        return;
-
-    }
-
-    if (fs_read_full(starget, sid, local, 30, offset) != 30 || read32(local) != 0x04034B50)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", name);
-
-        return;
-
-    }
-
-    offset += 30 + read16(local + 26) + read16(local + 28);
-
-    output = (method) ? data + csize : data;
-
-    if (fs_read_full(starget, sid, data, csize, offset) != csize)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", name);
-
-        return;
-
-    }
-
-    if ((method && !inflate(data, csize, output, usize, &consumed)) || (!method && csize != usize) || crc32(output, usize) != crc)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File is damaged: %s\n", name);
-
-        return;
-
-    }
-
-    writefile(source, dtarget, did, name, output, usize);
 
 }
 
 static void unzip(unsigned int source, unsigned int starget, unsigned int sid, unsigned int size, unsigned int dtarget, unsigned int did)
 {
 
-    unsigned char header[HEADERSIZE];
     unsigned int tail = (size < EOCDMAX) ? size : EOCDMAX;
-    unsigned int entries;
-    unsigned int offset;
-    unsigned int i;
 
-    if (tail < EOCDSIZE || !fit(tail, 0) || fs_read_full(starget, sid, data, tail, size - tail) != tail)
+    if (tail >= EOCDSIZE && fit(tail, 0) && fs_read_full(starget, sid, data, tail, size - tail) == tail)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive.path);
+        unsigned int i;
 
-        return;
+        for (i = tail - EOCDSIZE + 1; i > 0 && read32(data + i - 1) != 0x06054B50; i--);
 
-    }
+        if (i)
+        {
 
-    for (i = tail - EOCDSIZE + 1; i > 0 && read32(data + i - 1) != 0x06054B50; i--);
+            unsigned int entries;
+            unsigned int offset;
 
-    if (!i)
-    {
+            entries = read16(data + i - 1 + 10);
+            offset = read32(data + i - 1 + 16);
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
+            if (entries != 0xFFFF && offset != 0xFFFFFFFF)
+            {
 
-        return;
+                unsigned char header[HEADERSIZE];
 
-    }
+                for (i = 0; i < entries; i++)
+                {
 
-    entries = read16(data + i - 1 + 10);
-    offset = read32(data + i - 1 + 16);
+                    unsigned int count = fs_read_full(starget, sid, header, HEADERSIZE, offset);
 
-    if (entries == 0xFFFF || offset == 0xFFFFFFFF)
-    {
+                    if (count < 46 || read32(header) != 0x02014B50 || 46 + read16(header + 28) > count || read16(header + 28) >= PATHSIZE)
+                    {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Zip64 is not supported: %s\n", archive.path);
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
 
-        return;
+                        return;
 
-    }
+                    }
 
-    for (i = 0; i < entries; i++)
-    {
+                    extract(source, starget, sid, header, dtarget, did);
 
-        unsigned int count = fs_read_full(starget, sid, header, HEADERSIZE, offset);
+                    offset += 46 + read16(header + 28) + read16(header + 30) + read16(header + 32);
 
-        if (count < 46 || read32(header) != 0x02014B50 || 46 + read16(header + 28) > count || read16(header + 28) >= PATHSIZE)
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Zip64 is not supported: %s\n", archive.path);
+
+            }
+
+        }
+
+        else
         {
 
             channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive is damaged: %s\n", archive.path);
 
-            return;
-
         }
 
-        extract(source, starget, sid, header, dtarget, did);
+    }
 
-        offset += 46 + read16(header + 28) + read16(header + 30) + read16(header + 32);
+    else
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be read: %s\n", archive.path);
 
     }
 
@@ -548,10 +618,19 @@ static void unzip(unsigned int source, unsigned int starget, unsigned int sid, u
 static unsigned int put(void *buffer, unsigned int count)
 {
 
-    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) != count)
+    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) == count)
+    {
+
+        archiveoffset += count;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    archiveoffset += count;
+    }
 
     return 1;
 
@@ -562,8 +641,6 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
 
     unsigned char header[GZIPHEADERSIZE];
     unsigned char trailer[TRAILERSIZE];
-    unsigned int crc = 0xFFFFFFFF;
-    unsigned int total = 0;
 
     buffer_clear(header, GZIPHEADERSIZE);
 
@@ -572,35 +649,47 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
     header[2] = 8;
     header[9] = 255;
 
-    if (!put(header, GZIPHEADERSIZE))
-        return 0;
-
-    deflate_initcompressor(&compressor);
-
-    do
+    if (put(header, GZIPHEADERSIZE))
     {
 
-        unsigned int count = (size - total < CHUNKSIZE) ? size - total : CHUNKSIZE;
+        unsigned int crc = 0xFFFFFFFF;
+        unsigned int total = 0;
 
-        if (count && fs_read_full(target, id, chunk, count, total) != count)
+        deflate_initcompressor(&compressor);
+
+        do
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", archive.path);
+            unsigned int count = (size - total < CHUNKSIZE) ? size - total : CHUNKSIZE;
 
-            return 0;
+            if (count && fs_read_full(target, id, chunk, count, total) != count)
+            {
 
-        }
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", archive.path);
 
-        crc = crcupdate(crc, chunk, count);
-        total += count;
+                return 0;
 
-        if (!put(packed, deflate_compress(&compressor, chunk, count, total == size, packed)))
-            return 0;
+            }
 
-    } while (total < size);
+            crc = crcupdate(crc, chunk, count);
+            total += count;
 
-    write32(trailer, ~crc);
-    write32(trailer + 4, size);
+            if (!put(packed, deflate_compress(&compressor, chunk, count, total == size, packed)))
+                return 0;
+
+        } while (total < size);
+
+        write32(trailer, ~crc);
+        write32(trailer + 4, size);
+
+    }
+
+    else
+    {
+
+        return 0;
+
+    }
 
     return put(trailer, TRAILERSIZE);
 
@@ -609,12 +698,21 @@ static unsigned int compress(unsigned int source, unsigned int target, unsigned 
 static unsigned int resolveoutput(struct message_path *path)
 {
 
-    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) < MESSAGE_PATHSIZE - 1)
+    {
+
+        path->target = fs_auth(path->path);
+        path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+        path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    path->target = fs_auth(path->path);
-    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
-    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+    }
 
     return 1;
 
@@ -625,79 +723,100 @@ static void createarchive(unsigned int source)
 
     unsigned int starget = archive.target;
     unsigned int sid = archive.id;
-    unsigned int parent;
-    unsigned int length;
-    struct record record;
-    char *base;
 
-    if (!resolveoutput(&destination))
+    if (resolveoutput(&destination))
+    {
+
+        unsigned int length;
+        char *base;
+
+        base = destination.path + fs_dirlength(destination.path);
+        length = cstring_length(base);
+
+        if ((length >= 4 && cstring_match(base + length - 3, ".gz")) || (length >= 5 && cstring_match(base + length - 4, ".pkg")))
+        {
+
+            struct record record;
+
+            if (sid && fs_stat(starget, sid, &record) && record.type != RECORD_TYPE_DIRECTORY)
+            {
+
+                unsigned int parent;
+
+                archivetarget = destination.target;
+                parent = destination.parent;
+                archiveid = destination.id;
+
+                if (parent)
+                {
+
+                    if (!archiveid || (!isdirectory(archivetarget, archiveid) && fs_remove(archivetarget, parent, archiveid)))
+                    {
+
+                        archiveid = fs_create(archivetarget, parent, RECORD_TYPE_NORMAL, base, length);
+
+                        if (archiveid)
+                        {
+
+                            if (!compress(source, starget, sid, record.size))
+                            {
+
+                                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", destination.path);
+                                fs_remove(archivetarget, parent, archiveid);
+
+                            }
+
+                        }
+
+                        else
+                        {
+
+                            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", destination.path);
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", destination.path);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", destination.path);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive.path);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz or .pkg: %s\n", destination.path);
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
-
-        return;
-
-    }
-
-    base = destination.path + fs_dirlength(destination.path);
-    length = cstring_length(base);
-
-    if ((length < 4 || !cstring_match(base + length - 3, ".gz")) && (length < 5 || !cstring_match(base + length - 4, ".pkg")))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .gz or .pkg: %s\n", destination.path);
-
-        return;
-
-    }
-
-    if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive.path);
-
-        return;
-
-    }
-
-    archivetarget = destination.target;
-    parent = destination.parent;
-    archiveid = destination.id;
-
-    if (!parent)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", destination.path);
-
-        return;
-
-    }
-
-    if (archiveid && (isdirectory(archivetarget, archiveid) || !fs_remove(archivetarget, parent, archiveid)))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", destination.path);
-
-        return;
-
-    }
-
-    archiveid = fs_create(archivetarget, parent, RECORD_TYPE_NORMAL, base, length);
-
-    if (!archiveid)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", destination.path);
-
-        return;
-
-    }
-
-    if (!compress(source, starget, sid, record.size))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", destination.path);
-        fs_remove(archivetarget, parent, archiveid);
 
     }
 
@@ -731,82 +850,100 @@ static void onterm(struct message *message)
     unsigned int starget = archive.target;
     unsigned int sid = archive.id;
     unsigned int dtarget = (paths == 2) ? destination.target : starget;
-    unsigned int did = 0;
-    struct record record;
-    unsigned char magic[4];
 
-    if ((creating && paths != 1) || (!creating && (paths < 1 || paths > 2)))
+    if ((!creating || paths == 1) && (creating || (paths >= 1 && paths <= 2)))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -output <archive>.gz|.pkg <file>\n");
+        if (!creating)
+        {
 
-        return;
+            struct record record;
 
-    }
+            if (sid && fs_stat(starget, sid, &record) && record.type != RECORD_TYPE_DIRECTORY)
+            {
 
-    if (creating)
-    {
+                unsigned int did = 0;
 
-        createarchive(message->source);
+                if (dtarget)
+                    did = (paths == 2) ? destination.id : archive.parent;
 
-        return;
+                if (did && isdirectory(dtarget, did))
+                {
 
-    }
+                    unsigned char magic[4];
 
-    if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
-    {
+                    if (fs_read_full(starget, sid, magic, 4, 0) != 4)
+                        magic[0] = 0;
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive.path);
+                    if ((magic[0] == 0x1F && magic[1] == 0x8B) || (magic[0] == 'P' && magic[1] == 'K'))
+                    {
 
-        return;
+                        if (createmem())
+                        {
 
-    }
+                            if (magic[0] == 0x1F)
+                                gunzip(message->source, starget, sid, record.size, dtarget, did);
+                            else
+                                unzip(message->source, starget, sid, record.size, dtarget, did);
 
-    if (dtarget)
-        did = (paths == 2) ? destination.id : archive.parent;
+                            fs_munmap(memtarget, memid);
 
-    if (!did || !isdirectory(dtarget, did))
-    {
+                        }
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (paths == 2) ? destination.path : archive.path);
+                        else
+                        {
 
-        return;
+                            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
 
-    }
+                        }
 
-    if (fs_read_full(starget, sid, magic, 4, 0) != 4)
-        magic[0] = 0;
+                        if (memid)
+                            fs_remove(memtarget, memparent, memid);
 
-    if (!(magic[0] == 0x1F && magic[1] == 0x8B) && !(magic[0] == 'P' && magic[1] == 'K'))
-    {
+                    }
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a zip or gzip file: %s\n", archive.path);
+                    else
+                    {
 
-        return;
+                        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a zip or gzip file: %s\n", archive.path);
 
-    }
+                    }
 
-    if (createmem())
-    {
+                }
 
-        if (magic[0] == 0x1F)
-            gunzip(message->source, starget, sid, record.size, dtarget, did);
+                else
+                {
+
+                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (paths == 2) ? destination.path : archive.path);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive.path);
+
+            }
+
+        }
+
         else
-            unzip(message->source, starget, sid, record.size, dtarget, did);
+        {
 
-        fs_munmap(memtarget, memid);
+            createarchive(message->source);
+
+        }
 
     }
 
     else
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: zip <archive> [<directory>] or zip -output <archive>.gz|.pkg <file>\n");
 
     }
-
-    if (memid)
-        fs_remove(memtarget, memparent, memid);
 
 }
 

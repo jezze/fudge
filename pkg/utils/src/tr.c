@@ -7,23 +7,32 @@ static char to;
 static char parsechar(char *s)
 {
 
-    if (s[0] != '\\')
-        return s[0];
-
-    switch (s[1])
+    if (s[0] == '\\')
     {
 
-    case 'n':
-        return '\n';
+        switch (s[1])
+        {
 
-    case 't':
-        return '\t';
+        case 'n':
+            return '\n';
 
-    case '0':
-        return '\0';
+        case 't':
+            return '\t';
 
-    default:
-        return s[1];
+        case '0':
+            return '\0';
+
+        default:
+            return s[1];
+
+        }
+
+    }
+
+    else
+    {
+
+        return s[0];
 
     }
 
@@ -60,24 +69,27 @@ static void onpath(struct message *message)
     if (path)
     {
 
-        char data[MESSAGE_SIZE];
-        unsigned int offset;
-        unsigned int count;
-
-        if (!path->id)
+        if (path->id)
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+            char data[MESSAGE_SIZE];
+            unsigned int offset;
+            unsigned int count;
 
-            return;
+            for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
+            {
+
+                replace(data, count);
+                channel_send(message->source, MESSAGE_TYPE_DATA, count, data);
+
+            }
 
         }
 
-        for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
+        else
         {
 
-            replace(data, count);
-            channel_send(message->source, MESSAGE_TYPE_DATA, count, data);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
         }
 

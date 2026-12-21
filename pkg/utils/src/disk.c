@@ -75,40 +75,43 @@ static void printgpt(unsigned int source, unsigned int block)
     {
 
         struct gpt_header header;
-        unsigned int lba;
-        unsigned int entrysize;
-        unsigned int entrycount;
-        unsigned int i;
 
         buffer_copy(&header, blockbuffer, sizeof (struct gpt_header));
 
-        if (!gpt_validate(&header))
-            return;
-
-        lba = gpt_read32(header.entrylba);
-        entrysize = gpt_read32(header.entrysize);
-        entrycount = gpt_read32(header.entrycount);
-
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "  table \"GPT\"\n");
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "  partitions [\n");
-
-        for (i = 0; i < entrycount; i++)
+        if (gpt_validate(&header))
         {
 
-            unsigned int entryoffset = i * entrysize;
-            struct gpt_entry *entry;
+            unsigned int lba;
+            unsigned int entrysize;
+            unsigned int entrycount;
+            unsigned int i;
 
-            if (entryoffset % blockinfo.blocksize == 0 && !readblock(block, lba + entryoffset / blockinfo.blocksize))
-                break;
+            lba = gpt_read32(header.entrylba);
+            entrysize = gpt_read32(header.entrysize);
+            entrycount = gpt_read32(header.entrycount);
 
-            entry = (struct gpt_entry *)(blockbuffer + entryoffset % blockinfo.blocksize);
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "  table \"GPT\"\n");
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "  partitions [\n");
 
-            if (gpt_isused(entry))
-                printentry(source, i, entry);
+            for (i = 0; i < entrycount; i++)
+            {
+
+                unsigned int entryoffset = i * entrysize;
+                struct gpt_entry *entry;
+
+                if (entryoffset % blockinfo.blocksize == 0 && !readblock(block, lba + entryoffset / blockinfo.blocksize))
+                    break;
+
+                entry = (struct gpt_entry *)(blockbuffer + entryoffset % blockinfo.blocksize);
+
+                if (gpt_isused(entry))
+                    printentry(source, i, entry);
+
+            }
+
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "  ]\n");
 
         }
-
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "  ]\n");
 
     }
 

@@ -39,11 +39,20 @@ static unsigned int canpair(unsigned int plus, unsigned int minus)
     struct symbol *p = symbol_get(plus);
     struct symbol *m = symbol_get(minus);
 
-    if (!(p->flags & SYMBOL_FLAG_DEFINED) || !(m->flags & SYMBOL_FLAG_DEFINED))
+    if ((p->flags & SYMBOL_FLAG_DEFINED) && (m->flags & SYMBOL_FLAG_DEFINED))
+    {
+
+        if (p->section != m->section)
+            return 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (p->section != m->section)
-        return 0;
+    }
 
     return p->section != SYMBOL_SECTION_UNDEFINED && p->section != SYMBOL_SECTION_COMMON;
 
@@ -213,17 +222,20 @@ static struct expr symbolref(unsigned int index)
     if (index != SYMBOL_DOT)
         symbol->flags |= SYMBOL_FLAG_USED;
 
-    if ((symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == SYMBOL_SECTION_ABSOLUTE)
+    if (!(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section != SYMBOL_SECTION_ABSOLUTE)
+    {
+
+        expr.add = index;
+        expr.flags = EXPR_FLAG_SYMBOLIC;
+
+    }
+
+    else
     {
 
         expr.value = symbol->value;
 
-        return expr;
-
     }
-
-    expr.add = index;
-    expr.flags = EXPR_FLAG_SYMBOLIC;
 
     return expr;
 
@@ -232,14 +244,32 @@ static struct expr symbolref(unsigned int index)
 static unsigned int digitvalue(unsigned int c)
 {
 
-    if (c >= '0' && c <= '9')
+    if (c < '0' || c > '9')
+    {
+
+        if (c < 'a' || c > 'z')
+        {
+
+            if (c >= 'A' && c <= 'Z')
+                return c - 'A' + 10;
+
+        }
+
+        else
+        {
+
+            return c - 'a' + 10;
+
+        }
+
+    }
+
+    else
+    {
+
         return c - '0';
 
-    if (c >= 'a' && c <= 'z')
-        return c - 'a' + 10;
-
-    if (c >= 'A' && c <= 'Z')
-        return c - 'A' + 10;
+    }
 
     return 0xFF;
 
@@ -409,7 +439,123 @@ static struct expr primary(struct line *line)
 
     c = line_peek(line);
 
-    if (c == '(')
+    if (c != '(')
+    {
+
+        if (c != '-')
+        {
+
+            if (c != '+')
+            {
+
+                if (c != '~')
+                {
+
+                    if (c != '!')
+                    {
+
+                        if (c != '\'')
+                        {
+
+                            if (!line_isdigit(c))
+                            {
+
+                                if (line_isidentstart(c))
+                                {
+
+                                    struct token token = line_ident(line);
+                                    unsigned int index = symbol_create(line_text(line, token), token.length);
+
+                                    if (!index)
+                                    {
+
+                                        core_error("Too many symbols");
+
+                                        return expr_make(num_make(0));
+
+                                    }
+
+                                    return modifier(line, symbolref(index));
+
+                                }
+
+                                core_error("Invalid expression");
+
+                            }
+
+                            else
+                            {
+
+                                return modifier(line, number(line));
+
+                            }
+
+                        }
+
+                        else
+                        {
+
+                            return character(line);
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        struct expr expr;
+
+                        line->offset++;
+
+                        expr = absolute(primary(line));
+                        expr.value = num_make(num_iszero(expr.value));
+
+                        return expr;
+
+                    }
+
+                }
+
+                else
+                {
+
+                    struct expr expr;
+
+                    line->offset++;
+
+                    expr = absolute(primary(line));
+                    expr.value = num_not(expr.value);
+
+                    return expr;
+
+                }
+
+            }
+
+            else
+            {
+
+                line->offset++;
+
+                return primary(line);
+
+            }
+
+        }
+
+        else
+        {
+
+            line->offset++;
+
+            return combine(expr_make(num_make(0)), primary(line), 1);
+
+        }
+
+    }
+
+    else
     {
 
         struct expr expr;
@@ -424,79 +570,6 @@ static struct expr primary(struct line *line)
         return expr;
 
     }
-
-    if (c == '-')
-    {
-
-        line->offset++;
-
-        return combine(expr_make(num_make(0)), primary(line), 1);
-
-    }
-
-    if (c == '+')
-    {
-
-        line->offset++;
-
-        return primary(line);
-
-    }
-
-    if (c == '~')
-    {
-
-        struct expr expr;
-
-        line->offset++;
-
-        expr = absolute(primary(line));
-        expr.value = num_not(expr.value);
-
-        return expr;
-
-    }
-
-    if (c == '!')
-    {
-
-        struct expr expr;
-
-        line->offset++;
-
-        expr = absolute(primary(line));
-        expr.value = num_make(num_iszero(expr.value));
-
-        return expr;
-
-    }
-
-    if (c == '\'')
-        return character(line);
-
-    if (line_isdigit(c))
-        return modifier(line, number(line));
-
-    if (line_isidentstart(c))
-    {
-
-        struct token token = line_ident(line);
-        unsigned int index = symbol_create(line_text(line, token), token.length);
-
-        if (!index)
-        {
-
-            core_error("Too many symbols");
-
-            return expr_make(num_make(0));
-
-        }
-
-        return modifier(line, symbolref(index));
-
-    }
-
-    core_error("Invalid expression");
 
     return expr_make(num_make(0));
 
@@ -619,114 +692,132 @@ static struct expr apply(unsigned int op, struct expr a, struct expr b)
 
     struct num zero = num_make(0);
 
-    if (op == '+')
-        return combine(a, b, 0);
-
-    if (op == '-')
-        return combine(a, b, 1);
-
-    a = absolute(a);
-    b = absolute(b);
-    a.flags |= b.flags;
-
-    switch (op)
+    if (op != '+')
     {
 
-    case '*':
-        a.value = num_mul(a.value, b.value);
+        if (op != '-')
+        {
 
-        break;
+            a = absolute(a);
+            b = absolute(b);
+            a.flags |= b.flags;
 
-    case '/':
-        if (num_iszero(b.value))
-            core_error("Division by zero");
+            switch (op)
+            {
+
+            case '*':
+                a.value = num_mul(a.value, b.value);
+
+                break;
+
+            case '/':
+                if (num_iszero(b.value))
+                    core_error("Division by zero");
+                else
+                    a.value = num_div(a.value, b.value);
+
+                break;
+
+            case '%':
+                if (num_iszero(b.value))
+                    core_error("Division by zero");
+                else
+                    a.value = num_mod(a.value, b.value);
+
+                break;
+
+            case 'l':
+                a.value = num_shl(a.value, b.value.low);
+
+                break;
+
+            case 'r':
+                a.value = num_shr(a.value, b.value.low);
+
+                break;
+
+            case '|':
+                a.value = num_or(a.value, b.value);
+
+                break;
+
+            case '&':
+                a.value = num_and(a.value, b.value);
+
+                break;
+
+            case '^':
+                a.value = num_xor(a.value, b.value);
+
+                break;
+
+            case '!':
+                a.value = num_or(a.value, num_not(b.value));
+
+                break;
+
+            case 'e':
+                a.value = truth(num_equal(a.value, b.value));
+
+                break;
+
+            case 'n':
+                a.value = truth(!num_equal(a.value, b.value));
+
+                break;
+
+            case '<':
+                a.value = truth(num_less(a.value, b.value));
+
+                break;
+
+            case '>':
+                a.value = truth(num_less(b.value, a.value));
+
+                break;
+
+            case 'L':
+                a.value = truth(!num_less(b.value, a.value));
+
+                break;
+
+            case 'G':
+                a.value = truth(!num_less(a.value, b.value));
+
+                break;
+
+            case 'a':
+                a.value = num_make(!num_iszero(a.value) && !num_iszero(b.value));
+
+                break;
+
+            case 'o':
+                a.value = num_make(!num_iszero(a.value) || !num_iszero(b.value));
+
+                break;
+
+            default:
+                a.value = zero;
+
+                break;
+
+            }
+
+        }
+
         else
-            a.value = num_div(a.value, b.value);
+        {
 
-        break;
+            return combine(a, b, 1);
 
-    case '%':
-        if (num_iszero(b.value))
-            core_error("Division by zero");
-        else
-            a.value = num_mod(a.value, b.value);
+        }
 
-        break;
+    }
 
-    case 'l':
-        a.value = num_shl(a.value, b.value.low);
+    else
+    {
 
-        break;
-
-    case 'r':
-        a.value = num_shr(a.value, b.value.low);
-
-        break;
-
-    case '|':
-        a.value = num_or(a.value, b.value);
-
-        break;
-
-    case '&':
-        a.value = num_and(a.value, b.value);
-
-        break;
-
-    case '^':
-        a.value = num_xor(a.value, b.value);
-
-        break;
-
-    case '!':
-        a.value = num_or(a.value, num_not(b.value));
-
-        break;
-
-    case 'e':
-        a.value = truth(num_equal(a.value, b.value));
-
-        break;
-
-    case 'n':
-        a.value = truth(!num_equal(a.value, b.value));
-
-        break;
-
-    case '<':
-        a.value = truth(num_less(a.value, b.value));
-
-        break;
-
-    case '>':
-        a.value = truth(num_less(b.value, a.value));
-
-        break;
-
-    case 'L':
-        a.value = truth(!num_less(b.value, a.value));
-
-        break;
-
-    case 'G':
-        a.value = truth(!num_less(a.value, b.value));
-
-        break;
-
-    case 'a':
-        a.value = num_make(!num_iszero(a.value) && !num_iszero(b.value));
-
-        break;
-
-    case 'o':
-        a.value = num_make(!num_iszero(a.value) || !num_iszero(b.value));
-
-        break;
-
-    default:
-        a.value = zero;
-
-        break;
+        return combine(a, b, 0);
 
     }
 

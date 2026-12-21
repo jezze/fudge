@@ -458,84 +458,90 @@ static unsigned int matchfilter(struct parser *ps, struct piece *piece)
 static void output(struct parser *ps, char *format)
 {
 
-    char line[MESSAGE_SIZE];
-    unsigned int c = 0;
-
-    if (!format[0])
+    if (format[0])
     {
 
-        struct value value = getvalue(ps);
-
-        channel_send_fmt(ps->source, MESSAGE_TYPE_DATA, "%w\n", value.start, &value.length);
-
-        return;
-
-    }
-
-    if (is_array_start(ps))
-    {
-
-        next(ps);
-        skip_separators(ps);
-
-        while (!is_array_end(ps))
+        if (!is_array_start(ps))
         {
 
-            struct parser element = *ps;
+            char line[MESSAGE_SIZE];
+            unsigned int c = 0;
 
-            output(&element, format);
-            skip_element(ps, ']');
-            skip_separators(ps);
-
-        }
-
-        return;
-
-    }
-
-    while (*format)
-    {
-
-        char *end = format + 1;
-
-        while (*format == '{' && *end && *end != '}')
-            end++;
-
-        if (*format == '{' && *end == '}')
-        {
-
-            struct parser field = *ps;
-            struct piece piece;
-
-            piece.name = format + 1;
-            piece.len = end - format - 1;
-
-            if (is_object_start(&field) && find_key(&field, &piece))
+            while (*format)
             {
 
-                struct value value = getvalue(&field);
+                char *end = format + 1;
 
-                c += buffer_write(line, MESSAGE_SIZE - 1, value.start, value.length, c);
+                while (*format == '{' && *end && *end != '}')
+                    end++;
+
+                if (*format == '{' && *end == '}')
+                {
+
+                    struct parser field = *ps;
+                    struct piece piece;
+
+                    piece.name = format + 1;
+                    piece.len = end - format - 1;
+
+                    if (is_object_start(&field) && find_key(&field, &piece))
+                    {
+
+                        struct value value = getvalue(&field);
+
+                        c += buffer_write(line, MESSAGE_SIZE - 1, value.start, value.length, c);
+
+                    }
+
+                    format = end + 1;
+
+                }
+
+                else
+                {
+
+                    c += buffer_write(line, MESSAGE_SIZE - 1, format, 1, c);
+                    format++;
+
+                }
 
             }
 
-            format = end + 1;
+            line[c] = '\n';
+
+            channel_send(ps->source, MESSAGE_TYPE_DATA, c + 1, line);
 
         }
 
         else
         {
 
-            c += buffer_write(line, MESSAGE_SIZE - 1, format, 1, c);
-            format++;
+            next(ps);
+            skip_separators(ps);
+
+            while (!is_array_end(ps))
+            {
+
+                struct parser element = *ps;
+
+                output(&element, format);
+                skip_element(ps, ']');
+                skip_separators(ps);
+
+            }
 
         }
 
     }
 
-    line[c] = '\n';
+    else
+    {
 
-    channel_send(ps->source, MESSAGE_TYPE_DATA, c + 1, line);
+        struct value value = getvalue(ps);
+
+        channel_send_fmt(ps->source, MESSAGE_TYPE_DATA, "%w\n", value.start, &value.length);
+
+    }
 
 }
 
@@ -568,11 +574,20 @@ static unsigned int walk_key_in_array(struct parser *ps, struct parser *path)
 static unsigned int walk_index(struct parser *ps, struct piece *piece, struct parser *rest)
 {
 
-    if (!is_array_start(ps))
+    if (is_array_start(ps))
+    {
+
+        if (!find_element(ps, piece))
+            return 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (!find_element(ps, piece))
-        return 0;
+    }
 
     return walk(ps, rest);
 
@@ -677,11 +692,20 @@ static unsigned int walk_key_in_object(struct parser *ps, struct piece *piece, s
 static unsigned int walk_key(struct parser *ps, struct piece *piece, struct parser *path, struct parser *rest)
 {
 
-    if (is_object_start(ps))
+    if (!is_object_start(ps))
+    {
+
+        if (is_array_start(ps))
+            return walk_key_in_array(ps, path);
+
+    }
+
+    else
+    {
+
         return walk_key_in_object(ps, piece, rest);
 
-    if (is_array_start(ps))
-        return walk_key_in_array(ps, path);
+    }
 
     return 0;
 
@@ -691,36 +715,42 @@ static unsigned int walk(struct parser *ps, struct parser *path)
 {
 
     struct parser rest = *path;
-    struct piece piece;
 
-    if (is_path_end(path))
+    if (!is_path_end(path))
+    {
+
+        struct piece piece;
+
+        parse_piece(&rest, &piece);
+
+        switch (piece.type)
+        {
+
+        case PIECE_INDEX:
+            return walk_index(ps, &piece, &rest);
+
+        case PIECE_KEY:
+            return walk_key(ps, &piece, path, &rest);
+
+        case PIECE_SELF:
+            return walk(ps, &rest);
+
+        case PIECE_FILTER:
+            return walk_filter(ps, path);
+
+        default:
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         output(ps, config_getstring("format"));
 
         return 1;
-
-    }
-
-    parse_piece(&rest, &piece);
-
-    switch (piece.type)
-    {
-
-    case PIECE_INDEX:
-        return walk_index(ps, &piece, &rest);
-
-    case PIECE_KEY:
-        return walk_key(ps, &piece, path, &rest);
-
-    case PIECE_SELF:
-        return walk(ps, &rest);
-
-    case PIECE_FILTER:
-        return walk_filter(ps, path);
-
-    default:
-        return 0;
 
     }
 

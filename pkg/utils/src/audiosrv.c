@@ -197,11 +197,20 @@ static int scale(int sample, unsigned int volume)
 
     sample = sample * (int)volume / VOLUME_FULL;
 
-    if (sample > 32767)
+    if (sample <= 32767)
+    {
+
+        if (sample < -32768)
+            return -32768;
+
+    }
+
+    else
+    {
+
         return 32767;
 
-    if (sample < -32768)
-        return -32768;
+    }
 
     return sample;
 
@@ -363,48 +372,51 @@ static void trackdrift(struct device *device)
     struct drift *drift = &device->drift;
     struct message_audioinfo audioinfo;
 
-    if (!channel_request(device->target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo) || !audioinfo.queued)
+    if (channel_request(device->target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo) && audioinfo.queued)
+    {
+
+        if (!drift->ticks)
+            drift->average = audioinfo.queued;
+        else if (audioinfo.queued > drift->average)
+            drift->average += (audioinfo.queued - drift->average) / SMOOTH;
+        else
+            drift->average -= (drift->average - audioinfo.queued) / SMOOTH;
+
+        if (drift->ticks < SETTLE)
+        {
+
+            drift->ticks++;
+            drift->setpoint = drift->average;
+
+        }
+
+        else if (drift->average > drift->setpoint + MARGIN)
+        {
+
+            drift->adjust = -1;
+
+        }
+
+        else if (drift->average + MARGIN < drift->setpoint)
+        {
+
+            drift->adjust = 1;
+
+        }
+
+        else if ((drift->adjust < 0 && drift->average <= drift->setpoint) || (drift->adjust > 0 && drift->average >= drift->setpoint))
+        {
+
+            drift->adjust = 0;
+
+        }
+
+    }
+
+    else
     {
 
         drift->ticks = 0;
-        drift->adjust = 0;
-
-        return;
-
-    }
-
-    if (!drift->ticks)
-        drift->average = audioinfo.queued;
-    else if (audioinfo.queued > drift->average)
-        drift->average += (audioinfo.queued - drift->average) / SMOOTH;
-    else
-        drift->average -= (drift->average - audioinfo.queued) / SMOOTH;
-
-    if (drift->ticks < SETTLE)
-    {
-
-        drift->ticks++;
-        drift->setpoint = drift->average;
-
-    }
-
-    else if (drift->average > drift->setpoint + MARGIN)
-    {
-
-        drift->adjust = -1;
-
-    }
-
-    else if (drift->average + MARGIN < drift->setpoint)
-    {
-
-        drift->adjust = 1;
-
-    }
-
-    else if ((drift->adjust < 0 && drift->average <= drift->setpoint) || (drift->adjust > 0 && drift->average >= drift->setpoint))
-    {
-
         drift->adjust = 0;
 
     }
@@ -436,23 +448,25 @@ static void ontimertick(struct message *message)
         for (i = 0; i < devices.count; i++)
             trackdrift(&devices.list[i]);
 
-        if (!flush())
-            return;
-
-        while (countclients() && pace.ahead < CUSHION * RATE / hz)
+        if (flush())
         {
 
-            unsigned int frames = RATE / hz;
+            while (countclients() && pace.ahead < CUSHION * RATE / hz)
+            {
 
-            if (frames > FRAMEMAX)
-                frames = FRAMEMAX;
+                unsigned int frames = RATE / hz;
 
-            mix(frames);
+                if (frames > FRAMEMAX)
+                    frames = FRAMEMAX;
 
-            pace.ahead += frames;
+                mix(frames);
 
-            if (!flush())
-                break;
+                pace.ahead += frames;
+
+                if (!flush())
+                    break;
+
+            }
 
         }
 
@@ -511,21 +525,24 @@ static void adddevice(char *name, unsigned int volume, unsigned int enabled)
 {
 
     unsigned int index = findconfigured(name);
-    struct device *device;
 
-    if (index == DEVICES)
-        return;
+    if (index != DEVICES)
+    {
 
-    if (index == configured.count)
-        configured.count++;
+        struct device *device;
 
-    device = &configured.list[index];
+        if (index == configured.count)
+            configured.count++;
 
-    buffer_clear(device, sizeof (struct device));
-    cstring_write_fmt(device->name, DEVICENAME, 0, "%s\\0", name);
+        device = &configured.list[index];
 
-    device->volume = (volume > VOLUME_FULL) ? VOLUME_FULL : volume;
-    device->enabled = enabled;
+        buffer_clear(device, sizeof (struct device));
+        cstring_write_fmt(device->name, DEVICENAME, 0, "%s\\0", name);
+
+        device->volume = (volume > VOLUME_FULL) ? VOLUME_FULL : volume;
+        device->enabled = enabled;
+
+    }
 
 }
 
@@ -659,7 +676,6 @@ static void onmain(struct message *message)
 {
 
     unsigned int timer = channel_lookup(config_getstring("timer-service"));
-    struct message_timerinfo timerinfo;
 
     config = channel_lookup(config_getstring("config-service"));
 
@@ -679,43 +695,55 @@ static void onmain(struct message *message)
     adddefaults();
     applyconfig();
 
-    if (!devices.count)
-        return;
-
-    if (!timer)
+    if (devices.count)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Timer service not found: %s\n", config_getstring("timer-service"));
+        if (timer)
+        {
 
-        return;
+            struct message_timerinfo timerinfo;
+
+            if (channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) && timerinfo.hz)
+            {
+
+                hz = timerinfo.hz;
+
+                if (channel_announce(config_getstring("service")))
+                {
+
+                    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+
+                    if (config)
+                        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("audiosrv audio"), "audiosrv audio");
+
+                    channel_hold();
+
+                    if (config)
+                        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+                    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+
+                }
+
+                else
+                {
+
+                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+
+                }
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Timer service not found: %s\n", config_getstring("timer-service"));
+
+        }
 
     }
-
-    if (!channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) || !timerinfo.hz)
-        return;
-
-    hz = timerinfo.hz;
-
-    if (!channel_announce(config_getstring("service")))
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
-
-        return;
-
-    }
-
-    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-
-    if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("audiosrv audio"), "audiosrv audio");
-
-    channel_hold();
-
-    if (config)
-        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
-
-    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 

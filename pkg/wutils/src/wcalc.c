@@ -66,62 +66,65 @@ static unsigned int invalid(unsigned int state, int a, int b)
 static void updatestate(unsigned int wm, int state)
 {
 
-    if (invalid(prevstate, accumulator, number))
+    if (!invalid(prevstate, accumulator, number))
+    {
+
+        switch (prevstate)
+        {
+
+        case STATE_SUM:
+            if (typed)
+                accumulator = number;
+
+            number = 0;
+
+            break;
+
+        case STATE_ADD:
+            accumulator += number;
+            number = 0;
+
+            break;
+
+        case STATE_SUB:
+            accumulator -= number;
+            number = 0;
+
+            break;
+
+        case STATE_MUL:
+            accumulator *= number;
+            number = 0;
+
+            break;
+
+        case STATE_DIV:
+            accumulator /= number;
+            number = 0;
+
+            break;
+
+        }
+
+        prevstate = state;
+        typed = 0;
+
+        switch (state)
+        {
+
+        case STATE_SUM:
+            refresh(wm, accumulator);
+
+            break;
+
+        }
+
+    }
+
+    else
     {
 
         fail(wm);
-
-        return;
-
-    }
-
-    switch (prevstate)
-    {
-
-    case STATE_SUM:
-        if (typed)
-            accumulator = number;
-
-        number = 0;
-
-        break;
-
-    case STATE_ADD:
-        accumulator += number;
-        number = 0;
-
-        break;
-
-    case STATE_SUB:
-        accumulator -= number;
-        number = 0;
-
-        break;
-
-    case STATE_MUL:
-        accumulator *= number;
-        number = 0;
-
-        break;
-
-    case STATE_DIV:
-        accumulator /= number;
-        number = 0;
-
-        break;
-
-    }
-
-    prevstate = state;
-    typed = 0;
-
-    switch (state)
-    {
-
-    case STATE_SUM:
-        refresh(wm, accumulator);
-
-        break;
 
     }
 
@@ -138,20 +141,23 @@ static void reset(unsigned int wm)
 static void updatevalue(unsigned int wm, int value)
 {
 
-    if (number > (INTMAX - value) / 10)
+    if (number <= (INTMAX - value) / 10)
+    {
+
+        number *= 10;
+        number += value;
+        typed = 1;
+
+        refresh(wm, number);
+
+    }
+
+    else
     {
 
         fail(wm);
 
-        return;
-
     }
-
-    number *= 10;
-    number += value;
-    typed = 1;
-
-    refresh(wm, number);
 
 }
 

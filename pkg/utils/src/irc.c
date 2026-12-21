@@ -63,38 +63,41 @@ static void onconsoledata(struct message *message)
     struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
     unsigned char data[MESSAGE_CONSOLESIZE];
     unsigned int count = (consoledata) ? buffer_read(data, MESSAGE_CONSOLESIZE, consoledata->data, consoledata->count, 0) : 0;
-    unsigned int i;
 
-    if (!ethernet || !remote.resolved)
-        return;
-
-    for (i = 0; i < count; i++)
+    if (ethernet && remote.resolved)
     {
 
-        char buffer[4096];
-        unsigned int length;
+        unsigned int i;
 
-        switch (data[i])
+        for (i = 0; i < count; i++)
         {
 
-        case '\0':
-        case '\f':
-        case '\t':
-        case '\b':
-        case 0x7F:
-            break;
+            char buffer[4096];
+            unsigned int length;
 
-        case '\r':
-            data[i] = '\n';
+            switch (data[i])
+            {
 
-        default:
-            ring_write(&input, &data[i], 1);
-            channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
+            case '\0':
+            case '\f':
+            case '\t':
+            case '\b':
+            case 0x7F:
+                break;
 
-            if (data[i] == '\n' && (length = ring_read(&input, buffer, 4096)))
-                interpret(buffer, length);
+            case '\r':
+                data[i] = '\n';
 
-            break;
+            default:
+                ring_write(&input, &data[i], 1);
+                channel_send(output, MESSAGE_TYPE_DATA, 1, &data[i]);
+
+                if (data[i] == '\n' && (length = ring_read(&input, buffer, 4096)))
+                    interpret(buffer, length);
+
+                break;
+
+            }
 
         }
 

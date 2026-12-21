@@ -69,10 +69,19 @@ static unsigned int safename(char *path)
 static unsigned int put(void *buffer, unsigned int count)
 {
 
-    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) != count)
+    if (fs_write(archivetarget, archiveid, buffer, count, archiveoffset) == count)
+    {
+
+        archiveoffset += count;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    archiveoffset += count;
+    }
 
     return 1;
 
@@ -132,10 +141,49 @@ static unsigned int writeheader(char type, unsigned int mode, unsigned int size,
     struct tar_header header;
     unsigned char *address = (unsigned char *)&header;
     unsigned int split = (length > NAMESIZE) ? splitname(length) : 0;
-    unsigned int checksum = 0;
-    unsigned int i;
 
-    if (length > NAMESIZE && !split)
+    if (length <= NAMESIZE || split)
+    {
+
+        unsigned int checksum = 0;
+        unsigned int i;
+
+        buffer_clear(&header, TAR_BLOCK_SIZE);
+
+        if (split)
+        {
+
+            buffer_write(header.prefix, PREFIXSIZE, name, split, 0);
+            buffer_write(header.name, NAMESIZE, name + split + 1, length - split - 1, 0);
+
+        }
+
+        else
+        {
+
+            buffer_write(header.name, NAMESIZE, name, length, 0);
+
+        }
+
+        writeoctal(header.mode, 8, mode);
+        writeoctal(header.uid, 8, 0);
+        writeoctal(header.gid, 8, 0);
+        writeoctal(header.size, 12, size);
+        writeoctal(header.mtime, 12, 0);
+        buffer_write(header.typeflag, 1, &type, 1, 0);
+        buffer_write(header.magic, 6, "ustar", 6, 0);
+        buffer_write(header.version, 2, "00", 2, 0);
+        buffer_write(header.checksum, CHECKSUMSIZE, "        ", CHECKSUMSIZE, 0);
+
+        for (i = 0; i < TAR_BLOCK_SIZE; i++)
+            checksum += address[i];
+
+        writeoctal(header.checksum, CHECKSUMSIZE - 1, checksum);
+        buffer_write(header.checksum, CHECKSUMSIZE, " ", 1, CHECKSUMSIZE - 1);
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name too long: %w\n", name, &length);
@@ -144,39 +192,6 @@ static unsigned int writeheader(char type, unsigned int mode, unsigned int size,
 
     }
 
-    buffer_clear(&header, TAR_BLOCK_SIZE);
-
-    if (split)
-    {
-
-        buffer_write(header.prefix, PREFIXSIZE, name, split, 0);
-        buffer_write(header.name, NAMESIZE, name + split + 1, length - split - 1, 0);
-
-    }
-
-    else
-    {
-
-        buffer_write(header.name, NAMESIZE, name, length, 0);
-
-    }
-
-    writeoctal(header.mode, 8, mode);
-    writeoctal(header.uid, 8, 0);
-    writeoctal(header.gid, 8, 0);
-    writeoctal(header.size, 12, size);
-    writeoctal(header.mtime, 12, 0);
-    buffer_write(header.typeflag, 1, &type, 1, 0);
-    buffer_write(header.magic, 6, "ustar", 6, 0);
-    buffer_write(header.version, 2, "00", 2, 0);
-    buffer_write(header.checksum, CHECKSUMSIZE, "        ", CHECKSUMSIZE, 0);
-
-    for (i = 0; i < TAR_BLOCK_SIZE; i++)
-        checksum += address[i];
-
-    writeoctal(header.checksum, CHECKSUMSIZE - 1, checksum);
-    buffer_write(header.checksum, CHECKSUMSIZE, " ", 1, CHECKSUMSIZE - 1);
-
     return put(&header, TAR_BLOCK_SIZE);
 
 }
@@ -184,29 +199,38 @@ static unsigned int writeheader(char type, unsigned int mode, unsigned int size,
 static unsigned int addfile(unsigned int target, unsigned int id, unsigned int size, unsigned int length)
 {
 
-    unsigned int total = 0;
-
-    if (!writeheader(TAR_TYPEFLAG_REGULAR, 0644, size, length))
-        return 0;
-
-    while (total < size)
+    if (writeheader(TAR_TYPEFLAG_REGULAR, 0644, size, length))
     {
 
-        unsigned int count = fs_read_full(target, id, copybuffer, (size - total < COPYSIZE) ? size - total : COPYSIZE, total);
+        unsigned int total = 0;
 
-        if (!count)
+        while (total < size)
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %w\n", name, &length);
+            unsigned int count = fs_read_full(target, id, copybuffer, (size - total < COPYSIZE) ? size - total : COPYSIZE, total);
 
-            return 0;
+            if (!count)
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %w\n", name, &length);
+
+                return 0;
+
+            }
+
+            if (!put(copybuffer, count))
+                return 0;
+
+            total += count;
 
         }
 
-        if (!put(copybuffer, count))
-            return 0;
+    }
 
-        total += count;
+    else
+    {
+
+        return 0;
 
     }
 
@@ -307,36 +331,51 @@ static unsigned int addpath(unsigned int index)
     unsigned int id = paths[index].id;
     unsigned int service = buffer_eachbyte(path, cstring_length(path), ':', 0);
     unsigned int end = cstring_length(path);
-    unsigned int start;
     unsigned int length;
     struct record record;
 
-    if (!id || !fs_stat(target, id, &record))
+    if (id && fs_stat(target, id, &record))
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+        unsigned int start;
 
-        return 0;
+        while (end > service && path[end - 1] == '/')
+            end--;
+
+        for (start = end; start > service && path[start - 1] != '/'; start--);
+
+        length = buffer_write(name, PATHSIZE, path + start, end - start, 0);
+
+        if (length == 1 && name[0] == '.')
+            length = 0;
+
+        if (record.type != RECORD_TYPE_DIRECTORY)
+        {
+
+            if (!length || !safename(name))
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not supported: %s\n", path);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return adddirectory(target, id, length);
+
+        }
 
     }
 
-    while (end > service && path[end - 1] == '/')
-        end--;
-
-    for (start = end; start > service && path[start - 1] != '/'; start--);
-
-    length = buffer_write(name, PATHSIZE, path + start, end - start, 0);
-
-    if (length == 1 && name[0] == '.')
-        length = 0;
-
-    if (record.type == RECORD_TYPE_DIRECTORY)
-        return adddirectory(target, id, length);
-
-    if (!length || !safename(name))
+    else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not supported: %s\n", path);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return 0;
 
@@ -349,12 +388,21 @@ static unsigned int addpath(unsigned int index)
 static unsigned int resolveoutput(struct message_path *path)
 {
 
-    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) < MESSAGE_PATHSIZE - 1)
+    {
+
+        path->target = fs_auth(path->path);
+        path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+        path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    path->target = fs_auth(path->path);
-    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
-    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+    }
 
     return 1;
 
@@ -365,68 +413,82 @@ static void createarchive(void)
 
     struct message_path output;
     char *path = output.path;
-    char *base;
-    unsigned int parent;
-    unsigned int i;
 
-    if (!resolveoutput(&output))
+    if (resolveoutput(&output))
+    {
+
+        char *base;
+        unsigned int parent;
+
+        base = path + fs_dirlength(path);
+        archivetarget = output.target;
+        parent = output.parent;
+        archiveid = output.id;
+
+        if (parent)
+        {
+
+            if (!archiveid || (!isdirectory(archivetarget, archiveid) && fs_remove(archivetarget, parent, archiveid)))
+            {
+
+                archiveid = fs_create(archivetarget, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
+
+                if (archiveid)
+                {
+
+                    unsigned int i;
+
+                    for (i = 0; i < npaths; i++)
+                    {
+
+                        if (!addpath(i))
+                            break;
+
+                    }
+
+                    buffer_clear(copybuffer, TAR_BLOCK_SIZE * 2);
+
+                    if (i < npaths || !put(copybuffer, TAR_BLOCK_SIZE * 2))
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", path);
+                        fs_remove(archivetarget, parent, archiveid);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
-
-        return;
-
-    }
-
-    base = path + fs_dirlength(path);
-    archivetarget = output.target;
-    parent = output.parent;
-    archiveid = output.id;
-
-    if (!parent)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-        return;
-
-    }
-
-    if (archiveid && (isdirectory(archivetarget, archiveid) || !fs_remove(archivetarget, parent, archiveid)))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
-
-        return;
-
-    }
-
-    archiveid = fs_create(archivetarget, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
-
-    if (!archiveid)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
-
-        return;
-
-    }
-
-    for (i = 0; i < npaths; i++)
-    {
-
-        if (!addpath(i))
-            break;
-
-    }
-
-    buffer_clear(copybuffer, TAR_BLOCK_SIZE * 2);
-
-    if (i < npaths || !put(copybuffer, TAR_BLOCK_SIZE * 2))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Archive could not be written: %s\n", path);
-        fs_remove(archivetarget, parent, archiveid);
 
     }
 
@@ -524,70 +586,80 @@ static void writefile(unsigned int starget, unsigned int sid, unsigned int offse
     unsigned int length = fs_dirlength(path);
     char *base = path + length;
     unsigned int parent = directory;
-    unsigned int id;
 
-    if (!safename(path) || !base[0])
+    if (safename(path) && base[0])
+    {
+
+        unsigned int id;
+
+        if (length)
+        {
+
+            parent = makedirectories(target, directory, path, length);
+
+            if (!parent)
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
+
+                return;
+
+            }
+
+        }
+
+        id = fs_walk(target, parent, base);
+
+        if (id)
+        {
+
+            if (isdirectory(target, id) || !fs_remove(target, parent, id))
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
+
+                return;
+
+            }
+
+        }
+
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
+
+        if (id)
+        {
+
+            if (copyfile(starget, sid, offset, size, target, id))
+            {
+
+                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", path);
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", path);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsafe name skipped: %s\n", path);
 
-        return;
-
     }
-
-    if (length)
-    {
-
-        parent = makedirectories(target, directory, path, length);
-
-        if (!parent)
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory could not be created: %s\n", path);
-
-            return;
-
-        }
-
-    }
-
-    id = fs_walk(target, parent, base);
-
-    if (id)
-    {
-
-        if (isdirectory(target, id) || !fs_remove(target, parent, id))
-        {
-
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
-
-            return;
-
-        }
-
-    }
-
-    id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
-
-    if (!id)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
-
-        return;
-
-    }
-
-    if (!copyfile(starget, sid, offset, size, target, id))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", path);
-
-        return;
-
-    }
-
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", path);
 
 }
 
@@ -691,31 +763,38 @@ static void readarchive(void)
     unsigned int starget = paths[0].target;
     unsigned int sid = paths[0].id;
     unsigned int dtarget = (destination) ? paths[1].target : starget;
-    unsigned int did = 0;
     struct record record;
 
-    if (!sid || !fs_stat(starget, sid, &record) || record.type == RECORD_TYPE_DIRECTORY)
+    if (sid && fs_stat(starget, sid, &record) && record.type != RECORD_TYPE_DIRECTORY)
+    {
+
+        unsigned int did = 0;
+
+        if (dtarget)
+            did = (destination) ? paths[1].id : paths[0].parent;
+
+        if (did && isdirectory(dtarget, did))
+        {
+
+            extract(archive, starget, sid, record.size, dtarget, did);
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (destination) ? destination : archive);
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", archive);
 
-        return;
-
     }
-
-    if (dtarget)
-        did = (destination) ? paths[1].id : paths[0].parent;
-
-    if (!did || !isdirectory(dtarget, did))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", (destination) ? destination : archive);
-
-        return;
-
-    }
-
-    extract(archive, starget, sid, record.size, dtarget, did);
 
 }
 
@@ -743,19 +822,22 @@ static void onterm(struct message *message)
 
     source = message->source;
 
-    if (npaths < 1 || npaths > PATHS || (!creating && npaths > 2))
+    if (npaths >= 1 && npaths <= PATHS && (creating || npaths <= 2))
+    {
+
+        if (creating)
+            createarchive();
+        else
+            readarchive();
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: tar <archive> [<directory>] or tar -output <archive> <path>...\n");
 
-        return;
-
     }
-
-    if (creating)
-        createarchive();
-    else
-        readarchive();
 
 }
 

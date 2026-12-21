@@ -40,13 +40,15 @@ static void setbuttons(unsigned int wm)
     char *mode = (count) ? "normal" : "disabled";
     char *pastemode = (listing) ? "normal" : "disabled";
 
-    if (saver)
-        return;
+    if (!saver)
+    {
 
-    if (opener)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= open mode \"%s\"\n", (count == 1) ? "normal" : "disabled");
-    else
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= copy mode \"%s\"\n= cut mode \"%s\"\n= paste mode \"%s\"\n= delete mode \"%s\"\n", mode, mode, pastemode, mode);
+        if (opener)
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= open mode \"%s\"\n", (count == 1) ? "normal" : "disabled");
+        else
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= copy mode \"%s\"\n= cut mode \"%s\"\n= paste mode \"%s\"\n= delete mode \"%s\"\n", mode, mode, pastemode, mode);
+
+    }
 
 }
 
@@ -173,18 +175,45 @@ static unsigned int canrename(void)
     char newpath[256];
     unsigned int target;
 
-    if (!length)
+    if (length)
+    {
+
+        if (buffer_findbyte(newname, length, '/') >= length && buffer_findbyte(newname, length, ':') >= length && buffer_findbyte(newname, length, '"') >= length)
+        {
+
+            if (!cstring_match(newname, filepath + fs_dirlength(filepath)))
+            {
+
+                cstring_write_fmt(newpath, 256, 0, "%w%s\\0", filepath, &dirlength, newname);
+
+                target = fs_auth(newpath);
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (buffer_findbyte(newname, length, '/') < length || buffer_findbyte(newname, length, ':') < length || buffer_findbyte(newname, length, '"') < length)
-        return 0;
-
-    if (cstring_match(newname, filepath + fs_dirlength(filepath)))
-        return 0;
-
-    cstring_write_fmt(newpath, 256, 0, "%w%s\\0", filepath, &dirlength, newname);
-
-    target = fs_auth(newpath);
+    }
 
     return target && !fs_walk(target, 0, newpath);
 
@@ -257,25 +286,28 @@ static void renamefile(unsigned int wm)
 {
 
     unsigned int length = fs_dirlength(filepath);
-    char newpath[256];
-    unsigned int target;
-    unsigned int id;
-    struct record record;
 
-    if (!canrename())
-        return;
-
-    cstring_write_fmt(newpath, 256, 0, "%w%s\\0", filepath, &length, newname);
-    system_run(0, "mv \"%s\" \"%s\"", filepath, newpath);
-
-    target = fs_auth(newpath);
-    id = (target) ? fs_walk(target, 0, newpath) : 0;
-
-    if (id && fs_stat(target, id, &record))
+    if (canrename())
     {
 
-        cstring_write_fmt(filepath, 256, 0, "%s\\0", newpath);
-        updatefile(wm, &record);
+        char newpath[256];
+        unsigned int target;
+        unsigned int id;
+        struct record record;
+
+        cstring_write_fmt(newpath, 256, 0, "%w%s\\0", filepath, &length, newname);
+        system_run(0, "mv \"%s\" \"%s\"", filepath, newpath);
+
+        target = fs_auth(newpath);
+        id = (target) ? fs_walk(target, 0, newpath) : 0;
+
+        if (id && fs_stat(target, id, &record))
+        {
+
+            cstring_write_fmt(filepath, 256, 0, "%s\\0", newpath);
+            updatefile(wm, &record);
+
+        }
 
     }
 
@@ -387,13 +419,15 @@ static void writeclipboard(char *data, unsigned int count)
 
         id = fs_walk(target, 0, clippath);
 
-        if (id && !fs_remove(target, parent, id))
-            return;
+        if (!id || fs_remove(target, parent, id))
+        {
 
-        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+            id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
 
-        if (id && count)
-            fs_write(target, id, data, count, 0);
+            if (id && count)
+                fs_write(target, id, data, count, 0);
+
+        }
 
     }
 

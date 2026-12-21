@@ -485,47 +485,49 @@ static void updatevoice(struct voice *voice)
 
     struct instrument *instrument = voice->instrument;
 
-    if (!instrument)
-        return;
-
-    if (voice->age && voice->volume > instrument->floor)
-        voice->volume = (voice->volume - instrument->decay > instrument->floor) ? voice->volume - instrument->decay : instrument->floor;
-
-    if (voice->third)
+    if (instrument)
     {
 
-        switch (voice->age % 3)
+        if (voice->age && voice->volume > instrument->floor)
+            voice->volume = (voice->volume - instrument->decay > instrument->floor) ? voice->volume - instrument->decay : instrument->floor;
+
+        if (voice->third)
         {
 
-        case 0:
-            voice->step = notestep(voice->note);
+            switch (voice->age % 3)
+            {
 
-            break;
+            case 0:
+                voice->step = notestep(voice->note);
 
-        case 1:
-            voice->step = notestep(voice->note + voice->third);
+                break;
 
-            break;
+            case 1:
+                voice->step = notestep(voice->note + voice->third);
 
-        case 2:
-            voice->step = notestep(voice->note + 7);
+                break;
 
-            break;
+            case 2:
+                voice->step = notestep(voice->note + 7);
+
+                break;
+
+            }
 
         }
 
+        if (instrument->vibrato && voice->age > 8)
+        {
+
+            int base = notestep(voice->note);
+
+            voice->step = base + (base >> 6) * sine[(voice->age * 20) % SINES] / 256;
+
+        }
+
+        voice->age++;
+
     }
-
-    if (instrument->vibrato && voice->age > 8)
-    {
-
-        int base = notestep(voice->note);
-
-        voice->step = base + (base >> 6) * sine[(voice->age * 20) % SINES] / 256;
-
-    }
-
-    voice->age++;
 
 }
 
@@ -535,29 +537,38 @@ static int mixvoice(struct voice *voice)
     struct instrument *instrument = voice->instrument;
     unsigned int index;
 
-    if (!instrument)
-        return 0;
-
-    index = voice->position >> 16;
-
-    if (index >= instrument->length)
+    if (instrument)
     {
 
-        if (!instrument->loop)
+        index = voice->position >> 16;
+
+        if (index >= instrument->length)
         {
 
-            voice->instrument = 0;
+            if (!instrument->loop)
+            {
 
-            return 0;
+                voice->instrument = 0;
+
+                return 0;
+
+            }
+
+            voice->position -= instrument->length << 16;
+            index -= instrument->length;
 
         }
 
-        voice->position -= instrument->length << 16;
-        index -= instrument->length;
+        voice->position += voice->step;
 
     }
 
-    voice->position += voice->step;
+    else
+    {
+
+        return 0;
+
+    }
 
     return instrument->sample[index] * voice->volume;
 
@@ -566,11 +577,20 @@ static int mixvoice(struct voice *voice)
 static int clip(int value)
 {
 
-    if (value > 32767)
+    if (value <= 32767)
+    {
+
+        if (value < -32767)
+            return -32767;
+
+    }
+
+    else
+    {
+
         return 32767;
 
-    if (value < -32767)
-        return -32767;
+    }
 
     return value;
 
@@ -649,17 +669,19 @@ static unsigned int createscreen(void)
 static void setupaudio(void)
 {
 
-    unsigned int i;
-
     audio = channel_lookup(config_getstring("audio-service"));
 
-    if (!audio)
-        return;
+    if (audio)
+    {
 
-    buffer_clear(sounddata, FRAMES * 4);
+        unsigned int i;
 
-    for (i = 0; i < 3; i++)
-        channel_send(audio, MESSAGE_TYPE_DATA, FRAMES * 4, sounddata);
+        buffer_clear(sounddata, FRAMES * 4);
+
+        for (i = 0; i < 3; i++)
+            channel_send(audio, MESSAGE_TYPE_DATA, FRAMES * 4, sounddata);
+
+    }
 
 }
 

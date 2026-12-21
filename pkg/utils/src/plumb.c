@@ -22,15 +22,33 @@ static unsigned int load(char *path)
     document.maxnodes = RULES_NODES;
     document.nnodes = 0;
 
-    if (!id)
+    if (id)
+    {
+
+        document.count = fs_read_full(target, id, rules, RULES_SIZE, 0);
+
+        if (document.count != RULES_SIZE && mq_parse(&document))
+        {
+
+            mq_terminate(&document);
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    document.count = fs_read_full(target, id, rules, RULES_SIZE, 0);
-
-    if (document.count == RULES_SIZE || !mq_parse(&document))
-        return 0;
-
-    mq_terminate(&document);
+    }
 
     return 1;
 
@@ -90,15 +108,33 @@ static unsigned int isfile(char *isfile, char *data)
     unsigned int count = expand(name, PATHSIZE - 1, isfile, data, 0);
     unsigned int target;
 
-    if (!count)
+    if (count)
+    {
+
+        name[count] = '\0';
+
+        if (fs_absolute(path, PATHSIZE, fs_getpwd(), name))
+        {
+
+            target = fs_auth(path);
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    name[count] = '\0';
-
-    if (!fs_absolute(path, PATHSIZE, fs_getpwd(), name))
-        return 0;
-
-    target = fs_auth(path);
+    }
 
     return target && fs_walk(target, 0, path);
 
@@ -109,7 +145,15 @@ static unsigned int matchrule(unsigned int source, unsigned int rule, char *data
 
     char *match = getfield(rule, "match");
 
-    if (!regexp_compile(&regexp, match, 0))
+    if (regexp_compile(&regexp, match, 0))
+    {
+
+        if (regexp_search(&regexp, data, cstring_length(data), 0) < 0)
+            return 0;
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Invalid regexp: %s\n", match);
@@ -117,9 +161,6 @@ static unsigned int matchrule(unsigned int source, unsigned int rule, char *data
         return 0;
 
     }
-
-    if (regexp_search(&regexp, data, cstring_length(data), 0) < 0)
-        return 0;
 
     return !cstring_length(getfield(rule, "isfile")) || isfile(getfield(rule, "isfile"), data);
 
@@ -145,64 +186,72 @@ static void onmain(struct message *message)
     unsigned int list = cstring_match(config_getstring("mode"), "list");
     unsigned int index = config_getdecimal("index");
     unsigned int from = config_getdecimal("pwd-from");
-    unsigned int matches = 0;
-    unsigned int plumb;
-    unsigned int rule;
     char pwd[MESSAGE_PATHSIZE];
 
     if (from && fs_requestpwd(from, pwd, MESSAGE_PATHSIZE))
         fs_setpwd(pwd);
 
-    if (!load(config_getstring("config")))
+    if (load(config_getstring("config")))
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not load rules: %s\n", config_getstring("config"));
+        unsigned int plumb;
 
-        return;
+        plumb = mq_find(&document, "plumb");
 
-    }
-
-    plumb = mq_find(&document, "plumb");
-
-    if (!mq_istyped(&document, plumb, MQ_NODE_ARRAY))
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No plumb rules in: %s\n", config_getstring("config"));
-
-        return;
-
-    }
-
-    for (rule = plumb + 1; rule < document.nodes[plumb].next; rule = document.nodes[rule].next)
-    {
-
-        if (matchrule(message->source, rule, data))
+        if (mq_istyped(&document, plumb, MQ_NODE_ARRAY))
         {
 
-            if (list)
+            unsigned int matches = 0;
+            unsigned int rule;
+
+            for (rule = plumb + 1; rule < document.nodes[plumb].next; rule = document.nodes[rule].next)
             {
 
-                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s\n", getfield(rule, "label"));
+                if (matchrule(message->source, rule, data))
+                {
+
+                    if (list)
+                    {
+
+                        channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%s\n", getfield(rule, "label"));
+
+                    }
+
+                    else if (matches == index)
+                    {
+
+                        run(message->source, rule, data);
+
+                        return;
+
+                    }
+
+                    matches++;
+
+                }
 
             }
 
-            else if (matches == index)
-            {
+            if (!list)
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No rule matches: %s\n", data);
 
-                run(message->source, rule, data);
+        }
 
-                return;
+        else
+        {
 
-            }
-
-            matches++;
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No plumb rules in: %s\n", config_getstring("config"));
 
         }
 
     }
 
-    if (!list)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No rule matches: %s\n", data);
+    else
+    {
+
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not load rules: %s\n", config_getstring("config"));
+
+    }
 
 }
 

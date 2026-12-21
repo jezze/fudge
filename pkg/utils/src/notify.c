@@ -10,14 +10,16 @@ static void onconfig(struct message *message)
     char *text = message->data;
     unsigned int count = message->length;
 
-    if (!output)
-        return;
+    if (output)
+    {
 
-    while (count && text[count - 1] == '\n')
-        count--;
+        while (count && text[count - 1] == '\n')
+            count--;
 
-    if (count)
-        channel_send_fmt(output, MESSAGE_TYPE_DATA, "%w\n", text, &count);
+        if (count)
+            channel_send_fmt(output, MESSAGE_TYPE_DATA, "%w\n", text, &count);
+
+    }
 
 }
 
@@ -34,20 +36,23 @@ static void onmain(struct message *message)
 
     config = channel_lookup(config_getstring("config-service"));
 
-    if (!config)
+    if (config)
+    {
+
+        output = (cstring_length(config_getstring("output-service"))) ? channel_lookup(config_getstring("output-service")) : message->source;
+
+        channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
+        channel_hold();
+        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    else
     {
 
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Config service not found: %s\n", config_getstring("config-service"));
 
-        return;
-
     }
-
-    output = (cstring_length(config_getstring("output-service"))) ? channel_lookup(config_getstring("output-service")) : message->source;
-
-    channel_send(config, MESSAGE_TYPE_LINK, 0, 0);
-    channel_hold();
-    channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 

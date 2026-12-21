@@ -262,7 +262,130 @@ static void complete(void)
 static void onconsolebyte(unsigned char c)
 {
 
-    if (sh)
+    if (!sh)
+    {
+
+        switch (escaped)
+        {
+
+        case 1:
+            escaped = (c == '[') ? 2 : 0;
+
+            break;
+
+        case 2:
+            if (c >= 0x40 && c <= 0x7E)
+            {
+
+                switch (c)
+                {
+
+                case 'C':
+                    moveright(1);
+
+                    break;
+
+                case 'D':
+                    moveleft(1);
+
+                    break;
+
+                case 'F':
+                    moveend();
+
+                    break;
+
+                case 'H':
+                    movestart();
+
+                    break;
+
+                }
+
+                escaped = 0;
+
+            }
+
+            break;
+
+        default:
+            switch (c)
+            {
+
+            case 0x01:
+                movestart();
+
+                break;
+
+            case 0x02:
+                moveleft(1);
+
+                break;
+
+            case 0x05:
+                moveend();
+
+                break;
+
+            case 0x06:
+                moveright(1);
+
+                break;
+
+            case 0x08:
+            case 0x7F:
+                deleteleft(1);
+
+                break;
+
+            case 0x09:
+                complete();
+                clearline();
+
+                break;
+
+            case 0x0A:
+            case 0x0D:
+                submit();
+
+                break;
+
+            case 0x0B:
+                if (ring_skip(&input2, ring_count(&input2)))
+                    clearline();
+
+                break;
+
+            case 0x0C:
+                printprompt("\033[2J\033[H", 7);
+
+                break;
+
+            case 0x15:
+                deleteleft(ring_count(&input1));
+
+                break;
+
+            case 0x1B:
+                escaped = 1;
+
+                break;
+
+            default:
+                if (c >= 0x20)
+                    insertleft(1, &c);
+
+                break;
+
+            }
+
+            break;
+
+        }
+
+    }
+
+    else
     {
 
         switch (c)
@@ -284,126 +407,6 @@ static void onconsolebyte(unsigned char c)
             break;
 
         }
-
-        return;
-
-    }
-
-    switch (escaped)
-    {
-
-    case 1:
-        escaped = (c == '[') ? 2 : 0;
-
-        break;
-
-    case 2:
-        if (c >= 0x40 && c <= 0x7E)
-        {
-
-            switch (c)
-            {
-
-            case 'C':
-                moveright(1);
-
-                break;
-
-            case 'D':
-                moveleft(1);
-
-                break;
-
-            case 'F':
-                moveend();
-
-                break;
-
-            case 'H':
-                movestart();
-
-                break;
-
-            }
-
-            escaped = 0;
-
-        }
-
-        break;
-
-    default:
-        switch (c)
-        {
-
-        case 0x01:
-            movestart();
-
-            break;
-
-        case 0x02:
-            moveleft(1);
-
-            break;
-
-        case 0x05:
-            moveend();
-
-            break;
-
-        case 0x06:
-            moveright(1);
-
-            break;
-
-        case 0x08:
-        case 0x7F:
-            deleteleft(1);
-
-            break;
-
-        case 0x09:
-            complete();
-            clearline();
-
-            break;
-
-        case 0x0A:
-        case 0x0D:
-            submit();
-
-            break;
-
-        case 0x0B:
-            if (ring_skip(&input2, ring_count(&input2)))
-                clearline();
-
-            break;
-
-        case 0x0C:
-            printprompt("\033[2J\033[H", 7);
-
-            break;
-
-        case 0x15:
-            deleteleft(ring_count(&input1));
-
-            break;
-
-        case 0x1B:
-            escaped = 1;
-
-            break;
-
-        default:
-            if (c >= 0x20)
-                insertleft(1, &c);
-
-            break;
-
-        }
-
-        break;
 
     }
 
@@ -430,25 +433,53 @@ static void onkeypress(struct message *message)
 
         unsigned int id = keys_getcode(&keys, keypress->scancode, keypress->locks);
 
-        if (!id)
-            return;
-
-        if (sh)
+        if (id)
         {
 
-            if (keys.mod & KEYS_MOD_CTRL)
+            if (!sh)
             {
 
                 switch (id)
                 {
 
-                case KEYS_KEY_C:
-                    interrupt();
+                case KEYS_KEY_BACKSPACE:
+                    deleteleft(1);
 
                     break;
 
-                case KEYS_KEY_Z:
-                    detach();
+                case KEYS_KEY_TAB:
+                    complete();
+                    clearline();
+
+                    break;
+
+                case KEYS_KEY_ENTER:
+                    submit();
+
+                    break;
+
+                case KEYS_KEY_HOME:
+                    movestart();
+
+                    break;
+
+                case KEYS_KEY_CURSORLEFT:
+                    moveleft(1);
+
+                    break;
+
+                case KEYS_KEY_CURSORRIGHT:
+                    moveright(1);
+
+                    break;
+
+                case KEYS_KEY_END:
+                    moveend();
+
+                    break;
+
+                default:
+                    insertleft(keys.code.length, keys.code.value);
 
                     break;
 
@@ -459,57 +490,34 @@ static void onkeypress(struct message *message)
             else
             {
 
-                sendconsole(keys.code.value, keys.code.length);
+                if (keys.mod & KEYS_MOD_CTRL)
+                {
+
+                    switch (id)
+                    {
+
+                    case KEYS_KEY_C:
+                        interrupt();
+
+                        break;
+
+                    case KEYS_KEY_Z:
+                        detach();
+
+                        break;
+
+                    }
+
+                }
+
+                else
+                {
+
+                    sendconsole(keys.code.value, keys.code.length);
+
+                }
 
             }
-
-            return;
-
-        }
-
-        switch (id)
-        {
-
-        case KEYS_KEY_BACKSPACE:
-            deleteleft(1);
-
-            break;
-
-        case KEYS_KEY_TAB:
-            complete();
-            clearline();
-
-            break;
-
-        case KEYS_KEY_ENTER:
-            submit();
-
-            break;
-
-        case KEYS_KEY_HOME:
-            movestart();
-
-            break;
-
-        case KEYS_KEY_CURSORLEFT:
-            moveleft(1);
-
-            break;
-
-        case KEYS_KEY_CURSORRIGHT:
-            moveright(1);
-
-            break;
-
-        case KEYS_KEY_END:
-            moveend();
-
-            break;
-
-        default:
-            insertleft(keys.code.length, keys.code.value);
-
-            break;
 
         }
 

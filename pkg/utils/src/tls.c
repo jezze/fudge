@@ -31,12 +31,21 @@ static unsigned char *store(const unsigned char *data, unsigned int count)
 
     unsigned char *out = pool + poolcount;
 
-    if (count > POOLSIZE - poolcount)
+    if (count <= POOLSIZE - poolcount)
+    {
+
+        buffer_copy(out, (void *)data, count);
+
+        poolcount += count;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    buffer_copy(out, (void *)data, count);
-
-    poolcount += count;
+    }
 
     return out;
 
@@ -63,43 +72,48 @@ static void addanchor(void)
 {
 
     br_x509_pkey *pkey = br_x509_decoder_get_pkey(&decoder);
-    br_x509_trust_anchor *anchor;
 
-    if (nanchors >= ANCHORS || dnfull || !pkey || br_x509_decoder_last_error(&decoder))
-        return;
-
-    anchor = &anchors[nanchors];
-
-    anchor->dn.data = store(dn, dncount);
-    anchor->dn.len = dncount;
-    anchor->flags = BR_X509_TA_CA;
-    anchor->pkey.key_type = pkey->key_type;
-
-    if (!anchor->dn.data)
-        return;
-
-    if (pkey->key_type == BR_KEYTYPE_RSA)
+    if (nanchors < ANCHORS && !dnfull && pkey && !br_x509_decoder_last_error(&decoder))
     {
 
-        anchor->pkey.key.rsa.n = store(pkey->key.rsa.n, pkey->key.rsa.nlen);
-        anchor->pkey.key.rsa.nlen = pkey->key.rsa.nlen;
-        anchor->pkey.key.rsa.e = store(pkey->key.rsa.e, pkey->key.rsa.elen);
-        anchor->pkey.key.rsa.elen = pkey->key.rsa.elen;
+        br_x509_trust_anchor *anchor;
 
-        if (anchor->pkey.key.rsa.n && anchor->pkey.key.rsa.e)
-            nanchors++;
+        anchor = &anchors[nanchors];
 
-    }
+        anchor->dn.data = store(dn, dncount);
+        anchor->dn.len = dncount;
+        anchor->flags = BR_X509_TA_CA;
+        anchor->pkey.key_type = pkey->key_type;
 
-    if (pkey->key_type == BR_KEYTYPE_EC)
-    {
+        if (anchor->dn.data)
+        {
 
-        anchor->pkey.key.ec.curve = pkey->key.ec.curve;
-        anchor->pkey.key.ec.q = store(pkey->key.ec.q, pkey->key.ec.qlen);
-        anchor->pkey.key.ec.qlen = pkey->key.ec.qlen;
+            if (pkey->key_type == BR_KEYTYPE_RSA)
+            {
 
-        if (anchor->pkey.key.ec.q)
-            nanchors++;
+                anchor->pkey.key.rsa.n = store(pkey->key.rsa.n, pkey->key.rsa.nlen);
+                anchor->pkey.key.rsa.nlen = pkey->key.rsa.nlen;
+                anchor->pkey.key.rsa.e = store(pkey->key.rsa.e, pkey->key.rsa.elen);
+                anchor->pkey.key.rsa.elen = pkey->key.rsa.elen;
+
+                if (anchor->pkey.key.rsa.n && anchor->pkey.key.rsa.e)
+                    nanchors++;
+
+            }
+
+            if (pkey->key_type == BR_KEYTYPE_EC)
+            {
+
+                anchor->pkey.key.ec.curve = pkey->key.ec.curve;
+                anchor->pkey.key.ec.q = store(pkey->key.ec.q, pkey->key.ec.qlen);
+                anchor->pkey.key.ec.qlen = pkey->key.ec.qlen;
+
+                if (anchor->pkey.key.ec.q)
+                    nanchors++;
+
+            }
+
+        }
 
     }
 
@@ -155,15 +169,26 @@ unsigned int tls_loadanchors(unsigned int source, char *path)
 
     unsigned int target = fs_auth(path);
     unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
-    unsigned char data[MESSAGE_SIZE];
-    unsigned int offset;
-    unsigned int count;
 
     nanchors = 0;
     poolcount = 0;
     incert = 0;
 
-    if (!id)
+    if (id)
+    {
+
+        unsigned char data[MESSAGE_SIZE];
+        unsigned int offset;
+        unsigned int count;
+
+        br_pem_decoder_init(&pem);
+
+        for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
+            pemdata(data, count);
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
@@ -171,11 +196,6 @@ unsigned int tls_loadanchors(unsigned int source, char *path)
         return 0;
 
     }
-
-    br_pem_decoder_init(&pem);
-
-    for (offset = 0; (count = fs_read(target, id, data, MESSAGE_SIZE, offset)); offset += count)
-        pemdata(data, count);
 
     return nanchors;
 
@@ -186,105 +206,108 @@ unsigned int tls_request(struct tls_connection *connection, unsigned int count, 
 
     unsigned char *request = data;
     br_ssl_engine_context *engine = &client.eng;
-    unsigned int sent = 0;
-    unsigned int pendingoffset = 0;
-    unsigned int pendingcount = 0;
 
     br_ssl_client_init_full(&client, &x509, anchors, nanchors);
     br_x509_minimal_set_time(&x509, connection->unixtime / DAYSECONDS + UNIXDAYS, connection->unixtime % DAYSECONDS);
     br_ssl_engine_set_buffer(engine, iobuffer, BR_SSL_BUFSIZE_BIDI, 1);
     br_ssl_engine_inject_entropy(engine, connection->seed, TLS_SEEDSIZE);
 
-    if (!br_ssl_client_reset(&client, connection->servername, 0))
-        return br_ssl_engine_last_error(engine);
-
-    for (;;)
+    if (br_ssl_client_reset(&client, connection->servername, 0))
     {
 
-        unsigned int state = br_ssl_engine_current_state(engine);
-        unsigned char *buffer;
-        size_t length;
+        unsigned int sent = 0;
+        unsigned int pendingoffset = 0;
+        unsigned int pendingcount = 0;
 
-        if (state & BR_SSL_CLOSED)
-            break;
-
-        if (state & BR_SSL_SENDREC)
+        for (;;)
         {
 
-            buffer = br_ssl_engine_sendrec_buf(engine, &length);
+            unsigned int state = br_ssl_engine_current_state(engine);
+            unsigned char *buffer;
+            size_t length;
 
-            socket_send_tcp(connection->ethernet, connection->local, connection->remote, connection->gateway, length, buffer);
-            br_ssl_engine_sendrec_ack(engine, length);
+            if (state & BR_SSL_CLOSED)
+                break;
 
-            continue;
-
-        }
-
-        if (state & BR_SSL_RECVAPP)
-        {
-
-            buffer = br_ssl_engine_recvapp_buf(engine, &length);
-
-            connection->ondata(length, buffer);
-            br_ssl_engine_recvapp_ack(engine, length);
-
-            continue;
-
-        }
-
-        if (sent < count && (state & BR_SSL_SENDAPP))
-        {
-
-            buffer = br_ssl_engine_sendapp_buf(engine, &length);
-
-            if (length > count - sent)
-                length = count - sent;
-
-            buffer_copy(buffer, request + sent, length);
-            br_ssl_engine_sendapp_ack(engine, length);
-
-            sent += length;
-
-            if (sent == count)
-                br_ssl_engine_flush(engine, 0);
-
-            continue;
-
-        }
-
-        if (state & BR_SSL_RECVREC)
-        {
-
-            if (!pendingcount)
+            if (state & BR_SSL_SENDREC)
             {
 
-                if (connection->remote->info.tcp.state != TCP_STATE_ESTABLISHED)
-                    break;
+                buffer = br_ssl_engine_sendrec_buf(engine, &length);
 
-                pendingoffset = 0;
-                pendingcount = socket_receive(connection->ethernet, connection->local, connection->remote, 1, connection->gateway, received, MESSAGE_SIZE);
+                socket_send_tcp(connection->ethernet, connection->local, connection->remote, connection->gateway, length, buffer);
+                br_ssl_engine_sendrec_ack(engine, length);
 
-                if (!pendingcount)
-                    break;
+                continue;
 
             }
 
-            buffer = br_ssl_engine_recvrec_buf(engine, &length);
+            if (state & BR_SSL_RECVAPP)
+            {
 
-            if (length > pendingcount)
-                length = pendingcount;
+                buffer = br_ssl_engine_recvapp_buf(engine, &length);
 
-            buffer_copy(buffer, received + pendingoffset, length);
-            br_ssl_engine_recvrec_ack(engine, length);
+                connection->ondata(length, buffer);
+                br_ssl_engine_recvapp_ack(engine, length);
 
-            pendingoffset += length;
-            pendingcount -= length;
+                continue;
 
-            continue;
+            }
+
+            if (sent < count && (state & BR_SSL_SENDAPP))
+            {
+
+                buffer = br_ssl_engine_sendapp_buf(engine, &length);
+
+                if (length > count - sent)
+                    length = count - sent;
+
+                buffer_copy(buffer, request + sent, length);
+                br_ssl_engine_sendapp_ack(engine, length);
+
+                sent += length;
+
+                if (sent == count)
+                    br_ssl_engine_flush(engine, 0);
+
+                continue;
+
+            }
+
+            if (state & BR_SSL_RECVREC)
+            {
+
+                if (!pendingcount)
+                {
+
+                    if (connection->remote->info.tcp.state != TCP_STATE_ESTABLISHED)
+                        break;
+
+                    pendingoffset = 0;
+                    pendingcount = socket_receive(connection->ethernet, connection->local, connection->remote, 1, connection->gateway, received, MESSAGE_SIZE);
+
+                    if (!pendingcount)
+                        break;
+
+                }
+
+                buffer = br_ssl_engine_recvrec_buf(engine, &length);
+
+                if (length > pendingcount)
+                    length = pendingcount;
+
+                buffer_copy(buffer, received + pendingoffset, length);
+                br_ssl_engine_recvrec_ack(engine, length);
+
+                pendingoffset += length;
+                pendingcount -= length;
+
+                continue;
+
+            }
+
+            break;
 
         }
-
-        break;
 
     }
 

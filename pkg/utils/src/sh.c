@@ -88,9 +88,24 @@ static char *expandoption(struct job *job, struct job_command *command, char *wo
     char names[JOB_ERRORSIZE];
     unsigned int matches = config_findoption(command->program, word, names, JOB_ERRORSIZE);
     unsigned int length = cstring_length(names);
-    unsigned int count;
 
-    if (matches == 1 && job->nstrings + length < JOB_STRINGSSIZE)
+    if (matches != 1 || job->nstrings + length >= JOB_STRINGSSIZE)
+    {
+
+        unsigned int count;
+
+        if (matches > 1)
+            count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Ambiguous option for %s: -%s could be %s", command->program, word, names);
+        else if (!matches)
+            count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Unknown option for %s: -%s", command->program, word);
+        else
+            count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Syntax error: Line too long");
+
+        job->error[count] = '\0';
+
+    }
+
+    else
     {
 
         char *name = job->strings + job->nstrings;
@@ -100,15 +115,6 @@ static char *expandoption(struct job *job, struct job_command *command, char *wo
         return name;
 
     }
-
-    if (matches > 1)
-        count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Ambiguous option for %s: -%s could be %s", command->program, word, names);
-    else if (!matches)
-        count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Unknown option for %s: -%s", command->program, word);
-    else
-        count = cstring_write_fmt(job->error, JOB_ERRORSIZE - 1, 0, "Syntax error: Line too long");
-
-    job->error[count] = '\0';
 
     return 0;
 
@@ -234,7 +240,44 @@ static unsigned int readtoken(struct job *job, struct parser *parser, char **wor
 
         }
 
-        if (job->nstrings >= JOB_STRINGSSIZE)
+        if (job->nstrings < JOB_STRINGSSIZE)
+        {
+
+            addchar(job, '\0');
+
+            if (type != TOKEN_OPTION || cstring_length(*word))
+            {
+
+                if (type != TOKEN_OPTION || isoptionname(job, start))
+                {
+
+                    return type;
+
+                }
+
+                else
+                {
+
+                    seterror(job, "Syntax error: Option names are lowercase letters, digits and dashes: -%s", job->strings + start);
+
+                    return TOKEN_ERROR;
+
+                }
+
+            }
+
+            else
+            {
+
+                seterror(job, "Syntax error: Expected option name after -", 0);
+
+                return TOKEN_ERROR;
+
+            }
+
+        }
+
+        else
         {
 
             seterror(job, "Syntax error: Line too long", 0);
@@ -242,28 +285,6 @@ static unsigned int readtoken(struct job *job, struct parser *parser, char **wor
             return TOKEN_ERROR;
 
         }
-
-        addchar(job, '\0');
-
-        if (type == TOKEN_OPTION && !cstring_length(*word))
-        {
-
-            seterror(job, "Syntax error: Expected option name after -", 0);
-
-            return TOKEN_ERROR;
-
-        }
-
-        if (type == TOKEN_OPTION && !isoptionname(job, start))
-        {
-
-            seterror(job, "Syntax error: Option names are lowercase letters, digits and dashes: -%s", job->strings + start);
-
-            return TOKEN_ERROR;
-
-        }
-
-        return type;
 
     }
 
@@ -865,23 +886,26 @@ static void onpath(struct message *message)
     if (path)
     {
 
-        char data[MESSAGE_SIZE];
-        unsigned int offset;
-        unsigned int count;
+        if (path->id)
+        {
 
-        if (!path->id)
+            char data[MESSAGE_SIZE];
+            unsigned int offset;
+            unsigned int count;
+
+            for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
+                append(data, count);
+
+            append("\n", 1);
+
+        }
+
+        else
         {
 
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
-            return;
-
         }
-
-        for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
-            append(data, count);
-
-        append("\n", 1);
 
     }
 
@@ -906,7 +930,20 @@ static void onstatus(struct message *message)
 static void onterm(struct message *message)
 {
 
-    if (running)
+    if (!running)
+    {
+
+        running = 1;
+        inputopen = config_getdecimal("input");
+
+        run();
+
+        if (config_getdecimal("export"))
+            fs_sendpwd(output, fs_getpwd());
+
+    }
+
+    else
     {
 
         if (message->source == output)
@@ -918,17 +955,7 @@ static void onterm(struct message *message)
 
         }
 
-        return;
-
     }
-
-    running = 1;
-    inputopen = config_getdecimal("input");
-
-    run();
-
-    if (config_getdecimal("export"))
-        fs_sendpwd(output, fs_getpwd());
 
 }
 

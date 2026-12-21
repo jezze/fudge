@@ -105,77 +105,95 @@ static unsigned int parsemessage(struct lease *lease, unsigned char *data, unsig
     unsigned int offset = sizeof (struct dhcp_header);
     unsigned int type = 0;
 
-    if (count < offset)
-        return 0;
-
-    if (net_load8(header->op) != DHCP_OP_REPLY || net_load32(header->xid) != lease->xid || net_load32(header->magic) != DHCP_MAGIC)
-        return 0;
-
-    buffer_copy(lease->address, header->yiaddr, IPV4_ADDRSIZE);
-
-    while (offset < count)
+    if (count >= offset)
     {
 
-        unsigned char code = net_load8(data + offset);
-        unsigned char *value = data + offset + 2;
-        unsigned char length;
-
-        if (code == DHCP_OPTION_END)
-            break;
-
-        if (code == DHCP_OPTION_PAD)
+        if (net_load8(header->op) == DHCP_OP_REPLY && net_load32(header->xid) == lease->xid && net_load32(header->magic) == DHCP_MAGIC)
         {
 
-            offset++;
+            buffer_copy(lease->address, header->yiaddr, IPV4_ADDRSIZE);
 
-            continue;
+            while (offset < count)
+            {
+
+                unsigned char code = net_load8(data + offset);
+                unsigned char *value = data + offset + 2;
+                unsigned char length;
+
+                if (code == DHCP_OPTION_END)
+                    break;
+
+                if (code == DHCP_OPTION_PAD)
+                {
+
+                    offset++;
+
+                    continue;
+
+                }
+
+                if (offset + 2 > count)
+                    break;
+
+                length = net_load8(data + offset + 1);
+
+                if (offset + 2 + length > count)
+                    break;
+
+                switch (code)
+                {
+
+                case DHCP_OPTION_TYPE:
+                    if (length == 1)
+                        type = net_load8(value);
+
+                    break;
+
+                case DHCP_OPTION_NETMASK:
+                    if (length >= IPV4_ADDRSIZE)
+                        buffer_copy(lease->netmask, value, IPV4_ADDRSIZE);
+
+                    break;
+
+                case DHCP_OPTION_ROUTER:
+                    if (length >= IPV4_ADDRSIZE)
+                        buffer_copy(lease->gateway, value, IPV4_ADDRSIZE);
+
+                    break;
+
+                case DHCP_OPTION_DNS:
+                    if (length >= IPV4_ADDRSIZE)
+                        buffer_copy(lease->dns, value, IPV4_ADDRSIZE);
+
+                    break;
+
+                case DHCP_OPTION_SERVER:
+                    if (length >= IPV4_ADDRSIZE)
+                        buffer_copy(lease->server, value, IPV4_ADDRSIZE);
+
+                    break;
+
+                }
+
+                offset += 2 + length;
+
+            }
 
         }
 
-        if (offset + 2 > count)
-            break;
-
-        length = net_load8(data + offset + 1);
-
-        if (offset + 2 + length > count)
-            break;
-
-        switch (code)
+        else
         {
 
-        case DHCP_OPTION_TYPE:
-            if (length == 1)
-                type = net_load8(value);
-
-            break;
-
-        case DHCP_OPTION_NETMASK:
-            if (length >= IPV4_ADDRSIZE)
-                buffer_copy(lease->netmask, value, IPV4_ADDRSIZE);
-
-            break;
-
-        case DHCP_OPTION_ROUTER:
-            if (length >= IPV4_ADDRSIZE)
-                buffer_copy(lease->gateway, value, IPV4_ADDRSIZE);
-
-            break;
-
-        case DHCP_OPTION_DNS:
-            if (length >= IPV4_ADDRSIZE)
-                buffer_copy(lease->dns, value, IPV4_ADDRSIZE);
-
-            break;
-
-        case DHCP_OPTION_SERVER:
-            if (length >= IPV4_ADDRSIZE)
-                buffer_copy(lease->server, value, IPV4_ADDRSIZE);
-
-            break;
+            return 0;
 
         }
 
-        offset += 2 + length;
+    }
+
+    else
+    {
+
+        return 0;
 
     }
 
@@ -192,10 +210,19 @@ static unsigned int receive(unsigned int ethernet, struct lease *lease, struct m
 
     remote = socket_accept_udp(&local, &server, 1, message->length, message->data);
 
-    if (!remote)
+    if (remote)
+    {
+
+        count = socket_handle_udp(ethernet, &local, remote, &broadcast, message->length, message->data, count, buffer);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    count = socket_handle_udp(ethernet, &local, remote, &broadcast, message->length, message->data, count, buffer);
+    }
 
     return (count) ? parsemessage(lease, buffer, count) : 0;
 
@@ -283,14 +310,23 @@ static unsigned int waitdevice(char *path)
 
     unit = channel_lookup(name);
 
-    if (!unit)
+    if (unit)
+    {
+
+        channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+
+        while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
+
+        channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    else
+    {
+
         return channel_lookup(path);
 
-    channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
-
-    while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
-
-    channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+    }
 
     return target;
 
@@ -300,72 +336,75 @@ static void onmain(struct message *message)
 {
 
     char *device = config_getstring("ethernet-service");
-    unsigned int ethernet;
     char type[16];
 
-    if (!cstring_match(system_address(device, config_getstring("type"), "type", type, 16), "dynamic"))
-        return;
-
-    ethernet = waitdevice(device);
-
-    if (ethernet)
+    if (cstring_match(system_address(device, config_getstring("type"), "type", type, 16), "dynamic"))
     {
 
-        unsigned char haddress[ETHERNET_ADDRSIZE] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-        unsigned int timer = channel_lookup(config_getstring("timer-service"));
-        struct mtwist_state state;
-        struct lease lease;
-        unsigned int reply;
+        unsigned int ethernet;
 
-        buffer_clear(&lease, sizeof (struct lease));
-        mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
+        ethernet = waitdevice(device);
 
-        lease.xid = mtwist_rand(&state);
-
-        socket_bind_ipv4s(&local, "0.0.0.0");
-        socket_bind_udpv(&local, DHCP_CLIENTPORT);
-        socket_bind_ipv4s(&broadcast, "255.255.255.255");
-        socket_bind_udpv(&broadcast, DHCP_SERVERPORT);
-        buffer_copy(broadcast.haddress, haddress, ETHERNET_ADDRSIZE);
-        socket_resolvelocal(ethernet, &local);
-        channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
-
-        reply = exchange(ethernet, timer, DHCP_DISCOVER, &lease);
-
-        if (reply == DHCP_OFFER)
-            reply = exchange(ethernet, timer, DHCP_REQUEST, &lease);
-
-        if (timer)
-            settimeout(timer, 0);
-
-        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
-
-        if (reply == DHCP_ACK)
+        if (ethernet)
         {
 
-            unsigned int config = channel_lookup(config_getstring("config-service"));
-            char data[512];
+            unsigned char haddress[ETHERNET_ADDRSIZE] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+            unsigned int timer = channel_lookup(config_getstring("timer-service"));
+            struct mtwist_state state;
+            struct lease lease;
+            unsigned int reply;
 
-            if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
-                channel_notify(message->source, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
+            buffer_clear(&lease, sizeof (struct lease));
+            mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
+
+            lease.xid = mtwist_rand(&state);
+
+            socket_bind_ipv4s(&local, "0.0.0.0");
+            socket_bind_udpv(&local, DHCP_CLIENTPORT);
+            socket_bind_ipv4s(&broadcast, "255.255.255.255");
+            socket_bind_udpv(&broadcast, DHCP_SERVERPORT);
+            buffer_copy(broadcast.haddress, haddress, ETHERNET_ADDRSIZE);
+            socket_resolvelocal(ethernet, &local);
+            channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
+
+            reply = exchange(ethernet, timer, DHCP_DISCOVER, &lease);
+
+            if (reply == DHCP_OFFER)
+                reply = exchange(ethernet, timer, DHCP_REQUEST, &lease);
+
+            if (timer)
+                settimeout(timer, 0);
+
+            channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+
+            if (reply == DHCP_ACK)
+            {
+
+                unsigned int config = channel_lookup(config_getstring("config-service"));
+                char data[512];
+
+                if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
+                    channel_notify(message->source, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
+                else
+                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
+
+            }
+
             else
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
+
+            }
 
         }
 
         else
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Ethernet service not found: %s\n", device);
 
         }
-
-    }
-
-    else
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Ethernet service not found: %s\n", device);
 
     }
 

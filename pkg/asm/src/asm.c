@@ -85,12 +85,21 @@ static void createfile(struct file *file, struct message_path *path)
 static unsigned int resolveoutput(struct message_path *path)
 {
 
-    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) >= MESSAGE_PATHSIZE - 1)
+    if (fs_absolute(path->path, MESSAGE_PATHSIZE, fs_getpwd(), config_getstring("output")) < MESSAGE_PATHSIZE - 1)
+    {
+
+        path->target = fs_auth(path->path);
+        path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
+        path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    path->target = fs_auth(path->path);
-    path->parent = (path->target) ? fs_walkparent(path->target, path->path) : 0;
-    path->id = (path->target) ? fs_walk(path->target, 0, path->path) : 0;
+    }
 
     return 1;
 
@@ -99,11 +108,20 @@ static unsigned int resolveoutput(struct message_path *path)
 static struct arch *findarch(char *name)
 {
 
-    if (cstring_match(name, x86_arch32()->name))
+    if (!cstring_match(name, x86_arch32()->name))
+    {
+
+        if (cstring_match(name, x86_arch64()->name))
+            return x86_arch64();
+
+    }
+
+    else
+    {
+
         return x86_arch32();
 
-    if (cstring_match(name, x86_arch64()->name))
-        return x86_arch64();
+    }
 
     return 0;
 
@@ -133,57 +151,72 @@ static void onterm(struct message *message)
 
     source = message->source;
 
-    if (paths != 1 || !cstring_length(config_getstring("output")))
+    if (paths == 1 && cstring_length(config_getstring("output")))
+    {
+
+        if (arch)
+        {
+
+            openfile(&infile, &inpath);
+
+            if (infile.id)
+            {
+
+                if (resolveoutput(&outpath))
+                {
+
+                    createfile(&outfile, &outpath);
+
+                    if (outfile.id)
+                    {
+
+                        if (core_run(arch))
+                            fs_remove(outfile.target, outfile.parent, outfile.id);
+
+                    }
+
+                    else
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", outpath.path);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", inpath.path);
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported architecture: %s\n", config_getstring("arch"));
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: asm [-arch x86|x86_64] -output <file> <input>\n");
 
-        return;
-
     }
-
-    if (!arch)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported architecture: %s\n", config_getstring("arch"));
-
-        return;
-
-    }
-
-    openfile(&infile, &inpath);
-
-    if (!infile.id)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File not found: %s\n", inpath.path);
-
-        return;
-
-    }
-
-    if (!resolveoutput(&outpath))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path too long: %s\n", config_getstring("output"));
-
-        return;
-
-    }
-
-    createfile(&outfile, &outpath);
-
-    if (!outfile.id)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", outpath.path);
-
-        return;
-
-    }
-
-    if (core_run(arch))
-        fs_remove(outfile.target, outfile.parent, outfile.id);
 
 }
 

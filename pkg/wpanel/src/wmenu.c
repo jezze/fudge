@@ -113,7 +113,6 @@ static void addentries(unsigned int wm, char *volume, char *name)
     char path[PATHSIZE];
     unsigned int target;
     unsigned int id;
-    unsigned int entry;
     unsigned int length = cstring_length(volume) - 1;
 
     cstring_write_fmt(path, PATHSIZE, 0, "%sdata/menu/%s\\0", volume, name);
@@ -121,64 +120,72 @@ static void addentries(unsigned int wm, char *volume, char *name)
     target = fs_auth(path);
     id = (target) ? fs_walk(target, 0, path) : 0;
 
-    if (!id)
-        return;
-
-    document.data = filedata;
-    document.count = fs_read_full(target, id, filedata, FILESIZE, 0);
-    document.nodes = nodes;
-    document.maxnodes = NODES;
-    document.nnodes = 0;
-
-    if (document.count == FILESIZE || !mq_parse(&document))
-        return;
-
-    mq_terminate(&document);
-
-    if (!mq_istyped(&document, 0, MQ_NODE_OBJECT))
-        return;
-
-    for (entry = 1; entry < document.nnodes && entry < document.nodes[0].next; entry = document.nodes[entry].next)
+    if (id)
     {
 
-        char *menu = getfield(entry, "menu");
-        char *label = getfield(entry, "label");
-        char *command = getfield(entry, "command");
-        char *key = document.data + document.nodes[entry].key;
-        char widgetid[IDSIZE];
-        struct entry *current;
+        document.data = filedata;
+        document.count = fs_read_full(target, id, filedata, FILESIZE, 0);
+        document.nodes = nodes;
+        document.maxnodes = NODES;
+        document.nnodes = 0;
 
-        if (!mq_istyped(&document, entry, MQ_NODE_OBJECT) || !cstring_length(menu) || !cstring_length(command) || hasquote(menu) || hasquote(label))
-            continue;
-
-        if (length + cstring_length(key) + 7 > IDSIZE)
-            continue;
-
-        cstring_write_fmt(widgetid, IDSIZE, 0, "menu-%w-%s\\0", volume, &length, key);
-
-        if (hasquote(widgetid))
-            continue;
-
-        current = findentry(widgetid);
-
-        if (!current)
+        if (document.count != FILESIZE && mq_parse(&document))
         {
 
-            current = freeentry();
+            mq_terminate(&document);
 
-            if (!current)
-                return;
+            if (mq_istyped(&document, 0, MQ_NODE_OBJECT))
+            {
 
-            cstring_write_fmt(current->id, IDSIZE, 0, "%s\\0", widgetid);
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ item id \"%s\" in \"%s-layout\" padding \"4\" onclick \"run\"\n+ text in \"%s\" label \"%s\"\n", widgetid, menu, widgetid, label);
+                unsigned int entry;
 
-            current->used = 1;
+                for (entry = 1; entry < document.nnodes && entry < document.nodes[0].next; entry = document.nodes[entry].next)
+                {
+
+                    char *menu = getfield(entry, "menu");
+                    char *label = getfield(entry, "label");
+                    char *command = getfield(entry, "command");
+                    char *key = document.data + document.nodes[entry].key;
+                    char widgetid[IDSIZE];
+                    struct entry *current;
+
+                    if (!mq_istyped(&document, entry, MQ_NODE_OBJECT) || !cstring_length(menu) || !cstring_length(command) || hasquote(menu) || hasquote(label))
+                        continue;
+
+                    if (length + cstring_length(key) + 7 > IDSIZE)
+                        continue;
+
+                    cstring_write_fmt(widgetid, IDSIZE, 0, "menu-%w-%s\\0", volume, &length, key);
+
+                    if (hasquote(widgetid))
+                        continue;
+
+                    current = findentry(widgetid);
+
+                    if (!current)
+                    {
+
+                        current = freeentry();
+
+                        if (!current)
+                            return;
+
+                        cstring_write_fmt(current->id, IDSIZE, 0, "%s\\0", widgetid);
+                        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ item id \"%s\" in \"%s-layout\" padding \"4\" onclick \"run\"\n+ text in \"%s\" label \"%s\"\n", widgetid, menu, widgetid, label);
+
+                        current->used = 1;
+
+                    }
+
+                    writecommand(current->command, command, volume);
+
+                    current->seen = 1;
+
+                }
+
+            }
 
         }
-
-        writecommand(current->command, command, volume);
-
-        current->seen = 1;
 
     }
 
@@ -188,39 +195,42 @@ static void scanvolume(unsigned int wm, char *volume)
 {
 
     char path[PATHSIZE];
-    unsigned char data[MESSAGE_SIZE];
     struct record directory;
     unsigned int target;
     unsigned int id;
-    unsigned int count;
-    unsigned int offset = 0;
 
     cstring_write_fmt(path, PATHSIZE, 0, "%sdata/menu/\\0", volume);
 
     target = fs_auth(path);
     id = (target) ? fs_walk(target, 0, path) : 0;
 
-    if (id && (!fs_stat(target, id, &directory) || directory.type != RECORD_TYPE_DIRECTORY))
-        return;
-
-    while (id && (count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
+    if (!id || (fs_stat(target, id, &directory) && directory.type == RECORD_TYPE_DIRECTORY))
     {
 
-        unsigned int i;
+        unsigned char data[MESSAGE_SIZE];
+        unsigned int count;
+        unsigned int offset = 0;
 
-        for (i = 0; i < count; i += sizeof (struct record))
+        while (id && (count = fs_read(target, id, data, MESSAGE_SIZE, offset)))
         {
 
-            struct record *record = (struct record *)(data + i);
-            char name[RECORD_NAMESIZE + 1];
+            unsigned int i;
 
-            offset = record->offset;
+            for (i = 0; i < count; i += sizeof (struct record))
+            {
 
-            if (record->type != RECORD_TYPE_NORMAL || record->length < 4 || !buffer_match(record->name + record->length - 3, ".mq", 3))
-                continue;
+                struct record *record = (struct record *)(data + i);
+                char name[RECORD_NAMESIZE + 1];
 
-            cstring_write_fmt(name, RECORD_NAMESIZE + 1, 0, "%w\\0", record->name, &record->length);
-            addentries(wm, volume, name);
+                offset = record->offset;
+
+                if (record->type != RECORD_TYPE_NORMAL || record->length < 4 || !buffer_match(record->name + record->length - 3, ".mq", 3))
+                    continue;
+
+                cstring_write_fmt(name, RECORD_NAMESIZE + 1, 0, "%w\\0", record->name, &record->length);
+                addentries(wm, volume, name);
+
+            }
 
         }
 

@@ -131,10 +131,19 @@ static unsigned int readdocument(struct mq_document *document, char *path, char 
     document->nodes = nodes;
     document->maxnodes = NODES;
 
-    if (document->count < size && mq_parse(document))
+    if (document->count >= size || !mq_parse(document))
+    {
+
+        document->nnodes = 0;
+
+    }
+
+    else
+    {
+
         return 1;
 
-    document->nnodes = 0;
+    }
 
     return 0;
 
@@ -146,10 +155,19 @@ static unsigned int getnumber(struct mq_document *document, unsigned int parent,
     unsigned int id = mq_findchild(document, parent, mq_maketext(key));
     struct mq_text text;
 
-    if (!mq_istyped(document, id, MQ_NODE_SCALAR))
+    if (mq_istyped(document, id, MQ_NODE_SCALAR))
+    {
+
+        text = mq_gettext(document, id);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    text = mq_gettext(document, id);
+    }
 
     return cstring_read_value(text.start, text.length, 10);
 
@@ -174,16 +192,25 @@ static unsigned int measure(struct sample *sample, unsigned int busy, unsigned i
     sample->busy = busy;
     sample->idle = idle;
 
-    if (busydelta >= GLITCHLIMIT || idledelta >= GLITCHLIMIT)
-        return 0;
-
-    total = busydelta + idledelta;
-
-    while (total >= SCALELIMIT)
+    if (busydelta < GLITCHLIMIT && idledelta < GLITCHLIMIT)
     {
 
-        busydelta >>= 1;
-        total >>= 1;
+        total = busydelta + idledelta;
+
+        while (total >= SCALELIMIT)
+        {
+
+            busydelta >>= 1;
+            total >>= 1;
+
+        }
+
+    }
+
+    else
+    {
+
+        return 0;
 
     }
 
@@ -353,16 +380,26 @@ static unsigned int getlimit(struct graph *graph)
 {
 
     unsigned int limit = graph->scale;
-    unsigned int x;
 
-    if (limit)
-        return limit;
-
-    for (x = GRAPHWIDTH - graph->count; x < GRAPHWIDTH; x++)
+    if (!limit)
     {
 
-        if (graph->history[x] > limit)
-            limit = graph->history[x];
+        unsigned int x;
+
+        for (x = GRAPHWIDTH - graph->count; x < GRAPHWIDTH; x++)
+        {
+
+            if (graph->history[x] > limit)
+                limit = graph->history[x];
+
+        }
+
+    }
+
+    else
+    {
+
+        return limit;
 
     }
 
@@ -510,26 +547,29 @@ static void refreshmemory(void)
     struct usage usage = readusage();
     unsigned int percent;
 
-    if (!usage.total)
+    if (usage.total)
+    {
+
+        addsize("total", usage.total);
+        addsize("used", usage.used);
+        addsize("free", usage.free);
+
+        percent = usage.used * 100 / usage.total;
+
+        reserve();
+
+        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= percent label \"%u%s\"\n", &percent, "%");
+
+    }
+
+    else
     {
 
         reserve();
 
         outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= total label \"Unknown\"\n= used label \"Unknown\"\n= free label \"Unknown\"\n= percent label \"Unknown\"\n");
 
-        return;
-
     }
-
-    addsize("total", usage.total);
-    addsize("used", usage.used);
-    addsize("free", usage.free);
-
-    percent = usage.used * 100 / usage.total;
-
-    reserve();
-
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "= percent label \"%u%s\"\n", &percent, "%");
 
 }
 

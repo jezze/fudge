@@ -105,68 +105,77 @@ static unsigned int readchar(unsigned int offset)
 static unsigned int readraw(struct frame *frame)
 {
 
-    unsigned int overflow = 0;
-
     raw.count = 0;
 
-    if (frame->offset >= frame->end)
-        return 0;
-
-    while (frame->offset < frame->end)
+    if (frame->offset < frame->end)
     {
 
-        unsigned int c = readchar(frame->offset);
-        unsigned int index;
-        unsigned int limit;
+        unsigned int overflow = 0;
 
-        if (c == INPUT_EOF)
+        while (frame->offset < frame->end)
         {
 
-            frame->end = frame->offset;
+            unsigned int c = readchar(frame->offset);
+            unsigned int index;
+            unsigned int limit;
 
-            if (!raw.count)
-                return 0;
+            if (c == INPUT_EOF)
+            {
 
-            break;
+                frame->end = frame->offset;
+
+                if (!raw.count)
+                    return 0;
+
+                break;
+
+            }
+
+            index = frame->offset - chunkoffset;
+            limit = chunkcount;
+
+            if (frame->end - chunkoffset < limit)
+                limit = frame->end - chunkoffset;
+
+            while (index < limit && chunk[index] != '\n')
+            {
+
+                if (raw.count < LINE_SIZE - 1)
+                    raw.data[raw.count++] = chunk[index];
+                else
+                    overflow = 1;
+
+                index++;
+
+            }
+
+            frame->offset = chunkoffset + index;
+
+            if (index < limit)
+            {
+
+                frame->offset++;
+
+                break;
+
+            }
 
         }
 
-        index = frame->offset - chunkoffset;
-        limit = chunkcount;
+        if (frame->type == FRAME_FILE)
+            linenumber++;
 
-        if (frame->end - chunkoffset < limit)
-            limit = frame->end - chunkoffset;
-
-        while (index < limit && chunk[index] != '\n')
-        {
-
-            if (raw.count < LINE_SIZE - 1)
-                raw.data[raw.count++] = chunk[index];
-            else
-                overflow = 1;
-
-            index++;
-
-        }
-
-        frame->offset = chunkoffset + index;
-
-        if (index < limit)
-        {
-
-            frame->offset++;
-
-            break;
-
-        }
+        if (overflow)
+            core_error("Line too long");
 
     }
 
-    if (frame->type == FRAME_FILE)
-        linenumber++;
+    else
+    {
 
-    if (overflow)
-        core_error("Line too long");
+        return 0;
+
+    }
 
     return 1;
 
@@ -463,124 +472,131 @@ void input_definemacro(struct line *line)
 
     struct token name = line_ident(line);
     struct macro *macro;
-    unsigned int index;
-    unsigned int used = 0;
 
-    if (!name.length)
+    if (name.length)
+    {
+
+        if (name.length < INPUT_NAMESIZE)
+        {
+
+            unsigned int index;
+            unsigned int used = 0;
+
+            index = input_findmacro(line_text(line, name), name.length);
+
+            if (index == INPUT_MACROS)
+            {
+
+                if (nmacros >= INPUT_MACROS)
+                {
+
+                    core_error("Too many macros");
+
+                    return;
+
+                }
+
+                index = nmacros++;
+
+            }
+
+            macro = &macros[index];
+            macro->nparams = 0;
+            macro->length = name.length;
+
+            buffer_copy(macro->name, line_text(line, name), name.length);
+
+            while (!line_atend(line))
+            {
+
+                struct token param;
+
+                line_accept(line, ',');
+
+                param = line_ident(line);
+
+                if (!param.length)
+                {
+
+                    core_error("Invalid macro parameter");
+
+                    break;
+
+                }
+
+                if (macro->nparams >= INPUT_PARAMS || used + param.length > INPUT_PARAMSIZE)
+                {
+
+                    core_error("Too many macro parameters");
+
+                    break;
+
+                }
+
+                buffer_copy(&macro->params[used], line_text(line, param), param.length);
+
+                macro->paramstart[macro->nparams] = used;
+                macro->paramlength[macro->nparams] = param.length;
+                macro->defaultstart[macro->nparams] = 0;
+                macro->defaultlength[macro->nparams] = 0;
+                used += param.length;
+
+                if (line_accept(line, ':'))
+                    line_ident(line);
+
+                if (line_accept(line, '='))
+                {
+
+                    unsigned int start;
+
+                    line_skipspace(line);
+
+                    start = line->offset;
+
+                    while (line_peek(line) && line_peek(line) != ',' && line_peek(line) != ' ' && line_peek(line) != '\t')
+                        line->offset++;
+
+                    if (used + line->offset - start > INPUT_PARAMSIZE)
+                    {
+
+                        core_error("Macro default too long");
+
+                        break;
+
+                    }
+
+                    buffer_copy(&macro->params[used], &line->data[start], line->offset - start);
+
+                    macro->defaultstart[macro->nparams] = used;
+                    macro->defaultlength[macro->nparams] = line->offset - start;
+                    used += line->offset - start;
+
+                }
+
+                macro->nparams++;
+
+            }
+
+            macro->start = frames[nframes - 1].offset;
+            macro->end = findend(".macro", ".endm");
+
+        }
+
+        else
+        {
+
+            core_error("Macro name too long");
+
+        }
+
+    }
+
+    else
     {
 
         core_error("Missing macro name");
 
-        return;
-
     }
-
-    if (name.length >= INPUT_NAMESIZE)
-    {
-
-        core_error("Macro name too long");
-
-        return;
-
-    }
-
-    index = input_findmacro(line_text(line, name), name.length);
-
-    if (index == INPUT_MACROS)
-    {
-
-        if (nmacros >= INPUT_MACROS)
-        {
-
-            core_error("Too many macros");
-
-            return;
-
-        }
-
-        index = nmacros++;
-
-    }
-
-    macro = &macros[index];
-    macro->nparams = 0;
-    macro->length = name.length;
-
-    buffer_copy(macro->name, line_text(line, name), name.length);
-
-    while (!line_atend(line))
-    {
-
-        struct token param;
-
-        line_accept(line, ',');
-
-        param = line_ident(line);
-
-        if (!param.length)
-        {
-
-            core_error("Invalid macro parameter");
-
-            break;
-
-        }
-
-        if (macro->nparams >= INPUT_PARAMS || used + param.length > INPUT_PARAMSIZE)
-        {
-
-            core_error("Too many macro parameters");
-
-            break;
-
-        }
-
-        buffer_copy(&macro->params[used], line_text(line, param), param.length);
-
-        macro->paramstart[macro->nparams] = used;
-        macro->paramlength[macro->nparams] = param.length;
-        macro->defaultstart[macro->nparams] = 0;
-        macro->defaultlength[macro->nparams] = 0;
-        used += param.length;
-
-        if (line_accept(line, ':'))
-            line_ident(line);
-
-        if (line_accept(line, '='))
-        {
-
-            unsigned int start;
-
-            line_skipspace(line);
-
-            start = line->offset;
-
-            while (line_peek(line) && line_peek(line) != ',' && line_peek(line) != ' ' && line_peek(line) != '\t')
-                line->offset++;
-
-            if (used + line->offset - start > INPUT_PARAMSIZE)
-            {
-
-                core_error("Macro default too long");
-
-                break;
-
-            }
-
-            buffer_copy(&macro->params[used], &line->data[start], line->offset - start);
-
-            macro->defaultstart[macro->nparams] = used;
-            macro->defaultlength[macro->nparams] = line->offset - start;
-            used += line->offset - start;
-
-        }
-
-        macro->nparams++;
-
-    }
-
-    macro->start = frames[nframes - 1].offset;
-    macro->end = findend(".macro", ".endm");
 
 }
 
@@ -606,7 +622,21 @@ static struct frame *push(unsigned int type, unsigned int start, unsigned int en
 
     struct frame *frame;
 
-    if (nframes >= INPUT_FRAMES)
+    if (nframes < INPUT_FRAMES)
+    {
+
+        frame = &frames[nframes];
+        frame->type = type;
+        frame->start = start;
+        frame->offset = start;
+        frame->end = end;
+        frame->repeat = 0;
+        frame->argsframe = frames[nframes - 1].argsframe;
+        nframes++;
+
+    }
+
+    else
     {
 
         core_error("Macro nesting too deep");
@@ -614,15 +644,6 @@ static struct frame *push(unsigned int type, unsigned int start, unsigned int en
         return 0;
 
     }
-
-    frame = &frames[nframes];
-    frame->type = type;
-    frame->start = start;
-    frame->offset = start;
-    frame->end = end;
-    frame->repeat = 0;
-    frame->argsframe = frames[nframes - 1].argsframe;
-    nframes++;
 
     return frame;
 
@@ -633,114 +654,117 @@ void input_expand(unsigned int index, struct line *line)
 
     struct macro *macro = &macros[index];
     struct frame *frame = push(FRAME_MACRO, macro->start, macro->end);
-    unsigned int used = 0;
-    unsigned int i;
 
-    if (!frame)
-        return;
-
-    frame->macro = index;
-    frame->argsframe = nframes - 1;
-    frame->counter = counter++;
-
-    for (i = 0; i < macro->nparams; i++)
+    if (frame)
     {
 
-        unsigned int depth = 0;
-        unsigned int quoted = 0;
-        unsigned int start;
-        unsigned int end;
+        unsigned int used = 0;
+        unsigned int i;
 
-        line_skipspace(line);
+        frame->macro = index;
+        frame->argsframe = nframes - 1;
+        frame->counter = counter++;
 
-        start = line->offset;
-
-        while (line->offset < line->end)
+        for (i = 0; i < macro->nparams; i++)
         {
 
-            unsigned int c = line_peek(line);
+            unsigned int depth = 0;
+            unsigned int quoted = 0;
+            unsigned int start;
+            unsigned int end;
 
-            if (quoted)
+            line_skipspace(line);
+
+            start = line->offset;
+
+            while (line->offset < line->end)
             {
 
-                if (c == '"')
-                    quoted = 0;
+                unsigned int c = line_peek(line);
+
+                if (quoted)
+                {
+
+                    if (c == '"')
+                        quoted = 0;
+
+                }
+
+                else if (c == '"')
+                {
+
+                    quoted = 1;
+
+                }
+
+                else if (c == '(')
+                {
+
+                    depth++;
+
+                }
+
+                else if (c == ')' && depth)
+                {
+
+                    depth--;
+
+                }
+
+                else if (!depth && (c == ',' || ((c == ' ' || c == '\t') && macro->nparams > 1)))
+                {
+
+                    break;
+
+                }
+
+                line->offset++;
 
             }
 
-            else if (c == '"')
+            end = line->offset;
+
+            while (end > start && (line->data[end - 1] == ' ' || line->data[end - 1] == '\t'))
+                end--;
+
+            line_skipspace(line);
+
+            if (line_peek(line) == ',')
+                line->offset++;
+
+            if (end == start && macro->defaultlength[i])
             {
 
-                quoted = 1;
+                start = 0;
+                end = macro->defaultlength[i];
+
+                if (used + end > INPUT_ARGSIZE)
+                    break;
+
+                buffer_copy(&frame->args[used], &macro->params[macro->defaultstart[i]], end);
 
             }
 
-            else if (c == '(')
+            else
             {
 
-                depth++;
+                if (used + end - start > INPUT_ARGSIZE)
+                    break;
+
+                buffer_copy(&frame->args[used], &line->data[start], end - start);
 
             }
 
-            else if (c == ')' && depth)
-            {
-
-                depth--;
-
-            }
-
-            else if (!depth && (c == ',' || ((c == ' ' || c == '\t') && macro->nparams > 1)))
-            {
-
-                break;
-
-            }
-
-            line->offset++;
+            frame->argstart[i] = used;
+            frame->arglength[i] = end - start;
+            used += end - start;
 
         }
 
-        end = line->offset;
-
-        while (end > start && (line->data[end - 1] == ' ' || line->data[end - 1] == '\t'))
-            end--;
-
-        line_skipspace(line);
-
-        if (line_peek(line) == ',')
-            line->offset++;
-
-        if (end == start && macro->defaultlength[i])
-        {
-
-            start = 0;
-            end = macro->defaultlength[i];
-
-            if (used + end > INPUT_ARGSIZE)
-                break;
-
-            buffer_copy(&frame->args[used], &macro->params[macro->defaultstart[i]], end);
-
-        }
-
-        else
-        {
-
-            if (used + end - start > INPUT_ARGSIZE)
-                break;
-
-            buffer_copy(&frame->args[used], &line->data[start], end - start);
-
-        }
-
-        frame->argstart[i] = used;
-        frame->arglength[i] = end - start;
-        used += end - start;
+        if (i < macro->nparams)
+            core_error("Macro arguments too long");
 
     }
-
-    if (i < macro->nparams)
-        core_error("Macro arguments too long");
 
 }
 
@@ -768,15 +792,18 @@ void input_repeat(unsigned int count)
 
     unsigned int start = frames[nframes - 1].offset;
     unsigned int end = findend(".rept", ".endr");
-    struct frame *frame;
 
-    if (!count)
-        return;
+    if (count)
+    {
 
-    frame = push(FRAME_REPEAT, start, end);
+        struct frame *frame;
 
-    if (frame)
-        frame->repeat = count;
+        frame = push(FRAME_REPEAT, start, end);
+
+        if (frame)
+            frame->repeat = count;
+
+    }
 
 }
 

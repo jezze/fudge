@@ -31,22 +31,25 @@ static void onwmevent(struct message *message)
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
         unsigned int kind = buffer_findbyte(data, length, ' ');
-        char output[COMMANDSIZE];
-        char command[COMMANDSIZE];
-        unsigned int count;
-        unsigned int end;
 
-        if (!kind || buffer_findbyte(data, kind, '"') < kind)
-            return;
-
-        count = system_feed(0, 0, output, COMMANDSIZE, "mq -query \".%w\" %s", data, &kind, config_getstring("commands"));
-        end = buffer_findbyte(output, count, '\n');
-
-        if (end && end < count)
+        if (kind && buffer_findbyte(data, kind, '"') >= kind)
         {
 
-            cstring_write_fmt(command, COMMANDSIZE, 0, "%w\\0", output, &end);
-            system_run(0, "%s &", command);
+            char output[COMMANDSIZE];
+            char command[COMMANDSIZE];
+            unsigned int count;
+            unsigned int end;
+
+            count = system_feed(0, 0, output, COMMANDSIZE, "mq -query \".%w\" %s", data, &kind, config_getstring("commands"));
+            end = buffer_findbyte(output, count, '\n');
+
+            if (end && end < count)
+            {
+
+                cstring_write_fmt(command, COMMANDSIZE, 0, "%w\\0", output, &end);
+                system_run(0, "%s &", command);
+
+            }
 
         }
 

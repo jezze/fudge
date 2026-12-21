@@ -281,29 +281,35 @@ static void present(void)
     unsigned int toth = HEIGHT * scale;
     unsigned int offx = (fbwidth - totw) / 2;
     unsigned int offy = (fbheight - toth) / 2;
-    struct message_videoflush videoflush;
 
-    if (!fullscreen)
+    if (fullscreen)
+    {
+
+        if (framebuffer && scale && totw <= SCALEDWIDTH)
+        {
+
+            struct message_videoflush videoflush;
+
+            draw(framebuffer + offy * fbwidth + offx, fbwidth, scale);
+
+            videoflush.x = offx;
+            videoflush.y = offy;
+            videoflush.width = totw;
+            videoflush.height = toth;
+
+            channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+
+        }
+
+    }
+
+    else
     {
 
         if (screen)
             flush();
 
-        return;
-
     }
-
-    if (!framebuffer || !scale || totw > SCALEDWIDTH)
-        return;
-
-    draw(framebuffer + offy * fbwidth + offx, fbwidth, scale);
-
-    videoflush.x = offx;
-    videoflush.y = offy;
-    videoflush.width = totw;
-    videoflush.height = toth;
-
-    channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
 
 }
 
@@ -317,24 +323,26 @@ static unsigned int getframerate(void)
 static void sendaudio(unsigned int count)
 {
 
-    unsigned int i;
-
-    if (audioahead > (int)(rate / TICKRATE * AUDIOLIMIT))
-        return;
-
-    for (i = 0; i < count * 2; i++)
+    if (audioahead <= (int)(rate / TICKRATE * AUDIOLIMIT))
     {
 
-        short sample = audiobuffer[i] * (int)volume / VOLUME_FULL;
+        unsigned int i;
 
-        audiodata[i * 2] = sample;
-        audiodata[i * 2 + 1] = sample >> 8;
+        for (i = 0; i < count * 2; i++)
+        {
+
+            short sample = audiobuffer[i] * (int)volume / VOLUME_FULL;
+
+            audiodata[i * 2] = sample;
+            audiodata[i * 2 + 1] = sample >> 8;
+
+        }
+
+        channel_send(audio, MESSAGE_TYPE_DATA, count * 4, audiodata);
+
+        audioahead += count;
 
     }
-
-    channel_send(audio, MESSAGE_TYPE_DATA, count * 4, audiodata);
-
-    audioahead += count;
 
 }
 
@@ -639,39 +647,42 @@ static void run(void)
 static void press(unsigned int id, unsigned int mod)
 {
 
-    if (screen && (mod & KEYS_MOD_ALT) && (id == KEYS_KEY_F || id == KEYS_KEY_W))
+    if (!screen || !(mod & KEYS_MOD_ALT) || (id != KEYS_KEY_F && id != KEYS_KEY_W))
     {
 
-        wanted = (id == KEYS_KEY_F);
+        switch (id)
+        {
 
-        return;
+        case KEYS_KEY_P:
+            if (!(held & HELD_PAUSE))
+                paused = !paused;
+
+            held |= HELD_PAUSE;
+
+            break;
+
+        case KEYS_KEY_R:
+        case KEYS_KEY_E:
+            if (!(held & HELD_RESET))
+                snes_reset(snes, id == KEYS_KEY_E);
+
+            held |= HELD_RESET;
+
+            break;
+
+        default:
+            setbutton(id, 1);
+
+            break;
+
+        }
 
     }
 
-    switch (id)
+    else
     {
 
-    case KEYS_KEY_P:
-        if (!(held & HELD_PAUSE))
-            paused = !paused;
-
-        held |= HELD_PAUSE;
-
-        break;
-
-    case KEYS_KEY_R:
-    case KEYS_KEY_E:
-        if (!(held & HELD_RESET))
-            snes_reset(snes, id == KEYS_KEY_E);
-
-        held |= HELD_RESET;
-
-        break;
-
-    default:
-        setbutton(id, 1);
-
-        break;
+        wanted = (id == KEYS_KEY_F);
 
     }
 
@@ -820,52 +831,68 @@ static unsigned int load(unsigned int source, struct message_path *rom)
     unsigned int target = rom->target;
     unsigned int id = rom->id;
     struct record record;
-    unsigned char *data;
 
-    if (!id || !fs_stat(target, id, &record))
+    if (id && fs_stat(target, id, &record))
+    {
+
+        unsigned char *data;
+
+        data = malloc(record.size);
+        snes = snes_init();
+
+        if (data && snes && fs_read_full(target, id, data, record.size, 0) == record.size)
+        {
+
+            if (snes_loadRom(snes, data, record.size))
+            {
+
+                if (snes->cart->hasBattery && snes->cart->ram)
+                {
+
+                    saved = malloc(snes->cart->ramSize);
+
+                    if (saved)
+                    {
+
+                        savesize = snes->cart->ramSize;
+
+                        setsavepath(path);
+                        readsave();
+
+                    }
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported SNES ROM: %s\n", path);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not read: %s\n", path);
+
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
         return 0;
-
-    }
-
-    data = malloc(record.size);
-    snes = snes_init();
-
-    if (!data || !snes || fs_read_full(target, id, data, record.size, 0) != record.size)
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not read: %s\n", path);
-
-        return 0;
-
-    }
-
-    if (!snes_loadRom(snes, data, record.size))
-    {
-
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Not a supported SNES ROM: %s\n", path);
-
-        return 0;
-
-    }
-
-    if (snes->cart->hasBattery && snes->cart->ram)
-    {
-
-        saved = malloc(snes->cart->ramSize);
-
-        if (saved)
-        {
-
-            savesize = snes->cart->ramSize;
-
-            setsavepath(path);
-            readsave();
-
-        }
 
     }
 
@@ -890,61 +917,67 @@ static void onpath(struct message *message)
 
         readconfig();
 
-        if (!keyboard || !timer || !video)
+        if (keyboard && timer && video)
+        {
+
+            if (port_init())
+            {
+
+                setupaudio();
+
+                if (load(message->source, path))
+                {
+
+                    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+                    channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
+                    channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
+                    channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
+                    channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
+
+                    if (wm && createscreen())
+                        showwindow(path->path);
+                    else
+                        enterfullscreen();
+
+                    if (config)
+                        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("snes"), "snes");
+
+                    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+                    run();
+                    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+                    checksave();
+
+                    if (config)
+                        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+                    if (fullscreen)
+                        leavefullscreen();
+
+                    if (screen)
+                        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+
+                }
+
+                destroyscreen();
+                port_destroy();
+
+            }
+
+            else
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
+
+            }
+
+        }
+
+        else
         {
 
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
 
-            return;
-
         }
-
-        if (!port_init())
-        {
-
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
-
-            return;
-
-        }
-
-        setupaudio();
-
-        if (load(message->source, path))
-        {
-
-            channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-            channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
-            channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
-            channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
-            channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
-
-            if (wm && createscreen())
-                showwindow(path->path);
-            else
-                enterfullscreen();
-
-            if (config)
-                channel_send(config, MESSAGE_TYPE_LINK, cstring_length("snes"), "snes");
-
-            channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-            run();
-            channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
-            checksave();
-
-            if (config)
-                channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
-
-            if (fullscreen)
-                leavefullscreen();
-
-            if (screen)
-                channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-
-        }
-
-        destroyscreen();
-        port_destroy();
 
     }
 

@@ -125,93 +125,96 @@ static void showfile(void)
 {
 
     unsigned int goal = config_getdecimal("line");
-    unsigned int line = 1;
-    unsigned int cursor = 0;
 
-    if (!wm)
-        return;
-
-    settitle();
-
-    if (path[0])
+    if (wm)
     {
 
-        unsigned int target = fs_auth(path);
-        unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+        unsigned int line = 1;
+        unsigned int cursor = 0;
 
-        if (id)
+        settitle();
+
+        if (path[0])
         {
 
-            char data[CHUNKSIZE];
-            unsigned int offset = 0;
-            unsigned int count;
+            unsigned int target = fs_auth(path);
+            unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
 
-            while (offset < MAXSIZE && (count = fs_read(target, id, data, CHUNKSIZE, offset)))
+            if (id)
             {
 
-                unsigned int i;
+                char data[CHUNKSIZE];
+                unsigned int offset = 0;
+                unsigned int count;
 
-                for (i = 0; i < count && line < goal; i++)
+                while (offset < MAXSIZE && (count = fs_read(target, id, data, CHUNKSIZE, offset)))
                 {
 
-                    if (data[i] == '\n')
+                    unsigned int i;
+
+                    for (i = 0; i < count && line < goal; i++)
                     {
 
-                        line++;
-                        cursor = offset + i + 1;
+                        if (data[i] == '\n')
+                        {
+
+                            line++;
+                            cursor = offset + i + 1;
+
+                        }
 
                     }
 
+                    sendchunk(data, count);
+
+                    offset += count;
+
                 }
 
-                sendchunk(data, count);
+                if (offset >= MAXSIZE)
+                {
 
-                offset += count;
+                    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 256 KB are shown)\"\n", &chunks);
+                    channel_notify(0, MESSAGE_NOTIFY_WARNING, "%s is larger than 256 KB, opened read-only\n", path);
+
+                    chunks++;
+
+                }
+
+                loaded = offset < MAXSIZE;
+                exists = 1;
+
+                setpwd();
 
             }
 
-            if (offset >= MAXSIZE)
+            else
             {
 
-                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" weight \"bold\" label \"(only the first 256 KB are shown)\"\n", &chunks);
-                channel_notify(0, MESSAGE_NOTIFY_WARNING, "%s is larger than 256 KB, opened read-only\n", path);
+                channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not open %s\n", path);
+                setbuttons();
 
-                chunks++;
+                return;
 
             }
-
-            loaded = offset < MAXSIZE;
-            exists = 1;
-
-            setpwd();
 
         }
 
         else
         {
 
-            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not open %s\n", path);
-            setbuttons();
-
-            return;
+            loaded = 1;
 
         }
 
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" display \"inline\" wrap \"%s\"\n", &chunks, wraps[wrap]);
+        sendcursor(cursor);
+
+        chunks++;
+
+        setbuttons();
+
     }
-
-    else
-    {
-
-        loaded = 1;
-
-    }
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "+ text id \"chunk%u\" in \"content\" display \"inline\" wrap \"%s\"\n", &chunks, wraps[wrap]);
-    sendcursor(cursor);
-
-    chunks++;
-
-    setbuttons();
 
 }
 
@@ -220,10 +223,19 @@ static unsigned int replacefile(unsigned int target, unsigned int parent, char *
 
     unsigned int id = fs_walk(target, parent, name);
 
-    if (id && !fs_remove(target, parent, id))
+    if (!id || fs_remove(target, parent, id))
+    {
+
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+    }
+
+    else
+    {
+
         return 0;
 
-    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+    }
 
     return id && fs_write(target, id, data, count, 0) == count;
 
@@ -288,48 +300,52 @@ static unsigned int writefile(void)
 static void save(void)
 {
 
-    if (!loaded || !exists || saving)
-        return;
+    if (loaded && exists && !saving)
+    {
 
-    saving = 1;
-    writefile();
-    saving = 0;
+        saving = 1;
+        writefile();
+        saving = 0;
+
+    }
 
 }
 
 static void saveas(char *newpath)
 {
 
-    char oldpath[256];
-
-    if (!loaded || saving)
-        return;
-
-    saving = 1;
-
-    cstring_write_fmt(oldpath, 256, 0, "%s\\0", path);
-    cstring_write_fmt(path, 256, 0, "%s\\0", newpath);
-
-    if (writefile())
+    if (loaded && !saving)
     {
 
-        exists = 1;
+        char oldpath[256];
 
-        setpwd();
+        saving = 1;
+
+        cstring_write_fmt(oldpath, 256, 0, "%s\\0", path);
+        cstring_write_fmt(path, 256, 0, "%s\\0", newpath);
+
+        if (writefile())
+        {
+
+            exists = 1;
+
+            setpwd();
+
+        }
+
+        else
+        {
+
+            cstring_write_fmt(path, 256, 0, "%s\\0", oldpath);
+
+        }
+
+        saving = 0;
+
+        settitle();
+        setbuttons();
 
     }
-
-    else
-    {
-
-        cstring_write_fmt(path, 256, 0, "%s\\0", oldpath);
-
-    }
-
-    saving = 0;
-
-    settitle();
-    setbuttons();
 
 }
 
@@ -427,22 +443,25 @@ static void onpath(struct message *message)
     if (argument && !saving && (!path[0] || choosing))
     {
 
-        if (choosing == CHOOSE_SAVE)
+        if (choosing != CHOOSE_SAVE)
+        {
+
+            choosing = 0;
+
+            clearfile();
+            cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
+            showfile();
+
+        }
+
+        else
         {
 
             choosing = 0;
 
             saveas(argument->path);
 
-            return;
-
         }
-
-        choosing = 0;
-
-        clearfile();
-        cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
-        showfile();
 
     }
 

@@ -65,68 +65,75 @@ static void seturl(char *s)
 static void open(unsigned int wm)
 {
 
-    char urldata[URLSIZE * 2];
-    struct url parsed;
-    unsigned int count;
-    unsigned int i;
-
-    if (!isvalid(url, cstring_length(url)))
+    if (isvalid(url, cstring_length(url)))
     {
 
-        channel_notify(0, MESSAGE_NOTIFY_WARNING, "The address can not contain quotes\n");
+        char urldata[URLSIZE * 2];
+        struct url parsed;
 
-        return;
+        url_parse(&parsed, urldata, URLSIZE * 2, url, (buffer_match(url, "http", 4)) ? URL_SCHEME : URL_HOST);
 
-    }
-
-    url_parse(&parsed, urldata, URLSIZE * 2, url, (buffer_match(url, "http", 4)) ? URL_SCHEME : URL_HOST);
-
-    if (!parsed.host || !cstring_length(parsed.host))
-    {
-
-        channel_notify(0, MESSAGE_NOTIFY_WARNING, "Enter an address to open\n");
-
-        return;
-
-    }
-
-    channel_notify(0, MESSAGE_NOTIFY_INFO, "Connecting to %s\n", parsed.host);
-
-    count = system_feed(0, 0, response, RESPONSESIZE, "webc -url \"%s\"", url);
-
-    for (i = 0; i + 4 <= count; i++)
-    {
-
-        if (buffer_match(response + i, "\r\n\r\n", 4))
+        if (parsed.host && cstring_length(parsed.host))
         {
 
-            unsigned int length = buffer_findbyte(response, count, '\r');
+            unsigned int count;
+            unsigned int i;
 
-            if (count > 12 && buffer_match(response + 8, " 200", 4))
+            channel_notify(0, MESSAGE_NOTIFY_INFO, "Connecting to %s\n", parsed.host);
+
+            count = system_feed(0, 0, response, RESPONSESIZE, "webc -url \"%s\"", url);
+
+            for (i = 0; i + 4 <= count; i++)
             {
 
-                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- window\n");
-                render(wm, response + i + 4, count - i - 4);
+                if (buffer_match(response + i, "\r\n\r\n", 4))
+                {
+
+                    unsigned int length = buffer_findbyte(response, count, '\r');
+
+                    if (count > 12 && buffer_match(response + 8, " 200", 4))
+                    {
+
+                        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- window\n");
+                        render(wm, response + i + 4, count - i - 4);
+
+                    }
+
+                    else
+                    {
+
+                        if (length > STATUSSIZE)
+                            length = STATUSSIZE;
+
+                        channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s answered: %w\n", parsed.host, response, &length);
+
+                    }
+
+                    return;
+
+                }
 
             }
 
-            else
-            {
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not load from %s\n", parsed.host);
 
-                if (length > STATUSSIZE)
-                    length = STATUSSIZE;
+        }
 
-                channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s answered: %w\n", parsed.host, response, &length);
+        else
+        {
 
-            }
-
-            return;
+            channel_notify(0, MESSAGE_NOTIFY_WARNING, "Enter an address to open\n");
 
         }
 
     }
 
-    channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not load from %s\n", parsed.host);
+    else
+    {
+
+        channel_notify(0, MESSAGE_NOTIFY_WARNING, "The address can not contain quotes\n");
+
+    }
 
 }
 

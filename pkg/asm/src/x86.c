@@ -1071,18 +1071,28 @@ static unsigned int readdecimal(struct line *line, unsigned int start, unsigned 
 {
 
     unsigned int value = 0;
-    unsigned int i;
 
-    if (start >= end || end - start > 2)
-        return 0xFFFF;
-
-    for (i = start; i < end; i++)
+    if (start < end && end - start <= 2)
     {
 
-        if (!line_isdigit((unsigned char)line->data[i]))
-            return 0xFFFF;
+        unsigned int i;
 
-        value = value * 10 + line->data[i] - '0';
+        for (i = start; i < end; i++)
+        {
+
+            if (!line_isdigit((unsigned char)line->data[i]))
+                return 0xFFFF;
+
+            value = value * 10 + line->data[i] - '0';
+
+        }
+
+    }
+
+    else
+    {
+
+        return 0xFFFF;
 
     }
 
@@ -1148,66 +1158,103 @@ static unsigned int resolveregister(struct line *line, unsigned int start, unsig
 
     }
 
-    if (length == 2 && c0 == 's' && c1 == 't')
+    if (length != 2 || c0 != 's' || c1 != 't')
+    {
+
+        if (length < 4 || !matchtext(line, start, 3, "xmm"))
+        {
+
+            if (!matchtext(line, start, length, "rip"))
+            {
+
+                if (!matchtext(line, start, length, "eip"))
+                {
+
+                    if (c0 == 'r' && length >= 2 && line_isdigit((unsigned char)line->data[start + 1]))
+                    {
+
+                        unsigned int last = (unsigned char)line->data[start + length - 1];
+                        unsigned int class = RC_R64;
+                        unsigned int end = start + length;
+                        unsigned int number;
+
+                        if (last == 'd')
+                            class = RC_R32;
+                        else if (last == 'w')
+                            class = RC_R16;
+                        else if (last == 'b' || last == 'l')
+                            class = RC_R8;
+
+                        if (class != RC_R64)
+                            end--;
+
+                        number = readdecimal(line, start + 1, end);
+
+                        if (number >= 8 && number <= 15)
+                            return makereg(class, number);
+
+                        return 0;
+
+                    }
+
+                    if (length < 3 || c0 != 'c' || line->data[start + 1] != 'r')
+                    {
+
+                        if (length >= 3 && c0 == 'd' && (line->data[start + 1] == 'r' || line->data[start + 1] == 'b'))
+                        {
+
+                            unsigned int number = readdecimal(line, start + 2, start + length);
+
+                            return (number <= 7) ? makereg(RC_DREG, number) : 0;
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        unsigned int number = readdecimal(line, start + 2, start + length);
+
+                        return (number <= 15) ? makereg(RC_CREG, number) : 0;
+
+                    }
+
+                }
+
+                else
+                {
+
+                    return makereg(RC_EIP, 0);
+
+                }
+
+            }
+
+            else
+            {
+
+                return makereg(RC_RIP, 0);
+
+            }
+
+        }
+
+        else
+        {
+
+            unsigned int number = readdecimal(line, start + 3, start + length);
+
+            return (number <= 15) ? makereg(RC_XMM, number) : 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return makereg(RC_ST, 0);
-
-    if (length >= 4 && matchtext(line, start, 3, "xmm"))
-    {
-
-        unsigned int number = readdecimal(line, start + 3, start + length);
-
-        return (number <= 15) ? makereg(RC_XMM, number) : 0;
-
-    }
-
-    if (matchtext(line, start, length, "rip"))
-        return makereg(RC_RIP, 0);
-
-    if (matchtext(line, start, length, "eip"))
-        return makereg(RC_EIP, 0);
-
-    if (c0 == 'r' && length >= 2 && line_isdigit((unsigned char)line->data[start + 1]))
-    {
-
-        unsigned int last = (unsigned char)line->data[start + length - 1];
-        unsigned int class = RC_R64;
-        unsigned int end = start + length;
-        unsigned int number;
-
-        if (last == 'd')
-            class = RC_R32;
-        else if (last == 'w')
-            class = RC_R16;
-        else if (last == 'b' || last == 'l')
-            class = RC_R8;
-
-        if (class != RC_R64)
-            end--;
-
-        number = readdecimal(line, start + 1, end);
-
-        if (number >= 8 && number <= 15)
-            return makereg(class, number);
-
-        return 0;
-
-    }
-
-    if (length >= 3 && c0 == 'c' && line->data[start + 1] == 'r')
-    {
-
-        unsigned int number = readdecimal(line, start + 2, start + length);
-
-        return (number <= 15) ? makereg(RC_CREG, number) : 0;
-
-    }
-
-    if (length >= 3 && c0 == 'd' && (line->data[start + 1] == 'r' || line->data[start + 1] == 'b'))
-    {
-
-        unsigned int number = readdecimal(line, start + 2, start + length);
-
-        return (number <= 7) ? makereg(RC_DREG, number) : 0;
 
     }
 
@@ -1294,7 +1341,127 @@ static unsigned int parseoperand(struct operand *op, struct line *line)
 
     line_skipspace(line);
 
-    if (line_peek(line) == '$')
+    if (line_peek(line) != '$')
+    {
+
+        if (line_peek(line) == '%')
+        {
+
+            unsigned int reg = parseregister(line);
+
+            if (!reg)
+                return invalid(op);
+
+            if (regclass(reg) == RC_SREG && line_accept(line, ':'))
+            {
+
+                op->segment = regnum(reg) + 1;
+
+            }
+
+            else
+            {
+
+                op->kind = OP_REG;
+                op->reg = reg;
+
+                return op->kind;
+
+            }
+
+        }
+
+        op->kind = OP_MEM;
+
+        line_skipspace(line);
+
+        if (!(line_peek(line) == '(' && isaddressgroup(line)))
+        {
+
+            op->expr = expr_parse(line);
+            op->hasexpr = 1;
+
+        }
+
+        line_skipspace(line);
+
+        if (line_peek(line) == '(')
+        {
+
+            line->offset++;
+
+            line_skipspace(line);
+
+            if (line_peek(line) == '%')
+            {
+
+                op->base = parseregister(line);
+
+                if (!op->base)
+                    return invalid(op);
+
+            }
+
+            if (line_accept(line, ','))
+            {
+
+                line_skipspace(line);
+
+                if (line_peek(line) == '%')
+                {
+
+                    op->index = parseregister(line);
+
+                    if (!op->index)
+                        return invalid(op);
+
+                }
+
+                op->scale = 1;
+
+                if (line_accept(line, ','))
+                {
+
+                    struct expr scale = expr_parseconstant(line);
+
+                    op->scale = scale.value.low;
+
+                    if (op->scale != 1 && op->scale != 2 && op->scale != 4 && op->scale != 8)
+                    {
+
+                        core_error("Invalid scale factor");
+
+                        return invalid(op);
+
+                    }
+
+                }
+
+            }
+
+            if (!line_accept(line, ')'))
+            {
+
+                core_error("Missing ')' in memory operand");
+
+                return invalid(op);
+
+            }
+
+        }
+
+        if (!op->hasexpr && !op->base && !op->index)
+        {
+
+            core_error("Invalid memory operand");
+
+            return invalid(op);
+
+        }
+
+    }
+
+    else
     {
 
         line->offset++;
@@ -1302,123 +1469,6 @@ static unsigned int parseoperand(struct operand *op, struct line *line)
         op->kind = OP_IMM;
         op->expr = expr_parse(line);
         op->hasexpr = 1;
-
-        return op->kind;
-
-    }
-
-    if (line_peek(line) == '%')
-    {
-
-        unsigned int reg = parseregister(line);
-
-        if (!reg)
-            return invalid(op);
-
-        if (regclass(reg) == RC_SREG && line_accept(line, ':'))
-        {
-
-            op->segment = regnum(reg) + 1;
-
-        }
-
-        else
-        {
-
-            op->kind = OP_REG;
-            op->reg = reg;
-
-            return op->kind;
-
-        }
-
-    }
-
-    op->kind = OP_MEM;
-
-    line_skipspace(line);
-
-    if (!(line_peek(line) == '(' && isaddressgroup(line)))
-    {
-
-        op->expr = expr_parse(line);
-        op->hasexpr = 1;
-
-    }
-
-    line_skipspace(line);
-
-    if (line_peek(line) == '(')
-    {
-
-        line->offset++;
-
-        line_skipspace(line);
-
-        if (line_peek(line) == '%')
-        {
-
-            op->base = parseregister(line);
-
-            if (!op->base)
-                return invalid(op);
-
-        }
-
-        if (line_accept(line, ','))
-        {
-
-            line_skipspace(line);
-
-            if (line_peek(line) == '%')
-            {
-
-                op->index = parseregister(line);
-
-                if (!op->index)
-                    return invalid(op);
-
-            }
-
-            op->scale = 1;
-
-            if (line_accept(line, ','))
-            {
-
-                struct expr scale = expr_parseconstant(line);
-
-                op->scale = scale.value.low;
-
-                if (op->scale != 1 && op->scale != 2 && op->scale != 4 && op->scale != 8)
-                {
-
-                    core_error("Invalid scale factor");
-
-                    return invalid(op);
-
-                }
-
-            }
-
-        }
-
-        if (!line_accept(line, ')'))
-        {
-
-            core_error("Missing ')' in memory operand");
-
-            return invalid(op);
-
-        }
-
-    }
-
-    if (!op->hasexpr && !op->base && !op->index)
-    {
-
-        core_error("Invalid memory operand");
-
-        return invalid(op);
 
     }
 
@@ -1544,33 +1594,36 @@ static struct lookup lookuppredicate(struct line *line, struct token name)
 
     struct lookup result;
     unsigned int end = name.start + name.length;
-    unsigned int i;
 
     result.first = 0;
     result.size = 0;
     result.cc = 0;
 
-    if (name.length < 6 || !matchtext(line, name.start, 3, "cmp"))
-        return result;
-
-    for (i = 0; i < PREDICATES; i++)
+    if (name.length >= 6 && matchtext(line, name.start, 3, "cmp"))
     {
 
-        if (matchtext(line, name.start + 3, name.length - 5, predicates[i]))
+        unsigned int i;
+
+        for (i = 0; i < PREDICATES; i++)
         {
 
-            if (matchtext(line, end - 2, 2, "ps"))
-                result.first = findnamed("cmpccps");
-            else if (matchtext(line, end - 2, 2, "pd"))
-                result.first = findnamed("cmpccpd");
-            else if (matchtext(line, end - 2, 2, "ss"))
-                result.first = findnamed("cmpccss");
-            else if (matchtext(line, end - 2, 2, "sd"))
-                result.first = findnamed("cmpccsd");
+            if (matchtext(line, name.start + 3, name.length - 5, predicates[i]))
+            {
 
-            result.cc = i;
+                if (matchtext(line, end - 2, 2, "ps"))
+                    result.first = findnamed("cmpccps");
+                else if (matchtext(line, end - 2, 2, "pd"))
+                    result.first = findnamed("cmpccpd");
+                else if (matchtext(line, end - 2, 2, "ss"))
+                    result.first = findnamed("cmpccss");
+                else if (matchtext(line, end - 2, 2, "sd"))
+                    result.first = findnamed("cmpccsd");
 
-            break;
+                result.cc = i;
+
+                break;
+
+            }
 
         }
 
@@ -1590,13 +1643,22 @@ static struct lookup lookupstripped(struct line *line, struct token name)
     result.size = size;
     result.cc = 0;
 
-    if (!size || name.length < 2)
+    if (size && name.length >= 2)
+    {
+
+        result.first = findtemplate(line, name.start, name.length - 1);
+
+        if (result.first)
+            return result;
+
+    }
+
+    else
+    {
+
         return result;
 
-    result.first = findtemplate(line, name.start, name.length - 1);
-
-    if (result.first)
-        return result;
+    }
 
     return lookupconditional(line, name, name.length - 1, size);
 
@@ -1611,18 +1673,36 @@ static struct lookup lookup(struct line *line, struct token name)
     result.size = 0;
     result.cc = 0;
 
-    if (result.first)
+    if (!result.first)
+    {
+
+        result = lookupconditional(line, name, name.length, 0);
+
+        if (!result.first)
+        {
+
+            result = lookuppredicate(line, name);
+
+            if (result.first)
+                return result;
+
+        }
+
+        else
+        {
+
+            return result;
+
+        }
+
+    }
+
+    else
+    {
+
         return result;
 
-    result = lookupconditional(line, name, name.length, 0);
-
-    if (result.first)
-        return result;
-
-    result = lookuppredicate(line, name);
-
-    if (result.first)
-        return result;
+    }
 
     return lookupstripped(line, name);
 
@@ -1659,11 +1739,20 @@ static unsigned int sizebits(unsigned int size)
 static unsigned int matchimmediate(struct operand *op, unsigned int size)
 {
 
-    if (!expr_isplain(op->expr))
+    if (expr_isplain(op->expr))
+    {
+
+        if (size == SQ)
+            return num_fits(op->expr.value, 32);
+
+    }
+
+    else
+    {
+
         return 1;
 
-    if (size == SQ)
-        return num_fits(op->expr.value, 32);
+    }
 
     return fitsany(op->expr.value, sizebits(size));
 
@@ -1674,14 +1763,32 @@ static unsigned int matchimm8(struct operand *op, unsigned int size)
 
     unsigned int bits = sizebits(size);
 
-    if (!expr_isplain(op->expr))
+    if (expr_isplain(op->expr))
+    {
+
+        if (size != SQ)
+        {
+
+            if (!fitsany(op->expr.value, bits))
+                return 0;
+
+        }
+
+        else
+        {
+
+            return num_fits(op->expr.value, 8);
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (size == SQ)
-        return num_fits(op->expr.value, 8);
-
-    if (!fitsany(op->expr.value, bits))
-        return 0;
+    }
 
     return num_fits(num_extend(op->expr.value, bits), 8);
 
@@ -1697,93 +1804,95 @@ static unsigned int isabsolute(struct operand *op)
 static unsigned int matchclass(unsigned int class, struct operand *op, unsigned int size)
 {
 
-    if (op->indirect && class != C_IND)
-        return 0;
-
-    switch (class)
+    if (!op->indirect || class == C_IND)
     {
 
-    case C_R:
-        return op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size;
+        switch (class)
+        {
 
-    case C_RM:
-        return (op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size) || op->kind == OP_MEM;
+        case C_R:
+            return op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size;
 
-    case C_M:
-        return op->kind == OP_MEM;
+        case C_RM:
+            return (op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size) || op->kind == OP_MEM;
 
-    case C_RM8:
-        return (op->kind == OP_REG && regsize(op->reg) == SB) || op->kind == OP_MEM;
+        case C_M:
+            return op->kind == OP_MEM;
 
-    case C_RM16:
-        return (op->kind == OP_REG && regsize(op->reg) == SW) || op->kind == OP_MEM;
+        case C_RM8:
+            return (op->kind == OP_REG && regsize(op->reg) == SB) || op->kind == OP_MEM;
 
-    case C_RM32:
-        return (op->kind == OP_REG && regsize(op->reg) == SL) || op->kind == OP_MEM;
+        case C_RM16:
+            return (op->kind == OP_REG && regsize(op->reg) == SW) || op->kind == OP_MEM;
 
-    case C_I:
-        return op->kind == OP_IMM && matchimmediate(op, size);
+        case C_RM32:
+            return (op->kind == OP_REG && regsize(op->reg) == SL) || op->kind == OP_MEM;
 
-    case C_I8:
-        return op->kind == OP_IMM && matchimm8(op, size);
+        case C_I:
+            return op->kind == OP_IMM && matchimmediate(op, size);
 
-    case C_U8:
-        return op->kind == OP_IMM && (!expr_isplain(op->expr) || fitsany(op->expr.value, 8));
+        case C_I8:
+            return op->kind == OP_IMM && matchimm8(op, size);
 
-    case C_I16:
-        return op->kind == OP_IMM && (!expr_isplain(op->expr) || fitsany(op->expr.value, 16));
+        case C_U8:
+            return op->kind == OP_IMM && (!expr_isplain(op->expr) || fitsany(op->expr.value, 8));
 
-    case C_I64:
-        return op->kind == OP_IMM;
+        case C_I16:
+            return op->kind == OP_IMM && (!expr_isplain(op->expr) || fitsany(op->expr.value, 16));
 
-    case C_ONE:
-        return op->kind == OP_IMM && expr_isplain(op->expr) && num_equal(op->expr.value, num_make(1));
+        case C_I64:
+            return op->kind == OP_IMM;
 
-    case C_ACC:
-        return op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size && regnum(op->reg) == 0;
+        case C_ONE:
+            return op->kind == OP_IMM && expr_isplain(op->expr) && num_equal(op->expr.value, num_make(1));
 
-    case C_CL:
-        return op->kind == OP_REG && op->reg == makereg(RC_R8, 1);
+        case C_ACC:
+            return op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size && regnum(op->reg) == 0;
 
-    case C_DX:
-        if (op->kind == OP_REG)
-            return op->reg == makereg(RC_R16, 2);
+        case C_CL:
+            return op->kind == OP_REG && op->reg == makereg(RC_R8, 1);
 
-        return op->kind == OP_MEM && op->base == makereg(RC_R16, 2) && !op->index && !op->hasexpr && !op->segment;
+        case C_DX:
+            if (op->kind == OP_REG)
+                return op->reg == makereg(RC_R16, 2);
 
-    case C_SREG:
-        return op->kind == OP_REG && regclass(op->reg) == RC_SREG;
+            return op->kind == OP_MEM && op->base == makereg(RC_R16, 2) && !op->index && !op->hasexpr && !op->segment;
 
-    case C_CREG:
-        return op->kind == OP_REG && regclass(op->reg) == RC_CREG;
+        case C_SREG:
+            return op->kind == OP_REG && regclass(op->reg) == RC_SREG;
 
-    case C_DREG:
-        return op->kind == OP_REG && regclass(op->reg) == RC_DREG;
+        case C_CREG:
+            return op->kind == OP_REG && regclass(op->reg) == RC_CREG;
 
-    case C_REL:
-        return isabsolute(op) && !op->segment;
+        case C_DREG:
+            return op->kind == OP_REG && regclass(op->reg) == RC_DREG;
 
-    case C_IND:
-        return op->indirect && ((op->kind == OP_REG && isgpr(op->reg)) || op->kind == OP_MEM);
+        case C_REL:
+            return isabsolute(op) && !op->segment;
 
-    case C_MOFFS:
-        return isabsolute(op) && mode != 64;
+        case C_IND:
+            return op->indirect && ((op->kind == OP_REG && isgpr(op->reg)) || op->kind == OP_MEM);
 
-    case C_MOFFS64:
-        return isabsolute(op) && mode == 64;
+        case C_MOFFS:
+            return isabsolute(op) && mode != 64;
 
-    case C_X:
-    case C_XR:
-        return op->kind == OP_REG && regclass(op->reg) == RC_XMM;
+        case C_MOFFS64:
+            return isabsolute(op) && mode == 64;
 
-    case C_XM:
-        return (op->kind == OP_REG && regclass(op->reg) == RC_XMM) || op->kind == OP_MEM;
+        case C_X:
+        case C_XR:
+            return op->kind == OP_REG && regclass(op->reg) == RC_XMM;
 
-    case C_ST:
-        return op->kind == OP_REG && op->reg == makereg(RC_ST, 0);
+        case C_XM:
+            return (op->kind == OP_REG && regclass(op->reg) == RC_XMM) || op->kind == OP_MEM;
 
-    case C_STI:
-        return op->kind == OP_REG && regclass(op->reg) == RC_ST;
+        case C_ST:
+            return op->kind == OP_REG && op->reg == makereg(RC_ST, 0);
+
+        case C_STI:
+            return op->kind == OP_REG && regclass(op->reg) == RC_ST;
+
+        }
 
     }
 
@@ -1837,47 +1946,84 @@ static unsigned int choosesize(struct template *template, unsigned int suffix)
 {
 
     unsigned int sizes = template->sizes & SBWLQ;
-    unsigned int size = 0;
-    unsigned int dependent = 0;
-    unsigned int i;
 
-    if (suffix)
-        return (template->sizes & suffix) ? suffix : SIZE_INVALID;
-
-    for (i = 0; i < instruction.nops; i++)
+    if (!suffix)
     {
 
-        struct operand *op = &instruction.ops[i];
-        unsigned int class = template->ops[i];
+        unsigned int size = 0;
+        unsigned int dependent = 0;
+        unsigned int i;
 
-        if (!issizeclass(class))
-            continue;
-
-        dependent = 1;
-
-        if ((class == C_R || class == C_RM || class == C_ACC) && op->kind == OP_REG && isgpr(op->reg))
+        for (i = 0; i < instruction.nops; i++)
         {
 
-            if (size && size != regsize(op->reg))
-                return SIZE_INVALID;
+            struct operand *op = &instruction.ops[i];
+            unsigned int class = template->ops[i];
 
-            size = regsize(op->reg);
+            if (!issizeclass(class))
+                continue;
+
+            dependent = 1;
+
+            if ((class == C_R || class == C_RM || class == C_ACC) && op->kind == OP_REG && isgpr(op->reg))
+            {
+
+                if (size && size != regsize(op->reg))
+                    return SIZE_INVALID;
+
+                size = regsize(op->reg);
+
+            }
+
+        }
+
+        if (!size)
+        {
+
+            if (!(template->flags & F_D64))
+            {
+
+                if (dependent || !sizes || (sizes & (sizes - 1)))
+                {
+
+                    if (template->sizes & SZ)
+                        return 0;
+
+                }
+
+                else
+                {
+
+                    return sizes;
+
+                }
+
+            }
+
+            else
+            {
+
+                return modesize();
+
+            }
+
+        }
+
+        else
+        {
+
+            return (sizes & size) ? size : SIZE_INVALID;
 
         }
 
     }
 
-    if (size)
-        return (sizes & size) ? size : SIZE_INVALID;
+    else
+    {
 
-    if (template->flags & F_D64)
-        return modesize();
+        return (template->sizes & suffix) ? suffix : SIZE_INVALID;
 
-    if (!dependent && sizes && !(sizes & (sizes - 1)))
-        return sizes;
-
-    if (template->sizes & SZ)
-        return 0;
+    }
 
     return SIZE_AMBIGUOUS;
 
@@ -1962,18 +2108,27 @@ static unsigned int addresssize(struct operand *op)
 
     unsigned int reg = (op->base) ? op->base : op->index;
 
-    if (!reg)
-        return mode;
-
-    switch (regclass(reg))
+    if (reg)
     {
 
-    case RC_R16:
-        return 16;
+        switch (regclass(reg))
+        {
 
-    case RC_R32:
-    case RC_EIP:
-        return 32;
+        case RC_R16:
+            return 16;
+
+        case RC_R32:
+        case RC_EIP:
+            return 32;
+
+        }
+
+    }
+
+    else
+    {
+
+        return mode;
 
     }
 
@@ -1992,20 +2147,22 @@ static void addprefix(struct encoding *encoding, unsigned int value)
 static void checkregister(struct encoding *encoding, unsigned int reg)
 {
 
-    if (!reg)
-        return;
+    if (reg)
+    {
 
-    if (reg & REG_REX)
-        encoding->needrex = 1;
+        if (reg & REG_REX)
+            encoding->needrex = 1;
 
-    if (reg & REG_HIGH)
-        encoding->high = 1;
+        if (reg & REG_HIGH)
+            encoding->high = 1;
 
-    if (regnum(reg) >= 8 && regclass(reg) != RC_CREG)
-        encoding->needrex = 1;
+        if (regnum(reg) >= 8 && regclass(reg) != RC_CREG)
+            encoding->needrex = 1;
 
-    if (mode != 64 && (regclass(reg) == RC_R64 || regclass(reg) == RC_RIP || (regclass(reg) != RC_CREG && regnum(reg) >= 8)))
-        core_error("64-bit register used outside of 64-bit mode");
+        if (mode != 64 && (regclass(reg) == RC_R64 || regclass(reg) == RC_RIP || (regclass(reg) != RC_CREG && regnum(reg) >= 8)))
+            core_error("64-bit register used outside of 64-bit mode");
+
+    }
 
 }
 
@@ -2018,7 +2175,6 @@ static unsigned int encodememory16(struct encoding *encoding, struct operand *op
     unsigned int di = makereg(RC_R16, 7);
     unsigned int base = op->base;
     unsigned int index = op->index;
-    unsigned int rm;
     unsigned int plain = expr_isplain(op->expr);
 
     if ((base == si || base == di) && (index == bx || index == bp))
@@ -2029,62 +2185,76 @@ static unsigned int encodememory16(struct encoding *encoding, struct operand *op
 
     }
 
-    if (op->scale > 1)
-        return 0;
-
-    if (!base && !index)
+    if (op->scale <= 1)
     {
 
-        encoding->modrm = (field << 3) | 6;
-        encoding->disp.size = 2;
+        if (base || index)
+        {
 
-        return 1;
+            unsigned int rm;
+
+            if (!index && base == si)
+                rm = 4;
+            else if (!index && base == di)
+                rm = 5;
+            else if (!index && base == bp)
+                rm = 6;
+            else if (!index && base == bx)
+                rm = 7;
+            else if (!base && index == si)
+                rm = 4;
+            else if (!base && index == di)
+                rm = 5;
+            else if (base == bx && index == si)
+                rm = 0;
+            else if (base == bx && index == di)
+                rm = 1;
+            else if (base == bp && index == si)
+                rm = 2;
+            else if (base == bp && index == di)
+                rm = 3;
+            else
+                return 0;
+
+            if ((!op->hasexpr || (plain && num_iszero(op->expr.value))) && rm != 6)
+            {
+
+                encoding->modrm = (field << 3) | rm;
+
+            }
+
+            else if (plain && num_fits(op->expr.value, 8))
+            {
+
+                encoding->modrm = 0x40 | (field << 3) | rm;
+                encoding->disp.size = 1;
+
+            }
+
+            else
+            {
+
+                encoding->modrm = 0x80 | (field << 3) | rm;
+                encoding->disp.size = 2;
+
+            }
+
+        }
+
+        else
+        {
+
+            encoding->modrm = (field << 3) | 6;
+            encoding->disp.size = 2;
+
+        }
 
     }
 
-    if (!index && base == si)
-        rm = 4;
-    else if (!index && base == di)
-        rm = 5;
-    else if (!index && base == bp)
-        rm = 6;
-    else if (!index && base == bx)
-        rm = 7;
-    else if (!base && index == si)
-        rm = 4;
-    else if (!base && index == di)
-        rm = 5;
-    else if (base == bx && index == si)
-        rm = 0;
-    else if (base == bx && index == di)
-        rm = 1;
-    else if (base == bp && index == si)
-        rm = 2;
-    else if (base == bp && index == di)
-        rm = 3;
     else
+    {
+
         return 0;
-
-    if ((!op->hasexpr || (plain && num_iszero(op->expr.value))) && rm != 6)
-    {
-
-        encoding->modrm = (field << 3) | rm;
-
-    }
-
-    else if (plain && num_fits(op->expr.value, 8))
-    {
-
-        encoding->modrm = 0x40 | (field << 3) | rm;
-        encoding->disp.size = 1;
-
-    }
-
-    else
-    {
-
-        encoding->modrm = 0x80 | (field << 3) | rm;
-        encoding->disp.size = 2;
 
     }
 
@@ -2148,127 +2318,140 @@ static unsigned int encodememory(struct encoding *encoding, struct operand *op, 
 
     }
 
-    if (base && index && regclass(base) != regclass(index))
+    if (!base || !index || regclass(base) == regclass(index))
     {
 
-        core_error("Base and index registers differ in size");
-
-        return 0;
-
-    }
-
-    if (index && regnum(index) == 4 && regclass(index) != RC_RIP)
-    {
-
-        core_error("Stack pointer can not be used as index");
-
-        return 0;
-
-    }
-
-    checkregister(encoding, base);
-    checkregister(encoding, index);
-
-    if (base && (regclass(base) == RC_RIP || regclass(base) == RC_EIP))
-    {
-
-        if (index || mode != 64)
+        if (!index || regnum(index) != 4 || regclass(index) == RC_RIP)
         {
 
-            core_error("Invalid use of instruction pointer");
+            checkregister(encoding, base);
+            checkregister(encoding, index);
 
-            return 0;
+            if (base && (regclass(base) == RC_RIP || regclass(base) == RC_EIP))
+            {
 
-        }
+                if (index || mode != 64)
+                {
 
-        encoding->modrm = (field & 7) << 3 | 5;
-        encoding->disp.size = 4;
-        encoding->disp.kind = CORE_RELOC_PCREL;
-        encoding->rip = 1;
+                    core_error("Invalid use of instruction pointer");
 
-        return 1;
+                    return 0;
 
-    }
+                }
 
-    if (size == 64)
-        encoding->disp.kind = CORE_RELOC_SIGNED;
+                encoding->modrm = (field & 7) << 3 | 5;
+                encoding->disp.size = 4;
+                encoding->disp.kind = CORE_RELOC_PCREL;
+                encoding->rip = 1;
 
-    if (!base && !index)
-    {
+                return 1;
 
-        if (mode == 64)
-        {
+            }
 
-            encoding->modrm = (field & 7) << 3 | 4;
-            encoding->hassib = 1;
-            encoding->sib = 0x25;
+            if (size == 64)
+                encoding->disp.kind = CORE_RELOC_SIGNED;
+
+            if (base || index)
+            {
+
+                if (index)
+                {
+
+                    unsigned int scale = (op->scale == 8) ? 3 : ((op->scale == 4) ? 2 : ((op->scale == 2) ? 1 : 0));
+
+                    encoding->hassib = 1;
+                    encoding->sib = (scale << 6) | ((regnum(index) & 7) << 3) | ((base) ? regnum(base) & 7 : 5);
+                    encoding->rex |= (regnum(index) & 8) ? 0x02 : 0;
+
+                    if (!base)
+                    {
+
+                        encoding->modrm = (field & 7) << 3 | 4;
+                        encoding->disp.size = 4;
+
+                        return 1;
+
+                    }
+
+                }
+
+                else if ((regnum(base) & 7) == 4)
+                {
+
+                    encoding->hassib = 1;
+                    encoding->sib = 0x24;
+
+                }
+
+                encoding->rex |= (regnum(base) & 8) ? 0x01 : 0;
+
+                if ((!op->hasexpr || (plain && num_iszero(op->expr.value))) && (regnum(base) & 7) != 5)
+                {
+
+                    encoding->modrm = (field & 7) << 3 | ((encoding->hassib) ? 4 : regnum(base) & 7);
+
+                }
+
+                else if (plain && num_fits(op->expr.value, 8))
+                {
+
+                    encoding->modrm = 0x40 | (field & 7) << 3 | ((encoding->hassib) ? 4 : regnum(base) & 7);
+                    encoding->disp.size = 1;
+
+                }
+
+                else
+                {
+
+                    encoding->modrm = 0x80 | (field & 7) << 3 | ((encoding->hassib) ? 4 : regnum(base) & 7);
+                    encoding->disp.size = 4;
+
+                }
+
+            }
+
+            else
+            {
+
+                if (mode == 64)
+                {
+
+                    encoding->modrm = (field & 7) << 3 | 4;
+                    encoding->hassib = 1;
+                    encoding->sib = 0x25;
+
+                }
+
+                else
+                {
+
+                    encoding->modrm = (field & 7) << 3 | 5;
+
+                }
+
+                encoding->disp.size = 4;
+
+            }
 
         }
 
         else
         {
 
-            encoding->modrm = (field & 7) << 3 | 5;
+            core_error("Stack pointer can not be used as index");
+
+            return 0;
 
         }
-
-        encoding->disp.size = 4;
-
-        return 1;
-
-    }
-
-    if (index)
-    {
-
-        unsigned int scale = (op->scale == 8) ? 3 : ((op->scale == 4) ? 2 : ((op->scale == 2) ? 1 : 0));
-
-        encoding->hassib = 1;
-        encoding->sib = (scale << 6) | ((regnum(index) & 7) << 3) | ((base) ? regnum(base) & 7 : 5);
-        encoding->rex |= (regnum(index) & 8) ? 0x02 : 0;
-
-        if (!base)
-        {
-
-            encoding->modrm = (field & 7) << 3 | 4;
-            encoding->disp.size = 4;
-
-            return 1;
-
-        }
-
-    }
-
-    else if ((regnum(base) & 7) == 4)
-    {
-
-        encoding->hassib = 1;
-        encoding->sib = 0x24;
-
-    }
-
-    encoding->rex |= (regnum(base) & 8) ? 0x01 : 0;
-
-    if ((!op->hasexpr || (plain && num_iszero(op->expr.value))) && (regnum(base) & 7) != 5)
-    {
-
-        encoding->modrm = (field & 7) << 3 | ((encoding->hassib) ? 4 : regnum(base) & 7);
-
-    }
-
-    else if (plain && num_fits(op->expr.value, 8))
-    {
-
-        encoding->modrm = 0x40 | (field & 7) << 3 | ((encoding->hassib) ? 4 : regnum(base) & 7);
-        encoding->disp.size = 1;
 
     }
 
     else
     {
 
-        encoding->modrm = 0x80 | (field & 7) << 3 | ((encoding->hassib) ? 4 : regnum(base) & 7);
-        encoding->disp.size = 4;
+        core_error("Base and index registers differ in size");
+
+        return 0;
 
     }
 
@@ -2279,14 +2462,32 @@ static unsigned int encodememory(struct encoding *encoding, struct operand *op, 
 static unsigned int opcodelength(unsigned int opcode)
 {
 
-    if (opcode > 0xFFFFFF)
+    if (opcode <= 0xFFFFFF)
+    {
+
+        if (opcode <= 0xFFFF)
+        {
+
+            if (opcode > 0xFF)
+                return 2;
+
+        }
+
+        else
+        {
+
+            return 3;
+
+        }
+
+    }
+
+    else
+    {
+
         return 4;
 
-    if (opcode > 0xFFFF)
-        return 3;
-
-    if (opcode > 0xFF)
-        return 2;
+    }
 
     return 1;
 
@@ -2384,13 +2585,22 @@ static unsigned int islocaltarget(struct expr target)
 
     struct symbol *symbol;
 
-    if (!target.add || target.sub || target.modifier != EXPR_MODIFIER_NONE)
+    if (target.add && !target.sub && target.modifier == EXPR_MODIFIER_NONE)
+    {
+
+        symbol = symbol_get(target.add);
+
+        if (symbol->flags & SYMBOL_FLAG_WEAK)
+            return 0;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    symbol = symbol_get(target.add);
-
-    if (symbol->flags & SYMBOL_FLAG_WEAK)
-        return 0;
+    }
 
     return (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == section_current();
 
@@ -2476,24 +2686,27 @@ static void encodejump(struct template *template)
 
     }
 
-    if (isshort)
+    if (!isshort)
+    {
+
+        if (isjmp)
+            section_emitbyte(0xE9);
+        else
+            emitopcode(0x0F80 + instruction.cc);
+
+        target.value = num_sub(target.value, num_make(dispsize));
+
+        section_emitexpr(target, dispsize, CORE_RELOC_BRANCH);
+
+    }
+
+    else
     {
 
         section_emitbyte((isjmp) ? 0xEB : 0x70 + instruction.cc);
         emitrel8(target);
 
-        return;
-
     }
-
-    if (isjmp)
-        section_emitbyte(0xE9);
-    else
-        emitopcode(0x0F80 + instruction.cc);
-
-    target.value = num_sub(target.value, num_make(dispsize));
-
-    section_emitexpr(target, dispsize, CORE_RELOC_BRANCH);
 
 }
 
@@ -2567,20 +2780,23 @@ static void encodesegment(struct template *template, unsigned int size)
     else
         opcode = (number << 3) + 0x06 + pop;
 
-    if (!opcode)
+    if (opcode)
+    {
+
+        if ((size == SW && mode != 16) || (size == SL && mode == 16))
+            section_emitbyte(0x66);
+
+        emituserprefixes();
+        emitopcode(opcode);
+
+    }
+
+    else
     {
 
         core_error("Invalid segment register for this mode");
 
-        return;
-
     }
-
-    if ((size == SW && mode != 16) || (size == SL && mode == 16))
-        section_emitbyte(0x66);
-
-    emituserprefixes();
-    emitopcode(opcode);
 
 }
 
@@ -2588,231 +2804,277 @@ static void encode(struct template *template, unsigned int size)
 {
 
     struct roles roles = getroles(template);
-    struct encoding encoding;
     unsigned int opcode = template->opcode;
-    unsigned int i;
 
-    if (template->flags & F_JUMP)
+    if (!(template->flags & F_JUMP))
+    {
+
+        if (!(template->flags & F_CALL))
+        {
+
+            if (!(template->flags & F_REL8))
+            {
+
+                if (!(template->flags & F_FAR))
+                {
+
+                    if (!(template->flags & (F_SREGPUSH | F_SREGPOP)))
+                    {
+
+                        if (!(template->flags & F_INT) || !expr_isplain(instruction.ops[0].expr) || !num_equal(instruction.ops[0].expr.value, num_make(3)))
+                        {
+
+                            struct encoding encoding;
+                            unsigned int i;
+
+                            buffer_clear(&encoding, sizeof (struct encoding));
+
+                            for (i = 0; i < instruction.nops; i++)
+                            {
+
+                                if (instruction.ops[i].kind == OP_REG)
+                                    checkregister(&encoding, instruction.ops[i].reg);
+
+                            }
+
+                            if (roles.moffs)
+                            {
+
+                                struct operand *op = &instruction.ops[roles.moffs - 1];
+
+                                if (op->segment)
+                                    addprefix(&encoding, segmentprefix[op->segment - 1]);
+
+                                encoding.disp.expr = op->expr;
+                                encoding.disp.kind = CORE_RELOC_ABSOLUTE;
+                                encoding.disp.size = (template->ops[roles.moffs - 1] == C_MOFFS64) ? 8 : ((mode == 16) ? 2 : 4);
+
+                            }
+
+                            if (roles.rm && instruction.ops[roles.rm - 1].kind == OP_MEM)
+                            {
+
+                                unsigned int field = (template->ext == EXT_R) ? regnum(instruction.ops[roles.reg - 1].reg) : template->ext;
+
+                                if (!encodememory(&encoding, &instruction.ops[roles.rm - 1], field))
+                                    return;
+
+                                if (template->ext == EXT_R && (field & 8))
+                                    encoding.rex |= 0x04;
+
+                            }
+
+                            else if (roles.rm)
+                            {
+
+                                unsigned int rm = regnum(instruction.ops[roles.rm - 1].reg);
+                                unsigned int field = (template->ext == EXT_R) ? regnum(instruction.ops[roles.reg - 1].reg) : template->ext;
+
+                                encoding.hasmodrm = 1;
+                                encoding.modrm = 0xC0 | ((field & 7) << 3) | (rm & 7);
+
+                                if (rm & 8)
+                                    encoding.rex |= 0x01;
+
+                                if (template->ext == EXT_R && (field & 8))
+                                    encoding.rex |= 0x04;
+
+                            }
+
+                            if (!(template->flags & F_NOSIZE) && ((size == SW && mode != 16) || (size == SL && mode == 16)))
+                                addprefix(&encoding, 0x66);
+
+                            for (i = 0; i < instruction.nprefixes; i++)
+                                addprefix(&encoding, instruction.prefixes[i]);
+
+                            if (template->flags & F_MP)
+                            {
+
+                                unsigned int shift = (opcodelength(opcode) - 1) * 8;
+
+                                addprefix(&encoding, (opcode >> shift) & 0xFF);
+
+                                opcode &= (1u << shift) - 1;
+
+                            }
+
+                            if (size == SQ && !(template->flags & (F_D64 | F_NOSIZE)))
+                                encoding.rex |= 0x08;
+
+                            if (template->flags & F_REXW)
+                                encoding.rex |= 0x08;
+
+                            if (roles.opreg)
+                            {
+
+                                unsigned int number = regnum(instruction.ops[roles.opreg - 1].reg);
+
+                                opcode += number & 7;
+
+                                if (number & 8)
+                                    encoding.rex |= 0x01;
+
+                            }
+
+                            if (template->flags & F_CC)
+                                opcode += instruction.cc;
+
+                            if (encoding.rex || encoding.needrex)
+                            {
+
+                                if (mode != 64)
+                                {
+
+                                    core_error("Instruction requires 64-bit mode");
+
+                                    return;
+
+                                }
+
+                                if (encoding.high)
+                                {
+
+                                    core_error("High byte register can not be used with REX prefix");
+
+                                    return;
+
+                                }
+
+                            }
+
+                            if (roles.imm)
+                                encoding.imm = makefield(template->ops[roles.imm - 1], &instruction.ops[roles.imm - 1], size);
+
+                            if (roles.imm2)
+                                encoding.imm2 = makefield(template->ops[roles.imm2 - 1], &instruction.ops[roles.imm2 - 1], size);
+
+                            if (template->flags & F_IMMCC)
+                            {
+
+                                encoding.imm.expr = expr_make(num_make(instruction.cc));
+                                encoding.imm.kind = CORE_RELOC_ABSOLUTE;
+                                encoding.imm.size = 1;
+
+                            }
+
+                            if (encoding.rip)
+                                encoding.disp.expr.value = num_sub(encoding.disp.expr.value, num_make(4 + encoding.imm.size + encoding.imm2.size));
+
+                            emitprefixes(&encoding);
+
+                            if (encoding.rex || encoding.needrex)
+                                section_emitbyte(0x40 | encoding.rex);
+
+                            emitopcode(opcode);
+
+                            if (encoding.hasmodrm)
+                                section_emitbyte(encoding.modrm);
+
+                            if (encoding.hassib)
+                                section_emitbyte(encoding.sib);
+
+                            emitfield(&encoding.disp);
+                            emitfield(&encoding.imm);
+                            emitfield(&encoding.imm2);
+
+                        }
+
+                        else
+                        {
+
+                            emituserprefixes();
+                            section_emitbyte(0xCC);
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        encodesegment(template, size);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    encodefar(template, size);
+
+                }
+
+            }
+
+            else
+            {
+
+                encoderel8(template);
+
+            }
+
+        }
+
+        else
+        {
+
+            encodecall();
+
+        }
+
+    }
+
+    else
     {
 
         encodejump(template);
 
-        return;
-
     }
-
-    if (template->flags & F_CALL)
-    {
-
-        encodecall();
-
-        return;
-
-    }
-
-    if (template->flags & F_REL8)
-    {
-
-        encoderel8(template);
-
-        return;
-
-    }
-
-    if (template->flags & F_FAR)
-    {
-
-        encodefar(template, size);
-
-        return;
-
-    }
-
-    if (template->flags & (F_SREGPUSH | F_SREGPOP))
-    {
-
-        encodesegment(template, size);
-
-        return;
-
-    }
-
-    if ((template->flags & F_INT) && expr_isplain(instruction.ops[0].expr) && num_equal(instruction.ops[0].expr.value, num_make(3)))
-    {
-
-        emituserprefixes();
-        section_emitbyte(0xCC);
-
-        return;
-
-    }
-
-    buffer_clear(&encoding, sizeof (struct encoding));
-
-    for (i = 0; i < instruction.nops; i++)
-    {
-
-        if (instruction.ops[i].kind == OP_REG)
-            checkregister(&encoding, instruction.ops[i].reg);
-
-    }
-
-    if (roles.moffs)
-    {
-
-        struct operand *op = &instruction.ops[roles.moffs - 1];
-
-        if (op->segment)
-            addprefix(&encoding, segmentprefix[op->segment - 1]);
-
-        encoding.disp.expr = op->expr;
-        encoding.disp.kind = CORE_RELOC_ABSOLUTE;
-        encoding.disp.size = (template->ops[roles.moffs - 1] == C_MOFFS64) ? 8 : ((mode == 16) ? 2 : 4);
-
-    }
-
-    if (roles.rm && instruction.ops[roles.rm - 1].kind == OP_MEM)
-    {
-
-        unsigned int field = (template->ext == EXT_R) ? regnum(instruction.ops[roles.reg - 1].reg) : template->ext;
-
-        if (!encodememory(&encoding, &instruction.ops[roles.rm - 1], field))
-            return;
-
-        if (template->ext == EXT_R && (field & 8))
-            encoding.rex |= 0x04;
-
-    }
-
-    else if (roles.rm)
-    {
-
-        unsigned int rm = regnum(instruction.ops[roles.rm - 1].reg);
-        unsigned int field = (template->ext == EXT_R) ? regnum(instruction.ops[roles.reg - 1].reg) : template->ext;
-
-        encoding.hasmodrm = 1;
-        encoding.modrm = 0xC0 | ((field & 7) << 3) | (rm & 7);
-
-        if (rm & 8)
-            encoding.rex |= 0x01;
-
-        if (template->ext == EXT_R && (field & 8))
-            encoding.rex |= 0x04;
-
-    }
-
-    if (!(template->flags & F_NOSIZE) && ((size == SW && mode != 16) || (size == SL && mode == 16)))
-        addprefix(&encoding, 0x66);
-
-    for (i = 0; i < instruction.nprefixes; i++)
-        addprefix(&encoding, instruction.prefixes[i]);
-
-    if (template->flags & F_MP)
-    {
-
-        unsigned int shift = (opcodelength(opcode) - 1) * 8;
-
-        addprefix(&encoding, (opcode >> shift) & 0xFF);
-
-        opcode &= (1u << shift) - 1;
-
-    }
-
-    if (size == SQ && !(template->flags & (F_D64 | F_NOSIZE)))
-        encoding.rex |= 0x08;
-
-    if (template->flags & F_REXW)
-        encoding.rex |= 0x08;
-
-    if (roles.opreg)
-    {
-
-        unsigned int number = regnum(instruction.ops[roles.opreg - 1].reg);
-
-        opcode += number & 7;
-
-        if (number & 8)
-            encoding.rex |= 0x01;
-
-    }
-
-    if (template->flags & F_CC)
-        opcode += instruction.cc;
-
-    if (encoding.rex || encoding.needrex)
-    {
-
-        if (mode != 64)
-        {
-
-            core_error("Instruction requires 64-bit mode");
-
-            return;
-
-        }
-
-        if (encoding.high)
-        {
-
-            core_error("High byte register can not be used with REX prefix");
-
-            return;
-
-        }
-
-    }
-
-    if (roles.imm)
-        encoding.imm = makefield(template->ops[roles.imm - 1], &instruction.ops[roles.imm - 1], size);
-
-    if (roles.imm2)
-        encoding.imm2 = makefield(template->ops[roles.imm2 - 1], &instruction.ops[roles.imm2 - 1], size);
-
-    if (template->flags & F_IMMCC)
-    {
-
-        encoding.imm.expr = expr_make(num_make(instruction.cc));
-        encoding.imm.kind = CORE_RELOC_ABSOLUTE;
-        encoding.imm.size = 1;
-
-    }
-
-    if (encoding.rip)
-        encoding.disp.expr.value = num_sub(encoding.disp.expr.value, num_make(4 + encoding.imm.size + encoding.imm2.size));
-
-    emitprefixes(&encoding);
-
-    if (encoding.rex || encoding.needrex)
-        section_emitbyte(0x40 | encoding.rex);
-
-    emitopcode(opcode);
-
-    if (encoding.hasmodrm)
-        section_emitbyte(encoding.modrm);
-
-    if (encoding.hassib)
-        section_emitbyte(encoding.sib);
-
-    emitfield(&encoding.disp);
-    emitfield(&encoding.imm);
-    emitfield(&encoding.imm2);
 
 }
 
 static unsigned int validmode(struct template *template, unsigned int size)
 {
 
-    if ((template->flags & F_NO64) && mode == 64)
+    if (!(template->flags & F_NO64) || mode != 64)
+    {
+
+        if (!(template->flags & F_ONLY64) || mode == 64)
+        {
+
+            if (size != SQ || mode == 64)
+            {
+
+                if ((template->flags & F_D64) && mode == 64 && size == SL)
+                    return 0;
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if ((template->flags & F_ONLY64) && mode != 64)
-        return 0;
-
-    if (size == SQ && mode != 64)
-        return 0;
-
-    if ((template->flags & F_D64) && mode == 64 && size == SL)
-        return 0;
+    }
 
     return 1;
 
@@ -2950,32 +3212,37 @@ static void assemble(struct line *line, struct token name)
 
     }
 
-    if (!found.first)
+    if (found.first)
+    {
+
+        if (!trygroup(found))
+        {
+
+            if (!found.size)
+            {
+
+                struct lookup stripped = lookupstripped(line, name);
+
+                if (stripped.first && stripped.first != found.first && trygroup(stripped))
+                    return;
+
+            }
+
+            if (ambiguous)
+                core_errortoken("Missing operand size suffix: ", line, name);
+            else
+                core_errortoken("Invalid operands for instruction: ", line, name);
+
+        }
+
+    }
+
+    else
     {
 
         core_errortoken("Unknown instruction: ", line, name);
 
-        return;
-
     }
-
-    if (trygroup(found))
-        return;
-
-    if (!found.size)
-    {
-
-        struct lookup stripped = lookupstripped(line, name);
-
-        if (stripped.first && stripped.first != found.first && trygroup(stripped))
-            return;
-
-    }
-
-    if (ambiguous)
-        core_errortoken("Missing operand size suffix: ", line, name);
-    else
-        core_errortoken("Invalid operands for instruction: ", line, name);
 
 }
 
@@ -3119,20 +3386,29 @@ static void padding(unsigned int count, unsigned int normal)
 static unsigned int reloctype32(unsigned int kind, unsigned int size, unsigned int modifier, unsigned int external)
 {
 
-    if (modifier == EXPR_MODIFIER_PLT)
-        return (size == 4) ? 4 : 0;
-
-    switch (kind)
+    if (modifier != EXPR_MODIFIER_PLT)
     {
 
-    case CORE_RELOC_ABSOLUTE:
-    case CORE_RELOC_SIGNED:
-        return (size == 4) ? 1 : ((size == 2) ? 20 : ((size == 1) ? 22 : 0));
+        switch (kind)
+        {
 
-    case CORE_RELOC_PCREL:
-    case CORE_RELOC_BRANCH:
-    case CORE_RELOC_CALL:
-        return (size == 4) ? 2 : ((size == 2) ? 21 : ((size == 1) ? 23 : 0));
+        case CORE_RELOC_ABSOLUTE:
+        case CORE_RELOC_SIGNED:
+            return (size == 4) ? 1 : ((size == 2) ? 20 : ((size == 1) ? 22 : 0));
+
+        case CORE_RELOC_PCREL:
+        case CORE_RELOC_BRANCH:
+        case CORE_RELOC_CALL:
+            return (size == 4) ? 2 : ((size == 2) ? 21 : ((size == 1) ? 23 : 0));
+
+        }
+
+    }
+
+    else
+    {
+
+        return (size == 4) ? 4 : 0;
 
     }
 
@@ -3143,27 +3419,36 @@ static unsigned int reloctype32(unsigned int kind, unsigned int size, unsigned i
 static unsigned int reloctype64(unsigned int kind, unsigned int size, unsigned int modifier, unsigned int external)
 {
 
-    if (modifier == EXPR_MODIFIER_PLT)
-        return (size == 4) ? 4 : 0;
-
-    switch (kind)
+    if (modifier != EXPR_MODIFIER_PLT)
     {
 
-    case CORE_RELOC_ABSOLUTE:
-        return (size == 8) ? 1 : ((size == 4) ? 10 : ((size == 2) ? 12 : ((size == 1) ? 14 : 0)));
+        switch (kind)
+        {
 
-    case CORE_RELOC_SIGNED:
-        return (size == 8) ? 1 : ((size == 4) ? 11 : ((size == 2) ? 12 : ((size == 1) ? 14 : 0)));
+        case CORE_RELOC_ABSOLUTE:
+            return (size == 8) ? 1 : ((size == 4) ? 10 : ((size == 2) ? 12 : ((size == 1) ? 14 : 0)));
 
-    case CORE_RELOC_PCREL:
-        return (size == 8) ? 24 : ((size == 4) ? 2 : ((size == 2) ? 13 : ((size == 1) ? 15 : 0)));
+        case CORE_RELOC_SIGNED:
+            return (size == 8) ? 1 : ((size == 4) ? 11 : ((size == 2) ? 12 : ((size == 1) ? 14 : 0)));
 
-    case CORE_RELOC_BRANCH:
-    case CORE_RELOC_CALL:
-        if (size == 4)
-            return (external) ? 4 : 2;
+        case CORE_RELOC_PCREL:
+            return (size == 8) ? 24 : ((size == 4) ? 2 : ((size == 2) ? 13 : ((size == 1) ? 15 : 0)));
 
-        return (size == 2) ? 13 : ((size == 1) ? 15 : 0);
+        case CORE_RELOC_BRANCH:
+        case CORE_RELOC_CALL:
+            if (size == 4)
+                return (external) ? 4 : 2;
+
+            return (size == 2) ? 13 : ((size == 1) ? 15 : 0);
+
+        }
+
+    }
+
+    else
+    {
+
+        return (size == 4) ? 4 : 0;
 
     }
 

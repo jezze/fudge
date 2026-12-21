@@ -310,18 +310,36 @@ static unsigned int atcolumn(unsigned int start, unsigned int column)
 static unsigned int charclass(unsigned int pos)
 {
 
-    unsigned char c;
+    if (pos < textcount)
+    {
 
-    if (pos >= textcount)
+        unsigned char c;
+
+        c = text[pos];
+
+        if (c != ' ' && c != '\t' && c != '\n')
+        {
+
+            if (c >= 0x80 || c == '_' || cstring_isalpha(c) || cstring_isdigit(c))
+                return 1;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    c = text[pos];
-
-    if (c == ' ' || c == '\t' || c == '\n')
-        return 0;
-
-    if (c >= 0x80 || c == '_' || cstring_isalpha(c) || cstring_isdigit(c))
-        return 1;
+    }
 
     return 2;
 
@@ -350,9 +368,20 @@ static void touchline(unsigned int number)
 static unsigned int makeroom(unsigned int pos, unsigned int size)
 {
 
-    unsigned int i;
+    if (size <= TEXTSIZE - textcount)
+    {
 
-    if (size > TEXTSIZE - textcount)
+        unsigned int i;
+
+        for (i = textcount; i > pos; i--)
+            text[i + size - 1] = text[i - 1];
+
+        textcount += size;
+        modified = 1;
+
+    }
+
+    else
     {
 
         setmessage("E: Text buffer is full\\0", (void *)0, (void *)0, (void *)0);
@@ -361,12 +390,6 @@ static unsigned int makeroom(unsigned int pos, unsigned int size)
 
     }
 
-    for (i = textcount; i > pos; i--)
-        text[i + size - 1] = text[i - 1];
-
-    textcount += size;
-    modified = 1;
-
     return 1;
 
 }
@@ -374,15 +397,24 @@ static unsigned int makeroom(unsigned int pos, unsigned int size)
 static unsigned int insertbyte(unsigned int pos, unsigned char c)
 {
 
-    if (!makeroom(pos, 1))
+    if (makeroom(pos, 1))
+    {
+
+        text[pos] = c;
+
+        if (c == '\n')
+            redraw = REDRAW_ALL;
+        else
+            touchline(linenumber(pos));
+
+    }
+
+    else
+    {
+
         return 0;
 
-    text[pos] = c;
-
-    if (c == '\n')
-        redraw = REDRAW_ALL;
-    else
-        touchline(linenumber(pos));
+    }
 
     return 1;
 
@@ -391,15 +423,24 @@ static unsigned int insertbyte(unsigned int pos, unsigned char c)
 static unsigned int insertyank(unsigned int pos)
 {
 
-    unsigned int i;
+    if (makeroom(pos, yankcount))
+    {
 
-    if (!makeroom(pos, yankcount))
+        unsigned int i;
+
+        for (i = 0; i < yankcount; i++)
+            text[pos + i] = yank[i];
+
+        redraw = REDRAW_ALL;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    for (i = 0; i < yankcount; i++)
-        text[pos + i] = yank[i];
-
-    redraw = REDRAW_ALL;
+    }
 
     return 1;
 
@@ -408,21 +449,23 @@ static unsigned int insertyank(unsigned int pos)
 static void deleterange(unsigned int from, unsigned int to)
 {
 
-    unsigned int i;
+    if (from < to)
+    {
 
-    if (from >= to)
-        return;
+        unsigned int i;
 
-    if (buffer_findbyte(text + from, to - from, '\n') < to - from)
-        redraw = REDRAW_ALL;
-    else
-        touchline(linenumber(from));
+        if (buffer_findbyte(text + from, to - from, '\n') < to - from)
+            redraw = REDRAW_ALL;
+        else
+            touchline(linenumber(from));
 
-    for (i = to; i < textcount; i++)
-        text[i - (to - from)] = text[i];
+        for (i = to; i < textcount; i++)
+            text[i - (to - from)] = text[i];
 
-    textcount -= to - from;
-    modified = 1;
+        textcount -= to - from;
+        modified = 1;
+
+    }
 
 }
 
@@ -449,20 +492,25 @@ static void writeclipboard(void)
     char *name = path + fs_dirlength(path);
     unsigned int target = fs_auth(path);
     unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
-    unsigned int id;
 
-    if (!parent)
-        return;
+    if (parent)
+    {
 
-    id = fs_walk(target, 0, path);
+        unsigned int id;
 
-    if (id && !fs_remove(target, parent, id))
-        return;
+        id = fs_walk(target, 0, path);
 
-    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+        if (!id || fs_remove(target, parent, id))
+        {
 
-    if (id)
-        fs_write(target, id, yank, yankcount, 0);
+            id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+            if (id)
+                fs_write(target, id, yank, yankcount, 0);
+
+        }
+
+    }
 
 }
 
@@ -481,36 +529,40 @@ static void undo(void)
 {
 
     unsigned int size = (textcount > undocount) ? textcount : undocount;
-    unsigned int value;
-    unsigned int i;
 
-    if (!hasundo)
+    if (hasundo)
+    {
+
+        unsigned int value;
+        unsigned int i;
+
+        for (i = 0; i < size; i++)
+        {
+
+            unsigned char c = text[i];
+
+            text[i] = undotext[i];
+            undotext[i] = c;
+
+        }
+
+        value = textcount;
+        textcount = undocount;
+        undocount = value;
+        value = cursor;
+        cursor = undocursor;
+        undocursor = value;
+        modified = 1;
+        redraw = REDRAW_ALL;
+
+    }
+
+    else
     {
 
         setmessage("Already at oldest change\\0", (void *)0, (void *)0, (void *)0);
 
-        return;
-
     }
-
-    for (i = 0; i < size; i++)
-    {
-
-        unsigned char c = text[i];
-
-        text[i] = undotext[i];
-        undotext[i] = c;
-
-    }
-
-    value = textcount;
-    textcount = undocount;
-    undocount = value;
-    value = cursor;
-    cursor = undocursor;
-    undocursor = value;
-    modified = 1;
-    redraw = REDRAW_ALL;
 
 }
 
@@ -762,7 +814,34 @@ static void applyoperator(unsigned int op, struct motion m)
     if (m.inclusive)
         to = nextchar(to);
 
-    if (from == to)
+    if (from != to)
+    {
+
+        yankrange(from, to, 0);
+
+        cursor = from;
+
+        if (op != 'y')
+        {
+
+            snapshot();
+            deleterange(from, to);
+
+            if (op == 'c')
+                mode = MODE_INSERT;
+
+        }
+
+        else
+        {
+
+            writeclipboard();
+
+        }
+
+    }
+
+    else
     {
 
         if (op == 'c')
@@ -774,28 +853,7 @@ static void applyoperator(unsigned int op, struct motion m)
 
         }
 
-        return;
-
     }
-
-    yankrange(from, to, 0);
-
-    cursor = from;
-
-    if (op == 'y')
-    {
-
-        writeclipboard();
-
-        return;
-
-    }
-
-    snapshot();
-    deleterange(from, to);
-
-    if (op == 'c')
-        mode = MODE_INSERT;
 
 }
 
@@ -809,13 +867,15 @@ static void runoperator(unsigned int op, unsigned int key, unsigned int number)
 
     m = motion(key, number);
 
-    if (m.position == NOMOTION)
-        return;
+    if (m.position != NOMOTION)
+    {
 
-    if (key == 'w' && m.position > lineend(cursor))
-        m.position = lineend(cursor);
+        if (key == 'w' && m.position > lineend(cursor))
+            m.position = lineend(cursor);
 
-    applyoperator(op, m);
+        applyoperator(op, m);
+
+    }
 
 }
 
@@ -835,55 +895,57 @@ static void runlines(unsigned int op, unsigned int n)
 static void paste(unsigned int n, unsigned int after)
 {
 
-    unsigned int pos;
-    unsigned int i;
-
-    if (!yankcount)
-        return;
-
-    snapshot();
-
-    if (yanklines)
+    if (yankcount)
     {
 
-        unsigned int atend = 0;
+        unsigned int pos;
+        unsigned int i;
 
-        pos = (after) ? lineend(cursor) : linestart(cursor);
+        snapshot();
 
-        if (after && pos == textcount)
+        if (yanklines)
         {
 
-            atend = insertbyte(pos, '\n');
-            pos = textcount;
+            unsigned int atend = 0;
+
+            pos = (after) ? lineend(cursor) : linestart(cursor);
+
+            if (after && pos == textcount)
+            {
+
+                atend = insertbyte(pos, '\n');
+                pos = textcount;
+
+            }
+
+            else if (after)
+            {
+
+                pos++;
+
+            }
+
+            for (i = 0; i < n; i++)
+                insertyank(pos);
+
+            if (atend)
+                deleterange(textcount - 1, textcount);
+
+            cursor = firstnonblank(pos);
 
         }
 
-        else if (after)
+        else
         {
 
-            pos++;
+            pos = (after && cursor < lineend(cursor)) ? nextchar(cursor) : cursor;
+
+            for (i = 0; i < n; i++)
+                insertyank(pos);
+
+            cursor = prevchar(pos + yankcount * n);
 
         }
-
-        for (i = 0; i < n; i++)
-            insertyank(pos);
-
-        if (atend)
-            deleterange(textcount - 1, textcount);
-
-        cursor = firstnonblank(pos);
-
-    }
-
-    else
-    {
-
-        pos = (after && cursor < lineend(cursor)) ? nextchar(cursor) : cursor;
-
-        for (i = 0; i < n; i++)
-            insertyank(pos);
-
-        cursor = prevchar(pos + yankcount * n);
 
     }
 
@@ -929,34 +991,37 @@ static void replacechars(unsigned int key, unsigned int n)
 {
 
     unsigned int pos = cursor;
-    unsigned int i;
 
-    if (key < 0x20 || key > 0x7E)
-        return;
-
-    for (i = 0; i < n; i++)
+    if (key >= 0x20 && key <= 0x7E)
     {
 
-        if (pos >= lineend(cursor))
-            return;
+        unsigned int i;
 
-        pos = nextchar(pos);
+        for (i = 0; i < n; i++)
+        {
+
+            if (pos >= lineend(cursor))
+                return;
+
+            pos = nextchar(pos);
+
+        }
+
+        snapshot();
+
+        for (i = 0; i < n; i++)
+        {
+
+            deleterange(cursor, nextchar(cursor));
+            insertbyte(cursor, key);
+
+            cursor++;
+
+        }
+
+        cursor--;
 
     }
-
-    snapshot();
-
-    for (i = 0; i < n; i++)
-    {
-
-        deleterange(cursor, nextchar(cursor));
-        insertbyte(cursor, key);
-
-        cursor++;
-
-    }
-
-    cursor--;
 
 }
 
@@ -1006,42 +1071,46 @@ static void find(unsigned int forward)
 {
 
     unsigned int pos = cursor;
-    unsigned int i;
 
-    if (!searchcount)
+    if (searchcount)
+    {
+
+        unsigned int i;
+
+        for (i = 0; i < textcount; i++)
+        {
+
+            if (forward)
+                pos = (pos + 1 < textcount) ? pos + 1 : 0;
+            else
+                pos = (pos) ? pos - 1 : textcount - 1;
+
+            if (matchat(pos))
+            {
+
+                if (forward && pos <= cursor)
+                    setmessage("search hit BOTTOM, continuing at TOP\\0", (void *)0, (void *)0, (void *)0);
+                else if (!forward && pos >= cursor)
+                    setmessage("search hit TOP, continuing at BOTTOM\\0", (void *)0, (void *)0, (void *)0);
+
+                cursor = pos;
+
+                return;
+
+            }
+
+        }
+
+        setmessage("E486: Pattern not found: %s\\0", search, (void *)0, (void *)0);
+
+    }
+
+    else
     {
 
         setmessage("E35: No previous regular expression\\0", (void *)0, (void *)0, (void *)0);
 
-        return;
-
     }
-
-    for (i = 0; i < textcount; i++)
-    {
-
-        if (forward)
-            pos = (pos + 1 < textcount) ? pos + 1 : 0;
-        else
-            pos = (pos) ? pos - 1 : textcount - 1;
-
-        if (matchat(pos))
-        {
-
-            if (forward && pos <= cursor)
-                setmessage("search hit BOTTOM, continuing at TOP\\0", (void *)0, (void *)0, (void *)0);
-            else if (!forward && pos >= cursor)
-                setmessage("search hit TOP, continuing at BOTTOM\\0", (void *)0, (void *)0, (void *)0);
-
-            cursor = pos;
-
-            return;
-
-        }
-
-    }
-
-    setmessage("E486: Pattern not found: %s\\0", search, (void *)0, (void *)0);
 
 }
 
@@ -1088,8 +1157,6 @@ static void loadfile(void)
 
     unsigned int target = fs_auth(path);
     unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
-    struct record record;
-    unsigned int lines;
 
     textcount = 0;
     cursor = 0;
@@ -1099,36 +1166,46 @@ static void loadfile(void)
     modified = 0;
     hasundo = 0;
 
-    if (!id)
+    if (id)
+    {
+
+        struct record record;
+
+        if (fs_stat(target, id, &record) && record.type != RECORD_TYPE_DIRECTORY && record.size <= TEXTSIZE)
+        {
+
+            unsigned int lines;
+
+            textcount = fs_read_full(target, id, text, record.size, 0);
+
+            if (textcount && text[textcount - 1] == '\n')
+                textcount--;
+            else if (textcount)
+                eol = 0;
+
+            lines = (textcount || eol) ? linenumber(textcount) + 1 : 0;
+
+            setmessage("\"%s\" %uL, %uB\\0", filename(), &lines, &record.size);
+
+        }
+
+        else
+        {
+
+            setmessage("\"%s\" is a directory or too large\\0", filename(), (void *)0, (void *)0);
+
+            path[0] = '\0';
+
+        }
+
+    }
+
+    else
     {
 
         setmessage("\"%s\" [New File]\\0", filename(), (void *)0, (void *)0);
 
-        return;
-
     }
-
-    if (!fs_stat(target, id, &record) || record.type == RECORD_TYPE_DIRECTORY || record.size > TEXTSIZE)
-    {
-
-        setmessage("\"%s\" is a directory or too large\\0", filename(), (void *)0, (void *)0);
-
-        path[0] = '\0';
-
-        return;
-
-    }
-
-    textcount = fs_read_full(target, id, text, record.size, 0);
-
-    if (textcount && text[textcount - 1] == '\n')
-        textcount--;
-    else if (textcount)
-        eol = 0;
-
-    lines = (textcount || eol) ? linenumber(textcount) + 1 : 0;
-
-    setmessage("\"%s\" %uL, %uB\\0", filename(), &lines, &record.size);
 
 }
 
@@ -1141,10 +1218,55 @@ static unsigned int writefile(char *name)
     unsigned int newline = eol && textcount;
     unsigned int lines = (textcount) ? linenumber(textcount) + 1 : 0;
     unsigned int size = textcount + newline;
-    unsigned int written;
-    unsigned int id;
 
-    if (!parent || !cstring_length(base))
+    if (parent && cstring_length(base))
+    {
+
+        unsigned int id;
+
+        id = fs_walk(target, parent, base);
+
+        if (!id || fs_remove(target, parent, id))
+        {
+
+            unsigned int written;
+
+            id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
+            written = id && fs_write(target, id, text, textcount, 0) == textcount;
+
+            if (written && newline)
+                written = fs_write(target, id, "\n", 1, textcount) == 1;
+
+            if (written)
+            {
+
+                setmessage("\"%s\" %uL, %uB written\\0", base, &lines, &size);
+
+            }
+
+            else
+            {
+
+                setmessage("E212: Can't write file: %s\\0", name, (void *)0, (void *)0);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            setmessage("E212: Can't replace file: %s\\0", name, (void *)0, (void *)0);
+
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         setmessage("E212: Can't open file for writing: %s\\0", name, (void *)0, (void *)0);
@@ -1152,34 +1274,6 @@ static unsigned int writefile(char *name)
         return 0;
 
     }
-
-    id = fs_walk(target, parent, base);
-
-    if (id && !fs_remove(target, parent, id))
-    {
-
-        setmessage("E212: Can't replace file: %s\\0", name, (void *)0, (void *)0);
-
-        return 0;
-
-    }
-
-    id = fs_create(target, parent, RECORD_TYPE_NORMAL, base, cstring_length(base));
-    written = id && fs_write(target, id, text, textcount, 0) == textcount;
-
-    if (written && newline)
-        written = fs_write(target, id, "\n", 1, textcount) == 1;
-
-    if (!written)
-    {
-
-        setmessage("E212: Can't write file: %s\\0", name, (void *)0, (void *)0);
-
-        return 0;
-
-    }
-
-    setmessage("\"%s\" %uL, %uB written\\0", base, &lines, &size);
 
     return 1;
 
@@ -1202,7 +1296,26 @@ static unsigned int save(char *argument)
 
     }
 
-    if (!path[0])
+    if (path[0])
+    {
+
+        if (writefile(path))
+        {
+
+            modified = 0;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         setmessage("E32: No file name\\0", (void *)0, (void *)0, (void *)0);
@@ -1210,11 +1323,6 @@ static unsigned int save(char *argument)
         return 0;
 
     }
-
-    if (!writefile(path))
-        return 0;
-
-    modified = 0;
 
     return 1;
 
@@ -1248,84 +1356,93 @@ static void execute(void)
 {
 
     unsigned int i = 0;
-    unsigned int start;
-    unsigned int length;
-    unsigned int force = 0;
-    char *argument;
 
     line[linecount] = '\0';
 
     while (i < linecount && line[i] == ' ')
         i++;
 
-    if (i == linecount)
-        return;
-
-    if (line[i] == '$')
+    if (i != linecount)
     {
 
-        gotoline(linenumber(textcount) + 1);
+        if (line[i] != '$')
+        {
 
-        return;
+            if (!cstring_isdigit(line[i]))
+            {
+
+                unsigned int start;
+                unsigned int length;
+                unsigned int force = 0;
+                char *argument;
+
+                start = i;
+
+                while (i < linecount && cstring_isalpha(line[i]))
+                    i++;
+
+                length = i - start;
+
+                if (i < linecount && line[i] == '!')
+                {
+
+                    force = 1;
+                    i++;
+
+                }
+
+                while (i < linecount && line[i] == ' ')
+                    i++;
+
+                argument = line + i;
+
+                if (iscommand(start, length, "w"))
+                    save(argument);
+                else if (iscommand(start, length, "q"))
+                    quit(force);
+                else if (iscommand(start, length, "wq"))
+                {
+
+                    if (save(argument))
+                        quit(1);
+
+                }
+
+                else if (iscommand(start, length, "x"))
+                {
+
+                    if (!modified || save(argument))
+                        quit(1);
+
+                }
+
+                else
+                    setmessage("E492: Not an editor command: %s\\0", line, (void *)0, (void *)0);
+
+            }
+
+            else
+            {
+
+                unsigned int number = 0;
+
+                while (i < linecount && cstring_isdigit(line[i]))
+                    number = number * 10 + cstring_toint(line[i++]);
+
+                gotoline(number);
+
+            }
+
+        }
+
+        else
+        {
+
+            gotoline(linenumber(textcount) + 1);
+
+        }
 
     }
-
-    if (cstring_isdigit(line[i]))
-    {
-
-        unsigned int number = 0;
-
-        while (i < linecount && cstring_isdigit(line[i]))
-            number = number * 10 + cstring_toint(line[i++]);
-
-        gotoline(number);
-
-        return;
-
-    }
-
-    start = i;
-
-    while (i < linecount && cstring_isalpha(line[i]))
-        i++;
-
-    length = i - start;
-
-    if (i < linecount && line[i] == '!')
-    {
-
-        force = 1;
-        i++;
-
-    }
-
-    while (i < linecount && line[i] == ' ')
-        i++;
-
-    argument = line + i;
-
-    if (iscommand(start, length, "w"))
-        save(argument);
-    else if (iscommand(start, length, "q"))
-        quit(force);
-    else if (iscommand(start, length, "wq"))
-    {
-
-        if (save(argument))
-            quit(1);
-
-    }
-
-    else if (iscommand(start, length, "x"))
-    {
-
-        if (!modified || save(argument))
-            quit(1);
-
-    }
-
-    else
-        setmessage("E492: Not an editor command: %s\\0", line, (void *)0, (void *)0);
 
 }
 
@@ -1530,7 +1647,6 @@ static void normalkey(unsigned int key)
 {
 
     unsigned int n = (count) ? count : 1;
-    struct motion m;
 
     if (pending)
     {
@@ -1615,37 +1731,42 @@ static void normalkey(unsigned int key)
 
     }
 
-    if (key == 'g' || ((key == 'r' || key == 'Z') && !operator))
+    if (key != 'g' && ((key != 'r' && key != 'Z') || operator))
     {
 
-        pending = key;
-        keepwant = 1;
+        struct motion m;
 
-        return;
+        if (operator)
+        {
 
-    }
+            runoperator(operator, key, count);
 
-    if (operator)
-    {
+        }
 
-        runoperator(operator, key, count);
+        else
+        {
+
+            m = motion(key, count);
+
+            if (m.position != NOMOTION)
+                cursor = m.position;
+            else
+                command(key, n);
+
+        }
+
+        count = 0;
+        operator = 0;
 
     }
 
     else
     {
 
-        m = motion(key, count);
-
-        if (m.position != NOMOTION)
-            cursor = m.position;
-        else
-            command(key, n);
+        pending = key;
+        keepwant = 1;
 
     }
-
-    count = 0;
-    operator = 0;
 
 }
 
@@ -1793,7 +1914,6 @@ static void visualkey(unsigned int key)
 {
 
     struct motion m;
-    unsigned int value;
 
     if (pending == 'g')
     {
@@ -1841,53 +1961,58 @@ static void visualkey(unsigned int key)
     m = motion(key, count);
     count = 0;
 
-    if (m.position != NOMOTION)
+    if (m.position == NOMOTION)
     {
 
-        cursor = m.position;
+        unsigned int value;
 
-        return;
+        switch (key)
+        {
+
+        case 'd':
+        case 'x':
+        case 'y':
+        case 'c':
+        case 's':
+        case KEY_DELETE:
+            m.position = visualstart;
+            m.linewise = visuallines;
+            m.inclusive = 1;
+            mode = MODE_NORMAL;
+
+            applyoperator((key == 'y') ? 'y' : ((key == 'c' || key == 's') ? 'c' : 'd'), m);
+
+            break;
+
+        case 'o':
+            value = visualstart;
+            visualstart = cursor;
+            cursor = value;
+
+            break;
+
+        case 'v':
+        case 'V':
+            if (visuallines == (key == 'V'))
+                mode = MODE_NORMAL;
+            else
+                visuallines = (key == 'V');
+
+            break;
+
+        case 0x1B:
+            mode = MODE_NORMAL;
+
+            break;
+
+        }
 
     }
 
-    switch (key)
+    else
     {
 
-    case 'd':
-    case 'x':
-    case 'y':
-    case 'c':
-    case 's':
-    case KEY_DELETE:
-        m.position = visualstart;
-        m.linewise = visuallines;
-        m.inclusive = 1;
-        mode = MODE_NORMAL;
-
-        applyoperator((key == 'y') ? 'y' : ((key == 'c' || key == 's') ? 'c' : 'd'), m);
-
-        break;
-
-    case 'o':
-        value = visualstart;
-        visualstart = cursor;
-        cursor = value;
-
-        break;
-
-    case 'v':
-    case 'V':
-        if (visuallines == (key == 'V'))
-            mode = MODE_NORMAL;
-        else
-            visuallines = (key == 'V');
-
-        break;
-
-    case 0x1B:
-        mode = MODE_NORMAL;
-
-        break;
+        cursor = m.position;
 
     }
 

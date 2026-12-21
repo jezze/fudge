@@ -147,27 +147,30 @@ static struct divresult divide(struct num a, struct num b)
 {
 
     struct divresult result;
-    unsigned int i;
 
     result.quotient = num_make(0);
     result.remainder = num_make(0);
 
-    if (num_iszero(b))
-        return result;
-
-    for (i = 0; i < 64; i++)
+    if (!num_iszero(b))
     {
 
-        result.remainder = num_shl(result.remainder, 1);
-        result.remainder.low |= (a.high >> 31) & 1;
-        a = num_shl(a, 1);
-        result.quotient = num_shl(result.quotient, 1);
+        unsigned int i;
 
-        if (!num_lessu(result.remainder, b))
+        for (i = 0; i < 64; i++)
         {
 
-            result.remainder = num_sub(result.remainder, b);
-            result.quotient.low |= 1;
+            result.remainder = num_shl(result.remainder, 1);
+            result.remainder.low |= (a.high >> 31) & 1;
+            a = num_shl(a, 1);
+            result.quotient = num_shl(result.quotient, 1);
+
+            if (!num_lessu(result.remainder, b))
+            {
+
+                result.remainder = num_sub(result.remainder, b);
+                result.quotient.low |= 1;
+
+            }
 
         }
 
@@ -204,24 +207,45 @@ struct num num_shl(struct num a, unsigned int count)
 
     struct num n;
 
-    if (count >= 64)
-        return num_make(0);
-
-    if (count >= 32)
+    if (count < 64)
     {
 
-        n.high = a.low << (count - 32);
-        n.low = 0;
+        if (count < 32)
+        {
 
-        return n;
+            if (count)
+            {
+
+                n.high = (a.high << count) | (a.low >> (32 - count));
+                n.low = a.low << count;
+
+            }
+
+            else
+            {
+
+                return a;
+
+            }
+
+        }
+
+        else
+        {
+
+            n.high = a.low << (count - 32);
+            n.low = 0;
+
+        }
 
     }
 
-    if (!count)
-        return a;
+    else
+    {
 
-    n.high = (a.high << count) | (a.low >> (32 - count));
-    n.low = a.low << count;
+        return num_make(0);
+
+    }
 
     return n;
 
@@ -232,24 +256,45 @@ struct num num_shr(struct num a, unsigned int count)
 
     struct num n;
 
-    if (count >= 64)
-        return num_make(0);
-
-    if (count >= 32)
+    if (count < 64)
     {
 
-        n.low = a.high >> (count - 32);
-        n.high = 0;
+        if (count < 32)
+        {
 
-        return n;
+            if (count)
+            {
+
+                n.low = (a.low >> count) | (a.high << (32 - count));
+                n.high = a.high >> count;
+
+            }
+
+            else
+            {
+
+                return a;
+
+            }
+
+        }
+
+        else
+        {
+
+            n.low = a.high >> (count - 32);
+            n.high = 0;
+
+        }
 
     }
 
-    if (!count)
-        return a;
+    else
+    {
 
-    n.low = (a.low >> count) | (a.high << (32 - count));
-    n.high = a.high >> count;
+        return num_make(0);
+
+    }
 
     return n;
 

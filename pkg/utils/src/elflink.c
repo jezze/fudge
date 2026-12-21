@@ -483,7 +483,17 @@ static unsigned int addname(char *name, unsigned int length)
 
     unsigned int offset = poolcount;
 
-    if (poolcount + length + 1 > POOLSIZE)
+    if (poolcount + length + 1 <= POOLSIZE)
+    {
+
+        buffer_write(pool, POOLSIZE, name, length, poolcount);
+
+        pool[poolcount + length] = '\0';
+        poolcount += length + 1;
+
+    }
+
+    else
     {
 
         poolfull = 1;
@@ -491,11 +501,6 @@ static unsigned int addname(char *name, unsigned int length)
         return 0;
 
     }
-
-    buffer_write(pool, POOLSIZE, name, length, poolcount);
-
-    pool[poolcount + length] = '\0';
-    poolcount += length + 1;
 
     return offset;
 
@@ -528,21 +533,32 @@ static unsigned int addsymbol(char *name, unsigned int length)
     unsigned int index = findsymbol(name, length);
     unsigned int slot = djb_hash(length, name) & (HASHES - 1);
 
-    if (index != NONE)
-        return index;
+    if (index == NONE)
+    {
 
-    if (nsymbols == SYMBOLS)
-        return NONE;
+        if (nsymbols != SYMBOLS)
+        {
 
-    while (hashes[slot])
-        slot = (slot + 1) & (HASHES - 1);
+            while (hashes[slot])
+                slot = (slot + 1) & (HASHES - 1);
 
-    index = nsymbols++;
+            index = nsymbols++;
 
-    buffer_clear(&symbols[index], sizeof (struct symbol));
+            buffer_clear(&symbols[index], sizeof (struct symbol));
 
-    symbols[index].name = addname(name, length);
-    hashes[slot] = index + 1;
+            symbols[index].name = addname(name, length);
+            hashes[slot] = index + 1;
+
+        }
+
+        else
+        {
+
+            return NONE;
+
+        }
+
+    }
 
     return index;
 
@@ -705,44 +721,78 @@ static unsigned int loadtable(unsigned int index)
 {
 
     struct object *object = &objects[index];
-    struct section *symtab;
-    struct section *strtab;
 
-    if (tableobject == index)
-        return 1;
-
-    tableobject = NONE;
-    tablecount = 0;
-    nstrings = 0;
-    strings[0] = '\0';
-
-    if (object->symtab == NONE)
+    if (tableobject != index)
     {
 
-        tableobject = index;
+        struct section *symtab;
 
-        return 1;
+        tableobject = NONE;
+        tablecount = 0;
+        nstrings = 0;
+        strings[0] = '\0';
+
+        if (object->symtab != NONE)
+        {
+
+            symtab = &sections[object->firstsection + object->symtab];
+
+            if (symtab->link < object->shcount && symtab->esize)
+            {
+
+                struct section *strtab;
+
+                strtab = &sections[object->firstsection + symtab->link];
+
+                if (symtab->size <= TABLESIZE && strtab->size < STRINGSIZE)
+                {
+
+                    if (readfile(object->file, table, symtab->size, symtab->offset) && readfile(object->file, strings, strtab->size, strtab->offset))
+                    {
+
+                        nstrings = strtab->size;
+                        strings[nstrings] = '\0';
+                        tableesize = symtab->esize;
+                        tablecount = symtab->size / symtab->esize;
+                        tableobject = index;
+
+                    }
+
+                    else
+                    {
+
+                        return fail("Could not read: ", &pool[object->name]);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    return fail("Symbol table too large: ", &pool[object->name]);
+
+                }
+
+            }
+
+            else
+            {
+
+                return fail("Invalid symbol table: ", &pool[object->name]);
+
+            }
+
+        }
+
+        else
+        {
+
+            tableobject = index;
+
+        }
 
     }
-
-    symtab = &sections[object->firstsection + object->symtab];
-
-    if (symtab->link >= object->shcount || !symtab->esize)
-        return fail("Invalid symbol table: ", &pool[object->name]);
-
-    strtab = &sections[object->firstsection + symtab->link];
-
-    if (symtab->size > TABLESIZE || strtab->size >= STRINGSIZE)
-        return fail("Symbol table too large: ", &pool[object->name]);
-
-    if (!readfile(object->file, table, symtab->size, symtab->offset) || !readfile(object->file, strings, strtab->size, strtab->offset))
-        return fail("Could not read: ", &pool[object->name]);
-
-    nstrings = strtab->size;
-    strings[nstrings] = '\0';
-    tableesize = symtab->esize;
-    tablecount = symtab->size / symtab->esize;
-    tableobject = index;
 
     return 1;
 
@@ -756,75 +806,102 @@ static unsigned int definesymbol(unsigned int object, struct elfsymbol *symbol)
     unsigned int count = nsymbols;
     unsigned int index = addsymbol(name, length);
     unsigned int weak = symbol->bind == BIND_WEAK;
-    struct symbol *global;
 
-    if (index == NONE)
+    if (index != NONE)
+    {
+
+        struct symbol *global;
+
+        global = &symbols[index];
+
+        if (symbol->shindex != ELF_SECTION_INDEX_UNDEFINED)
+        {
+
+            if (global->kind != SYMBOL_SCRIPT)
+            {
+
+                if (symbol->shindex != ELF_SECTION_INDEX_COMMON)
+                {
+
+                    if (global->kind == SYMBOL_DEFINED || global->kind == SYMBOL_ABSOLUTE)
+                    {
+
+                        if (weak)
+                            return 1;
+
+                        if (!global->weak)
+                            return fail("Multiple definition: ", name);
+
+                    }
+
+                    if (symbol->shindex == ELF_SECTION_INDEX_ABS || symbol->shindex < objects[object].shcount)
+                    {
+
+                        global->kind = (symbol->shindex == ELF_SECTION_INDEX_ABS) ? SYMBOL_ABSOLUTE : SYMBOL_DEFINED;
+                        global->weak = weak;
+                        global->object = object;
+                        global->section = objects[object].firstsection + symbol->shindex;
+                        global->value = symbol->value;
+
+                    }
+
+                    else
+                    {
+
+                        return fail("Unsupported symbol section index: ", name);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    if (global->kind == SYMBOL_UNDEFINED)
+                    {
+
+                        global->kind = SYMBOL_COMMON;
+                        global->object = object;
+                        global->value = symbol->size;
+                        global->align = symbol->value;
+
+                    }
+
+                    else if (global->kind == SYMBOL_COMMON)
+                    {
+
+                        if (symbol->size > global->value)
+                            global->value = symbol->size;
+
+                        if (symbol->value > global->align)
+                            global->align = symbol->value;
+
+                    }
+
+                }
+
+            }
+
+        }
+
+        else
+        {
+
+            if (nsymbols > count)
+                global->weak = weak;
+            else if (global->kind == SYMBOL_UNDEFINED && !weak)
+                global->weak = 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return fail("Too many symbols: ", name);
 
-    global = &symbols[index];
-
-    if (symbol->shindex == ELF_SECTION_INDEX_UNDEFINED)
-    {
-
-        if (nsymbols > count)
-            global->weak = weak;
-        else if (global->kind == SYMBOL_UNDEFINED && !weak)
-            global->weak = 0;
-
-        return 1;
-
     }
-
-    if (global->kind == SYMBOL_SCRIPT)
-        return 1;
-
-    if (symbol->shindex == ELF_SECTION_INDEX_COMMON)
-    {
-
-        if (global->kind == SYMBOL_UNDEFINED)
-        {
-
-            global->kind = SYMBOL_COMMON;
-            global->object = object;
-            global->value = symbol->size;
-            global->align = symbol->value;
-
-        }
-
-        else if (global->kind == SYMBOL_COMMON)
-        {
-
-            if (symbol->size > global->value)
-                global->value = symbol->size;
-
-            if (symbol->value > global->align)
-                global->align = symbol->value;
-
-        }
-
-        return 1;
-
-    }
-
-    if (global->kind == SYMBOL_DEFINED || global->kind == SYMBOL_ABSOLUTE)
-    {
-
-        if (weak)
-            return 1;
-
-        if (!global->weak)
-            return fail("Multiple definition: ", name);
-
-    }
-
-    if (symbol->shindex != ELF_SECTION_INDEX_ABS && symbol->shindex >= objects[object].shcount)
-        return fail("Unsupported symbol section index: ", name);
-
-    global->kind = (symbol->shindex == ELF_SECTION_INDEX_ABS) ? SYMBOL_ABSOLUTE : SYMBOL_DEFINED;
-    global->weak = weak;
-    global->object = object;
-    global->section = objects[object].firstsection + symbol->shindex;
-    global->value = symbol->value;
 
     return 1;
 
@@ -833,159 +910,261 @@ static unsigned int definesymbol(unsigned int object, struct elfsymbol *symbol)
 static unsigned int loadobject(unsigned int file, unsigned int base, unsigned int name)
 {
 
-    unsigned char raw[ELFHEADERSIZE];
-    struct object *object;
-    struct section shstrtab;
-    unsigned int type;
-    unsigned int mach;
-    unsigned int flags;
-    unsigned int offset;
-    unsigned int size;
-    unsigned int count;
-    unsigned int strindex;
-    unsigned int i;
-
-    if (nobjects == OBJECTS)
-        return fail("Too many objects: ", &pool[name]);
-
-    if (!readfile(file, raw, ELFHEADERSIZE, base) || !buffer_match(raw, "\177ELF", 4))
-        return fail("Not an ELF file: ", &pool[name]);
-
-    if (raw[ELF_IDENTITY_CLASS] != ((sizeof (unsigned long) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32) || raw[ELF_IDENTITY_CLASS + 1] != hostdata())
-        return fail("Unsupported ELF class or byte order: ", &pool[name]);
-
-    elfclass = raw[ELF_IDENTITY_CLASS];
-    elfdata = raw[ELF_IDENTITY_CLASS + 1];
-
-    if (elfclass == ELF_IDENTITY_CLASS_64)
+    if (nobjects != OBJECTS)
     {
 
-        struct elf64_header header;
+        unsigned char raw[ELFHEADERSIZE];
 
-        buffer_copy(&header, raw, sizeof (struct elf64_header));
+        if (readfile(file, raw, ELFHEADERSIZE, base) && buffer_match(raw, "\177ELF", 4))
+        {
 
-        type = header.type;
-        mach = header.machine;
-        flags = header.flags;
-        offset = header.shoffset;
-        size = header.shsize;
-        count = header.shcount;
-        strindex = header.shstringindex;
+            if (raw[ELF_IDENTITY_CLASS] == ((sizeof (unsigned long) == 8) ? ELF_IDENTITY_CLASS_64 : ELF_IDENTITY_CLASS_32) && raw[ELF_IDENTITY_CLASS + 1] == hostdata())
+            {
+
+                struct object *object;
+                unsigned int type;
+                unsigned int mach;
+                unsigned int flags;
+                unsigned int offset;
+                unsigned int size;
+                unsigned int count;
+                unsigned int strindex;
+
+                elfclass = raw[ELF_IDENTITY_CLASS];
+                elfdata = raw[ELF_IDENTITY_CLASS + 1];
+
+                if (elfclass == ELF_IDENTITY_CLASS_64)
+                {
+
+                    struct elf64_header header;
+
+                    buffer_copy(&header, raw, sizeof (struct elf64_header));
+
+                    type = header.type;
+                    mach = header.machine;
+                    flags = header.flags;
+                    offset = header.shoffset;
+                    size = header.shsize;
+                    count = header.shcount;
+                    strindex = header.shstringindex;
+
+                }
+
+                else
+                {
+
+                    struct elf_header header;
+
+                    buffer_copy(&header, raw, sizeof (struct elf_header));
+
+                    type = header.type;
+                    mach = header.machine;
+                    flags = header.flags;
+                    offset = header.shoffset;
+                    size = header.shsize;
+                    count = header.shcount;
+                    strindex = header.shstringindex;
+
+                }
+
+                if (type == ELF_TYPE_RELOCATABLE)
+                {
+
+                    switch (mach)
+                    {
+
+                    case ELF_MACHINE_386:
+                    case ELF_MACHINE_X86_64:
+                    case ELF_MACHINE_ARM:
+                    case ELF_MACHINE_68K:
+                    case ELF_MACHINE_AARCH64:
+                    case ELF_MACHINE_RISCV:
+                        break;
+
+                    default:
+                        return fail("Unsupported machine: ", &pool[name]);
+
+                    }
+
+                    if (!machine)
+                    {
+
+                        machine = mach;
+                        elfflags = flags;
+
+                    }
+
+                    if (mach == machine)
+                    {
+
+                        if (size >= ((elfclass == ELF_IDENTITY_CLASS_64) ? sizeof (struct elf64_sectionheader) : sizeof (struct elf_sectionheader)))
+                        {
+
+                            if (count * size <= HEADERSIZE && strindex < count)
+                            {
+
+                                if (nsections + count <= SECTIONS)
+                                {
+
+                                    if (readfile(file, headers, count * size, base + offset))
+                                    {
+
+                                        struct section shstrtab;
+
+                                        readsectionheader(strindex, size, &shstrtab);
+
+                                        if (shstrtab.size < NAMESIZE && readfile(file, names, shstrtab.size, base + shstrtab.offset))
+                                        {
+
+                                            unsigned int i;
+
+                                            names[shstrtab.size] = '\0';
+                                            object = &objects[nobjects];
+                                            object->file = file;
+                                            object->base = base;
+                                            object->name = name;
+                                            object->shcount = count;
+                                            object->firstsection = nsections;
+                                            object->symtab = NONE;
+
+                                            for (i = 0; i < count; i++)
+                                            {
+
+                                                struct section *section = &sections[nsections + i];
+
+                                                readsectionheader(i, size, section);
+
+                                                section->object = nobjects;
+                                                section->offset += base;
+                                                section->output = NONE;
+                                                section->statement = NONE;
+                                                section->address = 0;
+                                                section->name = ((section->flags & ELF_SECTION_FLAG_ALLOC) && section->name < shstrtab.size) ? addname(&names[section->name], cstring_length(&names[section->name])) : 0;
+
+                                                if (section->type == ELF_SECTION_TYPE_SYMTAB)
+                                                    object->symtab = i;
+
+                                            }
+
+                                            nsections += count;
+                                            nobjects++;
+
+                                            if (loadtable(nobjects - 1))
+                                            {
+
+                                                object->nlocals = (object->symtab != NONE && sections[nsections - count + object->symtab].info) ? sections[nsections - count + object->symtab].info - 1 : 0;
+
+                                                if (object->nlocals >= tablecount && tablecount)
+                                                    object->nlocals = tablecount - 1;
+
+                                                for (i = 1; i < tablecount; i++)
+                                                {
+
+                                                    struct elfsymbol symbol;
+
+                                                    readsymbol(i, &symbol);
+
+                                                    if (symbol.bind != BIND_LOCAL && !definesymbol(nobjects - 1, &symbol))
+                                                        return 0;
+
+                                                }
+
+                                            }
+
+                                            else
+                                            {
+
+                                                return 0;
+
+                                            }
+
+                                        }
+
+                                        else
+                                        {
+
+                                            return fail("Invalid section names: ", &pool[name]);
+
+                                        }
+
+                                    }
+
+                                    else
+                                    {
+
+                                        return fail("Could not read: ", &pool[name]);
+
+                                    }
+
+                                }
+
+                                else
+                                {
+
+                                    return fail("Too many sections: ", &pool[name]);
+
+                                }
+
+                            }
+
+                            else
+                            {
+
+                                return fail("Invalid section headers: ", &pool[name]);
+
+                            }
+
+                        }
+
+                        else
+                        {
+
+                            return fail("Invalid section headers: ", &pool[name]);
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        return fail("Machine does not match the first object: ", &pool[name]);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    return fail("Not a relocatable object: ", &pool[name]);
+
+                }
+
+            }
+
+            else
+            {
+
+                return fail("Unsupported ELF class or byte order: ", &pool[name]);
+
+            }
+
+        }
+
+        else
+        {
+
+            return fail("Not an ELF file: ", &pool[name]);
+
+        }
 
     }
 
     else
     {
 
-        struct elf_header header;
-
-        buffer_copy(&header, raw, sizeof (struct elf_header));
-
-        type = header.type;
-        mach = header.machine;
-        flags = header.flags;
-        offset = header.shoffset;
-        size = header.shsize;
-        count = header.shcount;
-        strindex = header.shstringindex;
-
-    }
-
-    if (type != ELF_TYPE_RELOCATABLE)
-        return fail("Not a relocatable object: ", &pool[name]);
-
-    switch (mach)
-    {
-
-    case ELF_MACHINE_386:
-    case ELF_MACHINE_X86_64:
-    case ELF_MACHINE_ARM:
-    case ELF_MACHINE_68K:
-    case ELF_MACHINE_AARCH64:
-    case ELF_MACHINE_RISCV:
-        break;
-
-    default:
-        return fail("Unsupported machine: ", &pool[name]);
-
-    }
-
-    if (!machine)
-    {
-
-        machine = mach;
-        elfflags = flags;
-
-    }
-
-    if (mach != machine)
-        return fail("Machine does not match the first object: ", &pool[name]);
-
-    if (size < ((elfclass == ELF_IDENTITY_CLASS_64) ? sizeof (struct elf64_sectionheader) : sizeof (struct elf_sectionheader)))
-        return fail("Invalid section headers: ", &pool[name]);
-
-    if (count * size > HEADERSIZE || strindex >= count)
-        return fail("Invalid section headers: ", &pool[name]);
-
-    if (nsections + count > SECTIONS)
-        return fail("Too many sections: ", &pool[name]);
-
-    if (!readfile(file, headers, count * size, base + offset))
-        return fail("Could not read: ", &pool[name]);
-
-    readsectionheader(strindex, size, &shstrtab);
-
-    if (shstrtab.size >= NAMESIZE || !readfile(file, names, shstrtab.size, base + shstrtab.offset))
-        return fail("Invalid section names: ", &pool[name]);
-
-    names[shstrtab.size] = '\0';
-    object = &objects[nobjects];
-    object->file = file;
-    object->base = base;
-    object->name = name;
-    object->shcount = count;
-    object->firstsection = nsections;
-    object->symtab = NONE;
-
-    for (i = 0; i < count; i++)
-    {
-
-        struct section *section = &sections[nsections + i];
-
-        readsectionheader(i, size, section);
-
-        section->object = nobjects;
-        section->offset += base;
-        section->output = NONE;
-        section->statement = NONE;
-        section->address = 0;
-        section->name = ((section->flags & ELF_SECTION_FLAG_ALLOC) && section->name < shstrtab.size) ? addname(&names[section->name], cstring_length(&names[section->name])) : 0;
-
-        if (section->type == ELF_SECTION_TYPE_SYMTAB)
-            object->symtab = i;
-
-    }
-
-    nsections += count;
-    nobjects++;
-
-    if (!loadtable(nobjects - 1))
-        return 0;
-
-    object->nlocals = (object->symtab != NONE && sections[nsections - count + object->symtab].info) ? sections[nsections - count + object->symtab].info - 1 : 0;
-
-    if (object->nlocals >= tablecount && tablecount)
-        object->nlocals = tablecount - 1;
-
-    for (i = 1; i < tablecount; i++)
-    {
-
-        struct elfsymbol symbol;
-
-        readsymbol(i, &symbol);
-
-        if (symbol.bind != BIND_LOCAL && !definesymbol(nobjects - 1, &symbol))
-            return 0;
+        return fail("Too many objects: ", &pool[name]);
 
     }
 
@@ -1059,9 +1238,6 @@ static unsigned int loadarchive(unsigned int file)
     unsigned int offset = 8;
     unsigned int nindex = 0;
     unsigned int nlongnames = 0;
-    unsigned int count;
-    unsigned int first;
-    unsigned int changed;
 
     while (readmember(file, offset, &header) && header.name[0] == '/' && !cstring_isdigit(header.name[1]))
     {
@@ -1092,54 +1268,77 @@ static unsigned int loadarchive(unsigned int file)
 
     }
 
-    if (nindex < 4)
-        return fail("Archive has no symbol index: ", path);
-
-    count = readbig32(0);
-    first = 4 + count * 4;
-
-    if (first > nindex)
-        return fail("Invalid archive index: ", path);
-
-    do
+    if (nindex >= 4)
     {
 
-        unsigned int name = first;
-        unsigned int i;
+        unsigned int count;
+        unsigned int first;
 
-        changed = 0;
+        count = readbig32(0);
+        first = 4 + count * 4;
 
-        for (i = 0; i < count && name < nindex; i++)
+        if (first <= nindex)
         {
 
-            unsigned int length = buffer_findbyte(&arindex[name], nindex - name, '\0');
-            unsigned int index = findsymbol(&arindex[name], length);
+            unsigned int changed;
 
-            if (index != NONE && symbols[index].kind == SYMBOL_UNDEFINED && !symbols[index].weak)
+            do
             {
 
-                unsigned int member = readbig32(4 + i * 4);
+                unsigned int name = first;
+                unsigned int i;
 
-                if (!isloaded(file, member + ARHEADERSIZE))
+                changed = 0;
+
+                for (i = 0; i < count && name < nindex; i++)
                 {
 
-                    if (!readmember(file, member, &header))
-                        return fail("Invalid archive member: ", path);
+                    unsigned int length = buffer_findbyte(&arindex[name], nindex - name, '\0');
+                    unsigned int index = findsymbol(&arindex[name], length);
 
-                    if (!loadobject(file, member + ARHEADERSIZE, membername(&header, nlongnames)))
-                        return 0;
+                    if (index != NONE && symbols[index].kind == SYMBOL_UNDEFINED && !symbols[index].weak)
+                    {
 
-                    changed = 1;
+                        unsigned int member = readbig32(4 + i * 4);
+
+                        if (!isloaded(file, member + ARHEADERSIZE))
+                        {
+
+                            if (!readmember(file, member, &header))
+                                return fail("Invalid archive member: ", path);
+
+                            if (!loadobject(file, member + ARHEADERSIZE, membername(&header, nlongnames)))
+                                return 0;
+
+                            changed = 1;
+
+                        }
+
+                    }
+
+                    name += length + 1;
 
                 }
 
-            }
-
-            name += length + 1;
+            } while (changed);
 
         }
 
-    } while (changed);
+        else
+        {
+
+            return fail("Invalid archive index: ", path);
+
+        }
+
+    }
+
+    else
+    {
+
+        return fail("Archive has no symbol index: ", path);
+
+    }
 
     return 1;
 
@@ -1221,10 +1420,19 @@ static unsigned int syntaxerror(void)
 static unsigned int expect(char c)
 {
 
-    if (peek() != c)
+    if (peek() == c)
+    {
+
+        cursor++;
+
+    }
+
+    else
+    {
+
         return syntaxerror();
 
-    cursor++;
+    }
 
     return 1;
 
@@ -1288,12 +1496,21 @@ static unsigned int isassign(void)
 static unsigned int addcommand(unsigned int type)
 {
 
-    if (ncommands == COMMANDS)
+    if (ncommands != COMMANDS)
+    {
+
+        buffer_clear(&commands[ncommands], sizeof (struct command));
+
+        commands[ncommands].type = type;
+
+    }
+
+    else
+    {
+
         return NONE;
 
-    buffer_clear(&commands[ncommands], sizeof (struct command));
-
-    commands[ncommands].type = type;
+    }
 
     return ncommands++;
 
@@ -1303,30 +1520,60 @@ static unsigned int parseassign(void)
 {
 
     unsigned int index = addcommand(COMMAND_ASSIGN);
-    unsigned int symbol;
 
-    if (index == NONE)
+    if (index != NONE)
+    {
+
+        commands[index].name = addname(&script[word], wordlength);
+
+        if (expect('='))
+        {
+
+            peek();
+
+            commands[index].start = cursor;
+            commands[index].end = scanto(';');
+
+            if (!isslice(word, wordlength, "."))
+            {
+
+                unsigned int symbol;
+
+                symbol = addsymbol(&script[word], wordlength);
+
+                if (symbol != NONE)
+                {
+
+                    symbols[symbol].kind = SYMBOL_SCRIPT;
+
+                }
+
+                else
+                {
+
+                    return fail("Too many symbols", "");
+
+                }
+
+            }
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return fail("Linker script too large", "");
 
-    commands[index].name = addname(&script[word], wordlength);
-
-    if (!expect('='))
-        return 0;
-
-    peek();
-
-    commands[index].start = cursor;
-    commands[index].end = scanto(';');
-
-    if (isslice(word, wordlength, "."))
-        return 1;
-
-    symbol = addsymbol(&script[word], wordlength);
-
-    if (symbol == NONE)
-        return fail("Too many symbols", "");
-
-    symbols[symbol].kind = SYMBOL_SCRIPT;
+    }
 
     return 1;
 
@@ -1337,17 +1584,35 @@ static unsigned int parseinput(void)
 
     unsigned int index = addcommand(COMMAND_INPUT);
 
-    if (index == NONE)
+    if (index != NONE)
+    {
+
+        commands[index].extrastart = word;
+        commands[index].extraend = word + wordlength;
+
+        if (expect('('))
+        {
+
+            commands[index].start = cursor;
+            commands[index].end = scanto(')');
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return fail("Linker script too large", "");
 
-    commands[index].extrastart = word;
-    commands[index].extraend = word + wordlength;
-
-    if (!expect('('))
-        return 0;
-
-    commands[index].start = cursor;
-    commands[index].end = scanto(')');
+    }
 
     return expect(')');
 
@@ -1356,14 +1621,32 @@ static unsigned int parseinput(void)
 static unsigned int parsestatement(unsigned int insection)
 {
 
-    if (insection && isslice(word, wordlength, "KEEP"))
+    if (!insection || !isslice(word, wordlength, "KEEP"))
+    {
+
+        if (!insection || peek() != '(')
+        {
+
+            if (isassign())
+                return parseassign();
+
+        }
+
+        else
+        {
+
+            return parseinput();
+
+        }
+
+    }
+
+    else
+    {
+
         return expect('(') && readword() && parseinput() && expect(')');
 
-    if (insection && peek() == '(')
-        return parseinput();
-
-    if (isassign())
-        return parseassign();
+    }
 
     return failslice("Unsupported linker script statement: ", word, wordlength);
 
@@ -1373,70 +1656,89 @@ static unsigned int parseoutput(void)
 {
 
     unsigned int index = addcommand(COMMAND_OUTPUT);
-    struct command *command;
-    struct output *output;
 
-    if (index == NONE || noutputs == OUTPUTS)
-        return fail("Linker script too large", "");
-
-    command = &commands[index];
-    command->output = noutputs;
-    output = &outputs[noutputs++];
-
-    buffer_clear(output, sizeof (struct output));
-
-    output->name = addname(&script[word], wordlength);
-    output->discard = isslice(word, wordlength, "/DISCARD/");
-
-    peek();
-
-    command->start = cursor;
-    command->end = scanto(':');
-
-    if (!expect(':'))
-        return 0;
-
-    while (peek() != '{')
+    if (index != NONE && noutputs != OUTPUTS)
     {
 
-        if (!readword())
-            return 0;
+        struct command *command;
+        struct output *output;
 
-        if (!isslice(word, wordlength, "ALIGN"))
-            return failslice("Unsupported output section attribute: ", word, wordlength);
+        command = &commands[index];
+        command->output = noutputs;
+        output = &outputs[noutputs++];
 
-        if (!expect('('))
-            return 0;
+        buffer_clear(output, sizeof (struct output));
 
-        command->extrastart = cursor;
-        command->extraend = scanto(')');
+        output->name = addname(&script[word], wordlength);
+        output->discard = isslice(word, wordlength, "/DISCARD/");
 
-        if (!expect(')'))
-            return 0;
+        peek();
 
-    }
+        command->start = cursor;
+        command->end = scanto(':');
 
-    cursor++;
-
-    while (peek() != '}')
-    {
-
-        if (peek() == ';')
+        if (expect(':'))
         {
+
+            while (peek() != '{')
+            {
+
+                if (!readword())
+                    return 0;
+
+                if (!isslice(word, wordlength, "ALIGN"))
+                    return failslice("Unsupported output section attribute: ", word, wordlength);
+
+                if (!expect('('))
+                    return 0;
+
+                command->extrastart = cursor;
+                command->extraend = scanto(')');
+
+                if (!expect(')'))
+                    return 0;
+
+            }
 
             cursor++;
 
-            continue;
+            while (peek() != '}')
+            {
+
+                if (peek() == ';')
+                {
+
+                    cursor++;
+
+                    continue;
+
+                }
+
+                if (!readword() || !parsestatement(1))
+                    return 0;
+
+            }
+
+            cursor++;
+            commands[index].children = ncommands - index - 1;
 
         }
 
-        if (!readword() || !parsestatement(1))
+        else
+        {
+
             return 0;
+
+        }
 
     }
 
-    cursor++;
-    commands[index].children = ncommands - index - 1;
+    else
+    {
+
+        return fail("Linker script too large", "");
+
+    }
 
     return 1;
 
@@ -1445,43 +1747,52 @@ static unsigned int parseoutput(void)
 static unsigned int parsesections(void)
 {
 
-    if (!expect('{'))
-        return 0;
-
-    while (peek() != '}')
+    if (expect('{'))
     {
 
-        if (peek() == ';')
+        while (peek() != '}')
         {
 
-            cursor++;
+            if (peek() == ';')
+            {
 
-            continue;
+                cursor++;
 
-        }
+                continue;
 
-        if (!readword())
-            return 0;
+            }
 
-        if (isassign())
-        {
-
-            if (!parsestatement(0))
+            if (!readword())
                 return 0;
 
+            if (isassign())
+            {
+
+                if (!parsestatement(0))
+                    return 0;
+
+            }
+
+            else
+            {
+
+                if (!parseoutput())
+                    return 0;
+
+            }
+
         }
 
-        else
-        {
-
-            if (!parseoutput())
-                return 0;
-
-        }
+        cursor++;
 
     }
 
-    cursor++;
+    else
+    {
+
+        return 0;
+
+    }
 
     return 1;
 
@@ -1699,31 +2010,36 @@ static unsigned long evalsymbol(unsigned int start, unsigned int length)
     unsigned int index = findsymbol(&script[start], length);
     struct symbol *symbol;
 
-    if (index == NONE)
+    if (index != NONE)
+    {
+
+        symbol = &symbols[index];
+
+        switch (symbol->kind)
+        {
+
+        case SYMBOL_UNDEFINED:
+        case SYMBOL_COMMON:
+            evalok = 0;
+
+            break;
+
+        case SYMBOL_DEFINED:
+            if (!issectionkept(symbol->section) || !outputs[sections[symbol->section].output].placed)
+                evalok = 0;
+
+            break;
+
+        }
+
+    }
+
+    else
     {
 
         evalok = 0;
 
         return 0;
-
-    }
-
-    symbol = &symbols[index];
-
-    switch (symbol->kind)
-    {
-
-    case SYMBOL_UNDEFINED:
-    case SYMBOL_COMMON:
-        evalok = 0;
-
-        break;
-
-    case SYMBOL_DEFINED:
-        if (!issectionkept(symbol->section) || !outputs[sections[symbol->section].output].placed)
-            evalok = 0;
-
-        break;
 
     }
 
@@ -1754,7 +2070,63 @@ static unsigned long evalprimary(void)
 
     evalspace();
 
-    if (evalchar('('))
+    if (!evalchar('('))
+    {
+
+        if (evalcursor >= evalend || !cstring_isdigit(script[evalcursor]))
+        {
+
+            start = evalcursor;
+
+            while (evalcursor < evalend && isname(script[evalcursor]))
+                evalcursor++;
+
+            length = evalcursor - start;
+
+            if (length)
+            {
+
+                if (!evalchar('('))
+                {
+
+                    if (length == 1 && script[start] == '.')
+                        return dot;
+
+                }
+
+                else
+                {
+
+                    if (!isslice(start, length, "ALIGN"))
+                        evalok = 0;
+
+                    return evalalign();
+
+                }
+
+            }
+
+            else
+            {
+
+                evalok = 0;
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return evalnumber();
+
+        }
+
+    }
+
+    else
     {
 
         value = evalexpression(0);
@@ -1765,38 +2137,6 @@ static unsigned long evalprimary(void)
         return value;
 
     }
-
-    if (evalcursor < evalend && cstring_isdigit(script[evalcursor]))
-        return evalnumber();
-
-    start = evalcursor;
-
-    while (evalcursor < evalend && isname(script[evalcursor]))
-        evalcursor++;
-
-    length = evalcursor - start;
-
-    if (!length)
-    {
-
-        evalok = 0;
-
-        return 0;
-
-    }
-
-    if (evalchar('('))
-    {
-
-        if (!isslice(start, length, "ALIGN"))
-            evalok = 0;
-
-        return evalalign();
-
-    }
-
-    if (length == 1 && script[start] == '.')
-        return dot;
 
     return evalsymbol(start, length);
 
@@ -1809,15 +2149,33 @@ static char evaloperator(unsigned int level)
 
     evalspace();
 
-    if (evalcursor >= evalend)
+    if (evalcursor < evalend)
+    {
+
+        c = script[evalcursor];
+
+        if (buffer_findbyte(operators[level], cstring_length(operators[level]), c) != cstring_length(operators[level]))
+        {
+
+            evalcursor++;
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    c = script[evalcursor];
-
-    if (buffer_findbyte(operators[level], cstring_length(operators[level]), c) == cstring_length(operators[level]))
-        return 0;
-
-    evalcursor++;
+    }
 
     return c;
 
@@ -1827,55 +2185,65 @@ static unsigned long evalexpression(unsigned int level)
 {
 
     unsigned long value;
-    char op;
 
-    if (level == LEVELS)
-        return evalprimary();
-
-    value = evalexpression(level + 1);
-
-    while (evalok && (op = evaloperator(level)))
+    if (level != LEVELS)
     {
 
-        unsigned long right = evalexpression(level + 1);
+        char op;
 
-        switch (op)
+        value = evalexpression(level + 1);
+
+        while (evalok && (op = evaloperator(level)))
         {
 
-        case '|':
-            value |= right;
+            unsigned long right = evalexpression(level + 1);
 
-            break;
+            switch (op)
+            {
 
-        case '&':
-            value &= right;
+            case '|':
+                value |= right;
 
-            break;
+                break;
 
-        case '+':
-            value += right;
+            case '&':
+                value &= right;
 
-            break;
+                break;
 
-        case '-':
-            value -= right;
+            case '+':
+                value += right;
 
-            break;
+                break;
 
-        case '*':
-            value *= right;
+            case '-':
+                value -= right;
 
-            break;
+                break;
 
-        case '/':
-            if (right)
-                value /= right;
-            else
-                evalok = 0;
+            case '*':
+                value *= right;
 
-            break;
+                break;
+
+            case '/':
+                if (right)
+                    value /= right;
+                else
+                    evalok = 0;
+
+                break;
+
+            }
 
         }
+
+    }
+
+    else
+    {
+
+        return evalprimary();
 
     }
 
@@ -1910,13 +2278,22 @@ static unsigned int assign(struct command *command)
 
     unsigned long value = evaluate(command->start, command->end);
 
-    if (!evalok)
+    if (evalok)
+    {
+
+        if (cstring_match(&pool[command->name], "."))
+            dot = value;
+        else
+            symbols[findsymbol(&pool[command->name], cstring_length(&pool[command->name]))].value = value;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (cstring_match(&pool[command->name], "."))
-        dot = value;
-    else
-        symbols[findsymbol(&pool[command->name], cstring_length(&pool[command->name]))].value = value;
+    }
 
     return 1;
 
@@ -2220,70 +2597,75 @@ static unsigned int layoutoutput(unsigned int index)
 
     struct command *command = &commands[index];
     struct output *output = &outputs[command->output];
-    unsigned int used = 0;
-    unsigned int i;
 
-    if (output->discard)
-        return 1;
-
-    for (i = index + 1; i <= index + command->children; i++)
-        used += commands[i].type == COMMAND_ASSIGN;
-
-    for (i = 0; i < nsections; i++)
-        used += sections[i].output == command->output && sections[i].size;
-
-    if (!used)
-        return 1;
-
-    output->align = 1;
-
-    if (command->end > command->start)
+    if (!output->discard)
     {
 
-        dot = evaluate(command->start, command->end);
+        unsigned int used = 0;
+        unsigned int i;
 
-        if (!evalok)
-            return 0;
+        for (i = index + 1; i <= index + command->children; i++)
+            used += commands[i].type == COMMAND_ASSIGN;
+
+        for (i = 0; i < nsections; i++)
+            used += sections[i].output == command->output && sections[i].size;
+
+        if (used)
+        {
+
+            output->align = 1;
+
+            if (command->end > command->start)
+            {
+
+                dot = evaluate(command->start, command->end);
+
+                if (!evalok)
+                    return 0;
+
+            }
+
+            if (command->extraend > command->extrastart)
+            {
+
+                output->align = evaluate(command->extrastart, command->extraend);
+
+                if (!evalok)
+                    return 0;
+
+            }
+
+            for (i = 0; i < nsections; i++)
+            {
+
+                if (sections[i].output == command->output && sections[i].align > output->align)
+                    output->align = sections[i].align;
+
+            }
+
+            dot = alignup(dot, output->align);
+            output->address = dot;
+            output->type = ELF_SECTION_TYPE_NOBITS;
+            output->placed = 1;
+
+            for (i = index + 1; i <= index + command->children; i++)
+            {
+
+                if (commands[i].type == COMMAND_ASSIGN && !assign(&commands[i]))
+                    return 0;
+
+                if (commands[i].type == COMMAND_INPUT)
+                    placeinput(output, command->output, i);
+
+            }
+
+            placeinput(output, command->output, ORPHAN);
+
+            output->size = dot - output->address;
+
+        }
 
     }
-
-    if (command->extraend > command->extrastart)
-    {
-
-        output->align = evaluate(command->extrastart, command->extraend);
-
-        if (!evalok)
-            return 0;
-
-    }
-
-    for (i = 0; i < nsections; i++)
-    {
-
-        if (sections[i].output == command->output && sections[i].align > output->align)
-            output->align = sections[i].align;
-
-    }
-
-    dot = alignup(dot, output->align);
-    output->address = dot;
-    output->type = ELF_SECTION_TYPE_NOBITS;
-    output->placed = 1;
-
-    for (i = index + 1; i <= index + command->children; i++)
-    {
-
-        if (commands[i].type == COMMAND_ASSIGN && !assign(&commands[i]))
-            return 0;
-
-        if (commands[i].type == COMMAND_INPUT)
-            placeinput(output, command->output, i);
-
-    }
-
-    placeinput(output, command->output, ORPHAN);
-
-    output->size = dot - output->address;
 
     return 1;
 
@@ -2753,126 +3135,145 @@ static unsigned int relocateriscv(unsigned char *at, unsigned long room, unsigne
 {
 
     unsigned long offset = value - place;
-    unsigned int insn;
-    unsigned int i;
 
-    if (type == ELF_RELOC_RISCV_RVCBRANCH || type == ELF_RELOC_RISCV_RVCJUMP)
+    if (type != ELF_RELOC_RISCV_RVCBRANCH && type != ELF_RELOC_RISCV_RVCJUMP)
+    {
+
+        if (room >= 4)
+        {
+
+            unsigned int insn;
+            unsigned int i;
+
+            insn = read32(at);
+
+            if (!pass)
+            {
+
+                if (type != ELF_RELOC_RISCV_PCRELHI20)
+                    return RELOCATE_OK;
+
+                if (nhis == HIS)
+                    return RELOCATE_INVALID;
+
+                hiplaces[nhis] = place;
+                hioffsets[nhis] = offset;
+                nhis++;
+
+                return RELOCATE_OK;
+
+            }
+
+            switch (type)
+            {
+
+            case ELF_RELOC_RISCV_BRANCH:
+                if (!fitssigned(offset, 13))
+                    return RELOCATE_RANGE;
+
+                insn = (insn & 0x01FFF07F) | (((offset >> 12) & 1) << 31) | (((offset >> 5) & 0x3F) << 25) | (((offset >> 1) & 0xF) << 8) | (((offset >> 11) & 1) << 7);
+
+                break;
+
+            case ELF_RELOC_RISCV_JAL:
+                if (!fitssigned(offset, 21))
+                    return RELOCATE_RANGE;
+
+                insn = (insn & 0xFFF) | (((offset >> 20) & 1) << 31) | (((offset >> 1) & 0x3FF) << 21) | (((offset >> 11) & 1) << 20) | (((offset >> 12) & 0xFF) << 12);
+
+                break;
+
+            case ELF_RELOC_RISCV_CALL:
+            case ELF_RELOC_RISCV_CALLPLT:
+                if (room < 8)
+                    return RELOCATE_INVALID;
+
+                if (!fitssigned(offset + 0x800, 32))
+                    return RELOCATE_RANGE;
+
+                write32(at + 4, encodei(read32(at + 4), offset));
+
+                insn = encodehi(insn, offset);
+
+                break;
+
+            case ELF_RELOC_RISCV_PCRELHI20:
+                if (!fitssigned(offset + 0x800, 32))
+                    return RELOCATE_RANGE;
+
+                insn = encodehi(insn, offset);
+
+                break;
+
+            case ELF_RELOC_RISCV_PCRELLO12I:
+            case ELF_RELOC_RISCV_PCRELLO12S:
+                for (i = 0; i < nhis && hiplaces[i] != value; i++);
+
+                if (i == nhis)
+                    return RELOCATE_INVALID;
+
+                insn = (type == ELF_RELOC_RISCV_PCRELLO12I) ? encodei(insn, hioffsets[i]) : encodes(insn, hioffsets[i]);
+
+                break;
+
+            case 26:
+                insn = encodehi(insn, value);
+
+                break;
+
+            case 27:
+                insn = encodei(insn, value);
+
+                break;
+
+            case 28:
+                insn = encodes(insn, value);
+
+                break;
+
+            case ELF_RELOC_RISCV_ADD32:
+                insn += value;
+
+                break;
+
+            case ELF_RELOC_RISCV_SUB32:
+                insn -= value;
+
+                break;
+
+            case ELF_RELOC_RISCV_ADD64:
+            case ELF_RELOC_RISCV_SUB64:
+                if (room < 8)
+                    return RELOCATE_INVALID;
+
+                writevalue(at, 8, (type == ELF_RELOC_RISCV_ADD64) ? readvalue(at, 8) + value : readvalue(at, 8) - value);
+
+                return RELOCATE_OK;
+
+            default:
+                return RELOCATE_UNSUPPORTED;
+
+            }
+
+            write32(at, insn);
+
+        }
+
+        else
+        {
+
+            return RELOCATE_INVALID;
+
+        }
+
+    }
+
+    else
+    {
+
         return (pass) ? relocatervc(at, type, offset) : RELOCATE_OK;
 
-    if (room < 4)
-        return RELOCATE_INVALID;
-
-    insn = read32(at);
-
-    if (!pass)
-    {
-
-        if (type != ELF_RELOC_RISCV_PCRELHI20)
-            return RELOCATE_OK;
-
-        if (nhis == HIS)
-            return RELOCATE_INVALID;
-
-        hiplaces[nhis] = place;
-        hioffsets[nhis] = offset;
-        nhis++;
-
-        return RELOCATE_OK;
-
     }
-
-    switch (type)
-    {
-
-    case ELF_RELOC_RISCV_BRANCH:
-        if (!fitssigned(offset, 13))
-            return RELOCATE_RANGE;
-
-        insn = (insn & 0x01FFF07F) | (((offset >> 12) & 1) << 31) | (((offset >> 5) & 0x3F) << 25) | (((offset >> 1) & 0xF) << 8) | (((offset >> 11) & 1) << 7);
-
-        break;
-
-    case ELF_RELOC_RISCV_JAL:
-        if (!fitssigned(offset, 21))
-            return RELOCATE_RANGE;
-
-        insn = (insn & 0xFFF) | (((offset >> 20) & 1) << 31) | (((offset >> 1) & 0x3FF) << 21) | (((offset >> 11) & 1) << 20) | (((offset >> 12) & 0xFF) << 12);
-
-        break;
-
-    case ELF_RELOC_RISCV_CALL:
-    case ELF_RELOC_RISCV_CALLPLT:
-        if (room < 8)
-            return RELOCATE_INVALID;
-
-        if (!fitssigned(offset + 0x800, 32))
-            return RELOCATE_RANGE;
-
-        write32(at + 4, encodei(read32(at + 4), offset));
-
-        insn = encodehi(insn, offset);
-
-        break;
-
-    case ELF_RELOC_RISCV_PCRELHI20:
-        if (!fitssigned(offset + 0x800, 32))
-            return RELOCATE_RANGE;
-
-        insn = encodehi(insn, offset);
-
-        break;
-
-    case ELF_RELOC_RISCV_PCRELLO12I:
-    case ELF_RELOC_RISCV_PCRELLO12S:
-        for (i = 0; i < nhis && hiplaces[i] != value; i++);
-
-        if (i == nhis)
-            return RELOCATE_INVALID;
-
-        insn = (type == ELF_RELOC_RISCV_PCRELLO12I) ? encodei(insn, hioffsets[i]) : encodes(insn, hioffsets[i]);
-
-        break;
-
-    case 26:
-        insn = encodehi(insn, value);
-
-        break;
-
-    case 27:
-        insn = encodei(insn, value);
-
-        break;
-
-    case 28:
-        insn = encodes(insn, value);
-
-        break;
-
-    case ELF_RELOC_RISCV_ADD32:
-        insn += value;
-
-        break;
-
-    case ELF_RELOC_RISCV_SUB32:
-        insn -= value;
-
-        break;
-
-    case ELF_RELOC_RISCV_ADD64:
-    case ELF_RELOC_RISCV_SUB64:
-        if (room < 8)
-            return RELOCATE_INVALID;
-
-        writevalue(at, 8, (type == ELF_RELOC_RISCV_ADD64) ? readvalue(at, 8) + value : readvalue(at, 8) - value);
-
-        return RELOCATE_OK;
-
-    default:
-        return RELOCATE_UNSUPPORTED;
-
-    }
-
-    write32(at, insn);
 
     return RELOCATE_OK;
 
@@ -2881,21 +3282,48 @@ static unsigned int relocateriscv(unsigned char *at, unsigned long room, unsigne
 static unsigned int relocatesimple(struct reltype *reltype, unsigned char *at, unsigned long room, struct relocation *relocation, unsigned long value, unsigned long place)
 {
 
-    if (reltype->bytes > room)
+    if (reltype->bytes <= room)
+    {
+
+        value += (relocation->hasaddend) ? relocation->addend : readvalue(at, reltype->bytes);
+
+        if (reltype->pcrel)
+            value -= place;
+
+        if (reltype->check != CHECK_SIGNED || fitssigned(value, reltype->bytes * 8))
+        {
+
+            if (reltype->check != CHECK_UNSIGNED || fitsunsigned(value, reltype->bytes * 8))
+            {
+
+                writevalue(at, reltype->bytes, value);
+
+            }
+
+            else
+            {
+
+                return RELOCATE_RANGE;
+
+            }
+
+        }
+
+        else
+        {
+
+            return RELOCATE_RANGE;
+
+        }
+
+    }
+
+    else
+    {
+
         return RELOCATE_INVALID;
 
-    value += (relocation->hasaddend) ? relocation->addend : readvalue(at, reltype->bytes);
-
-    if (reltype->pcrel)
-        value -= place;
-
-    if (reltype->check == CHECK_SIGNED && !fitssigned(value, reltype->bytes * 8))
-        return RELOCATE_RANGE;
-
-    if (reltype->check == CHECK_UNSIGNED && !fitsunsigned(value, reltype->bytes * 8))
-        return RELOCATE_RANGE;
-
-    writevalue(at, reltype->bytes, value);
+    }
 
     return RELOCATE_OK;
 
@@ -2917,22 +3345,31 @@ static unsigned int relocateone(struct section *section, struct relocation *relo
 
     }
 
-    if (room < 4 && machine != ELF_MACHINE_RISCV)
-        return RELOCATE_INVALID;
-
-    value += relocation->addend;
-
-    switch (machine)
+    if (room >= 4 || machine == ELF_MACHINE_RISCV)
     {
 
-    case ELF_MACHINE_ARM:
-        return (pass) ? relocatearm(at, relocation->type, value, place) : RELOCATE_OK;
+        value += relocation->addend;
 
-    case ELF_MACHINE_AARCH64:
-        return (pass) ? relocateaarch64(at, relocation->type, value, place) : RELOCATE_OK;
+        switch (machine)
+        {
 
-    case ELF_MACHINE_RISCV:
-        return relocateriscv(at, room, relocation->type, value, place, pass);
+        case ELF_MACHINE_ARM:
+            return (pass) ? relocatearm(at, relocation->type, value, place) : RELOCATE_OK;
+
+        case ELF_MACHINE_AARCH64:
+            return (pass) ? relocateaarch64(at, relocation->type, value, place) : RELOCATE_OK;
+
+        case ELF_MACHINE_RISCV:
+            return relocateriscv(at, room, relocation->type, value, place, pass);
+
+        }
+
+    }
+
+    else
+    {
+
+        return RELOCATE_INVALID;
 
     }
 
@@ -2945,79 +3382,98 @@ static unsigned int resolve(struct section *section, struct relocation *relocati
 
     struct object *object = &objects[section->object];
     struct elfsymbol symbol;
-    unsigned long value = 0;
-    unsigned int status;
     char *name;
 
-    if (relocation->symbol >= tablecount && relocation->symbol)
+    if (relocation->symbol < tablecount || !relocation->symbol)
+    {
+
+        if (relocation->offset < section->size)
+        {
+
+            unsigned long value = 0;
+            unsigned int status;
+
+            if (relocation->symbol)
+                readsymbol(relocation->symbol, &symbol);
+            else
+                buffer_clear(&symbol, sizeof (struct elfsymbol));
+
+            name = &strings[symbol.name];
+
+            if (symbol.bind == BIND_LOCAL)
+            {
+
+                if (symbol.shindex == ELF_SECTION_INDEX_ABS)
+                {
+
+                    value = symbol.value;
+
+                }
+
+                else if (symbol.shindex && symbol.shindex < object->shcount)
+                {
+
+                    if (!issectionkept(object->firstsection + symbol.shindex))
+                        return fail("Reference to discarded section from: ", &pool[object->name]);
+
+                    value = sections[object->firstsection + symbol.shindex].address + symbol.value;
+
+                }
+
+            }
+
+            else
+            {
+
+                unsigned int index = findsymbol(name, cstring_length(name));
+
+                if (index == NONE || (symbols[index].kind == SYMBOL_UNDEFINED && !symbols[index].weak))
+                    return fail("Undefined symbol: ", name);
+
+                if (symbols[index].kind == SYMBOL_DEFINED && !issectionkept(symbols[index].section))
+                    return fail("Reference to discarded symbol: ", name);
+
+                value = symbolvalue(&symbols[index]);
+
+            }
+
+            status = relocateone(section, relocation, value, pass);
+
+            switch (status)
+            {
+
+            case RELOCATE_UNSUPPORTED:
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported relocation type %u in %s\n", &relocation->type, &pool[object->name]);
+
+                return 0;
+
+            case RELOCATE_RANGE:
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Relocation out of range for %s in %s\n", name, &pool[object->name]);
+
+                return 0;
+
+            case RELOCATE_INVALID:
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Invalid relocation type %u in %s\n", &relocation->type, &pool[object->name]);
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
+            return fail("Invalid relocation offset in: ", &pool[object->name]);
+
+        }
+
+    }
+
+    else
+    {
+
         return fail("Invalid symbol index in: ", &pool[object->name]);
-
-    if (relocation->offset >= section->size)
-        return fail("Invalid relocation offset in: ", &pool[object->name]);
-
-    if (relocation->symbol)
-        readsymbol(relocation->symbol, &symbol);
-    else
-        buffer_clear(&symbol, sizeof (struct elfsymbol));
-
-    name = &strings[symbol.name];
-
-    if (symbol.bind == BIND_LOCAL)
-    {
-
-        if (symbol.shindex == ELF_SECTION_INDEX_ABS)
-        {
-
-            value = symbol.value;
-
-        }
-
-        else if (symbol.shindex && symbol.shindex < object->shcount)
-        {
-
-            if (!issectionkept(object->firstsection + symbol.shindex))
-                return fail("Reference to discarded section from: ", &pool[object->name]);
-
-            value = sections[object->firstsection + symbol.shindex].address + symbol.value;
-
-        }
-
-    }
-
-    else
-    {
-
-        unsigned int index = findsymbol(name, cstring_length(name));
-
-        if (index == NONE || (symbols[index].kind == SYMBOL_UNDEFINED && !symbols[index].weak))
-            return fail("Undefined symbol: ", name);
-
-        if (symbols[index].kind == SYMBOL_DEFINED && !issectionkept(symbols[index].section))
-            return fail("Reference to discarded symbol: ", name);
-
-        value = symbolvalue(&symbols[index]);
-
-    }
-
-    status = relocateone(section, relocation, value, pass);
-
-    switch (status)
-    {
-
-    case RELOCATE_UNSUPPORTED:
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Unsupported relocation type %u in %s\n", &relocation->type, &pool[object->name]);
-
-        return 0;
-
-    case RELOCATE_RANGE:
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Relocation out of range for %s in %s\n", name, &pool[object->name]);
-
-        return 0;
-
-    case RELOCATE_INVALID:
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Invalid relocation type %u in %s\n", &relocation->type, &pool[object->name]);
-
-        return 0;
 
     }
 
@@ -3030,35 +3486,45 @@ static unsigned int relocatewith(struct section *section, struct section *reloca
 
     unsigned int hasaddend = relocations->type == ELF_SECTION_TYPE_RELA;
     unsigned int esize = relocations->esize;
-    unsigned int perchunk;
-    unsigned int total;
-    unsigned int i;
 
-    if (!esize || esize > CHUNKSIZE)
-        return fail("Invalid relocation section in: ", &pool[objects[section->object].name]);
-
-    perchunk = CHUNKSIZE / esize;
-    total = relocations->size / esize;
-
-    for (i = 0; i < total; i++)
+    if (esize && esize <= CHUNKSIZE)
     {
 
-        struct relocation relocation;
+        unsigned int perchunk;
+        unsigned int total;
+        unsigned int i;
 
-        if (!(i % perchunk))
+        perchunk = CHUNKSIZE / esize;
+        total = relocations->size / esize;
+
+        for (i = 0; i < total; i++)
         {
 
-            unsigned int count = (total - i < perchunk) ? total - i : perchunk;
+            struct relocation relocation;
 
-            if (!readfile(objects[section->object].file, chunk, count * esize, relocations->offset + i * esize))
-                return fail("Could not read: ", &pool[objects[section->object].name]);
+            if (!(i % perchunk))
+            {
+
+                unsigned int count = (total - i < perchunk) ? total - i : perchunk;
+
+                if (!readfile(objects[section->object].file, chunk, count * esize, relocations->offset + i * esize))
+                    return fail("Could not read: ", &pool[objects[section->object].name]);
+
+            }
+
+            readrelocation(&chunk[(i % perchunk) * esize], hasaddend, &relocation);
+
+            if (!resolve(section, &relocation, pass))
+                return 0;
 
         }
 
-        readrelocation(&chunk[(i % perchunk) * esize], hasaddend, &relocation);
+    }
 
-        if (!resolve(section, &relocation, pass))
-            return 0;
+    else
+    {
+
+        return fail("Invalid relocation section in: ", &pool[objects[section->object].name]);
 
     }
 
@@ -3072,32 +3538,42 @@ static unsigned int relocatesection(unsigned int index)
     struct section *section = &sections[index];
     struct object *object = &objects[section->object];
     unsigned int local = index - object->firstsection;
-    unsigned int pass;
 
-    if (!loadtable(section->object))
-        return 0;
-
-    nhis = 0;
-
-    for (pass = (machine == ELF_MACHINE_RISCV) ? 0 : 1; pass < 2; pass++)
+    if (loadtable(section->object))
     {
 
-        unsigned int i;
+        unsigned int pass;
 
-        for (i = 0; i < object->shcount; i++)
+        nhis = 0;
+
+        for (pass = (machine == ELF_MACHINE_RISCV) ? 0 : 1; pass < 2; pass++)
         {
 
-            struct section *relocations = &sections[object->firstsection + i];
+            unsigned int i;
 
-            if ((relocations->type == ELF_SECTION_TYPE_REL || relocations->type == ELF_SECTION_TYPE_RELA) && relocations->info == local)
+            for (i = 0; i < object->shcount; i++)
             {
 
-                if (!relocatewith(section, relocations, pass))
-                    return 0;
+                struct section *relocations = &sections[object->firstsection + i];
+
+                if ((relocations->type == ELF_SECTION_TYPE_REL || relocations->type == ELF_SECTION_TYPE_RELA) && relocations->info == local)
+                {
+
+                    if (!relocatewith(section, relocations, pass))
+                        return 0;
+
+                }
 
             }
 
         }
+
+    }
+
+    else
+    {
+
+        return 0;
 
     }
 
@@ -3145,7 +3621,6 @@ static unsigned int writeheader32(unsigned long start)
 {
 
     struct elf_header header;
-    unsigned int i;
 
     buffer_clear(&header, sizeof (struct elf_header));
     buffer_copy(header.identify, "\177ELF", 4);
@@ -3167,31 +3642,42 @@ static unsigned int writeheader32(unsigned long start)
     header.shcount = shcount;
     header.shstringindex = shcount - 1;
 
-    if (!writeout(&header, sizeof (struct elf_header), 0))
-        return 0;
-
-    writecursor = sizeof (struct elf_header);
-
-    for (i = 0; i < nsegments; i++)
+    if (writeout(&header, sizeof (struct elf_header), 0))
     {
 
-        struct elf_programheader programheader;
+        unsigned int i;
 
-        programheader.type = ELF_PROGRAM_TYPE_LOAD;
-        programheader.offset = segments[i].offset;
-        programheader.vaddress = segments[i].address;
-        programheader.paddress = segments[i].address;
-        programheader.fsize = segments[i].filesize;
-        programheader.msize = segments[i].memsize;
-        programheader.flags = segments[i].flags;
-        programheader.align = PAGESIZE;
+        writecursor = sizeof (struct elf_header);
 
-        if (!writeout(&programheader, sizeof (struct elf_programheader), header.phoffset + i * sizeof (struct elf_programheader)))
-            return 0;
+        for (i = 0; i < nsegments; i++)
+        {
+
+            struct elf_programheader programheader;
+
+            programheader.type = ELF_PROGRAM_TYPE_LOAD;
+            programheader.offset = segments[i].offset;
+            programheader.vaddress = segments[i].address;
+            programheader.paddress = segments[i].address;
+            programheader.fsize = segments[i].filesize;
+            programheader.msize = segments[i].memsize;
+            programheader.flags = segments[i].flags;
+            programheader.align = PAGESIZE;
+
+            if (!writeout(&programheader, sizeof (struct elf_programheader), header.phoffset + i * sizeof (struct elf_programheader)))
+                return 0;
+
+        }
+
+        writecursor += nsegments * sizeof (struct elf_programheader);
 
     }
 
-    writecursor += nsegments * sizeof (struct elf_programheader);
+    else
+    {
+
+        return 0;
+
+    }
 
     return 1;
 
@@ -3201,7 +3687,6 @@ static unsigned int writeheader64(unsigned long start)
 {
 
     struct elf64_header header;
-    unsigned int i;
 
     buffer_clear(&header, sizeof (struct elf64_header));
     buffer_copy(header.identify, "\177ELF", 4);
@@ -3223,31 +3708,42 @@ static unsigned int writeheader64(unsigned long start)
     header.shcount = shcount;
     header.shstringindex = shcount - 1;
 
-    if (!writeout(&header, sizeof (struct elf64_header), 0))
-        return 0;
-
-    writecursor = sizeof (struct elf64_header);
-
-    for (i = 0; i < nsegments; i++)
+    if (writeout(&header, sizeof (struct elf64_header), 0))
     {
 
-        struct elf64_programheader programheader;
+        unsigned int i;
 
-        programheader.type = ELF_PROGRAM_TYPE_LOAD;
-        programheader.flags = segments[i].flags;
-        programheader.offset = segments[i].offset;
-        programheader.vaddress = segments[i].address;
-        programheader.paddress = segments[i].address;
-        programheader.fsize = segments[i].filesize;
-        programheader.msize = segments[i].memsize;
-        programheader.align = PAGESIZE;
+        writecursor = sizeof (struct elf64_header);
 
-        if (!writeout(&programheader, sizeof (struct elf64_programheader), header.phoffset + i * sizeof (struct elf64_programheader)))
-            return 0;
+        for (i = 0; i < nsegments; i++)
+        {
+
+            struct elf64_programheader programheader;
+
+            programheader.type = ELF_PROGRAM_TYPE_LOAD;
+            programheader.flags = segments[i].flags;
+            programheader.offset = segments[i].offset;
+            programheader.vaddress = segments[i].address;
+            programheader.paddress = segments[i].address;
+            programheader.fsize = segments[i].filesize;
+            programheader.msize = segments[i].memsize;
+            programheader.align = PAGESIZE;
+
+            if (!writeout(&programheader, sizeof (struct elf64_programheader), header.phoffset + i * sizeof (struct elf64_programheader)))
+                return 0;
+
+        }
+
+        writecursor += nsegments * sizeof (struct elf64_programheader);
 
     }
 
-    writecursor += nsegments * sizeof (struct elf64_programheader);
+    else
+    {
+
+        return 0;
+
+    }
 
     return 1;
 
@@ -3338,95 +3834,105 @@ static unsigned int writesectionheaders(void)
 
     struct section header;
     unsigned int index = 1;
-    unsigned int i;
 
     buffer_clear(&header, sizeof (struct section));
 
-    if (!writeout(shstrings, nshstrings, shstroffset) || !writesectionheader(0, &header))
-        return 0;
-
-    for (i = 0; i < noutputs; i++)
+    if (writeout(shstrings, nshstrings, shstroffset) && writesectionheader(0, &header))
     {
 
-        struct output *output = &outputs[i];
+        unsigned int i;
 
-        if (!isemitted(output))
-            continue;
+        for (i = 0; i < noutputs; i++)
+        {
 
-        header.name = output->shname;
-        header.type = output->type;
-        header.flags = output->flags & (ELF_SECTION_FLAG_ALLOC | ELF_SECTION_FLAG_WRITE | ELF_SECTION_FLAG_EXEC);
-        header.address = output->address;
-        header.offset = output->offset;
-        header.size = output->size;
-        header.align = output->align;
+            struct output *output = &outputs[i];
 
-        if (!writesectionheader(index++, &header))
-            return 0;
+            if (!isemitted(output))
+                continue;
 
-    }
+            header.name = output->shname;
+            header.type = output->type;
+            header.flags = output->flags & (ELF_SECTION_FLAG_ALLOC | ELF_SECTION_FLAG_WRITE | ELF_SECTION_FLAG_EXEC);
+            header.address = output->address;
+            header.offset = output->offset;
+            header.size = output->size;
+            header.align = output->align;
 
-    buffer_clear(&header, sizeof (struct section));
+            if (!writesectionheader(index++, &header))
+                return 0;
 
-    for (i = 0; relocatable && i < noutputs; i++)
-    {
-
-        struct output *output = &outputs[i];
-
-        if (!isemitted(output) || !output->relocations)
-            continue;
-
-        header.name = output->relname;
-        header.type = reltype();
-        header.flags = ELF_SECTION_FLAG_INFOLINK;
-        header.offset = output->reloffset;
-        header.size = output->relocations * relsize();
-        header.link = shcount - 3;
-        header.info = output->shindex;
-        header.align = wordsize();
-        header.esize = relsize();
-
-        if (!writesectionheader(index++, &header))
-            return 0;
-
-    }
-
-    if (relocatable)
-    {
-
-        header.name = symtabname;
-        header.type = ELF_SECTION_TYPE_SYMTAB;
-        header.flags = 0;
-        header.offset = symtaboffset;
-        header.size = (1 + nlocals + nsymbols) * symsize();
-        header.link = shcount - 2;
-        header.info = 1 + nlocals;
-        header.align = wordsize();
-        header.esize = symsize();
-
-        if (!writesectionheader(index++, &header))
-            return 0;
+        }
 
         buffer_clear(&header, sizeof (struct section));
 
-        header.name = strtabname;
-        header.type = ELF_SECTION_TYPE_STRTAB;
-        header.offset = strtaboffset;
-        header.size = nstrtab;
-        header.align = 1;
+        for (i = 0; relocatable && i < noutputs; i++)
+        {
 
-        if (!writesectionheader(index++, &header))
-            return 0;
+            struct output *output = &outputs[i];
+
+            if (!isemitted(output) || !output->relocations)
+                continue;
+
+            header.name = output->relname;
+            header.type = reltype();
+            header.flags = ELF_SECTION_FLAG_INFOLINK;
+            header.offset = output->reloffset;
+            header.size = output->relocations * relsize();
+            header.link = shcount - 3;
+            header.info = output->shindex;
+            header.align = wordsize();
+            header.esize = relsize();
+
+            if (!writesectionheader(index++, &header))
+                return 0;
+
+        }
+
+        if (relocatable)
+        {
+
+            header.name = symtabname;
+            header.type = ELF_SECTION_TYPE_SYMTAB;
+            header.flags = 0;
+            header.offset = symtaboffset;
+            header.size = (1 + nlocals + nsymbols) * symsize();
+            header.link = shcount - 2;
+            header.info = 1 + nlocals;
+            header.align = wordsize();
+            header.esize = symsize();
+
+            if (!writesectionheader(index++, &header))
+                return 0;
+
+            buffer_clear(&header, sizeof (struct section));
+
+            header.name = strtabname;
+            header.type = ELF_SECTION_TYPE_STRTAB;
+            header.offset = strtaboffset;
+            header.size = nstrtab;
+            header.align = 1;
+
+            if (!writesectionheader(index++, &header))
+                return 0;
+
+        }
+
+        buffer_clear(&header, sizeof (struct section));
+
+        header.name = shstrname;
+        header.type = ELF_SECTION_TYPE_STRTAB;
+        header.offset = shstroffset;
+        header.size = nshstrings;
+        header.align = 1;
 
     }
 
-    buffer_clear(&header, sizeof (struct section));
+    else
+    {
 
-    header.name = shstrname;
-    header.type = ELF_SECTION_TYPE_STRTAB;
-    header.offset = shstroffset;
-    header.size = nshstrings;
-    header.align = 1;
+        return 0;
+
+    }
 
     return writesectionheader(index, &header);
 
@@ -3508,38 +4014,47 @@ static unsigned int assignrelocatable(void)
 
     }
 
-    if (shcount == 1)
-        return fail("Nothing to link", "");
-
-    for (i = 0; i < noutputs; i++)
+    if (shcount != 1)
     {
 
-        struct output *output = &outputs[i];
+        for (i = 0; i < noutputs; i++)
+        {
 
-        if (!isemitted(output) || !output->relocations)
-            continue;
+            struct output *output = &outputs[i];
 
-        position = alignup(position, wordsize());
-        output->reloffset = position;
-        output->relname = addshstring((reltype() == ELF_SECTION_TYPE_REL) ? ".rel" : ".rela", &pool[output->name]);
-        position += output->relocations * relsize();
-        shcount++;
+            if (!isemitted(output) || !output->relocations)
+                continue;
+
+            position = alignup(position, wordsize());
+            output->reloffset = position;
+            output->relname = addshstring((reltype() == ELF_SECTION_TYPE_REL) ? ".rel" : ".rela", &pool[output->name]);
+            position += output->relocations * relsize();
+            shcount++;
+
+        }
+
+        symtaboffset = alignup(position, wordsize());
+        strtaboffset = symtaboffset + (1 + nlocals + nsymbols) * symsize();
+        nstrtab = 1;
+
+        for (i = 0; i < nsymbols; i++)
+            nstrtab += cstring_length(&pool[symbols[i].name]) + 1;
+
+        symtabname = addshstring("", ".symtab");
+        strtabname = addshstring("", ".strtab");
+        shstrname = addshstring("", ".shstrtab");
+        shcount += 3;
+        shstroffset = strtaboffset + nstrtab;
+        shoffset = alignup(shstroffset + nshstrings, 8);
 
     }
 
-    symtaboffset = alignup(position, wordsize());
-    strtaboffset = symtaboffset + (1 + nlocals + nsymbols) * symsize();
-    nstrtab = 1;
+    else
+    {
 
-    for (i = 0; i < nsymbols; i++)
-        nstrtab += cstring_length(&pool[symbols[i].name]) + 1;
+        return fail("Nothing to link", "");
 
-    symtabname = addshstring("", ".symtab");
-    strtabname = addshstring("", ".strtab");
-    shstrname = addshstring("", ".shstrtab");
-    shcount += 3;
-    shstroffset = strtaboffset + nstrtab;
-    shoffset = alignup(shstroffset + nshstrings, 8);
+    }
 
     return 1;
 
@@ -3549,20 +4064,40 @@ static unsigned int outputsymbol(unsigned int index, unsigned int symbol)
 {
 
     struct object *object = &objects[index];
-    struct elfsymbol entry;
     unsigned int global;
-    char *name;
 
-    if (!symbol || symbol >= tablecount)
+    if (symbol && symbol < tablecount)
+    {
+
+        struct elfsymbol entry;
+
+        readsymbol(symbol, &entry);
+
+        if (entry.bind != BIND_LOCAL)
+        {
+
+            char *name;
+
+            name = &strings[entry.name];
+            global = findsymbol(name, cstring_length(name));
+
+        }
+
+        else
+        {
+
+            return (symbol - 1 < object->nlocals) ? 1 + object->firstlocal + symbol - 1 : 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    readsymbol(symbol, &entry);
-
-    if (entry.bind == BIND_LOCAL)
-        return (symbol - 1 < object->nlocals) ? 1 + object->firstlocal + symbol - 1 : 0;
-
-    name = &strings[entry.name];
-    global = findsymbol(name, cstring_length(name));
+    }
 
     return (global == NONE) ? 0 : 1 + nlocals + global;
 
@@ -3814,20 +4349,47 @@ static unsigned int maplater(unsigned int index1, unsigned int index2)
     unsigned int name1 = symbol1->name;
     unsigned int name2 = symbol2->name;
 
-    if (isundefined(symbol1) != isundefined(symbol2))
-        return isundefined(symbol2);
-
-    if (!isundefined(symbol1) && symbolvalue(symbol1) != symbolvalue(symbol2))
-        return symbolvalue(symbol1) > symbolvalue(symbol2);
-
-    if (maptype(symbol1) != maptype(symbol2))
-        return maptype(symbol1) > maptype(symbol2);
-
-    while (pool[name1] && pool[name1] == pool[name2])
+    if (isundefined(symbol1) == isundefined(symbol2))
     {
 
-        name1++;
-        name2++;
+        if (isundefined(symbol1) || symbolvalue(symbol1) == symbolvalue(symbol2))
+        {
+
+            if (maptype(symbol1) == maptype(symbol2))
+            {
+
+                while (pool[name1] && pool[name1] == pool[name2])
+                {
+
+                    name1++;
+                    name2++;
+
+                }
+
+            }
+
+            else
+            {
+
+                return maptype(symbol1) > maptype(symbol2);
+
+            }
+
+        }
+
+        else
+        {
+
+            return symbolvalue(symbol1) > symbolvalue(symbol2);
+
+        }
+
+    }
+
+    else
+    {
+
+        return isundefined(symbol2);
 
     }
 
@@ -3859,45 +4421,54 @@ static void putmapline(struct symbol *symbol)
 static unsigned int writemap(char *path)
 {
 
-    unsigned int count = 0;
-    unsigned int gap;
-    unsigned int i;
-
-    if (!createfile(path, &mapfile))
-        return 0;
-
-    for (i = 0; i < nsymbols; i++)
+    if (createfile(path, &mapfile))
     {
 
-        if (relocatable || maptype(&symbols[i]) != 'U')
-            sorted[count++] = i;
+        unsigned int count = 0;
+        unsigned int gap;
+        unsigned int i;
 
-    }
-
-    for (gap = count / 2; gap; gap /= 2)
-    {
-
-        for (i = gap; i < count; i++)
+        for (i = 0; i < nsymbols; i++)
         {
 
-            unsigned int current = sorted[i];
-            unsigned int j;
-
-            for (j = i; j >= gap && maplater(sorted[j - gap], current); j -= gap)
-                sorted[j] = sorted[j - gap];
-
-            sorted[j] = current;
+            if (relocatable || maptype(&symbols[i]) != 'U')
+                sorted[count++] = i;
 
         }
 
+        for (gap = count / 2; gap; gap /= 2)
+        {
+
+            for (i = gap; i < count; i++)
+            {
+
+                unsigned int current = sorted[i];
+                unsigned int j;
+
+                for (j = i; j >= gap && maplater(sorted[j - gap], current); j -= gap)
+                    sorted[j] = sorted[j - gap];
+
+                sorted[j] = current;
+
+            }
+
+        }
+
+        begin(&mapfile, 0);
+
+        for (i = 0; i < count; i++)
+            putmapline(&symbols[sorted[i]]);
+
+        flush();
+
     }
 
-    begin(&mapfile, 0);
+    else
+    {
 
-    for (i = 0; i < count; i++)
-        putmapline(&symbols[sorted[i]]);
+        return 0;
 
-    flush();
+    }
 
     return !outfailed || fail("Could not write: ", path);
 
@@ -3906,34 +4477,43 @@ static unsigned int writemap(char *path)
 static unsigned int writeoutput(unsigned long start)
 {
 
-    unsigned int i;
-
-    if (!((elfclass == ELF_IDENTITY_CLASS_64) ? writeheader64(start) : writeheader32(start)) || !writesections())
-        return 0;
-
-    for (i = 0; i < noutputs; i++)
+    if (((elfclass == ELF_IDENTITY_CLASS_64) ? writeheader64(start) : writeheader32(start)) && writesections())
     {
 
-        if (isemitted(&outputs[i]) && outputs[i].type != ELF_SECTION_TYPE_NOBITS)
+        unsigned int i;
+
+        for (i = 0; i < noutputs; i++)
         {
 
-            if (!writezeros(outputs[i].offset + outputs[i].size))
+            if (isemitted(&outputs[i]) && outputs[i].type != ELF_SECTION_TYPE_NOBITS)
+            {
+
+                if (!writezeros(outputs[i].offset + outputs[i].size))
+                    return 0;
+
+            }
+
+        }
+
+        for (i = 0; relocatable && i < noutputs; i++)
+        {
+
+            if (isemitted(&outputs[i]) && outputs[i].relocations && !writerelocations(i))
                 return 0;
 
         }
 
-    }
-
-    for (i = 0; relocatable && i < noutputs; i++)
-    {
-
-        if (isemitted(&outputs[i]) && outputs[i].relocations && !writerelocations(i))
+        if (relocatable && !writesymbols())
             return 0;
 
     }
 
-    if (relocatable && !writesymbols())
+    else
+    {
+
         return 0;
+
+    }
 
     return writesectionheaders();
 
@@ -3943,84 +4523,144 @@ static unsigned int link(void)
 {
 
     char *mappath = config_getstring("map");
-    unsigned long start = 0;
     unsigned int index = NONE;
 
     relocatable = cstring_match(config_getstring("relocatable"), "on");
     fs_absolute(outpath, PATHSIZE, fs_getpwd(), config_getstring("output"));
 
-    if (!loadscript())
-        return 0;
-
-    if (!relocatable)
+    if (loadscript())
     {
 
-        index = addsymbol(&pool[entry], cstring_length(&pool[entry]));
+        if (!relocatable)
+        {
 
-        if (index == NONE)
-            return fail("Too many symbols", "");
+            index = addsymbol(&pool[entry], cstring_length(&pool[entry]));
 
-    }
+            if (index == NONE)
+                return fail("Too many symbols", "");
 
-    if (!loadinputs())
-        return 0;
+        }
 
-    if ((!relocatable && !checkundefined()) || !createcommons())
-        return 0;
+        if (loadinputs())
+        {
 
-    placesections();
+            if ((relocatable || checkundefined()) && createcommons())
+            {
 
-    if (!placeorphans() || !layout())
-        return 0;
+                placesections();
 
-    if (poolfull)
-        return fail("Out of memory", "");
+                if (placeorphans() && layout())
+                {
 
-    if (relocatable)
-    {
+                    if (!poolfull)
+                    {
 
-        countrelocations();
+                        unsigned long start = 0;
 
-        if (!assignrelocatable())
+                        if (relocatable)
+                        {
+
+                            countrelocations();
+
+                            if (!assignrelocatable())
+                                return 0;
+
+                        }
+
+                        else
+                        {
+
+                            if (symbols[index].kind == SYMBOL_UNDEFINED)
+                                return fail("Entry symbol not found: ", &pool[entry]);
+
+                            start = symbolvalue(&symbols[index]);
+
+                            if (!buildsegments())
+                                return 0;
+
+                            assignoffsets();
+
+                        }
+
+                        if (createfile(outpath, &output))
+                        {
+
+                            if (writeoutput(start))
+                            {
+
+                                if (cstring_length(mappath))
+                                {
+
+                                    char path[PATHSIZE];
+
+                                    fs_absolute(path, PATHSIZE, fs_getpwd(), mappath);
+
+                                    return writemap(path);
+
+                                }
+
+                            }
+
+                            else
+                            {
+
+                                fs_remove(output.target, output.parent, output.id);
+
+                                return fail("Could not write: ", outpath);
+
+                            }
+
+                        }
+
+                        else
+                        {
+
+                            return 0;
+
+                        }
+
+                    }
+
+                    else
+                    {
+
+                        return fail("Out of memory", "");
+
+                    }
+
+                }
+
+                else
+                {
+
+                    return 0;
+
+                }
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
             return 0;
+
+        }
 
     }
 
     else
     {
 
-        if (symbols[index].kind == SYMBOL_UNDEFINED)
-            return fail("Entry symbol not found: ", &pool[entry]);
-
-        start = symbolvalue(&symbols[index]);
-
-        if (!buildsegments())
-            return 0;
-
-        assignoffsets();
-
-    }
-
-    if (!createfile(outpath, &output))
         return 0;
-
-    if (!writeoutput(start))
-    {
-
-        fs_remove(output.target, output.parent, output.id);
-
-        return fail("Could not write: ", outpath);
-
-    }
-
-    if (cstring_length(mappath))
-    {
-
-        char path[PATHSIZE];
-
-        fs_absolute(path, PATHSIZE, fs_getpwd(), mappath);
-
-        return writemap(path);
 
     }
 
@@ -4056,16 +4696,19 @@ static void onterm(struct message *message)
 
     source = message->source;
 
-    if (npaths < 1 || npaths > PATHS || !cstring_length(config_getstring("output")))
+    if (npaths >= 1 && npaths <= PATHS && cstring_length(config_getstring("output")))
+    {
+
+        link();
+
+    }
+
+    else
     {
 
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: elflink [-script <file>] [-map <file>] [-relocatable on] -output <file> <input>...\n");
 
-        return;
-
     }
-
-    link();
 
 }
 

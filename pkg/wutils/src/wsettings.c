@@ -155,16 +155,34 @@ static char *load(struct mq_document *document, char *path)
     document->count = 0;
     document->nnodes = 0;
 
-    if (!id)
+    if (id)
+    {
+
+        document->count = fs_read_full(target, id, document->data, INPUT_SIZE, 0);
+
+        if (document->count != INPUT_SIZE)
+        {
+
+            if (!mq_parse(document))
+                return "File could not be parsed";
+
+        }
+
+        else
+        {
+
+            return "File is too large";
+
+        }
+
+    }
+
+    else
+    {
+
         return "Could not open file";
 
-    document->count = fs_read_full(target, id, document->data, INPUT_SIZE, 0);
-
-    if (document->count == INPUT_SIZE)
-        return "File is too large";
-
-    if (!mq_parse(document))
-        return "File could not be parsed";
+    }
 
     return 0;
 
@@ -300,30 +318,52 @@ static unsigned int checkwhen(unsigned int context, struct mq_text when, unsigne
 {
 
     struct mq_text key = when;
-    struct mq_text value;
-    unsigned int node;
-    unsigned int sibling;
 
     key.length = buffer_findbyte(when.start, when.length, '=');
 
-    if (key.length == when.length)
-        return 1;
-
-    value.start = when.start + key.length + 1;
-    value.length = when.length - key.length - 1;
-    node = mq_findchild(file, context, key);
-
-    if (mq_istyped(file, node, MQ_NODE_SCALAR))
-        return mq_matchtext(mq_gettext(file, node), value);
-
-    if (fields == MQ_NONE)
-        return 0;
-
-    for (sibling = fields + 1; sibling < schema.nodes[fields].next; sibling = schema.nodes[sibling].next)
+    if (key.length != when.length)
     {
 
-        if (mq_matchtext(getattribute(sibling, "path"), key))
-            return mq_matchtext(getattribute(sibling, "default"), value);
+        struct mq_text value;
+        unsigned int node;
+
+        value.start = when.start + key.length + 1;
+        value.length = when.length - key.length - 1;
+        node = mq_findchild(file, context, key);
+
+        if (!mq_istyped(file, node, MQ_NODE_SCALAR))
+        {
+
+            if (fields != MQ_NONE)
+            {
+
+                unsigned int sibling;
+
+                for (sibling = fields + 1; sibling < schema.nodes[fields].next; sibling = schema.nodes[sibling].next)
+                {
+
+                    if (mq_matchtext(getattribute(sibling, "path"), key))
+                        return mq_matchtext(getattribute(sibling, "default"), value);
+
+                }
+
+            }
+
+        }
+
+        else
+        {
+
+            return mq_matchtext(mq_gettext(file, node), value);
+
+        }
+
+    }
+
+    else
+    {
+
+        return 1;
 
     }
 
@@ -369,17 +409,26 @@ static unsigned int splice(unsigned int offset, unsigned int removed, char *text
     static char copy[INPUT_SIZE];
     unsigned int count = 0;
 
-    if (file->count - removed + length >= INPUT_SIZE)
+    if (file->count - removed + length < INPUT_SIZE)
+    {
+
+        count += buffer_write(copy, INPUT_SIZE, file->data, offset, count);
+        count += buffer_write(copy, INPUT_SIZE, text, length, count);
+        count += buffer_write(copy, INPUT_SIZE, file->data + offset + removed, file->count - offset - removed, count);
+
+        buffer_copy(file->data, copy, count);
+
+        file->count = count;
+        config->loaded = mq_parse(file);
+
+    }
+
+    else
+    {
+
         return 0;
 
-    count += buffer_write(copy, INPUT_SIZE, file->data, offset, count);
-    count += buffer_write(copy, INPUT_SIZE, text, length, count);
-    count += buffer_write(copy, INPUT_SIZE, file->data + offset + removed, file->count - offset - removed, count);
-
-    buffer_copy(file->data, copy, count);
-
-    file->count = count;
-    config->loaded = mq_parse(file);
+    }
 
     return config->loaded;
 
@@ -391,10 +440,19 @@ static unsigned int change(unsigned int id, char *value)
     char buffer[INSERT_SIZE];
     struct mq_node *node;
 
-    if (!isvalid(value) || !mq_istyped(file, id, MQ_NODE_SCALAR))
+    if (isvalid(value) && mq_istyped(file, id, MQ_NODE_SCALAR))
+    {
+
+        node = &file->nodes[id];
+
+    }
+
+    else
+    {
+
         return 0;
 
-    node = &file->nodes[id];
+    }
 
     return splice(node->start, node->length, buffer, writevalue(buffer, 0, value));
 
@@ -404,75 +462,94 @@ static unsigned int insert(unsigned int parent, struct mq_text key, char *value,
 {
 
     char buffer[INSERT_SIZE];
-    struct mq_node *node;
     unsigned int last = MQ_NONE;
-    unsigned int child;
     unsigned int offset;
-    unsigned int multiline;
     unsigned int count = 0;
 
-    if (!isvalid(value) || !key.length || key.length > LABEL_SIZE)
-        return 0;
-
-    if (!mq_istyped(file, parent, MQ_NODE_OBJECT))
-        return 0;
-
-    node = &file->nodes[parent];
-    multiline = buffer_findbyte(file->data + node->start, node->length, '\n') < node->length;
-
-    for (child = parent + 1; child < node->next; child = file->nodes[child].next)
-        last = child;
-
-    if (last == MQ_NONE && multiline)
+    if (isvalid(value) && key.length && key.length <= LABEL_SIZE)
     {
 
-        unsigned int line = node->start;
+        if (mq_istyped(file, parent, MQ_NODE_OBJECT))
+        {
 
-        while (line && (file->data[line - 1] == ' ' || file->data[line - 1] == '\t'))
-            line--;
+            struct mq_node *node;
+            unsigned int child;
+            unsigned int multiline;
 
-        offset = node->start + 1;
-        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
-        count += buffer_write(buffer, INSERT_SIZE, file->data + line, node->start - line, count);
-        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "  ");
+            node = &file->nodes[parent];
+            multiline = buffer_findbyte(file->data + node->start, node->length, '\n') < node->length;
 
-    }
+            for (child = parent + 1; child < node->next; child = file->nodes[child].next)
+                last = child;
 
-    else if (last == MQ_NONE)
-    {
+            if (last == MQ_NONE && multiline)
+            {
 
-        offset = node->start + 1;
-        count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
+                unsigned int line = node->start;
 
-    }
+                while (line && (file->data[line - 1] == ' ' || file->data[line - 1] == '\t'))
+                    line--;
 
-    else if (multiline)
-    {
+                offset = node->start + 1;
+                count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
+                count += buffer_write(buffer, INSERT_SIZE, file->data + line, node->start - line, count);
+                count += cstring_write_fmt(buffer, INSERT_SIZE, count, "  ");
 
-        unsigned int line = file->nodes[last].key;
+            }
 
-        while (line && (file->data[line - 1] == ' ' || file->data[line - 1] == '\t'))
-            line--;
+            else if (last == MQ_NONE)
+            {
 
-        offset = file->nodes[last].start + file->nodes[last].length;
-        count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
-        count += buffer_write(buffer, INSERT_SIZE, file->data + line, file->nodes[last].key - line, count);
+                offset = node->start + 1;
+                count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
+
+            }
+
+            else if (multiline)
+            {
+
+                unsigned int line = file->nodes[last].key;
+
+                while (line && (file->data[line - 1] == ' ' || file->data[line - 1] == '\t'))
+                    line--;
+
+                offset = file->nodes[last].start + file->nodes[last].length;
+                count += cstring_write_fmt(buffer, INSERT_SIZE, count, "\n");
+                count += buffer_write(buffer, INSERT_SIZE, file->data + line, file->nodes[last].key - line, count);
+
+            }
+
+            else
+            {
+
+                offset = file->nodes[last].start + file->nodes[last].length;
+                count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
+
+            }
+
+            count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w ", key.start, &key.length);
+            count += (raw) ? cstring_write_fmt(buffer, INSERT_SIZE, count, "%s", value) : writevalue(buffer, count, value);
+
+            if (last == MQ_NONE && !multiline)
+                count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
 
     }
 
     else
     {
 
-        offset = file->nodes[last].start + file->nodes[last].length;
-        count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
+        return 0;
 
     }
-
-    count += cstring_write_fmt(buffer, INSERT_SIZE, count, "%w ", key.start, &key.length);
-    count += (raw) ? cstring_write_fmt(buffer, INSERT_SIZE, count, "%s", value) : writevalue(buffer, count, value);
-
-    if (last == MQ_NONE && !multiline)
-        count += cstring_write_fmt(buffer, INSERT_SIZE, count, " ");
 
     return splice(offset, 0, buffer, count);
 
@@ -569,52 +646,80 @@ static unsigned int createrecord(struct target *target, char *value)
     struct mq_text key = getattribute(target->create, "key");
     unsigned int fields = getlist(target->create, "fields");
     unsigned int count = 0;
-    unsigned int field;
 
-    if (target->create == MQ_NONE)
-        return 0;
-
-    if (!isvalid(value) || !isvalid(target->device) || !key.length)
-        return 0;
-
-    resolve(&array, 0, target->create);
-
-    if (array.node == MQ_NONE)
+    if (target->create != MQ_NONE)
     {
 
-        if (!insert(array.parent, lastsegment(getattribute(target->create, "path")), "[]", 1))
+        if (isvalid(value) && isvalid(target->device) && key.length)
+        {
+
+            resolve(&array, 0, target->create);
+
+            if (array.node == MQ_NONE)
+            {
+
+                if (!insert(array.parent, lastsegment(getattribute(target->create, "path")), "[]", 1))
+                    return 0;
+
+                resolve(&array, 0, target->create);
+
+            }
+
+            if (mq_istyped(file, array.node, MQ_NODE_ARRAY))
+            {
+
+                unsigned int field;
+
+                count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w ", key.start, &key.length);
+                count += writevalue(element, count, target->device);
+
+                for (field = fields + 1; fields != MQ_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
+                {
+
+                    struct mq_text path = getattribute(field, "path");
+                    struct mq_text fallback = getattribute(field, "default");
+                    char text[VALUE_SIZE + 1];
+
+                    if (field != target->field && (!fallback.length || fallback.length > VALUE_SIZE))
+                        continue;
+
+                    if (buffer_findbyte(path.start, path.length, '.') < path.length)
+                        continue;
+
+                    cstring_write_fmt(text, VALUE_SIZE + 1, 0, "%w\\0", fallback.start, &fallback.length);
+                    count += cstring_write_fmt(element, INSERT_SIZE, count, " %w ", path.start, &path.length);
+                    count += writevalue(element, count, (field == target->field) ? value : text);
+
+                }
+
+                count += cstring_write_fmt(element, INSERT_SIZE, count, " }");
+
+            }
+
+            else
+            {
+
+                return 0;
+
+            }
+
+        }
+
+        else
+        {
+
             return 0;
 
-        resolve(&array, 0, target->create);
+        }
 
     }
 
-    if (!mq_istyped(file, array.node, MQ_NODE_ARRAY))
-        return 0;
-
-    count += cstring_write_fmt(element, INSERT_SIZE, count, "{ %w ", key.start, &key.length);
-    count += writevalue(element, count, target->device);
-
-    for (field = fields + 1; fields != MQ_NONE && field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    else
     {
 
-        struct mq_text path = getattribute(field, "path");
-        struct mq_text fallback = getattribute(field, "default");
-        char text[VALUE_SIZE + 1];
-
-        if (field != target->field && (!fallback.length || fallback.length > VALUE_SIZE))
-            continue;
-
-        if (buffer_findbyte(path.start, path.length, '.') < path.length)
-            continue;
-
-        cstring_write_fmt(text, VALUE_SIZE + 1, 0, "%w\\0", fallback.start, &fallback.length);
-        count += cstring_write_fmt(element, INSERT_SIZE, count, " %w ", path.start, &path.length);
-        count += writevalue(element, count, (field == target->field) ? value : text);
+        return 0;
 
     }
-
-    count += cstring_write_fmt(element, INSERT_SIZE, count, " }");
 
     return append(array.node, element, count);
 
@@ -623,11 +728,20 @@ static unsigned int createrecord(struct target *target, char *value)
 static unsigned int apply(struct target *target, char *value)
 {
 
-    if (target->node != MQ_NONE)
+    if (target->node == MQ_NONE)
+    {
+
+        if (target->parent != MQ_NONE)
+            return insert(target->parent, lastsegment(getattribute(target->field, "path")), value, 0);
+
+    }
+
+    else
+    {
+
         return change(target->node, value);
 
-    if (target->parent != MQ_NONE)
-        return insert(target->parent, lastsegment(getattribute(target->field, "path")), value, 0);
+    }
 
     return createrecord(target, value);
 
@@ -673,7 +787,14 @@ static void reserve(void)
 static unsigned int take(struct budget *budget, unsigned int cost)
 {
 
-    if (budget->used + cost > NUM_WIDGETS)
+    if (budget->used + cost <= NUM_WIDGETS)
+    {
+
+        budget->used += cost;
+
+    }
+
+    else
     {
 
         budget->full = 1;
@@ -681,8 +802,6 @@ static unsigned int take(struct budget *budget, unsigned int cost)
         return 0;
 
     }
-
-    budget->used += cost;
 
     return 1;
 
@@ -734,11 +853,20 @@ static struct mq_text getvalue(struct target *target)
 static unsigned int iseditable(struct target *target)
 {
 
-    if (!target->enabled)
+    if (target->enabled)
+    {
+
+        if (target->node == MQ_NONE)
+            return target->parent != MQ_NONE || target->create != MQ_NONE;
+
+    }
+
+    else
+    {
+
         return 0;
 
-    if (target->node == MQ_NONE)
-        return target->parent != MQ_NONE || target->create != MQ_NONE;
+    }
 
     return mq_istyped(file, target->node, MQ_NODE_SCALAR) && mq_gettext(file, target->node).length <= VALUE_SIZE;
 
@@ -823,13 +951,31 @@ static struct mq_text getrecorddevice(struct target *target)
     unsigned int fields = schema.nodes[target->field].parent;
     unsigned int node;
 
-    if (target->create != MQ_NONE)
+    if (target->create == MQ_NONE)
+    {
+
+        if (element != MQ_NONE && fields != MQ_NONE)
+        {
+
+            node = mq_findchild(file, element, getattribute(schema.nodes[fields].parent, "key"));
+
+        }
+
+        else
+        {
+
+            return mq_maketext("");
+
+        }
+
+    }
+
+    else
+    {
+
         return mq_maketext(target->device);
 
-    if (element == MQ_NONE || fields == MQ_NONE)
-        return mq_maketext("");
-
-    node = mq_findchild(file, element, getattribute(schema.nodes[fields].parent, "key"));
+    }
 
     return (mq_istyped(file, node, MQ_NODE_SCALAR)) ? mq_gettext(file, node) : mq_maketext("");
 
@@ -839,30 +985,36 @@ static void addvideomodes(struct name *name, struct target *target)
 {
 
     struct mq_text device = getrecorddevice(target);
-    struct message_videomodes videomodes;
-    char channelname[DEVICE_SIZE];
-    unsigned int channel;
-    unsigned int i;
 
-    if (!device.length || device.length >= DEVICE_SIZE)
-        return;
-
-    cstring_write_fmt(channelname, DEVICE_SIZE, 0, "%w\\0", device.start, &device.length);
-
-    channel = channel_lookup(channelname);
-
-    if (!channel || !channel_request(channel, MESSAGE_TYPE_VIDEOMODEREQUEST, 0, 0, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes))
-        return;
-
-    for (i = 0; i < videomodes.count && i < MESSAGE_VIDEOMODES; i++)
+    if (device.length && device.length < DEVICE_SIZE)
     {
 
-        struct message_videoconf *mode = &videomodes.modes[i];
-        unsigned int bits = mode->bpp * 8;
+        struct message_videomodes videomodes;
+        char channelname[DEVICE_SIZE];
+        unsigned int channel;
 
-        reserve();
+        cstring_write_fmt(channelname, DEVICE_SIZE, 0, "%w\\0", device.start, &device.length);
 
-        outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ c%s \"%ux%ux%u\" label \"%ux%ux%u\"\n", name->id, &mode->width, &mode->height, &bits, &mode->width, &mode->height, &bits);
+        channel = channel_lookup(channelname);
+
+        if (channel && channel_request(channel, MESSAGE_TYPE_VIDEOMODEREQUEST, 0, 0, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes))
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < videomodes.count && i < MESSAGE_VIDEOMODES; i++)
+            {
+
+                struct message_videoconf *mode = &videomodes.modes[i];
+                unsigned int bits = mode->bpp * 8;
+
+                reserve();
+
+                outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ c%s \"%ux%ux%u\" label \"%ux%ux%u\"\n", name->id, &mode->width, &mode->height, &bits, &mode->width, &mode->height, &bits);
+
+            }
+
+        }
 
     }
 
@@ -1180,27 +1332,30 @@ static void rendertable(struct budget *budget, unsigned int field, unsigned int 
 
     unsigned int columns = getlist(field, "columns");
     struct mq_text key = getattribute(field, "group");
-    struct mq_text group;
-    unsigned int cost;
-    unsigned int element;
 
-    if (columns == MQ_NONE || columns + 1 == schema.nodes[columns].next)
-        return;
-
-    cost = getcost(columns);
-    group = (key.length) ? getgroup(field, array, key) : mq_maketext("");
-
-    if (take(budget, ROW_COST + cost))
-        addtop(field, array, columns, group);
-
-    for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
+    if (columns != MQ_NONE && columns + 1 != schema.nodes[columns].next)
     {
 
-        if (key.length && !mq_matchtext(getprefix(element, key), group))
-            continue;
+        struct mq_text group;
+        unsigned int cost;
+        unsigned int element;
 
-        if (take(budget, cost))
-            addrow(element, columns);
+        cost = getcost(columns);
+        group = (key.length) ? getgroup(field, array, key) : mq_maketext("");
+
+        if (take(budget, ROW_COST + cost))
+            addtop(field, array, columns, group);
+
+        for (element = array + 1; element < file->nodes[array].next; element = file->nodes[element].next)
+        {
+
+            if (key.length && !mq_matchtext(getprefix(element, key), group))
+                continue;
+
+            if (take(budget, cost))
+                addrow(element, columns);
+
+        }
 
     }
 
@@ -1237,15 +1392,17 @@ static void setchosen(unsigned int field, struct line_value name)
 
     unsigned int i = findslot(field);
 
-    if (name.length >= DEVICE_SIZE || i == NUM_CHOSEN)
-        return;
+    if (name.length < DEVICE_SIZE && i != NUM_CHOSEN)
+    {
 
-    if (i == config->nchosen)
-        config->nchosen++;
+        if (i == config->nchosen)
+            config->nchosen++;
 
-    config->chosen[i].field = field;
+        config->chosen[i].field = field;
 
-    cstring_write_fmt(config->chosen[i].name, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+        cstring_write_fmt(config->chosen[i].name, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+    }
 
 }
 
@@ -1365,21 +1522,23 @@ static void renderrecords(struct budget *budget, unsigned int field, unsigned in
 
     }
 
-    if (!records.count)
-        return;
-
-    if (records.elements[index] == MQ_NONE)
+    if (records.count)
     {
 
-        newrecord = field;
+        if (records.elements[index] == MQ_NONE)
+        {
 
-        cstring_write_fmt(newdevice, DEVICE_SIZE, 0, "%s\\0", records.names[index]);
+            newrecord = field;
+
+            cstring_write_fmt(newdevice, DEVICE_SIZE, 0, "%s\\0", records.names[index]);
+
+        }
+
+        renderfields(budget, getlist(field, "fields"), records.elements[index]);
+
+        newrecord = MQ_NONE;
 
     }
-
-    renderfields(budget, getlist(field, "fields"), records.elements[index]);
-
-    newrecord = MQ_NONE;
 
 }
 
@@ -1414,16 +1573,18 @@ static void renderfield(struct budget *budget, unsigned int field, unsigned int 
 static void renderfields(struct budget *budget, unsigned int fields, unsigned int context)
 {
 
-    unsigned int field;
-
-    if (fields == MQ_NONE)
-        return;
-
-    for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    if (fields != MQ_NONE)
     {
 
-        if (!ishidden(context, field))
-            renderfield(budget, field, context);
+        unsigned int field;
+
+        for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+        {
+
+            if (!ishidden(context, field))
+                renderfield(budget, field, context);
+
+        }
 
     }
 
@@ -1634,48 +1795,55 @@ static void addareas(unsigned int index)
 static void linkunit(struct mq_text name)
 {
 
-    char text[DEVICE_SIZE];
-    unsigned int channel;
-    unsigned int i;
-
-    if (!name.length || name.length >= DEVICE_SIZE)
-        return;
-
-    cstring_write_fmt(text, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
-
-    channel = channel_lookup(text);
-
-    if (!channel)
-        return;
-
-    for (i = 0; i < nunits; i++)
+    if (name.length && name.length < DEVICE_SIZE)
     {
 
-        if (units[i] == channel)
-            return;
+        char text[DEVICE_SIZE];
+        unsigned int channel;
+
+        cstring_write_fmt(text, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+        channel = channel_lookup(text);
+
+        if (channel)
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < nunits; i++)
+            {
+
+                if (units[i] == channel)
+                    return;
+
+            }
+
+            if (nunits < NUM_UNITS && channel_send(channel, MESSAGE_TYPE_LINK, 0, 0))
+                units[nunits++] = channel;
+
+        }
 
     }
-
-    if (nunits < NUM_UNITS && channel_send(channel, MESSAGE_TYPE_LINK, 0, 0))
-        units[nunits++] = channel;
 
 }
 
 static void linkfields(unsigned int fields)
 {
 
-    unsigned int field;
-
-    if (fields == MQ_NONE)
-        return;
-
-    for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    if (fields != MQ_NONE)
     {
 
-        if (istype(field, "records"))
-            linkunit(getattribute(field, "discover"));
+        unsigned int field;
 
-        linkfields(getlist(field, "fields"));
+        for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+        {
+
+            if (istype(field, "records"))
+                linkunit(getattribute(field, "discover"));
+
+            linkfields(getlist(field, "fields"));
+
+        }
 
     }
 
@@ -1726,19 +1894,22 @@ static void follow(struct config *entry)
     char query[LINK_SIZE];
     unsigned int count = cstring_write_fmt(names, LINK_SIZE, 0, "wsettings");
     unsigned int querycount = cstring_write_fmt(query, LINK_SIZE, 0, "%w", name.start, &name.length);
-    unsigned int i;
 
-    if (!target)
-        return;
+    if (target)
+    {
 
-    for (i = 0; i < nfiles; i++)
-        count += cstring_write_fmt(names, LINK_SIZE, count, " %s", files[i].key);
+        unsigned int i;
 
-    if (!mq_matchtext(name, mq_maketext(entry->key)))
-        querycount += cstring_write_fmt(query, LINK_SIZE, querycount, " %s", entry->key);
+        for (i = 0; i < nfiles; i++)
+            count += cstring_write_fmt(names, LINK_SIZE, count, " %s", files[i].key);
 
-    channel_send(target, MESSAGE_TYPE_LINK, count, names);
-    channel_send(target, MESSAGE_TYPE_QUERYREQUEST, querycount, query);
+        if (!mq_matchtext(name, mq_maketext(entry->key)))
+            querycount += cstring_write_fmt(query, LINK_SIZE, querycount, " %s", entry->key);
+
+        channel_send(target, MESSAGE_TYPE_LINK, count, names);
+        channel_send(target, MESSAGE_TYPE_QUERYREQUEST, querycount, query);
+
+    }
 
 }
 
@@ -1748,95 +1919,107 @@ static struct opened openschema(char *path)
     unsigned int count = cstring_length(path);
     unsigned int length = count - 1;
     struct opened opened;
-    unsigned int i;
 
     opened.file = NUM_FILES;
     opened.error = 0;
 
-    if (count < 5 || !buffer_match(path + count - 4, ".mqs", 4))
+    if (count >= 5 && buffer_match(path + count - 4, ".mqs", 4))
     {
 
-        opened.error = "Not a schema (.mqs) file";
+        unsigned int i;
 
-        return opened;
-
-    }
-
-    for (i = 0; i < nfiles; i++)
-    {
-
-        if (cstring_match(files[i].schemapath, path))
+        for (i = 0; i < nfiles; i++)
         {
 
-            opened.file = i;
+            if (cstring_match(files[i].schemapath, path))
+            {
 
-            return opened;
+                opened.file = i;
+
+                return opened;
+
+            }
 
         }
 
-    }
+        if (nfiles < NUM_FILES)
+        {
 
-    if (nfiles >= NUM_FILES)
-    {
+            config = &files[nfiles];
+            file = &config->document;
+            config->changed = 0;
+            config->unapplied = 0;
+            config->loaded = 0;
+            schemaowner = nfiles;
 
-        opened.error = "Too many files open";
+            cstring_write_fmt(config->schemapath, PATH_SIZE, 0, "%s\\0", path);
+            cstring_write_fmt(config->path, PATH_SIZE, 0, "%w\\0", path, &length);
+            buffer_clear(config->selected, sizeof (config->selected));
 
-        return opened;
+            config->nchosen = 0;
 
-    }
+            if (loadschema())
+            {
 
-    config = &files[nfiles];
-    file = &config->document;
-    config->changed = 0;
-    config->unapplied = 0;
-    config->loaded = 0;
-    schemaowner = nfiles;
+                config->scoped = mq_matchtext(getattribute(0, "scope"), mq_maketext("instance"));
 
-    cstring_write_fmt(config->schemapath, PATH_SIZE, 0, "%s\\0", path);
-    cstring_write_fmt(config->path, PATH_SIZE, 0, "%w\\0", path, &length);
-    buffer_clear(config->selected, sizeof (config->selected));
+                writekey(config);
 
-    config->nchosen = 0;
+                if (!channel_lookup(config_getstring("config-service")) && exists(config->path))
+                {
 
-    if (!loadschema())
-    {
+                    opened.error = load(file, config->path);
 
-        opened.error = "Schema could not be read";
-        schemaowner = NUM_FILES;
+                }
 
-        return opened;
+                else
+                {
 
-    }
+                    file->count = cstring_write_fmt(file->data, INPUT_SIZE, 0, "{\n}\n");
 
-    config->scoped = mq_matchtext(getattribute(0, "scope"), mq_maketext("instance"));
+                    mq_parse(file);
 
-    writekey(config);
+                }
 
-    if (!channel_lookup(config_getstring("config-service")) && exists(config->path))
-    {
+                if (!opened.error)
+                {
 
-        opened.error = load(file, config->path);
+                    config->loaded = 1;
+                    opened.file = nfiles++;
+
+                    addareas(opened.file);
+                    linkunits();
+                    follow(config);
+
+                }
+
+            }
+
+            else
+            {
+
+                opened.error = "Schema could not be read";
+                schemaowner = NUM_FILES;
+
+            }
+
+        }
+
+        else
+        {
+
+            opened.error = "Too many files open";
+
+        }
 
     }
 
     else
     {
 
-        file->count = cstring_write_fmt(file->data, INPUT_SIZE, 0, "{\n}\n");
-
-        mq_parse(file);
+        opened.error = "Not a schema (.mqs) file";
 
     }
-
-    if (opened.error)
-        return opened;
-
-    config->loaded = 1;
-    opened.file = nfiles++;
-
-    addareas(opened.file);
-    linkunits();
-    follow(config);
 
     return opened;
 
@@ -1856,41 +2039,45 @@ static void publish(unsigned int source)
 {
 
     unsigned int target = channel_lookup(config_getstring("config-service"));
-    unsigned int failed = 0;
-    unsigned int i;
 
-    if (!target)
+    if (target)
+    {
+
+        unsigned int failed = 0;
+        unsigned int i;
+
+        for (i = 0; i < nfiles; i++)
+        {
+
+            if (!canapply(&files[i]) || !files[i].unapplied)
+                continue;
+
+            config = &files[i];
+            file = &config->document;
+
+            if (senddocument(target))
+                config->unapplied = 0;
+            else
+                failed++;
+
+        }
+
+        setarea(area);
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "= apply mode \"%s\"\n", (hasapply()) ? "normal" : "disabled");
+
+        if (failed)
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not apply the settings\n");
+        else
+            channel_notify(0, MESSAGE_NOTIFY_INFO, "Applied\n");
+
+    }
+
+    else
     {
 
         channel_notify(0, MESSAGE_NOTIFY_ERROR, "Config service not found: %s\n", config_getstring("config-service"));
 
-        return;
-
     }
-
-    for (i = 0; i < nfiles; i++)
-    {
-
-        if (!canapply(&files[i]) || !files[i].unapplied)
-            continue;
-
-        config = &files[i];
-        file = &config->document;
-
-        if (senddocument(target))
-            config->unapplied = 0;
-        else
-            failed++;
-
-    }
-
-    setarea(area);
-    channel_send_fmt(source, MESSAGE_TYPE_DATA, "= apply mode \"%s\"\n", (hasapply()) ? "normal" : "disabled");
-
-    if (failed)
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not apply the settings\n");
-    else
-        channel_notify(0, MESSAGE_NOTIFY_INFO, "Applied\n");
 
 }
 
@@ -1946,35 +2133,37 @@ static void gettarget(struct target *target, struct line_value id)
 
     }
 
-    if (name.length < 2)
-        return;
-
-    name.start++;
-    name.length--;
-
-    if (buffer_match(name.start - 1, "n", 1))
+    if (name.length >= 2)
     {
 
-        target->node = readpart(&name);
+        name.start++;
+        name.length--;
 
-    }
+        if (buffer_match(name.start - 1, "n", 1))
+        {
 
-    else if (buffer_match(name.start - 1, "m", 1))
-    {
+            target->node = readpart(&name);
 
-        target->parent = readpart(&name);
-        target->field = readpart(&name);
+        }
 
-    }
+        else if (buffer_match(name.start - 1, "m", 1))
+        {
 
-    else if (buffer_match(name.start - 1, "d", 1))
-    {
+            target->parent = readpart(&name);
+            target->field = readpart(&name);
 
-        target->create = readpart(&name);
-        target->field = readpart(&name);
+        }
 
-        if (name.length < DEVICE_SIZE)
-            cstring_write_fmt(target->device, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+        else if (buffer_match(name.start - 1, "d", 1))
+        {
+
+            target->create = readpart(&name);
+            target->field = readpart(&name);
+
+            if (name.length < DEVICE_SIZE)
+                cstring_write_fmt(target->device, DEVICE_SIZE, 0, "%w\\0", name.start, &name.length);
+
+        }
 
     }
 
@@ -1983,19 +2172,24 @@ static void gettarget(struct target *target, struct line_value id)
 static void focusinserted(struct target *target)
 {
 
-    char id[ID_SIZE];
-    unsigned int node;
+    if (target->parent != MQ_NONE)
+    {
 
-    if (target->parent == MQ_NONE)
-        return;
+        unsigned int node;
 
-    node = mq_findchild(file, target->parent, lastsegment(getattribute(target->field, "path")));
+        node = mq_findchild(file, target->parent, lastsegment(getattribute(target->field, "path")));
 
-    if (node == MQ_NONE)
-        return;
+        if (node != MQ_NONE)
+        {
 
-    cstring_write_fmt(id, ID_SIZE, 0, "n%u\\0", &node);
-    channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, id);
+            char id[ID_SIZE];
+
+            cstring_write_fmt(id, ID_SIZE, 0, "n%u\\0", &node);
+            channel_sendtext(wm, MESSAGE_TYPE_WMFOCUS, id);
+
+        }
+
+    }
 
 }
 
@@ -2038,33 +2232,35 @@ static void edit(unsigned int source, struct target *target, char *value, unsign
 static void dropfields(unsigned int fields, unsigned int context)
 {
 
-    unsigned int field;
-
-    if (fields == MQ_NONE)
-        return;
-
-    for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
+    if (fields != MQ_NONE)
     {
 
-        struct target target;
+        unsigned int field;
 
-        resolve(&target, context, field);
-
-        if (istype(field, "records") && mq_istyped(file, target.node, MQ_NODE_ARRAY))
+        for (field = fields + 1; field < schema.nodes[fields].next; field = schema.nodes[field].next)
         {
 
-            unsigned int element;
+            struct target target;
 
-            for (element = target.node + 1; element < file->nodes[target.node].next; element = file->nodes[element].next)
-                dropfields(getlist(field, "fields"), element);
+            resolve(&target, context, field);
 
-        }
+            if (istype(field, "records") && mq_istyped(file, target.node, MQ_NODE_ARRAY))
+            {
 
-        else if (getattribute(field, "when").length && !isenabled(context, field))
-        {
+                unsigned int element;
 
-            if (mq_istyped(file, target.node, MQ_NODE_SCALAR))
-                dropped[target.node] = 1;
+                for (element = target.node + 1; element < file->nodes[target.node].next; element = file->nodes[element].next)
+                    dropfields(getlist(field, "fields"), element);
+
+            }
+
+            else if (getattribute(field, "when").length && !isenabled(context, field))
+            {
+
+                if (mq_istyped(file, target.node, MQ_NODE_SCALAR))
+                    dropped[target.node] = 1;
+
+            }
 
         }
 
@@ -2206,42 +2402,47 @@ static unsigned int findfile(struct mq_text name)
 static void onconfig(struct message *message)
 {
 
-    struct mq_document reply;
-    unsigned int child;
-    unsigned int i;
-
-    if (!message->source || message->source != channel_lookup(config_getstring("config-service")))
-        return;
-
-    setdocument(&reply, message->data, replynodes);
-
-    reply.count = message->length;
-
-    if (!mq_parse(&reply) || !mq_istyped(&reply, 0, MQ_NODE_OBJECT))
-        return;
-
-    for (i = 0; (child = mq_getchild(&reply, 0, i)) != MQ_NONE; i++)
+    if (message->source && message->source == channel_lookup(config_getstring("config-service")))
     {
 
-        unsigned int index = findfile(mq_getkey(&reply, child));
-        struct mq_text text = mq_getraw(&reply, child);
+        struct mq_document reply;
 
-        if (index == nfiles || !mq_istyped(&reply, child, MQ_NODE_OBJECT) || text.length >= INPUT_SIZE)
-            continue;
+        setdocument(&reply, message->data, replynodes);
 
-        buffer_copy(files[index].data, text.start, text.length);
+        reply.count = message->length;
 
-        files[index].document.count = text.length;
-        files[index].loaded = mq_parse(&files[index].document);
-        files[index].unapplied = 0;
+        if (mq_parse(&reply) && mq_istyped(&reply, 0, MQ_NODE_OBJECT))
+        {
+
+            unsigned int child;
+            unsigned int i;
+
+            for (i = 0; (child = mq_getchild(&reply, 0, i)) != MQ_NONE; i++)
+            {
+
+                unsigned int index = findfile(mq_getkey(&reply, child));
+                struct mq_text text = mq_getraw(&reply, child);
+
+                if (index == nfiles || !mq_istyped(&reply, child, MQ_NODE_OBJECT) || text.length >= INPUT_SIZE)
+                    continue;
+
+                buffer_copy(files[index].data, text.start, text.length);
+
+                files[index].document.count = text.length;
+                files[index].loaded = mq_parse(&files[index].document);
+                files[index].unapplied = 0;
+
+            }
+
+            if (nfiles && !config->loaded)
+                channel_notify(0, MESSAGE_NOTIFY_ERROR, "Edit broke the file, not saving\n");
+
+            if (wm)
+                render();
+
+        }
 
     }
-
-    if (nfiles && !config->loaded)
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Edit broke the file, not saving\n");
-
-    if (wm)
-        render();
 
 }
 
@@ -2265,9 +2466,47 @@ static void onpath(struct message *message)
     if (path)
     {
 
-        struct opened opened;
+        if (!isselecting)
+        {
 
-        if (isselecting)
+            struct opened opened;
+
+            opened = openschema(path->path);
+
+            if (opened.error && wm)
+                channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, path->path);
+            else if (opened.error && !pending[0])
+                cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, path->path);
+
+            if (wm)
+            {
+
+                if (opened.file < nfiles)
+                {
+
+                    setarea((isopening) ? findarea(opened.file) : area);
+                    sendareas();
+                    render();
+
+                }
+
+                else
+                {
+
+                    if (nareas)
+                        setarea(area);
+
+                    render();
+
+                }
+
+                isopening = 0;
+
+            }
+
+        }
+
+        else
         {
 
             isselecting = 0;
@@ -2275,40 +2514,7 @@ static void onpath(struct message *message)
             if (nfiles && selectingfile == areas[area].file)
                 edit(wm, &selecting, path->path, 1);
 
-            return;
-
         }
-
-        opened = openschema(path->path);
-
-        if (opened.error && wm)
-            channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, path->path);
-        else if (opened.error && !pending[0])
-            cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, path->path);
-
-        if (!wm)
-            return;
-
-        if (opened.file < nfiles)
-        {
-
-            setarea((isopening) ? findarea(opened.file) : area);
-            sendareas();
-            render();
-
-        }
-
-        else
-        {
-
-            if (nareas)
-                setarea(area);
-
-            render();
-
-        }
-
-        isopening = 0;
 
     }
 
@@ -2322,103 +2528,108 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
     struct line_value id = line_getvalue(data, length, "id");
     struct line_value key = line_getvalue(data, length, "key");
 
-    if (line_iskind(data, length, "open"))
+    if (!line_iskind(data, length, "open"))
+    {
+
+        if (nfiles)
+        {
+
+            if (line_iskind(data, length, "change"))
+            {
+
+                struct target target;
+
+                gettarget(&target, id);
+                edit(source, &target, text, 0);
+
+            }
+
+            else if (line_iskind(data, length, "choose"))
+            {
+
+                char value[VALUE_SIZE + 1];
+
+                if (key.length <= VALUE_SIZE)
+                {
+
+                    struct target target;
+
+                    gettarget(&target, id);
+                    cstring_write_fmt(value, VALUE_SIZE + 1, 0, "%w\\0", key.start, &key.length);
+                    edit(source, &target, value, 1);
+
+                }
+
+            }
+
+            else if (line_iskind(data, length, "record"))
+            {
+
+                unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
+
+                if (field < NUM_NODES)
+                    setchosen(field, key);
+
+                render();
+
+            }
+
+            else if (line_iskind(data, length, "group"))
+            {
+
+                unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
+
+                if (field < NUM_NODES)
+                    config->selected[field] = cstring_read_value(key.start, key.length, 10);
+
+                render();
+
+            }
+
+            else if (line_iskind(data, length, "area"))
+            {
+
+                setarea(cstring_read_value(key.start, key.length, 10));
+                render();
+
+            }
+
+            else if (line_iskind(data, length, "select"))
+            {
+
+                gettarget(&selecting, id);
+                selectingfile = areas[area].file;
+                isselecting = 1;
+
+                spawnselect();
+
+            }
+
+            else if (line_iskind(data, length, "save"))
+            {
+
+                save(source);
+
+            }
+
+            else if (line_iskind(data, length, "apply"))
+            {
+
+                publish(source);
+
+            }
+
+        }
+
+    }
+
+    else
     {
 
         isselecting = 0;
         isopening = 1;
 
         spawnselect();
-
-        return;
-
-    }
-
-    if (!nfiles)
-        return;
-
-    if (line_iskind(data, length, "change"))
-    {
-
-        struct target target;
-
-        gettarget(&target, id);
-        edit(source, &target, text, 0);
-
-    }
-
-    else if (line_iskind(data, length, "choose"))
-    {
-
-        char value[VALUE_SIZE + 1];
-
-        if (key.length <= VALUE_SIZE)
-        {
-
-            struct target target;
-
-            gettarget(&target, id);
-            cstring_write_fmt(value, VALUE_SIZE + 1, 0, "%w\\0", key.start, &key.length);
-            edit(source, &target, value, 1);
-
-        }
-
-    }
-
-    else if (line_iskind(data, length, "record"))
-    {
-
-        unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
-
-        if (field < NUM_NODES)
-            setchosen(field, key);
-
-        render();
-
-    }
-
-    else if (line_iskind(data, length, "group"))
-    {
-
-        unsigned int field = (id.length > 2) ? cstring_read_value(id.start + 2, id.length - 2, 10) : NUM_NODES;
-
-        if (field < NUM_NODES)
-            config->selected[field] = cstring_read_value(key.start, key.length, 10);
-
-        render();
-
-    }
-
-    else if (line_iskind(data, length, "area"))
-    {
-
-        setarea(cstring_read_value(key.start, key.length, 10));
-        render();
-
-    }
-
-    else if (line_iskind(data, length, "select"))
-    {
-
-        gettarget(&selecting, id);
-        selectingfile = areas[area].file;
-        isselecting = 1;
-
-        spawnselect();
-
-    }
-
-    else if (line_iskind(data, length, "save"))
-    {
-
-        save(source);
-
-    }
-
-    else if (line_iskind(data, length, "apply"))
-    {
-
-        publish(source);
 
     }
 

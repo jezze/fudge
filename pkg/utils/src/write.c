@@ -70,22 +70,24 @@ static void onmain(struct message *message)
 
     event = config_getdecimal("event");
 
-    if (!event || event == MESSAGE_TYPE_DATA)
-        return;
-
-    switch (event)
+    if (event && event != MESSAGE_TYPE_DATA)
     {
 
-    case MESSAGE_TYPE_MAIN:
-    case MESSAGE_TYPE_PATH:
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Event can not be recorded\n");
+        switch (event)
+        {
 
-        break;
+        case MESSAGE_TYPE_MAIN:
+        case MESSAGE_TYPE_PATH:
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Event can not be recorded\n");
 
-    default:
-        channel_bind(event, onrecord);
+            break;
 
-        break;
+        default:
+            channel_bind(event, onrecord);
+
+            break;
+
+        }
 
     }
 
@@ -101,7 +103,6 @@ static void onpath(struct message *message)
 
         unsigned int create = config_getdecimal("create");
         unsigned int append = config_getdecimal("append");
-        unsigned int parent;
         char *path;
         char *name;
 
@@ -111,56 +112,70 @@ static void onpath(struct message *message)
         id = argument->id;
         offset = 0;
 
-        if (!create && !append)
+        if (create || append)
+        {
+
+            unsigned int parent;
+
+            parent = argument->parent;
+
+            if (parent)
+            {
+
+                if (!id || !append)
+                {
+
+                    if (!id || fs_remove(target, parent, id))
+                    {
+
+                        id = (cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
+
+                        if (!id)
+                            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+
+                    }
+
+                    else
+                    {
+
+                        id = 0;
+
+                        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
+
+                    }
+
+                }
+
+                else
+                {
+
+                    struct record record;
+
+                    if (fs_stat(target, id, &record))
+                        offset = record.size;
+
+                }
+
+            }
+
+            else
+            {
+
+                id = 0;
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+
+            }
+
+        }
+
+        else
         {
 
             if (!id)
                 channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
-            return;
-
         }
-
-        parent = argument->parent;
-
-        if (!parent)
-        {
-
-            id = 0;
-
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-            return;
-
-        }
-
-        if (id && append)
-        {
-
-            struct record record;
-
-            if (fs_stat(target, id, &record))
-                offset = record.size;
-
-            return;
-
-        }
-
-        if (id && !fs_remove(target, parent, id))
-        {
-
-            id = 0;
-
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
-
-            return;
-
-        }
-
-        id = (cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
-
-        if (!id)
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
     }
 

@@ -238,22 +238,24 @@ unsigned int widget_isresizable(struct widget *widget)
 unsigned int widget_isinteractive(struct widget *widget)
 {
 
-    if (widget->attributes.mode == ATTR_MODE_DISABLED)
-        return 0;
-
-    switch (widget->type)
+    if (widget->attributes.mode != ATTR_MODE_DISABLED)
     {
 
-    case WIDGET_TYPE_ICON:
-        return widget->attributes.onclick != 0;
+        switch (widget->type)
+        {
 
-    case WIDGET_TYPE_BUTTON:
-    case WIDGET_TYPE_CYCLE:
-    case WIDGET_TYPE_BOX:
-    case WIDGET_TYPE_SELECT:
-    case WIDGET_TYPE_ITEM:
-    case WIDGET_TYPE_WINDOW:
-        return 1;
+        case WIDGET_TYPE_ICON:
+            return widget->attributes.onclick != 0;
+
+        case WIDGET_TYPE_BUTTON:
+        case WIDGET_TYPE_CYCLE:
+        case WIDGET_TYPE_BOX:
+        case WIDGET_TYPE_SELECT:
+        case WIDGET_TYPE_ITEM:
+        case WIDGET_TYPE_WINDOW:
+            return 1;
+
+        }
 
     }
 

@@ -139,13 +139,15 @@ static unsigned int getsection(char *name, unsigned int length)
 
     unsigned int index = section_find(name, length);
 
-    if (index)
-        return index;
+    if (!index)
+    {
 
-    index = section_create(name, length);
+        index = section_create(name, length);
 
-    if (index)
-        defaults(index);
+        if (index)
+            defaults(index);
+
+    }
 
     return index;
 
@@ -154,12 +156,14 @@ static unsigned int getsection(char *name, unsigned int length)
 static void selectsection(unsigned int index)
 {
 
-    if (!index)
-        return;
+    if (index)
+    {
 
-    previous = section_current();
+        previous = section_current();
 
-    section_select(index);
+        section_select(index);
+
+    }
 
 }
 
@@ -359,20 +363,56 @@ static void strings(struct line *line, unsigned int terminate)
 static unsigned int base64value(unsigned int c)
 {
 
-    if (c >= 'A' && c <= 'Z')
+    if (c < 'A' || c > 'Z')
+    {
+
+        if (c < 'a' || c > 'z')
+        {
+
+            if (c < '0' || c > '9')
+            {
+
+                if (c != '+')
+                {
+
+                    if (c == '/')
+                        return 63;
+
+                }
+
+                else
+                {
+
+                    return 62;
+
+                }
+
+            }
+
+            else
+            {
+
+                return c - '0' + 52;
+
+            }
+
+        }
+
+        else
+        {
+
+            return c - 'a' + 26;
+
+        }
+
+    }
+
+    else
+    {
+
         return c - 'A';
 
-    if (c >= 'a' && c <= 'z')
-        return c - 'a' + 26;
-
-    if (c >= '0' && c <= '9')
-        return c - '0' + 52;
-
-    if (c == '+')
-        return 62;
-
-    if (c == '/')
-        return 63;
+    }
 
     return 64;
 
@@ -562,17 +602,20 @@ static void align(struct line *line, unsigned int power)
 
     }
 
-    if (alignment & (alignment - 1))
+    if (!(alignment & (alignment - 1)))
+    {
+
+        section_align(alignment, value, hasfill, max);
+        directive_checkend(line);
+
+    }
+
+    else
     {
 
         core_error("Alignment is not a power of 2");
 
-        return;
-
     }
-
-    section_align(alignment, value, hasfill, max);
-    directive_checkend(line);
 
 }
 
@@ -596,7 +639,17 @@ static unsigned int symbolarg(struct line *line)
     struct token token = line_ident(line);
     unsigned int index;
 
-    if (!token.length)
+    if (token.length)
+    {
+
+        index = symbol_create(line_text(line, token), token.length);
+
+        if (!index)
+            core_error("Too many symbols");
+
+    }
+
+    else
     {
 
         core_error("Expected symbol name");
@@ -604,11 +657,6 @@ static unsigned int symbolarg(struct line *line)
         return 0;
 
     }
-
-    index = symbol_create(line_text(line, token), token.length);
-
-    if (!index)
-        core_error("Too many symbols");
 
     return index;
 
@@ -640,31 +688,34 @@ static void type(struct line *line, unsigned int arg)
 {
 
     unsigned int index = symbolarg(line);
-    struct token token;
 
-    if (!index)
-        return;
+    if (index)
+    {
 
-    line_accept(line, ',');
-    line_skipspace(line);
+        struct token token;
 
-    if (line_peek(line) == '@' || line_peek(line) == '%' || line_peek(line) == '"')
-        line->offset++;
+        line_accept(line, ',');
+        line_skipspace(line);
 
-    token = line_word(line);
+        if (line_peek(line) == '@' || line_peek(line) == '%' || line_peek(line) == '"')
+            line->offset++;
 
-    line_accept(line, '"');
+        token = line_word(line);
 
-    if (line_match(line, token, "function") || line_match(line, token, "STT_FUNC"))
-        symbol_get(index)->type = SYMBOL_TYPE_FUNCTION;
-    else if (line_match(line, token, "object") || line_match(line, token, "STT_OBJECT"))
-        symbol_get(index)->type = SYMBOL_TYPE_OBJECT;
-    else if (line_match(line, token, "notype") || line_match(line, token, "STT_NOTYPE"))
-        symbol_get(index)->type = SYMBOL_TYPE_NONE;
-    else
-        core_errortoken("Unsupported symbol type: ", line, token);
+        line_accept(line, '"');
 
-    directive_checkend(line);
+        if (line_match(line, token, "function") || line_match(line, token, "STT_FUNC"))
+            symbol_get(index)->type = SYMBOL_TYPE_FUNCTION;
+        else if (line_match(line, token, "object") || line_match(line, token, "STT_OBJECT"))
+            symbol_get(index)->type = SYMBOL_TYPE_OBJECT;
+        else if (line_match(line, token, "notype") || line_match(line, token, "STT_NOTYPE"))
+            symbol_get(index)->type = SYMBOL_TYPE_NONE;
+        else
+            core_errortoken("Unsupported symbol type: ", line, token);
+
+        directive_checkend(line);
+
+    }
 
 }
 
@@ -673,21 +724,26 @@ static void size(struct line *line, unsigned int arg)
 
     unsigned int index = symbolarg(line);
 
-    if (!index)
-        return;
-
-    if (!line_accept(line, ','))
+    if (index)
     {
 
-        core_error("Expected ','");
+        if (line_accept(line, ','))
+        {
 
-        return;
+            symbol_get(index)->size = constant(line);
+
+            directive_checkend(line);
+
+        }
+
+        else
+        {
+
+            core_error("Expected ','");
+
+        }
 
     }
-
-    symbol_get(index)->size = constant(line);
-
-    directive_checkend(line);
 
 }
 
@@ -721,61 +777,77 @@ static void common(struct line *line, unsigned int local)
 {
 
     unsigned int index = symbolarg(line);
-    unsigned int count;
-    unsigned int alignment;
-    struct symbol *symbol;
 
-    if (!index)
-        return;
-
-    if (!line_accept(line, ','))
+    if (index)
     {
 
-        core_error("Expected ','");
+        if (line_accept(line, ','))
+        {
 
-        return;
+            unsigned int count;
+            unsigned int alignment;
+
+            count = constant(line);
+            alignment = (line_accept(line, ',')) ? constant(line) : defaultalign(count);
+
+            if (!(alignment & (alignment - 1)))
+            {
+
+                struct symbol *symbol;
+
+                directive_checkend(line);
+
+                symbol = symbol_get(index);
+
+                if (!local && !(symbol->flags & SYMBOL_FLAG_LOCAL))
+                {
+
+                    if (!(symbol->flags & SYMBOL_FLAG_DEFINED) || (symbol->flags & SYMBOL_FLAG_COMMON))
+                    {
+
+                        symbol->flags |= SYMBOL_FLAG_DEFINED | SYMBOL_FLAG_COMMON | SYMBOL_FLAG_GLOBAL;
+                        symbol->section = SYMBOL_SECTION_COMMON;
+                        symbol->value = num_make(alignment);
+                        symbol->size = count;
+                        symbol->type = SYMBOL_TYPE_OBJECT;
+
+                    }
+
+                    else
+                    {
+
+                        core_error("Common symbol already defined");
+
+                    }
+
+                }
+
+                else
+                {
+
+                    allocate(index, count, alignment);
+
+                }
+
+            }
+
+            else
+            {
+
+                core_error("Alignment is not a power of 2");
+
+            }
+
+        }
+
+        else
+        {
+
+            core_error("Expected ','");
+
+        }
 
     }
-
-    count = constant(line);
-    alignment = (line_accept(line, ',')) ? constant(line) : defaultalign(count);
-
-    if (alignment & (alignment - 1))
-    {
-
-        core_error("Alignment is not a power of 2");
-
-        return;
-
-    }
-
-    directive_checkend(line);
-
-    symbol = symbol_get(index);
-
-    if (local || (symbol->flags & SYMBOL_FLAG_LOCAL))
-    {
-
-        allocate(index, count, alignment);
-
-        return;
-
-    }
-
-    if ((symbol->flags & SYMBOL_FLAG_DEFINED) && !(symbol->flags & SYMBOL_FLAG_COMMON))
-    {
-
-        core_error("Common symbol already defined");
-
-        return;
-
-    }
-
-    symbol->flags |= SYMBOL_FLAG_DEFINED | SYMBOL_FLAG_COMMON | SYMBOL_FLAG_GLOBAL;
-    symbol->section = SYMBOL_SECTION_COMMON;
-    symbol->value = num_make(alignment);
-    symbol->size = count;
-    symbol->type = SYMBOL_TYPE_OBJECT;
 
 }
 
@@ -814,17 +886,20 @@ void directive_equate(struct line *line, struct token name)
 
     unsigned int index = symbol_create(line_text(line, name), name.length);
 
-    if (!index)
+    if (index)
+    {
+
+        defineequate(index, expr_parse(line));
+        directive_checkend(line);
+
+    }
+
+    else
     {
 
         core_error("Too many symbols");
 
-        return;
-
     }
-
-    defineequate(index, expr_parse(line));
-    directive_checkend(line);
 
 }
 
@@ -833,29 +908,37 @@ static void set(struct line *line, unsigned int arg)
 
     unsigned int index = symbolarg(line);
 
-    if (!index)
-        return;
-
-    if (!line_accept(line, ','))
+    if (index)
     {
 
-        core_error("Expected ','");
+        if (line_accept(line, ','))
+        {
 
-        return;
+            if (!arg || !(symbol_get(index)->flags & SYMBOL_FLAG_DEFINED) || symbol_get(index)->pass != core_pass())
+            {
+
+                defineequate(index, expr_parse(line));
+                directive_checkend(line);
+
+            }
+
+            else
+            {
+
+                core_error("Symbol already defined");
+
+            }
+
+        }
+
+        else
+        {
+
+            core_error("Expected ','");
+
+        }
 
     }
-
-    if (arg && (symbol_get(index)->flags & SYMBOL_FLAG_DEFINED) && symbol_get(index)->pass == core_pass())
-    {
-
-        core_error("Symbol already defined");
-
-        return;
-
-    }
-
-    defineequate(index, expr_parse(line));
-    directive_checkend(line);
 
 }
 
@@ -863,7 +946,6 @@ static void sectionname(struct line *line, unsigned int arg)
 {
 
     struct token name;
-    unsigned int index;
     struct section *section;
 
     line_skipspace(line);
@@ -895,135 +977,142 @@ static void sectionname(struct line *line, unsigned int arg)
 
     }
 
-    if (!name.length)
+    if (name.length)
+    {
+
+        unsigned int index;
+
+        index = getsection(line_text(line, name), name.length);
+
+        if (index)
+        {
+
+            section = section_get(index);
+
+            if (line_accept(line, ','))
+            {
+
+                unsigned int flags = 0;
+
+                if (line_accept(line, '"'))
+                {
+
+                    while (line->offset < line->end && line_peek(line) != '"')
+                    {
+
+                        switch (line_peek(line))
+                        {
+
+                        case 'a':
+                            flags |= SECTION_FLAG_ALLOC;
+
+                            break;
+
+                        case 'w':
+                            flags |= SECTION_FLAG_WRITE;
+
+                            break;
+
+                        case 'x':
+                            flags |= SECTION_FLAG_EXEC;
+
+                            break;
+
+                        case 'M':
+                            flags |= SECTION_FLAG_MERGE;
+
+                            break;
+
+                        case 'S':
+                            flags |= SECTION_FLAG_STRINGS;
+
+                            break;
+
+                        case 'T':
+                            flags |= SECTION_FLAG_TLS;
+
+                            break;
+
+                        }
+
+                        line->offset++;
+
+                    }
+
+                    line_accept(line, '"');
+
+                }
+
+                section->flags = flags;
+
+                if (line_accept(line, ','))
+                {
+
+                    struct token typename;
+
+                    line_skipspace(line);
+
+                    if (line_peek(line) == '@' || line_peek(line) == '%')
+                        line->offset++;
+
+                    typename = line_word(line);
+
+                    if (line_match(line, typename, "progbits"))
+                        section->type = SECTION_TYPE_PROGBITS;
+                    else if (line_match(line, typename, "nobits"))
+                        section->type = SECTION_TYPE_NOBITS;
+                    else if (line_match(line, typename, "note"))
+                        section->type = SECTION_TYPE_NOTE;
+                    else if (line_match(line, typename, "init_array"))
+                        section->type = SECTION_TYPE_INITARRAY;
+                    else if (line_match(line, typename, "fini_array"))
+                        section->type = SECTION_TYPE_FINIARRAY;
+                    else if (line_match(line, typename, "preinit_array"))
+                        section->type = SECTION_TYPE_PREINITARRAY;
+                    else
+                        core_errortoken("Unsupported section type: ", line, typename);
+
+                    if (line_accept(line, ','))
+                        section->entsize = constant(line);
+
+                    if (line_accept(line, ','))
+                        line_rest(line);
+
+                    line->offset = line->end;
+
+                }
+
+            }
+
+            if (arg)
+            {
+
+                if (nsectionstack >= DIRECTIVE_SECTIONSTACK)
+                {
+
+                    core_error("Section stack overflow");
+
+                    return;
+
+                }
+
+                sectionstack[nsectionstack++] = section_current();
+
+            }
+
+            selectsection(index);
+            directive_checkend(line);
+
+        }
+
+    }
+
+    else
     {
 
         core_error("Expected section name");
 
-        return;
-
     }
-
-    index = getsection(line_text(line, name), name.length);
-
-    if (!index)
-        return;
-
-    section = section_get(index);
-
-    if (line_accept(line, ','))
-    {
-
-        unsigned int flags = 0;
-
-        if (line_accept(line, '"'))
-        {
-
-            while (line->offset < line->end && line_peek(line) != '"')
-            {
-
-                switch (line_peek(line))
-                {
-
-                case 'a':
-                    flags |= SECTION_FLAG_ALLOC;
-
-                    break;
-
-                case 'w':
-                    flags |= SECTION_FLAG_WRITE;
-
-                    break;
-
-                case 'x':
-                    flags |= SECTION_FLAG_EXEC;
-
-                    break;
-
-                case 'M':
-                    flags |= SECTION_FLAG_MERGE;
-
-                    break;
-
-                case 'S':
-                    flags |= SECTION_FLAG_STRINGS;
-
-                    break;
-
-                case 'T':
-                    flags |= SECTION_FLAG_TLS;
-
-                    break;
-
-                }
-
-                line->offset++;
-
-            }
-
-            line_accept(line, '"');
-
-        }
-
-        section->flags = flags;
-
-        if (line_accept(line, ','))
-        {
-
-            struct token typename;
-
-            line_skipspace(line);
-
-            if (line_peek(line) == '@' || line_peek(line) == '%')
-                line->offset++;
-
-            typename = line_word(line);
-
-            if (line_match(line, typename, "progbits"))
-                section->type = SECTION_TYPE_PROGBITS;
-            else if (line_match(line, typename, "nobits"))
-                section->type = SECTION_TYPE_NOBITS;
-            else if (line_match(line, typename, "note"))
-                section->type = SECTION_TYPE_NOTE;
-            else if (line_match(line, typename, "init_array"))
-                section->type = SECTION_TYPE_INITARRAY;
-            else if (line_match(line, typename, "fini_array"))
-                section->type = SECTION_TYPE_FINIARRAY;
-            else if (line_match(line, typename, "preinit_array"))
-                section->type = SECTION_TYPE_PREINITARRAY;
-            else
-                core_errortoken("Unsupported section type: ", line, typename);
-
-            if (line_accept(line, ','))
-                section->entsize = constant(line);
-
-            if (line_accept(line, ','))
-                line_rest(line);
-
-            line->offset = line->end;
-
-        }
-
-    }
-
-    if (arg)
-    {
-
-        if (nsectionstack >= DIRECTIVE_SECTIONSTACK)
-        {
-
-            core_error("Section stack overflow");
-
-            return;
-
-        }
-
-        sectionstack[nsectionstack++] = section_current();
-
-    }
-
-    selectsection(index);
-    directive_checkend(line);
 
 }
 
@@ -1092,29 +1181,32 @@ static void file(struct line *line, unsigned int arg)
 
     line_skipspace(line);
 
-    if (line_isdigit(line_peek(line)))
+    if (!line_isdigit(line_peek(line)))
+    {
+
+        if (line_accept(line, '"'))
+        {
+
+            unsigned int start = line->offset;
+
+            while (line->offset < line->end && line_peek(line) != '"')
+                line->offset++;
+
+            elf_setfile(&line->data[start], line->offset - start);
+            line_accept(line, '"');
+
+        }
+
+        directive_checkend(line);
+
+    }
+
+    else
     {
 
         line->offset = line->end;
 
-        return;
-
     }
-
-    if (line_accept(line, '"'))
-    {
-
-        unsigned int start = line->offset;
-
-        while (line->offset < line->end && line_peek(line) != '"')
-            line->offset++;
-
-        elf_setfile(&line->data[start], line->offset - start);
-        line_accept(line, '"');
-
-    }
-
-    directive_checkend(line);
 
 }
 
@@ -1202,16 +1294,19 @@ static void syntax(struct line *line, unsigned int arg)
 static void pushif(unsigned int state)
 {
 
-    if (nifs >= DIRECTIVE_IFS)
+    if (nifs < DIRECTIVE_IFS)
+    {
+
+        ifstate[nifs++] = state;
+
+    }
+
+    else
     {
 
         core_error("Conditionals nested too deep");
 
-        return;
-
     }
-
-    ifstate[nifs++] = state;
 
 }
 
@@ -1248,75 +1343,90 @@ static unsigned int truth(struct line *line, unsigned int arg)
 static void conditional(struct line *line, unsigned int arg)
 {
 
-    if (directive_skipping())
+    if (!directive_skipping())
+    {
+
+        pushif((truth(line, arg)) ? IF_ACTIVE | IF_DONE : 0);
+        directive_checkend(line);
+
+    }
+
+    else
     {
 
         pushif(IF_PARENT);
 
         line->offset = line->end;
 
-        return;
-
     }
-
-    pushif((truth(line, arg)) ? IF_ACTIVE | IF_DONE : 0);
-    directive_checkend(line);
 
 }
 
 static void elseif(struct line *line, unsigned int arg)
 {
 
-    if (!nifs)
+    if (nifs)
+    {
+
+        if (!(ifstate[nifs - 1] & IF_PARENT))
+        {
+
+            if (!(ifstate[nifs - 1] & IF_DONE))
+            {
+
+                if (!arg || truth(line, 0))
+                    ifstate[nifs - 1] |= IF_ACTIVE | IF_DONE;
+
+                directive_checkend(line);
+
+            }
+
+            else
+            {
+
+                ifstate[nifs - 1] &= ~IF_ACTIVE;
+                line->offset = line->end;
+
+            }
+
+        }
+
+        else
+        {
+
+            line->offset = line->end;
+
+        }
+
+    }
+
+    else
     {
 
         core_error("Unexpected .else");
 
-        return;
-
     }
-
-    if (ifstate[nifs - 1] & IF_PARENT)
-    {
-
-        line->offset = line->end;
-
-        return;
-
-    }
-
-    if (ifstate[nifs - 1] & IF_DONE)
-    {
-
-        ifstate[nifs - 1] &= ~IF_ACTIVE;
-        line->offset = line->end;
-
-        return;
-
-    }
-
-    if (!arg || truth(line, 0))
-        ifstate[nifs - 1] |= IF_ACTIVE | IF_DONE;
-
-    directive_checkend(line);
 
 }
 
 static void endif(struct line *line, unsigned int arg)
 {
 
-    if (!nifs)
+    if (nifs)
+    {
+
+        nifs--;
+
+        directive_checkend(line);
+
+    }
+
+    else
     {
 
         core_error("Unexpected .endif");
 
-        return;
-
     }
-
-    nifs--;
-
-    directive_checkend(line);
 
 }
 
@@ -1422,23 +1532,35 @@ unsigned int directive_isconditional(struct line *line, struct token name)
 unsigned int directive_handle(struct line *line, struct token name)
 {
 
-    struct directive *directive;
+    if (name.length <= 5 || !buffer_match(line_text(line, name), ".cfi_", 5))
+    {
 
-    if (name.length > 5 && buffer_match(line_text(line, name), ".cfi_", 5))
+        struct directive *directive;
+
+        directive = find(line, name);
+
+        if (directive)
+        {
+
+            directive->handle(line, directive->arg);
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
     {
 
         line->offset = line->end;
 
-        return 1;
-
     }
-
-    directive = find(line, name);
-
-    if (!directive)
-        return 0;
-
-    directive->handle(line, directive->arg);
 
     return 1;
 

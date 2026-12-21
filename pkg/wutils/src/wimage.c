@@ -142,29 +142,31 @@ static unsigned int readquoted(char *text, unsigned int count, unsigned int inde
 static void showimage(void)
 {
 
-    if (!wm || !path[0])
-        return;
-
-    settitle();
-
-    loaded = 0;
-
-    if (memids[1])
+    if (wm && path[0])
     {
 
-        char size[64];
-        unsigned int count = system_feed(0, 0, size, 64, "mapimage -output mem:%s %s", memnames[front], path);
+        settitle();
 
-        width = readquoted(size, count, 0);
-        height = readquoted(size, count, 1);
-        loaded = width && height;
+        loaded = 0;
 
-        if (loaded)
-            setsource();
+        if (memids[1])
+        {
+
+            char size[64];
+            unsigned int count = system_feed(0, 0, size, 64, "mapimage -output mem:%s %s", memnames[front], path);
+
+            width = readquoted(size, count, 0);
+            height = readquoted(size, count, 1);
+            loaded = width && height;
+
+            if (loaded)
+                setsource();
+
+        }
+
+        setbuttons();
 
     }
-
-    setbuttons();
 
 }
 
@@ -172,66 +174,69 @@ static void rotate(unsigned int right)
 {
 
     unsigned int back = (front) ? 0 : 1;
-    unsigned int *source;
-    unsigned int *target;
 
-    if (!loaded || busy)
-        return;
-
-    busy = 1;
-    source = fs_mmap(memtarget, memids[front], 0);
-    target = fs_mmap(memtarget, memids[back], width * height * 4);
-
-    if (source && target)
+    if (loaded && !busy)
     {
 
-        unsigned int x;
-        unsigned int y;
+        unsigned int *source;
+        unsigned int *target;
 
-        for (y = 0; y < height; y++)
+        busy = 1;
+        source = fs_mmap(memtarget, memids[front], 0);
+        target = fs_mmap(memtarget, memids[back], width * height * 4);
+
+        if (source && target)
         {
 
-            for (x = 0; x < width; x++)
+            unsigned int x;
+            unsigned int y;
+
+            for (y = 0; y < height; y++)
             {
 
-                if (right)
-                    target[x * height + height - 1 - y] = source[y * width + x];
-                else
-                    target[(width - 1 - x) * height + y] = source[y * width + x];
+                for (x = 0; x < width; x++)
+                {
+
+                    if (right)
+                        target[x * height + height - 1 - y] = source[y * width + x];
+                    else
+                        target[(width - 1 - x) * height + y] = source[y * width + x];
+
+                }
 
             }
 
         }
 
+        if (source)
+            fs_munmap(memtarget, memids[front]);
+
+        if (target)
+            fs_munmap(memtarget, memids[back]);
+
+        if (source && target)
+        {
+
+            unsigned int old = width;
+
+            width = height;
+            height = old;
+            front = back;
+
+            setsource();
+
+        }
+
+        else
+        {
+
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not rotate the image\n");
+
+        }
+
+        busy = 0;
+
     }
-
-    if (source)
-        fs_munmap(memtarget, memids[front]);
-
-    if (target)
-        fs_munmap(memtarget, memids[back]);
-
-    if (source && target)
-    {
-
-        unsigned int old = width;
-
-        width = height;
-        height = old;
-        front = back;
-
-        setsource();
-
-    }
-
-    else
-    {
-
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not rotate the image\n");
-
-    }
-
-    busy = 0;
 
 }
 
@@ -386,23 +391,41 @@ static unsigned int writefile(unsigned int target, unsigned int parent, char *na
 
     unsigned int id = fs_walk(target, parent, name);
 
-    if (id && !fs_remove(target, parent, id))
+    if (!id || fs_remove(target, parent, id))
+    {
+
+        id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
+
+        if (id)
+        {
+
+            buffer_clear(&output, sizeof (struct writer));
+
+            output.target = target;
+            output.id = id;
+            output.adlera = 1;
+            output.pixels = pixels;
+            output.stride = width * 4 + 1;
+
+            encodepng(&output);
+
+        }
+
+        else
+        {
+
+            return 0;
+
+        }
+
+    }
+
+    else
+    {
+
         return 0;
 
-    id = fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name));
-
-    if (!id)
-        return 0;
-
-    buffer_clear(&output, sizeof (struct writer));
-
-    output.target = target;
-    output.id = id;
-    output.adlera = 1;
-    output.pixels = pixels;
-    output.stride = width * 4 + 1;
-
-    encodepng(&output);
+    }
 
     return !output.failed;
 
@@ -452,40 +475,44 @@ static unsigned int writeimage(char *name)
 static void save(void)
 {
 
-    if (!loaded || busy || !ispng(path))
-        return;
+    if (loaded && !busy && ispng(path))
+    {
 
-    busy = 1;
-    writeimage(path);
-    busy = 0;
+        busy = 1;
+        writeimage(path);
+        busy = 0;
+
+    }
 
 }
 
 static void saveas(char *newpath)
 {
 
-    char name[256];
-
-    if (!loaded || busy)
-        return;
-
-    busy = 1;
-
-    if (ispng(newpath))
-        cstring_write_fmt(name, 256, 0, "%s\\0", newpath);
-    else
-        cstring_write_fmt(name, 256, 0, "%s.png\\0", newpath);
-
-    if (writeimage(name))
+    if (loaded && !busy)
     {
 
-        cstring_write_fmt(path, 256, 0, "%s\\0", name);
-        settitle();
-        setbuttons();
+        char name[256];
+
+        busy = 1;
+
+        if (ispng(newpath))
+            cstring_write_fmt(name, 256, 0, "%s\\0", newpath);
+        else
+            cstring_write_fmt(name, 256, 0, "%s.png\\0", newpath);
+
+        if (writeimage(name))
+        {
+
+            cstring_write_fmt(path, 256, 0, "%s\\0", name);
+            settitle();
+            setbuttons();
+
+        }
+
+        busy = 0;
 
     }
-
-    busy = 0;
 
 }
 
@@ -594,24 +621,27 @@ static void onpath(struct message *message)
     if (argument && !busy)
     {
 
-        if (choosing == CHOOSE_SAVE)
+        if (choosing != CHOOSE_SAVE)
+        {
+
+            choosing = 0;
+
+            if (loaded)
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= image source \"\"\n");
+
+            cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
+            showimage();
+
+        }
+
+        else
         {
 
             choosing = 0;
 
             saveas(argument->path);
 
-            return;
-
         }
-
-        choosing = 0;
-
-        if (loaded)
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= image source \"\"\n");
-
-        cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
-        showimage();
 
     }
 

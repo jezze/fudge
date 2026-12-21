@@ -12,16 +12,25 @@ static unsigned short extras[TEXT_EXTRAS] = {
 struct text_atlas *text_getatlas(struct text_font *font, unsigned int codepoint)
 {
 
-    unsigned int i;
-
-    if (codepoint < 0x80 || (codepoint >= 0xA0 && codepoint < TEXT_GLYPHS))
-        return &font->atlas[codepoint];
-
-    for (i = 0; i < TEXT_EXTRAS; i++)
+    if (codepoint >= 0x80 && (codepoint < 0xA0 || codepoint >= TEXT_GLYPHS))
     {
 
-        if (extras[i] == codepoint)
-            return &font->atlas[0x80 + i];
+        unsigned int i;
+
+        for (i = 0; i < TEXT_EXTRAS; i++)
+        {
+
+            if (extras[i] == codepoint)
+                return &font->atlas[0x80 + i];
+
+        }
+
+    }
+
+    else
+    {
+
+        return &font->atlas[codepoint];
 
     }
 
@@ -32,14 +41,6 @@ struct text_atlas *text_getatlas(struct text_font *font, unsigned int codepoint)
 unsigned int text_getrowinfo(struct text_rowinfo *rowinfo, struct text_font *font, char *text, unsigned int length, unsigned int wrap, unsigned int maxw, unsigned int offset)
 {
 
-    unsigned int foundspace = 0;
-    unsigned int foundchar = 0;
-    unsigned int si = 0;
-    unsigned int sw = 0;
-    unsigned int sh = 0;
-    unsigned int size;
-    unsigned int i;
-
     if (wrap == ATTR_WRAP_WORD && offset && text[offset - 1] != '\n')
     {
 
@@ -48,101 +49,118 @@ unsigned int text_getrowinfo(struct text_rowinfo *rowinfo, struct text_font *fon
 
     }
 
-    if (offset >= length)
-        return 0;
-
-    rowinfo->istart = offset;
-    rowinfo->iend = offset;
-    rowinfo->length = 0;
-    rowinfo->width = 0;
-    rowinfo->height = 0;
-    rowinfo->linebreak = 0;
-    rowinfo->lineheight = font->lineheight;
-
-    for (i = offset; i < length; i += size)
+    if (offset < length)
     {
 
-        unsigned int codepoint;
-        struct text_atlas *atlas;
+        unsigned int foundspace = 0;
+        unsigned int foundchar = 0;
+        unsigned int si = 0;
+        unsigned int sw = 0;
+        unsigned int sh = 0;
+        unsigned int size;
+        unsigned int i;
 
-        if ((unsigned char)text[i] < 0x80)
+        rowinfo->istart = offset;
+        rowinfo->iend = offset;
+        rowinfo->length = 0;
+        rowinfo->width = 0;
+        rowinfo->height = 0;
+        rowinfo->linebreak = 0;
+        rowinfo->lineheight = font->lineheight;
+
+        for (i = offset; i < length; i += size)
         {
 
-            codepoint = text[i];
-            size = 1;
+            unsigned int codepoint;
+            struct text_atlas *atlas;
 
-        }
-
-        else
-            size = utf8_read(text + i, length - i, &codepoint);
-
-        atlas = text_getatlas(font, codepoint);
-
-        if (text[i] == '\n')
-        {
-
-            rowinfo->iend = i;
-            rowinfo->length = rowinfo->iend - rowinfo->istart;
-            rowinfo->linebreak = 1;
-
-            return i + 1;
-
-        }
-
-        if (wrap == ATTR_WRAP_WORD)
-        {
-
-            if (text[i] == ' ')
+            if ((unsigned char)text[i] < 0x80)
             {
 
-                if (foundchar)
+                codepoint = text[i];
+                size = 1;
+
+            }
+
+            else
+                size = utf8_read(text + i, length - i, &codepoint);
+
+            atlas = text_getatlas(font, codepoint);
+
+            if (text[i] == '\n')
+            {
+
+                rowinfo->iend = i;
+                rowinfo->length = rowinfo->iend - rowinfo->istart;
+                rowinfo->linebreak = 1;
+
+                return i + 1;
+
+            }
+
+            if (wrap == ATTR_WRAP_WORD)
+            {
+
+                if (text[i] == ' ')
                 {
 
-                    foundspace = 1;
-                    si = i;
-                    sw = rowinfo->width;
-                    sh = rowinfo->height;
+                    if (foundchar)
+                    {
+
+                        foundspace = 1;
+                        si = i;
+                        sw = rowinfo->width;
+                        sh = rowinfo->height;
+
+                    }
+
+                }
+
+                else
+                {
+
+                    foundchar = 1;
 
                 }
 
             }
 
-            else
+            if (rowinfo->width + atlas->width > maxw && i > offset && wrap != ATTR_WRAP_NONE)
             {
 
-                foundchar = 1;
+                if (wrap == ATTR_WRAP_WORD && foundspace)
+                {
+
+                    rowinfo->width = sw;
+                    rowinfo->height = sh;
+                    i = si;
+
+                }
+
+                rowinfo->iend = i;
+                rowinfo->length = rowinfo->iend - rowinfo->istart;
+                rowinfo->linebreak = 1;
+
+                return i;
 
             }
 
-        }
-
-        if (rowinfo->width + atlas->width > maxw && i > offset && wrap != ATTR_WRAP_NONE)
-        {
-
-            if (wrap == ATTR_WRAP_WORD && foundspace)
-            {
-
-                rowinfo->width = sw;
-                rowinfo->height = sh;
-                i = si;
-
-            }
-
-            rowinfo->iend = i;
-            rowinfo->length = rowinfo->iend - rowinfo->istart;
-            rowinfo->linebreak = 1;
-
-            return i;
+            rowinfo->width = rowinfo->width + atlas->width;
+            rowinfo->height = util_max(rowinfo->height, atlas->height);
 
         }
 
-        rowinfo->width = rowinfo->width + atlas->width;
-        rowinfo->height = util_max(rowinfo->height, atlas->height);
+        rowinfo->iend = i;
+        rowinfo->length = rowinfo->iend - rowinfo->istart;
 
     }
 
-    rowinfo->iend = i;
-    rowinfo->length = rowinfo->iend - rowinfo->istart;
+    else
+    {
+
+        return 0;
+
+    }
 
     return length;
 
