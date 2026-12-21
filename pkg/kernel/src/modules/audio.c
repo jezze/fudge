@@ -33,7 +33,14 @@ static unsigned int onaudioconf(struct audio_interface *interface, unsigned int 
     if (interface->setformat && audioconf)
     {
 
-        return (interface->setformat(audioconf->rate, audioconf->channels, audioconf->bits)) ? MESSAGE_OK : MESSAGE_FAILED;
+        if (interface->setformat(audioconf->rate, audioconf->channels, audioconf->bits))
+        {
+
+            kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+
+            return MESSAGE_OK;
+
+        }
 
     }
 
@@ -67,6 +74,12 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
         switch (event)
         {
+
+        case MESSAGE_TYPE_LINK:
+            return kernel_linknode(resource, source);
+
+        case MESSAGE_TYPE_UNLINK:
+            return kernel_unlinknode(resource, source);
 
         case MESSAGE_TYPE_INFO:
             return oninfo(interface, source);

@@ -92,6 +92,7 @@ struct video
     struct blit_display blit;
     unsigned int channel;
     char device[DEVICENAME];
+    unsigned int connected;
 
 };
 
@@ -360,25 +361,39 @@ static unsigned int findvideo(unsigned int channel)
 
 }
 
-static void requestvideoinfo(unsigned int channel)
+static void requestvideoinfo(unsigned int index)
 {
 
     struct message_videoinfo videoinfo;
 
-    if (channel_request(channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
-        applyvideoinfo(findvideo(channel), &videoinfo);
+    if (channel_request(state.video[index].channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+    {
+
+        state.video[index].connected = videoinfo.connected;
+
+        applyvideoinfo(index, &videoinfo);
+
+    }
 
 }
 
-static void configurevideo(unsigned int channel)
+static void configurevideo(unsigned int index)
 {
 
-    unsigned char black[CMAPSIZE];
+    unsigned int channel = state.video[index].channel;
 
-    buffer_clear(black, CMAPSIZE);
-    channel_send(channel, MESSAGE_TYPE_VIDEOCMAP, CMAPSIZE, &black);
-    channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[0].videoconf);
-    requestvideoinfo(channel);
+    if (!index)
+    {
+
+        unsigned char black[CMAPSIZE];
+
+        buffer_clear(black, CMAPSIZE);
+        channel_send(channel, MESSAGE_TYPE_VIDEOCMAP, CMAPSIZE, &black);
+
+    }
+
+    channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[index].videoconf);
+    requestvideoinfo(index);
 
 }
 
@@ -390,17 +405,10 @@ static void setupvideos(void)
     for (i = 1; i < state.nvideos; i++)
     {
 
-        unsigned int channel = channel_lookup(state.video[i].device);
+        state.video[i].channel = channel_lookup(state.video[i].device);
 
-        state.video[i].channel = channel;
-
-        if (channel)
-        {
-
-            channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[i].videoconf);
-            requestvideoinfo(channel);
-
-        }
+        if (state.video[i].channel)
+            configurevideo(i);
 
     }
 
@@ -4421,7 +4429,7 @@ static void onmain(struct message *message)
 
         applyinputs();
         linkunits(MESSAGE_TYPE_LINK);
-        configurevideo(state.video[0].channel);
+        configurevideo(0);
         setupvideos();
         linkvideos(1);
 
@@ -5405,7 +5413,7 @@ static void applyconfig(struct message_videoconf *videoconf, unsigned int channe
     if (state.video[0].channel != channel || videoconf->width != state.video[0].videoconf.width || videoconf->height != state.video[0].videoconf.height || videoconf->bpp != state.video[0].videoconf.bpp)
     {
 
-        configurevideo(state.video[0].channel);
+        configurevideo(0);
 
     }
 
@@ -5429,6 +5437,41 @@ static void rescan(void)
 
 }
 
+static void followvideo(unsigned int index)
+{
+
+    struct video *video = &state.video[index];
+    struct message_videoinfo videoinfo;
+
+    if (channel_request(video->channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+    {
+
+        if (videoinfo.connected != video->connected)
+        {
+
+            configurevideo(index);
+
+        }
+
+        else if (index || videoinfo.framebuffer != (unsigned long)video->blit.framebuffer || videoinfo.width != video->blit.region.size.w || videoinfo.height != video->blit.region.size.h || videoinfo.bpp != video->blit.bpp)
+        {
+
+            applyvideoinfo(index, &videoinfo);
+
+        }
+
+        else
+        {
+
+            damagescreen();
+            redraw(1);
+
+        }
+
+    }
+
+}
+
 static void refreshvideos(void)
 {
 
@@ -5440,25 +5483,8 @@ static void refreshvideos(void)
     for (i = 0; i < VIDEOS; i++)
     {
 
-        unsigned int channel = state.video[i].channel;
-
-        if (!(changed & (1u << i)) || !channel)
-            continue;
-
-        if (i)
-        {
-
-            channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[i].videoconf);
-            requestvideoinfo(channel);
-
-        }
-
-        else
-        {
-
-            configurevideo(channel);
-
-        }
+        if ((changed & (1u << i)) && state.video[i].channel && (i || state.state != STATE_GRABBED))
+            followvideo(i);
 
     }
 
@@ -5519,7 +5545,7 @@ static void reconfigure(void)
 static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo)
 {
 
-    if (index != VIDEOS && videoinfo->width <= LINEBUFFER)
+    if (videoinfo->width <= LINEBUFFER)
     {
 
         if (!index)
@@ -5567,16 +5593,6 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
 
 }
 
-static void onvideoinfo(struct message *message)
-{
-
-    struct message_videoinfo videoinfo;
-
-    buffer_copy(&videoinfo, message->data, sizeof (struct message_videoinfo));
-    applyvideoinfo(findvideo(message->source), &videoinfo);
-
-}
-
 static void bindinput(unsigned int on)
 {
 
@@ -5588,7 +5604,6 @@ static void bindinput(unsigned int on)
     channel_bind(MESSAGE_TYPE_MOUSEPRESS, (on) ? onmousepress : 0);
     channel_bind(MESSAGE_TYPE_MOUSESCROLL, (on) ? onmousescroll : 0);
     channel_bind(MESSAGE_TYPE_MOUSERELEASE, (on) ? onmouserelease : 0);
-    channel_bind(MESSAGE_TYPE_VIDEOINFO, (on) ? onvideoinfo : 0);
 
 }
 
@@ -5932,7 +5947,7 @@ static void onwmungrab(struct message *message)
 
     ungrab();
     channel_send(message->source, MESSAGE_TYPE_WMACK, 0, 0);
-    configurevideo(state.video[0].channel);
+    configurevideo(0);
 
 }
 
@@ -5975,7 +5990,7 @@ static void ontaskexit(struct message *message)
         {
 
             ungrab();
-            configurevideo(state.video[0].channel);
+            configurevideo(0);
 
         }
 

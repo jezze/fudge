@@ -135,6 +135,8 @@ static unsigned int onvideoconf(struct video_interface *interface, unsigned int 
         if (interface->disable)
             interface->disable();
 
+        video_notifychange(interface);
+
         return MESSAGE_OK;
 
     }
@@ -146,6 +148,8 @@ static unsigned int onvideoconf(struct video_interface *interface, unsigned int 
             interface->setmode(videoconf->width, videoconf->height, videoconf->bpp);
         else
             interface->setmode(interface->preferredwidth, interface->preferredheight, videoconf->bpp);
+
+        video_notifychange(interface);
 
         return MESSAGE_OK;
 
