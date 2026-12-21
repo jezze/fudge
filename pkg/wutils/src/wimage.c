@@ -616,7 +616,7 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    struct message_path *argument = message_validate(message, MESSAGE_TYPE_PATH);
 
     if (argument && !busy)
     {
@@ -650,7 +650,7 @@ static void onpath(struct message *message)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
+    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
 
     if (event)
     {

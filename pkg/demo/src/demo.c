@@ -88,7 +88,7 @@ static void ontimertick(struct message *message)
 static void onkeypress(struct message *message)
 {
 
-    struct message_keypress *keypress = message_validate(MESSAGE_TYPE_KEYPRESS, message->data, message->length);
+    struct message_keypress *keypress = message_validate(message, MESSAGE_TYPE_KEYPRESS);
 
     if (keypress && keys_getcode(&keys, keypress->scancode, keypress->locks) == KEYS_KEY_ESCAPE)
         channel_close();
@@ -160,7 +160,7 @@ static void onmain(struct message *message)
 static void onvideoinfo(struct message *message)
 {
 
-    struct message_videoinfo *videoinfo = message_validate(MESSAGE_TYPE_VIDEOINFO, message->data, message->length);
+    struct message_videoinfo *videoinfo = message_validate(message, MESSAGE_TYPE_VIDEOINFO);
 
     if (videoinfo)
     {

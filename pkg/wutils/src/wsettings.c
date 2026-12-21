@@ -2461,7 +2461,7 @@ static void onchange(struct message *message)
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
 
     if (path)
     {
@@ -2638,7 +2638,7 @@ static void handleevent(unsigned int source, char *data, unsigned int count)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
+    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
 
     if (event)
         handleevent(message->source, (char *)(event + 1), event->length - 1);

@@ -196,7 +196,7 @@ static unsigned int oninfo(struct timer_interface *interface, struct message *me
 static unsigned int ontimerrequest(struct timer_interface *interface, struct message *message)
 {
 
-    struct message_timerrequest *timerrequest = message_validate(MESSAGE_TYPE_TIMERREQUEST, message->data, message->length);
+    struct message_timerrequest *timerrequest = message_validate(message, MESSAGE_TYPE_TIMERREQUEST);
 
     if (timerrequest)
         return request(interface, message->source, timerrequest);

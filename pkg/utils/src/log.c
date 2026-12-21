@@ -16,7 +16,7 @@ static unsigned int output;
 static void onloginfo(struct message *message)
 {
 
-    struct message_loginfo *loginfo = message_validate(MESSAGE_TYPE_LOGINFO, message->data, message->length);
+    struct message_loginfo *loginfo = message_validate(message, MESSAGE_TYPE_LOGINFO);
 
     if (loginfo && loginfo->level < LEVELS && config_getdecimal("level") >= loginfo->level)
     {

@@ -684,7 +684,7 @@ static void serve(struct message *message)
     {
 
     case MESSAGE_TYPE_CREATEREQUEST:
-        if ((createrequest = message_validate(MESSAGE_TYPE_CREATEREQUEST, message->data, message->length)))
+        if ((createrequest = message_validate(message, MESSAGE_TYPE_CREATEREQUEST)))
         {
 
             struct message_createresponse response;
@@ -698,13 +698,13 @@ static void serve(struct message *message)
         break;
 
     case MESSAGE_TYPE_READREQUEST:
-        if ((readrequest = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length)) && (data = page_address(readrequest->page)))
+        if ((readrequest = message_validate(message, MESSAGE_TYPE_READREQUEST)) && (data = page_address(readrequest->page)))
             channel_give(message->source, MESSAGE_TYPE_DATA, readnode(readrequest->id, readrequest->offset, readrequest->count, PAGE_SIZE, data), data);
 
         break;
 
     case MESSAGE_TYPE_REMOVEREQUEST:
-        if ((removerequest = message_validate(MESSAGE_TYPE_REMOVEREQUEST, message->data, message->length)))
+        if ((removerequest = message_validate(message, MESSAGE_TYPE_REMOVEREQUEST)))
         {
 
             struct message_removeresponse response;
@@ -718,7 +718,7 @@ static void serve(struct message *message)
         break;
 
     case MESSAGE_TYPE_STATREQUEST:
-        if ((statrequest = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length)))
+        if ((statrequest = message_validate(message, MESSAGE_TYPE_STATREQUEST)))
         {
 
             unsigned char buffer[MESSAGE_SIZE];
@@ -733,7 +733,7 @@ static void serve(struct message *message)
         break;
 
     case MESSAGE_TYPE_WALKREQUEST:
-        if ((walkrequest = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length)))
+        if ((walkrequest = message_validate(message, MESSAGE_TYPE_WALKREQUEST)))
         {
 
             struct message_walkresponse response;
@@ -747,7 +747,7 @@ static void serve(struct message *message)
         break;
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        if ((writerequest = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length)))
+        if ((writerequest = message_validate(message, MESSAGE_TYPE_WRITEREQUEST)))
         {
 
             struct message_writeresponse response;

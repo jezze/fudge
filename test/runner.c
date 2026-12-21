@@ -64,7 +64,7 @@ static void arm(unsigned int id, unsigned int ms)
 static unsigned int expired(struct message *message, unsigned int id)
 {
 
-    struct message_timerexpire *timerexpire = message_validate(MESSAGE_TYPE_TIMEREXPIRE, message->data, message->length);
+    struct message_timerexpire *timerexpire = message_validate(message, MESSAGE_TYPE_TIMEREXPIRE);
 
     return timer && message->source == timer && timerexpire && timerexpire->id == id;
 
@@ -163,7 +163,7 @@ static unsigned int run(unsigned int id, char *name)
             break;
 
         case MESSAGE_TYPE_NOTIFY:
-            notify = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
+            notify = message_validate(message, MESSAGE_TYPE_NOTIFY);
 
             if (notify)
                 report(name, notify->text, cstring_length(notify->text));
@@ -171,7 +171,7 @@ static unsigned int run(unsigned int id, char *name)
             break;
 
         case MESSAGE_TYPE_STATUS:
-            status = message_validate(MESSAGE_TYPE_STATUS, message->data, message->length);
+            status = message_validate(message, MESSAGE_TYPE_STATUS);
 
             arm(id, 0);
 

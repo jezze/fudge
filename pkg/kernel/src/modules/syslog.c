@@ -52,7 +52,7 @@ static void debuginterface_write(unsigned int level, unsigned int count, char *s
 static unsigned int onnotify(struct message *message)
 {
 
-    struct message_notify *request = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
+    struct message_notify *request = message_validate(message, MESSAGE_TYPE_NOTIFY);
 
     if (!request)
         return MESSAGE_FAILED;

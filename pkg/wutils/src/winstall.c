@@ -210,7 +210,7 @@ static void onmain(struct message *message)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(MESSAGE_TYPE_WMEVENT, message->data, message->length);
+    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
 
     if (event)
     {

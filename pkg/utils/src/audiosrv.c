@@ -426,7 +426,7 @@ static void trackdrift(struct device *device)
 static void ontimertick(struct message *message)
 {
 
-    struct message_timertick *timertick = message_validate(MESSAGE_TYPE_TIMERTICK, message->data, message->length);
+    struct message_timertick *timertick = message_validate(message, MESSAGE_TYPE_TIMERTICK);
 
     if (timertick)
     {

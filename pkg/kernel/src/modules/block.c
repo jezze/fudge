@@ -59,7 +59,7 @@ static unsigned int oninfo(struct block_interface *interface, struct message *me
 static unsigned int onblockrequest(struct block_interface *interface, struct message *message, unsigned int type)
 {
 
-    struct message_blockrequest *request = message_validate(message->type, message->data, message->length);
+    struct message_blockrequest *request = message_validate(message, message->type);
 
     if (interface->startsession && request)
     {

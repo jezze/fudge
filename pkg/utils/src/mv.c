@@ -7,7 +7,7 @@ static unsigned int paths;
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
 
     if (path)
     {

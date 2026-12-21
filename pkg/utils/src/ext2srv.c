@@ -1941,7 +1941,7 @@ static unsigned int createnode(unsigned int parentid, unsigned int type, char *n
 static void oncreaterequest(struct message *message)
 {
 
-    struct message_createrequest *request = message_validate(MESSAGE_TYPE_CREATEREQUEST, message->data, message->length);
+    struct message_createrequest *request = message_validate(message, MESSAGE_TYPE_CREATEREQUEST);
     struct message_createresponse response;
 
     response.id = (request && mode == EXT2_MOUNT_WRITE) ? createnode(request->parent, request->type, (char *)(request + 1), request->count) : 0;
@@ -1953,7 +1953,7 @@ static void oncreaterequest(struct message *message)
 static void onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
+    struct message_readrequest *request = message_validate(message, MESSAGE_TYPE_READREQUEST);
     void *data = (request) ? page_address(request->page) : 0;
 
     if (data)
@@ -2249,7 +2249,7 @@ static unsigned int removenode(unsigned int parentid, unsigned int id)
 static void onremoverequest(struct message *message)
 {
 
-    struct message_removerequest *request = message_validate(MESSAGE_TYPE_REMOVEREQUEST, message->data, message->length);
+    struct message_removerequest *request = message_validate(message, MESSAGE_TYPE_REMOVEREQUEST);
     struct message_removeresponse response;
 
     response.status = (request && mode == EXT2_MOUNT_WRITE) ? removenode(request->parent, request->id) : 0;
@@ -2262,7 +2262,7 @@ static void onstatrequest(struct message *message)
 {
 
     unsigned char data[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
+    struct message_statrequest *request = message_validate(message, MESSAGE_TYPE_STATREQUEST);
     struct message_statresponse *response = (struct message_statresponse *)data;
 
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
@@ -2274,7 +2274,7 @@ static void onstatrequest(struct message *message)
 static void onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
+    struct message_walkrequest *request = message_validate(message, MESSAGE_TYPE_WALKREQUEST);
     struct message_walkresponse response;
 
     response.id = (request) ? walk((request->parent) ? request->parent : 2, (char *)(request + 1), request->length) : 0;
@@ -2286,7 +2286,7 @@ static void onwalkrequest(struct message *message)
 static void onwriterequest(struct message *message)
 {
 
-    struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
+    struct message_writerequest *request = message_validate(message, MESSAGE_TYPE_WRITEREQUEST);
     void *data = (request) ? page_address(request->page) : 0;
     struct message_writeresponse response;
 

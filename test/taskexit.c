@@ -17,7 +17,7 @@ static unsigned int waitexit(unsigned int kernel, unsigned int target)
         if (!current)
             return 0;
 
-        taskexit = message_validate(MESSAGE_TYPE_TASKEXIT, current->data, current->length);
+        taskexit = message_validate(current, MESSAGE_TYPE_TASKEXIT);
 
         if (taskexit && taskexit->source == target)
             return taskexit->code == MESSAGE_STATUS_ABORTED;

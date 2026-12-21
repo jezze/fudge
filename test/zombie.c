@@ -57,7 +57,7 @@ static void onmain(struct message *message)
 
     }
 
-    status = message_validate(MESSAGE_TYPE_STATUS, current->data, current->length);
+    status = message_validate(current, MESSAGE_TYPE_STATUS);
 
     if (!status || status->code != MESSAGE_STATUS_OK)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "status was not ok\n");

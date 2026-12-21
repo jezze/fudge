@@ -161,9 +161,11 @@ unsigned int fs_sendpwd(unsigned int target, char *path)
 unsigned int fs_requestpwd(unsigned int target, char *buffer, unsigned int size)
 {
 
-    unsigned int count = channel_request(target, MESSAGE_TYPE_PWD, 0, 0, MESSAGE_TYPE_PWD, size, buffer);
+    struct message message;
 
-    return (message_validate(MESSAGE_TYPE_PWD, buffer, count)) ? count : 0;
+    message_init(&message, MESSAGE_TYPE_PWD, target, channel_request(target, MESSAGE_TYPE_PWD, 0, 0, MESSAGE_TYPE_PWD, size, buffer), buffer);
+
+    return (message_validate(&message, MESSAGE_TYPE_PWD)) ? message.length : 0;
 
 }
 
@@ -280,10 +282,14 @@ unsigned int fs_stat(unsigned int target, unsigned int id, struct record *record
 
     struct message_statrequest request;
     unsigned char data[MESSAGE_SIZE];
+    struct message message;
     struct message_statresponse *response;
 
     request.id = id;
-    response = message_validate(MESSAGE_TYPE_STATRESPONSE, data, channel_request(target, MESSAGE_TYPE_STATREQUEST, sizeof (struct message_statrequest), &request, MESSAGE_TYPE_STATRESPONSE, MESSAGE_SIZE, data));
+
+    message_init(&message, MESSAGE_TYPE_STATRESPONSE, target, channel_request(target, MESSAGE_TYPE_STATREQUEST, sizeof (struct message_statrequest), &request, MESSAGE_TYPE_STATRESPONSE, MESSAGE_SIZE, data), data);
+
+    response = message_validate(&message, MESSAGE_TYPE_STATRESPONSE);
 
     if (!response || response->count > sizeof (struct record))
         return 0;

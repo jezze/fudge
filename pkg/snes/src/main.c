@@ -359,7 +359,7 @@ static void fillaudio(void)
 static void ontimertick(struct message *message)
 {
 
-    struct message_timertick *timertick = message_validate(MESSAGE_TYPE_TIMERTICK, message->data, message->length);
+    struct message_timertick *timertick = message_validate(message, MESSAGE_TYPE_TIMERTICK);
     unsigned int elapsed;
 
     if (timertick)
@@ -717,7 +717,7 @@ static void release(unsigned int id)
 static void onkeypress(struct message *message)
 {
 
-    struct message_keypress *keypress = message_validate(MESSAGE_TYPE_KEYPRESS, message->data, message->length);
+    struct message_keypress *keypress = message_validate(message, MESSAGE_TYPE_KEYPRESS);
 
     if (keypress)
     {
@@ -733,7 +733,7 @@ static void onkeypress(struct message *message)
 static void onkeyrelease(struct message *message)
 {
 
-    struct message_keyrelease *keyrelease = message_validate(MESSAGE_TYPE_KEYRELEASE, message->data, message->length);
+    struct message_keyrelease *keyrelease = message_validate(message, MESSAGE_TYPE_KEYRELEASE);
 
     if (keyrelease)
     {
@@ -747,7 +747,7 @@ static void onkeyrelease(struct message *message)
 static void onwmkeypress(struct message *message)
 {
 
-    struct message_wmkeypress *wmkeypress = message_validate(MESSAGE_TYPE_WMKEYPRESS, message->data, message->length);
+    struct message_wmkeypress *wmkeypress = message_validate(message, MESSAGE_TYPE_WMKEYPRESS);
 
     if (wmkeypress)
     {
@@ -762,7 +762,7 @@ static void onwmkeypress(struct message *message)
 static void onwmkeyrelease(struct message *message)
 {
 
-    struct message_wmkeyrelease *wmkeyrelease = message_validate(MESSAGE_TYPE_WMKEYRELEASE, message->data, message->length);
+    struct message_wmkeyrelease *wmkeyrelease = message_validate(message, MESSAGE_TYPE_WMKEYRELEASE);
 
     if (wmkeyrelease)
     {
@@ -903,7 +903,7 @@ static unsigned int load(unsigned int source, struct message_path *rom)
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
 
     if (path && !started)
     {

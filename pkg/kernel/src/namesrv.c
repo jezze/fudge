@@ -206,7 +206,7 @@ static void initdevicerecord(struct record *record, struct resource *device, uns
 static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
+    struct message_readrequest *request = message_validate(message, MESSAGE_TYPE_READREQUEST);
 
     if (request)
     {
@@ -249,7 +249,7 @@ static unsigned int onreadrequest(struct message *message)
 static unsigned int onstatrequest(struct message *message)
 {
 
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
+    struct message_statrequest *request = message_validate(message, MESSAGE_TYPE_STATREQUEST);
     unsigned char buffer[sizeof (struct message_statresponse) + sizeof (struct record)];
     struct message_statresponse *response = (struct message_statresponse *)buffer;
     struct record *record = (struct record *)(response + 1);
@@ -279,7 +279,7 @@ static unsigned int onstatrequest(struct message *message)
 static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
+    struct message_walkrequest *request = message_validate(message, MESSAGE_TYPE_WALKREQUEST);
     struct message_walkresponse response;
 
     if (request)

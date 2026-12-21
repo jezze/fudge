@@ -28,7 +28,7 @@ static unsigned int oninfo(struct audio_interface *interface, struct message *me
 static unsigned int onaudioconf(struct audio_interface *interface, struct message *message)
 {
 
-    struct message_audioconf *audioconf = message_validate(MESSAGE_TYPE_AUDIOCONF, message->data, message->length);
+    struct message_audioconf *audioconf = message_validate(message, MESSAGE_TYPE_AUDIOCONF);
 
     if (interface->setformat && audioconf)
     {

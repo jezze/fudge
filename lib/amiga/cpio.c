@@ -307,7 +307,7 @@ static unsigned int write(unsigned int id, void *buffer, unsigned int count, uns
 static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
+    struct message_readrequest *request = message_validate(message, MESSAGE_TYPE_READREQUEST);
 
     if (request)
     {
@@ -352,7 +352,7 @@ static unsigned int onstatrequest(struct message *message)
 {
 
     unsigned char buffer[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
+    struct message_statrequest *request = message_validate(message, MESSAGE_TYPE_STATREQUEST);
     struct message_statresponse *response = (struct message_statresponse *)buffer;
 
     if (request)
@@ -371,7 +371,7 @@ static unsigned int onstatrequest(struct message *message)
 static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
+    struct message_walkrequest *request = message_validate(message, MESSAGE_TYPE_WALKREQUEST);
     struct message_walkresponse response;
 
     if (request)
@@ -395,7 +395,7 @@ static unsigned int onwalkrequest(struct message *message)
 static unsigned int onwriterequest(struct message *message)
 {
 
-    struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
+    struct message_writerequest *request = message_validate(message, MESSAGE_TYPE_WRITEREQUEST);
     struct message_writeresponse response;
 
     if (request)

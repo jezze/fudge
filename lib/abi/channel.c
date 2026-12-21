@@ -69,7 +69,7 @@ static void apply(struct message *message)
         break;
 
     case MESSAGE_TYPE_PIPE:
-        received = message_validate(MESSAGE_TYPE_PIPE, message->data, message->length);
+        received = message_validate(message, MESSAGE_TYPE_PIPE);
 
         if (received)
         {
@@ -171,13 +171,13 @@ static void unhandled(struct message *message)
     {
 
     case MESSAGE_TYPE_READREQUEST:
-        readrequest = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
+        readrequest = message_validate(message, MESSAGE_TYPE_READREQUEST);
         data = (readrequest) ? page_address(readrequest->page) : 0;
 
         break;
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        writerequest = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
+        writerequest = message_validate(message, MESSAGE_TYPE_WRITEREQUEST);
         data = (writerequest) ? page_address(writerequest->page) : 0;
 
         break;
@@ -235,7 +235,7 @@ static void dispatch(struct message *message)
         if (!message->length)
             place(message->source, MESSAGE_TYPE_PWD, cstring_length_zero(fs_getpwd()), fs_getpwd(), 0);
 
-        if (message_validate(MESSAGE_TYPE_PWD, message->data, message->length))
+        if (message_validate(message, MESSAGE_TYPE_PWD))
             fs_setpwd(message->data);
 
         break;
@@ -286,12 +286,17 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
     if (event == MESSAGE_TYPE_NOTIFY)
     {
 
-        struct message_notify *message = message_validate(MESSAGE_TYPE_NOTIFY, data, count);
+        struct message message;
+        struct message_notify *request;
 
-        if (!message)
+        message_init(&message, event, owner, count, data);
+
+        request = message_validate(&message, MESSAGE_TYPE_NOTIFY);
+
+        if (!request)
             return 0;
 
-        if (message->level <= MESSAGE_NOTIFY_ERROR && exitcode == MESSAGE_STATUS_OK)
+        if (request->level <= MESSAGE_NOTIFY_ERROR && exitcode == MESSAGE_STATUS_OK)
             exitcode = MESSAGE_STATUS_ERROR;
 
     }

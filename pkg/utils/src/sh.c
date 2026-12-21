@@ -818,7 +818,7 @@ static void sendconsole(unsigned char *data, unsigned int count)
 static void onconsoledata(struct message *message)
 {
 
-    struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
+    struct message_consoledata *consoledata = message_validate(message, MESSAGE_TYPE_CONSOLEDATA);
 
     if (consoledata)
     {
@@ -881,7 +881,7 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
 
     if (path)
     {
@@ -914,7 +914,7 @@ static void onpath(struct message *message)
 static void onstatus(struct message *message)
 {
 
-    struct message_status *status = message_validate(MESSAGE_TYPE_STATUS, message->data, message->length);
+    struct message_status *status = message_validate(message, MESSAGE_TYPE_STATUS);
 
     if (status && job_exit(&job, message->source, status->code) && status->code == MESSAGE_STATUS_EXIT)
     {

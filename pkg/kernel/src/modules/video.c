@@ -127,7 +127,7 @@ static unsigned int onvideocmap(struct video_interface *interface, struct messag
 static unsigned int onvideoconf(struct video_interface *interface, struct message *message)
 {
 
-    struct message_videoconf *videoconf = message_validate(MESSAGE_TYPE_VIDEOCONF, message->data, message->length);
+    struct message_videoconf *videoconf = message_validate(message, MESSAGE_TYPE_VIDEOCONF);
 
     if (videoconf && !videoconf->bpp)
     {
@@ -162,7 +162,7 @@ static unsigned int onvideoconf(struct video_interface *interface, struct messag
 static unsigned int onvideoflush(struct video_interface *interface, struct message *message)
 {
 
-    struct message_videoflush *videoflush = message_validate(MESSAGE_TYPE_VIDEOFLUSH, message->data, message->length);
+    struct message_videoflush *videoflush = message_validate(message, MESSAGE_TYPE_VIDEOFLUSH);
 
     if (interface->flush && videoflush)
     {

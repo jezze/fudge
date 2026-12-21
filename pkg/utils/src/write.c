@@ -43,7 +43,7 @@ static void onrecord(struct message *message)
     if (message->type == MESSAGE_TYPE_NOTIFY)
     {
 
-        struct message_notify *notify = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
+        struct message_notify *notify = message_validate(message, MESSAGE_TYPE_NOTIFY);
 
         if (notify)
             store(message->source, notify->text, cstring_length(notify->text));
@@ -96,7 +96,7 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
+    struct message_path *argument = message_validate(message, MESSAGE_TYPE_PATH);
 
     if (argument)
     {

@@ -65,7 +65,7 @@ unsigned int system_runv(unsigned int target, char *fmt, void **args)
                 break;
 
             case MESSAGE_TYPE_STATUS:
-                status = message_validate(MESSAGE_TYPE_STATUS, message->data, message->length);
+                status = message_validate(message, MESSAGE_TYPE_STATUS);
 
                 return status && status->code == MESSAGE_STATUS_OK;
 

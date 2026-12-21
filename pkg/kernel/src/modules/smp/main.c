@@ -183,7 +183,7 @@ static unsigned int restore(unsigned int icore)
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct message_core *request = message_validate(message->type, message->data, message->length);
+    struct message_core *request = message_validate(message, message->type);
 
     if (request)
     {
