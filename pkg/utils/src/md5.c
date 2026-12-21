@@ -15,24 +15,27 @@ static void onpath(struct message *message)
 {
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
-    char data[MESSAGE_SIZE];
-    unsigned int offset;
-    unsigned int count;
 
-    if (!path)
-        return;
-
-    if (!path->id)
+    if (path)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+        char data[MESSAGE_SIZE];
+        unsigned int offset;
+        unsigned int count;
 
-        return;
+        if (!path->id)
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+
+            return;
+
+        }
+
+        for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
+            md5_read(&sum, data, count);
 
     }
-
-    for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
-        md5_read(&sum, data, count);
 
 }
 

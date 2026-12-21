@@ -626,56 +626,58 @@ static void onpath(struct message *message)
 
     struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!argument || path[0])
-        return;
+    if (argument && !path[0])
+    {
 
-    keyboard = channel_lookup(config_getstring("keyboard-service"));
-    timer = channel_lookup(config_getstring("timer-service"));
-    video = channel_lookup(config_getstring("video-service"));
-    wm = channel_lookup(config_getstring("wm-service"));
-    config = channel_lookup(config_getstring("config-service"));
+        keyboard = channel_lookup(config_getstring("keyboard-service"));
+        timer = channel_lookup(config_getstring("timer-service"));
+        video = channel_lookup(config_getstring("video-service"));
+        wm = channel_lookup(config_getstring("wm-service"));
+        config = channel_lookup(config_getstring("config-service"));
 
-    readconfig();
-    buffer_write(path, 128, argument->path, cstring_length_zero(argument->path), 0);
+        readconfig();
+        buffer_write(path, 128, argument->path, cstring_length_zero(argument->path), 0);
 
-    if (!keyboard || !timer || !video)
-        return;
+        if (!keyboard || !timer || !video)
+            return;
 
-    if (!argument->id)
-        return;
+        if (!argument->id)
+            return;
 
-    setupaudio();
-    setsavepath(argument->path);
-    load(argument->target, argument->id);
-    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-    channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
-    channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
-    channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
-    channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
+        setupaudio();
+        setsavepath(argument->path);
+        load(argument->target, argument->id);
+        channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+        channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
+        channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
+        channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
+        channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
 
-    if (wm && createscreen())
-        showwindow();
-    else
-        enterfullscreen();
+        if (wm && createscreen())
+            showwindow();
+        else
+            enterfullscreen();
 
-    if (config)
-        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("gameboy"), "gameboy");
+        if (config)
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("gameboy"), "gameboy");
 
-    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-    run();
-    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
-    checksave();
+        channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+        run();
+        channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+        checksave();
 
-    if (config)
-        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
 
-    if (fullscreen)
-        leavefullscreen();
+        if (fullscreen)
+            leavefullscreen();
 
-    if (screen)
-        channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+        if (screen)
+            channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
-    destroyscreen();
+        destroyscreen();
+
+    }
 
 }
 

@@ -2299,95 +2299,98 @@ static void onconsoledata(struct message *message)
 {
 
     struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
-    unsigned int i;
 
-    if (!consoledata)
-        return;
-
-    for (i = 0; i < consoledata->count; i++)
+    if (consoledata)
     {
 
-        unsigned char c = consoledata->data[i];
-        unsigned int previous = lastbyte;
+        unsigned int i;
 
-        lastbyte = c;
-
-        if (escaped == 1)
+        for (i = 0; i < consoledata->count; i++)
         {
 
-            escaped = 0;
+            unsigned char c = consoledata->data[i];
+            unsigned int previous = lastbyte;
 
-            if (c == '[')
+            lastbyte = c;
+
+            if (escaped == 1)
             {
 
-                mode = beforeescape.mode;
-                cursor = beforeescape.cursor;
-                wantcolumn = beforeescape.wantcolumn;
-                count = beforeescape.count;
-                operator = beforeescape.operator;
-                pending = beforeescape.pending;
-                linecount = beforeescape.linecount;
-                escaped = 2;
-                nparams = 0;
+                escaped = 0;
 
-                buffer_clear(params, sizeof (params));
+                if (c == '[')
+                {
+
+                    mode = beforeescape.mode;
+                    cursor = beforeescape.cursor;
+                    wantcolumn = beforeescape.wantcolumn;
+                    count = beforeescape.count;
+                    operator = beforeescape.operator;
+                    pending = beforeescape.pending;
+                    linecount = beforeescape.linecount;
+                    escaped = 2;
+                    nparams = 0;
+
+                    buffer_clear(params, sizeof (params));
+
+                    continue;
+
+                }
+
+            }
+
+            if (escaped >= 2)
+            {
+
+                if (cstring_isdigit(c) && nparams < PARAMS)
+                    params[nparams] = params[nparams] * 10 + cstring_toint(c);
+                else if (c == ';')
+                    nparams++;
+
+                if (c >= 0x40 && c <= 0x7E)
+                {
+
+                    escaped = 0;
+
+                    if (c == 't' && params[0] == 48)
+                        setsize(params[1], params[2]);
+                    else
+                        onkey(translate(c));
+
+                }
 
                 continue;
 
             }
 
-        }
-
-        if (escaped >= 2)
-        {
-
-            if (cstring_isdigit(c) && nparams < PARAMS)
-                params[nparams] = params[nparams] * 10 + cstring_toint(c);
-            else if (c == ';')
-                nparams++;
-
-            if (c >= 0x40 && c <= 0x7E)
+            if (c == 0x1B)
             {
 
-                escaped = 0;
+                beforeescape.mode = mode;
+                beforeescape.cursor = cursor;
+                beforeescape.wantcolumn = wantcolumn;
+                beforeescape.count = count;
+                beforeescape.operator = operator;
+                beforeescape.pending = pending;
+                beforeescape.linecount = linecount;
+                escaped = 1;
 
-                if (c == 't' && params[0] == 48)
-                    setsize(params[1], params[2]);
-                else
-                    onkey(translate(c));
+                onkey(c);
 
             }
 
-            continue;
+            else if (!(c == 0x0A && previous == 0x0D))
+            {
+
+                onkey(c);
+
+            }
 
         }
 
-        if (c == 0x1B)
-        {
-
-            beforeescape.mode = mode;
-            beforeescape.cursor = cursor;
-            beforeescape.wantcolumn = wantcolumn;
-            beforeescape.count = count;
-            beforeescape.operator = operator;
-            beforeescape.pending = pending;
-            beforeescape.linecount = linecount;
-            escaped = 1;
-
-            onkey(c);
-
-        }
-
-        else if (!(c == 0x0A && previous == 0x0D))
-        {
-
-            onkey(c);
-
-        }
+        render();
 
     }
-
-    render();
 
 }
 
@@ -2410,27 +2413,29 @@ static void onpath(struct message *message)
 
     struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!argument)
-        return;
-
-    if (path[0] || modified)
+    if (argument)
     {
 
-        setmessage("Only one file can be edited\\0", (void *)0, (void *)0, (void *)0);
+        if (path[0] || modified)
+        {
+
+            setmessage("Only one file can be edited\\0", (void *)0, (void *)0, (void *)0);
+
+        }
+
+        else
+        {
+
+            cstring_write_fmt(path, PATHSIZE, 0, "%s\\0", argument->path);
+            loadfile();
+
+        }
+
+        redraw = REDRAW_ALL;
+
+        render();
 
     }
-
-    else
-    {
-
-        cstring_write_fmt(path, PATHSIZE, 0, "%s\\0", argument->path);
-        loadfile();
-
-    }
-
-    redraw = REDRAW_ALL;
-
-    render();
 
 }
 

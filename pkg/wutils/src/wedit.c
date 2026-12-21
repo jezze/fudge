@@ -424,25 +424,27 @@ static void onpath(struct message *message)
 
     struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!argument || saving || (path[0] && !choosing))
-        return;
-
-    if (choosing == CHOOSE_SAVE)
+    if (argument && !saving && (!path[0] || choosing))
     {
+
+        if (choosing == CHOOSE_SAVE)
+        {
+
+            choosing = 0;
+
+            saveas(argument->path);
+
+            return;
+
+        }
 
         choosing = 0;
 
-        saveas(argument->path);
-
-        return;
+        clearfile();
+        cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
+        showfile();
 
     }
-
-    choosing = 0;
-
-    clearfile();
-    cstring_write_fmt(path, 256, 0, "%s\\0", argument->path);
-    showfile();
 
 }
 

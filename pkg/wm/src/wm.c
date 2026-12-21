@@ -5004,61 +5004,64 @@ static void ontouchframe(struct message *message)
 {
 
     struct message_touchframe *frame = message_validate(MESSAGE_TYPE_TOUCHFRAME, message->data, message->length);
-    struct input *input = findinput(message->source);
-    unsigned int count;
-    unsigned int i;
-    unsigned int j;
 
-    if (!frame)
-        return;
-
-    count = util_min(frame->count, MESSAGE_TOUCHPOINTS);
-    touch.speed = (input) ? input->speed : MOUSE_NORMAL;
-    touch.source = message->source;
-
-    if (frame->time != touch.time)
-        flushtouch();
-
-    touch.time = frame->time;
-
-    for (i = 0; i < TOUCH_CONTACTS; i++)
+    if (frame)
     {
 
-        struct touchcontact *slot = &touch.contacts[i];
+        struct input *input = findinput(message->source);
+        unsigned int count;
+        unsigned int i;
+        unsigned int j;
 
-        if (!slot->active)
-            continue;
+        count = util_min(frame->count, MESSAGE_TOUCHPOINTS);
+        touch.speed = (input) ? input->speed : MOUSE_NORMAL;
+        touch.source = message->source;
 
-        for (j = 0; j < count; j++)
+        if (frame->time != touch.time)
+            flushtouch();
+
+        touch.time = frame->time;
+
+        for (i = 0; i < TOUCH_CONTACTS; i++)
         {
 
-            if (frame->points[j].id == slot->id)
-                break;
+            struct touchcontact *slot = &touch.contacts[i];
+
+            if (!slot->active)
+                continue;
+
+            for (j = 0; j < count; j++)
+            {
+
+                if (frame->points[j].id == slot->id)
+                    break;
+
+            }
+
+            if (j == count)
+            {
+
+                struct touchevent event = gettouchevent(frame, slot->id, 0, slot->lastx, slot->lasty);
+
+                handlecontact(input, &event);
+
+            }
 
         }
 
-        if (j == count)
+        for (i = 0; i < count; i++)
         {
 
-            struct touchevent event = gettouchevent(frame, slot->id, 0, slot->lastx, slot->lasty);
+            struct touchevent event = gettouchevent(frame, frame->points[i].id, 1, frame->points[i].x, frame->points[i].y);
 
             handlecontact(input, &event);
 
         }
 
-    }
-
-    for (i = 0; i < count; i++)
-    {
-
-        struct touchevent event = gettouchevent(frame, frame->points[i].id, 1, frame->points[i].x, frame->points[i].y);
-
-        handlecontact(input, &event);
+        if (frame->button != touch.button)
+            handlebutton(frame->button);
 
     }
-
-    if (frame->button != touch.button)
-        handlebutton(frame->button);
 
 }
 
@@ -5734,19 +5737,21 @@ static void ontaskexit(struct message *message)
 
     struct message_taskexit *taskexit = message_validate(MESSAGE_TYPE_TASKEXIT, message->data, message->length);
 
-    if (!taskexit)
-        return;
-
-    if (state.state == STATE_GRABBED && state.grabsource == taskexit->source)
+    if (taskexit)
     {
 
-        ungrab();
-        configurevideo(state.video[0].channel);
+        if (state.state == STATE_GRABBED && state.grabsource == taskexit->source)
+        {
+
+            ungrab();
+            configurevideo(state.video[0].channel);
+
+        }
+
+        if (pool_nextsource(0, taskexit->source))
+            unmapsource(taskexit->source);
 
     }
-
-    if (pool_nextsource(0, taskexit->source))
-        unmapsource(taskexit->source);
 
 }
 

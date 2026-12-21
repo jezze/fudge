@@ -509,20 +509,22 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    if (!path->id)
+    if (path)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+        if (!path->id)
+        {
 
-        return;
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+
+            return;
+
+        }
+
+        if (audio || lookup(message->source))
+            playwav(message->source, path->path, path->target, path->id);
 
     }
-
-    if (audio || lookup(message->source))
-        playwav(message->source, path->path, path->target, path->id);
 
 }
 

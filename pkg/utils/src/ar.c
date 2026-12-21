@@ -628,29 +628,32 @@ static void onpath(struct message *message)
 {
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
-    unsigned int length;
 
-    if (!path)
-        return;
-
-    length = cstring_length_zero(path->path);
-
-    if (npaths < PATHS && pathcount + length <= PATHDATASIZE)
+    if (path)
     {
 
-        pathoffsets[npaths] = pathcount;
-        pathtargets[npaths] = path->target;
-        pathparents[npaths] = path->parent;
-        pathids[npaths] = path->id;
-        pathcount += buffer_write(pathdata, PATHDATASIZE, path->path, length, pathcount);
-        npaths++;
+        unsigned int length;
 
-    }
+        length = cstring_length_zero(path->path);
 
-    else
-    {
+        if (npaths < PATHS && pathcount + length <= PATHDATASIZE)
+        {
 
-        npaths = PATHS + 1;
+            pathoffsets[npaths] = pathcount;
+            pathtargets[npaths] = path->target;
+            pathparents[npaths] = path->parent;
+            pathids[npaths] = path->id;
+            pathcount += buffer_write(pathdata, PATHDATASIZE, path->path, length, pathcount);
+            npaths++;
+
+        }
+
+        else
+        {
+
+            npaths = PATHS + 1;
+
+        }
 
     }
 

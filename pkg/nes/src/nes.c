@@ -799,73 +799,75 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path || started)
-        return;
-
-    started = 1;
-    timer = channel_lookup(config_getstring("timer-service"));
-    keyboard = channel_lookup(config_getstring("keyboard-service"));
-    video = channel_lookup(config_getstring("video-service"));
-    wm = channel_lookup(config_getstring("wm-service"));
-    config = channel_lookup(config_getstring("config-service"));
-
-    readconfig();
-
-    if (!keyboard || !timer || !video)
+    if (path && !started)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
+        started = 1;
+        timer = channel_lookup(config_getstring("timer-service"));
+        keyboard = channel_lookup(config_getstring("keyboard-service"));
+        video = channel_lookup(config_getstring("video-service"));
+        wm = channel_lookup(config_getstring("wm-service"));
+        config = channel_lookup(config_getstring("config-service"));
 
-        return;
+        readconfig();
+
+        if (!keyboard || !timer || !video)
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not find the keyboard, timer or video service\n");
+
+            return;
+
+        }
+
+        if (!port_init())
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
+
+            return;
+
+        }
+
+        setupaudio();
+
+        if (load(message->source, path))
+        {
+
+            channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+            channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
+            channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
+            channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
+            channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
+
+            if (wm && createscreen())
+                showwindow(path->path);
+            else
+                enterfullscreen();
+
+            if (config)
+                channel_send(config, MESSAGE_TYPE_LINK, cstring_length("nes"), "nes");
+
+            channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+            run();
+            channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+            checksave();
+
+            if (config)
+                channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+            if (fullscreen)
+                leavefullscreen();
+
+            if (screen)
+                channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
+
+        }
+
+        destroyscreen();
+        port_destroy();
 
     }
-
-    if (!port_init())
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No mem: file could be mapped\n");
-
-        return;
-
-    }
-
-    setupaudio();
-
-    if (load(message->source, path))
-    {
-
-        channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-        channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
-        channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
-        channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
-        channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
-
-        if (wm && createscreen())
-            showwindow(path->path);
-        else
-            enterfullscreen();
-
-        if (config)
-            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("nes"), "nes");
-
-        channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-        run();
-        channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
-        checksave();
-
-        if (config)
-            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
-
-        if (fullscreen)
-            leavefullscreen();
-
-        if (screen)
-            channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
-
-    }
-
-    destroyscreen();
-    port_destroy();
 
 }
 

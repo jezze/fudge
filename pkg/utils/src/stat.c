@@ -6,32 +6,34 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    if (path->id)
+    if (path)
     {
 
-        struct record record;
-
-        if (fs_stat(path->target, path->id, &record))
+        if (path->id)
         {
 
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "{\n");
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  id \"%u\"\n", &record.id);
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  name \"%w\"\n", record.name, &record.length);
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  type \"%s\"\n", (record.type == RECORD_TYPE_DIRECTORY) ? "directory" : "file");
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  size \"%u\"\n", &record.size);
-            channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "}\n");
+            struct record record;
+
+            if (fs_stat(path->target, path->id, &record))
+            {
+
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "{\n");
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  id \"%u\"\n", &record.id);
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  name \"%w\"\n", record.name, &record.length);
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  type \"%s\"\n", (record.type == RECORD_TYPE_DIRECTORY) ? "directory" : "file");
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "  size \"%u\"\n", &record.size);
+                channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "}\n");
+
+            }
 
         }
 
-    }
+        else
+        {
 
-    else
-    {
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+        }
 
     }
 

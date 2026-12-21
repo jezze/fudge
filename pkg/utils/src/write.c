@@ -95,71 +95,74 @@ static void onpath(struct message *message)
 {
 
     struct message_path *argument = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
-    unsigned int create = config_getdecimal("create");
-    unsigned int append = config_getdecimal("append");
-    unsigned int parent;
-    char *path;
-    char *name;
 
-    if (!argument)
-        return;
-
-    path = argument->path;
-    name = path + fs_dirlength(path);
-    target = argument->target;
-    id = argument->id;
-    offset = 0;
-
-    if (!create && !append)
+    if (argument)
     {
 
-        if (!id)
+        unsigned int create = config_getdecimal("create");
+        unsigned int append = config_getdecimal("append");
+        unsigned int parent;
+        char *path;
+        char *name;
+
+        path = argument->path;
+        name = path + fs_dirlength(path);
+        target = argument->target;
+        id = argument->id;
+        offset = 0;
+
+        if (!create && !append)
+        {
+
+            if (!id)
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
+
+            return;
+
+        }
+
+        parent = argument->parent;
+
+        if (!parent)
+        {
+
+            id = 0;
+
             channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
 
-        return;
+            return;
+
+        }
+
+        if (id && append)
+        {
+
+            struct record record;
+
+            if (fs_stat(target, id, &record))
+                offset = record.size;
+
+            return;
+
+        }
+
+        if (id && !fs_remove(target, parent, id))
+        {
+
+            id = 0;
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
+
+            return;
+
+        }
+
+        id = (cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
+
+        if (!id)
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
     }
-
-    parent = argument->parent;
-
-    if (!parent)
-    {
-
-        id = 0;
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path);
-
-        return;
-
-    }
-
-    if (id && append)
-    {
-
-        struct record record;
-
-        if (fs_stat(target, id, &record))
-            offset = record.size;
-
-        return;
-
-    }
-
-    if (id && !fs_remove(target, parent, id))
-    {
-
-        id = 0;
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be replaced: %s\n", path);
-
-        return;
-
-    }
-
-    id = (cstring_length(name)) ? fs_create(target, parent, RECORD_TYPE_NORMAL, name, cstring_length(name)) : 0;
-
-    if (!id)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
 
 }
 

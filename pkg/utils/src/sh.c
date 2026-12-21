@@ -798,32 +798,35 @@ static void onconsoledata(struct message *message)
 {
 
     struct message_consoledata *consoledata = message_validate(MESSAGE_TYPE_CONSOLEDATA, message->data, message->length);
-    unsigned int start = 0;
-    unsigned int i;
 
-    if (!consoledata)
-        return;
-
-    for (i = 0; i < consoledata->count; i++)
+    if (consoledata)
     {
 
-        if (consoledata->data[i] != 0x03)
-            continue;
+        unsigned int start = 0;
+        unsigned int i;
+
+        for (i = 0; i < consoledata->count; i++)
+        {
+
+            if (consoledata->data[i] != 0x03)
+                continue;
+
+            if (i > start)
+                sendconsole(consoledata->data + start, i - start);
+
+            if (interrupts++)
+                job_kill(&job);
+            else
+                job_sendall(&job, MESSAGE_TYPE_INTERRUPT, 0, 0);
+
+            start = i + 1;
+
+        }
 
         if (i > start)
             sendconsole(consoledata->data + start, i - start);
 
-        if (interrupts++)
-            job_kill(&job);
-        else
-            job_sendall(&job, MESSAGE_TYPE_INTERRUPT, 0, 0);
-
-        start = i + 1;
-
     }
-
-    if (i > start)
-        sendconsole(consoledata->data + start, i - start);
 
 }
 
@@ -858,26 +861,29 @@ static void onpath(struct message *message)
 {
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
-    char data[MESSAGE_SIZE];
-    unsigned int offset;
-    unsigned int count;
 
-    if (!path)
-        return;
-
-    if (!path->id)
+    if (path)
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+        char data[MESSAGE_SIZE];
+        unsigned int offset;
+        unsigned int count;
 
-        return;
+        if (!path->id)
+        {
+
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+
+            return;
+
+        }
+
+        for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
+            append(data, count);
+
+        append("\n", 1);
 
     }
-
-    for (offset = 0; (count = fs_read(path->target, path->id, data, MESSAGE_SIZE, offset)); offset += count)
-        append(data, count);
-
-    append("\n", 1);
 
 }
 

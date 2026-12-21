@@ -9,15 +9,17 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
+    if (path)
+    {
 
-    paths++;
+        paths++;
 
-    if (paths == 1)
-        buffer_copy(&from, path, sizeof (struct message_path));
-    else if (paths == 2 && system_run(message->source, "cp \"%s\" \"%s\"", from.path, path->path))
-        system_run(message->source, "rm \"%s\"", from.path);
+        if (paths == 1)
+            buffer_copy(&from, path, sizeof (struct message_path));
+        else if (paths == 2 && system_run(message->source, "cp \"%s\" \"%s\"", from.path, path->path))
+            system_run(message->source, "rm \"%s\"", from.path);
+
+    }
 
 }
 

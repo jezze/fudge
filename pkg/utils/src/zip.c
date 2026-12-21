@@ -708,17 +708,19 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    if (paths < 2)
+    if (path)
     {
 
-        buffer_copy((paths) ? &destination : &archive, path, sizeof (struct message_path));
+        if (paths < 2)
+        {
+
+            buffer_copy((paths) ? &destination : &archive, path, sizeof (struct message_path));
+
+        }
+
+        paths++;
 
     }
-
-    paths++;
 
 }
 

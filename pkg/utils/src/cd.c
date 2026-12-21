@@ -6,46 +6,48 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    if (path->target)
+    if (path)
     {
 
-        struct record record;
-
-        if (path->id && fs_stat(path->target, path->id, &record) && record.type != RECORD_TYPE_DIRECTORY)
+        if (path->target)
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a directory: %s\n", path->path);
+            struct record record;
 
-        }
+            if (path->id && fs_stat(path->target, path->id, &record) && record.type != RECORD_TYPE_DIRECTORY)
+            {
 
-        else if (path->id)
-        {
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Not a directory: %s\n", path->path);
 
-            unsigned int length = cstring_length(path->path);
-            char *slash = (length && path->path[length - 1] != '/' && path->path[length - 1] != ':') ? "/" : "";
-            char pwd[MESSAGE_PATHSIZE];
+            }
 
-            cstring_write_fmt(pwd, MESSAGE_PATHSIZE, 0, "%s%s\\0", path->path, slash);
-            fs_sendpwd(message->source, pwd);
+            else if (path->id)
+            {
+
+                unsigned int length = cstring_length(path->path);
+                char *slash = (length && path->path[length - 1] != '/' && path->path[length - 1] != ':') ? "/" : "";
+                char pwd[MESSAGE_PATHSIZE];
+
+                cstring_write_fmt(pwd, MESSAGE_PATHSIZE, 0, "%s%s\\0", path->path, slash);
+                fs_sendpwd(message->source, pwd);
+
+            }
+
+            else
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", path->path);
+
+            }
 
         }
 
         else
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Directory not found: %s\n", path->path);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path->path);
 
         }
-
-    }
-
-    else
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path->path);
 
     }
 

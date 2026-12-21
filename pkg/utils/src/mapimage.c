@@ -491,13 +491,15 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
+    if (path)
+    {
 
-    if (!paths)
-        buffer_copy(&from, path, sizeof (struct message_path));
+        if (!paths)
+            buffer_copy(&from, path, sizeof (struct message_path));
 
-    paths++;
+        paths++;
+
+    }
 
 }
 

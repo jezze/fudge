@@ -2261,53 +2261,56 @@ static void onpath(struct message *message)
 {
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
-    struct opened opened;
 
-    if (!path)
-        return;
-
-    if (isselecting)
+    if (path)
     {
 
-        isselecting = 0;
+        struct opened opened;
 
-        if (nfiles && selectingfile == areas[area].file)
-            edit(wm, &selecting, path->path, 1);
+        if (isselecting)
+        {
 
-        return;
+            isselecting = 0;
+
+            if (nfiles && selectingfile == areas[area].file)
+                edit(wm, &selecting, path->path, 1);
+
+            return;
+
+        }
+
+        opened = openschema(path->path);
+
+        if (opened.error && wm)
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, path->path);
+        else if (opened.error && !pending[0])
+            cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, path->path);
+
+        if (!wm)
+            return;
+
+        if (opened.file < nfiles)
+        {
+
+            setarea((isopening) ? findarea(opened.file) : area);
+            sendareas();
+            render();
+
+        }
+
+        else
+        {
+
+            if (nareas)
+                setarea(area);
+
+            render();
+
+        }
+
+        isopening = 0;
 
     }
-
-    opened = openschema(path->path);
-
-    if (opened.error && wm)
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "%s: %s\n", opened.error, path->path);
-    else if (opened.error && !pending[0])
-        cstring_write_fmt(pending, LABEL_SIZE, 0, "%s: %s\\0", opened.error, path->path);
-
-    if (!wm)
-        return;
-
-    if (opened.file < nfiles)
-    {
-
-        setarea((isopening) ? findarea(opened.file) : area);
-        sendareas();
-        render();
-
-    }
-
-    else
-    {
-
-        if (nareas)
-            setarea(area);
-
-        render();
-
-    }
-
-    isopening = 0;
 
 }
 

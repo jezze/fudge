@@ -4033,19 +4033,21 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    if (npaths < PATHS)
+    if (path)
     {
 
-        paths[npaths] = addname(path->path, cstring_length_zero(path->path) - 1);
-        pathtargets[npaths] = path->target;
-        pathids[npaths] = path->id;
+        if (npaths < PATHS)
+        {
+
+            paths[npaths] = addname(path->path, cstring_length_zero(path->path) - 1);
+            pathtargets[npaths] = path->target;
+            pathids[npaths] = path->id;
+
+        }
+
+        npaths++;
 
     }
-
-    npaths++;
 
 }
 

@@ -8,20 +8,22 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    paths++;
-
-    if (!path->id)
+    if (path)
     {
 
-        char *name = path->path + fs_dirlength(path->path);
+        paths++;
 
-        if (!path->parent)
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
-        else if (!cstring_length(name) || !fs_create(path->target, path->parent, RECORD_TYPE_NORMAL, name, cstring_length(name)))
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path->path);
+        if (!path->id)
+        {
+
+            char *name = path->path + fs_dirlength(path->path);
+
+            if (!path->parent)
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+            else if (!cstring_length(name) || !fs_create(path->target, path->parent, RECORD_TYPE_NORMAL, name, cstring_length(name)))
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path->path);
+
+        }
 
     }
 

@@ -770,24 +770,33 @@ static void onpath(struct message *message)
 
     struct message_path *path = message_validate(MESSAGE_TYPE_PATH, message->data, message->length);
 
-    if (!path)
-        return;
-
-    if (path->target)
+    if (path)
     {
 
-        if (path->id)
+        if (path->target)
         {
 
-            static char buffer[INPUT_SIZE];
-            unsigned int count = fs_read_full(path->target, path->id, buffer, INPUT_SIZE - 1, 0);
-
-            if (count)
+            if (path->id)
             {
 
-                buffer[count] = '\0';
+                static char buffer[INPUT_SIZE];
+                unsigned int count = fs_read_full(path->target, path->id, buffer, INPUT_SIZE - 1, 0);
 
-                parse(message->source, buffer, config_getstring("query"));
+                if (count)
+                {
+
+                    buffer[count] = '\0';
+
+                    parse(message->source, buffer, config_getstring("query"));
+
+                }
+
+            }
+
+            else
+            {
+
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
             }
 
@@ -796,16 +805,9 @@ static void onpath(struct message *message)
         else
         {
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path->path);
 
         }
-
-    }
-
-    else
-    {
-
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", path->path);
 
     }
 
