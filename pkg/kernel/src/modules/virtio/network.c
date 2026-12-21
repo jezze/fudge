@@ -5,6 +5,9 @@
 #include "virtio.h"
 
 #define FEATURE_MAC                     (1 << 5)
+#define FEATURE_STATUS                  (1 << 16)
+#define CONFIG_STATUS                   6
+#define STATUS_LINKUP                   (1 << 0)
 #define BUFFERSIZE                      2048
 #define RXBUFFERS                       16
 #define TXBUFFERS                       16
@@ -24,9 +27,17 @@ static unsigned char mac[6];
 static struct virtio_device device;
 static unsigned int headersize;
 static unsigned int ready;
+static unsigned int features;
 static unsigned int msi;
 static unsigned int txnext;
 static unsigned int txpending;
+
+static unsigned int islinked(void)
+{
+
+    return !(features & FEATURE_STATUS) || (virtio_getconfig(&device, CONFIG_STATUS) & STATUS_LINKUP);
+
+}
 
 static void handleirq(unsigned int irq)
 {
@@ -51,6 +62,7 @@ static void handleirq(unsigned int irq)
     }
 
     virtio_notify(&rxqueue);
+    ethernet_setconnected(&ethernetinterface, islinked());
 
 }
 
@@ -124,7 +136,9 @@ static void driver_reset(unsigned int id)
 
     headersize = (device.modern) ? 12 : 10;
 
-    if (virtio_negotiate(&device, FEATURE_MAC) & FEATURE_MAC)
+    features = virtio_negotiate(&device, FEATURE_MAC | FEATURE_STATUS);
+
+    if (features & FEATURE_MAC)
     {
 
         unsigned int i;
@@ -146,6 +160,7 @@ static void driver_reset(unsigned int id)
 
         }
 
+        ethernetinterface.connected = islinked();
         ready = 1;
 
     }

@@ -211,6 +211,7 @@ unsigned int virtio_setup(struct virtio_device *device, unsigned int id)
     {
 
         device->io = pci_getbar(id, 0);
+        device->config = device->io + VIRTIO_REG_CONFIG;
 
         return device->io != 0;
 
@@ -314,7 +315,7 @@ unsigned char virtio_getconfig(struct virtio_device *device, unsigned int offset
     if (device->modern)
         return (device->config) ? read8(device->config + offset) : 0;
 
-    return io_inb(device->io + VIRTIO_REG_CONFIG + offset);
+    return io_inb(device->config + offset);
 
 }
 
@@ -332,7 +333,7 @@ void virtio_setconfig(struct virtio_device *device, unsigned int offset, unsigne
     else
     {
 
-        io_outb(device->io + VIRTIO_REG_CONFIG + offset, value);
+        io_outb(device->config + offset, value);
 
     }
 
@@ -421,7 +422,10 @@ static unsigned int setvectors(struct virtio_device *device, unsigned int queues
     if (device->modern)
     {
 
-        write16(device->common + COMMON_CONFIGVECTOR, VIRTIO_NOVECTOR);
+        write16(device->common + COMMON_CONFIGVECTOR, 0);
+
+        if (read16(device->common + COMMON_CONFIGVECTOR) != 0)
+            return 0;
 
         for (i = 0; i < queues; i++)
         {
@@ -439,7 +443,10 @@ static unsigned int setvectors(struct virtio_device *device, unsigned int queues
     else
     {
 
-        io_outw(device->io + VIRTIO_REG_CONFIGVECTOR, VIRTIO_NOVECTOR);
+        io_outw(device->io + VIRTIO_REG_CONFIGVECTOR, 0);
+
+        if (io_inw(device->io + VIRTIO_REG_CONFIGVECTOR) != 0)
+            return 0;
 
         for (i = 0; i < queues; i++)
         {
@@ -451,6 +458,8 @@ static unsigned int setvectors(struct virtio_device *device, unsigned int queues
                 return 0;
 
         }
+
+        device->config = device->io + VIRTIO_REG_MSIXCONFIG;
 
     }
 
@@ -489,6 +498,9 @@ void virtio_unsetinterrupt(struct virtio_device *device, unsigned int msi, void 
 
         pci_unsetmsix(device->id);
         apic_unsetroutine(msi, routine);
+
+        if (!device->modern)
+            device->config = device->io + VIRTIO_REG_CONFIG;
 
     }
 

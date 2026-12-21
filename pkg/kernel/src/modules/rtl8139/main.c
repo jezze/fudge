@@ -67,6 +67,7 @@
 #define REG_CONFIG1                     0x52
 #define REG_TIMERINT                    0x54
 #define REG_MSR                         0x58
+#define REG_MSR_LINKDOWN                (1 << 2)
 #define REG_CONFIG3                     0x59
 #define REG_CONFIG4                     0x5A
 #define REG_MULINT                      0x5C
@@ -157,6 +158,13 @@ static void settx(void)
 
 }
 
+static unsigned int islinked(void)
+{
+
+    return !(io_inb(io + REG_MSR) & REG_MSR_LINKDOWN);
+
+}
+
 static void handleirq(unsigned int irq)
 {
 
@@ -216,6 +224,7 @@ static void handleirq(unsigned int irq)
     {
 
         io_outw(io + REG_ISR, REG_ISR_PUN);
+        ethernet_setconnected(&ethernetinterface, islinked());
 
     }
 
@@ -307,6 +316,8 @@ static void driver_reset(unsigned int id)
     settx();
     enable();
     pci_setmaster(id);
+
+    ethernetinterface.connected = islinked();
 
 }
 

@@ -10,6 +10,7 @@
 #define VIRTIO_REG_CONFIGVECTOR         0x14
 #define VIRTIO_REG_QUEUEVECTOR          0x16
 #define VIRTIO_REG_CONFIG               0x14
+#define VIRTIO_REG_MSIXCONFIG           0x18
 #define VIRTIO_STATUS_ACKNOWLEDGE       0x01
 #define VIRTIO_STATUS_DRIVER            0x02
 #define VIRTIO_STATUS_DRIVEROK          0x04
@@ -18,7 +19,6 @@
 #define VIRTIO_DESC_NEXT                0x01
 #define VIRTIO_DESC_WRITE               0x02
 #define VIRTIO_AVAIL_NOINTERRUPT        0x01
-#define VIRTIO_NOVECTOR                 0xFFFF
 #define VIRTIO_QUEUESIZE                256
 #define VIRTIO_QUEUEMEMORY              0x4000
 #define VIRTIO_TYPE_NETWORK             1

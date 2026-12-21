@@ -29,6 +29,8 @@ static unsigned int oninfo(struct ethernet_interface *interface, unsigned int so
 
         struct message_ethernetinfo ethernetinfo;
 
+        ethernetinfo.connected = interface->connected;
+
         interface->getmac(ethernetinfo.address);
 
         return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo);
@@ -79,6 +81,20 @@ void ethernet_notifydata(struct ethernet_interface *interface, void *buffer, uns
 
 }
 
+void ethernet_setconnected(struct ethernet_interface *interface, unsigned int connected)
+{
+
+    if (interface->connected != connected)
+    {
+
+        interface->connected = connected;
+
+        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+
+    }
+
+}
+
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
@@ -100,6 +116,7 @@ void ethernet_initinterface(struct ethernet_interface *interface, void (*getmac)
 
     resource_init(&interface->resource, RESOURCE_ETHERNETINTERFACE, interface, operands_place);
 
+    interface->connected = 1;
     interface->getmac = getmac;
     interface->send = send;
 

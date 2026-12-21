@@ -30,6 +30,9 @@
 #define FRAMESIZE                       1514
 #define MINFRAMESIZE                    60
 #define PACKETMULTIPLE                  64
+#define NOTIFICATION_TYPE               0xA1
+#define NOTIFICATION_CONNECTION         0x00
+#define NOTIFICATIONSIZE                8
 
 struct functions
 {
@@ -198,6 +201,16 @@ static void onreceive(unsigned int id, void *data, unsigned int count)
 
 }
 
+static void onnotification(unsigned int id, void *data, unsigned int count)
+{
+
+    unsigned char *notification = data;
+
+    if (count >= NOTIFICATIONSIZE && notification[0] == NOTIFICATION_TYPE && notification[1] == NOTIFICATION_CONNECTION)
+        ethernet_setconnected(&ethernetinterface, notification[2] & 1);
+
+}
+
 static void ethernetinterface_getmac(unsigned char address[6])
 {
 
@@ -281,6 +294,7 @@ static void driver_attach(unsigned int id)
     }
 
     ethernet_registerinterface(&ethernetinterface);
+    usb_listen(id, onnotification);
 
 }
 
@@ -290,6 +304,7 @@ static void driver_detach(unsigned int id)
     if (!ready)
         return;
 
+    usb_unlisten(id);
     ethernet_unregisterinterface(&ethernetinterface);
     usb_unlistenbulk(id);
 

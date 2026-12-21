@@ -332,6 +332,7 @@ struct message_ethernetinfo
 {
 
     unsigned char address[6];
+    unsigned int connected;
 
 };
 
