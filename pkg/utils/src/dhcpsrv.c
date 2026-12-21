@@ -24,6 +24,7 @@ struct lease
 static struct socket local;
 static struct socket server;
 static struct socket broadcast;
+static unsigned int changed;
 
 static void settimeout(unsigned int timer, unsigned int ms)
 {
@@ -259,6 +260,13 @@ static unsigned int exchange(unsigned int ethernet, unsigned int timer, unsigned
 
         }
 
+        else if (message->type == MESSAGE_TYPE_CHANGE)
+        {
+
+            changed = 1;
+
+        }
+
         else if (message->source == ethernet && message->type == MESSAGE_TYPE_DATA)
         {
 
@@ -298,37 +306,104 @@ static unsigned int writelease(char *data, unsigned int size, char *device, stru
 
 }
 
-static unsigned int waitdevice(char *path)
+static unsigned int findunit(char *path)
 {
 
     char name[UNITSIZE];
     unsigned int length = buffer_findbyte(path, cstring_length(path), '/');
-    unsigned int unit;
-    unsigned int target;
 
     cstring_write_fmt(name, UNITSIZE, 0, "%w\\0", path, &length);
 
-    unit = channel_lookup(name);
+    return channel_lookup(name);
 
-    if (unit)
+}
+
+static unsigned int isconnected(unsigned int ethernet)
+{
+
+    struct message_ethernetinfo ethernetinfo;
+
+    return channel_request(ethernet, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo) && ethernetinfo.connected;
+
+}
+
+static unsigned int getlease(unsigned int source, unsigned int ethernet, char *device)
+{
+
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    struct mtwist_state state;
+    struct lease lease;
+    unsigned int reply;
+
+    buffer_clear(&lease, sizeof (struct lease));
+    mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
+
+    lease.xid = mtwist_rand(&state);
+
+    socket_resolvelocal(ethernet, &local);
+
+    reply = exchange(ethernet, timer, DHCP_DISCOVER, &lease);
+
+    if (reply == DHCP_OFFER)
+        reply = exchange(ethernet, timer, DHCP_REQUEST, &lease);
+
+    if (timer)
+        settimeout(timer, 0);
+
+    if (reply == DHCP_ACK)
     {
 
-        channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+        unsigned int config = channel_lookup(config_getstring("config-service"));
+        char data[512];
 
-        while (!(target = channel_lookup(path)) && channel_poll(unit, MESSAGE_TYPE_CHANGE));
+        if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
+            channel_notify(source, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
+        else
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
 
-        channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+        return 1;
 
     }
 
-    else
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
+
+    return 0;
+
+}
+
+static void serve(unsigned int source, char *device)
+{
+
+    unsigned int ethernet = 0;
+    unsigned int leased = 0;
+
+    do
     {
 
-        return channel_lookup(path);
+        unsigned int found = channel_lookup(device);
 
-    }
+        changed = 0;
 
-    return target;
+        if (found != ethernet)
+        {
+
+            ethernet = found;
+            leased = 0;
+
+            if (ethernet)
+                channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
+
+        }
+
+        if (!ethernet || !isconnected(ethernet))
+            leased = 0;
+        else if (!leased)
+            leased = getlease(source, ethernet, device);
+
+    } while (changed || channel_poll(0, MESSAGE_TYPE_CHANGE));
+
+    if (ethernet)
+        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }
 
@@ -341,61 +416,21 @@ static void onmain(struct message *message)
     if (cstring_match(system_address(device, config_getstring("type"), "type", type, 16), "dynamic"))
     {
 
-        unsigned int ethernet;
+        unsigned int unit = findunit(device);
 
-        ethernet = waitdevice(device);
-
-        if (ethernet)
+        if (unit)
         {
 
             unsigned char haddress[ETHERNET_ADDRSIZE] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-            unsigned int timer = channel_lookup(config_getstring("timer-service"));
-            struct mtwist_state state;
-            struct lease lease;
-            unsigned int reply;
-
-            buffer_clear(&lease, sizeof (struct lease));
-            mtwist_seed1(&state, system_unixtime(config_getstring("clock-service")));
-
-            lease.xid = mtwist_rand(&state);
 
             socket_bind_ipv4s(&local, "0.0.0.0");
             socket_bind_udpv(&local, DHCP_CLIENTPORT);
             socket_bind_ipv4s(&broadcast, "255.255.255.255");
             socket_bind_udpv(&broadcast, DHCP_SERVERPORT);
             buffer_copy(broadcast.haddress, haddress, ETHERNET_ADDRSIZE);
-            socket_resolvelocal(ethernet, &local);
-            channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
-
-            reply = exchange(ethernet, timer, DHCP_DISCOVER, &lease);
-
-            if (reply == DHCP_OFFER)
-                reply = exchange(ethernet, timer, DHCP_REQUEST, &lease);
-
-            if (timer)
-                settimeout(timer, 0);
-
-            channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
-
-            if (reply == DHCP_ACK)
-            {
-
-                unsigned int config = channel_lookup(config_getstring("config-service"));
-                char data[512];
-
-                if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
-                    channel_notify(message->source, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
-                else
-                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
-
-            }
-
-            else
-            {
-
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
-
-            }
+            channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+            serve(message->source, device);
+            channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
 
         }
 
