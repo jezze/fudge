@@ -141,8 +141,6 @@ static void onmain(struct message *message)
 
             message_init(&reply, MESSAGE_TYPE_VIDEOINFO, video, sizeof (struct message_videoinfo), &videoinfo);
 
-            reply.page = 0;
-
             onvideoinfo(&reply);
 
         }

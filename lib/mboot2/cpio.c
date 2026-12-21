@@ -427,23 +427,23 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    switch (event)
+    switch (message->type)
     {
 
     case MESSAGE_TYPE_READREQUEST:
-        return onreadrequest(source, count, data);
+        return onreadrequest(message->source, message->length, message->data);
 
     case MESSAGE_TYPE_STATREQUEST:
-        return onstatrequest(source, count, data);
+        return onstatrequest(message->source, message->length, message->data);
 
     case MESSAGE_TYPE_WALKREQUEST:
-        return onwalkrequest(source, count, data);
+        return onwalkrequest(message->source, message->length, message->data);
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        return onwriterequest(source, count, data);
+        return onwriterequest(message->source, message->length, message->data);
 
     }
 

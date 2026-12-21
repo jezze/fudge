@@ -17,17 +17,17 @@ static void (*assigncorecallback)(unsigned int itask);
 static struct resource events;
 static struct service eventservice;
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    switch (event)
+    switch (message->type)
     {
 
     case MESSAGE_TYPE_LINK:
-        return kernel_linknode(&events, source);
+        return kernel_linknode(&events, message->source);
 
     case MESSAGE_TYPE_UNLINK:
-        return kernel_unlinknode(&events, source);
+        return kernel_unlinknode(&events, message->source);
 
     }
 
@@ -434,7 +434,18 @@ unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int
 
     struct resource *resource = pool_getnoderesource(target);
 
-    return (resource && resource->place) ? resource->place(target, source, event, count, data) : MESSAGE_FAILED;
+    if (resource && resource->place)
+    {
+
+        struct message message;
+
+        message_init(&message, event, source, count, data);
+
+        return resource->place(target, &message);
+
+    }
+
+    return MESSAGE_FAILED;
 
 }
 

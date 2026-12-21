@@ -26,7 +26,7 @@ struct resource
     void *data;
     unsigned int inode;
     struct list links;
-    unsigned int (*place)(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data);
+    unsigned int (*place)(unsigned int target, struct message *message);
 
 };
 
@@ -36,5 +36,5 @@ void resource_lock(void);
 void resource_unlock(void);
 void resource_register(struct resource *resource);
 void resource_unregister(struct resource *resource);
-void resource_init(struct resource *resource, unsigned int type, void *data, unsigned int (*place)(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data));
+void resource_init(struct resource *resource, unsigned int type, void *data, unsigned int (*place)(unsigned int target, struct message *message));
 void resource_setup(void);

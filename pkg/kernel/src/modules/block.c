@@ -101,7 +101,7 @@ static unsigned int onblockrequest(struct block_interface *interface, unsigned i
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
     struct resource *resource = pool_getnoderesource(target);
@@ -111,23 +111,23 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
         struct block_interface *interface = resource->data;
 
-        switch (event)
+        switch (message->type)
         {
 
         case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, source);
+            return kernel_linknode(resource, message->source);
 
         case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, source);
+            return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, source);
+            return oninfo(interface, message->source);
 
         case MESSAGE_TYPE_BLOCKREADREQUEST:
-            return onblockrequest(interface, source, event, BLOCK_TYPE_READ, count, data);
+            return onblockrequest(interface, message->source, message->type, BLOCK_TYPE_READ, message->length, message->data);
 
         case MESSAGE_TYPE_BLOCKWRITEREQUEST:
-            return onblockrequest(interface, source, event, BLOCK_TYPE_WRITE, count, data);
+            return onblockrequest(interface, message->source, message->type, BLOCK_TYPE_WRITE, message->length, message->data);
 
         }
 

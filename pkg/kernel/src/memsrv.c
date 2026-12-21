@@ -995,14 +995,14 @@ static unsigned int handle(unsigned int source, unsigned int event, unsigned int
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
     unsigned int status;
 
     spinlock_acquire(&spinlock);
 
-    status = handle(source, event, count, data);
+    status = handle(message->source, message->type, message->length, message->data);
 
     spinlock_release(&spinlock);
 

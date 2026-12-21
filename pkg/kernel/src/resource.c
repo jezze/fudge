@@ -70,7 +70,7 @@ void resource_unregister(struct resource *resource)
 
 }
 
-void resource_init(struct resource *resource, unsigned int type, void *data, unsigned int (*place)(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data))
+void resource_init(struct resource *resource, unsigned int type, void *data, unsigned int (*place)(unsigned int target, struct message *message))
 {
 
     list_inititem(&resource->item, resource);

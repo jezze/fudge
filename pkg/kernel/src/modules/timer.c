@@ -205,7 +205,7 @@ static unsigned int ontimerrequest(struct timer_interface *interface, unsigned i
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
     struct resource *resource = pool_getnoderesource(target);
@@ -215,22 +215,22 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
         struct timer_interface *interface = resource->data;
 
-        switch (event)
+        switch (message->type)
         {
 
         case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, source);
+            return kernel_linknode(resource, message->source);
 
         case MESSAGE_TYPE_UNLINK:
-            unlink(interface, source);
+            unlink(interface, message->source);
 
-            return kernel_unlinknode(resource, source);
+            return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, source);
+            return oninfo(interface, message->source);
 
         case MESSAGE_TYPE_TIMERREQUEST:
-            return ontimerrequest(interface, source, count, data);
+            return ontimerrequest(interface, message->source, message->length, message->data);
 
         }
 

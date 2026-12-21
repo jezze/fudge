@@ -138,12 +138,12 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
 
-    return (mailbox) ? mailbox_place(mailbox, 0, source, event, count, data) : MESSAGE_FAILED;
+    return (mailbox) ? mailbox_place(mailbox, 0, message->source, message->type, message->length, message->data) : MESSAGE_FAILED;
 
 }
 

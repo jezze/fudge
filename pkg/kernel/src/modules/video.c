@@ -177,7 +177,7 @@ static unsigned int onvideoflush(struct video_interface *interface, unsigned int
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
     struct resource *resource = pool_getnoderesource(target);
@@ -187,32 +187,32 @@ static unsigned int operands_place(unsigned int target, unsigned int source, uns
 
         struct video_interface *interface = resource->data;
 
-        if (interface->detect && (event == MESSAGE_TYPE_INFO || event == MESSAGE_TYPE_VIDEOCONF || event == MESSAGE_TYPE_VIDEOMODEREQUEST))
+        if (interface->detect && (message->type == MESSAGE_TYPE_INFO || message->type == MESSAGE_TYPE_VIDEOCONF || message->type == MESSAGE_TYPE_VIDEOMODEREQUEST))
             interface->detect();
 
-        switch (event)
+        switch (message->type)
         {
 
         case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, source);
+            return kernel_linknode(resource, message->source);
 
         case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, source);
+            return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, source);
+            return oninfo(interface, message->source);
 
         case MESSAGE_TYPE_VIDEOCMAP:
-            return onvideocmap(interface, source, count, data);
+            return onvideocmap(interface, message->source, message->length, message->data);
 
         case MESSAGE_TYPE_VIDEOCONF:
-            return onvideoconf(interface, source, count, data);
+            return onvideoconf(interface, message->source, message->length, message->data);
 
         case MESSAGE_TYPE_VIDEOFLUSH:
-            return onvideoflush(interface, source, count, data);
+            return onvideoflush(interface, message->source, message->length, message->data);
 
         case MESSAGE_TYPE_VIDEOMODEREQUEST:
-            return onvideomoderequest(interface, source);
+            return onvideomoderequest(interface, message->source);
 
         }
 

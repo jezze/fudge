@@ -180,15 +180,15 @@ static unsigned int restore(unsigned int icore)
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct message_core *request = message_validate(event, data, count);
+    struct message_core *request = message_validate(message->type, message->data, message->length);
 
     if (request)
     {
 
-        switch (event)
+        switch (message->type)
         {
 
         case MESSAGE_TYPE_COREISOLATE:

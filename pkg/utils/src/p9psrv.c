@@ -792,7 +792,6 @@ static void onrequest(struct message *message)
 
             message_init(&queued, request->type, request->source, request->length, request->data);
 
-            queued.page = 0;
             requestfirst = (requestfirst + 1) % REQUESTS;
             requestcount--;
 

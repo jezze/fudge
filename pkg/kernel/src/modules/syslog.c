@@ -63,20 +63,20 @@ static unsigned int onnotify(unsigned int source, unsigned int count, void *data
 
 }
 
-static unsigned int operands_place(unsigned int target, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    switch (event)
+    switch (message->type)
     {
 
     case MESSAGE_TYPE_LINK:
-        return kernel_linknode(&server, source);
+        return kernel_linknode(&server, message->source);
 
     case MESSAGE_TYPE_UNLINK:
-        return kernel_unlinknode(&server, source);
+        return kernel_unlinknode(&server, message->source);
 
     case MESSAGE_TYPE_NOTIFY:
-        return onnotify(source, count, data);
+        return onnotify(message->source, message->length, message->data);
 
     }
 

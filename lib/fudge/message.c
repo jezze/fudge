@@ -24,6 +24,7 @@ void message_init(struct message *message, unsigned int event, unsigned int sour
     message->source = source;
     message->length = length;
     message->data = data;
+    message->page = 0;
 
 }
 
