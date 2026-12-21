@@ -165,7 +165,7 @@ unsigned int fs_requestpwd(unsigned int target, char *buffer, unsigned int size)
 
     message_init(&message, MESSAGE_TYPE_PWD, target, channel_request(target, MESSAGE_TYPE_PWD, 0, 0, MESSAGE_TYPE_PWD, size, buffer), buffer);
 
-    return (message_validate(&message, MESSAGE_TYPE_PWD)) ? message.length : 0;
+    return (message_validate(&message)) ? message.length : 0;
 
 }
 
@@ -289,7 +289,7 @@ unsigned int fs_stat(unsigned int target, unsigned int id, struct record *record
 
     message_init(&message, MESSAGE_TYPE_STATRESPONSE, target, channel_request(target, MESSAGE_TYPE_STATREQUEST, sizeof (struct message_statrequest), &request, MESSAGE_TYPE_STATRESPONSE, MESSAGE_SIZE, data), data);
 
-    response = message_validate(&message, MESSAGE_TYPE_STATRESPONSE);
+    response = message_validate(&message);
 
     if (!response || response->count > sizeof (struct record))
         return 0;

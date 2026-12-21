@@ -299,7 +299,7 @@ static void press(unsigned int id, unsigned int mod)
 static void onkeypress(struct message *message)
 {
 
-    struct message_keypress *keypress = message_validate(message, MESSAGE_TYPE_KEYPRESS);
+    struct message_keypress *keypress = message_validate(message);
 
     if (keypress)
     {
@@ -315,7 +315,7 @@ static void onkeypress(struct message *message)
 static void onkeyrelease(struct message *message)
 {
 
-    struct message_keyrelease *keyrelease = message_validate(message, MESSAGE_TYPE_KEYRELEASE);
+    struct message_keyrelease *keyrelease = message_validate(message);
 
     if (keyrelease)
     {
@@ -329,7 +329,7 @@ static void onkeyrelease(struct message *message)
 static void onwmkeypress(struct message *message)
 {
 
-    struct message_wmkeypress *wmkeypress = message_validate(message, MESSAGE_TYPE_WMKEYPRESS);
+    struct message_wmkeypress *wmkeypress = message_validate(message);
 
     if (wmkeypress)
     {
@@ -344,7 +344,7 @@ static void onwmkeypress(struct message *message)
 static void onwmkeyrelease(struct message *message)
 {
 
-    struct message_wmkeyrelease *wmkeyrelease = message_validate(message, MESSAGE_TYPE_WMKEYRELEASE);
+    struct message_wmkeyrelease *wmkeyrelease = message_validate(message);
 
     if (wmkeyrelease)
     {
@@ -492,7 +492,7 @@ static void sendaudio(void)
 static void ontimertick(struct message *message)
 {
 
-    struct message_timertick *timertick = message_validate(message, MESSAGE_TYPE_TIMERTICK);
+    struct message_timertick *timertick = message_validate(message);
 
     if (timertick)
     {

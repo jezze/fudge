@@ -60,7 +60,7 @@ static void interpret(void *buffer, unsigned int count)
 static void onconsoledata(struct message *message)
 {
 
-    struct message_consoledata *consoledata = message_validate(message, MESSAGE_TYPE_CONSOLEDATA);
+    struct message_consoledata *consoledata = message_validate(message);
     unsigned char data[MESSAGE_CONSOLESIZE];
     unsigned int count = (consoledata) ? buffer_read(data, MESSAGE_CONSOLESIZE, consoledata->data, consoledata->count, 0) : 0;
 

@@ -939,7 +939,7 @@ static void ondata(struct message *message)
 static void onnotify(struct message *message)
 {
 
-    struct message_notify *notify = message_validate(message, MESSAGE_TYPE_NOTIFY);
+    struct message_notify *notify = message_validate(message);
 
     if (notify)
     {
@@ -1022,7 +1022,7 @@ static void onmain(struct message *message)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
+    struct message_wmevent *event = message_validate(message);
 
     if (event)
     {
@@ -1048,7 +1048,7 @@ static void onwmevent(struct message *message)
 static void onwmkeypress(struct message *message)
 {
 
-    struct message_wmkeypress *wmkeypress = message_validate(message, MESSAGE_TYPE_WMKEYPRESS);
+    struct message_wmkeypress *wmkeypress = message_validate(message);
 
     if (wmkeypress)
     {

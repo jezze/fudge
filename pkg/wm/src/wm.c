@@ -4329,7 +4329,7 @@ static void sendkeypress(unsigned int scancode)
 static void onkeypress(struct message *message)
 {
 
-    struct message_keypress *keypress = message_validate(message, MESSAGE_TYPE_KEYPRESS);
+    struct message_keypress *keypress = message_validate(message);
 
     if (keypress)
     {
@@ -4379,7 +4379,7 @@ static void onkeypress(struct message *message)
 static void onkeyrelease(struct message *message)
 {
 
-    struct message_keyrelease *keyrelease = message_validate(message, MESSAGE_TYPE_KEYRELEASE);
+    struct message_keyrelease *keyrelease = message_validate(message);
 
     if (keyrelease)
     {
@@ -4661,7 +4661,7 @@ static void moverelative(int relx, int rely, unsigned int buttons, unsigned int 
 static void onmousemove(struct message *message)
 {
 
-    struct message_mousemove *mousemove = message_validate(message, MESSAGE_TYPE_MOUSEMOVE);
+    struct message_mousemove *mousemove = message_validate(message);
 
     if (mousemove)
     {
@@ -4677,7 +4677,7 @@ static void onmousemove(struct message *message)
 static void onmouseposition(struct message *message)
 {
 
-    struct message_mouseposition *mouseposition = message_validate(message, MESSAGE_TYPE_MOUSEPOSITION);
+    struct message_mouseposition *mouseposition = message_validate(message);
 
     if (mouseposition)
     {
@@ -4774,7 +4774,7 @@ static void pressbutton(unsigned int button)
 static void onmousepress(struct message *message)
 {
 
-    struct message_mousepress *mousepress = message_validate(message, MESSAGE_TYPE_MOUSEPRESS);
+    struct message_mousepress *mousepress = message_validate(message);
 
     if (mousepress)
     {
@@ -4814,7 +4814,7 @@ static void scrollby(int y)
 static void onmousescroll(struct message *message)
 {
 
-    struct message_mousescroll *mousescroll = message_validate(message, MESSAGE_TYPE_MOUSESCROLL);
+    struct message_mousescroll *mousescroll = message_validate(message);
 
     if (mousescroll)
         scrollby(getscroll(findinput(message->source), mousescroll->relz));
@@ -4824,7 +4824,7 @@ static void onmousescroll(struct message *message)
 static void onmouserelease(struct message *message)
 {
 
-    struct message_mouserelease *mouserelease = message_validate(message, MESSAGE_TYPE_MOUSERELEASE);
+    struct message_mouserelease *mouserelease = message_validate(message);
 
     if (mouserelease)
     {
@@ -5220,7 +5220,7 @@ static struct touchevent gettouchevent(struct message_touchframe *frame, unsigne
 static void ontouchframe(struct message *message)
 {
 
-    struct message_touchframe *frame = message_validate(message, MESSAGE_TYPE_TOUCHFRAME);
+    struct message_touchframe *frame = message_validate(message);
 
     if (frame)
     {
@@ -5981,7 +5981,7 @@ static void onwmunmap(struct message *message)
 static void ontaskexit(struct message *message)
 {
 
-    struct message_taskexit *taskexit = message_validate(message, MESSAGE_TYPE_TASKEXIT);
+    struct message_taskexit *taskexit = message_validate(message);
 
     if (taskexit)
     {

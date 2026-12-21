@@ -126,7 +126,7 @@ static void onmain(struct message *message)
             break;
 
         case MESSAGE_TYPE_STATUS:
-            status = message_validate(current, MESSAGE_TYPE_STATUS);
+            status = message_validate(current);
 
             if (i == 1 && (!status || status->code != MESSAGE_STATUS_ABORTED))
                 channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "stage was not aborted\n");

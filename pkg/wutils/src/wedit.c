@@ -438,7 +438,7 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    struct message_path *argument = message_validate(message, MESSAGE_TYPE_PATH);
+    struct message_path *argument = message_validate(message);
 
     if (argument && !saving && (!path[0] || choosing))
     {
@@ -470,7 +470,7 @@ static void onpath(struct message *message)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
+    struct message_wmevent *event = message_validate(message);
 
     if (event)
     {

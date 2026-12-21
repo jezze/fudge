@@ -50,10 +50,10 @@ unsigned int message_isdata(unsigned int type)
 
 }
 
-void *message_validate(struct message *message, unsigned int type)
+void *message_validate(struct message *message)
 {
 
-    switch (type)
+    switch (message->type)
     {
 
     case MESSAGE_TYPE_PATH:

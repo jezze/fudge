@@ -112,7 +112,7 @@ static void onmain(struct message *message)
             break;
 
         case MESSAGE_TYPE_STATUS:
-            status = message_validate(current, MESSAGE_TYPE_STATUS);
+            status = message_validate(current);
 
             if (!status || status->code != MESSAGE_STATUS_OK)
                 channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "%s did not exit cleanly\n", names[i]);

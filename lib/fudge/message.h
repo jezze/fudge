@@ -635,4 +635,4 @@ struct message_clockinfo
 
 void message_init(struct message *message, unsigned int event, unsigned int source, unsigned int length, void *data);
 unsigned int message_isdata(unsigned int type);
-void *message_validate(struct message *message, unsigned int type);
+void *message_validate(struct message *message);

@@ -154,7 +154,7 @@ static unsigned int copy(unsigned int source, struct message_path *to)
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
+    struct message_path *path = message_validate(message);
 
     if (path)
     {

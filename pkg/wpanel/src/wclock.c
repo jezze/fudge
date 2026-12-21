@@ -127,7 +127,7 @@ static void onmain(struct message *message)
 static void ontimerexpire(struct message *message)
 {
 
-    struct message_timerexpire *timerexpire = message_validate(message, MESSAGE_TYPE_TIMEREXPIRE);
+    struct message_timerexpire *timerexpire = message_validate(message);
 
     if (timerexpire && timerexpire->id == TIMER_CLOCK)
         showclock();

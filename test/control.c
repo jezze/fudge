@@ -30,7 +30,7 @@ static void onmain(struct message *message)
         if (current->type == MESSAGE_TYPE_NOTIFY)
         {
 
-            struct message_notify *notify = message_validate(current, MESSAGE_TYPE_NOTIFY);
+            struct message_notify *notify = message_validate(current);
 
             if (notify && buffer_match(notify->text, "Control message too long", 24))
                 errors++;

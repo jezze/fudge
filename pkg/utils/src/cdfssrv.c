@@ -615,7 +615,7 @@ static unsigned int findroot(void)
 static void onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(message, MESSAGE_TYPE_READREQUEST);
+    struct message_readrequest *request = message_validate(message);
     void *data = (request) ? page_address(request->page) : 0;
 
     if (data)
@@ -639,7 +639,7 @@ static void onstatrequest(struct message *message)
 {
 
     unsigned char data[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(message, MESSAGE_TYPE_STATREQUEST);
+    struct message_statrequest *request = message_validate(message);
     struct message_statresponse *response = (struct message_statresponse *)data;
 
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
@@ -651,7 +651,7 @@ static void onstatrequest(struct message *message)
 static void onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(message, MESSAGE_TYPE_WALKREQUEST);
+    struct message_walkrequest *request = message_validate(message);
     struct message_walkresponse response;
 
     response.id = (request) ? walk((request->parent) ? request->parent : root, (char *)(request + 1), request->length) : 0;

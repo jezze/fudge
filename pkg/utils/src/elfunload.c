@@ -36,7 +36,7 @@ static unsigned int marksymbols(char from, char to)
 static void onpath(struct message *message)
 {
 
-    struct message_path *argument = message_validate(message, MESSAGE_TYPE_PATH);
+    struct message_path *argument = message_validate(message);
 
     if (argument)
     {

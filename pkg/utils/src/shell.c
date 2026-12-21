@@ -415,7 +415,7 @@ static void onconsolebyte(unsigned char c)
 static void onconsoledata(struct message *message)
 {
 
-    struct message_consoledata *consoledata = message_validate(message, MESSAGE_TYPE_CONSOLEDATA);
+    struct message_consoledata *consoledata = message_validate(message);
     unsigned int i;
 
     for (i = 0; consoledata && i < consoledata->count; i++)
@@ -426,7 +426,7 @@ static void onconsoledata(struct message *message)
 static void onkeypress(struct message *message)
 {
 
-    struct message_keypress *keypress = message_validate(message, MESSAGE_TYPE_KEYPRESS);
+    struct message_keypress *keypress = message_validate(message);
 
     if (keypress)
     {
@@ -528,7 +528,7 @@ static void onkeypress(struct message *message)
 static void onkeyrelease(struct message *message)
 {
 
-    struct message_keyrelease *keyrelease = message_validate(message, MESSAGE_TYPE_KEYRELEASE);
+    struct message_keyrelease *keyrelease = message_validate(message);
 
     if (keyrelease)
     {
@@ -553,7 +553,7 @@ static void onstatus(struct message *message)
     if (message->source == sh)
     {
 
-        struct message_status *status = message_validate(message, MESSAGE_TYPE_STATUS);
+        struct message_status *status = message_validate(message);
 
         sh = 0;
 
@@ -572,7 +572,7 @@ static void onstatus(struct message *message)
 static void onnotify(struct message *message)
 {
 
-    struct message_notify *notify = message_validate(message, MESSAGE_TYPE_NOTIFY);
+    struct message_notify *notify = message_validate(message);
 
     if (notify)
     {

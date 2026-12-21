@@ -2423,7 +2423,7 @@ static void setsize(unsigned int r, unsigned int c)
 static void onconsoledata(struct message *message)
 {
 
-    struct message_consoledata *consoledata = message_validate(message, MESSAGE_TYPE_CONSOLEDATA);
+    struct message_consoledata *consoledata = message_validate(message);
 
     if (consoledata)
     {
@@ -2536,7 +2536,7 @@ static void onmain(struct message *message)
 static void onpath(struct message *message)
 {
 
-    struct message_path *argument = message_validate(message, MESSAGE_TYPE_PATH);
+    struct message_path *argument = message_validate(message);
 
     if (argument)
     {

@@ -929,7 +929,7 @@ static void onmain(struct message *message)
 static void ontimerexpire(struct message *message)
 {
 
-    struct message_timerexpire *timerexpire = message_validate(message, MESSAGE_TYPE_TIMEREXPIRE);
+    struct message_timerexpire *timerexpire = message_validate(message);
 
     if (timerexpire && timerexpire->id == TIMER_FRAME)
     {
@@ -966,7 +966,7 @@ static void toggleisolated(struct cpurow *row)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
+    struct message_wmevent *event = message_validate(message);
 
     if (event)
     {

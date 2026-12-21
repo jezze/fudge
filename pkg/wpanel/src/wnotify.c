@@ -29,7 +29,7 @@ static void settimer(unsigned int id, unsigned int ms)
 static void onloginfo(struct message *message)
 {
 
-    struct message_loginfo *loginfo = message_validate(message, MESSAGE_TYPE_LOGINFO);
+    struct message_loginfo *loginfo = message_validate(message);
 
     if (loginfo && loginfo->level && loginfo->level < LEVELS)
     {
@@ -119,7 +119,7 @@ static void onmain(struct message *message)
 static void ontimerexpire(struct message *message)
 {
 
-    struct message_timerexpire *timerexpire = message_validate(message, MESSAGE_TYPE_TIMEREXPIRE);
+    struct message_timerexpire *timerexpire = message_validate(message);
 
     if (timerexpire && timerexpire->id == TIMER_HIDE)
     {

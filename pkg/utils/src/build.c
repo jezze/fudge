@@ -107,7 +107,7 @@ static unsigned int waitfor(unsigned int target)
             break;
 
         case MESSAGE_TYPE_STATUS:
-            status = message_validate(message, MESSAGE_TYPE_STATUS);
+            status = message_validate(message);
 
             return status && status->code == MESSAGE_STATUS_OK;
 
@@ -296,7 +296,7 @@ static void build(void)
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
+    struct message_path *path = message_validate(message);
 
     if (path)
     {

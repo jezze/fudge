@@ -3150,7 +3150,7 @@ static unsigned int readnumber(char *line, unsigned int length, char *key)
 static void onwmkeypress(struct message *message)
 {
 
-    struct message_wmkeypress *wmkeypress = message_validate(message, MESSAGE_TYPE_WMKEYPRESS);
+    struct message_wmkeypress *wmkeypress = message_validate(message);
 
     if (wmkeypress && wmkeypress->id == KEYS_KEY_L && (wmkeypress->keymod & KEYS_MOD_CTRL))
         focusaddress(1);
@@ -3160,7 +3160,7 @@ static void onwmkeypress(struct message *message)
 static void onwmevent(struct message *message)
 {
 
-    struct message_wmevent *event = message_validate(message, MESSAGE_TYPE_WMEVENT);
+    struct message_wmevent *event = message_validate(message);
 
     if (event)
     {

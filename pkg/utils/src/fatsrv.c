@@ -1622,7 +1622,7 @@ static unsigned int removenode(unsigned int parent, unsigned int id)
 static void oncreaterequest(struct message *message)
 {
 
-    struct message_createrequest *request = message_validate(message, MESSAGE_TYPE_CREATEREQUEST);
+    struct message_createrequest *request = message_validate(message);
     struct message_createresponse response;
 
     response.id = (request) ? createfile((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count) : 0;
@@ -1634,7 +1634,7 @@ static void oncreaterequest(struct message *message)
 static void onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(message, MESSAGE_TYPE_READREQUEST);
+    struct message_readrequest *request = message_validate(message);
     void *data = (request) ? page_address(request->page) : 0;
 
     if (data)
@@ -1659,7 +1659,7 @@ static void onreadrequest(struct message *message)
 static void onremoverequest(struct message *message)
 {
 
-    struct message_removerequest *request = message_validate(message, MESSAGE_TYPE_REMOVEREQUEST);
+    struct message_removerequest *request = message_validate(message);
     struct message_removeresponse response;
 
     response.status = (request) ? removenode(request->parent, request->id) : 0;
@@ -1672,7 +1672,7 @@ static void onstatrequest(struct message *message)
 {
 
     unsigned char data[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(message, MESSAGE_TYPE_STATREQUEST);
+    struct message_statrequest *request = message_validate(message);
     struct message_statresponse *response = (struct message_statresponse *)data;
 
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
@@ -1684,7 +1684,7 @@ static void onstatrequest(struct message *message)
 static void onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(message, MESSAGE_TYPE_WALKREQUEST);
+    struct message_walkrequest *request = message_validate(message);
     struct message_walkresponse response;
 
     response.id = (request) ? walk((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->length) : 0;
@@ -1696,7 +1696,7 @@ static void onwalkrequest(struct message *message)
 static void onwriterequest(struct message *message)
 {
 
-    struct message_writerequest *request = message_validate(message, MESSAGE_TYPE_WRITEREQUEST);
+    struct message_writerequest *request = message_validate(message);
     void *data = (request) ? page_address(request->page) : 0;
     struct message_writeresponse response;
 

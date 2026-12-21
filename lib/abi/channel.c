@@ -69,7 +69,7 @@ static void apply(struct message *message)
         break;
 
     case MESSAGE_TYPE_PIPE:
-        received = message_validate(message, MESSAGE_TYPE_PIPE);
+        received = message_validate(message);
 
         if (received)
         {
@@ -171,13 +171,13 @@ static void unhandled(struct message *message)
     {
 
     case MESSAGE_TYPE_READREQUEST:
-        readrequest = message_validate(message, MESSAGE_TYPE_READREQUEST);
+        readrequest = message_validate(message);
         data = (readrequest) ? page_address(readrequest->page) : 0;
 
         break;
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        writerequest = message_validate(message, MESSAGE_TYPE_WRITEREQUEST);
+        writerequest = message_validate(message);
         data = (writerequest) ? page_address(writerequest->page) : 0;
 
         break;
@@ -235,7 +235,7 @@ static void dispatch(struct message *message)
         if (!message->length)
             place(message->source, MESSAGE_TYPE_PWD, cstring_length_zero(fs_getpwd()), fs_getpwd(), 0);
 
-        if (message_validate(message, MESSAGE_TYPE_PWD))
+        if (message_validate(message))
             fs_setpwd(message->data);
 
         break;
@@ -291,7 +291,7 @@ unsigned int channel_send(unsigned int target, unsigned int event, unsigned int 
 
         message_init(&message, event, owner, count, data);
 
-        request = message_validate(&message, MESSAGE_TYPE_NOTIFY);
+        request = message_validate(&message);
 
         if (!request)
             return 0;

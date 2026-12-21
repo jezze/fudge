@@ -763,7 +763,7 @@ static unsigned int pin(struct file *file)
 static unsigned int oncreaterequest(struct message *message)
 {
 
-    struct message_createrequest *request = message_validate(message, MESSAGE_TYPE_CREATEREQUEST);
+    struct message_createrequest *request = message_validate(message);
     struct message_createresponse response;
 
     if (request)
@@ -782,7 +782,7 @@ static unsigned int oncreaterequest(struct message *message)
 static unsigned int onmaprequest(struct message *message)
 {
 
-    struct message_maprequest *request = message_validate(message, MESSAGE_TYPE_MAPREQUEST);
+    struct message_maprequest *request = message_validate(message);
     struct message_mapresponse response;
 
     if (request)
@@ -803,7 +803,7 @@ static unsigned int onmaprequest(struct message *message)
 static unsigned int onmmaprequest(struct message *message)
 {
 
-    struct message_mmaprequest *request = message_validate(message, MESSAGE_TYPE_MMAPREQUEST);
+    struct message_mmaprequest *request = message_validate(message);
     struct message_mmapresponse response;
 
     if (request)
@@ -822,7 +822,7 @@ static unsigned int onmmaprequest(struct message *message)
 static unsigned int onmunmaprequest(struct message *message)
 {
 
-    struct message_munmaprequest *request = message_validate(message, MESSAGE_TYPE_MUNMAPREQUEST);
+    struct message_munmaprequest *request = message_validate(message);
     struct message_munmapresponse response;
 
     if (request)
@@ -841,7 +841,7 @@ static unsigned int onmunmaprequest(struct message *message)
 static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(message, MESSAGE_TYPE_READREQUEST);
+    struct message_readrequest *request = message_validate(message);
 
     if (request)
     {
@@ -870,7 +870,7 @@ static unsigned int onreadrequest(struct message *message)
 static unsigned int onremoverequest(struct message *message)
 {
 
-    struct message_removerequest *request = message_validate(message, MESSAGE_TYPE_REMOVEREQUEST);
+    struct message_removerequest *request = message_validate(message);
     struct message_removeresponse response;
 
     if (request)
@@ -890,7 +890,7 @@ static unsigned int onstatrequest(struct message *message)
 {
 
     unsigned char buffer[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(message, MESSAGE_TYPE_STATREQUEST);
+    struct message_statrequest *request = message_validate(message);
     struct message_statresponse *response = (struct message_statresponse *)buffer;
 
     if (request)
@@ -909,7 +909,7 @@ static unsigned int onstatrequest(struct message *message)
 static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(message, MESSAGE_TYPE_WALKREQUEST);
+    struct message_walkrequest *request = message_validate(message);
     struct message_walkresponse response;
 
     if (request)
@@ -928,7 +928,7 @@ static unsigned int onwalkrequest(struct message *message)
 static unsigned int onwriterequest(struct message *message)
 {
 
-    struct message_writerequest *request = message_validate(message, MESSAGE_TYPE_WRITEREQUEST);
+    struct message_writerequest *request = message_validate(message);
     struct message_writeresponse response;
 
     if (request)

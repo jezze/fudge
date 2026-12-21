@@ -825,7 +825,7 @@ static void createarchive(unsigned int source)
 static void onpath(struct message *message)
 {
 
-    struct message_path *path = message_validate(message, MESSAGE_TYPE_PATH);
+    struct message_path *path = message_validate(message);
 
     if (path)
     {
