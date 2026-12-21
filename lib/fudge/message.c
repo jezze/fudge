@@ -61,7 +61,7 @@ void *message_validate(unsigned int type, void *data, unsigned int count)
 
             struct message_path *path = data;
 
-            return (buffer_findbyte(path->path, MESSAGE_PATHSIZE, '\0') < MESSAGE_PATHSIZE) ? data : 0;
+            return (buffer_findbyte(path->path, MESSAGE_PATHSIZE, '\0') < MESSAGE_PATHSIZE && (path->target || !path->parent) && (path->parent || !path->id)) ? data : 0;
 
         }
 
