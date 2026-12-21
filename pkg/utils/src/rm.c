@@ -9,23 +9,18 @@ static void onpath(struct message *message)
     if (path)
     {
 
-        if (path->target)
+        if (path->id)
         {
 
-            if (path->id)
-            {
+            if (!fs_remove(path->target, path->parent, path->id))
+                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be removed: %s\n", path->path);
 
-                if (!fs_remove(path->target, path->parent, path->id))
-                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "File could not be removed: %s\n", path->path);
+        }
 
-            }
+        else
+        {
 
-            else
-            {
-
-                channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
-
-            }
+            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Path not found: %s\n", path->path);
 
         }
 
