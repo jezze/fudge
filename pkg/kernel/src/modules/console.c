@@ -4,13 +4,13 @@
 
 static struct unit unit;
 
-static unsigned int ondata(struct console_interface *interface, unsigned int source, void *data, unsigned int count)
+static unsigned int ondata(struct console_interface *interface, struct message *message)
 {
 
     if (interface->send)
     {
 
-        interface->send(data, count);
+        interface->send(message->data, message->length);
 
         return MESSAGE_OK;
 
@@ -40,7 +40,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_DATA:
-            return ondata(interface, message->source, message->data, message->length);
+            return ondata(interface, message);
 
         }
 

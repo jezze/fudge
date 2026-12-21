@@ -288,17 +288,17 @@ static unsigned int write(unsigned int id, void *buffer, unsigned int count, uns
 
 }
 
-static unsigned int onreadrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, data, count);
+    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
 
     if (request)
     {
 
         struct cpio_header *header = (isheader(request->id)) ? getheader(request->id) : 0;
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
         unsigned int total = 0;
 
         if (!borrowed)
@@ -324,7 +324,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         }
 
-        return page_answer(source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 
@@ -332,11 +332,11 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onstatrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onstatrequest(struct message *message)
 {
 
     unsigned char buffer[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, data, count);
+    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
     struct message_statresponse *response = (struct message_statresponse *)buffer;
 
     if (request)
@@ -344,7 +344,7 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
         response->count = (isheader(request->id)) ? stat(request->id, (struct record *)(response + 1)) : 0;
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
 
     }
 
@@ -352,10 +352,10 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onwalkrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, data, count);
+    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
     struct message_walkresponse response;
 
     if (request)
@@ -368,7 +368,7 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
         else
             response.id = 0;
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -376,17 +376,17 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onwriterequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onwriterequest(struct message *message)
 {
 
-    struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, data, count);
+    struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
     struct message_writeresponse response;
 
     if (request)
     {
 
         struct cpio_header *header = (isheader(request->id)) ? getheader(request->id) : 0;
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
 
         response.count = 0;
 
@@ -415,11 +415,11 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
 
             buffer_copy(borrowed, &response, sizeof (struct message_writeresponse));
 
-            return page_answer(source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
+            return page_answer(message->source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
 
         }
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
     }
 
@@ -434,16 +434,16 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     {
 
     case MESSAGE_TYPE_READREQUEST:
-        return onreadrequest(message->source, message->length, message->data);
+        return onreadrequest(message);
 
     case MESSAGE_TYPE_STATREQUEST:
-        return onstatrequest(message->source, message->length, message->data);
+        return onstatrequest(message);
 
     case MESSAGE_TYPE_WALKREQUEST:
-        return onwalkrequest(message->source, message->length, message->data);
+        return onwalkrequest(message);
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        return onwriterequest(message->source, message->length, message->data);
+        return onwriterequest(message);
 
     }
 

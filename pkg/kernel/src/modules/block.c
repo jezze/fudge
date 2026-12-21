@@ -29,7 +29,7 @@ static void account(struct block_interface *interface, unsigned int busy)
 
 }
 
-static unsigned int oninfo(struct block_interface *interface, unsigned int source)
+static unsigned int oninfo(struct block_interface *interface, struct message *message)
 {
 
     if (interface->blocksize)
@@ -48,7 +48,7 @@ static unsigned int oninfo(struct block_interface *interface, unsigned int sourc
         blockinfo.readbytes = interface->readbytes;
         blockinfo.writebytes = interface->writebytes;
 
-        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
+        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
 
     }
 
@@ -56,16 +56,16 @@ static unsigned int oninfo(struct block_interface *interface, unsigned int sourc
 
 }
 
-static unsigned int onblockrequest(struct block_interface *interface, unsigned int source, unsigned int event, unsigned int type, unsigned int count, void *data)
+static unsigned int onblockrequest(struct block_interface *interface, struct message *message, unsigned int type)
 {
 
-    struct message_blockrequest *request = message_validate(event, data, count);
+    struct message_blockrequest *request = message_validate(message->type, message->data, message->length);
 
     if (interface->startsession && request)
     {
 
         struct block_session *session = &interface->sessions[0];
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
 
         if (!borrowed)
             return MESSAGE_FAILED;
@@ -76,7 +76,7 @@ static unsigned int onblockrequest(struct block_interface *interface, unsigned i
             unsigned int status;
 
             session->type = type;
-            session->source = source;
+            session->source = message->source;
             session->buffer = (unsigned long)borrowed;
             session->sector = request->sector;
             session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
@@ -121,13 +121,13 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message->source);
+            return oninfo(interface, message);
 
         case MESSAGE_TYPE_BLOCKREADREQUEST:
-            return onblockrequest(interface, message->source, message->type, BLOCK_TYPE_READ, message->length, message->data);
+            return onblockrequest(interface, message, BLOCK_TYPE_READ);
 
         case MESSAGE_TYPE_BLOCKWRITEREQUEST:
-            return onblockrequest(interface, message->source, message->type, BLOCK_TYPE_WRITE, message->length, message->data);
+            return onblockrequest(interface, message, BLOCK_TYPE_WRITE);
 
         }
 

@@ -24,7 +24,7 @@ static struct message_videoconf modes[MODES] = {
     {3840, 2160, 4}
 };
 
-static unsigned int oninfo(struct video_interface *interface, unsigned int source)
+static unsigned int oninfo(struct video_interface *interface, struct message *message)
 {
 
     if (interface->framebuffer)
@@ -38,7 +38,7 @@ static unsigned int oninfo(struct video_interface *interface, unsigned int sourc
         videoinfo.bpp = interface->bpp;
         videoinfo.connected = interface->connected;
 
-        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo);
+        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo);
 
     }
 
@@ -78,7 +78,7 @@ static void addmode(struct message_videomodes *videomodes, unsigned int width, u
 
 }
 
-static unsigned int onvideomoderequest(struct video_interface *interface, unsigned int source)
+static unsigned int onvideomoderequest(struct video_interface *interface, struct message *message)
 {
 
     struct message_videomodes videomodes;
@@ -104,17 +104,17 @@ static unsigned int onvideomoderequest(struct video_interface *interface, unsign
 
     addmode(&videomodes, interface->width, interface->height, interface->bpp);
 
-    return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes);
+    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes);
 
 }
 
-static unsigned int onvideocmap(struct video_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int onvideocmap(struct video_interface *interface, struct message *message)
 {
 
     if (interface->setcmap)
     {
 
-        interface->setcmap(count / 3, data);
+        interface->setcmap(message->length / 3, message->data);
 
         return MESSAGE_OK;
 
@@ -124,10 +124,10 @@ static unsigned int onvideocmap(struct video_interface *interface, unsigned int 
 
 }
 
-static unsigned int onvideoconf(struct video_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int onvideoconf(struct video_interface *interface, struct message *message)
 {
 
-    struct message_videoconf *videoconf = message_validate(MESSAGE_TYPE_VIDEOCONF, data, count);
+    struct message_videoconf *videoconf = message_validate(MESSAGE_TYPE_VIDEOCONF, message->data, message->length);
 
     if (videoconf && !videoconf->bpp)
     {
@@ -159,10 +159,10 @@ static unsigned int onvideoconf(struct video_interface *interface, unsigned int 
 
 }
 
-static unsigned int onvideoflush(struct video_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int onvideoflush(struct video_interface *interface, struct message *message)
 {
 
-    struct message_videoflush *videoflush = message_validate(MESSAGE_TYPE_VIDEOFLUSH, data, count);
+    struct message_videoflush *videoflush = message_validate(MESSAGE_TYPE_VIDEOFLUSH, message->data, message->length);
 
     if (interface->flush && videoflush)
     {
@@ -200,19 +200,19 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message->source);
+            return oninfo(interface, message);
 
         case MESSAGE_TYPE_VIDEOCMAP:
-            return onvideocmap(interface, message->source, message->length, message->data);
+            return onvideocmap(interface, message);
 
         case MESSAGE_TYPE_VIDEOCONF:
-            return onvideoconf(interface, message->source, message->length, message->data);
+            return onvideoconf(interface, message);
 
         case MESSAGE_TYPE_VIDEOFLUSH:
-            return onvideoflush(interface, message->source, message->length, message->data);
+            return onvideoflush(interface, message);
 
         case MESSAGE_TYPE_VIDEOMODEREQUEST:
-            return onvideomoderequest(interface, message->source);
+            return onvideomoderequest(interface, message);
 
         }
 

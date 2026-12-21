@@ -49,15 +49,15 @@ static void debuginterface_write(unsigned int level, unsigned int count, char *s
 
 }
 
-static unsigned int onnotify(unsigned int source, unsigned int count, void *data)
+static unsigned int onnotify(struct message *message)
 {
 
-    struct message_notify *message = message_validate(MESSAGE_TYPE_NOTIFY, data, count);
+    struct message_notify *request = message_validate(MESSAGE_TYPE_NOTIFY, message->data, message->length);
 
-    if (!message)
+    if (!request)
         return MESSAGE_FAILED;
 
-    notify(source, message->level, cstring_length(message->text), message->text);
+    notify(message->source, request->level, cstring_length(request->text), request->text);
 
     return MESSAGE_OK;
 
@@ -76,7 +76,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
         return kernel_unlinknode(&server, message->source);
 
     case MESSAGE_TYPE_NOTIFY:
-        return onnotify(message->source, message->length, message->data);
+        return onnotify(message);
 
     }
 

@@ -203,15 +203,15 @@ static void initdevicerecord(struct record *record, struct resource *device, uns
 
 }
 
-static unsigned int onreadrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, data, count);
+    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
 
     if (request)
     {
 
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
         unsigned int root = request->id == MESSAGE_ROOT;
         struct unit *unit = getunit(request->id);
@@ -238,7 +238,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         }
 
-        return page_answer(source, request->page, MESSAGE_TYPE_DATA, c * sizeof (struct record), MESSAGE_ROOT);
+        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, c * sizeof (struct record), MESSAGE_ROOT);
 
     }
 
@@ -246,10 +246,10 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onstatrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onstatrequest(struct message *message)
 {
 
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, data, count);
+    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
     unsigned char buffer[sizeof (struct message_statresponse) + sizeof (struct record)];
     struct message_statresponse *response = (struct message_statresponse *)buffer;
     struct record *record = (struct record *)(response + 1);
@@ -268,7 +268,7 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
         else
             response->count = 0;
 
-        return kernel_place(MESSAGE_ROOT, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
+        return kernel_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
 
     }
 
@@ -276,10 +276,10 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onwalkrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, data, count);
+    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
     struct message_walkresponse response;
 
     if (request)
@@ -287,7 +287,7 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
         response.id = walk(request->parent, request->length, (char *)(request + 1));
 
-        return kernel_place(MESSAGE_ROOT, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -302,13 +302,13 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     {
 
     case MESSAGE_TYPE_READREQUEST:
-        return onreadrequest(message->source, message->length, message->data);
+        return onreadrequest(message);
 
     case MESSAGE_TYPE_STATREQUEST:
-        return onstatrequest(message->source, message->length, message->data);
+        return onstatrequest(message);
 
     case MESSAGE_TYPE_WALKREQUEST:
-        return onwalkrequest(message->source, message->length, message->data);
+        return onwalkrequest(message);
 
     case MESSAGE_TYPE_LINK:
         return kernel_linknode(&server, message->source);

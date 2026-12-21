@@ -4,7 +4,7 @@
 
 static struct unit unit;
 
-static unsigned int oninfo(struct audio_interface *interface, unsigned int source)
+static unsigned int oninfo(struct audio_interface *interface, struct message *message)
 {
 
     if (interface->rate)
@@ -17,7 +17,7 @@ static unsigned int oninfo(struct audio_interface *interface, unsigned int sourc
         audioinfo.bits = interface->bits;
         audioinfo.queued = interface->getqueued();
 
-        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
+        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
 
     }
 
@@ -25,10 +25,10 @@ static unsigned int oninfo(struct audio_interface *interface, unsigned int sourc
 
 }
 
-static unsigned int onaudioconf(struct audio_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int onaudioconf(struct audio_interface *interface, struct message *message)
 {
 
-    struct message_audioconf *audioconf = message_validate(MESSAGE_TYPE_AUDIOCONF, data, count);
+    struct message_audioconf *audioconf = message_validate(MESSAGE_TYPE_AUDIOCONF, message->data, message->length);
 
     if (interface->setformat && audioconf)
     {
@@ -48,13 +48,13 @@ static unsigned int onaudioconf(struct audio_interface *interface, unsigned int 
 
 }
 
-static unsigned int ondata(struct audio_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int ondata(struct audio_interface *interface, struct message *message)
 {
 
     if (interface->write)
     {
 
-        return (interface->write(data, count)) ? MESSAGE_OK : MESSAGE_RETRY;
+        return (interface->write(message->data, message->length)) ? MESSAGE_OK : MESSAGE_RETRY;
 
     }
 
@@ -82,13 +82,13 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message->source);
+            return oninfo(interface, message);
 
         case MESSAGE_TYPE_AUDIOCONF:
-            return onaudioconf(interface, message->source, message->length, message->data);
+            return onaudioconf(interface, message);
 
         case MESSAGE_TYPE_DATA:
-            return ondata(interface, message->source, message->length, message->data);
+            return ondata(interface, message);
 
         }
 

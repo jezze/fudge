@@ -181,7 +181,7 @@ static void expire(struct timer_interface *interface, unsigned int counter)
 
 }
 
-static unsigned int oninfo(struct timer_interface *interface, unsigned int source)
+static unsigned int oninfo(struct timer_interface *interface, struct message *message)
 {
 
     struct message_timerinfo timerinfo;
@@ -189,17 +189,17 @@ static unsigned int oninfo(struct timer_interface *interface, unsigned int sourc
     timerinfo.counter = interface->jiffies;
     timerinfo.hz = interface->hz;
 
-    return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo);
+    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo);
 
 }
 
-static unsigned int ontimerrequest(struct timer_interface *interface, unsigned int source, unsigned int count, void *data)
+static unsigned int ontimerrequest(struct timer_interface *interface, struct message *message)
 {
 
-    struct message_timerrequest *timerrequest = message_validate(MESSAGE_TYPE_TIMERREQUEST, data, count);
+    struct message_timerrequest *timerrequest = message_validate(MESSAGE_TYPE_TIMERREQUEST, message->data, message->length);
 
     if (timerrequest)
-        return request(interface, source, timerrequest);
+        return request(interface, message->source, timerrequest);
 
     return MESSAGE_FAILED;
 
@@ -227,10 +227,10 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message->source);
+            return oninfo(interface, message);
 
         case MESSAGE_TYPE_TIMERREQUEST:
-            return ontimerrequest(interface, message->source, message->length, message->data);
+            return ontimerrequest(interface, message);
 
         }
 

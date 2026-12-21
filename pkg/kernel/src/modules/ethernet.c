@@ -5,13 +5,13 @@
 
 static struct unit unit;
 
-static unsigned int ondata(struct ethernet_interface *interface, unsigned int source, void *data, unsigned int count)
+static unsigned int ondata(struct ethernet_interface *interface, struct message *message)
 {
 
     if (interface->send)
     {
 
-        interface->send(data, count);
+        interface->send(message->data, message->length);
 
         return MESSAGE_OK;
 
@@ -21,7 +21,7 @@ static unsigned int ondata(struct ethernet_interface *interface, unsigned int so
 
 }
 
-static unsigned int oninfo(struct ethernet_interface *interface, unsigned int source)
+static unsigned int oninfo(struct ethernet_interface *interface, struct message *message)
 {
 
     if (interface->getmac)
@@ -33,7 +33,7 @@ static unsigned int oninfo(struct ethernet_interface *interface, unsigned int so
 
         interface->getmac(ethernetinfo.address);
 
-        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo);
+        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo);
 
     }
 
@@ -61,10 +61,10 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_DATA:
-            return ondata(interface, message->source, message->data, message->length);
+            return ondata(interface, message);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message->source);
+            return oninfo(interface, message);
 
         }
 

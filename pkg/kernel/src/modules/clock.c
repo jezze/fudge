@@ -4,7 +4,7 @@
 
 static struct unit unit;
 
-static unsigned int oninfo(struct clock_interface *interface, unsigned int source)
+static unsigned int oninfo(struct clock_interface *interface, struct message *message)
 {
 
     if (interface->getseconds && interface->getminutes && interface->gethours && interface->getweekday && interface->getday && interface->getmonth && interface->getyear)
@@ -20,7 +20,7 @@ static unsigned int oninfo(struct clock_interface *interface, unsigned int sourc
         clockinfo.month = interface->getmonth();
         clockinfo.year = interface->getyear();
 
-        return kernel_place(interface->resource.inode, source, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo);
+        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo);
 
     }
 
@@ -48,7 +48,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message->source);
+            return oninfo(interface, message);
 
         }
 

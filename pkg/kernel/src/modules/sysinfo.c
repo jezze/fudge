@@ -527,15 +527,15 @@ static unsigned int walk(unsigned int id, unsigned int length, char *path)
 
 }
 
-static unsigned int onreadrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, data, count);
+    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
 
     if (request)
     {
 
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
         unsigned int total;
 
         if (!borrowed)
@@ -543,11 +543,11 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
         spinlock_acquire(&spinlock);
 
-        total = read(source, request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, borrowed);
+        total = read(message->source, request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, borrowed);
 
         spinlock_release(&spinlock);
 
-        return page_answer(source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 
@@ -555,10 +555,10 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onstatrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onstatrequest(struct message *message)
 {
 
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, data, count);
+    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
     struct message_statresponse *statresponse = (struct message_statresponse *)response;
 
     if (request)
@@ -569,7 +569,7 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
         spinlock_acquire(&spinlock);
 
         statresponse->count = stat(request->id, statresponse + 1);
-        status = kernel_place(server.inode, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + statresponse->count, response);
+        status = kernel_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + statresponse->count, response);
 
         spinlock_release(&spinlock);
 
@@ -581,10 +581,10 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onwalkrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, data, count);
+    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
     struct message_walkresponse response;
 
     if (request)
@@ -592,7 +592,7 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
         response.id = walk(request->parent ? request->parent : ROOT, request->length, (char *)(request + 1));
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -607,13 +607,13 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     {
 
     case MESSAGE_TYPE_READREQUEST:
-        return onreadrequest(message->source, message->length, message->data);
+        return onreadrequest(message);
 
     case MESSAGE_TYPE_STATREQUEST:
-        return onstatrequest(message->source, message->length, message->data);
+        return onstatrequest(message);
 
     case MESSAGE_TYPE_WALKREQUEST:
-        return onwalkrequest(message->source, message->length, message->data);
+        return onwalkrequest(message);
 
     }
 

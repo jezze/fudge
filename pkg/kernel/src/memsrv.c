@@ -760,10 +760,10 @@ static unsigned int pin(struct file *file)
 
 }
 
-static unsigned int oncreaterequest(unsigned int source, unsigned int count, void *data)
+static unsigned int oncreaterequest(struct message *message)
 {
 
-    struct message_createrequest *request = message_validate(MESSAGE_TYPE_CREATEREQUEST, data, count);
+    struct message_createrequest *request = message_validate(MESSAGE_TYPE_CREATEREQUEST, message->data, message->length);
     struct message_createresponse response;
 
     if (request)
@@ -771,7 +771,7 @@ static unsigned int oncreaterequest(unsigned int source, unsigned int count, voi
 
         response.id = create((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count);
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 
     }
 
@@ -779,10 +779,10 @@ static unsigned int oncreaterequest(unsigned int source, unsigned int count, voi
 
 }
 
-static unsigned int onmaprequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onmaprequest(struct message *message)
 {
 
-    struct message_maprequest *request = message_validate(MESSAGE_TYPE_MAPREQUEST, data, count);
+    struct message_maprequest *request = message_validate(MESSAGE_TYPE_MAPREQUEST, message->data, message->length);
     struct message_mapresponse response;
 
     if (request)
@@ -792,7 +792,7 @@ static unsigned int onmaprequest(unsigned int source, unsigned int count, void *
 
         response.address = (file && pin(file)) ? getaddress(file->first) : 0;
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
 
     }
 
@@ -800,18 +800,18 @@ static unsigned int onmaprequest(unsigned int source, unsigned int count, void *
 
 }
 
-static unsigned int onmmaprequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onmmaprequest(struct message *message)
 {
 
-    struct message_mmaprequest *request = message_validate(MESSAGE_TYPE_MMAPREQUEST, data, count);
+    struct message_mmaprequest *request = message_validate(MESSAGE_TYPE_MMAPREQUEST, message->data, message->length);
     struct message_mmapresponse response;
 
     if (request)
     {
 
-        response.address = map(source, request->id, request->size);
+        response.address = map(message->source, request->id, request->size);
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_MMAPRESPONSE, sizeof (struct message_mmapresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_MMAPRESPONSE, sizeof (struct message_mmapresponse), &response);
 
     }
 
@@ -819,18 +819,18 @@ static unsigned int onmmaprequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onmunmaprequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onmunmaprequest(struct message *message)
 {
 
-    struct message_munmaprequest *request = message_validate(MESSAGE_TYPE_MUNMAPREQUEST, data, count);
+    struct message_munmaprequest *request = message_validate(MESSAGE_TYPE_MUNMAPREQUEST, message->data, message->length);
     struct message_munmapresponse response;
 
     if (request)
     {
 
-        response.status = unmap(source, request->id);
+        response.status = unmap(message->source, request->id);
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_MUNMAPRESPONSE, sizeof (struct message_munmapresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_MUNMAPRESPONSE, sizeof (struct message_munmapresponse), &response);
 
     }
 
@@ -838,17 +838,17 @@ static unsigned int onmunmaprequest(unsigned int source, unsigned int count, voi
 
 }
 
-static unsigned int onreadrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onreadrequest(struct message *message)
 {
 
-    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, data, count);
+    struct message_readrequest *request = message_validate(MESSAGE_TYPE_READREQUEST, message->data, message->length);
 
     if (request)
     {
 
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
         struct file *file = getfile(request->id);
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
         unsigned int total = 0;
 
         if (!borrowed)
@@ -859,7 +859,7 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
         else if (file)
             total = readdata(file, borrowed, length, request->offset);
 
-        return page_answer(source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 
@@ -867,10 +867,10 @@ static unsigned int onreadrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onremoverequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onremoverequest(struct message *message)
 {
 
-    struct message_removerequest *request = message_validate(MESSAGE_TYPE_REMOVEREQUEST, data, count);
+    struct message_removerequest *request = message_validate(MESSAGE_TYPE_REMOVEREQUEST, message->data, message->length);
     struct message_removeresponse response;
 
     if (request)
@@ -878,7 +878,7 @@ static unsigned int onremoverequest(unsigned int source, unsigned int count, voi
 
         response.status = remove(request->parent, request->id);
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
 
     }
 
@@ -886,11 +886,11 @@ static unsigned int onremoverequest(unsigned int source, unsigned int count, voi
 
 }
 
-static unsigned int onstatrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onstatrequest(struct message *message)
 {
 
     unsigned char buffer[MESSAGE_SIZE];
-    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, data, count);
+    struct message_statrequest *request = message_validate(MESSAGE_TYPE_STATREQUEST, message->data, message->length);
     struct message_statresponse *response = (struct message_statresponse *)buffer;
 
     if (request)
@@ -898,7 +898,7 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
         response->count = stat(request->id, (struct record *)(response + 1));
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
 
     }
 
@@ -906,10 +906,10 @@ static unsigned int onstatrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onwalkrequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onwalkrequest(struct message *message)
 {
 
-    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, data, count);
+    struct message_walkrequest *request = message_validate(MESSAGE_TYPE_WALKREQUEST, message->data, message->length);
     struct message_walkresponse response;
 
     if (request)
@@ -917,7 +917,7 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
         response.id = walk((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->length);
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -925,17 +925,17 @@ static unsigned int onwalkrequest(unsigned int source, unsigned int count, void 
 
 }
 
-static unsigned int onwriterequest(unsigned int source, unsigned int count, void *data)
+static unsigned int onwriterequest(struct message *message)
 {
 
-    struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, data, count);
+    struct message_writerequest *request = message_validate(MESSAGE_TYPE_WRITEREQUEST, message->data, message->length);
     struct message_writeresponse response;
 
     if (request)
     {
 
         struct file *file = getdata(request->id);
-        void *borrowed = page_borrow(source, request->page);
+        void *borrowed = page_borrow(message->source, request->page);
 
         response.count = (file && borrowed) ? writedata(file, borrowed, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, request->offset) : 0;
 
@@ -944,11 +944,11 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
 
             buffer_copy(borrowed, &response, sizeof (struct message_writeresponse));
 
-            return page_answer(source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
+            return page_answer(message->source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
 
         }
 
-        return kernel_place(server.inode, source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
     }
 
@@ -956,38 +956,38 @@ static unsigned int onwriterequest(unsigned int source, unsigned int count, void
 
 }
 
-static unsigned int handle(unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int handle(struct message *message)
 {
 
-    switch (event)
+    switch (message->type)
     {
 
     case MESSAGE_TYPE_CREATEREQUEST:
-        return oncreaterequest(source, count, data);
+        return oncreaterequest(message);
 
     case MESSAGE_TYPE_MAPREQUEST:
-        return onmaprequest(source, count, data);
+        return onmaprequest(message);
 
     case MESSAGE_TYPE_MMAPREQUEST:
-        return onmmaprequest(source, count, data);
+        return onmmaprequest(message);
 
     case MESSAGE_TYPE_MUNMAPREQUEST:
-        return onmunmaprequest(source, count, data);
+        return onmunmaprequest(message);
 
     case MESSAGE_TYPE_READREQUEST:
-        return onreadrequest(source, count, data);
+        return onreadrequest(message);
 
     case MESSAGE_TYPE_REMOVEREQUEST:
-        return onremoverequest(source, count, data);
+        return onremoverequest(message);
 
     case MESSAGE_TYPE_STATREQUEST:
-        return onstatrequest(source, count, data);
+        return onstatrequest(message);
 
     case MESSAGE_TYPE_WALKREQUEST:
-        return onwalkrequest(source, count, data);
+        return onwalkrequest(message);
 
     case MESSAGE_TYPE_WRITEREQUEST:
-        return onwriterequest(source, count, data);
+        return onwriterequest(message);
 
     }
 
@@ -1002,7 +1002,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
     spinlock_acquire(&spinlock);
 
-    status = handle(message->source, message->type, message->length, message->data);
+    status = handle(message);
 
     spinlock_release(&spinlock);
 
