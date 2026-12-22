@@ -109,8 +109,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     if (resource)
     {
 
-        struct block_interface *interface = resource->data;
-
         switch (message->type)
         {
 
@@ -121,13 +119,13 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message);
+            return oninfo(resource->data, message);
 
         case MESSAGE_TYPE_BLOCKREADREQUEST:
-            return onblockrequest(interface, message, BLOCK_TYPE_READ);
+            return onblockrequest(resource->data, message, BLOCK_TYPE_READ);
 
         case MESSAGE_TYPE_BLOCKWRITEREQUEST:
-            return onblockrequest(interface, message, BLOCK_TYPE_WRITE);
+            return onblockrequest(resource->data, message, BLOCK_TYPE_WRITE);
 
         }
 

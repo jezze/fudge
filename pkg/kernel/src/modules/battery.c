@@ -30,8 +30,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     if (resource)
     {
 
-        struct battery_interface *interface = resource->data;
-
         switch (message->type)
         {
 
@@ -42,7 +40,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message);
+            return oninfo(resource->data, message);
 
         }
 
