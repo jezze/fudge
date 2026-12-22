@@ -4,6 +4,20 @@
 
 static struct unit unit;
 
+static unsigned int onpoweroff(struct power_interface *interface, struct message *message)
+{
+
+    return (interface->poweroff) ? interface->poweroff() : MESSAGE_FAILED;
+
+}
+
+static unsigned int onreboot(struct power_interface *interface, struct message *message)
+{
+
+    return (interface->reboot) ? interface->reboot() : MESSAGE_FAILED;
+
+}
+
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
@@ -11,8 +25,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
     if (resource)
     {
-
-        struct power_interface *interface = resource->data;
 
         switch (message->type)
         {
@@ -24,10 +36,10 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_POWEROFF:
-            return (interface->poweroff) ? interface->poweroff() : MESSAGE_FAILED;
+            return onpoweroff(resource->data, message);
 
         case MESSAGE_TYPE_REBOOT:
-            return (interface->reboot) ? interface->reboot() : MESSAGE_FAILED;
+            return onreboot(resource->data, message);
 
         }
 

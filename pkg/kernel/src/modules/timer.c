@@ -213,8 +213,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     if (resource)
     {
 
-        struct timer_interface *interface = resource->data;
-
         switch (message->type)
         {
 
@@ -222,15 +220,15 @@ static unsigned int operands_place(unsigned int target, struct message *message)
             return kernel_linknode(resource, message->source);
 
         case MESSAGE_TYPE_UNLINK:
-            unlink(interface, message->source);
+            unlink(resource->data, message->source);
 
             return kernel_unlinknode(resource, message->source);
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(interface, message);
+            return oninfo(resource->data, message);
 
         case MESSAGE_TYPE_TIMERREQUEST:
-            return ontimerrequest(interface, message);
+            return ontimerrequest(resource->data, message);
 
         }
 
