@@ -111,7 +111,7 @@ static void removelink(unsigned int index)
 
         char path[PATHSIZE];
 
-        cstring_write_fmt(path, PATHSIZE, 0, "%s%w-%u.mq\0", CONFIG_STATEPATH, link->names, &length, &link->target);
+        cstring_write_fmt(path, PATHSIZE, 0, "%s%w-%u.mq\\0", CONFIG_STATEPATH, link->names, &length, &link->target);
         clearstate(fs_auth(path), path);
 
     }
