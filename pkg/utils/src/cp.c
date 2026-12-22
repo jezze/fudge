@@ -22,7 +22,18 @@ static unsigned int copy(unsigned int source, struct message_path *to)
     if (from.id)
     {
 
-        if (!isdirectory(from.target, from.id))
+        struct record record;
+
+        if (!fs_stat(from.target, from.id, &record))
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", from.path);
+
+            return 0;
+
+        }
+
+        if (record.type != RECORD_TYPE_DIRECTORY)
         {
 
             unsigned int parent;
@@ -100,6 +111,15 @@ static unsigned int copy(unsigned int source, struct message_path *to)
                             return 0;
 
                         }
+
+                    }
+
+                    if (offset < record.size)
+                    {
+
+                        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be read: %s\n", from.path);
+
+                        return 0;
 
                     }
 
