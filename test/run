@@ -53,7 +53,7 @@ disk=$(mktemp)
 drive=""
 
 arch=$(sed -n 's/^ARCH:=//p' mk/config.mk)
-loader=$(sed -n 's/^LOADER:=//p' mk/config.mk)
+platform=$(sed -n 's/^PLATFORM:=//p' mk/config.mk)
 
 test -f fudge || error "Kernel not found, run make test"
 test -f fudge.test.cpio || error "Test ramdisk not found, run make test"
@@ -65,7 +65,7 @@ case "${arch}" in
         drive="-drive file=${disk},format=raw,if=ide,index=0"
         test -w /dev/kvm && cmd="${cmd} -enable-kvm"
 
-        if test "${loader}" == "mboot2"
+        if test "${platform}" == "mboot2"
         then
             test -f fudge.test.iso || error "Test ISO not found, run make test"
             cmd="${cmd} -cdrom fudge.test.iso -boot d"
@@ -144,7 +144,7 @@ show
 if ! grep -aq "^1\.\.[0-9]" "${log}"
 then
     hung=$(tr -d '\r\003' < "${log}" | sed -n 's/^# running \(.*\)$/\1/p' | tail -n 1)
-    echo "Bail out! Timeout after ${timeout}s on ${arch}-${loader} smp ${smp}${hung:+, in test ${hung}}"
+    echo "Bail out! Timeout after ${timeout}s on ${arch}-${platform} smp ${smp}${hung:+, in test ${hung}}"
     exit 2
 fi
 
@@ -189,9 +189,9 @@ echo "1..${count}"
 
 if test "${failed}" -eq 0
 then
-    echo "# PASS on ${arch}-${loader} smp ${smp}"
+    echo "# PASS on ${arch}-${platform} smp ${smp}"
     exit 0
 fi
 
-echo "# FAIL on ${arch}-${loader} smp ${smp}"
+echo "# FAIL on ${arch}-${platform} smp ${smp}"
 exit 1

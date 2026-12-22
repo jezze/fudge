@@ -22,7 +22,7 @@ O:=\
     $(DIR_PKG)/kernel/src/unit.o \
 
 L:=\
-    $(DIR_LIB)/$(LOADER)/$(LOADER).a \
+    $(DIR_LIB)/$(PLATFORM)/$(PLATFORM).a \
     $(DIR_LIB)/fudge/fudge.a \
     $(DIR_LIB)/binary/binary.a \
     $(DIR_LIB)/disk/disk.a \

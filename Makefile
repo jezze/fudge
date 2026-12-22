@@ -55,55 +55,55 @@ install: $(DIR_INSTALL)/$(KERNEL) $(DIR_INSTALL)/$(RAMDISK) $(DIR_INSTALL)/bin/$
 aarch64-virt:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=aarch64" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=virt" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=virt" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=aarch64-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 arm-integratorcp:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=arm" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=integratorcp" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=integratorcp" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=arm-unknown-eabi" >> $(DIR_MK)/$(CONFIG).mk
 
 m68k-amiga:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=m68k" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=amiga" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=amiga" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=m68k-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 m68k-m68kvirt:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=m68k" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=m68kvirt" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=m68kvirt" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=m68k-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 riscv32-virt:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=riscv32" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=virt" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=virt" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=riscv32-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 riscv64-virt:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=riscv64" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=virt" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=virt" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=riscv64-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 x86-mboot:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=x86" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=mboot" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=mboot" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=i386-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 x86-mboot2:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=x86" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=mboot2" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=mboot2" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=i386-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 x86_64-mboot2:
 	@echo "Writing configuration to $(DIR_MK)/$(CONFIG).mk"
 	@echo "ARCH:=x86_64" > $(DIR_MK)/$(CONFIG).mk
-	@echo "LOADER:=mboot2" >> $(DIR_MK)/$(CONFIG).mk
+	@echo "PLATFORM:=mboot2" >> $(DIR_MK)/$(CONFIG).mk
 	@echo "TARGET:=x86_64-unknown-elf" >> $(DIR_MK)/$(CONFIG).mk
 
 help:
@@ -138,13 +138,13 @@ help:
 
 -include $(DIR_MK)/$(CONFIG).mk
 
-ifeq ($(TARGET),)
+ifeq ($(PLATFORM),)
 ifneq ($(filter-out aarch64-% arm-% m68k-% riscv32-% riscv64-% x86-% x86_64-% help,$(or $(MAKECMDGOALS),all)),)
 $(error No configuration in $(DIR_MK)/$(CONFIG).mk, set one with make <config> (make help lists them))
 endif
 else
-include $(DIR_MK)/$(ARCH)-$(LOADER).mk
-MODULES_ARCH:=$(DIR_PKG)/kernel/mq/modules-$(ARCH)-$(LOADER).mq
+include $(DIR_MK)/$(ARCH)-$(PLATFORM).mk
+MODULES_ARCH:=$(DIR_PKG)/kernel/mq/modules-$(ARCH)-$(PLATFORM).mq
 include $(DIR_LIB)/rules.mk
 include $(DIR_PKG)/rules.mk
 include $(DIR_TEST)/rules.mk
@@ -168,7 +168,7 @@ include $(DIR_MK)/build-root.mk
 -include $(DEP)
 endif
 
-test: $(TESTRAMDISK) $(if $(filter mboot2,$(LOADER)),$(TESTISO))
+test: $(TESTRAMDISK) $(if $(filter mboot2,$(PLATFORM)),$(TESTISO))
 
 $(DIR_BUILD):
 	@echo BUILD $@
@@ -184,7 +184,7 @@ $(DIR_BUILDBOOT): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT) | $(DIR_BUIL
 	@cp $(DIR_PKG)/utils/src/$(INIT) $@/bin
 	@mkdir -p $@/efi
 	@mkdir -p $@/grub
-	$(if $(wildcard grub/$(LOADER).cfg),@cp -f grub/$(LOADER).cfg $@/grub/grub.cfg)
+	$(if $(wildcard grub/$(PLATFORM).cfg),@cp -f grub/$(PLATFORM).cfg $@/grub/grub.cfg)
 
 $(DIR_BUILDINITRD): $(INITRD_PKG) | $(DIR_BUILD)
 	@echo BUILD INITRD $@
@@ -225,7 +225,7 @@ $(DIR_BUILDISO): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT) $(INITRD_PKG)
 	@cp $(RAMDISK) $@
 	@cp $(DIR_PKG)/utils/src/$(INIT) $@/bin
 	@cp $(INITRD_PKG) $(ROOT_PKG) $@/pkg
-	@cp grub/$(LOADER).cfg $@/boot/grub/grub.cfg
+	@cp grub/$(PLATFORM).cfg $@/boot/grub/grub.cfg
 
 $(KERNEL): $(DIR_PKG)/kernel/src/$(KERNEL)
 	@echo KERNEL $@

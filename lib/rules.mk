@@ -9,7 +9,7 @@ include $(DIR_LIB)/image/rules.mk
 ifneq ($(filter x86 x86_64,$(ARCH)),)
 include $(DIR_LIB)/math/rules.mk
 endif
-include $(DIR_LIB)/$(LOADER)/rules.mk
+include $(DIR_LIB)/$(PLATFORM)/rules.mk
 include $(DIR_LIB)/net/rules.mk
 include $(DIR_LIB)/socket/rules.mk
 include $(DIR_LIB)/ssl/rules.mk

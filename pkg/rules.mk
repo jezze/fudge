@@ -12,7 +12,7 @@ include $(DIR_PKG)/pop/rules.mk
 include $(DIR_PKG)/snes/rules.mk
 include $(DIR_PKG)/kernel/rules.mk
 include $(DIR_PKG)/kernel/src/modules/rules.mk
-include $(firstword $(wildcard $(DIR_PKG)/kernel/src/modules/rules.$(ARCH)-$(LOADER).mk) $(DIR_PKG)/kernel/src/modules/rules.$(ARCH).mk)
+include $(firstword $(wildcard $(DIR_PKG)/kernel/src/modules/rules.$(ARCH)-$(PLATFORM).mk) $(DIR_PKG)/kernel/src/modules/rules.$(ARCH).mk)
 include $(DIR_PKG)/utils/rules.mk
 include $(DIR_PKG)/wm/rules.mk
 include $(DIR_PKG)/wpanel/rules.mk
