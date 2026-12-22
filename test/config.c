@@ -136,19 +136,19 @@ static void checkoptions(unsigned int source)
 {
 
     char text[MESSAGE_SIZE];
-    unsigned int count = config_writeusage("initrd:bin/automount", text, MESSAGE_SIZE);
+    unsigned int count = config_writeusage("initrd:bin/mountsrv", text, MESSAGE_SIZE);
 
     option(source, "wm", "service", 1, "service");
     option(source, "initrd:bin/wm", "lay", 1, "layout");
-    option(source, "automount", "part", 1, "partition");
+    option(source, "mountsrv", "part", 1, "partition");
     option(source, "wm", "se", 2, "service, settings");
     option(source, "wm", "volum", 0, "");
     option(source, "mouse", "devices", 0, "");
     option(source, "echo", "h", 1, "help");
     option(source, "echo", "x", 0, "");
 
-    if (count < 22 || !buffer_match(text, "Options for automount:", 22))
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the usage of automount was not written\n");
+    if (count < 21 || !buffer_match(text, "Options for mountsrv:", 21))
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "the usage of mountsrv was not written\n");
 
 }
 

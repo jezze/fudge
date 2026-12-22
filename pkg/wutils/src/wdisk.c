@@ -1950,7 +1950,7 @@ static void createvolume(unsigned int wm)
 
                     busy = 1;
 
-                    system_run(0, "initrd:bin/automount -service %s -index %u -partition %u -name %s", config_getstring("block-service"), &disks[volumedisk], &partition, volumename);
+                    system_run(0, "initrd:bin/mountsrv -service %s -index %u -partition %u -name %s", config_getstring("block-service"), &disks[volumedisk], &partition, volumename);
 
                     busy = 0;
 

@@ -26,7 +26,6 @@ pkg/pop/src/pop
 pkg/snes/src/snes
 pkg/utils/src/ar
 pkg/utils/src/audiosrv
-pkg/utils/src/automount
 pkg/utils/src/battery
 pkg/utils/src/build
 pkg/utils/src/cd
@@ -63,6 +62,7 @@ pkg/utils/src/mapimage
 pkg/utils/src/md5
 pkg/utils/src/mkdir
 pkg/utils/src/motd
+pkg/utils/src/mountsrv
 pkg/utils/src/mq
 pkg/utils/src/mv
 pkg/utils/src/netcat

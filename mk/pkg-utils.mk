@@ -2,7 +2,7 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/ar \
     $(DIR_PKG)/utils/src/audiosrv \
     $(DIR_PKG)/utils/src/configsrv \
-    $(DIR_PKG)/utils/src/automount \
+    $(DIR_PKG)/utils/src/mountsrv \
     $(DIR_PKG)/utils/src/battery \
     $(DIR_PKG)/utils/src/build \
     $(DIR_PKG)/utils/src/cd \
@@ -75,7 +75,7 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/ar.mqs \
     $(DIR_PKG)/utils/mq/audiosrv.mqs \
     $(DIR_PKG)/utils/mq/configsrv.mqs \
-    $(DIR_PKG)/utils/mq/automount.mqs \
+    $(DIR_PKG)/utils/mq/mountsrv.mqs \
     $(DIR_PKG)/utils/mq/battery.mqs \
     $(DIR_PKG)/utils/mq/build.mqs \
     $(DIR_PKG)/utils/mq/cd.mqs \

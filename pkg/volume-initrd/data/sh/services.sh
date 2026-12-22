@@ -1,3 +1,3 @@
 configsrv &
-automount &
+mountsrv &
 dhcpsrv &

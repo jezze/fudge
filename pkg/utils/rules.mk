@@ -35,10 +35,10 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
-    $(DIR_PKG)/utils/src/automount \
+    $(DIR_PKG)/utils/src/mountsrv \
 
 O:=\
-    $(DIR_PKG)/utils/src/automount.o \
+    $(DIR_PKG)/utils/src/mountsrv.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
