@@ -5,6 +5,7 @@ static void onmain(struct message *message)
 {
 
     system_run(0, "sh initrd:data/sh/modules.sh");
+    system_run(0, "sh initrd:data/sh/modules-arch.sh");
     system_run(0, "sh initrd:test/boot.sh");
 
 }

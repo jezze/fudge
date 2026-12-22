@@ -1,0 +1,3 @@
+configsrv &
+automount &
+dhcpsrv &

@@ -7,7 +7,9 @@
 #define REQUESTSIZE                     512
 #define RECEIVESIZE                     4096
 #define RESEND                          2000
-#define UNITSIZE                        64
+#define DEVICES                         8
+#define DEVICESIZE                      64
+#define TYPESIZE                        16
 
 struct lease
 {
@@ -21,6 +23,16 @@ struct lease
 
 };
 
+struct device
+{
+
+    unsigned int ethernet;
+    unsigned int dynamic;
+    unsigned int leased;
+
+};
+
+static struct device devices[DEVICES];
 static struct socket local;
 static struct socket server;
 static struct socket broadcast;
@@ -306,15 +318,27 @@ static unsigned int writelease(char *data, unsigned int size, char *device, stru
 
 }
 
-static unsigned int findunit(char *path)
+static void waitservice(char *name)
 {
 
-    char name[UNITSIZE];
-    unsigned int length = buffer_findbyte(path, cstring_length(path), '/');
+    unsigned int namesrv = channel_lookup("namesrv");
 
-    cstring_write_fmt(name, UNITSIZE, 0, "%w\\0", path, &length);
+    channel_send(namesrv, MESSAGE_TYPE_LINK, 0, 0);
 
-    return channel_lookup(name);
+    while (!channel_lookup(name) && channel_poll(namesrv, MESSAGE_TYPE_CHANGE));
+
+    channel_send(namesrv, MESSAGE_TYPE_UNLINK, 0, 0);
+
+}
+
+static unsigned int isdynamic(char *path)
+{
+
+    char type[TYPESIZE];
+
+    waitservice(config_getstring("config-service"));
+
+    return cstring_match(system_address(path, "", "type", type, TYPESIZE), "dynamic");
 
 }
 
@@ -327,7 +351,7 @@ static unsigned int isconnected(unsigned int ethernet)
 
 }
 
-static unsigned int getlease(unsigned int source, unsigned int ethernet, char *device)
+static unsigned int getlease(unsigned int ethernet, char *device)
 {
 
     unsigned int timer = channel_lookup(config_getstring("timer-service"));
@@ -357,89 +381,101 @@ static unsigned int getlease(unsigned int source, unsigned int ethernet, char *d
         char data[512];
 
         if (config && channel_send(config, MESSAGE_TYPE_CONFIG, writelease(data, 512, device, &lease), data))
-            channel_notify(source, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
+            channel_notify(0, MESSAGE_NOTIFY_INFO, "Lease %s: %c.%c.%c.%c\n", device, &lease.address[0], &lease.address[1], &lease.address[2], &lease.address[3]);
         else
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
+            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not store lease: %s\n", device);
 
         return 1;
 
     }
 
-    channel_notify(source, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
+    channel_notify(0, MESSAGE_NOTIFY_ERROR, "No lease for %s\n", device);
 
     return 0;
 
 }
 
-static void serve(unsigned int source, char *device)
+static void update(struct device *device, char *path)
 {
 
-    unsigned int ethernet = 0;
-    unsigned int leased = 0;
+    unsigned int ethernet = channel_lookup(path);
 
-    do
+    if (ethernet != device->ethernet)
     {
 
-        unsigned int found = channel_lookup(device);
+        device->ethernet = ethernet;
+        device->dynamic = ethernet && isdynamic(path);
+        device->leased = 0;
 
-        changed = 0;
+        if (device->dynamic)
+            channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
 
-        if (found != ethernet)
-        {
+    }
 
-            ethernet = found;
-            leased = 0;
+    if (device->dynamic)
+    {
 
-            if (ethernet)
-                channel_send(ethernet, MESSAGE_TYPE_LINK, 0, 0);
+        if (!isconnected(ethernet))
+            device->leased = 0;
+        else if (!device->leased)
+            device->leased = getlease(ethernet, path);
 
-        }
+    }
 
-        if (!ethernet || !isconnected(ethernet))
-            leased = 0;
-        else if (!leased)
-            leased = getlease(source, ethernet, device);
+}
 
-    } while (changed || channel_poll(0, MESSAGE_TYPE_CHANGE));
+static void onchange(struct message *message)
+{
 
-    if (ethernet)
-        channel_send(ethernet, MESSAGE_TYPE_UNLINK, 0, 0);
+    changed = 1;
 
 }
 
 static void onmain(struct message *message)
 {
 
-    char *device = config_getstring("ethernet-service");
-    char type[16];
+    char *service = config_getstring("ethernet-service");
+    unsigned int unit = channel_lookup(service);
 
-    if (cstring_match(system_address(device, config_getstring("type"), "type", type, 16), "dynamic"))
+    if (unit)
     {
 
-        unsigned int unit = findunit(device);
+        unsigned char haddress[ETHERNET_ADDRSIZE] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
-        if (unit)
+        socket_bind_ipv4s(&local, "0.0.0.0");
+        socket_bind_udpv(&local, DHCP_CLIENTPORT);
+        socket_bind_ipv4s(&broadcast, "255.255.255.255");
+        socket_bind_udpv(&broadcast, DHCP_SERVERPORT);
+        buffer_copy(broadcast.haddress, haddress, ETHERNET_ADDRSIZE);
+        channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
+
+        do
         {
 
-            unsigned char haddress[ETHERNET_ADDRSIZE] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+            unsigned int i;
 
-            socket_bind_ipv4s(&local, "0.0.0.0");
-            socket_bind_udpv(&local, DHCP_CLIENTPORT);
-            socket_bind_ipv4s(&broadcast, "255.255.255.255");
-            socket_bind_udpv(&broadcast, DHCP_SERVERPORT);
-            buffer_copy(broadcast.haddress, haddress, ETHERNET_ADDRSIZE);
-            channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
-            serve(message->source, device);
-            channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+            changed = 0;
 
-        }
+            for (i = 0; i < DEVICES; i++)
+            {
 
-        else
-        {
+                char path[DEVICESIZE];
 
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Ethernet service not found: %s\n", device);
+                cstring_write_fmt(path, DEVICESIZE, 0, "%s/%u\\0", service, &i);
+                update(&devices[i], path);
 
-        }
+            }
+
+        } while (changed || channel_poll(0, MESSAGE_TYPE_CHANGE));
+
+        channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
+
+    }
+
+    else
+    {
+
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: %s\n", service);
 
     }
 
@@ -451,6 +487,7 @@ void init(void)
     socket_init(&local);
     socket_init(&server);
     socket_init(&broadcast);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
 
 }
