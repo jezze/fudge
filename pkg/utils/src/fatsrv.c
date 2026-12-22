@@ -27,18 +27,25 @@ static unsigned int cacheindex;
 static unsigned int cachecluster;
 static unsigned int nextfree;
 static unsigned int clock;
+static unsigned int failed;
 
 static void sendblockrequest(unsigned int event, unsigned int reply, unsigned int sector, unsigned int count)
 {
 
-    struct message_blockrequest request;
-    struct message_blockresponse response;
+    if (!failed)
+    {
 
-    request.sector = partsector + sector * (sectorsize / MESSAGE_SECTORSIZE);
-    request.count = count * sectorsize;
-    request.page = page_number(blockbuffer);
+        struct message_blockrequest request;
+        struct message_blockresponse response;
 
-    channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response);
+        request.sector = partsector + sector * (sectorsize / MESSAGE_SECTORSIZE);
+        request.count = count * sectorsize;
+        request.page = page_number(blockbuffer);
+
+        if (!channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response) || response.count < request.count)
+            failed = 1;
+
+    }
 
 }
 
@@ -46,6 +53,9 @@ static void *readsectors(unsigned int sector, unsigned int count)
 {
 
     sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, sector, count);
+
+    if (failed)
+        buffer_clear(blockbuffer, PAGE_SIZE);
 
     return blockbuffer;
 
@@ -270,6 +280,15 @@ static unsigned int allocate(void)
 
 }
 
+static void resetcache(void)
+{
+
+    cachefirst = 0;
+    cacheindex = 0;
+    cachecluster = 0;
+
+}
+
 static unsigned int findcluster(unsigned int first, unsigned int index, unsigned int grow)
 {
 
@@ -295,7 +314,7 @@ static unsigned int findcluster(unsigned int first, unsigned int index, unsigned
             if (next < 2 || next >= FAT_CLUSTER_END)
             {
 
-                if (!grow || !(next = allocate()))
+                if (!grow || failed || !(next = allocate()))
                     return 0;
 
                 setcluster(cluster, next);
@@ -1391,7 +1410,7 @@ static unsigned int writerange(unsigned int first, unsigned int offset, unsigned
         unsigned int sectors;
         unsigned int sector;
 
-        if (!cluster)
+        if (!cluster || failed)
             break;
 
         if (length > clustersize - position % clustersize)
@@ -1607,7 +1626,7 @@ static unsigned int removenode(unsigned int parent, unsigned int id)
 
             putnode(id, &entry);
 
-            cachefirst = 0;
+            resetcache();
 
             return 1;
 
@@ -1619,13 +1638,32 @@ static unsigned int removenode(unsigned int parent, unsigned int id)
 
 }
 
+static void recover(void)
+{
+
+    if (failed)
+    {
+
+        failed = 0;
+
+        resetcache();
+
+    }
+
+}
+
 static void oncreaterequest(struct message *message)
 {
 
     struct message_createrequest *request = message_validate(message);
     struct message_createresponse response;
 
+    recover();
+
     response.id = (request) ? createfile((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count) : 0;
+
+    if (failed)
+        response.id = 0;
 
     channel_send(message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 
@@ -1643,12 +1681,16 @@ static void onreadrequest(struct message *message)
         struct fat_entry entry;
         unsigned int count;
 
+        recover();
         getnode(request->id, &entry);
 
         if (gettype(&entry) == RECORD_TYPE_DIRECTORY)
             count = readdirectory(request->id == ROOT, getcluster(&entry), request->offset, PAGE_SIZE, data);
         else
             count = readfile(getcluster(&entry), fat_read32(&entry.size), request->offset, request->count, PAGE_SIZE, data);
+
+        if (failed)
+            count = 0;
 
         channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
 
@@ -1662,7 +1704,12 @@ static void onremoverequest(struct message *message)
     struct message_removerequest *request = message_validate(message);
     struct message_removeresponse response;
 
+    recover();
+
     response.status = (request) ? removenode(request->parent, request->id) : 0;
+
+    if (failed)
+        response.status = 0;
 
     channel_send(message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
 
@@ -1675,7 +1722,12 @@ static void onstatrequest(struct message *message)
     struct message_statrequest *request = message_validate(message);
     struct message_statresponse *response = (struct message_statresponse *)data;
 
+    recover();
+
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
+
+    if (failed)
+        response->count = 0;
 
     channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, data);
 
@@ -1687,7 +1739,12 @@ static void onwalkrequest(struct message *message)
     struct message_walkrequest *request = message_validate(message);
     struct message_walkresponse response;
 
+    recover();
+
     response.id = (request) ? walk((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->length) : 0;
+
+    if (failed)
+        response.id = 0;
 
     channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
@@ -1700,7 +1757,12 @@ static void onwriterequest(struct message *message)
     void *data = (request) ? page_address(request->page) : 0;
     struct message_writeresponse response;
 
+    recover();
+
     response.count = (data) ? writefile(request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, data) : 0;
+
+    if (failed)
+        response.count = 0;
 
     if (data)
     {

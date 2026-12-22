@@ -8,6 +8,7 @@ static char *blockbuffer;
 static unsigned int block;
 static unsigned int partsector;
 static unsigned int mode;
+static unsigned int failed;
 
 #define CACHESLOTS 4
 #define EXTENTROOTSIZE 60
@@ -91,21 +92,36 @@ static unsigned int getdisksector(unsigned int sector, unsigned int blocksize)
 static unsigned int sendblockrequest(unsigned int event, unsigned int reply, unsigned int count, unsigned int sector, unsigned int blocksize)
 {
 
-    struct message_blockrequest request;
-    struct message_blockresponse response;
+    if (!failed)
+    {
 
-    request.sector = partsector + getdisksector(sector, blocksize);
-    request.count = count;
-    request.page = page_number(blockbuffer);
+        struct message_blockrequest request;
+        struct message_blockresponse response;
 
-    return (channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response)) ? response.count : 0;
+        request.sector = partsector + getdisksector(sector, blocksize);
+        request.count = count;
+        request.page = page_number(blockbuffer);
+
+        if (channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response) && response.count >= count)
+            return response.count;
+
+        failed = 1;
+
+    }
+
+    return 0;
 
 }
 
 static unsigned int sendblockreadrequest(unsigned int count, unsigned int sector, unsigned int blocksize)
 {
 
-    return sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, count, sector, blocksize);
+    unsigned int total = sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, count, sector, blocksize);
+
+    if (failed)
+        buffer_clear(blockbuffer, PAGE_SIZE);
+
+    return total;
 
 }
 
@@ -1938,13 +1954,38 @@ static unsigned int createnode(unsigned int parentid, unsigned int type, char *n
 
 }
 
+static void recover(void)
+{
+
+    if (failed)
+    {
+
+        unsigned int i;
+
+        failed = 0;
+
+        for (i = 0; i < CACHESLOTS; i++)
+            cache[i].count = 0;
+
+        if (sendblockreadrequest(1024, 1, 1024) == 1024)
+            readsuperblock();
+
+    }
+
+}
+
 static void oncreaterequest(struct message *message)
 {
 
     struct message_createrequest *request = message_validate(message);
     struct message_createresponse response;
 
+    recover();
+
     response.id = (request && mode == EXT2_MOUNT_WRITE) ? createnode(request->parent, request->type, (char *)(request + 1), request->count) : 0;
+
+    if (failed)
+        response.id = 0;
 
     channel_send(message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 
@@ -1962,6 +2003,7 @@ static void onreadrequest(struct message *message)
         struct ext2_node node;
         unsigned int count = 0;
 
+        recover();
         simpleread(&node, request->id);
 
         switch (node.type & 0xF000)
@@ -1978,6 +2020,9 @@ static void onreadrequest(struct message *message)
             break;
 
         }
+
+        if (failed)
+            count = 0;
 
         channel_give(message->source, MESSAGE_TYPE_DATA, count, data);
 
@@ -2252,7 +2297,12 @@ static void onremoverequest(struct message *message)
     struct message_removerequest *request = message_validate(message);
     struct message_removeresponse response;
 
+    recover();
+
     response.status = (request && mode == EXT2_MOUNT_WRITE) ? removenode(request->parent, request->id) : 0;
+
+    if (failed)
+        response.status = 0;
 
     channel_send(message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
 
@@ -2265,7 +2315,12 @@ static void onstatrequest(struct message *message)
     struct message_statrequest *request = message_validate(message);
     struct message_statresponse *response = (struct message_statresponse *)data;
 
+    recover();
+
     response->count = (request) ? stat(request->id, (struct record *)(response + 1)) : 0;
+
+    if (failed)
+        response->count = 0;
 
     channel_send(message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, data);
 
@@ -2277,7 +2332,12 @@ static void onwalkrequest(struct message *message)
     struct message_walkrequest *request = message_validate(message);
     struct message_walkresponse response;
 
+    recover();
+
     response.id = (request) ? walk((request->parent) ? request->parent : 2, (char *)(request + 1), request->length) : 0;
+
+    if (failed)
+        response.id = 0;
 
     channel_send(message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
@@ -2298,6 +2358,7 @@ static void onwriterequest(struct message *message)
         struct ext2_node node;
         unsigned int count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
 
+        recover();
         simpleread(&node, request->id);
 
         switch (node.type & 0xF000)
@@ -2316,6 +2377,9 @@ static void onwriterequest(struct message *message)
         }
 
     }
+
+    if (failed)
+        response.count = 0;
 
     if (data)
     {
