@@ -1,6 +1,7 @@
 #include <fudge.h>
 #include "resource.h"
 #include "pool.h"
+#include "kernel.h"
 
 static struct list resources;
 
@@ -66,6 +67,7 @@ void resource_unregister(struct resource *resource)
 {
 
     list_remove(&resources, &resource->item);
+    kernel_notify(resource, MESSAGE_TYPE_CHANGE, 0, 0);
     pool_detachnode(resource);
 
 }

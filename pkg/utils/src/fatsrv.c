@@ -1729,6 +1729,14 @@ static void oninfo(struct message *message)
 
 }
 
+static void onchange(struct message *message)
+{
+
+    if (message->source == block)
+        channel_close();
+
+}
+
 static void onmain(struct message *message)
 {
 
@@ -1738,6 +1746,8 @@ static void onmain(struct message *message)
 
     if (block)
     {
+
+        channel_send(block, MESSAGE_TYPE_LINK, 0, 0);
 
         if (channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
         {
@@ -1799,6 +1809,8 @@ static void onmain(struct message *message)
 
         }
 
+        channel_send(block, MESSAGE_TYPE_UNLINK, 0, 0);
+
     }
 
 }
@@ -1807,6 +1819,7 @@ void init(void)
 {
 
     blockbuffer = page_alloc();
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_CREATEREQUEST, oncreaterequest);
