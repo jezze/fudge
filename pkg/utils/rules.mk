@@ -519,6 +519,18 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
+    $(DIR_PKG)/utils/src/replay \
+
+O:=\
+    $(DIR_PKG)/utils/src/replay.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
     $(DIR_PKG)/utils/src/respawn \
 
 O:=\
@@ -618,18 +630,6 @@ L:=\
     $(DIR_LIB)/net/net.a \
 
 $(DIR_PKG)/utils/src/tls.s: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS)
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/sound \
-
-O:=\
-    $(DIR_PKG)/utils/src/sound.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
 
 include $(DIR_MK)/bin.mk
 

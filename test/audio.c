@@ -106,8 +106,8 @@ static void onmain(struct message *message)
 
     }
 
-    if (!system_run(message->source, "sound mem:ramp.wav"))
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sound did not exit cleanly\n");
+    if (!system_run(message->source, "play mem:ramp.wav"))
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "play did not exit cleanly\n");
 
 }
 

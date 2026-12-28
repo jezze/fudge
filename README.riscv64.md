@@ -40,4 +40,4 @@ a virtio-net device, both on virtio-mmio, mounted and set up like on x86. The ke
 ramdisk still come from the build.
 
 -A adds a virtio-sound device, playing through PulseAudio unless -o names another QEMU audio
-driver (pipewire, alsa, or wav to record to fudge.wav); `sound` plays WAV files on it.
+driver (pipewire, alsa, or wav to record to fudge.wav); `play` plays WAV files on it.

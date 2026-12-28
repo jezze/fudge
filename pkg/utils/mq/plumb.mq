@@ -135,7 +135,7 @@
       match ".*\.wav$"
       isfile "$0"
       label "Play"
-      command "sound $0"
+      command "play $0"
     }
   ]
 }

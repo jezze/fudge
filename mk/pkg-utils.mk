@@ -41,6 +41,7 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/pwd \
     $(DIR_PKG)/utils/src/random \
     $(DIR_PKG)/utils/src/reboot \
+    $(DIR_PKG)/utils/src/replay \
     $(DIR_PKG)/utils/src/respawn \
     $(DIR_PKG)/utils/src/rm \
     $(DIR_PKG)/utils/src/services \
@@ -49,7 +50,6 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/shell \
     $(DIR_PKG)/utils/src/shutdown \
     $(DIR_PKG)/utils/src/socket \
-    $(DIR_PKG)/utils/src/sound \
     $(DIR_PKG)/utils/src/stat \
     $(DIR_PKG)/utils/src/tail \
     $(DIR_PKG)/utils/src/tar \
@@ -107,6 +107,7 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/pwd.mqs \
     $(DIR_PKG)/utils/mq/random.mqs \
     $(DIR_PKG)/utils/mq/reboot.mqs \
+    $(DIR_PKG)/utils/mq/replay.mqs \
     $(DIR_PKG)/utils/mq/respawn.mqs \
     $(DIR_PKG)/utils/mq/rm.mqs \
     $(DIR_PKG)/utils/mq/services.mqs \
@@ -115,7 +116,6 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/shell.mqs \
     $(DIR_PKG)/utils/mq/shutdown.mqs \
     $(DIR_PKG)/utils/mq/socket.mqs \
-    $(DIR_PKG)/utils/mq/sound.mqs \
     $(DIR_PKG)/utils/mq/stat.mqs \
     $(DIR_PKG)/utils/mq/tail.mqs \
     $(DIR_PKG)/utils/mq/tar.mqs \

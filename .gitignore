@@ -75,6 +75,7 @@ pkg/utils/src/plumb
 pkg/utils/src/pwd
 pkg/utils/src/random
 pkg/utils/src/reboot
+pkg/utils/src/replay
 pkg/utils/src/respawn
 pkg/utils/src/rm
 pkg/utils/src/services
@@ -83,7 +84,6 @@ pkg/utils/src/sha1
 pkg/utils/src/shell
 pkg/utils/src/shutdown
 pkg/utils/src/socket
-pkg/utils/src/sound
 pkg/utils/src/stat
 pkg/utils/src/tail
 pkg/utils/src/tar

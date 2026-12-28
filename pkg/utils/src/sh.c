@@ -491,7 +491,7 @@ static struct job_command *addinput(struct job *job, struct job_command *command
     job->commands[0].paths[0] = path;
     job->commands[0].npaths = 1;
 
-    job->commands[0].program = "play";
+    job->commands[0].program = "replay";
     job->commands[0].keys[0] = "event";
     job->commands[0].values[0] = addnumber(job, event);
     job->commands[0].noptions = 1;

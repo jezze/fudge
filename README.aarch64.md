@@ -41,4 +41,4 @@ ramdisk still come from the build. Only the eight highest virtio-mmio transports
 fills first, are used.
 
 -A adds a virtio-sound device, playing through PulseAudio unless -o names another QEMU audio
-driver (pipewire, alsa, or wav to record to fudge.wav); `sound` plays WAV files on it.
+driver (pipewire, alsa, or wav to record to fudge.wav); `play` plays WAV files on it.
