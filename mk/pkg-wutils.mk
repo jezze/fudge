@@ -10,6 +10,10 @@ WUTILS_BIN:=\
     $(DIR_PKG)/wutils/src/wshell \
     $(DIR_PKG)/wutils/src/wsettings \
     $(DIR_PKG)/wutils/src/wimage \
+    $(DIR_PKG)/wutils/src/walfi \
+    $(DIR_PKG)/wutils/src/wclock \
+    $(DIR_PKG)/wutils/src/wmenu \
+    $(DIR_PKG)/wutils/src/wnotify \
 
 WUTILS_MQ:=\
     $(DIR_PKG)/wutils/mq/wabout.mqs \
@@ -23,8 +27,14 @@ WUTILS_MQ:=\
     $(DIR_PKG)/wutils/mq/wshell.mqs \
     $(DIR_PKG)/wutils/mq/wsettings.mqs \
     $(DIR_PKG)/wutils/mq/wimage.mqs \
+    $(DIR_PKG)/wutils/mq/walfi.mqs \
+    $(DIR_PKG)/wutils/mq/wclock.mqs \
+    $(DIR_PKG)/wutils/mq/wmenu.mqs \
+    $(DIR_PKG)/wutils/mq/wnotify.mqs \
 
 WUTILS_ALFI:=\
+    $(DIR_PKG)/wutils/alfi/panel.alfi \
+    $(DIR_PKG)/wutils/alfi/quit.alfi \
     $(DIR_PKG)/wutils/alfi/wabout.alfi \
     $(DIR_PKG)/wutils/alfi/wcalc.alfi \
     $(DIR_PKG)/wutils/alfi/wconnect.alfi \

@@ -16,5 +16,4 @@ include $(firstword $(wildcard $(DIR_PKG)/kernel/src/modules/rules.$(ARCH)-$(PLA
 include $(DIR_PKG)/srv/rules.mk
 include $(DIR_PKG)/utils/rules.mk
 include $(DIR_PKG)/wm/rules.mk
-include $(DIR_PKG)/wpanel/rules.mk
 include $(DIR_PKG)/wutils/rules.mk

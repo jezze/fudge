@@ -97,10 +97,6 @@ pkg/utils/src/webs
 pkg/utils/src/write
 pkg/utils/src/zip
 pkg/wm/src/wm
-pkg/wpanel/src/walfi
-pkg/wpanel/src/wclock
-pkg/wpanel/src/wmenu
-pkg/wpanel/src/wnotify
 pkg/wutils/src/wabout
 pkg/wutils/src/wcalc
 pkg/wutils/src/wdisk
@@ -112,6 +108,10 @@ pkg/wutils/src/wconnect
 pkg/wutils/src/wsettings
 pkg/wutils/src/wshell
 pkg/wutils/src/wimage
+pkg/wutils/src/walfi
+pkg/wutils/src/wclock
+pkg/wutils/src/wmenu
+pkg/wutils/src/wnotify
 /mk/config.mk
 test/abort
 test/audio

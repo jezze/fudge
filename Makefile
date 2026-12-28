@@ -162,7 +162,6 @@ include $(DIR_MK)/pkg-utils.mk
 include $(DIR_MK)/pkg-volume-initrd.mk
 include $(DIR_MK)/pkg-volume-root.mk
 include $(DIR_MK)/pkg-wm.mk
-include $(DIR_MK)/pkg-wpanel.mk
 include $(DIR_MK)/pkg-wutils.mk
 include $(DIR_MK)/build-initrd.mk
 include $(DIR_MK)/build-root.mk
