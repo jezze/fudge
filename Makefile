@@ -157,6 +157,7 @@ include $(DIR_MK)/pkg-kernel.mk
 include $(DIR_MK)/pkg-nes.mk
 include $(DIR_MK)/pkg-pop.mk
 include $(DIR_MK)/pkg-snes.mk
+include $(DIR_MK)/pkg-srv.mk
 include $(DIR_MK)/pkg-utils.mk
 include $(DIR_MK)/pkg-volume-initrd.mk
 include $(DIR_MK)/pkg-volume-root.mk

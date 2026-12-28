@@ -1,8 +1,5 @@
 UTILS_BIN:=\
     $(DIR_PKG)/utils/src/ar \
-    $(DIR_PKG)/utils/src/audiosrv \
-    $(DIR_PKG)/utils/src/configsrv \
-    $(DIR_PKG)/utils/src/mountsrv \
     $(DIR_PKG)/utils/src/battery \
     $(DIR_PKG)/utils/src/build \
     $(DIR_PKG)/utils/src/cd \
@@ -11,7 +8,6 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/cpio \
     $(DIR_PKG)/utils/src/crc \
     $(DIR_PKG)/utils/src/date \
-    $(DIR_PKG)/utils/src/dhcpsrv \
     $(DIR_PKG)/utils/src/disk \
     $(DIR_PKG)/utils/src/dns \
     $(DIR_PKG)/utils/src/donut \
@@ -20,10 +16,7 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/elfload \
     $(DIR_PKG)/utils/src/elflink \
     $(DIR_PKG)/utils/src/elfunload \
-    $(DIR_PKG)/utils/src/cdfssrv \
     $(DIR_PKG)/utils/src/exit \
-    $(DIR_PKG)/utils/src/ext2srv \
-    $(DIR_PKG)/utils/src/fatsrv \
     $(DIR_PKG)/utils/src/grep \
     $(DIR_PKG)/utils/src/head \
     $(DIR_PKG)/utils/src/mapimage \
@@ -42,7 +35,6 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/netcat \
     $(DIR_PKG)/utils/src/netdump \
     $(DIR_PKG)/utils/src/notify \
-    $(DIR_PKG)/utils/src/p9psrv \
     $(DIR_PKG)/utils/src/play \
     $(DIR_PKG)/utils/src/pkg \
     $(DIR_PKG)/utils/src/plumb \
@@ -73,9 +65,6 @@ UTILS_BIN:=\
 
 UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/ar.mqs \
-    $(DIR_PKG)/utils/mq/audiosrv.mqs \
-    $(DIR_PKG)/utils/mq/configsrv.mqs \
-    $(DIR_PKG)/utils/mq/mountsrv.mqs \
     $(DIR_PKG)/utils/mq/battery.mqs \
     $(DIR_PKG)/utils/mq/build.mqs \
     $(DIR_PKG)/utils/mq/cd.mqs \
@@ -84,7 +73,6 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/cpio.mqs \
     $(DIR_PKG)/utils/mq/crc.mqs \
     $(DIR_PKG)/utils/mq/date.mqs \
-    $(DIR_PKG)/utils/mq/dhcpsrv.mqs \
     $(DIR_PKG)/utils/mq/disk.mqs \
     $(DIR_PKG)/utils/mq/dns.mqs \
     $(DIR_PKG)/utils/mq/donut.mqs \
@@ -93,10 +81,7 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/elfload.mqs \
     $(DIR_PKG)/utils/mq/elflink.mqs \
     $(DIR_PKG)/utils/mq/elfunload.mqs \
-    $(DIR_PKG)/utils/mq/cdfssrv.mqs \
     $(DIR_PKG)/utils/mq/exit.mqs \
-    $(DIR_PKG)/utils/mq/ext2srv.mqs \
-    $(DIR_PKG)/utils/mq/fatsrv.mqs \
     $(DIR_PKG)/utils/mq/grep.mqs \
     $(DIR_PKG)/utils/mq/head.mqs \
     $(DIR_PKG)/utils/mq/mapimage.mqs \
@@ -115,7 +100,6 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/netcat.mqs \
     $(DIR_PKG)/utils/mq/netdump.mqs \
     $(DIR_PKG)/utils/mq/notify.mqs \
-    $(DIR_PKG)/utils/mq/p9psrv.mqs \
     $(DIR_PKG)/utils/mq/play.mqs \
     $(DIR_PKG)/utils/mq/plumb.mq \
     $(DIR_PKG)/utils/mq/pkg.mqs \

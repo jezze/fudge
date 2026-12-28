@@ -1,5 +1,6 @@
 INITRD_PKG:=\
     $(DIR_BUILDPKG)/kernel.pkg \
+    $(DIR_BUILDPKG)/srv.pkg \
     $(DIR_BUILDPKG)/utils.pkg \
     $(DIR_BUILDPKG)/volume-initrd.pkg \
     $(DIR_BUILDPKG)/wm.pkg \
@@ -7,6 +8,7 @@ INITRD_PKG:=\
     $(DIR_BUILDPKG)/wutils.pkg \
 
 INITRD_BIN:=\
+    $(SRV_BIN) \
     $(UTILS_BIN) \
     $(WM_BIN) \
     $(WPANEL_BIN) \
@@ -14,6 +16,7 @@ INITRD_BIN:=\
 
 INITRD_MQ:=\
     $(KERNEL_MQ) \
+    $(SRV_MQ) \
     $(UTILS_MQ) \
     $(WM_MQ) \
     $(WPANEL_MQ) \

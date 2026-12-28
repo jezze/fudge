@@ -11,43 +11,6 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
-    $(DIR_PKG)/utils/src/audiosrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/audiosrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/configsrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/configsrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/mountsrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/mountsrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/disk/disk.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
     $(DIR_PKG)/utils/src/battery \
 
 O:=\
@@ -142,20 +105,6 @@ O:=\
 L:=\
     $(DIR_LIB)/abi/abi.a \
     $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/dhcpsrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/dhcpsrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/socket/socket.a \
-    $(DIR_LIB)/net/net.a \
 
 include $(DIR_MK)/bin.mk
 
@@ -262,19 +211,6 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
-    $(DIR_PKG)/utils/src/cdfssrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/cdfssrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/disk/disk.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
     $(DIR_PKG)/utils/src/exit \
 
 O:=\
@@ -283,32 +219,6 @@ O:=\
 L:=\
     $(DIR_LIB)/abi/abi.a \
     $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/ext2srv \
-
-O:=\
-    $(DIR_PKG)/utils/src/ext2srv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/disk/disk.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/fatsrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/fatsrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/disk/disk.a \
 
 include $(DIR_MK)/bin.mk
 
@@ -533,20 +443,6 @@ O:=\
 L:=\
     $(DIR_LIB)/abi/abi.a \
     $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/bin.mk
-
-B:=\
-    $(DIR_PKG)/utils/src/p9psrv \
-
-O:=\
-    $(DIR_PKG)/utils/src/p9psrv.o \
-
-L:=\
-    $(DIR_LIB)/abi/abi.a \
-    $(DIR_LIB)/fudge/fudge.a \
-    $(DIR_LIB)/socket/socket.a \
-    $(DIR_LIB)/net/net.a \
 
 include $(DIR_MK)/bin.mk
 
