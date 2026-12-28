@@ -85,6 +85,7 @@ static struct devices devices;
 static struct devices configured;
 static unsigned int hz;
 static unsigned int config;
+static unsigned int unit;
 
 static struct client *findclient(unsigned int source)
 {
@@ -655,12 +656,19 @@ static void applyconfig(void)
 
 }
 
-static void onconfig(struct message *message)
+static void reload(void)
 {
 
     readconfig();
     adddefaults();
     applyconfig();
+
+}
+
+static void onconfig(struct message *message)
+{
+
+    reload();
 
 }
 
@@ -669,79 +677,101 @@ static void onchange(struct message *message)
 
     if (message->source == config)
         channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+    else if (message->source == unit)
+        reload();
+
+}
+
+static void serve(unsigned int source)
+{
+
+    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+
+    if (timer)
+    {
+
+        struct message_timerinfo timerinfo;
+
+        if (channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) && timerinfo.hz)
+        {
+
+            hz = timerinfo.hz;
+
+            if (channel_announce(config_getstring("service")))
+            {
+
+                channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
+                channel_hold();
+                channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
+
+            }
+
+        }
+
+    }
+
+    else
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Timer service not found: %s\n", config_getstring("timer-service"));
+
+    }
 
 }
 
 static void onmain(struct message *message)
 {
 
-    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    unit = channel_lookup("audio");
 
-    config = channel_lookup(config_getstring("config-service"));
-
-    if (config)
+    if (unit)
     {
 
-        struct message *reply;
+        channel_send(unit, MESSAGE_TYPE_LINK, 0, 0);
 
-        channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
+        while (!channel_lookup("audio/0") && channel_wait(MESSAGE_FLAG_BLOCK));
 
-        while ((reply = channel_poll(config, 0)) && reply->type == MESSAGE_TYPE_CONFIG)
-            config_store(reply->data, reply->length);
+        config = channel_lookup(config_getstring("config-service"));
+
+        if (config)
+        {
+
+            struct message *reply;
+
+            channel_send_fmt(config, MESSAGE_TYPE_QUERYREQUEST, "audio");
+
+            while ((reply = channel_poll(config, 0)) && reply->type == MESSAGE_TYPE_CONFIG)
+                config_store(reply->data, reply->length);
+
+            channel_send(config, MESSAGE_TYPE_LINK, cstring_length("audiosrv audio"), "audiosrv audio");
+
+        }
+
+        reload();
+
+        while (!devices.count && channel_wait(MESSAGE_FLAG_BLOCK));
+
+        if (devices.count)
+            serve(message->source);
+
+        if (config)
+            channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
+
+        channel_send(unit, MESSAGE_TYPE_UNLINK, 0, 0);
 
     }
 
-    readconfig();
-    adddefaults();
-    applyconfig();
-
-    if (devices.count)
+    else
     {
 
-        if (timer)
-        {
-
-            struct message_timerinfo timerinfo;
-
-            if (channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) && timerinfo.hz)
-            {
-
-                hz = timerinfo.hz;
-
-                if (channel_announce(config_getstring("service")))
-                {
-
-                    channel_send(timer, MESSAGE_TYPE_LINK, 0, 0);
-
-                    if (config)
-                        channel_send(config, MESSAGE_TYPE_LINK, cstring_length("audiosrv audio"), "audiosrv audio");
-
-                    channel_hold();
-
-                    if (config)
-                        channel_send(config, MESSAGE_TYPE_UNLINK, 0, 0);
-
-                    channel_send(timer, MESSAGE_TYPE_UNLINK, 0, 0);
-
-                }
-
-                else
-                {
-
-                    channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not announce service: %s\n", config_getstring("service"));
-
-                }
-
-            }
-
-        }
-
-        else
-        {
-
-            channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Timer service not found: %s\n", config_getstring("timer-service"));
-
-        }
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Service not found: audio\n");
 
     }
 

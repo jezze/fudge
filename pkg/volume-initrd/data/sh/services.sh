@@ -1,3 +1,4 @@
 configsrv &
 mountsrv &
 dhcpsrv &
+audiosrv &
