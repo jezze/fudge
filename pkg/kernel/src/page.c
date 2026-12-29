@@ -352,9 +352,59 @@ unsigned int page_answer(unsigned int target, unsigned int page, unsigned int ev
 void page_raise(unsigned int inode)
 {
 
-    unsigned int *board = getdata(BOARD_PAGE);
+    struct board_entry *board = getdata(BOARD_PAGE);
 
-    board[inode % BOARD_SIZE]++;
+    board[inode % BOARD_SIZE].number++;
+
+}
+
+void page_setstate(unsigned int inode, void *state)
+{
+
+    struct board_entry *board = getdata(BOARD_PAGE);
+
+    board[inode % BOARD_SIZE].state = (state) ? (unsigned long)state - base : 0;
+
+}
+
+void *page_reserve(void)
+{
+
+    unsigned int page;
+
+    spinlock_acquire(&spinlock);
+
+    page = freehead;
+
+    if (page)
+    {
+
+        freehead = rows[page].next;
+        rows[page].next = 0;
+        nfree--;
+
+        buffer_clear(getdata(page), PAGE_SIZE);
+
+    }
+
+    spinlock_release(&spinlock);
+
+    return (page) ? getdata(page) : 0;
+
+}
+
+void page_unreserve(void *data)
+{
+
+    if (data)
+    {
+
+        spinlock_acquire(&spinlock);
+        release(((unsigned long)data - base) / PAGE_SIZE + 1);
+        wakewaiting();
+        spinlock_release(&spinlock);
+
+    }
 
 }
 

@@ -9,6 +9,16 @@ void *page_address(unsigned int page)
 
 }
 
+void *page_state(unsigned int target)
+{
+
+    struct board_entry *board = page_address(BOARD_PAGE);
+    unsigned int state = board[target % BOARD_SIZE].state;
+
+    return (state) ? (void *)((unsigned long)PAGE_VBASE + state) : 0;
+
+}
+
 unsigned int page_number(void *data)
 {
 

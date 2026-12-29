@@ -3,6 +3,7 @@ struct mouse_interface
 
     struct resource resource;
     unsigned int buttons;
+    struct mouse_state *state;
 
 };
 

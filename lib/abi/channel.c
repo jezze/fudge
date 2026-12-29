@@ -115,9 +115,9 @@ static void apply(struct message *message)
 static unsigned int getnumber(unsigned int target)
 {
 
-    unsigned int *board = page_address(BOARD_PAGE);
+    struct board_entry *board = page_address(BOARD_PAGE);
 
-    return board[target % BOARD_SIZE];
+    return board[target % BOARD_SIZE].number;
 
 }
 

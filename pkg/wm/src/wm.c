@@ -5668,7 +5668,7 @@ static void onchange(struct message *message)
         state.reconfigure = 1;
     else if (index < VIDEOS)
         state.videochanged |= 1u << index;
-    else
+    else if (!findinput(message->source))
         state.rescan = 1;
 
 }
