@@ -149,9 +149,9 @@ static struct base_driver driver;
 static struct mouse_interface mouseinterface;
 static struct touch_interface touchinterface;
 static unsigned int remaining;
-static struct message_touchframe building;
-static struct message_touchframe ready;
-static struct message_touchframe sent;
+static struct touch_frame building;
+static struct touch_frame ready;
+static struct touch_frame sent;
 static unsigned int framepending;
 static struct i2c_transfer transfer;
 static unsigned int reading;
@@ -699,7 +699,7 @@ static unsigned short scaleposition(unsigned int value, unsigned int max)
 
 }
 
-static unsigned int hastouchpoint(struct message_touchframe *frame, unsigned int id)
+static unsigned int hastouchpoint(struct touch_frame *frame, unsigned int id)
 {
 
     unsigned int i;
@@ -707,7 +707,7 @@ static unsigned int hastouchpoint(struct message_touchframe *frame, unsigned int
     for (i = 0; i < frame->count; i++)
     {
 
-        if (frame->points[i].id == id)
+        if (frame->contacts[i].id == id)
             return 1;
 
     }
@@ -727,7 +727,7 @@ static unsigned int isframechanged(void)
     for (i = 0; i < ready.count; i++)
     {
 
-        if (!hastouchpoint(&sent, ready.points[i].id))
+        if (!hastouchpoint(&sent, ready.contacts[i].id))
             return 1;
 
     }
@@ -743,7 +743,7 @@ static void flushframe(void)
         return;
 
     touch_notifyframe(&touchinterface, &ready);
-    buffer_copy(&sent, &ready, sizeof (struct message_touchframe));
+    buffer_copy(&sent, &ready, sizeof (struct touch_frame));
 
     framepending = 0;
 
@@ -757,7 +757,7 @@ static void completeframe(void)
     building.ymax = hidpad.ymax;
     building.time = ticks;
 
-    buffer_copy(&ready, &building, sizeof (struct message_touchframe));
+    buffer_copy(&ready, &building, sizeof (struct touch_frame));
 
     framepending = 1;
 
@@ -794,14 +794,14 @@ static void handlepadreport(struct i2c_transfer *transfer, unsigned int start)
 
         struct hidfinger *finger = &hidpad.fingers[i];
 
-        if ((getunsigned(transfer, start, &finger->tip, 0) & 1) && building.count < MESSAGE_TOUCHPOINTS)
+        if ((getunsigned(transfer, start, &finger->tip, 0) & 1) && building.count < TOUCH_FINGERS)
         {
 
-            struct message_touchpoint *point = &building.points[building.count];
+            struct touch_contact *contact = &building.contacts[building.count];
 
-            point->id = (finger->contactid.found) ? getunsigned(transfer, start, &finger->contactid, 0) & 0xFF : 0;
-            point->x = getunsigned(transfer, start, &finger->x, 0);
-            point->y = getunsigned(transfer, start, &finger->y, 0);
+            contact->id = (finger->contactid.found) ? getunsigned(transfer, start, &finger->contactid, 0) & 0xFF : 0;
+            contact->x = getunsigned(transfer, start, &finger->x, 0);
+            contact->y = getunsigned(transfer, start, &finger->y, 0);
             building.count++;
 
         }

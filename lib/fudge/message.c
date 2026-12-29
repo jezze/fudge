@@ -120,9 +120,6 @@ void *message_validate(struct message *message)
     case MESSAGE_TYPE_KEYRELEASE:
         return checksize(message, sizeof (struct message_keyrelease));
 
-    case MESSAGE_TYPE_TOUCHFRAME:
-        return checksize(message, sizeof (struct message_touchframe));
-
     case MESSAGE_TYPE_TIMERTICK:
         return checksize(message, sizeof (struct message_timertick));
 

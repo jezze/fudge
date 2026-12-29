@@ -118,6 +118,8 @@ struct input
     unsigned int keymap;
     struct mouse_state *mouse;
     struct mouse_state seen;
+    struct touch_state *touch;
+    struct touch_state touched;
 
 };
 
@@ -183,7 +185,6 @@ struct touch
     unsigned int fingers;
     unsigned int downtime;
     unsigned int travel;
-    unsigned int time;
     unsigned int button;
     unsigned int pressed;
     unsigned int dragging;
@@ -1263,6 +1264,18 @@ static void skipmouse(struct input *input)
 
 }
 
+static void skiptouch(struct input *input)
+{
+
+    unsigned int i;
+
+    input->touched.button = input->touch->button;
+
+    for (i = 0; i < TOUCH_FINGERS; i++)
+        input->touched.fingers[i].count = input->touch->fingers[i].count;
+
+}
+
 static void applyinputs(void)
 {
 
@@ -1283,9 +1296,13 @@ static void applyinputs(void)
 
             input->target = target;
             input->mouse = (target && input->type == INPUT_MOUSE) ? page_state(target) : 0;
+            input->touch = (target && input->type == INPUT_TOUCH) ? page_state(target) : 0;
 
             if (input->mouse)
                 skipmouse(input);
+
+            if (input->touch)
+                skiptouch(input);
 
         }
 
@@ -5150,85 +5167,100 @@ static void handlebutton(unsigned int button)
 
 }
 
-static struct touchevent gettouchevent(struct message_touchframe *frame, unsigned int id, unsigned int tip, unsigned int x, unsigned int y)
+static void touchpoint(struct input *input, unsigned int id, unsigned int tip, struct touch_point *point)
 {
 
     struct touchevent event;
 
-    event.x = x;
-    event.y = y;
-    event.xmax = frame->xmax;
-    event.ymax = frame->ymax;
+    event.x = point->x;
+    event.y = point->y;
+    event.xmax = input->touch->xmax;
+    event.ymax = input->touch->ymax;
     event.id = id;
     event.tip = tip;
-    event.time = frame->time;
+    event.time = point->time;
 
-    return event;
+    handlecontact(input, &event);
 
 }
 
-/* a frame holds every finger on the surface: one the wm knows that is missing has lifted, so a frame lost on the way is made up for by the next */
-static void ontouchframe(struct message *message)
+static void readtouchbutton(struct input *input)
 {
 
-    struct message_touchframe *frame = message_validate(message);
+    unsigned int count = input->touch->button;
+    unsigned int held = input->touched.button & 1;
+    unsigned int presses = (count + 1) / 2 - (input->touched.button + 1) / 2;
 
-    if (frame)
+    if (count != input->touched.button)
     {
 
-        struct input *input = findinput(message->source);
-        unsigned int count;
-        unsigned int i;
-        unsigned int j;
+        input->touched.button = count;
 
-        count = util_min(frame->count, MESSAGE_TOUCHPOINTS);
-        touch.speed = (input) ? input->speed : MOUSE_NORMAL;
+        if (held)
+            handlebutton(0);
 
-        if (frame->time != touch.time)
-            flushtouch();
+        if (presses)
+            handlebutton(1);
 
-        touch.time = frame->time;
-
-        for (i = 0; i < TOUCH_CONTACTS; i++)
-        {
-
-            struct touchcontact *slot = &touch.contacts[i];
-
-            if (!slot->active)
-                continue;
-
-            for (j = 0; j < count; j++)
-            {
-
-                if (frame->points[j].id == slot->id)
-                    break;
-
-            }
-
-            if (j == count)
-            {
-
-                struct touchevent event = gettouchevent(frame, slot->id, 0, slot->lastx, slot->lasty);
-
-                handlecontact(input, &event);
-
-            }
-
-        }
-
-        for (i = 0; i < count; i++)
-        {
-
-            struct touchevent event = gettouchevent(frame, frame->points[i].id, 1, frame->points[i].x, frame->points[i].y);
-
-            handlecontact(input, &event);
-
-        }
-
-        if (frame->button != touch.button)
-            handlebutton(frame->button);
+        if (presses && !(count & 1))
+            handlebutton(0);
 
     }
+
+}
+
+static void readtouch(struct input *input)
+{
+
+    unsigned int counts[TOUCH_FINGERS];
+    unsigned int landed[TOUCH_FINGERS];
+    unsigned int i;
+
+    touch.speed = input->speed;
+
+    for (i = 0; i < TOUCH_FINGERS; i++)
+    {
+
+        struct touch_finger *finger = &input->touch->fingers[i];
+        unsigned int seen = input->touched.fingers[i].count;
+
+        counts[i] = finger->count;
+        landed[i] = (counts[i] + 1) / 2 != (seen + 1) / 2;
+        input->touched.fingers[i].count = counts[i];
+
+        if (landed[i] && (seen & 1))
+            touchpoint(input, i, 0, &finger->down);
+
+    }
+
+    for (i = 0; i < TOUCH_FINGERS; i++)
+    {
+
+        if (landed[i])
+            touchpoint(input, i, 1, &input->touch->fingers[i].down);
+
+    }
+
+    for (i = 0; i < TOUCH_FINGERS; i++)
+    {
+
+        if ((counts[i] & 1) || findcontact(i, 1) < TOUCH_CONTACTS)
+            touchpoint(input, i, 1, &input->touch->fingers[i].point);
+
+    }
+
+    /* read while the fingers that lifted still count as down, so the button finds the area it was pressed in and its finger is no tap */
+    readtouchbutton(input);
+
+    for (i = 0; i < TOUCH_FINGERS; i++)
+    {
+
+        if (!(counts[i] & 1))
+            touchpoint(input, i, 0, &input->touch->fingers[i].point);
+
+    }
+
+    flushtouch();
 
 }
 
@@ -5631,7 +5663,6 @@ static void bindinput(unsigned int on)
 
     channel_bind(MESSAGE_TYPE_KEYPRESS, (on) ? onkeypress : 0);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, (on) ? onkeyrelease : 0);
-    channel_bind(MESSAGE_TYPE_TOUCHFRAME, (on) ? ontouchframe : 0);
 
 }
 
@@ -5701,6 +5732,10 @@ static void onchange(struct message *message)
         skipmouse(input);
     else if (input && input->mouse)
         readmouse(input);
+    else if (input && input->touch && state.state == STATE_GRABBED)
+        skiptouch(input);
+    else if (input && input->touch)
+        readtouch(input);
     else if (!input)
         state.rescan = 1;
 
@@ -5967,12 +6002,20 @@ static void onwmflush(struct message *message)
 static void ungrab(void)
 {
 
+    unsigned int i;
+
     state.state = STATE_NORMAL;
     state.grabsource = 0;
     state.keys.mod = 0;
     state.mousebuttonleft = 0;
     state.mousebuttonright = 0;
     state.draggedthumb = 0;
+    touch.pointer = TOUCH_CONTACTS;
+    touch.button = 0;
+    touch.dragging = 0;
+
+    for (i = 0; i < TOUCH_CONTACTS; i++)
+        touch.contacts[i].active = 0;
 
     bindinput(1);
 
