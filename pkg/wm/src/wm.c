@@ -60,8 +60,6 @@
 #define BUTTON_LEFT         1
 #define BUTTON_RIGHT        2
 #define BUTTON_MIDDLE       3
-#define BUTTONMASK_LEFT     1
-#define BUTTONMASK_RIGHT    2
 #define IDSIZE              64
 #define REPLYSIZE           64
 #define IMAGEPATHSIZE       64
@@ -118,6 +116,8 @@ struct input
     unsigned int doubletap;
     unsigned int areas[TOUCH_AREAS];
     unsigned int keymap;
+    struct mouse_state *mouse;
+    struct mouse_state seen;
 
 };
 
@@ -191,7 +191,6 @@ struct touch
     unsigned int taptime;
     unsigned int secondtap;
     unsigned int speed;
-    unsigned int source;
     int accx;
     int accy;
     int accw;
@@ -212,7 +211,6 @@ struct state
     unsigned int mousebuttonleft;
     unsigned int mousebuttonright;
     unsigned int mouserightmoved;
-    unsigned int mousebuttonsource;
     struct widget *rootwidget;
     struct widget *hoverwidget;
     struct widget *focusedwindow;
@@ -1249,6 +1247,22 @@ static void synclinks(struct linked *current, struct linked *wanted)
 
 }
 
+static void skipmouse(struct input *input)
+{
+
+    unsigned int i;
+
+    input->seen.point.x = input->mouse->point.x;
+    input->seen.point.y = input->mouse->point.y;
+    input->seen.z = input->mouse->z;
+    input->seen.point.positionx = input->mouse->point.positionx;
+    input->seen.point.positiony = input->mouse->point.positiony;
+
+    for (i = 0; i < MOUSE_BUTTONS; i++)
+        input->seen.buttons[i].count = input->mouse->buttons[i].count;
+
+}
+
 static void applyinputs(void)
 {
 
@@ -1262,7 +1276,18 @@ static void applyinputs(void)
 
         struct input *input = &state.inputs.list[i];
 
-        input->target = (input->enabled) ? channel_lookup(input->name) : 0;
+        unsigned int target = (input->enabled) ? channel_lookup(input->name) : 0;
+
+        if (input->target != target)
+        {
+
+            input->target = target;
+            input->mouse = (target && input->type == INPUT_MOUSE) ? page_state(target) : 0;
+
+            if (input->mouse)
+                skipmouse(input);
+
+        }
 
         if (input->target && !islinked(&linked, input->target))
             linked.targets[linked.count++] = input->target;
@@ -4544,7 +4569,7 @@ static void releasebutton(unsigned int button)
 
 }
 
-static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
+static void movemouse(int x, int y)
 {
 
     unsigned int video = findvideoat(x, y);
@@ -4570,12 +4595,6 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
     }
 
     relayout = state.mousebuttonleft || state.mousebuttonright;
-
-    if (source == state.mousebuttonsource && state.mousebuttonleft && !(buttons & BUTTONMASK_LEFT))
-        releasebutton(BUTTON_LEFT);
-
-    if (source == state.mousebuttonsource && state.mousebuttonright && !(buttons & BUTTONMASK_RIGHT))
-        releasebutton(BUTTON_RIGHT);
 
     state.mousemovement.x = x - state.mouseposition.x;
     state.mousemovement.y = y - state.mouseposition.y;
@@ -4639,7 +4658,7 @@ static void movemouse(int x, int y, unsigned int buttons, unsigned int source)
 
 }
 
-static void moverelative(int relx, int rely, unsigned int buttons, unsigned int speed, unsigned int source)
+static void moverelative(int relx, int rely, unsigned int speed)
 {
 
     int quarters = getquarters(relx, rely, speed);
@@ -4654,44 +4673,21 @@ static void moverelative(int relx, int rely, unsigned int buttons, unsigned int 
     state.mouseremainder.x = totalx - pixelsx * MOUSE_NORMAL;
     state.mouseremainder.y = totaly - pixelsy * MOUSE_NORMAL;
 
-    movemouse(x, y, buttons, source);
+    movemouse(x, y);
 
 }
 
-static void onmousemove(struct message *message)
+static void moveabsolute(unsigned int positionx, unsigned int positiony)
 {
 
-    struct message_mousemove *mousemove = message_validate(message);
+    struct util_region region = (state.video[0].blit.framebuffer) ? state.video[0].blit.region : getarea();
+    int x = region.position.x + (int)(positionx * (region.size.w - 1) / MOUSE_POSITIONMAX);
+    int y = region.position.y + (int)(positiony * (region.size.h - 1) / MOUSE_POSITIONMAX);
 
-    if (mousemove)
-    {
+    state.mouseremainder.x = 0;
+    state.mouseremainder.y = 0;
 
-        struct input *input = findinput(message->source);
-
-        moverelative(mousemove->relx, mousemove->rely, mousemove->buttons, (input) ? input->speed : MOUSE_NORMAL, message->source);
-
-    }
-
-}
-
-static void onmouseposition(struct message *message)
-{
-
-    struct message_mouseposition *mouseposition = message_validate(message);
-
-    if (mouseposition)
-    {
-
-        struct util_region region = (state.video[0].blit.framebuffer) ? state.video[0].blit.region : getarea();
-        int x = region.position.x + (int)((unsigned int)mouseposition->x * (region.size.w - 1) / MOUSE_POSITIONMAX);
-        int y = region.position.y + (int)((unsigned int)mouseposition->y * (region.size.h - 1) / MOUSE_POSITIONMAX);
-
-        state.mouseremainder.x = 0;
-        state.mouseremainder.y = 0;
-
-        movemouse(x, y, mouseposition->buttons, message->source);
-
-    }
+    movemouse(x, y);
 
 }
 
@@ -4771,22 +4767,6 @@ static void pressbutton(unsigned int button)
 
 }
 
-static void onmousepress(struct message *message)
-{
-
-    struct message_mousepress *mousepress = message_validate(message);
-
-    if (mousepress)
-    {
-
-        state.mousebuttonsource = message->source;
-
-        pressbutton(mousepress->button);
-
-    }
-
-}
-
 static int getscroll(struct input *input, int relz)
 {
 
@@ -4808,31 +4788,6 @@ static void scrollby(int y)
     sethover(gethoverwidgetat(state.mouseposition.x, state.mouseposition.y));
 
     redraw(1);
-
-}
-
-static void onmousescroll(struct message *message)
-{
-
-    struct message_mousescroll *mousescroll = message_validate(message);
-
-    if (mousescroll)
-        scrollby(getscroll(findinput(message->source), mousescroll->relz));
-
-}
-
-static void onmouserelease(struct message *message)
-{
-
-    struct message_mouserelease *mouserelease = message_validate(message);
-
-    if (mouserelease)
-    {
-
-        releasebutton(mouserelease->button);
-        redraw(1);
-
-    }
 
 }
 
@@ -4870,7 +4825,7 @@ static void flushtouch(void)
         int x = util_clamp(touch.motionx, -MOUSE_MOVEMAX, MOUSE_MOVEMAX);
         int y = util_clamp(touch.motiony, -MOUSE_MOVEMAX, MOUSE_MOVEMAX);
 
-        moverelative(x, y, (state.mousebuttonleft ? BUTTONMASK_LEFT : 0) | (state.mousebuttonright ? BUTTONMASK_RIGHT : 0), touch.speed, touch.source);
+        moverelative(x, y, touch.speed);
 
         touch.motionx -= x;
         touch.motiony -= y;
@@ -5127,8 +5082,6 @@ static void handlecontact(struct input *input, struct touchevent *contact)
 
                         touch.dragging = 1;
                         touch.secondtap = 0;
-                        state.mousebuttonsource = touch.source;
-
                         pressbutton(BUTTON_LEFT);
                         redraw(1);
 
@@ -5180,8 +5133,6 @@ static void handlebutton(unsigned int button)
         for (i = 0; i < TOUCH_CONTACTS; i++)
             touch.contacts[i].pressed = 1;
 
-        state.mousebuttonsource = touch.source;
-
         pressbutton(touch.pressed);
 
     }
@@ -5232,7 +5183,6 @@ static void ontouchframe(struct message *message)
 
         count = util_min(frame->count, MESSAGE_TOUCHPOINTS);
         touch.speed = (input) ? input->speed : MOUSE_NORMAL;
-        touch.source = message->source;
 
         if (frame->time != touch.time)
             flushtouch();
@@ -5593,17 +5543,95 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
 
 }
 
+static void followmouse(struct input *input, struct mouse_point *point)
+{
+
+    struct mouse_point *seen = &input->seen.point;
+    unsigned int positionx = point->positionx;
+    unsigned int positiony = point->positiony;
+    int relx = point->x - seen->x;
+    int rely = point->y - seen->y;
+    unsigned int moved = positionx != seen->positionx || positiony != seen->positiony;
+
+    seen->x += relx;
+    seen->y += rely;
+    seen->positionx = positionx;
+    seen->positiony = positiony;
+
+    if (relx || rely)
+        moverelative(relx, rely, input->speed);
+
+    if (moved)
+        moveabsolute(positionx, positiony);
+
+}
+
+static void readbutton(struct input *input, unsigned int button)
+{
+
+    struct mouse_button *current = &input->mouse->buttons[button - 1];
+    struct mouse_button *seen = &input->seen.buttons[button - 1];
+    unsigned int count = current->count;
+    unsigned int held = seen->count & 1;
+    unsigned int presses = (count + 1) / 2 - (seen->count + 1) / 2;
+    unsigned int i;
+
+    if (count != seen->count)
+    {
+
+        seen->count = count;
+
+        for (i = 0; i < presses; i++)
+        {
+
+            if (held)
+                releasebutton(button);
+
+            followmouse(input, &current->press);
+            pressbutton(button);
+
+            held = 1;
+
+        }
+
+        if (!(count & 1))
+        {
+
+            followmouse(input, &current->release);
+            releasebutton(button);
+            redraw(1);
+
+        }
+
+    }
+
+}
+
+static void readmouse(struct input *input)
+{
+
+    unsigned int i;
+    int relz;
+
+    for (i = 1; i <= MOUSE_BUTTONS; i++)
+        readbutton(input, i);
+
+    followmouse(input, &input->mouse->point);
+
+    relz = input->mouse->z - input->seen.z;
+    input->seen.z += relz;
+
+    if (relz)
+        scrollby(getscroll(input, relz));
+
+}
+
 static void bindinput(unsigned int on)
 {
 
     channel_bind(MESSAGE_TYPE_KEYPRESS, (on) ? onkeypress : 0);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, (on) ? onkeyrelease : 0);
-    channel_bind(MESSAGE_TYPE_MOUSEMOVE, (on) ? onmousemove : 0);
-    channel_bind(MESSAGE_TYPE_MOUSEPOSITION, (on) ? onmouseposition : 0);
     channel_bind(MESSAGE_TYPE_TOUCHFRAME, (on) ? ontouchframe : 0);
-    channel_bind(MESSAGE_TYPE_MOUSEPRESS, (on) ? onmousepress : 0);
-    channel_bind(MESSAGE_TYPE_MOUSESCROLL, (on) ? onmousescroll : 0);
-    channel_bind(MESSAGE_TYPE_MOUSERELEASE, (on) ? onmouserelease : 0);
 
 }
 
@@ -5661,6 +5689,7 @@ static void onchange(struct message *message)
 {
 
     unsigned int index = findvideo(message->source);
+    struct input *input = findinput(message->source);
 
     if (message->source == state.config)
         channel_send(state.config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
@@ -5668,7 +5697,11 @@ static void onchange(struct message *message)
         state.reconfigure = 1;
     else if (index < VIDEOS)
         state.videochanged |= 1u << index;
-    else if (!findinput(message->source))
+    else if (input && input->mouse && state.state == STATE_GRABBED)
+        skipmouse(input);
+    else if (input && input->mouse)
+        readmouse(input);
+    else if (!input)
         state.rescan = 1;
 
 }
@@ -5937,6 +5970,9 @@ static void ungrab(void)
     state.state = STATE_NORMAL;
     state.grabsource = 0;
     state.keys.mod = 0;
+    state.mousebuttonleft = 0;
+    state.mousebuttonright = 0;
+    state.draggedthumb = 0;
 
     bindinput(1);
 

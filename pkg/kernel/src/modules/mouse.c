@@ -43,17 +43,12 @@ static void toggle(struct mouse_interface *interface, unsigned int button, unsig
 
         struct mouse_state *state = interface->state;
         struct mouse_button *current = &state->buttons[button - 1];
+        struct mouse_point *point = (pressed) ? &current->press : &current->release;
 
-        if (pressed)
-        {
-
-            current->x = state->x;
-            current->y = state->y;
-            current->positionx = state->positionx;
-            current->positiony = state->positiony;
-
-        }
-
+        point->x = state->point.x;
+        point->y = state->point.y;
+        point->positionx = state->point.positionx;
+        point->positiony = state->point.positiony;
         current->count++;
 
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
@@ -74,8 +69,8 @@ void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
     if (interface->state)
     {
 
-        interface->state->x += relx;
-        interface->state->y += rely;
+        interface->state->point.x += relx;
+        interface->state->point.y += rely;
 
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
@@ -97,8 +92,8 @@ void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, u
     if (interface->state)
     {
 
-        interface->state->positionx = x;
-        interface->state->positiony = y;
+        interface->state->point.positionx = x;
+        interface->state->point.positiony = y;
 
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
