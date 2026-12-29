@@ -75,7 +75,7 @@ static void render(unsigned int frame)
 
 }
 
-static void ontimertick(struct message *message)
+static void onchange(struct message *message)
 {
 
     if (framebuffer)
@@ -166,7 +166,7 @@ void init(void)
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
-    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
 
 }
 

@@ -29,7 +29,7 @@ static void setmemto(char *buffer, int value, unsigned int length)
 
 }
 
-static void ontimertick(struct message *message)
+static void onchange(struct message *message)
 {
 
     char sequence[2] = {0x1B, 'c'};
@@ -124,7 +124,7 @@ void init(void)
 {
 
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
 
 }
 

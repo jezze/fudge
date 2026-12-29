@@ -11,6 +11,7 @@
 #define BUTTONS                         8
 #define RAMSIZES                        6
 #define SAVEFRAMES                      120
+#define CATCHUP                         4
 #define SAVEPATHSIZE                    (MESSAGE_PATHSIZE + 8)
 
 struct keyname
@@ -120,6 +121,7 @@ static unsigned int audio;
 static unsigned int video;
 static unsigned int keyboard;
 static unsigned int timer;
+static unsigned int counter;
 static unsigned int wm;
 static unsigned int config;
 static unsigned int volume = VOLUME_FULL;
@@ -267,7 +269,7 @@ static void setbutton(unsigned int id, unsigned int pressed)
 
 }
 
-static void ontimertick(struct message *message)
+static void runframe(void)
 {
 
     gb_run_frame(&gb);
@@ -280,25 +282,6 @@ static void ontimertick(struct message *message)
         checksave();
 
     }
-
-    if (fullscreen && framebuffer)
-    {
-
-        struct message_videoflush videoflush;
-
-        video_render(framebuffer, w, scalew, scaleh, totw, toth, offx, offy);
-
-        videoflush.x = offx;
-        videoflush.y = offy;
-        videoflush.width = totw;
-        videoflush.height = toth;
-
-        channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
-
-    }
-
-    if (!fullscreen && screen)
-        flush();
 
     if (audio)
     {
@@ -318,6 +301,47 @@ static void ontimertick(struct message *message)
         }
 
         channel_send(audio, MESSAGE_TYPE_DATA, AUDIO_SAMPLES * 4, sounddata);
+
+    }
+
+}
+
+static void ontick(void)
+{
+
+    struct timer_state *state = page_state(timer);
+
+    if (state)
+    {
+
+        unsigned int elapsed = state->counter - counter;
+
+        counter += elapsed;
+
+        if (elapsed > CATCHUP)
+            elapsed = 1;
+
+        while (elapsed--)
+            runframe();
+
+        if (fullscreen && framebuffer)
+        {
+
+            struct message_videoflush videoflush;
+
+            video_render(framebuffer, w, scalew, scaleh, totw, toth, offx, offy);
+
+            videoflush.x = offx;
+            videoflush.y = offy;
+            videoflush.width = totw;
+            videoflush.height = toth;
+
+            channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+
+        }
+
+        if (!fullscreen && screen)
+            flush();
 
     }
 
@@ -555,6 +579,8 @@ static void onchange(struct message *message)
 
     if (message->source == config)
         channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+    else if (message->source == timer)
+        ontick();
 
 }
 
@@ -652,7 +678,6 @@ static void onpath(struct message *message)
                 setupaudio();
                 setsavepath(argument->path);
                 load(argument->target, argument->id);
-                channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
                 channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
                 channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
                 channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);

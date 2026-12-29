@@ -492,23 +492,23 @@ static void sendaudio(void)
 }
 
 /* the clock is the timer's counter, so ticks dropped while the game was busy still count; sound is kept AUDIOCUSHION ticks ahead of it, and what a stall left unsent is skipped */
-static void ontimertick(struct message *message)
+static void ontick(void)
 {
 
-    struct message_timertick *timertick = message_validate(message);
+    struct timer_state *state = page_state(timer);
 
-    if (timertick)
+    if (state)
     {
 
         if (!counting)
         {
 
-            counterbase = timertick->counter - ticks;
+            counterbase = state->counter - ticks;
             counting = 1;
 
         }
 
-        ticks = timertick->counter - counterbase;
+        ticks = state->counter - counterbase;
 
         if (audio)
         {
@@ -556,6 +556,8 @@ static void onchange(struct message *message)
 
     if (message->source == config)
         channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+    else if (message->source == timer)
+        ontick();
 
 }
 
@@ -956,7 +958,6 @@ void init(void)
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_CONFIG, onconfig);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);

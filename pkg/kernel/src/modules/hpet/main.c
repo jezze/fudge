@@ -160,10 +160,10 @@ void module_unregister(void)
     if (!mmio)
         return;
 
-    timer_unregisterinterface(&timerinterface);
     pic_unsetroutine(IRQ, handleirq);
     apic_unsetroutine(IRQ, handleirq);
     write(REG_CONFIG, read(REG_CONFIG) & ~(REG_CONFIG_ENABLE | REG_CONFIG_LEGACY));
+    timer_unregisterinterface(&timerinterface);
 
 }
 

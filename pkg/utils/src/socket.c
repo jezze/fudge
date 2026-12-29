@@ -26,19 +26,9 @@ static void settimeout(unsigned int timer, unsigned int ms)
 static unsigned int getticks(char *service)
 {
 
-    unsigned int timer = channel_lookup(service);
+    struct timer_state *state = page_state(channel_lookup(service));
 
-    if (timer)
-    {
-
-        struct message_timerinfo timerinfo;
-
-        if (channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo))
-            return timerinfo.counter;
-
-    }
-
-    return 0;
+    return (state) ? state->counter : 0;
 
 }
 

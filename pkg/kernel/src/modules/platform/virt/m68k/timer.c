@@ -85,8 +85,8 @@ static void driver_detach(unsigned int id)
 
     rtc[REG_IRQENABLED / 4] = 0;
 
-    timer_unregisterinterface(&timerinterface);
     platform_unsetroutine(platform_getirq(id), handleirq);
+    timer_unregisterinterface(&timerinterface);
 
 }
 

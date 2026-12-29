@@ -181,18 +181,6 @@ static void expire(struct timer_interface *interface, unsigned int counter)
 
 }
 
-static unsigned int oninfo(struct timer_interface *interface, struct message *message)
-{
-
-    struct message_timerinfo timerinfo;
-
-    timerinfo.counter = interface->jiffies;
-    timerinfo.hz = interface->hz;
-
-    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo);
-
-}
-
 static unsigned int ontimerrequest(struct timer_interface *interface, struct message *message)
 {
 
@@ -224,9 +212,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
             return kernel_unlinknode(resource, message->source);
 
-        case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
-
         case MESSAGE_TYPE_TIMERREQUEST:
             return ontimerrequest(resource->data, message);
 
@@ -241,11 +226,9 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void timer_notifytick(struct timer_interface *interface, unsigned int counter)
 {
 
-    struct message_timertick timertick;
+    interface->state->counter = counter;
 
-    timertick.counter = counter;
-
-    kernel_notify(&interface->resource, MESSAGE_TYPE_TIMERTICK, sizeof (struct message_timertick), &timertick);
+    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
     expire(interface, counter);
 
 }
@@ -253,6 +236,11 @@ void timer_notifytick(struct timer_interface *interface, unsigned int counter)
 void timer_registerinterface(struct timer_interface *interface)
 {
 
+    interface->state = page_reserve();
+    interface->state->counter = interface->jiffies;
+    interface->state->hz = interface->hz;
+
+    page_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -261,8 +249,10 @@ void timer_registerinterface(struct timer_interface *interface)
 void timer_unregisterinterface(struct timer_interface *interface)
 {
 
+    page_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
+    page_unreserve(interface->state);
 
 }
 

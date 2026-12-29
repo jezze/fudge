@@ -110,28 +110,23 @@ void I_Init2(void)
 static unsigned int getcounter(void)
 {
 
-    struct message_timerinfo timerinfo;
+    struct timer_state *state = page_state(timer);
 
-    if (timer && channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo))
+    if (state)
     {
 
-        if (timerinfo.hz)
-            timerhz = timerinfo.hz;
+        if (state->hz)
+            timerhz = state->hz;
+
+        return state->counter;
 
     }
 
-    else
-    {
-
-        return 0;
-
-    }
-
-    return timerinfo.counter;
+    return 0;
 
 }
 
-/* the timer's counter, asked for when needed so no ticks pile up in the mailbox; it moves in steps of the timer's hz */
+/* the timer's counter, which moves in steps of the timer's hz */
 unsigned int I_GetTimerMs(void)
 {
 

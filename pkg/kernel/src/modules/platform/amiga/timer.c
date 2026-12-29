@@ -69,8 +69,8 @@ static void driver_detach(unsigned int id)
 
     cia[REG_CRA] = 0;
 
-    timer_unregisterinterface(&timerinterface);
     amiga_unsetciaroutine(AMIGA_CIA_TA, handleirq);
+    timer_unregisterinterface(&timerinterface);
 
 }
 

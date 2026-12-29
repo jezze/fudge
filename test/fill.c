@@ -6,7 +6,7 @@ static void onmain(struct message *message)
 
     unsigned int value = 0;
 
-    while (call_place(0, message->source, MESSAGE_TYPE_TIMERTICK, sizeof (unsigned int), &value, 0) == MESSAGE_OK)
+    while (call_place(0, message->source, MESSAGE_TYPE_READY, sizeof (unsigned int), &value, 0) == MESSAGE_OK)
         value++;
 
     channel_close();

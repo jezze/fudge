@@ -71,8 +71,8 @@ static void driver_attach(unsigned int id)
 static void driver_detach(unsigned int id)
 {
 
-    timer_unregisterinterface(&timerinterface);
     platform_unsetroutine(platform_getirq(id), handleirq);
+    timer_unregisterinterface(&timerinterface);
 
 }
 

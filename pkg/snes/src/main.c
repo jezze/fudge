@@ -356,25 +356,25 @@ static void fillaudio(void)
 
 }
 
-static void ontimertick(struct message *message)
+static void ontick(void)
 {
 
-    struct message_timertick *timertick = message_validate(message);
+    struct timer_state *state = page_state(timer);
     unsigned int elapsed;
 
-    if (timertick)
+    if (state)
     {
 
         if (!counting)
         {
 
-            counter = timertick->counter;
+            counter = state->counter;
             counting = 1;
 
         }
 
-        elapsed = timertick->counter - counter;
-        counter = timertick->counter;
+        elapsed = state->counter - counter;
+        counter += elapsed;
         ticks += elapsed;
 
         if (audio)
@@ -438,6 +438,8 @@ static void onchange(struct message *message)
 
     if (message->source == config)
         channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
+    else if (message->source == timer)
+        ontick();
 
 }
 
@@ -931,7 +933,6 @@ static void onpath(struct message *message)
                 if (load(message->source, path))
                 {
 
-                    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
                     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
                     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
                     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);

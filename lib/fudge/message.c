@@ -120,9 +120,6 @@ void *message_validate(struct message *message)
     case MESSAGE_TYPE_KEYRELEASE:
         return checksize(message, sizeof (struct message_keyrelease));
 
-    case MESSAGE_TYPE_TIMERTICK:
-        return checksize(message, sizeof (struct message_timertick));
-
     case MESSAGE_TYPE_VIDEOCONF:
         return checksize(message, sizeof (struct message_videoconf));
 
@@ -165,9 +162,6 @@ void *message_validate(struct message *message)
 
     case MESSAGE_TYPE_TIMEREXPIRE:
         return checksize(message, sizeof (struct message_timerexpire));
-
-    case MESSAGE_TYPE_TIMERINFO:
-        return checksize(message, sizeof (struct message_timerinfo));
 
     case MESSAGE_TYPE_WALKRESPONSE:
         return checksize(message, sizeof (struct message_walkresponse));

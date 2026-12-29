@@ -86,6 +86,7 @@ static struct devices configured;
 static unsigned int hz;
 static unsigned int config;
 static unsigned int unit;
+static unsigned int timer;
 
 static struct client *findclient(unsigned int source)
 {
@@ -424,22 +425,23 @@ static void trackdrift(struct device *device)
 
 }
 
-static void ontimertick(struct message *message)
+static void ontick(void)
 {
 
-    struct message_timertick *timertick = message_validate(message);
+    struct timer_state *state = page_state(timer);
 
-    if (timertick)
+    if (state)
     {
 
-        unsigned int elapsed = timertick->counter - pace.counter;
+        unsigned int counter = state->counter;
+        unsigned int elapsed = counter - pace.counter;
         unsigned int played;
         unsigned int i;
 
         if (!pace.started || elapsed > hz)
             elapsed = 0;
 
-        pace.counter = timertick->counter;
+        pace.counter = counter;
         pace.started = 1;
         pace.rest += elapsed * RATE;
         played = pace.rest / hz;
@@ -679,23 +681,25 @@ static void onchange(struct message *message)
         channel_send(config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);
     else if (message->source == unit)
         reload();
+    else if (message->source == timer)
+        ontick();
 
 }
 
 static void serve(unsigned int source)
 {
 
-    unsigned int timer = channel_lookup(config_getstring("timer-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
 
     if (timer)
     {
 
-        struct message_timerinfo timerinfo;
+        struct timer_state *state = page_state(timer);
 
-        if (channel_request(timer, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_TIMERINFO, sizeof (struct message_timerinfo), &timerinfo) && timerinfo.hz)
+        if (state && state->hz)
         {
 
-            hz = timerinfo.hz;
+            hz = state->hz;
 
             if (channel_announce(config_getstring("service")))
             {
@@ -790,7 +794,6 @@ void init(void)
     channel_bind(MESSAGE_TYPE_DATA, ondata);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
 
 }
 

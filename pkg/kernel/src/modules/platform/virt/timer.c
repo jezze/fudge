@@ -55,8 +55,8 @@ static void driver_attach(unsigned int id)
 static void driver_detach(unsigned int id)
 {
 
-    timer_unregisterinterface(&timerinterface);
     arch_setinterrupt(CPU_CAUSE_TIMER, 0);
+    timer_unregisterinterface(&timerinterface);
 
 }
 

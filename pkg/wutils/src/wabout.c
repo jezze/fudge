@@ -25,6 +25,7 @@
 #define NOTES                           12
 #define ROWS                            16
 #define ROWTICKS                        7
+#define CATCHUP                         4
 #define CHORDS                          4
 #define MELODYBARS                      8
 #define INTROBARS                       4
@@ -133,6 +134,8 @@ static unsigned int songtick;
 static unsigned int songrow;
 static unsigned int songbar;
 static unsigned int ticks;
+static unsigned int timer;
+static unsigned int counter;
 static unsigned int audio;
 static unsigned int wm;
 static unsigned int screentarget;
@@ -628,15 +631,29 @@ static void playsound(void)
 
 }
 
-static void ontimertick(struct message *message)
+static void onchange(struct message *message)
 {
 
-    ticks++;
+    struct timer_state *state = page_state(timer);
 
-    if (audio)
-        playsound();
+    if (state)
+    {
 
-    render();
+        unsigned int elapsed = state->counter - counter;
+
+        counter += elapsed;
+
+        if (elapsed > CATCHUP)
+            elapsed = 1;
+
+        ticks += elapsed;
+
+        while (audio && elapsed--)
+            playsound();
+
+        render();
+
+    }
 
 }
 
@@ -693,10 +710,11 @@ static void onmain(struct message *message)
     if (wm)
     {
 
-        unsigned int timer = channel_lookup(config_getstring("timer-service"));
         char *alfi = "initrd:data/wutils/alfi/wabout.alfi";
         unsigned int width = WIDTH;
         unsigned int height = HEIGHT;
+
+        timer = channel_lookup(config_getstring("timer-service"));
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
 
@@ -732,7 +750,7 @@ void init(void)
 {
 
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
-    channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
+    channel_bind(MESSAGE_TYPE_CHANGE, onchange);
 
 }
 

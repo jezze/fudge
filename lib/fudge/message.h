@@ -44,7 +44,6 @@
 #define MESSAGE_TYPE_KEYPRESS           0x20
 #define MESSAGE_TYPE_KEYRELEASE         0x21
 #define MESSAGE_TYPE_CONSOLEDATA        0x26
-#define MESSAGE_TYPE_TIMERTICK          0x27
 #define MESSAGE_TYPE_VIDEOCMAP          0x28
 #define MESSAGE_TYPE_VIDEOCONF          0x29
 #define MESSAGE_TYPE_VIDEODETECT        0x2A
@@ -60,7 +59,6 @@
 #define MESSAGE_TYPE_VIDEOFLUSH         0x35
 #define MESSAGE_TYPE_TIMERREQUEST       0x36
 #define MESSAGE_TYPE_TIMEREXPIRE        0x37
-#define MESSAGE_TYPE_TIMERINFO          0x38
 #define MESSAGE_TYPE_POWEROFF           0x3B
 #define MESSAGE_TYPE_REBOOT             0x3C
 #define MESSAGE_TYPE_BATTERYINFO        0x3D
@@ -219,13 +217,6 @@ struct message_keyrelease
 
 };
 
-struct message_timertick
-{
-
-    unsigned int counter;
-
-};
-
 struct message_core
 {
 
@@ -246,14 +237,6 @@ struct message_timerexpire
 {
 
     unsigned int id;
-
-};
-
-struct message_timerinfo
-{
-
-    unsigned int counter;
-    unsigned int hz;
 
 };
 

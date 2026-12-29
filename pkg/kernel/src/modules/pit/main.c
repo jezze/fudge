@@ -107,9 +107,9 @@ static void driver_detach(unsigned int id)
 
     unsigned short irq = platform_getirq(id);
 
-    timer_unregisterinterface(&timerinterface);
     pic_unsetroutine(irq, handleirq);
     apic_unsetroutine(irq, handleirq);
+    timer_unregisterinterface(&timerinterface);
 
 }
 
