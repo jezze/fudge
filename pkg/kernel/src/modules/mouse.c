@@ -29,31 +29,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
 }
 
-static void toggle(struct mouse_interface *interface, unsigned int button, unsigned int pressed)
-{
-
-    unsigned int bit = 1u << (button - 1);
-
-    if (button <= MOUSE_BUTTONS && pressed != ((interface->buttons & bit) != 0))
-    {
-
-        struct mouse_state *state = interface->state;
-        struct mouse_button *current = &state->buttons[button - 1];
-        struct mouse_point *point = (pressed) ? &current->press : &current->release;
-
-        point->x = state->point.x;
-        point->y = state->point.y;
-        point->positionx = state->point.positionx;
-        point->positiony = state->point.positiony;
-        current->count++;
-        interface->buttons ^= bit;
-
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
-
-    }
-
-}
-
 void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
 {
 
@@ -83,20 +58,6 @@ void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 
 }
 
-void mouse_notifypress(struct mouse_interface *interface, unsigned int button)
-{
-
-    toggle(interface, button, 1);
-
-}
-
-void mouse_notifyrelease(struct mouse_interface *interface, unsigned int button)
-{
-
-    toggle(interface, button, 0);
-
-}
-
 void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons)
 {
 
@@ -106,15 +67,26 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
     for (i = 0; i < MOUSE_BUTTONS; i++)
     {
 
-        unsigned int bit = 1u << i;
+        if (changed & (1u << i))
+        {
 
-        if ((changed & bit) && (buttons & bit))
-            mouse_notifypress(interface, i + 1);
+            struct mouse_button *button = &interface->state->buttons[i];
+            struct mouse_point *point = (buttons & (1u << i)) ? &button->press : &button->release;
 
-        if ((changed & bit) && !(buttons & bit))
-            mouse_notifyrelease(interface, i + 1);
+            point->x = interface->state->point.x;
+            point->y = interface->state->point.y;
+            point->positionx = interface->state->point.positionx;
+            point->positiony = interface->state->point.positiony;
+            button->count++;
+
+        }
 
     }
+
+    interface->buttons = buttons;
+
+    if (changed)
+        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 

@@ -126,14 +126,10 @@ static void handleevent(struct input_event *event)
         if (event->code >= BTN_LEFT && event->code <= BTN_MIDDLE)
         {
 
-            unsigned int button = (event->code == BTN_LEFT) ? 1 : (event->code == BTN_RIGHT) ? 2 : 3;
+            unsigned int bit = 1u << (event->code - BTN_LEFT);
 
             report();
-
-            if (event->value)
-                mouse_notifypress(&mouseinterface, button);
-            else
-                mouse_notifyrelease(&mouseinterface, button);
+            mouse_notifybuttons(&mouseinterface, (event->value) ? mouseinterface.buttons | bit : mouseinterface.buttons & ~bit);
 
         }
 

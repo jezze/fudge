@@ -832,11 +832,7 @@ static void handlescreenreport(struct i2c_transfer *transfer, unsigned int start
 
     }
 
-    if (tip && !touch.active)
-        mouse_notifypress(&mouseinterface, 1);
-
-    if (!tip && touch.active)
-        mouse_notifyrelease(&mouseinterface, 1);
+    mouse_notifybuttons(&mouseinterface, tip);
 
     touch.active = tip;
 
