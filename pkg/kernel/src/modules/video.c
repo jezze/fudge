@@ -24,28 +24,26 @@ static struct message_videoconf modes[MODES] = {
     {3840, 2160, 4}
 };
 
-static unsigned int oninfo(struct video_interface *interface, struct message *message)
+static void updatestate(struct video_interface *interface)
+{
+
+    interface->state->framebuffer = interface->framebuffer;
+    interface->state->width = interface->width;
+    interface->state->height = interface->height;
+    interface->state->bpp = interface->bpp;
+    interface->state->connected = interface->connected;
+
+}
+
+static unsigned int onvideodetect(struct video_interface *interface, struct message *message)
 {
 
     if (interface->detect)
         interface->detect();
 
-    if (interface->framebuffer)
-    {
+    updatestate(interface);
 
-        struct message_videoinfo videoinfo;
-
-        videoinfo.framebuffer = interface->framebuffer;
-        videoinfo.width = interface->width;
-        videoinfo.height = interface->height;
-        videoinfo.bpp = interface->bpp;
-        videoinfo.connected = interface->connected;
-
-        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo);
-
-    }
-
-    return MESSAGE_FAILED;
+    return MESSAGE_OK;
 
 }
 
@@ -203,8 +201,8 @@ static unsigned int operands_place(unsigned int target, struct message *message)
         case MESSAGE_TYPE_UNLINK:
             return kernel_unlinknode(resource, message->source);
 
-        case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
+        case MESSAGE_TYPE_VIDEODETECT:
+            return onvideodetect(resource->data, message);
 
         case MESSAGE_TYPE_VIDEOCMAP:
             return onvideocmap(resource->data, message);
@@ -229,6 +227,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void video_notifychange(struct video_interface *interface)
 {
 
+    updatestate(interface);
     kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
@@ -236,6 +235,10 @@ void video_notifychange(struct video_interface *interface)
 void video_registerinterface(struct video_interface *interface)
 {
 
+    interface->state = page_reserve();
+
+    updatestate(interface);
+    page_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -244,8 +247,10 @@ void video_registerinterface(struct video_interface *interface)
 void video_unregisterinterface(struct video_interface *interface)
 {
 
+    page_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
+    page_unreserve(interface->state);
 
 }
 

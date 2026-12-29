@@ -12,7 +12,7 @@
 #define TOKEN_OUTPUT                    8
 #define TOKEN_APPEND                    9
 #define TOKEN_DUP                       10
-#define NUM_EVENTS                      69
+#define NUM_EVENTS                      68
 
 static struct job job;
 static char script[SCRIPTSIZE];
@@ -331,7 +331,7 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"timertick", MESSAGE_TYPE_TIMERTICK},
     {"videocmap", MESSAGE_TYPE_VIDEOCMAP},
     {"videoconf", MESSAGE_TYPE_VIDEOCONF},
-    {"videoinfo", MESSAGE_TYPE_VIDEOINFO},
+    {"videodetect", MESSAGE_TYPE_VIDEODETECT},
     {"videomoderequest", MESSAGE_TYPE_VIDEOMODEREQUEST},
     {"videomoderesponse", MESSAGE_TYPE_VIDEOMODERESPONSE},
     {"blockinfo", MESSAGE_TYPE_BLOCKINFO},
@@ -340,7 +340,6 @@ static struct {char *name; unsigned int event;} events[NUM_EVENTS] = {
     {"blockwriterequest", MESSAGE_TYPE_BLOCKWRITEREQUEST},
     {"blockwriteresponse", MESSAGE_TYPE_BLOCKWRITERESPONSE},
     {"clockinfo", MESSAGE_TYPE_CLOCKINFO},
-    {"ethernetinfo", MESSAGE_TYPE_ETHERNETINFO},
     {"loginfo", MESSAGE_TYPE_LOGINFO},
     {"audioconf", MESSAGE_TYPE_AUDIOCONF},
     {"audioinfo", MESSAGE_TYPE_AUDIOINFO},

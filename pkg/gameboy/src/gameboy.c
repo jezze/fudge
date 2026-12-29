@@ -327,21 +327,24 @@ static void setupvideo(void)
 {
 
     struct message_videoconf videoconf;
-    struct message_videoinfo videoinfo;
+    struct video_state *state;
 
     videoconf.width = config_getdecimal("width");
     videoconf.height = config_getdecimal("height");
     videoconf.bpp = config_getdecimal("bpp");
 
     channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-    if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
+
+    state = page_state(video);
+
+    if (state && state->framebuffer && state->bpp == 4)
     {
 
-        framebuffer = (unsigned int *)(unsigned long)videoinfo.framebuffer;
-        w = videoinfo.width;
-        h = videoinfo.height;
-        scalew = videoinfo.width / LCD_WIDTH;
-        scaleh = videoinfo.height / LCD_HEIGHT;
+        framebuffer = (unsigned int *)(unsigned long)state->framebuffer;
+        w = state->width;
+        h = state->height;
+        scalew = state->width / LCD_WIDTH;
+        scaleh = state->height / LCD_HEIGHT;
         totw = LCD_WIDTH * scalew;
         toth = LCD_HEIGHT * scaleh;
         offx = (w - totw) / 2;

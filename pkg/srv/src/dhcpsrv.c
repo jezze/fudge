@@ -345,9 +345,9 @@ static unsigned int isdynamic(char *path)
 static unsigned int isconnected(unsigned int ethernet)
 {
 
-    struct message_ethernetinfo ethernetinfo;
+    struct ethernet_state *state = page_state(ethernet);
 
-    return channel_request(ethernet, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo) && ethernetinfo.connected;
+    return state && state->connected;
 
 }
 

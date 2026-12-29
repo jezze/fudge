@@ -251,7 +251,7 @@ struct state
 
 };
 
-static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo);
+static void applyvideostate(unsigned int index, struct video_state *videostate);
 static void reconfigure(void);
 static void rescan(void);
 static void refreshvideos(void);
@@ -360,17 +360,17 @@ static unsigned int findvideo(unsigned int channel)
 
 }
 
-static void requestvideoinfo(unsigned int index)
+static void readvideostate(unsigned int index)
 {
 
-    struct message_videoinfo videoinfo;
+    struct video_state *videostate = page_state(state.video[index].channel);
 
-    if (channel_request(state.video[index].channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+    if (videostate && videostate->framebuffer)
     {
 
-        state.video[index].connected = videoinfo.connected;
+        state.video[index].connected = videostate->connected;
 
-        applyvideoinfo(index, &videoinfo);
+        applyvideostate(index, videostate);
 
     }
 
@@ -392,7 +392,7 @@ static void configurevideo(unsigned int index)
     }
 
     channel_send(channel, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &state.video[index].videoconf);
-    requestvideoinfo(index);
+    readvideostate(index);
 
 }
 
@@ -5329,14 +5329,14 @@ static void arrangevideos(void)
 
 }
 
-static void setupvideo(unsigned int index, struct message_videoinfo *videoinfo)
+static void setupvideo(unsigned int index, struct video_state *videostate)
 {
 
     struct blit_display *blit = &state.video[index].blit;
     int x = getorigin(index);
 
     movevideo(index, x);
-    blit_initdisplay(blit, (void *)(unsigned long)videoinfo->framebuffer, x, 0, videoinfo->width, videoinfo->height, videoinfo->bpp, linebuffer);
+    blit_initdisplay(blit, (void *)(unsigned long)videostate->framebuffer, x, 0, videostate->width, videostate->height, videostate->bpp, linebuffer);
 
     blit->opaque = state.opaque;
 
@@ -5423,22 +5423,26 @@ static void followvideo(unsigned int index)
 {
 
     struct video *video = &state.video[index];
-    struct message_videoinfo videoinfo;
+    struct video_state *videostate;
 
-    if (channel_request(video->channel, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+    channel_send(video->channel, MESSAGE_TYPE_VIDEODETECT, 0, 0);
+
+    videostate = page_state(video->channel);
+
+    if (videostate && videostate->framebuffer)
     {
 
-        if (videoinfo.connected != video->connected)
+        if (videostate->connected != video->connected)
         {
 
             configurevideo(index);
 
         }
 
-        else if (index || videoinfo.framebuffer != (unsigned long)video->blit.framebuffer || videoinfo.width != video->blit.region.size.w || videoinfo.height != video->blit.region.size.h || videoinfo.bpp != video->blit.bpp)
+        else if (index || videostate->framebuffer != (unsigned long)video->blit.framebuffer || videostate->width != video->blit.region.size.w || videostate->height != video->blit.region.size.h || videostate->bpp != video->blit.bpp)
         {
 
-            applyvideoinfo(index, &videoinfo);
+            applyvideostate(index, videostate);
 
         }
 
@@ -5524,10 +5528,10 @@ static void reconfigure(void)
 
 }
 
-static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoinfo)
+static void applyvideostate(unsigned int index, struct video_state *videostate)
 {
 
-    if (videoinfo->width <= LINEBUFFER)
+    if (videostate->width <= LINEBUFFER)
     {
 
         if (!index)
@@ -5535,16 +5539,16 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
 
             struct util_region area;
 
-            setupvideo(0, videoinfo);
+            setupvideo(0, videostate);
             arrangevideos();
-            applyfonts(videoinfo->height);
+            applyfonts(videostate->height);
 
             if (getcursorscale() != state.cursorscale)
                 loadcursors();
 
             state.active = 0;
-            state.mouseposition.x = videoinfo->width / 4;
-            state.mouseposition.y = videoinfo->height / 4;
+            state.mouseposition.x = videostate->width / 4;
+            state.mouseposition.y = videostate->height / 4;
 
             render_setmouse(state.mouseposition.x, state.mouseposition.y, BLIT_MOUSE_ARROW);
 
@@ -5560,8 +5564,8 @@ static void applyvideoinfo(unsigned int index, struct message_videoinfo *videoin
         else
         {
 
-            if (videoinfo->framebuffer && videoinfo->connected)
-                setupvideo(index, videoinfo);
+            if (videostate->framebuffer && videostate->connected)
+                setupvideo(index, videostate);
             else
                 hidevideo(index);
 

@@ -1184,10 +1184,10 @@ static void driver_detach(unsigned int id)
     if (secondsize)
     {
 
-        video_unregisterinterface(&secondinterface);
         writereg(I915_GFX_MSTR_IRQ, 0);
         pic_unsetroutine(pci_getirq(id), handleirq);
         apic_unsetroutine(pci_getirq(id), handleirq);
+        video_unregisterinterface(&secondinterface);
 
     }
 

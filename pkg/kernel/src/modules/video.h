@@ -2,6 +2,7 @@ struct video_interface
 {
 
     struct resource resource;
+    struct video_state *state;
     unsigned int width;
     unsigned int height;
     unsigned int bpp;

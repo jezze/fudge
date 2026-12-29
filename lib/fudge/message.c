@@ -126,9 +126,6 @@ void *message_validate(struct message *message)
     case MESSAGE_TYPE_VIDEOCONF:
         return checksize(message, sizeof (struct message_videoconf));
 
-    case MESSAGE_TYPE_VIDEOINFO:
-        return checksize(message, sizeof (struct message_videoinfo));
-
     case MESSAGE_TYPE_VIDEOMODERESPONSE:
         return checksize(message, sizeof (struct message_videomodes));
 
@@ -152,9 +149,6 @@ void *message_validate(struct message *message)
 
     case MESSAGE_TYPE_CLOCKINFO:
         return checksize(message, sizeof (struct message_clockinfo));
-
-    case MESSAGE_TYPE_ETHERNETINFO:
-        return checksize(message, sizeof (struct message_ethernetinfo));
 
     case MESSAGE_TYPE_AUDIOCONF:
         return checksize(message, sizeof (struct message_audioconf));

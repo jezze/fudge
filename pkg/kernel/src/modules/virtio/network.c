@@ -173,11 +173,12 @@ static void driver_attach(unsigned int id)
     if (!ready)
         return;
 
+    ethernet_registerinterface(&ethernetinterface);
+
     msi = virtio_setinterrupt(&device, 2, handleirq);
 
     virtio_setstatus(&device, VIRTIO_STATUS_DRIVEROK);
     virtio_notify(&rxqueue);
-    ethernet_registerinterface(&ethernetinterface);
 
 }
 
@@ -187,9 +188,9 @@ static void driver_detach(unsigned int id)
     if (!ready)
         return;
 
-    ethernet_unregisterinterface(&ethernetinterface);
     virtio_reset(&device);
     virtio_unsetinterrupt(&device, msi, handleirq);
+    ethernet_unregisterinterface(&ethernetinterface);
 
     ready = 0;
 

@@ -14,8 +14,8 @@
 #define ARCH_FRAMEBUFFER_SIZE           0x01E00000
 #define ARCH_PAGEPOOL_BASE              0x84000000
 #define ARCH_PAGEPOOL_SIZE              (PAGE_COUNT * PAGE_SIZE)
-#define ARCH_MEM_BASE                   0x84100000
-#define ARCH_MEM_SIZE                   0x09F00000
+#define ARCH_MEM_BASE                   (ARCH_PAGEPOOL_BASE + ARCH_PAGEPOOL_SIZE)
+#define ARCH_MEM_SIZE                   (0x0A000000 - ARCH_PAGEPOOL_SIZE)
 #define ARCH_UART_BASE                  0x10000000
 #define ARCH_INTERRUPTS                 16
 #define ARCH_FPUSTATESIZE               264

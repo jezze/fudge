@@ -803,12 +803,12 @@ void socket_resolveremote(unsigned int target, struct socket *local, struct sock
 void socket_resolvelocal(unsigned int target, struct socket *socket)
 {
 
-    struct message_ethernetinfo ethernetinfo;
+    struct ethernet_state *state = page_state(target);
 
-    if (channel_request(target, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo))
+    if (state)
     {
 
-        buffer_copy(socket->haddress, ethernetinfo.address, ETHERNET_ADDRSIZE);
+        buffer_copy(socket->haddress, state->address, ETHERNET_ADDRSIZE);
 
         socket->resolved = 1;
 

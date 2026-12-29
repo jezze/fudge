@@ -48,14 +48,13 @@
 #define MESSAGE_TYPE_TIMERTICK          0x27
 #define MESSAGE_TYPE_VIDEOCMAP          0x28
 #define MESSAGE_TYPE_VIDEOCONF          0x29
-#define MESSAGE_TYPE_VIDEOINFO          0x2A
+#define MESSAGE_TYPE_VIDEODETECT        0x2A
 #define MESSAGE_TYPE_BLOCKINFO          0x2B
 #define MESSAGE_TYPE_BLOCKREADREQUEST   0x2C
 #define MESSAGE_TYPE_BLOCKREADRESPONSE  0x2D
 #define MESSAGE_TYPE_BLOCKWRITEREQUEST  0x2E
 #define MESSAGE_TYPE_BLOCKWRITERESPONSE 0x2F
 #define MESSAGE_TYPE_CLOCKINFO          0x30
-#define MESSAGE_TYPE_ETHERNETINFO       0x31
 #define MESSAGE_TYPE_LOGINFO            0x32
 #define MESSAGE_TYPE_AUDIOCONF          0x33
 #define MESSAGE_TYPE_AUDIOINFO          0x34
@@ -261,14 +260,6 @@ struct message_timerinfo
 
 };
 
-struct message_ethernetinfo
-{
-
-    unsigned char address[6];
-    unsigned int connected;
-
-};
-
 struct message_videoconf
 {
 
@@ -285,17 +276,6 @@ struct message_videoflush
     unsigned int y;
     unsigned int width;
     unsigned int height;
-
-};
-
-struct message_videoinfo
-{
-
-    unsigned long framebuffer;
-    unsigned int width;
-    unsigned int height;
-    unsigned int bpp;
-    unsigned int connected;
 
 };
 

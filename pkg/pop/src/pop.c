@@ -389,19 +389,22 @@ static void setupvideo(void)
 {
 
     struct message_videoconf videoconf;
-    struct message_videoinfo videoinfo;
+    struct video_state *state;
 
     videoconf.width = config_getdecimal("width");
     videoconf.height = config_getdecimal("height");
     videoconf.bpp = config_getdecimal("bpp");
 
     channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-    if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo) && videoinfo.bpp == 4)
+
+    state = page_state(video);
+
+    if (state && state->framebuffer && state->bpp == 4)
     {
 
-        framebuffer = (unsigned int *)videoinfo.framebuffer;
-        fbwidth = videoinfo.width;
-        fbheight = videoinfo.height;
+        framebuffer = (unsigned int *)state->framebuffer;
+        fbwidth = state->width;
+        fbheight = state->height;
 
     }
 

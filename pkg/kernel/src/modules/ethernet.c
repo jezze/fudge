@@ -21,26 +21,6 @@ static unsigned int ondata(struct ethernet_interface *interface, struct message 
 
 }
 
-static unsigned int oninfo(struct ethernet_interface *interface, struct message *message)
-{
-
-    if (interface->getmac)
-    {
-
-        struct message_ethernetinfo ethernetinfo;
-
-        ethernetinfo.connected = interface->connected;
-
-        interface->getmac(ethernetinfo.address);
-
-        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_ETHERNETINFO, sizeof (struct message_ethernetinfo), &ethernetinfo);
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
@@ -60,9 +40,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
         case MESSAGE_TYPE_DATA:
             return ondata(resource->data, message);
-
-        case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
 
         }
 
@@ -86,6 +63,7 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
     {
 
         interface->connected = connected;
+        interface->state->connected = connected;
 
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
@@ -96,6 +74,11 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
+    interface->state = page_reserve();
+    interface->state->connected = interface->connected;
+
+    interface->getmac(interface->state->address);
+    page_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -104,8 +87,10 @@ void ethernet_registerinterface(struct ethernet_interface *interface)
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
 
+    page_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
+    page_unreserve(interface->state);
 
 }
 

@@ -10,8 +10,6 @@
 
 unsigned int *framebuffer;
 unsigned int wmax, hmax, wmid, hmid;
-static void onvideoinfo(struct message *message);
-
 static struct keys keys;
 static unsigned int framecount;
 
@@ -128,20 +126,24 @@ static void onmain(struct message *message)
     {
 
         struct message_videoconf videoconf;
-        struct message_videoinfo videoinfo;
-        struct message reply;
+        struct video_state *state;
 
         videoconf.width = config_getdecimal("width");
         videoconf.height = config_getdecimal("height");
         videoconf.bpp = config_getdecimal("bpp");
 
         channel_send(video, MESSAGE_TYPE_VIDEOCONF, sizeof (struct message_videoconf), &videoconf);
-        if (channel_request(video, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_VIDEOINFO, sizeof (struct message_videoinfo), &videoinfo))
+
+        state = page_state(video);
+
+        if (state && state->framebuffer)
         {
 
-            message_init(&reply, MESSAGE_TYPE_VIDEOINFO, video, sizeof (struct message_videoinfo), &videoinfo);
-
-            onvideoinfo(&reply);
+            framebuffer = (unsigned int *)state->framebuffer;
+            wmax = state->width;
+            hmax = state->height;
+            wmid = wmax / 2;
+            hmid = hmax / 2;
 
         }
 
@@ -157,24 +159,6 @@ static void onmain(struct message *message)
 
 }
 
-static void onvideoinfo(struct message *message)
-{
-
-    struct message_videoinfo *videoinfo = message_validate(message);
-
-    if (videoinfo)
-    {
-
-        framebuffer = (unsigned int *)videoinfo->framebuffer;
-        wmax = videoinfo->width;
-        hmax = videoinfo->height;
-        wmid = wmax / 2;
-        hmid = hmax / 2;
-
-    }
-
-}
-
 void init(void)
 {
 
@@ -183,7 +167,6 @@ void init(void)
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_TIMERTICK, ontimertick);
-    channel_bind(MESSAGE_TYPE_VIDEOINFO, onvideoinfo);
 
 }
 
