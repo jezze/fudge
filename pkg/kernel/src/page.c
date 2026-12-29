@@ -9,10 +9,6 @@
 #include "debug.h"
 #include "page.h"
 
-#if POOL_NODES != BOARD_SIZE
-#error "The board needs one number for every node"
-#endif
-
 struct pagerow
 {
 
@@ -43,13 +39,6 @@ static void *getdata(unsigned int page)
 {
 
     return (void *)(base + (unsigned long)(page - 1) * PAGE_SIZE);
-
-}
-
-static unsigned int getpage(void *data)
-{
-
-    return (data) ? ((unsigned long)data - base) / PAGE_SIZE + 1 : 0;
 
 }
 
@@ -356,65 +345,6 @@ unsigned int page_answer(unsigned int target, unsigned int page, unsigned int ev
 
 }
 
-void page_raise(unsigned int inode)
-{
-
-    struct board_entry *board = getdata(BOARD_PAGE);
-
-    board[inode % BOARD_SIZE].number++;
-
-}
-
-void page_setstate(unsigned int inode, void *state)
-{
-
-    struct board_entry *board = getdata(BOARD_PAGE);
-
-    board[inode % BOARD_SIZE].page = getpage(state);
-
-}
-
-void *page_reserve(void)
-{
-
-    unsigned int page;
-
-    spinlock_acquire(&spinlock);
-
-    page = freehead;
-
-    if (page)
-    {
-
-        freehead = rows[page].next;
-        rows[page].next = 0;
-        nfree--;
-
-        buffer_clear(getdata(page), PAGE_SIZE);
-
-    }
-
-    spinlock_release(&spinlock);
-
-    return (page) ? getdata(page) : 0;
-
-}
-
-void page_unreserve(void *data)
-{
-
-    if (data)
-    {
-
-        spinlock_acquire(&spinlock);
-        release(getpage(data));
-        wakewaiting();
-        spinlock_release(&spinlock);
-
-    }
-
-}
-
 void page_untask(unsigned int itask)
 {
 
@@ -451,12 +381,10 @@ void page_setup(unsigned long address)
     freehead = 0;
     nfree = 0;
 
-    for (page = PAGE_COUNT; page > BOARD_PAGE; page--)
+    for (page = PAGE_COUNT; page; page--)
         release(page);
 
-    buffer_clear(getdata(BOARD_PAGE), PAGE_SIZE);
-
-    if (PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT - BOARD_PAGE)
+    if (PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT)
         debug_fmt(DEBUG_CRITICAL, __FILE__, __LINE__, "The page pool is smaller than every task at its limit");
 
 }

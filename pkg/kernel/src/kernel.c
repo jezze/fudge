@@ -7,6 +7,7 @@
 #include "task.h"
 #include "memsrv.h"
 #include "page.h"
+#include "board.h"
 #include "core.h"
 #include "pool.h"
 #include "kernel.h"
@@ -546,7 +547,7 @@ void kernel_notify(struct resource *resource, unsigned int event, unsigned int c
     spinlock_acquire(&links->spinlock);
 
     if (event == MESSAGE_TYPE_CHANGE)
-        page_raise(resource->inode);
+        board_raise(resource->inode);
 
     for (current = links->head; current; current = next)
     {

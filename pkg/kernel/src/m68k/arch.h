@@ -21,10 +21,12 @@
 #define ARCH_RAMDISK_SIZE               0x00E00000
 #define ARCH_FRAMEBUFFER_BASE           (ARCH_RAMBASE + 0x02200000)
 #define ARCH_FRAMEBUFFER_SIZE           0x01E00000
-#define ARCH_PAGEPOOL_BASE              (ARCH_RAMBASE + 0x04000000)
+#define ARCH_BOARD_BASE                 (ARCH_RAMBASE + 0x04000000)
+#define ARCH_BOARD_SIZE                 (BOARD_PAGES * PAGE_SIZE)
+#define ARCH_PAGEPOOL_BASE              (ARCH_BOARD_BASE + ARCH_BOARD_SIZE)
 #define ARCH_PAGEPOOL_SIZE              (PAGE_COUNT * PAGE_SIZE)
 #define ARCH_LOWMEM_BASE                (ARCH_PAGEPOOL_BASE + ARCH_PAGEPOOL_SIZE)
-#define ARCH_LOWMEM_SIZE                (0x04000000 - ARCH_PAGEPOOL_SIZE)
+#define ARCH_LOWMEM_SIZE                (0x04000000 - ARCH_BOARD_SIZE - ARCH_PAGEPOOL_SIZE)
 #define ARCH_MEM_BASE                   (ARCH_RAMBASE + 0x0A000000)
 #define ARCH_MEM_SIZE                   0x04000000
 #define ARCH_INTERRUPTS                 8

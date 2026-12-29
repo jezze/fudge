@@ -236,11 +236,11 @@ void timer_notifytick(struct timer_interface *interface, unsigned int counter)
 void timer_registerinterface(struct timer_interface *interface)
 {
 
-    interface->state = page_reserve();
+    interface->state = board_reserve();
     interface->state->counter = interface->jiffies;
     interface->state->hz = interface->hz;
 
-    page_setstate(pool_attachnode(&interface->resource), interface->state);
+    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -249,10 +249,10 @@ void timer_registerinterface(struct timer_interface *interface)
 void timer_unregisterinterface(struct timer_interface *interface)
 {
 
-    page_setstate(interface->resource.inode, 0);
+    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    page_unreserve(interface->state);
+    board_unreserve(interface->state);
 
 }
 

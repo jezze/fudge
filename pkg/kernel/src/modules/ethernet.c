@@ -74,11 +74,11 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
-    interface->state = page_reserve();
+    interface->state = board_reserve();
     interface->state->connected = interface->connected;
 
     interface->getmac(interface->state->address);
-    page_setstate(pool_attachnode(&interface->resource), interface->state);
+    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -87,10 +87,10 @@ void ethernet_registerinterface(struct ethernet_interface *interface)
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
 
-    page_setstate(interface->resource.inode, 0);
+    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    page_unreserve(interface->state);
+    board_unreserve(interface->state);
 
 }
 

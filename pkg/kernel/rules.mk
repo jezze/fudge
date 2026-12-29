@@ -15,6 +15,7 @@ O:=\
     $(DIR_PKG)/kernel/src/mmap.o \
     $(DIR_PKG)/kernel/src/namesrv.o \
     $(DIR_PKG)/kernel/src/page.o \
+    $(DIR_PKG)/kernel/src/board.o \
     $(DIR_PKG)/kernel/src/pool.o \
     $(DIR_PKG)/kernel/src/resource.o \
     $(DIR_PKG)/kernel/src/service.o \

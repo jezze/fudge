@@ -228,10 +228,10 @@ void video_notifychange(struct video_interface *interface)
 void video_registerinterface(struct video_interface *interface)
 {
 
-    interface->state = page_reserve();
+    interface->state = board_reserve();
 
     updatestate(interface);
-    page_setstate(pool_attachnode(&interface->resource), interface->state);
+    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -240,10 +240,10 @@ void video_registerinterface(struct video_interface *interface)
 void video_unregisterinterface(struct video_interface *interface)
 {
 
-    page_setstate(interface->resource.inode, 0);
+    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    page_unreserve(interface->state);
+    board_unreserve(interface->state);
 
 }
 

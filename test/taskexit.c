@@ -28,11 +28,24 @@ static unsigned int waitexit(unsigned int kernel, unsigned int target)
 
 }
 
+static void check(unsigned int source, unsigned int kernel, char *path)
+{
+
+    unsigned int target = fs_spawn(path);
+
+    if (!target)
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s spawn failed\n", path);
+    else if (!channel_send(target, MESSAGE_TYPE_MAIN, 0, 0))
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s main failed\n", path);
+    else if (!waitexit(kernel, target))
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "%s was not aborted\n", path);
+
+}
+
 static void onmain(struct message *message)
 {
 
     unsigned int kernel = channel_lookup("kernel");
-    unsigned int target;
 
     if (!kernel)
     {
@@ -52,15 +65,8 @@ static void onmain(struct message *message)
 
     }
 
-    target = fs_spawn("initrd:test/crash");
-
-    if (!target)
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "crash spawn failed\n");
-    else if (!channel_send(target, MESSAGE_TYPE_MAIN, 0, 0))
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "crash main failed\n");
-    else if (!waitexit(kernel, target))
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "no aborted task exit for the crashed task\n");
-
+    check(message->source, kernel, "initrd:test/crash");
+    check(message->source, kernel, "initrd:test/scribble");
     channel_send(kernel, MESSAGE_TYPE_UNLINK, 0, 0);
 
 }

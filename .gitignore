@@ -137,6 +137,7 @@ test/pipes
 test/relay
 test/repeat
 test/runner
+test/scribble
 test/sender
 test/sink
 test/source

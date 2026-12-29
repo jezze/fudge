@@ -8,6 +8,7 @@
 #include <kernel/src/core.h>
 #include <kernel/src/pool.h>
 #include <kernel/src/page.h>
+#include <kernel/src/board.h>
 #include <kernel/src/namesrv.h>
 #include <kernel/src/unit.h>
 #include <kernel/src/memsrv.h>

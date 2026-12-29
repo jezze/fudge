@@ -156,9 +156,9 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
 void touch_registerinterface(struct touch_interface *interface)
 {
 
-    interface->state = page_reserve();
+    interface->state = board_reserve();
 
-    page_setstate(pool_attachnode(&interface->resource), interface->state);
+    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -167,10 +167,10 @@ void touch_registerinterface(struct touch_interface *interface)
 void touch_unregisterinterface(struct touch_interface *interface)
 {
 
-    page_setstate(interface->resource.inode, 0);
+    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    page_unreserve(interface->state);
+    board_unreserve(interface->state);
 
 }
 

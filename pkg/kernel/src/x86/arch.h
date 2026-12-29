@@ -27,7 +27,9 @@
 #define ARCH_MMAP_SIZE                  (MMAP_SIZE * POOL_TASKS)
 #define ARCH_MMU_TASKBASE               (ARCH_MMAP_BASE + ARCH_MMAP_SIZE)
 #define ARCH_MMU_TASKSIZE               POOL_TASKMMUSIZE
-#define ARCH_PAGEPOOL_BASE              (ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * POOL_TASKS)
+#define ARCH_BOARD_BASE                 (ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * POOL_TASKS)
+#define ARCH_BOARD_SIZE                 (BOARD_PAGES * PAGE_SIZE)
+#define ARCH_PAGEPOOL_BASE              (ARCH_BOARD_BASE + ARCH_BOARD_SIZE)
 #define ARCH_PAGEPOOL_SIZE              (PAGE_COUNT * PAGE_SIZE)
 #define ARCH_END                        (ARCH_PAGEPOOL_BASE + ARCH_PAGEPOOL_SIZE)
 #define ARCH_KCODE                      0x01

@@ -12,9 +12,10 @@ void *page_address(unsigned int page)
 void *page_state(unsigned int target)
 {
 
-    struct board_entry *board = page_address(BOARD_PAGE);
+    struct board_entry *board = (struct board_entry *)BOARD_VBASE;
+    unsigned int page = board[target % BOARD_SIZE].page;
 
-    return page_address(board[target % BOARD_SIZE].page);
+    return (page) ? (void *)((unsigned long)BOARD_VBASE + (unsigned long)page * PAGE_SIZE) : 0;
 
 }
 
