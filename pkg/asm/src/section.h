@@ -70,7 +70,7 @@ void section_setdot(void);
 void section_setnormal(unsigned int normal);
 void section_emitbyte(unsigned int value);
 void section_emitnum(struct num value, unsigned int size);
-void section_emitexpr(struct expr expr, unsigned int size, unsigned int kind);
+void section_emitexpr(struct expr *source, unsigned int size, unsigned int kind);
 void section_fill(unsigned int count, unsigned int value);
 void section_align(unsigned int alignment, unsigned int fill, unsigned int hasfill, unsigned int max);
 void section_recordalign(unsigned int alignment);

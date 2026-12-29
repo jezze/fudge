@@ -370,17 +370,19 @@ static void addreloc(unsigned int place, unsigned int symbolindex, unsigned int 
 
 }
 
-void section_emitexpr(struct expr expr, unsigned int size, unsigned int kind)
+void section_emitexpr(struct expr *source, unsigned int size, unsigned int kind)
 {
 
     struct section *section = &sections[current];
     struct arch *arch = core_arch();
     unsigned int place = section->size;
     unsigned int pcrel = (kind == CORE_RELOC_PCREL || kind == CORE_RELOC_BRANCH || kind == CORE_RELOC_CALL);
-    struct num offset = (pcrel && !arch->rela) ? num_add(expr.value, num_make(size)) : expr.value;
+    struct num offset = (pcrel && !arch->rela) ? num_add(source->value, num_make(size)) : source->value;
     struct symbol *symbol;
+    struct expr expr;
 
-    expr = expr_reduce(expr);
+    buffer_copy(&expr, source, sizeof (struct expr));
+    expr_reduce(&expr);
 
     if (expr.sub)
     {

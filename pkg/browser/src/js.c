@@ -5868,16 +5868,28 @@ static void removeattribute(struct js_engine *js, unsigned int node, char *name)
 
 }
 
+static void setvalue(struct js_value *target, struct js_value *value)
+{
+
+    target->type = value->type;
+    target->number = value->number;
+    target->real = value->real;
+
+}
+
 static void beginchildren(struct js_engine *js, struct mutation *mutation, unsigned int node)
 {
+
+    struct js_value removed;
 
     initmutation(mutation, OBSERVE_CHILDLIST, node);
 
     if (!js->observationcount)
         return;
 
-    mutation->removed = newarray(js);
+    removed = newarray(js);
 
+    setvalue(&mutation->removed, &removed);
     pushchildren(js, &mutation->removed, node);
 
 }
@@ -5885,11 +5897,14 @@ static void beginchildren(struct js_engine *js, struct mutation *mutation, unsig
 static void endchildren(struct js_engine *js, struct mutation *mutation)
 {
 
+    struct js_value added;
+
     if (mutation->removed.type != JS_OBJECT)
         return;
 
-    mutation->added = newarray(js);
+    added = newarray(js);
 
+    setvalue(&mutation->added, &added);
     pushchildren(js, &mutation->added, mutation->target);
 
     if (lengthof(js, &mutation->added) || lengthof(js, &mutation->removed))

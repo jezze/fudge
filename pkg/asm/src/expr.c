@@ -58,49 +58,47 @@ static unsigned int canpair(unsigned int plus, unsigned int minus)
 
 }
 
-struct expr expr_reduce(struct expr expr)
+void expr_reduce(struct expr *expr)
 {
 
-    if (expr.add && isdefinedin(expr.add, SYMBOL_SECTION_ABSOLUTE))
+    if (expr->add && isdefinedin(expr->add, SYMBOL_SECTION_ABSOLUTE))
     {
 
-        expr.value = num_add(expr.value, symbol_get(expr.add)->value);
-        expr.add = 0;
+        expr->value = num_add(expr->value, symbol_get(expr->add)->value);
+        expr->add = 0;
 
     }
 
-    if (expr.sub && isdefinedin(expr.sub, SYMBOL_SECTION_ABSOLUTE))
+    if (expr->sub && isdefinedin(expr->sub, SYMBOL_SECTION_ABSOLUTE))
     {
 
-        expr.value = num_sub(expr.value, symbol_get(expr.sub)->value);
-        expr.sub = 0;
+        expr->value = num_sub(expr->value, symbol_get(expr->sub)->value);
+        expr->sub = 0;
 
     }
 
-    if (expr.add && expr.sub && canpair(expr.add, expr.sub))
+    if (expr->add && expr->sub && canpair(expr->add, expr->sub))
     {
 
-        expr.value = num_add(expr.value, num_sub(symbol_get(expr.add)->value, symbol_get(expr.sub)->value));
-        expr.add = 0;
-        expr.sub = 0;
+        expr->value = num_add(expr->value, num_sub(symbol_get(expr->add)->value, symbol_get(expr->sub)->value));
+        expr->add = 0;
+        expr->sub = 0;
 
     }
-
-    return expr;
 
 }
 
-unsigned int expr_isconstant(struct expr expr)
+unsigned int expr_isconstant(struct expr *expr)
 {
 
-    return !expr.add && !expr.sub;
+    return !expr->add && !expr->sub;
 
 }
 
-unsigned int expr_isplain(struct expr expr)
+unsigned int expr_isplain(struct expr *expr)
 {
 
-    return expr_isconstant(expr) && !(expr.flags & EXPR_FLAG_SYMBOLIC);
+    return expr_isconstant(expr) && !(expr->flags & EXPR_FLAG_SYMBOLIC);
 
 }
 
@@ -197,9 +195,9 @@ static struct expr combine(struct expr a, struct expr b, unsigned int subtract)
 static struct expr absolute(struct expr expr)
 {
 
-    expr = expr_reduce(expr);
+    expr_reduce(&expr);
 
-    if (!expr_isconstant(expr))
+    if (!expr_isconstant(&expr))
     {
 
         core_errorlate("Expression is not constant");

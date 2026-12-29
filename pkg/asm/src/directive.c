@@ -305,8 +305,13 @@ static void data(struct line *line, unsigned int size)
     do
     {
 
+        struct expr expr;
+
         section_setdot();
-        section_emitexpr(expr_parse(line), size, CORE_RELOC_ABSOLUTE);
+
+        expr = expr_parse(line);
+
+        section_emitexpr(&expr, size, CORE_RELOC_ABSOLUTE);
 
     } while (line_accept(line, ','));
 
@@ -851,12 +856,14 @@ static void common(struct line *line, unsigned int local)
 
 }
 
-static void defineequate(unsigned int index, struct expr expr)
+static void defineequate(unsigned int index, struct line *line)
 {
 
-    expr = expr_reduce(expr);
+    struct expr expr = expr_parse(line);
 
-    if (expr_isconstant(expr))
+    expr_reduce(&expr);
+
+    if (expr_isconstant(&expr))
     {
 
         core_define(index, SYMBOL_SECTION_ABSOLUTE, expr.value, 1);
@@ -889,7 +896,7 @@ void directive_equate(struct line *line, struct token name)
     if (index)
     {
 
-        defineequate(index, expr_parse(line));
+        defineequate(index, line);
         directive_checkend(line);
 
     }
@@ -917,7 +924,7 @@ static void set(struct line *line, unsigned int arg)
             if (!arg || !(symbol_get(index)->flags & SYMBOL_FLAG_DEFINED) || symbol_get(index)->pass != core_pass())
             {
 
-                defineequate(index, expr_parse(line));
+                defineequate(index, line);
                 directive_checkend(line);
 
             }

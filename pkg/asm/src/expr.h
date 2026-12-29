@@ -14,8 +14,8 @@ struct expr
 };
 
 struct expr expr_make(struct num value);
-struct expr expr_reduce(struct expr expr);
-unsigned int expr_isconstant(struct expr expr);
-unsigned int expr_isplain(struct expr expr);
+void expr_reduce(struct expr *expr);
+unsigned int expr_isconstant(struct expr *expr);
+unsigned int expr_isplain(struct expr *expr);
 struct expr expr_parse(struct line *line);
 struct expr expr_parseconstant(struct line *line);

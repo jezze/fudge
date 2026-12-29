@@ -1739,7 +1739,7 @@ static unsigned int sizebits(unsigned int size)
 static unsigned int matchimmediate(struct operand *op, unsigned int size)
 {
 
-    if (expr_isplain(op->expr))
+    if (expr_isplain(&op->expr))
     {
 
         if (size == SQ)
@@ -1763,7 +1763,7 @@ static unsigned int matchimm8(struct operand *op, unsigned int size)
 
     unsigned int bits = sizebits(size);
 
-    if (expr_isplain(op->expr))
+    if (expr_isplain(&op->expr))
     {
 
         if (size != SQ)
@@ -1835,16 +1835,16 @@ static unsigned int matchclass(unsigned int class, struct operand *op, unsigned 
             return op->kind == OP_IMM && matchimm8(op, size);
 
         case C_U8:
-            return op->kind == OP_IMM && (!expr_isplain(op->expr) || fitsany(op->expr.value, 8));
+            return op->kind == OP_IMM && (!expr_isplain(&op->expr) || fitsany(op->expr.value, 8));
 
         case C_I16:
-            return op->kind == OP_IMM && (!expr_isplain(op->expr) || fitsany(op->expr.value, 16));
+            return op->kind == OP_IMM && (!expr_isplain(&op->expr) || fitsany(op->expr.value, 16));
 
         case C_I64:
             return op->kind == OP_IMM;
 
         case C_ONE:
-            return op->kind == OP_IMM && expr_isplain(op->expr) && num_equal(op->expr.value, num_make(1));
+            return op->kind == OP_IMM && expr_isplain(&op->expr) && num_equal(op->expr.value, num_make(1));
 
         case C_ACC:
             return op->kind == OP_REG && isgpr(op->reg) && regsize(op->reg) == size && regnum(op->reg) == 0;
@@ -2175,7 +2175,7 @@ static unsigned int encodememory16(struct encoding *encoding, struct operand *op
     unsigned int di = makereg(RC_R16, 7);
     unsigned int base = op->base;
     unsigned int index = op->index;
-    unsigned int plain = expr_isplain(op->expr);
+    unsigned int plain = expr_isplain(&op->expr);
 
     if ((base == si || base == di) && (index == bx || index == bp))
     {
@@ -2266,7 +2266,7 @@ static unsigned int encodememory(struct encoding *encoding, struct operand *op, 
 {
 
     unsigned int size = addresssize(op);
-    unsigned int plain = expr_isplain(op->expr);
+    unsigned int plain = expr_isplain(&op->expr);
     unsigned int base = op->base;
     unsigned int index = op->index;
 
@@ -2525,7 +2525,7 @@ static void emitfield(struct field *field)
 {
 
     if (field->size)
-        section_emitexpr(field->expr, field->size, field->kind);
+        section_emitexpr(&field->expr, field->size, field->kind);
 
 }
 
@@ -2539,56 +2539,53 @@ static void emituserprefixes(void)
 
 }
 
-static struct field makefield(unsigned int class, struct operand *op, unsigned int size)
+static void makefield(struct field *field, unsigned int class, struct operand *op, unsigned int size)
 {
 
-    struct field field;
+    buffer_copy(&field->expr, &op->expr, sizeof (struct expr));
 
-    field.expr = op->expr;
-    field.kind = CORE_RELOC_ABSOLUTE;
+    field->kind = CORE_RELOC_ABSOLUTE;
 
     switch (class)
     {
 
     case C_I8:
     case C_U8:
-        field.size = 1;
+        field->size = 1;
 
         break;
 
     case C_I16:
-        field.size = 2;
+        field->size = 2;
 
         break;
 
     case C_I64:
-        field.size = 8;
+        field->size = 8;
 
         break;
 
     default:
-        field.size = (size == SB) ? 1 : ((size == SW) ? 2 : 4);
+        field->size = (size == SB) ? 1 : ((size == SW) ? 2 : 4);
 
         if (size == SQ)
-            field.kind = CORE_RELOC_SIGNED;
+            field->kind = CORE_RELOC_SIGNED;
 
         break;
 
     }
 
-    return field;
-
 }
 
-static unsigned int islocaltarget(struct expr target)
+static unsigned int islocaltarget(struct expr *target)
 {
 
     struct symbol *symbol;
 
-    if (target.add && !target.sub && target.modifier == EXPR_MODIFIER_NONE)
+    if (target->add && !target->sub && target->modifier == EXPR_MODIFIER_NONE)
     {
 
-        symbol = symbol_get(target.add);
+        symbol = symbol_get(target->add);
 
         if (symbol->flags & SYMBOL_FLAG_WEAK)
             return 0;
@@ -2606,11 +2603,11 @@ static unsigned int islocaltarget(struct expr target)
 
 }
 
-static unsigned int fitsshort(struct expr target, unsigned int address)
+static unsigned int fitsshort(struct expr *target, unsigned int address)
 {
 
-    struct symbol *symbol = symbol_get(target.add);
-    struct num value = num_add(symbol->value, target.value);
+    struct symbol *symbol = symbol_get(target->add);
+    struct num value = num_add(symbol->value, target->value);
     int stretch = section_stretch();
     struct num aim;
 
@@ -2630,15 +2627,15 @@ static unsigned int fitsshort(struct expr target, unsigned int address)
 
 }
 
-static void emitrel8(struct expr target)
+static void emitrel8(struct expr *target)
 {
 
-    struct symbol *symbol = (target.add) ? symbol_get(target.add) : 0;
+    struct symbol *symbol = (target->add) ? symbol_get(target->add) : 0;
     unsigned int end = section_offset() + 1;
     struct num displacement = num_make(0);
 
     if (symbol && (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == section_current())
-        displacement = num_sub(num_add(symbol->value, target.value), num_make(end));
+        displacement = num_sub(num_add(symbol->value, target->value), num_make(end));
     else
         core_errorlate("Branch target not in this section");
 
@@ -2652,19 +2649,21 @@ static void emitrel8(struct expr target)
 static void encodejump(struct template *template)
 {
 
-    struct expr target = expr_reduce(instruction.ops[0].expr);
+    struct expr target;
     unsigned int index = core_relaxnext();
     unsigned int dispsize = (mode == 16) ? 2 : 4;
     unsigned int isjmp = template->opcode == 0xEB;
     unsigned int start = section_offset() + instruction.nprefixes;
     unsigned int isshort = 0;
 
+    buffer_copy(&target, &instruction.ops[0].expr, sizeof (struct expr));
+    expr_reduce(&target);
     emituserprefixes();
 
     if (core_pass() <= 2)
     {
 
-        isshort = islocaltarget(target);
+        isshort = islocaltarget(&target);
 
         if (!isshort && core_pass() == 2)
             core_relaxsetlong(index);
@@ -2674,7 +2673,7 @@ static void encodejump(struct template *template)
     else if (!core_relaxislong(index))
     {
 
-        isshort = islocaltarget(target) && fitsshort(target, start + 1);
+        isshort = islocaltarget(&target) && fitsshort(&target, start + 1);
 
         if (!isshort)
         {
@@ -2696,7 +2695,7 @@ static void encodejump(struct template *template)
 
         target.value = num_sub(target.value, num_make(dispsize));
 
-        section_emitexpr(target, dispsize, CORE_RELOC_BRANCH);
+        section_emitexpr(&target, dispsize, CORE_RELOC_BRANCH);
 
     }
 
@@ -2704,7 +2703,7 @@ static void encodejump(struct template *template)
     {
 
         section_emitbyte((isjmp) ? 0xEB : 0x70 + instruction.cc);
-        emitrel8(target);
+        emitrel8(&target);
 
     }
 
@@ -2713,15 +2712,16 @@ static void encodejump(struct template *template)
 static void encodecall(void)
 {
 
-    struct expr target = instruction.ops[0].expr;
+    struct expr target;
     unsigned int dispsize = (mode == 16) ? 2 : 4;
 
+    buffer_copy(&target, &instruction.ops[0].expr, sizeof (struct expr));
     emituserprefixes();
     section_emitbyte(0xE8);
 
     target.value = num_sub(target.value, num_make(dispsize));
 
-    section_emitexpr(target, dispsize, CORE_RELOC_CALL);
+    section_emitexpr(&target, dispsize, CORE_RELOC_CALL);
 
 }
 
@@ -2747,22 +2747,21 @@ static void encoderel8(struct template *template)
     }
 
     section_emitbyte(template->opcode);
-    emitrel8(expr_reduce(instruction.ops[0].expr));
+    expr_reduce(&instruction.ops[0].expr);
+    emitrel8(&instruction.ops[0].expr);
 
 }
 
 static void encodefar(struct template *template, unsigned int size)
 {
 
-    struct expr offset = instruction.ops[1].expr;
-
     if ((size == SW && mode != 16) || (size == SL && mode == 16))
         section_emitbyte(0x66);
 
     emituserprefixes();
     section_emitbyte(template->opcode);
-    section_emitexpr(offset, (size == SW) ? 2 : 4, CORE_RELOC_ABSOLUTE);
-    section_emitexpr(instruction.ops[0].expr, 2, CORE_RELOC_ABSOLUTE);
+    section_emitexpr(&instruction.ops[1].expr, (size == SW) ? 2 : 4, CORE_RELOC_ABSOLUTE);
+    section_emitexpr(&instruction.ops[0].expr, 2, CORE_RELOC_ABSOLUTE);
 
 }
 
@@ -2821,7 +2820,7 @@ static void encode(struct template *template, unsigned int size)
                     if (!(template->flags & (F_SREGPUSH | F_SREGPOP)))
                     {
 
-                        if (!(template->flags & F_INT) || !expr_isplain(instruction.ops[0].expr) || !num_equal(instruction.ops[0].expr.value, num_make(3)))
+                        if (!(template->flags & F_INT) || !expr_isplain(&instruction.ops[0].expr) || !num_equal(instruction.ops[0].expr.value, num_make(3)))
                         {
 
                             struct encoding encoding;
@@ -2845,7 +2844,7 @@ static void encode(struct template *template, unsigned int size)
                                 if (op->segment)
                                     addprefix(&encoding, segmentprefix[op->segment - 1]);
 
-                                encoding.disp.expr = op->expr;
+                                buffer_copy(&encoding.disp.expr, &op->expr, sizeof (struct expr));
                                 encoding.disp.kind = CORE_RELOC_ABSOLUTE;
                                 encoding.disp.size = (template->ops[roles.moffs - 1] == C_MOFFS64) ? 8 : ((mode == 16) ? 2 : 4);
 
@@ -2943,10 +2942,10 @@ static void encode(struct template *template, unsigned int size)
                             }
 
                             if (roles.imm)
-                                encoding.imm = makefield(template->ops[roles.imm - 1], &instruction.ops[roles.imm - 1], size);
+                                makefield(&encoding.imm, template->ops[roles.imm - 1], &instruction.ops[roles.imm - 1], size);
 
                             if (roles.imm2)
-                                encoding.imm2 = makefield(template->ops[roles.imm2 - 1], &instruction.ops[roles.imm2 - 1], size);
+                                makefield(&encoding.imm2, template->ops[roles.imm2 - 1], &instruction.ops[roles.imm2 - 1], size);
 
                             if (template->flags & F_IMMCC)
                             {
