@@ -989,7 +989,7 @@ static void addvideomodes(struct name *name, struct target *target)
     if (device.length && device.length < DEVICE_SIZE)
     {
 
-        struct message_videomodes videomodes;
+        struct video_state *state;
         char channelname[DEVICE_SIZE];
         unsigned int channel;
 
@@ -997,15 +997,20 @@ static void addvideomodes(struct name *name, struct target *target)
 
         channel = channel_lookup(channelname);
 
-        if (channel && channel_request(channel, MESSAGE_TYPE_VIDEOMODEREQUEST, 0, 0, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes))
+        if (channel)
+            channel_send(channel, MESSAGE_TYPE_VIDEODETECT, 0, 0);
+
+        state = page_state(channel);
+
+        if (state)
         {
 
             unsigned int i;
 
-            for (i = 0; i < videomodes.count && i < MESSAGE_VIDEOMODES; i++)
+            for (i = 0; i < state->nmodes; i++)
             {
 
-                struct message_videoconf *mode = &videomodes.modes[i];
+                struct video_mode *mode = &state->modes[i];
                 unsigned int bits = mode->bpp * 8;
 
                 reserve();

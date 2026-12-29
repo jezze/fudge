@@ -1,3 +1,14 @@
+#define VIDEO_MODES                     16
+
+struct video_mode
+{
+
+    unsigned int width;
+    unsigned int height;
+    unsigned int bpp;
+
+};
+
 struct video_state
 {
 
@@ -6,5 +17,7 @@ struct video_state
     unsigned int height;
     unsigned int bpp;
     unsigned int connected;
+    unsigned int nmodes;
+    struct video_mode modes[VIDEO_MODES];
 
 };

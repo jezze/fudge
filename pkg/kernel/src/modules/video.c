@@ -7,7 +7,7 @@
 #define MODES                           14
 
 static struct unit unit;
-static struct message_videoconf modes[MODES] = {
+static struct video_mode modes[MODES] = {
     {320, 200, 4},
     {320, 240, 4},
     {640, 480, 4},
@@ -24,6 +24,65 @@ static struct message_videoconf modes[MODES] = {
     {3840, 2160, 4}
 };
 
+static void addmode(struct video_state *state, unsigned int width, unsigned int height, unsigned int bpp)
+{
+
+    unsigned int i;
+    unsigned int j;
+
+    if (!width || !height || state->nmodes >= VIDEO_MODES)
+        return;
+
+    for (i = 0; i < state->nmodes; i++)
+    {
+
+        struct video_mode *mode = &state->modes[i];
+
+        if (mode->width == width && mode->height == height && mode->bpp == bpp)
+            return;
+
+        if (mode->width > width || (mode->width == width && mode->height > height))
+            break;
+
+    }
+
+    for (j = state->nmodes; j > i; j--)
+        buffer_copy(&state->modes[j], &state->modes[j - 1], sizeof (struct video_mode));
+
+    state->modes[i].width = width;
+    state->modes[i].height = height;
+    state->modes[i].bpp = bpp;
+    state->nmodes++;
+
+}
+
+static void updatemodes(struct video_interface *interface)
+{
+
+    unsigned int i;
+
+    interface->state->nmodes = 0;
+
+    if (interface->checkmode)
+    {
+
+        for (i = 0; i < MODES; i++)
+        {
+
+            if (interface->checkmode(modes[i].width, modes[i].height, modes[i].bpp))
+                addmode(interface->state, modes[i].width, modes[i].height, modes[i].bpp);
+
+        }
+
+        if (interface->checkmode(interface->preferredwidth, interface->preferredheight, 4))
+            addmode(interface->state, interface->preferredwidth, interface->preferredheight, 4);
+
+    }
+
+    addmode(interface->state, interface->width, interface->height, interface->bpp);
+
+}
+
 static void updatestate(struct video_interface *interface)
 {
 
@@ -32,6 +91,8 @@ static void updatestate(struct video_interface *interface)
     interface->state->height = interface->height;
     interface->state->bpp = interface->bpp;
     interface->state->connected = interface->connected;
+
+    updatemodes(interface);
 
 }
 
@@ -44,71 +105,6 @@ static unsigned int onvideodetect(struct video_interface *interface, struct mess
     updatestate(interface);
 
     return MESSAGE_OK;
-
-}
-
-static void addmode(struct message_videomodes *videomodes, unsigned int width, unsigned int height, unsigned int bpp)
-{
-
-    unsigned int i;
-    unsigned int j;
-
-    if (!width || !height || videomodes->count >= MESSAGE_VIDEOMODES)
-        return;
-
-    for (i = 0; i < videomodes->count; i++)
-    {
-
-        struct message_videoconf *mode = &videomodes->modes[i];
-
-        if (mode->width == width && mode->height == height && mode->bpp == bpp)
-            return;
-
-        if (mode->width > width || (mode->width == width && mode->height > height))
-            break;
-
-    }
-
-    for (j = videomodes->count; j > i; j--)
-        buffer_copy(&videomodes->modes[j], &videomodes->modes[j - 1], sizeof (struct message_videoconf));
-
-    videomodes->modes[i].width = width;
-    videomodes->modes[i].height = height;
-    videomodes->modes[i].bpp = bpp;
-    videomodes->count++;
-
-}
-
-static unsigned int onvideomoderequest(struct video_interface *interface, struct message *message)
-{
-
-    struct message_videomodes videomodes;
-    unsigned int i;
-
-    if (interface->detect)
-        interface->detect();
-
-    buffer_clear(&videomodes, sizeof (struct message_videomodes));
-
-    if (interface->checkmode)
-    {
-
-        for (i = 0; i < MODES; i++)
-        {
-
-            if (interface->checkmode(modes[i].width, modes[i].height, modes[i].bpp))
-                addmode(&videomodes, modes[i].width, modes[i].height, modes[i].bpp);
-
-        }
-
-        if (interface->checkmode(interface->preferredwidth, interface->preferredheight, 4))
-            addmode(&videomodes, interface->preferredwidth, interface->preferredheight, 4);
-
-    }
-
-    addmode(&videomodes, interface->width, interface->height, interface->bpp);
-
-    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_VIDEOMODERESPONSE, sizeof (struct message_videomodes), &videomodes);
 
 }
 
@@ -212,9 +208,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
         case MESSAGE_TYPE_VIDEOFLUSH:
             return onvideoflush(resource->data, message);
-
-        case MESSAGE_TYPE_VIDEOMODEREQUEST:
-            return onvideomoderequest(resource->data, message);
 
         }
 
