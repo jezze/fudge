@@ -543,6 +543,9 @@ void kernel_notify(struct resource *resource, unsigned int event, unsigned int c
 
     spinlock_acquire(&links->spinlock);
 
+    if (event == MESSAGE_TYPE_CHANGE)
+        page_raise(resource->inode);
+
     for (current = links->head; current; current = next)
     {
 
@@ -555,7 +558,9 @@ void kernel_notify(struct resource *resource, unsigned int event, unsigned int c
 
             struct mailbox *mailbox = pool_getnodemailbox(target);
 
-            if (mailbox)
+            if (mailbox && event == MESSAGE_TYPE_CHANGE)
+                kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
+            else if (mailbox)
                 mailbox_place(mailbox, MAILBOX_KEEP, resource->inode, event, count, data);
             else
                 kernel_place(resource->inode, target, event, count, data);

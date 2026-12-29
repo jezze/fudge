@@ -9,6 +9,10 @@
 #include "debug.h"
 #include "page.h"
 
+#if POOL_NODES != BOARD_SIZE
+#error "The board needs one number for every node"
+#endif
+
 struct pagerow
 {
 
@@ -345,6 +349,15 @@ unsigned int page_answer(unsigned int target, unsigned int page, unsigned int ev
 
 }
 
+void page_raise(unsigned int inode)
+{
+
+    unsigned int *board = getdata(BOARD_PAGE);
+
+    board[inode % BOARD_SIZE]++;
+
+}
+
 void page_untask(unsigned int itask)
 {
 
@@ -381,10 +394,12 @@ void page_setup(unsigned long address)
     freehead = 0;
     nfree = 0;
 
-    for (page = PAGE_COUNT; page > 0; page--)
+    for (page = PAGE_COUNT; page > BOARD_PAGE; page--)
         release(page);
 
-    if (PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT)
+    buffer_clear(getdata(BOARD_PAGE), PAGE_SIZE);
+
+    if (PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT - BOARD_PAGE)
         debug_fmt(DEBUG_CRITICAL, __FILE__, __LINE__, "The page pool is smaller than every task at its limit");
 
 }

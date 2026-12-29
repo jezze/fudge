@@ -1,7 +1,7 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define TESTS                           25
+#define TESTS                           26
 #define PATHSIZE                        64
 #define DEADLINE                        30000
 #define RESULT_OK                       0
@@ -22,6 +22,7 @@ static struct test tests[TESTS] = {
     {"config", 0},
     {"pingpong", 0},
     {"flood", 0},
+    {"change", 0},
     {"window0", 0},
     {"deadlock", 0},
     {"abort", 0},

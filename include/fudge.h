@@ -8,6 +8,7 @@
 #include <fudge/ring.h>
 #include <fudge/message.h>
 #include <fudge/page.h>
+#include <fudge/board.h>
 #include <fudge/time.h>
 #include <fudge/keys.h>
 #include <fudge/line.h>

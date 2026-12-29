@@ -115,6 +115,7 @@ pkg/wutils/src/wnotify
 /mk/config.mk
 test/abort
 test/audio
+test/change
 test/config
 test/configpeer
 test/control

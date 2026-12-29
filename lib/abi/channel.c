@@ -12,6 +12,14 @@
 #define CHANNEL_POLLS                   8
 #define CHANNEL_WAITS                   8
 
+struct watch
+{
+
+    unsigned int target;
+    unsigned int number;
+
+};
+
 static void (*listeners[CHANNEL_EVENTS])(struct message *message);
 static struct message_box held[CHANNEL_POLLS];
 static struct message_box waited[CHANNEL_WAITS];
@@ -24,6 +32,9 @@ static unsigned int waits;
 static unsigned int owner;
 static unsigned int exitcode;
 static struct message_pipe pipe;
+static struct watch watches[BOARD_SIZE];
+static unsigned int nwatches;
+static unsigned int turn;
 
 static unsigned int toolong(void);
 
@@ -101,13 +112,123 @@ static void apply(struct message *message)
 
 }
 
+static unsigned int getnumber(unsigned int target)
+{
+
+    unsigned int *board = page_address(BOARD_PAGE);
+
+    return board[target % BOARD_SIZE];
+
+}
+
+static unsigned int findwatch(unsigned int target)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nwatches; i++)
+    {
+
+        if (watches[i].target % BOARD_SIZE == target % BOARD_SIZE)
+            break;
+
+    }
+
+    return i;
+
+}
+
+static void watch(unsigned int target)
+{
+
+    unsigned int i = findwatch(target);
+
+    if (i == nwatches || watches[i].target != target)
+    {
+
+        watches[i].target = target;
+        watches[i].number = getnumber(target);
+
+        if (i == nwatches)
+            nwatches++;
+
+    }
+
+}
+
+static void unwatch(unsigned int target)
+{
+
+    unsigned int i = findwatch(target);
+
+    if (i < nwatches && watches[i].target == target)
+    {
+
+        nwatches--;
+
+        watches[i].target = watches[nwatches].target;
+        watches[i].number = watches[nwatches].number;
+
+    }
+
+}
+
+static unsigned int findchange(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < nwatches; i++)
+    {
+
+        unsigned int index = (turn + i) % nwatches;
+
+        if (watches[index].number != getnumber(watches[index].target))
+            return index;
+
+    }
+
+    return nwatches;
+
+}
+
+static unsigned int pickchange(struct message_box *box)
+{
+
+    unsigned int index = findchange();
+
+    if (index < nwatches)
+    {
+
+        watches[index].number = getnumber(watches[index].target);
+        turn = index + 1;
+
+        message_init(&box->message, MESSAGE_TYPE_CHANGE, watches[index].target, 0, box->payload);
+
+        return MESSAGE_OK;
+
+    }
+
+    return MESSAGE_RETRY;
+
+}
+
+static unsigned int picknext(struct message_box *box, unsigned int flags)
+{
+
+    unsigned int status = call_pick(0, box, (findchange() < nwatches) ? 0 : flags);
+
+    return (status == MESSAGE_RETRY) ? pickchange(box) : status;
+
+}
+
 static unsigned int pick(struct message_box *box)
 {
 
     while (!depth && state != CHANNEL_STATE_CLOSED)
     {
 
-        switch (call_pick(0, box, MESSAGE_FLAG_BLOCK))
+        switch (picknext(box, MESSAGE_FLAG_BLOCK))
         {
 
         case MESSAGE_OK:
@@ -154,7 +275,20 @@ static unsigned int place(unsigned int target, unsigned int event, unsigned int 
     if (!page && !message_isdata(event) && count > MESSAGE_CONTROLSIZE)
         return toolong();
 
-    return (deliver(0, target, event, count, data, page)) ? event : 0;
+    if (deliver(0, target, event, count, data, page))
+    {
+
+        if (event == MESSAGE_TYPE_LINK)
+            watch(target);
+
+        if (event == MESSAGE_TYPE_UNLINK)
+            unwatch(target);
+
+        return event;
+
+    }
+
+    return 0;
 
 }
 
@@ -443,7 +577,7 @@ unsigned int channel_wait(unsigned int flags)
 
     box = &waited[waits++];
 
-    while (state != CHANNEL_STATE_CLOSED && (status = call_pick(0, box, flags)) != MESSAGE_FAILED)
+    while (state != CHANNEL_STATE_CLOSED && (status = picknext(box, flags)) != MESSAGE_FAILED)
     {
 
         if (status == MESSAGE_OK)
