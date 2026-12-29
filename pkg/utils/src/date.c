@@ -23,8 +23,7 @@ static void onmain(struct message *message)
     if (clock && channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
     {
 
-        unsigned int now = time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);
-        struct time_date date = time_fromunix(now + time_offset(config_getstring("localization.timezone"), now));
+        struct time_date date = time_fromunix(clockinfo.seconds + time_offset(config_getstring("localization.timezone"), clockinfo.seconds));
 
         channel_send_fmt(message->source, MESSAGE_TYPE_DATA, "%4u-%2u-%2u %2u:%2u:%2u\n", &date.year, &date.month, &date.day, &date.hours, &date.minutes, &date.seconds);
 

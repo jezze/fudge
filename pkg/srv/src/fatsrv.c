@@ -423,13 +423,20 @@ static unsigned int getnow(unsigned short *date, unsigned short *time)
 
         struct message_clockinfo clockinfo;
 
-        if (channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo) && clockinfo.year >= 1980)
+        if (channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
         {
 
-            *date = ((clockinfo.year - 1980) << 9) | (clockinfo.month << 5) | clockinfo.day;
-            *time = (clockinfo.hours << 11) | (clockinfo.minutes << 5) | (clockinfo.seconds / 2);
+            struct time_date now = time_fromunix(clockinfo.seconds);
 
-            return 1;
+            if (now.year >= 1980)
+            {
+
+                *date = ((now.year - 1980) << 9) | (now.month << 5) | now.day;
+                *time = (now.hours << 11) | (now.minutes << 5) | (now.seconds / 2);
+
+                return 1;
+
+            }
 
         }
 

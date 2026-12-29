@@ -30,10 +30,7 @@ static unsigned int drawclock(void)
     if (channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
     {
 
-        unsigned int now;
-
-        now = time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);
-        date = time_fromunix(now + time_offset(config_getstring("localization.timezone"), now));
+        date = time_fromunix(clockinfo.seconds + time_offset(config_getstring("localization.timezone"), clockinfo.seconds));
 
         if (cstring_match(config_getstring("localization.clock"), "24"))
         {

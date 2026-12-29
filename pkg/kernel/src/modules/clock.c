@@ -7,24 +7,11 @@ static struct unit unit;
 static unsigned int oninfo(struct clock_interface *interface, struct message *message)
 {
 
-    if (interface->getseconds && interface->getminutes && interface->gethours && interface->getweekday && interface->getday && interface->getmonth && interface->getyear)
-    {
+    struct message_clockinfo clockinfo;
 
-        struct message_clockinfo clockinfo;
+    interface->gettime(&clockinfo);
 
-        clockinfo.seconds = interface->getseconds();
-        clockinfo.minutes = interface->getminutes();
-        clockinfo.hours = interface->gethours();
-        clockinfo.weekday = interface->getweekday();
-        clockinfo.day = interface->getday();
-        clockinfo.month = interface->getmonth();
-        clockinfo.year = interface->getyear();
-
-        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo);
-
-    }
-
-    return MESSAGE_FAILED;
+    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo);
 
 }
 
@@ -72,18 +59,12 @@ void clock_unregisterinterface(struct clock_interface *interface)
 
 }
 
-void clock_initinterface(struct clock_interface *interface, unsigned int (*getseconds)(void), unsigned int (*getminutes)(void), unsigned int (*gethours)(void), unsigned int (*getweekday)(void), unsigned int (*getday)(void), unsigned int (*getmonth)(void), unsigned int (*getyear)(void))
+void clock_initinterface(struct clock_interface *interface, void (*gettime)(struct message_clockinfo *clockinfo))
 {
 
     resource_init(&interface->resource, RESOURCE_CLOCKINTERFACE, interface, operands_place);
 
-    interface->getseconds = getseconds;
-    interface->getminutes = getminutes;
-    interface->gethours = gethours;
-    interface->getweekday = getweekday;
-    interface->getday = getday;
-    interface->getmonth = getmonth;
-    interface->getyear = getyear;
+    interface->gettime = gettime;
 
 }
 

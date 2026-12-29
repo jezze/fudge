@@ -12,7 +12,6 @@
 #define REG_COMMAND_SECONDS             0x00
 #define REG_COMMAND_MINUTES             0x02
 #define REG_COMMAND_HOURS               0x04
-#define REG_COMMAND_WEEKDAY             0x06
 #define REG_COMMAND_DAY                 0x07
 #define REG_COMMAND_MONTH               0x08
 #define REG_COMMAND_YEAR                0x09
@@ -43,59 +42,18 @@ static void handleirq(unsigned int irq)
 
 }
 
-static unsigned int clockinterface_getseconds(void)
+static void clockinterface_gettime(struct message_clockinfo *clockinfo)
 {
 
-    return read(REG_COMMAND_SECONDS);
-
-}
-
-static unsigned int clockinterface_getminutes(void)
-{
-
-    return read(REG_COMMAND_MINUTES);
-
-}
-
-static unsigned int clockinterface_gethours(void)
-{
-
-    return read(REG_COMMAND_HOURS);
-
-}
-
-static unsigned int clockinterface_getweekday(void)
-{
-
-    return read(REG_COMMAND_WEEKDAY);
-
-}
-
-static unsigned int clockinterface_getday(void)
-{
-
-    return read(REG_COMMAND_DAY);
-
-}
-
-static unsigned int clockinterface_getmonth(void)
-{
-
-    return read(REG_COMMAND_MONTH);
-
-}
-
-static unsigned int clockinterface_getyear(void)
-{
-
-    return 2000 + read(REG_COMMAND_YEAR);
+    clockinfo->seconds = time_unixtime(2000 + read(REG_COMMAND_YEAR), read(REG_COMMAND_MONTH), read(REG_COMMAND_DAY), read(REG_COMMAND_HOURS), read(REG_COMMAND_MINUTES), read(REG_COMMAND_SECONDS));
+    clockinfo->nanoseconds = 0;
 
 }
 
 static void driver_init(unsigned int id)
 {
 
-    clock_initinterface(&clockinterface, clockinterface_getseconds, clockinterface_getminutes, clockinterface_gethours, clockinterface_getweekday, clockinterface_getday, clockinterface_getmonth, clockinterface_getyear);
+    clock_initinterface(&clockinterface, clockinterface_gettime);
 
 }
 

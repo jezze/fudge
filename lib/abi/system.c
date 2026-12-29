@@ -195,7 +195,7 @@ unsigned int system_unixtime(char *service)
         if (!channel_request(clock, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo))
             return 0;
 
-        return time_unixtime(clockinfo.year, clockinfo.month, clockinfo.day, clockinfo.hours, clockinfo.minutes, clockinfo.seconds);
+        return clockinfo.seconds;
 
     }
 

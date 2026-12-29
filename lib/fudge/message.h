@@ -508,13 +508,8 @@ struct message_batteryinfo
 struct message_clockinfo
 {
 
-    unsigned char seconds;
-    unsigned char minutes;
-    unsigned char hours;
-    unsigned char weekday;
-    unsigned char day;
-    unsigned char month;
-    unsigned short year;
+    unsigned int seconds;
+    unsigned int nanoseconds;
 
 };
 

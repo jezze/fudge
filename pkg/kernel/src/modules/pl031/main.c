@@ -13,87 +13,18 @@ static struct base_driver driver;
 static struct clock_interface clockinterface;
 static volatile unsigned int *rtc;
 
-struct date
+static void clockinterface_gettime(struct message_clockinfo *clockinfo)
 {
 
-    unsigned int year;
-    unsigned int month;
-    unsigned int day;
-
-};
-
-static struct date getdate(void)
-{
-
-    unsigned int z = rtc[REG_DR / 4] / 86400 + 719468;
-    unsigned int era = z / 146097;
-    unsigned int doe = z - era * 146097;
-    unsigned int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    unsigned int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    unsigned int mp = (5 * doy + 2) / 153;
-    struct date date;
-
-    date.day = doy - (153 * mp + 2) / 5 + 1;
-    date.month = (mp < 10) ? mp + 3 : mp - 9;
-    date.year = yoe + era * 400 + (date.month <= 2);
-
-    return date;
-
-}
-
-static unsigned int clockinterface_getseconds(void)
-{
-
-    return rtc[REG_DR / 4] % 60;
-
-}
-
-static unsigned int clockinterface_getminutes(void)
-{
-
-    return (rtc[REG_DR / 4] / 60) % 60;
-
-}
-
-static unsigned int clockinterface_gethours(void)
-{
-
-    return (rtc[REG_DR / 4] / 3600) % 24;
-
-}
-
-static unsigned int clockinterface_getweekday(void)
-{
-
-    return (rtc[REG_DR / 4] / 86400 + 4) % 7;
-
-}
-
-static unsigned int clockinterface_getday(void)
-{
-
-    return getdate().day;
-
-}
-
-static unsigned int clockinterface_getmonth(void)
-{
-
-    return getdate().month;
-
-}
-
-static unsigned int clockinterface_getyear(void)
-{
-
-    return getdate().year;
+    clockinfo->seconds = rtc[REG_DR / 4];
+    clockinfo->nanoseconds = 0;
 
 }
 
 static void driver_init(unsigned int id)
 {
 
-    clock_initinterface(&clockinterface, clockinterface_getseconds, clockinterface_getminutes, clockinterface_gethours, clockinterface_getweekday, clockinterface_getday, clockinterface_getmonth, clockinterface_getyear);
+    clock_initinterface(&clockinterface, clockinterface_gettime);
 
 }
 
