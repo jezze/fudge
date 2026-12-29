@@ -3,10 +3,10 @@
 .globl channel_send_fmt
 channel_send_fmt:
     stp x29, x30, [sp, #-64]!
-    stp x3, x4, [sp, #16]
-    stp x5, x6, [sp, #32]
-    str x7, [sp, #48]
-    add x3, sp, #16
+    str x3, [sp, #24]
+    stp x4, x5, [sp, #32]
+    stp x6, x7, [sp, #48]
+    add x3, sp, #24
     bl channel_send_fmtv
     ldp x29, x30, [sp], #64
     ret
@@ -14,10 +14,10 @@ channel_send_fmt:
 .globl channel_notify
 channel_notify:
     stp x29, x30, [sp, #-64]!
-    stp x3, x4, [sp, #16]
-    stp x5, x6, [sp, #32]
-    str x7, [sp, #48]
-    add x3, sp, #16
+    str x3, [sp, #24]
+    stp x4, x5, [sp, #32]
+    stp x6, x7, [sp, #48]
+    add x3, sp, #24
     bl channel_notifyv
     ldp x29, x30, [sp], #64
     ret
