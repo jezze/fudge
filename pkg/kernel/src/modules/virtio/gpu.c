@@ -7,7 +7,6 @@
 #include "virtio.h"
 
 #define BPP                             4
-#define FRAMEBUFFER                     0xA0000000
 #define RESOURCE                        1
 #define POLLS                           0x1000000
 #define SCANOUTS                        16
@@ -328,8 +327,6 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
         videointerface.height = height;
         videointerface.bpp = BPP;
 
-        arch_kmap(ARCH_FRAMEBUFFER_BASE, FRAMEBUFFER, width * height * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
-
     }
 
 }
@@ -375,7 +372,7 @@ static void videointerface_flush(unsigned int x, unsigned int y, unsigned int wi
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, FRAMEBUFFER, 0, videointerface_setmode);
+    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
     videointerface.flush = videointerface_flush;
     videointerface.checkmode = videointerface_checkmode;

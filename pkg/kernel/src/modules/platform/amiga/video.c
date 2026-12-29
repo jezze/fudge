@@ -14,7 +14,6 @@
 #define COLORS                          256
 #define ROWBYTES                        (WIDTH / 8)
 #define PLANESIZE                       (ROWBYTES * HEIGHT)
-#define FRAMEBUFFER                     0xA0000000
 #define CHIP                            0x00070000
 #define CHIPSIZE                        0x00051000
 #define COPPERLIST                      CHIP
@@ -64,7 +63,7 @@ static struct video_interface videointerface;
 static volatile unsigned short *custom = (volatile unsigned short *)REG_CUSTOM;
 static unsigned short *copperlist = (unsigned short *)COPPERLIST;
 static unsigned char *bitplanes = (unsigned char *)BITPLANES;
-static unsigned int *framebuffer = (unsigned int *)FRAMEBUFFER;
+static unsigned int *framebuffer;
 static unsigned int palette[COLORS];
 static unsigned char nearest[0x8000];
 static unsigned int created;
@@ -364,7 +363,6 @@ static void convert(unsigned int x0, unsigned int y0, unsigned int x1, unsigned 
 static void videointerface_setmode(unsigned int width, unsigned int height, unsigned int bpp)
 {
 
-    arch_kmap(ARCH_FRAMEBUFFER_BASE, FRAMEBUFFER, WIDTH * HEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
     buffer_clear(framebuffer, WIDTH * HEIGHT * BPP);
     buffer_clear(bitplanes, PLANESIZE * PLANES);
     setupcopper();
@@ -406,7 +404,10 @@ static void driver_init(unsigned int id)
 
     setuppalette();
     setupnearest();
-    video_initinterface(&videointerface, FRAMEBUFFER, 0, videointerface_setmode);
+
+    framebuffer = (unsigned int *)kernel_map(ARCH_FRAMEBUFFER_BASE, WIDTH * HEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+
+    video_initinterface(&videointerface, (unsigned long)framebuffer, 0, videointerface_setmode);
 
     videointerface.flush = videointerface_flush;
     videointerface.disable = videointerface_disable;

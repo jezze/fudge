@@ -20,6 +20,44 @@ struct mmap_entry *mmap_find(struct mmap_header *header, unsigned long vaddress)
 
 }
 
+static struct mmap_entry *findoverlap(struct mmap_header *header, unsigned long vaddress, unsigned int size)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < header->nentries; i++)
+    {
+
+        struct mmap_entry *entry = &header->entries[i];
+
+        if (entry->vaddress < vaddress + size && vaddress < entry->vaddress + entry->size)
+            return entry;
+
+    }
+
+    return 0;
+
+}
+
+unsigned long mmap_findgap(struct mmap_header *header, unsigned long start, unsigned long end, unsigned int size)
+{
+
+    struct mmap_entry *entry;
+
+    while (start < end && size <= end - start)
+    {
+
+        if (!(entry = findoverlap(header, start, size)))
+            return start;
+
+        start = (entry->vaddress + entry->size + PAGE_SIZE - 1) & ~(unsigned long)(PAGE_SIZE - 1);
+
+    }
+
+    return 0;
+
+}
+
 void mmap_setbinary(struct mmap_entry *entry, unsigned int foffset, unsigned int fsize)
 {
 

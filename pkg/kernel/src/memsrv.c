@@ -278,45 +278,6 @@ static struct mmap_entry *findmapping(struct mmap_header *header, unsigned int i
 
 }
 
-static struct mmap_entry *findoverlap(struct mmap_header *header, unsigned long vaddress, unsigned int size)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < header->nentries; i++)
-    {
-
-        struct mmap_entry *entry = &header->entries[i];
-
-        if (entry->type == MMAP_TYPE_MEM && entry->vaddress < vaddress + size && vaddress < entry->vaddress + entry->size)
-            return entry;
-
-    }
-
-    return 0;
-
-}
-
-static unsigned long findgap(struct mmap_header *header, unsigned int size)
-{
-
-    unsigned long vaddress = KERNEL_VMEM;
-    struct mmap_entry *entry;
-
-    while (vaddress + size <= KERNEL_VMEMEND)
-    {
-
-        if (!(entry = findoverlap(header, vaddress, size)))
-            return vaddress;
-
-        vaddress = entry->vaddress + entry->size;
-
-    }
-
-    return 0;
-
-}
-
 static void release(struct file *file)
 {
 
@@ -593,7 +554,7 @@ static unsigned long map(unsigned int source, unsigned int id, unsigned int size
         if (entry)
             return (entry->size >= size) ? entry->vaddress : 0;
 
-        vaddress = findgap(header, size);
+        vaddress = mmap_findgap(header, KERNEL_VMEM, KERNEL_VMEMEND, size);
 
         if (!vaddress || !mmap_allocate(header, MMAP_TYPE_MEM, id, vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE))
             return 0;

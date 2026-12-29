@@ -10,7 +10,6 @@
 #define MAXWIDTH                        1024
 #define MAXHEIGHT                       1024
 #define BPP                             4
-#define REGISTERS                       0xB0000000
 #define REG_TIMING0                     0x00
 #define REG_TIMING1                     0x04
 #define REG_TIMING2                     0x08
@@ -24,7 +23,7 @@
 
 static struct base_driver driver;
 static struct video_interface videointerface;
-static volatile unsigned int *regs = (volatile unsigned int *)REGISTERS;
+static volatile unsigned int *regs;
 
 static unsigned int videointerface_checkmode(unsigned int width, unsigned int height, unsigned int bpp)
 {
@@ -61,8 +60,6 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     videointerface.height = height;
     videointerface.bpp = BPP;
 
-    arch_kmap(ARCH_FRAMEBUFFER_BASE, 0xA0000000, width * height * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
-
     regs[REG_CONTROL / 4] = 0;
     regs[REG_TIMING0 / 4] = ((width / 16) - 1) << 2;
     regs[REG_TIMING1 / 4] = height - 1;
@@ -83,7 +80,7 @@ static void videointerface_disable(void)
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, 0xA0000000, 0, videointerface_setmode);
+    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, MAXWIDTH * MAXHEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
     videointerface.checkmode = videointerface_checkmode;
     videointerface.disable = videointerface_disable;
@@ -100,7 +97,7 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 static void driver_reset(unsigned int id)
 {
 
-    arch_kmap(platform_getbase(id), REGISTERS, 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+    regs = (volatile unsigned int *)kernel_map(platform_getbase(id), 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
 }
 

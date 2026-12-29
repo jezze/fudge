@@ -10,13 +10,6 @@ static struct base_driver driver;
 static struct video_interface videointerface;
 static struct arch_framebuffer *framebuffer = (struct arch_framebuffer *)ARCH_FIRMWARE_FRAMEBUFFER;
 
-static void videointerface_setmode(unsigned int width, unsigned int height, unsigned int bpp)
-{
-
-    arch_kmap(framebuffer->address, 0xA0000000, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
-
-}
-
 static unsigned int ownsframebuffer(unsigned int id)
 {
 
@@ -37,7 +30,7 @@ static unsigned int ownsframebuffer(unsigned int id)
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, 0xA0000000, 0, videointerface_setmode);
+    video_initinterface(&videointerface, kernel_map(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, 0);
 
     videointerface.width = framebuffer->width;
     videointerface.height = framebuffer->height;

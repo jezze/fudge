@@ -15,7 +15,6 @@
 #define I915_EDIDADDRESS                0x50
 
 #define I915_ASLS                       0xFC
-#define I915_OPREGIONMAP                0xB0000000
 #define I915_OPREGIONSIZE               0x8000
 #define I915_OPREGION_VERSION           0x14
 #define I915_OPREGION_MAILBOXES         0x58
@@ -56,7 +55,6 @@
 #define I915_WMLEVELS                   8
 #define I915_DBUFSLICE                  1024
 #define I915_LANES                      4
-#define I915_SECONDMAP                  0xA8000000
 #define I915_SECONDLARGE                0x1000000
 #define I915_SECONDSMALL                0x800000
 #define I915_SECONDALIGN                0x40000

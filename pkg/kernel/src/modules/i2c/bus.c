@@ -17,7 +17,6 @@
 #define TABLES                          32
 #define DEVICES                         8
 #define MMIOSIZE                        0x1000
-#define MMIOMAP                         0xB8008000
 #define TIMEOUT                         1000000
 #define SETTINGS                        2
 #define POWERDELAY                      10000
@@ -971,19 +970,11 @@ static unsigned int high32(unsigned long address)
 
 }
 
-static unsigned long mapregisters(unsigned long address, unsigned int index)
+static unsigned long mapregisters(unsigned long address)
 {
 
     if (high32(address))
-    {
-
-        unsigned long window = MMIOMAP + index * MMIOSIZE;
-
-        arch_kmap(address, window, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-
-        return window;
-
-    }
+        return kernel_map(address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
     arch_kmap(address, address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
@@ -1757,7 +1748,7 @@ static void reset(unsigned int id)
     poweron(id);
 
     controller->pciid = id;
-    controller->mmio = mapregisters(address, index);
+    controller->mmio = mapregisters(address);
 
     write32(controller, LPSS_RESETS, 0);
     write32(controller, LPSS_RESETS, LPSS_RESETS_DONE);

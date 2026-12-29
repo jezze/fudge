@@ -32,6 +32,7 @@ struct mmap_header
 };
 
 struct mmap_entry *mmap_find(struct mmap_header *header, unsigned long vaddress);
+unsigned long mmap_findgap(struct mmap_header *header, unsigned long start, unsigned long end, unsigned int size);
 void mmap_setbinary(struct mmap_entry *entry, unsigned int foffset, unsigned int fsize);
 struct mmap_entry *mmap_allocate(struct mmap_header *header, unsigned int type, unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
 void mmap_remove(struct mmap_header *header, struct mmap_entry *entry);

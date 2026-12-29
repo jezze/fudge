@@ -144,12 +144,12 @@ static unsigned int onvideoconf(struct video_interface *interface, struct messag
 
     }
 
-    if (interface->setmode && videoconf)
+    if (videoconf)
     {
 
-        if (videoconf->width && videoconf->height)
+        if (interface->setmode && videoconf->width && videoconf->height)
             interface->setmode(videoconf->width, videoconf->height, videoconf->bpp);
-        else
+        else if (interface->setmode)
             interface->setmode(interface->preferredwidth, interface->preferredheight, videoconf->bpp);
 
         video_notifychange(interface);

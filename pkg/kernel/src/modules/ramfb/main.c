@@ -152,8 +152,6 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     videointerface.height = height;
     videointerface.bpp = BPP;
 
-    arch_kmap(ARCH_FRAMEBUFFER_BASE, 0xA0000000, width * height * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
-
     config.addresshigh = swap32((ARCH_FRAMEBUFFER_BASE >> 16) >> 16);
     config.addresslow = swap32(ARCH_FRAMEBUFFER_BASE);
     config.fourcc = swap32(FOURCC_XRGB8888);
@@ -169,7 +167,7 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, 0xA0000000, 0, videointerface_setmode);
+    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
     videointerface.checkmode = videointerface_checkmode;
 

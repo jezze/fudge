@@ -29,7 +29,6 @@
 
 static struct base_driver driver;
 static struct video_interface videointerface;
-static unsigned int framebuffer;
 static struct {unsigned int width; unsigned int height; unsigned int memory;} limits;
 
 static void setreg(unsigned short index, unsigned short data)
@@ -71,7 +70,6 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     videointerface.height = height;
     videointerface.bpp = bpp;
 
-    arch_kmap(framebuffer, 0xA0000000, videointerface.width * videointerface.height * videointerface.bpp, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
     setreg(REG_COMMAND_ENABLE, 0x00);
     setreg(REG_COMMAND_XRES, videointerface.width);
     setreg(REG_COMMAND_YRES, videointerface.height);
@@ -91,7 +89,7 @@ static void videointerface_disable(void)
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, 0xA0000000, 0, videointerface_setmode);
+    video_initinterface(&videointerface, 0, 0, videointerface_setmode);
 
     videointerface.checkmode = videointerface_checkmode;
     videointerface.disable = videointerface_disable;
@@ -110,7 +108,6 @@ static void driver_reset(unsigned int id)
 
     unsigned short enable;
 
-    framebuffer = pci_getbar(id, 0);
     enable = getreg(REG_COMMAND_ENABLE);
 
     setreg(REG_COMMAND_ENABLE, enable | REG_COMMAND_ENABLE_GETCAPS);
@@ -121,6 +118,7 @@ static void driver_reset(unsigned int id)
     setreg(REG_COMMAND_ENABLE, enable);
 
     limits.memory = getreg(REG_COMMAND_MEMORY) * 0x10000;
+    videointerface.framebuffer = kernel_map(pci_getbar(id, 0), limits.memory, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
 
 }
 

@@ -219,9 +219,7 @@ static void probevbt(unsigned int id)
 
     }
 
-    arch_kmap(asls & ~0xFFFUL, I915_OPREGIONMAP, I915_OPREGIONSIZE, MMAP_FLAG_GLOBAL);
-
-    opregion = I915_OPREGIONMAP + (asls & 0xFFF);
+    opregion = kernel_map(asls & ~0xFFFUL, I915_OPREGIONSIZE, MMAP_FLAG_GLOBAL) + (asls & 0xFFF);
     opregionsize = I915_OPREGIONSIZE - (asls & 0xFFF);
     vbt = findvbt();
 
@@ -921,8 +919,6 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
 
     }
 
-    arch_kmap(framebuffer->address, 0xA0000000, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
-
 }
 
 static void videointerface_disable(void)
@@ -1085,15 +1081,17 @@ static void allocatesecond(unsigned int id)
 
     readpte(gsm, secondsurface / I915_PAGESIZE + pages - 1);
     writereg(I915_GFX_FLSH_CNTL, 1);
-    arch_kmap(pci_getbar(id, 2) + secondsurface, I915_SECONDMAP, secondsize, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
-    buffer_clear((void *)I915_SECONDMAP, secondsize);
+
+    secondinterface.framebuffer = kernel_map(pci_getbar(id, 2) + secondsurface, secondsize, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+
+    buffer_clear((void *)secondinterface.framebuffer, secondsize);
 
 }
 
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, 0xA0000000, 0, videointerface_setmode);
+    video_initinterface(&videointerface, kernel_map(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
     videointerface.width = framebuffer->width;
     videointerface.height = framebuffer->height;
@@ -1101,7 +1099,7 @@ static void driver_init(unsigned int id)
     videointerface.checkmode = videointerface_checkmode;
     videointerface.disable = videointerface_disable;
 
-    video_initinterface(&secondinterface, I915_SECONDMAP, 0, secondinterface_setmode);
+    video_initinterface(&secondinterface, 0, 0, secondinterface_setmode);
 
     secondinterface.width = I915_SECONDWIDTH;
     secondinterface.height = I915_SECONDHEIGHT;

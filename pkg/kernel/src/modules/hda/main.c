@@ -18,7 +18,6 @@
 #define PCI_DEVC                        0x78
 #define PCI_DEVC_NOSNOOP                (1 << 11)
 #define MMIOSIZE                        0x4000
-#define MMIOMAP                         0xB8000000
 #define REG_GCAP                        0x00
 #define REG_GCAP_ISSSHIFT               8
 #define REG_GCAP_OSSSHIFT               12
@@ -840,13 +839,7 @@ static unsigned long mapregisters(unsigned long address)
 {
 
     if (high32((void *)address))
-    {
-
-        arch_kmap(address, MMIOMAP, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-
-        return MMIOMAP;
-
-    }
+        return kernel_map(address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
     arch_kmap(address, address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
