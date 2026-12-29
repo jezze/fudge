@@ -45,10 +45,6 @@
 #define MESSAGE_TYPE_PIPE               0x0F
 #define MESSAGE_TYPE_KEYPRESS           0x20
 #define MESSAGE_TYPE_KEYRELEASE         0x21
-#define MESSAGE_TYPE_MOUSEMOVE          0x22
-#define MESSAGE_TYPE_MOUSESCROLL        0x23
-#define MESSAGE_TYPE_MOUSEPRESS         0x24
-#define MESSAGE_TYPE_MOUSERELEASE       0x25
 #define MESSAGE_TYPE_CONSOLEDATA        0x26
 #define MESSAGE_TYPE_TIMERTICK          0x27
 #define MESSAGE_TYPE_VIDEOCMAP          0x28
@@ -68,7 +64,6 @@
 #define MESSAGE_TYPE_TIMERREQUEST       0x36
 #define MESSAGE_TYPE_TIMEREXPIRE        0x37
 #define MESSAGE_TYPE_TIMERINFO          0x38
-#define MESSAGE_TYPE_MOUSEPOSITION      0x39
 #define MESSAGE_TYPE_TOUCHFRAME         0x3A
 #define MESSAGE_TYPE_POWEROFF           0x3B
 #define MESSAGE_TYPE_REBOOT             0x3C
@@ -230,24 +225,6 @@ struct message_keyrelease
 
 };
 
-struct message_mousemove
-{
-
-    char relx;
-    char rely;
-    unsigned char buttons;
-
-};
-
-struct message_mouseposition
-{
-
-    unsigned short x;
-    unsigned short y;
-    unsigned char buttons;
-
-};
-
 struct message_touchpoint
 {
 
@@ -266,27 +243,6 @@ struct message_touchframe
     unsigned char count;
     unsigned char button;
     struct message_touchpoint points[MESSAGE_TOUCHPOINTS];
-
-};
-
-struct message_mousescroll
-{
-
-    char relz;
-
-};
-
-struct message_mousepress
-{
-
-    unsigned int button;
-
-};
-
-struct message_mouserelease
-{
-
-    unsigned int button;
 
 };
 

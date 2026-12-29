@@ -120,23 +120,8 @@ void *message_validate(struct message *message)
     case MESSAGE_TYPE_KEYRELEASE:
         return checksize(message, sizeof (struct message_keyrelease));
 
-    case MESSAGE_TYPE_MOUSEMOVE:
-        return checksize(message, sizeof (struct message_mousemove));
-
-    case MESSAGE_TYPE_MOUSEPOSITION:
-        return checksize(message, sizeof (struct message_mouseposition));
-
     case MESSAGE_TYPE_TOUCHFRAME:
         return checksize(message, sizeof (struct message_touchframe));
-
-    case MESSAGE_TYPE_MOUSESCROLL:
-        return checksize(message, sizeof (struct message_mousescroll));
-
-    case MESSAGE_TYPE_MOUSEPRESS:
-        return checksize(message, sizeof (struct message_mousepress));
-
-    case MESSAGE_TYPE_MOUSERELEASE:
-        return checksize(message, sizeof (struct message_mouserelease));
 
     case MESSAGE_TYPE_TIMERTICK:
         return checksize(message, sizeof (struct message_timertick));

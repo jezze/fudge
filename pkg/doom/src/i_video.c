@@ -49,9 +49,8 @@ static unsigned int eventhead;
 static unsigned int eventtail;
 static unsigned int videotarget;
 static unsigned int keyboard;
-static unsigned int mouse;
-static int mousex;
-static int mousey;
+static struct mouse_state *mouse;
+static struct mouse_state seen;
 static int mousebuttons;
 static const int buttonbits[BUTTONS] = {0, 1, 4, 2};
 static unsigned int *framebuffer;
@@ -277,26 +276,36 @@ static void onwmkeyrelease(struct message *message)
 
 }
 
-/* moves are summed and sent once a tic, as upstream's sdl events would arrive; buttons go as upstream maps sdl's: left 1, middle 2, right 4 */
-static void onmousemove(struct message *message)
+static void skipmouse(void)
 {
 
-    struct message_mousemove *mousemove = message->data;
+    unsigned int i;
 
-    mousex += mousemove->relx;
-    mousey += mousemove->rely;
+    seen.point.x = mouse->point.x;
+    seen.point.y = mouse->point.y;
+    seen.z = mouse->z;
+
+    for (i = 1; i < BUTTONS; i++)
+    {
+
+        seen.buttons[i - 1].count = mouse->buttons[i - 1].count;
+
+        if (seen.buttons[i - 1].count & 1)
+            mousebuttons |= buttonbits[i];
+
+    }
 
 }
 
-static void onmousepress(struct message *message)
+/* buttons go as upstream maps sdl's: left 1, middle 2, right 4; one press or release a tic, so a quick click is still seen */
+static void readbutton(unsigned int button)
 {
 
-    struct message_mousepress *mousepress = message->data;
-
-    if (mousepress->button < BUTTONS)
+    if (mouse->buttons[button - 1].count != seen.buttons[button - 1].count)
     {
 
-        mousebuttons |= buttonbits[mousepress->button];
+        seen.buttons[button - 1].count++;
+        mousebuttons ^= buttonbits[button];
 
         post(ev_mouse, mousebuttons, 0, 0);
 
@@ -304,33 +313,33 @@ static void onmousepress(struct message *message)
 
 }
 
-static void onmouserelease(struct message *message)
+static void readmouse(void)
 {
 
-    struct message_mouserelease *mouserelease = message->data;
+    int relx = mouse->point.x - seen.point.x;
+    int rely = mouse->point.y - seen.point.y;
+    int relz = mouse->z - seen.z;
+    unsigned int i;
 
-    if (mouserelease->button < BUTTONS)
+    seen.point.x += relx;
+    seen.point.y += rely;
+    seen.z += relz;
+
+    for (i = 1; i < BUTTONS; i++)
+        readbutton(i);
+
+    if (relz)
     {
 
-        mousebuttons &= ~buttonbits[mouserelease->button];
+        int key = (relz < 0) ? KEYD_MWHEELUP : KEYD_MWHEELDOWN;
 
-        post(ev_mouse, mousebuttons, 0, 0);
+        push(ev_keydown, key);
+        push(ev_keyup, key);
 
     }
 
-}
-
-static void onmousescroll(struct message *message)
-{
-
-    struct message_mousescroll *mousescroll = message->data;
-    int key = (mousescroll->relz < 0) ? KEYD_MWHEELUP : KEYD_MWHEELDOWN;
-
-    if (!mousescroll->relz)
-        return;
-
-    push(ev_keydown, key);
-    push(ev_keyup, key);
+    if (relx || rely)
+        post(ev_mouse, mousebuttons, relx << 4, -rely << 4);
 
 }
 
@@ -620,21 +629,15 @@ static void enterfullscreen(void)
     channel_send(keyboard, MESSAGE_TYPE_LINK, 0, 0);
 
     if (mouse)
-        channel_send(mouse, MESSAGE_TYPE_LINK, 0, 0);
+        skipmouse();
 
 }
 
-/* buttons still held go up, since their releases go to the wm */
+/* buttons still held go up, since the mouse is only read in fullscreen */
 static void leavefullscreen(void)
 {
 
     channel_send(keyboard, MESSAGE_TYPE_UNLINK, 0, 0);
-
-    if (mouse)
-        channel_send(mouse, MESSAGE_TYPE_UNLINK, 0, 0);
-
-    mousex = 0;
-    mousey = 0;
 
     if (mousebuttons)
     {
@@ -681,15 +684,8 @@ void I_StartTic(void)
 
     I_UpdateSound();
 
-    if (mousex || mousey)
-    {
-
-        post(ev_mouse, mousebuttons, mousex << 4, -mousey << 4);
-
-        mousex = 0;
-        mousey = 0;
-
-    }
+    if (fullscreen && mouse)
+        readmouse();
 
     while (eventtail != eventhead)
     {
@@ -783,6 +779,7 @@ void I_InitGraphics(void)
 {
 
     static int firsttime = 1;
+    unsigned int mousetarget;
 
     if (!firsttime)
         return;
@@ -794,17 +791,14 @@ void I_InitGraphics(void)
     if (!videotarget || !keyboard)
         I_Error("I_InitGraphics: could not find the video or keyboard service");
 
-    mouse = channel_lookup(config_getstring("mouse-service"));
+    mousetarget = channel_lookup(config_getstring("mouse-service"));
+    mouse = (mousetarget) ? page_state(mousetarget) : 0;
     wm = channel_lookup(config_getstring("wm-service"));
 
     atexit(shutdowngraphics);
     keys_init(&keys, KEYS_LAYOUT_QWERTY_US, (void *)0);
     channel_bind(MESSAGE_TYPE_KEYPRESS, onkeypress);
     channel_bind(MESSAGE_TYPE_KEYRELEASE, onkeyrelease);
-    channel_bind(MESSAGE_TYPE_MOUSEMOVE, onmousemove);
-    channel_bind(MESSAGE_TYPE_MOUSEPRESS, onmousepress);
-    channel_bind(MESSAGE_TYPE_MOUSERELEASE, onmouserelease);
-    channel_bind(MESSAGE_TYPE_MOUSESCROLL, onmousescroll);
     channel_bind(MESSAGE_TYPE_WMKEYPRESS, onwmkeypress);
     channel_bind(MESSAGE_TYPE_WMKEYRELEASE, onwmkeyrelease);
 

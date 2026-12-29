@@ -50,6 +50,7 @@ static void toggle(struct mouse_interface *interface, unsigned int button, unsig
         point->positionx = state->point.positionx;
         point->positiony = state->point.positiony;
         current->count++;
+        interface->buttons ^= bit;
 
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
@@ -59,12 +60,6 @@ static void toggle(struct mouse_interface *interface, unsigned int button, unsig
 
 void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
 {
-
-    struct message_mousemove mousemove;
-
-    mousemove.relx = relx;
-    mousemove.rely = rely;
-    mousemove.buttons = interface->buttons;
 
     if (interface->state)
     {
@@ -76,18 +71,10 @@ void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
 
     }
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_MOUSEMOVE, sizeof (struct message_mousemove), &mousemove);
-
 }
 
 void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, unsigned short y)
 {
-
-    struct message_mouseposition mouseposition;
-
-    mouseposition.x = x;
-    mouseposition.y = y;
-    mouseposition.buttons = interface->buttons;
 
     if (interface->state)
     {
@@ -99,16 +86,10 @@ void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, u
 
     }
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_MOUSEPOSITION, sizeof (struct message_mouseposition), &mouseposition);
-
 }
 
 void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 {
-
-    struct message_mousescroll mousescroll;
-
-    mousescroll.relz = relz;
 
     if (interface->state)
     {
@@ -119,35 +100,19 @@ void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 
     }
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_MOUSESCROLL, sizeof (struct message_mousescroll), &mousescroll);
-
 }
 
 void mouse_notifypress(struct mouse_interface *interface, unsigned int button)
 {
 
-    struct message_mousepress mousepress;
-
     toggle(interface, button, 1);
-
-    mousepress.button = button;
-    interface->buttons |= 1 << (button - 1);
-
-    kernel_notify(&interface->resource, MESSAGE_TYPE_MOUSEPRESS, sizeof (struct message_mousepress), &mousepress);
 
 }
 
 void mouse_notifyrelease(struct mouse_interface *interface, unsigned int button)
 {
 
-    struct message_mouserelease mouserelease;
-
     toggle(interface, button, 0);
-
-    mouserelease.button = button;
-    interface->buttons &= ~(1 << (button - 1));
-
-    kernel_notify(&interface->resource, MESSAGE_TYPE_MOUSERELEASE, sizeof (struct message_mouserelease), &mouserelease);
 
 }
 
