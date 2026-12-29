@@ -252,9 +252,9 @@ static void driver_attach(unsigned int id)
 static void driver_detach(unsigned int id)
 {
 
-    mouse_unregisterinterface(&mouseinterface);
     virtio_reset(&device);
     virtio_unsetinterrupt(&device, msi, handleirq);
+    mouse_unregisterinterface(&mouseinterface);
 
 }
 

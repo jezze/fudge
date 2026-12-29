@@ -185,9 +185,10 @@ static void driver_detach(unsigned int id)
 
     unsigned short irq = ps2_getirq(id);
 
-    mouse_unregisterinterface(&mouseinterface);
+    ps2_disable(id);
     pic_unsetroutine(irq, handleirq);
     apic_unsetroutine(irq, handleirq);
+    mouse_unregisterinterface(&mouseinterface);
 
 }
 

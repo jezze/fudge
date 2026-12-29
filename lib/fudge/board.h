@@ -5,6 +5,6 @@ struct board_entry
 {
 
     unsigned int number;
-    unsigned int state;
+    unsigned int page;
 
 };

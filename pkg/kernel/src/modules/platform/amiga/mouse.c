@@ -84,8 +84,8 @@ static void driver_attach(unsigned int id)
 static void driver_detach(unsigned int id)
 {
 
-    mouse_unregisterinterface(&mouseinterface);
     platform_unsetroutine(AMIGA_IRQ_VERTB, handleirq);
+    mouse_unregisterinterface(&mouseinterface);
 
 }
 

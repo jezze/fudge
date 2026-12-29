@@ -46,6 +46,13 @@ static void *getdata(unsigned int page)
 
 }
 
+static unsigned int getpage(void *data)
+{
+
+    return (data) ? ((unsigned long)data - base) / PAGE_SIZE + 1 : 0;
+
+}
+
 static void release(unsigned int page)
 {
 
@@ -363,7 +370,7 @@ void page_setstate(unsigned int inode, void *state)
 
     struct board_entry *board = getdata(BOARD_PAGE);
 
-    board[inode % BOARD_SIZE].state = (state) ? (unsigned long)state - base : 0;
+    board[inode % BOARD_SIZE].page = getpage(state);
 
 }
 
@@ -400,7 +407,7 @@ void page_unreserve(void *data)
     {
 
         spinlock_acquire(&spinlock);
-        release(((unsigned long)data - base) / PAGE_SIZE + 1);
+        release(getpage(data));
         wakewaiting();
         spinlock_release(&spinlock);
 

@@ -5720,7 +5720,7 @@ static void onchange(struct message *message)
 {
 
     unsigned int index = findvideo(message->source);
-    struct input *input = findinput(message->source);
+    struct input *input = (page_state(message->source)) ? findinput(message->source) : 0;
 
     if (message->source == state.config)
         channel_send(state.config, MESSAGE_TYPE_QUERYREQUEST, 0, 0);

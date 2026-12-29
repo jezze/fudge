@@ -2,11 +2,7 @@
 #include <kernel.h>
 #include "touch.h"
 
-#define STATES                          (PAGE_SIZE / sizeof (struct touch_state))
-
 static struct unit unit;
-static struct touch_state *states;
-static unsigned int used[STATES];
 
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
@@ -110,78 +106,59 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
     struct touch_state *state = interface->state;
     unsigned int i;
 
-    if (state)
+    state->xmax = frame->xmax;
+    state->ymax = frame->ymax;
+
+    for (i = 0; i < TOUCH_FINGERS; i++)
     {
 
-        state->xmax = frame->xmax;
-        state->ymax = frame->ymax;
+        struct touch_finger *finger = &state->fingers[i];
 
-        for (i = 0; i < TOUCH_FINGERS; i++)
+        if (finger->count & 1)
         {
 
-            struct touch_finger *finger = &state->fingers[i];
+            unsigned int index = findcontact(frame, interface->ids[i]);
 
-            if (finger->count & 1)
+            if (index < frame->count)
             {
 
-                unsigned int index = findcontact(frame, interface->ids[i]);
+                setpoint(&finger->point, &frame->contacts[index], frame->time);
 
-                if (index < frame->count)
-                {
+            }
 
-                    setpoint(&finger->point, &frame->contacts[index], frame->time);
+            else
+            {
 
-                }
-
-                else
-                {
-
-                    finger->point.time = frame->time;
-                    finger->count++;
-
-                }
+                finger->point.time = frame->time;
+                finger->count++;
 
             }
 
         }
 
-        for (i = 0; i < frame->count; i++)
-        {
+    }
 
-            if (findfinger(interface, frame->contacts[i].id) == TOUCH_FINGERS)
-                land(interface, &frame->contacts[i], frame->time);
+    for (i = 0; i < frame->count; i++)
+    {
 
-        }
-
-        if (frame->button != (state->button & 1))
-            state->button++;
-
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+        if (findfinger(interface, frame->contacts[i].id) == TOUCH_FINGERS)
+            land(interface, &frame->contacts[i], frame->time);
 
     }
+
+    if (frame->button != (state->button & 1))
+        state->button++;
+
+    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
 void touch_registerinterface(struct touch_interface *interface)
 {
 
-    unsigned int i;
+    interface->state = page_reserve();
 
-    for (i = 0; i < STATES && used[i]; i++);
-
-    if (states && i < STATES)
-    {
-
-        used[i] = 1;
-
-        buffer_clear(&states[i], sizeof (struct touch_state));
-
-        interface->state = &states[i];
-
-        page_setstate(pool_attachnode(&interface->resource), interface->state);
-
-    }
-
+    page_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -190,18 +167,10 @@ void touch_registerinterface(struct touch_interface *interface)
 void touch_unregisterinterface(struct touch_interface *interface)
 {
 
-    if (interface->state)
-    {
-
-        page_setstate(interface->resource.inode, 0);
-
-        used[interface->state - states] = 0;
-        interface->state = 0;
-
-    }
-
+    page_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
+    page_unreserve(interface->state);
 
 }
 
@@ -210,16 +179,12 @@ void touch_initinterface(struct touch_interface *interface)
 
     resource_init(&interface->resource, RESOURCE_TOUCHINTERFACE, interface, operands_place);
 
-    interface->state = 0;
-
 }
 
 void module_init(void)
 {
 
     unit_init(&unit, RESOURCE_TOUCHINTERFACE, "touch");
-
-    states = page_reserve();
 
 }
 
@@ -234,9 +199,6 @@ void module_unregister(void)
 {
 
     unit_unregister(&unit);
-    page_unreserve(states);
-
-    states = 0;
 
 }
 

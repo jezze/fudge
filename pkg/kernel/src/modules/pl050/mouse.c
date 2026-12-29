@@ -159,9 +159,9 @@ static void driver_attach(unsigned int id)
 static void driver_detach(unsigned int id)
 {
 
-    mouse_unregisterinterface(&mouseinterface);
     platform_unsetroutine(platform_getirq(id), handleirq);
     pl050_disable(id);
+    mouse_unregisterinterface(&mouseinterface);
 
 }
 

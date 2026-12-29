@@ -2,11 +2,7 @@
 #include <kernel.h>
 #include "mouse.h"
 
-#define STATES                          (PAGE_SIZE / sizeof (struct mouse_state))
-
 static struct unit unit;
-static struct mouse_state *states;
-static unsigned int used[STATES];
 
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
@@ -38,7 +34,7 @@ static void toggle(struct mouse_interface *interface, unsigned int button, unsig
 
     unsigned int bit = 1u << (button - 1);
 
-    if (interface->state && button <= MOUSE_BUTTONS && pressed != ((interface->buttons & bit) != 0))
+    if (button <= MOUSE_BUTTONS && pressed != ((interface->buttons & bit) != 0))
     {
 
         struct mouse_state *state = interface->state;
@@ -61,44 +57,29 @@ static void toggle(struct mouse_interface *interface, unsigned int button, unsig
 void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
 {
 
-    if (interface->state)
-    {
+    interface->state->point.x += relx;
+    interface->state->point.y += rely;
 
-        interface->state->point.x += relx;
-        interface->state->point.y += rely;
-
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
-
-    }
+    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
 void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, unsigned short y)
 {
 
-    if (interface->state)
-    {
+    interface->state->point.positionx = x;
+    interface->state->point.positiony = y;
 
-        interface->state->point.positionx = x;
-        interface->state->point.positiony = y;
-
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
-
-    }
+    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
 void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 {
 
-    if (interface->state)
-    {
+    interface->state->z += relz;
 
-        interface->state->z += relz;
-
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
-
-    }
+    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
@@ -140,24 +121,10 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
 void mouse_registerinterface(struct mouse_interface *interface)
 {
 
-    unsigned int i;
+    interface->buttons = 0;
+    interface->state = page_reserve();
 
-    for (i = 0; i < STATES && used[i]; i++);
-
-    if (states && i < STATES)
-    {
-
-        used[i] = 1;
-
-        buffer_clear(&states[i], sizeof (struct mouse_state));
-
-        interface->buttons = 0;
-        interface->state = &states[i];
-
-        page_setstate(pool_attachnode(&interface->resource), interface->state);
-
-    }
-
+    page_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -166,18 +133,10 @@ void mouse_registerinterface(struct mouse_interface *interface)
 void mouse_unregisterinterface(struct mouse_interface *interface)
 {
 
-    if (interface->state)
-    {
-
-        page_setstate(interface->resource.inode, 0);
-
-        used[interface->state - states] = 0;
-        interface->state = 0;
-
-    }
-
+    page_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
+    page_unreserve(interface->state);
 
 }
 
@@ -186,17 +145,12 @@ void mouse_initinterface(struct mouse_interface *interface)
 
     resource_init(&interface->resource, RESOURCE_MOUSEINTERFACE, interface, operands_place);
 
-    interface->buttons = 0;
-    interface->state = 0;
-
 }
 
 void module_init(void)
 {
 
     unit_init(&unit, RESOURCE_MOUSEINTERFACE, "mouse");
-
-    states = page_reserve();
 
 }
 
@@ -211,9 +165,6 @@ void module_unregister(void)
 {
 
     unit_unregister(&unit);
-    page_unreserve(states);
-
-    states = 0;
 
 }
 

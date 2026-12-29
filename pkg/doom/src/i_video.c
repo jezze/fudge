@@ -49,6 +49,7 @@ static unsigned int eventhead;
 static unsigned int eventtail;
 static unsigned int videotarget;
 static unsigned int keyboard;
+static unsigned int mousetarget;
 static struct mouse_state *mouse;
 static struct mouse_state seen;
 static int mousebuttons;
@@ -294,6 +295,21 @@ static void skipmouse(void)
             mousebuttons |= buttonbits[i];
 
     }
+
+}
+
+/* the mouse can be unplugged and its place taken by another */
+static void findmouse(void)
+{
+
+    if (mousebuttons)
+        post(ev_mouse, 0, 0, 0);
+
+    mouse = page_state(mousetarget);
+    mousebuttons = 0;
+
+    if (mouse)
+        skipmouse();
 
 }
 
@@ -684,6 +700,9 @@ void I_StartTic(void)
 
     I_UpdateSound();
 
+    if (mouse != page_state(mousetarget))
+        findmouse();
+
     if (fullscreen && mouse)
         readmouse();
 
@@ -779,7 +798,6 @@ void I_InitGraphics(void)
 {
 
     static int firsttime = 1;
-    unsigned int mousetarget;
 
     if (!firsttime)
         return;
@@ -792,7 +810,7 @@ void I_InitGraphics(void)
         I_Error("I_InitGraphics: could not find the video or keyboard service");
 
     mousetarget = channel_lookup(config_getstring("mouse-service"));
-    mouse = (mousetarget) ? page_state(mousetarget) : 0;
+    mouse = page_state(mousetarget);
     wm = channel_lookup(config_getstring("wm-service"));
 
     atexit(shutdowngraphics);
