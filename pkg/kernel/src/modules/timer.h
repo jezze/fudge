@@ -17,8 +17,6 @@ struct timer_interface
 
     struct resource resource;
     struct timer_state *state;
-    unsigned int hz;
-    unsigned int jiffies;
     struct spinlock spinlock;
     struct list slots[TIMER_SLOTS];
     struct list free;
@@ -26,7 +24,7 @@ struct timer_interface
 
 };
 
-void timer_notifytick(struct timer_interface *interface, unsigned int counter);
+void timer_notifytick(struct timer_interface *interface);
 void timer_registerinterface(struct timer_interface *interface);
 void timer_unregisterinterface(struct timer_interface *interface);
 void timer_initinterface(struct timer_interface *interface, unsigned int hz);

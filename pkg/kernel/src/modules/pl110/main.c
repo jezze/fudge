@@ -56,9 +56,9 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     if (width * height * BPP > ARCH_FRAMEBUFFER_SIZE)
         height = ARCH_FRAMEBUFFER_SIZE / (width * BPP);
 
-    videointerface.width = width;
-    videointerface.height = height;
-    videointerface.bpp = BPP;
+    videointerface.state->width = width;
+    videointerface.state->height = height;
+    videointerface.state->bpp = BPP;
 
     regs[REG_CONTROL / 4] = 0;
     regs[REG_TIMING0 / 4] = ((width / 16) - 1) << 2;

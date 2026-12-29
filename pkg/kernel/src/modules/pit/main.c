@@ -35,7 +35,6 @@ static struct base_driver driver;
 static struct timer_interface timerinterface;
 static unsigned short io;
 static unsigned short divisor;
-static unsigned int jiffies;
 
 void pit_wait(unsigned int ms)
 {
@@ -58,9 +57,7 @@ void pit_wait(unsigned int ms)
 static void handleirq(unsigned int irq)
 {
 
-    jiffies++;
-
-    timer_notifytick(&timerinterface, jiffies);
+    timer_notifytick(&timerinterface);
 
 }
 

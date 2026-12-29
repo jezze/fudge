@@ -269,7 +269,7 @@ static void transfer(unsigned int x, unsigned int y, unsigned int width, unsigne
 {
 
     struct transfer request;
-    unsigned int offset = (y * videointerface.width + x) * BPP;
+    unsigned int offset = (y * videointerface.state->width + x) * BPP;
 
     setheader(&request.header, CMD_TRANSFERTOHOST2D);
     setrect(&request.rect, x, y, width, height);
@@ -323,9 +323,9 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     if (created)
     {
 
-        videointerface.width = width;
-        videointerface.height = height;
-        videointerface.bpp = BPP;
+        videointerface.state->width = width;
+        videointerface.state->height = height;
+        videointerface.state->bpp = BPP;
 
     }
 
@@ -353,14 +353,14 @@ static void videointerface_disable(void)
 static void videointerface_flush(unsigned int x, unsigned int y, unsigned int width, unsigned int height)
 {
 
-    if (!created || x >= videointerface.width || y >= videointerface.height)
+    if (!created || x >= videointerface.state->width || y >= videointerface.state->height)
         return;
 
-    if (width > videointerface.width - x)
-        width = videointerface.width - x;
+    if (width > videointerface.state->width - x)
+        width = videointerface.state->width - x;
 
-    if (height > videointerface.height - y)
-        height = videointerface.height - y;
+    if (height > videointerface.state->height - y)
+        height = videointerface.state->height - y;
 
     spinlock_acquire(&spinlock);
     transfer(x, y, width, height);
@@ -371,12 +371,6 @@ static void videointerface_flush(unsigned int x, unsigned int y, unsigned int wi
 
 static void driver_init(unsigned int id)
 {
-
-    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
-
-    videointerface.flush = videointerface_flush;
-    videointerface.checkmode = videointerface_checkmode;
-    videointerface.disable = videointerface_disable;
 
 }
 
@@ -409,6 +403,12 @@ static void driver_attach(unsigned int id)
 
     if (!ready)
         return;
+
+    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
+
+    videointerface.flush = videointerface_flush;
+    videointerface.checkmode = videointerface_checkmode;
+    videointerface.disable = videointerface_disable;
 
     virtio_setstatus(&device, VIRTIO_STATUS_DRIVEROK);
     getdisplayinfo();

@@ -117,8 +117,6 @@ static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
-
 }
 
 static unsigned int driver_match(unsigned int type, unsigned int id)
@@ -160,7 +158,6 @@ static void driver_reset(unsigned int id)
 
         }
 
-        ethernetinterface.connected = islinked();
         ready = 1;
 
     }
@@ -172,6 +169,10 @@ static void driver_attach(unsigned int id)
 
     if (!ready)
         return;
+
+    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
+
+    ethernetinterface.state->connected = islinked();
 
     ethernet_registerinterface(&ethernetinterface);
 

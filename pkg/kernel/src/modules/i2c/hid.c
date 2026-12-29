@@ -679,7 +679,7 @@ static void handlereport(struct i2c_transfer *transfer, unsigned int start)
 
     }
 
-    if (buttons != mouseinterface.buttons)
+    if (buttons != mouse_getbuttons(&mouseinterface))
         flushmotion();
 
     motion.x += getbits(transfer, start, &hidmouse.x, 0);
@@ -1066,9 +1066,20 @@ static void driver_attach(unsigned int id)
         unsigned int address = i2c_getaddress(id);
 
         if (padmode)
+        {
+
+            touch_initinterface(&touchinterface);
             touch_registerinterface(&touchinterface);
+
+        }
+
         else
+        {
+
+            mouse_initinterface(&mouseinterface);
             mouse_registerinterface(&mouseinterface);
+
+        }
 
         pic_setroutine(TIMERIRQ, handleirq);
         apic_setroutine(TIMERIRQ, handleirq);
@@ -1112,8 +1123,6 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    mouse_initinterface(&mouseinterface);
-    touch_initinterface(&touchinterface);
     spinlock_init(&spinlock);
     base_initdriver(&driver, "i2c-hid", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
 

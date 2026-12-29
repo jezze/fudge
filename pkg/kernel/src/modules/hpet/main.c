@@ -29,7 +29,6 @@
 
 static struct timer_interface timerinterface;
 static unsigned long mmio;
-static unsigned int jiffies;
 
 static unsigned int read(unsigned int reg)
 {
@@ -68,9 +67,7 @@ static unsigned int getticks(unsigned int femtoseconds)
 static void handleirq(unsigned int irq)
 {
 
-    jiffies++;
-
-    timer_notifytick(&timerinterface, jiffies);
+    timer_notifytick(&timerinterface);
 
 }
 

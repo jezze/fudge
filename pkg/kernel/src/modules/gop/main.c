@@ -32,9 +32,9 @@ static void driver_init(unsigned int id)
 
     video_initinterface(&videointerface, kernel_map(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, 0);
 
-    videointerface.width = framebuffer->width;
-    videointerface.height = framebuffer->height;
-    videointerface.bpp = framebuffer->bpp / 8;
+    videointerface.state->width = framebuffer->width;
+    videointerface.state->height = framebuffer->height;
+    videointerface.state->bpp = framebuffer->bpp / 8;
 
 }
 

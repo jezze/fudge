@@ -29,6 +29,19 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
 }
 
+unsigned int mouse_getbuttons(struct mouse_interface *interface)
+{
+
+    unsigned int buttons = 0;
+    unsigned int i;
+
+    for (i = 0; i < MOUSE_BUTTONS; i++)
+        buttons |= (interface->state->buttons[i].count & 1) << i;
+
+    return buttons;
+
+}
+
 void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
 {
 
@@ -61,7 +74,7 @@ void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons)
 {
 
-    unsigned int changed = buttons ^ interface->buttons;
+    unsigned int changed = buttons ^ mouse_getbuttons(interface);
     unsigned int i;
 
     for (i = 0; i < MOUSE_BUTTONS; i++)
@@ -83,8 +96,6 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
 
     }
 
-    interface->buttons = buttons;
-
     if (changed)
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
@@ -92,9 +103,6 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
 
 void mouse_registerinterface(struct mouse_interface *interface)
 {
-
-    interface->buttons = 0;
-    interface->state = board_reserve();
 
     board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
@@ -116,6 +124,8 @@ void mouse_initinterface(struct mouse_interface *interface)
 {
 
     resource_init(&interface->resource, RESOURCE_MOUSEINTERFACE, interface, operands_place);
+
+    interface->state = board_reserve();
 
 }
 

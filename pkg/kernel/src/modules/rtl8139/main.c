@@ -317,7 +317,7 @@ static void driver_reset(unsigned int id)
     enable();
     pci_setmaster(id);
 
-    ethernetinterface.connected = islinked();
+    ethernetinterface.state->connected = islinked();
 
 }
 

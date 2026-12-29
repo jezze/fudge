@@ -59,10 +59,9 @@ void ethernet_notifydata(struct ethernet_interface *interface, void *buffer, uns
 void ethernet_setconnected(struct ethernet_interface *interface, unsigned int connected)
 {
 
-    if (interface->connected != connected)
+    if (interface->state->connected != connected)
     {
 
-        interface->connected = connected;
         interface->state->connected = connected;
 
         kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
@@ -73,9 +72,6 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
-
-    interface->state = board_reserve();
-    interface->state->connected = interface->connected;
 
     interface->getmac(interface->state->address);
     board_setstate(pool_attachnode(&interface->resource), interface->state);
@@ -99,7 +95,8 @@ void ethernet_initinterface(struct ethernet_interface *interface, void (*getmac)
 
     resource_init(&interface->resource, RESOURCE_ETHERNETINTERFACE, interface, operands_place);
 
-    interface->connected = 1;
+    interface->state = board_reserve();
+    interface->state->connected = 1;
     interface->getmac = getmac;
     interface->send = send;
 

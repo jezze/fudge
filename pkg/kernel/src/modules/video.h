@@ -3,13 +3,8 @@ struct video_interface
 
     struct resource resource;
     struct video_state *state;
-    unsigned int width;
-    unsigned int height;
-    unsigned int bpp;
-    unsigned int connected;
     unsigned int preferredwidth;
     unsigned int preferredheight;
-    unsigned long framebuffer;
     unsigned int (*setcmap)(unsigned int count, void *data);
     void (*setmode)(unsigned int width, unsigned int height, unsigned int bpp);
     void (*flush)(unsigned int x, unsigned int y, unsigned int width, unsigned int height);

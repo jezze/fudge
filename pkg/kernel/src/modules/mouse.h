@@ -2,11 +2,11 @@ struct mouse_interface
 {
 
     struct resource resource;
-    unsigned int buttons;
     struct mouse_state *state;
 
 };
 
+unsigned int mouse_getbuttons(struct mouse_interface *interface);
 void mouse_notifymove(struct mouse_interface *interface, char relx, char rely);
 void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, unsigned short y);
 void mouse_notifyscroll(struct mouse_interface *interface, char relz);

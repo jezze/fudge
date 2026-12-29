@@ -66,14 +66,14 @@ static unsigned int videointerface_checkmode(unsigned int width, unsigned int he
 static void videointerface_setmode(unsigned int width, unsigned int height, unsigned int bpp)
 {
 
-    videointerface.width = width;
-    videointerface.height = height;
-    videointerface.bpp = bpp;
+    videointerface.state->width = width;
+    videointerface.state->height = height;
+    videointerface.state->bpp = bpp;
 
     setreg(REG_COMMAND_ENABLE, 0x00);
-    setreg(REG_COMMAND_XRES, videointerface.width);
-    setreg(REG_COMMAND_YRES, videointerface.height);
-    setreg(REG_COMMAND_BPP, videointerface.bpp * 8);
+    setreg(REG_COMMAND_XRES, width);
+    setreg(REG_COMMAND_YRES, height);
+    setreg(REG_COMMAND_BPP, bpp * 8);
     setreg(REG_COMMAND_ENABLE, 0x40 | 0x01);
     setscreen(1);
 
@@ -118,7 +118,7 @@ static void driver_reset(unsigned int id)
     setreg(REG_COMMAND_ENABLE, enable);
 
     limits.memory = getreg(REG_COMMAND_MEMORY) * 0x10000;
-    videointerface.framebuffer = kernel_map(pci_getbar(id, 0), limits.memory, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+    videointerface.state->framebuffer = kernel_map(pci_getbar(id, 0), limits.memory, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
 
 }
 

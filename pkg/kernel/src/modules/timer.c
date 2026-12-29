@@ -7,7 +7,7 @@ static struct unit unit;
 static unsigned int getticks(struct timer_interface *interface, unsigned int ms)
 {
 
-    unsigned int ticks = ms / 1000 * interface->hz + ((ms % 1000) * interface->hz + 999) / 1000;
+    unsigned int ticks = ms / 1000 * interface->state->hz + ((ms % 1000) * interface->state->hz + 999) / 1000;
 
     return (ticks) ? ticks : 1;
 
@@ -85,7 +85,7 @@ static unsigned int request(struct timer_interface *interface, unsigned int sour
             entry = item->data;
             entry->target = source;
             entry->id = timerrequest->id;
-            entry->expires = interface->jiffies + ticks;
+            entry->expires = interface->state->counter + ticks;
             entry->period = (timerrequest->repeat) ? ticks : 0;
 
             list_move_unsafe(getslot(interface, entry->expires), &interface->free, item);
@@ -136,8 +136,6 @@ static void expire(struct timer_interface *interface, unsigned int counter)
     struct list_item *next;
 
     spinlock_acquire(&interface->spinlock);
-
-    interface->jiffies = counter;
 
     for (current = slot->head; current; current = next)
     {
@@ -223,22 +221,18 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
 }
 
-void timer_notifytick(struct timer_interface *interface, unsigned int counter)
+void timer_notifytick(struct timer_interface *interface)
 {
 
-    interface->state->counter = counter;
+    interface->state->counter++;
 
     kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
-    expire(interface, counter);
+    expire(interface, interface->state->counter);
 
 }
 
 void timer_registerinterface(struct timer_interface *interface)
 {
-
-    interface->state = board_reserve();
-    interface->state->counter = interface->jiffies;
-    interface->state->hz = interface->hz;
 
     board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
@@ -276,7 +270,8 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     }
 
-    interface->hz = hz;
+    interface->state = board_reserve();
+    interface->state->hz = hz;
 
 }
 

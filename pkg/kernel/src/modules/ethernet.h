@@ -3,7 +3,6 @@ struct ethernet_interface
 
     struct resource resource;
     struct ethernet_state *state;
-    unsigned int connected;
     void (*getmac)(unsigned char address[6]);
     unsigned int (*send)(void *buffer, unsigned int count);
 

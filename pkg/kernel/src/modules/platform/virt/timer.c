@@ -11,16 +11,13 @@
 
 static struct base_driver driver;
 static struct timer_interface timerinterface;
-static unsigned int jiffies;
 
 static void handleirq(void)
 {
 
     cpu_settimer(cpu_gettime() + FREQUENCY / 60);
 
-    jiffies++;
-
-    timer_notifytick(&timerinterface, jiffies);
+    timer_notifytick(&timerinterface);
 
 }
 

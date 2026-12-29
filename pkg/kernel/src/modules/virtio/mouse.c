@@ -126,10 +126,11 @@ static void handleevent(struct input_event *event)
         if (event->code >= BTN_LEFT && event->code <= BTN_MIDDLE)
         {
 
+            unsigned int buttons = mouse_getbuttons(&mouseinterface);
             unsigned int bit = 1u << (event->code - BTN_LEFT);
 
             report();
-            mouse_notifybuttons(&mouseinterface, (event->value) ? mouseinterface.buttons | bit : mouseinterface.buttons & ~bit);
+            mouse_notifybuttons(&mouseinterface, (event->value) ? buttons | bit : buttons & ~bit);
 
         }
 

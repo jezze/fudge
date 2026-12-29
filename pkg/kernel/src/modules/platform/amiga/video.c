@@ -368,9 +368,9 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     setupcopper();
     setupdisplay();
 
-    videointerface.width = WIDTH;
-    videointerface.height = HEIGHT;
-    videointerface.bpp = BPP;
+    videointerface.state->width = WIDTH;
+    videointerface.state->height = HEIGHT;
+    videointerface.state->bpp = BPP;
     created = 1;
 
 }

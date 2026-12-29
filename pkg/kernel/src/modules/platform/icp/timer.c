@@ -19,16 +19,13 @@
 static struct base_driver driver;
 static struct timer_interface timerinterface;
 static volatile unsigned int *timer;
-static unsigned int jiffies;
 
 static void handleirq(unsigned int irq)
 {
 
     timer[REG_INTCLR / 4] = 1;
 
-    jiffies++;
-
-    timer_notifytick(&timerinterface, jiffies);
+    timer_notifytick(&timerinterface);
 
 }
 

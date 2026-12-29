@@ -695,7 +695,7 @@ static void setplane(void)
     writereg(I915_PLANE_POS_1_B, 0);
     writereg(I915_PLANE_OFFSET_1_B, 0);
     writereg(I915_PLANE_CTL_1_B, readreg(I915_PLANE_CTL_1_A));
-    setsource(&pipeb, secondinterface.width, secondinterface.height, secondsurface);
+    setsource(&pipeb, secondinterface.state->width, secondinterface.state->height, secondsurface);
 
 }
 
@@ -730,7 +730,7 @@ static unsigned int enablehdmi(void)
         return fail("DDI B buffer idle");
 
     pipeb.on = 1;
-    secondinterface.connected = 1;
+    secondinterface.state->connected = 1;
     pipeb.activewidth = hdmi.mode.hactive;
     pipeb.activeheight = hdmi.mode.vactive;
     secondinterface.preferredwidth = hdmi.mode.hactive;
@@ -747,7 +747,7 @@ static void disablehdmi(void)
     unsigned int enable = I915_DPLL_ENABLE + hdmi.pll * 4;
 
     pipeb.on = 0;
-    secondinterface.connected = 0;
+    secondinterface.state->connected = 0;
 
     writereg(I915_PLANE_CTL_1_B, 0);
     writereg(I915_PLANE_SURF_1_B, 0);
@@ -914,8 +914,8 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
         modifyreg(I915_PLANE_CTL_1_A, 0, I915_PLANE_CTL_ENABLE);
         setsource(&pipea, width, height, surface);
 
-        videointerface.width = width;
-        videointerface.height = height;
+        videointerface.state->width = width;
+        videointerface.state->height = height;
 
     }
 
@@ -969,8 +969,8 @@ static void secondinterface_setmode(unsigned int width, unsigned int height, uns
     if (secondinterface_checkmode(width, height, bpp))
     {
 
-        secondinterface.width = width;
-        secondinterface.height = height;
+        secondinterface.state->width = width;
+        secondinterface.state->height = height;
 
         if (pipeb.on)
             setsource(&pipeb, width, height, secondsurface);
@@ -1082,9 +1082,17 @@ static void allocatesecond(unsigned int id)
     readpte(gsm, secondsurface / I915_PAGESIZE + pages - 1);
     writereg(I915_GFX_FLSH_CNTL, 1);
 
-    secondinterface.framebuffer = kernel_map(pci_getbar(id, 2) + secondsurface, secondsize, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+    video_initinterface(&secondinterface, kernel_map(pci_getbar(id, 2) + secondsurface, secondsize, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, secondinterface_setmode);
 
-    buffer_clear((void *)secondinterface.framebuffer, secondsize);
+    secondinterface.state->width = I915_SECONDWIDTH;
+    secondinterface.state->height = I915_SECONDHEIGHT;
+    secondinterface.state->bpp = 4;
+    secondinterface.state->connected = 0;
+    secondinterface.checkmode = secondinterface_checkmode;
+    secondinterface.detect = secondinterface_detect;
+    secondinterface.disable = secondinterface_disable;
+
+    buffer_clear((void *)secondinterface.state->framebuffer, secondsize);
 
 }
 
@@ -1093,21 +1101,11 @@ static void driver_init(unsigned int id)
 
     video_initinterface(&videointerface, kernel_map(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
-    videointerface.width = framebuffer->width;
-    videointerface.height = framebuffer->height;
-    videointerface.bpp = 4;
+    videointerface.state->width = framebuffer->width;
+    videointerface.state->height = framebuffer->height;
+    videointerface.state->bpp = 4;
     videointerface.checkmode = videointerface_checkmode;
     videointerface.disable = videointerface_disable;
-
-    video_initinterface(&secondinterface, 0, 0, secondinterface_setmode);
-
-    secondinterface.width = I915_SECONDWIDTH;
-    secondinterface.height = I915_SECONDHEIGHT;
-    secondinterface.bpp = 4;
-    secondinterface.connected = 0;
-    secondinterface.checkmode = secondinterface_checkmode;
-    secondinterface.detect = secondinterface_detect;
-    secondinterface.disable = secondinterface_disable;
 
 }
 

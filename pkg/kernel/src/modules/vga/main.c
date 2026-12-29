@@ -150,12 +150,12 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     if (width == 80)
     {
 
-        if (videointerface.width == 320)
+        if (videointerface.state->width == 320)
             vga_restore();
 
-        videointerface.width = 80;
-        videointerface.height = 25;
-        videointerface.bpp = 2;
+        videointerface.state->width = 80;
+        videointerface.state->height = 25;
+        videointerface.state->bpp = 2;
 
         vga_settext();
 
@@ -164,12 +164,12 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     else
     {
 
-        if (videointerface.width == 80)
+        if (videointerface.state->width == 80)
             vga_save();
 
-        videointerface.width = 320;
-        videointerface.height = 200;
-        videointerface.bpp = 1;
+        videointerface.state->width = 320;
+        videointerface.state->height = 200;
+        videointerface.state->bpp = 1;
 
         vga_setgraphic();
 
@@ -194,9 +194,9 @@ static void driver_init(unsigned int id)
     consoleinterface.width = 80;
     consoleinterface.height = 25;
     consoleinterface.color = 0x0F;
-    videointerface.width = 80;
-    videointerface.height = 25;
-    videointerface.bpp = 2;
+    videointerface.state->width = 80;
+    videointerface.state->height = 25;
+    videointerface.state->bpp = 2;
     videointerface.disable = videointerface_disable;
 
 }

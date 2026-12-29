@@ -79,20 +79,7 @@ static void updatemodes(struct video_interface *interface)
 
     }
 
-    addmode(interface->state, interface->width, interface->height, interface->bpp);
-
-}
-
-static void updatestate(struct video_interface *interface)
-{
-
-    interface->state->framebuffer = interface->framebuffer;
-    interface->state->width = interface->width;
-    interface->state->height = interface->height;
-    interface->state->bpp = interface->bpp;
-    interface->state->connected = interface->connected;
-
-    updatemodes(interface);
+    addmode(interface->state, interface->state->width, interface->state->height, interface->state->bpp);
 
 }
 
@@ -102,7 +89,7 @@ static unsigned int onvideodetect(struct video_interface *interface, struct mess
     if (interface->detect)
         interface->detect();
 
-    updatestate(interface);
+    updatemodes(interface);
 
     return MESSAGE_OK;
 
@@ -220,7 +207,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void video_notifychange(struct video_interface *interface)
 {
 
-    updatestate(interface);
+    updatemodes(interface);
     kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
@@ -228,9 +215,7 @@ void video_notifychange(struct video_interface *interface)
 void video_registerinterface(struct video_interface *interface)
 {
 
-    interface->state = board_reserve();
-
-    updatestate(interface);
+    updatemodes(interface);
     board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
@@ -252,13 +237,11 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
 
     resource_init(&interface->resource, RESOURCE_VIDEOINTERFACE, interface, operands_place);
 
-    interface->width = 0;
-    interface->height = 0;
-    interface->bpp = 0;
-    interface->connected = 1;
+    interface->state = board_reserve();
+    interface->state->framebuffer = framebuffer;
+    interface->state->connected = 1;
     interface->preferredwidth = PREFERREDWIDTH;
     interface->preferredheight = PREFERREDHEIGHT;
-    interface->framebuffer = framebuffer;
     interface->setcmap = setcmap;
     interface->setmode = setmode;
     interface->flush = 0;

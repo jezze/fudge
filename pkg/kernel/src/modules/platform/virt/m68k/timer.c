@@ -18,7 +18,6 @@
 static struct base_driver driver;
 static struct timer_interface timerinterface;
 static volatile unsigned int *rtc;
-static unsigned int jiffies;
 
 static void setalarm(void)
 {
@@ -39,9 +38,7 @@ static void handleirq(unsigned int irq)
 
     setalarm();
 
-    jiffies++;
-
-    timer_notifytick(&timerinterface, jiffies);
+    timer_notifytick(&timerinterface);
 
 }
 

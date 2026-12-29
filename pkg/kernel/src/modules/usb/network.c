@@ -247,8 +247,6 @@ static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
-
 }
 
 static unsigned int driver_match(unsigned int type, unsigned int id)
@@ -293,6 +291,7 @@ static void driver_attach(unsigned int id)
 
     }
 
+    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
     ethernet_registerinterface(&ethernetinterface);
     usb_listen(id, onnotification);
 

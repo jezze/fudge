@@ -18,14 +18,11 @@
 static struct base_driver driver;
 static struct timer_interface timerinterface;
 static volatile unsigned char *cia = (volatile unsigned char *)REG_CIAA;
-static unsigned int jiffies;
 
 static void handleirq(unsigned int irq)
 {
 
-    jiffies++;
-
-    timer_notifytick(&timerinterface, jiffies);
+    timer_notifytick(&timerinterface);
 
 }
 

@@ -148,9 +148,9 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     if (width * height * BPP > ARCH_FRAMEBUFFER_SIZE)
         height = ARCH_FRAMEBUFFER_SIZE / (width * BPP);
 
-    videointerface.width = width;
-    videointerface.height = height;
-    videointerface.bpp = BPP;
+    videointerface.state->width = width;
+    videointerface.state->height = height;
+    videointerface.state->bpp = BPP;
 
     config.addresshigh = swap32((ARCH_FRAMEBUFFER_BASE >> 16) >> 16);
     config.addresslow = swap32(ARCH_FRAMEBUFFER_BASE);
@@ -166,10 +166,6 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
 
 static void driver_init(unsigned int id)
 {
-
-    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
-
-    videointerface.checkmode = videointerface_checkmode;
 
 }
 
@@ -195,7 +191,15 @@ static void driver_attach(unsigned int id)
 {
 
     if (ramfb)
+    {
+
+        video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
+
+        videointerface.checkmode = videointerface_checkmode;
+
         video_registerinterface(&videointerface);
+
+    }
 
 }
 
