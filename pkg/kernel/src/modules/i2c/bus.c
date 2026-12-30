@@ -974,7 +974,7 @@ static unsigned long mapregisters(unsigned long address)
 {
 
     if (high32(address))
-        return kernel_map(address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+        return arch_mapdevice(address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
     arch_kmap(address, address, MMIOSIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 

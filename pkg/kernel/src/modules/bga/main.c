@@ -118,7 +118,7 @@ static void driver_reset(unsigned int id)
     setreg(REG_COMMAND_ENABLE, enable);
 
     limits.memory = getreg(REG_COMMAND_MEMORY) * 0x10000;
-    videointerface.state->framebuffer = kernel_map(pci_getbar(id, 0), limits.memory, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+    videointerface.state->framebuffer = arch_mapdevice(pci_getbar(id, 0), limits.memory, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
 
 }
 

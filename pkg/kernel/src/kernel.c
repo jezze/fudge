@@ -12,8 +12,6 @@
 #include "pool.h"
 #include "kernel.h"
 #include "namesrv.h"
-#include <cpu.h>
-#include <arch.h>
 
 static struct core *(*getcorecallback)(void);
 static void (*assigncorecallback)(unsigned int itask);
@@ -699,32 +697,6 @@ void kernel_starttask(unsigned int itask)
 
     if (transition(itask, TASK_STATE_DEAD, TASK_STATE_ASSIGNED))
         assigncorecallback(itask);
-
-}
-
-unsigned long kernel_map(unsigned long paddress, unsigned int size, unsigned int flags)
-{
-
-    struct mmap_header *header = (struct mmap_header *)ARCH_MMAP_BASE;
-    unsigned long vaddress;
-    unsigned int i;
-
-    for (i = 0; i < header->nentries; i++)
-    {
-
-        struct mmap_entry *entry = &header->entries[i];
-
-        if (entry->vaddress >= KERNEL_VWINDOW && entry->vaddress < KERNEL_VWINDOWEND && entry->paddress == paddress && entry->size >= size && entry->flags == flags)
-            return entry->vaddress;
-
-    }
-
-    vaddress = mmap_findgap(header, KERNEL_VWINDOW, KERNEL_VWINDOWEND, size);
-
-    if (vaddress)
-        arch_kmap(paddress, vaddress, size, flags);
-
-    return vaddress;
 
 }
 

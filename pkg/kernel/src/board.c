@@ -1,14 +1,11 @@
 #include <fudge.h>
 #include "resource.h"
-#include "mmap.h"
 #include "service.h"
 #include "mailbox.h"
 #include "task.h"
 #include "core.h"
 #include "pool.h"
 #include "board.h"
-#include <cpu.h>
-#include <arch.h>
 
 #if POOL_NODES != BOARD_SIZE
 #error "The board needs one number for every node"
@@ -75,7 +72,6 @@ void board_setup(unsigned long address)
     board = (struct board_entry *)address;
 
     buffer_clear(board, PAGE_SIZE);
-    arch_kmap(address, BOARD_VBASE, BOARD_PAGES * PAGE_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_USERMODE);
 
 }
 

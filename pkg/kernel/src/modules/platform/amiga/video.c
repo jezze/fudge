@@ -405,7 +405,7 @@ static void driver_init(unsigned int id)
     setuppalette();
     setupnearest();
 
-    framebuffer = (unsigned int *)kernel_map(ARCH_FRAMEBUFFER_BASE, WIDTH * HEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+    framebuffer = (unsigned int *)arch_mapdevice(ARCH_FRAMEBUFFER_BASE, WIDTH * HEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
 
     video_initinterface(&videointerface, (unsigned long)framebuffer, 0, videointerface_setmode);
 

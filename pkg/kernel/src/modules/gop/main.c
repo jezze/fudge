@@ -30,7 +30,7 @@ static unsigned int ownsframebuffer(unsigned int id)
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, kernel_map(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, 0);
+    video_initinterface(&videointerface, arch_mapdevice(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, 0);
 
     videointerface.state->width = framebuffer->width;
     videointerface.state->height = framebuffer->height;

@@ -219,7 +219,7 @@ static void probevbt(unsigned int id)
 
     }
 
-    opregion = kernel_map(asls & ~0xFFFUL, I915_OPREGIONSIZE, MMAP_FLAG_GLOBAL) + (asls & 0xFFF);
+    opregion = arch_mapdevice(asls & ~0xFFFUL, I915_OPREGIONSIZE, MMAP_FLAG_GLOBAL) + (asls & 0xFFF);
     opregionsize = I915_OPREGIONSIZE - (asls & 0xFFF);
     vbt = findvbt();
 
@@ -1082,7 +1082,7 @@ static void allocatesecond(unsigned int id)
     readpte(gsm, secondsurface / I915_PAGESIZE + pages - 1);
     writereg(I915_GFX_FLSH_CNTL, 1);
 
-    video_initinterface(&secondinterface, kernel_map(pci_getbar(id, 2) + secondsurface, secondsize, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, secondinterface_setmode);
+    video_initinterface(&secondinterface, arch_mapdevice(pci_getbar(id, 2) + secondsurface, secondsize, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, secondinterface_setmode);
 
     secondinterface.state->width = I915_SECONDWIDTH;
     secondinterface.state->height = I915_SECONDHEIGHT;
@@ -1099,7 +1099,7 @@ static void allocatesecond(unsigned int id)
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, kernel_map(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
+    video_initinterface(&videointerface, arch_mapdevice(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
     videointerface.state->width = framebuffer->width;
     videointerface.state->height = framebuffer->height;

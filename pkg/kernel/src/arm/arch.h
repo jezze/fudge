@@ -27,6 +27,7 @@
 
 unsigned int arch_getcounter(void);
 void arch_kmap(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags);
+unsigned long arch_mapdevice(unsigned long paddress, unsigned int size, unsigned int flags);
 void arch_setirq(void (*routine)(void));
 void arch_resume(struct cpu_general *general, struct cpu_interrupt *interrupt);
 void arch_leave(void);

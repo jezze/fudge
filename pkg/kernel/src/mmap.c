@@ -20,6 +20,25 @@ struct mmap_entry *mmap_find(struct mmap_header *header, unsigned long vaddress)
 
 }
 
+struct mmap_entry *mmap_findphysical(struct mmap_header *header, unsigned long start, unsigned long end, unsigned long paddress, unsigned int size, unsigned int flags)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < header->nentries; i++)
+    {
+
+        struct mmap_entry *entry = &header->entries[i];
+
+        if (entry->vaddress >= start && entry->vaddress < end && entry->paddress == paddress && entry->size >= size && entry->flags == flags)
+            return entry;
+
+    }
+
+    return 0;
+
+}
+
 static struct mmap_entry *findoverlap(struct mmap_header *header, unsigned long vaddress, unsigned int size)
 {
 

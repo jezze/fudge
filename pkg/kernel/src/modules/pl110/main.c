@@ -80,7 +80,7 @@ static void videointerface_disable(void)
 static void driver_init(unsigned int id)
 {
 
-    video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, MAXWIDTH * MAXHEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
+    video_initinterface(&videointerface, arch_mapdevice(ARCH_FRAMEBUFFER_BASE, MAXWIDTH * MAXHEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
     videointerface.checkmode = videointerface_checkmode;
     videointerface.disable = videointerface_disable;
@@ -97,7 +97,7 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 static void driver_reset(unsigned int id)
 {
 
-    regs = (volatile unsigned int *)kernel_map(platform_getbase(id), 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+    regs = (volatile unsigned int *)arch_mapdevice(platform_getbase(id), 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
 }
 

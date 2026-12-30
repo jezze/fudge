@@ -193,7 +193,7 @@ static void driver_attach(unsigned int id)
     if (ramfb)
     {
 
-        video_initinterface(&videointerface, kernel_map(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
+        video_initinterface(&videointerface, arch_mapdevice(ARCH_FRAMEBUFFER_BASE, ARCH_FRAMEBUFFER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
 
         videointerface.checkmode = videointerface_checkmode;
 

@@ -55,6 +55,7 @@ struct arch_framebuffer
 void arch_addram(unsigned long address, unsigned long size);
 unsigned int arch_getcounter(void);
 void arch_kmap(unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
+unsigned long arch_mapdevice(unsigned long paddress, unsigned int size, unsigned int flags);
 unsigned short arch_resume(struct cpu_general *general, struct cpu_interrupt *interrupt);
 void arch_leave(void);
 void arch_setup1(unsigned int ramkb);

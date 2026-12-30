@@ -34,6 +34,7 @@
 
 unsigned int arch_getcounter(void);
 void arch_kmap(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags);
+unsigned long arch_mapdevice(unsigned long paddress, unsigned int size, unsigned int flags);
 void arch_setinterrupt(unsigned int level, void (*routine)(void));
 void arch_leave(void);
 void arch_setup1(void);
