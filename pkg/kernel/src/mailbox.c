@@ -7,10 +7,18 @@
 #include "debug.h"
 #include "page.h"
 
-static unsigned int unpromised(struct mailbox *mailbox)
+static unsigned int unreserved(struct mailbox *mailbox)
 {
 
     return mailbox->free.count - ((mailbox->pending) ? 1 : 0);
+
+}
+
+static void release(struct mailbox *mailbox, unsigned int target)
+{
+
+    if (mailbox->pending == target)
+        mailbox->pending = 0;
 
 }
 
@@ -45,12 +53,11 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
 
     task = mailbox->task;
 
-    if (mailbox->pending == source)
-        mailbox->pending = 0;
+    release(mailbox, source);
 
     if (!task)
         status = MESSAGE_FAILED;
-    else if (unpromised(mailbox) > keep)
+    else if (unreserved(mailbox) > keep)
     {
 
         struct list_item *item = mailbox->free.head;
@@ -141,9 +148,7 @@ unsigned int mailbox_send(struct mailbox *mailbox, struct task *task, unsigned i
         message->length = count;
 
         list_add_unsafe(&mailbox->queued, item);
-
-        if (mailbox->pending == source)
-            mailbox->pending = 0;
+        release(mailbox, source);
 
         status = MESSAGE_OK;
 
@@ -249,10 +254,7 @@ void mailbox_release(struct mailbox *mailbox, unsigned int target)
 {
 
     spinlock_acquire(&mailbox->spinlock);
-
-    if (mailbox->pending == target)
-        mailbox->pending = 0;
-
+    release(mailbox, target);
     spinlock_release(&mailbox->spinlock);
 
 }
