@@ -232,7 +232,7 @@ struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
             mailbox = pool_getmailbox(task->imailbox[ichannel]);
 
             if (mailbox)
-                mailbox_register(mailbox, itask, ichannel);
+                mailbox_connect(mailbox, itask, ichannel);
 
         }
 

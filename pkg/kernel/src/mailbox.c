@@ -237,7 +237,7 @@ void mailbox_reset(struct mailbox *mailbox)
 
 }
 
-void mailbox_register(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel)
+void mailbox_connect(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel)
 {
 
     mailbox->itask = itask;

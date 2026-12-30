@@ -24,7 +24,14 @@ struct binary_format *binary_findformat(unsigned long base)
 
 }
 
-void binary_registerformat(struct binary_format *format, unsigned int (*match)(unsigned long base), unsigned long (*findsymbol)(unsigned long base, unsigned int count, char *symbol), unsigned long (*findentry)(unsigned long base), unsigned int (*map)(unsigned long base, unsigned int count, struct mmap_header *mheader))
+void binary_registerformat(struct binary_format *format)
+{
+
+    list_add(&formats, &format->item);
+
+}
+
+void binary_initformat(struct binary_format *format, unsigned int (*match)(unsigned long base), unsigned long (*findsymbol)(unsigned long base, unsigned int count, char *symbol), unsigned long (*findentry)(unsigned long base), unsigned int (*map)(unsigned long base, unsigned int count, struct mmap_header *mheader))
 {
 
     list_inititem(&format->item, format);
@@ -33,8 +40,6 @@ void binary_registerformat(struct binary_format *format, unsigned int (*match)(u
     format->findsymbol = findsymbol;
     format->findentry = findentry;
     format->map = map;
-
-    list_add(&formats, &format->item);
 
 }
 

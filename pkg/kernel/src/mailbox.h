@@ -24,5 +24,5 @@ void mailbox_release(struct mailbox *mailbox, unsigned int target);
 void mailbox_fail(struct mailbox *mailbox, unsigned int target);
 unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data);
 void mailbox_reset(struct mailbox *mailbox);
-void mailbox_register(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel);
+void mailbox_connect(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel);
 void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct list_item *items, unsigned int slots);
