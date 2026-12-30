@@ -164,6 +164,16 @@ void pool_freetask(unsigned int itask)
 
 }
 
+void pool_failmailboxes(unsigned int inode)
+{
+
+    unsigned int i;
+
+    for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
+        mailbox_fail(&mailboxrows[i].mailbox, inode);
+
+}
+
 void pool_placecore(unsigned int icore, struct list *list)
 {
 

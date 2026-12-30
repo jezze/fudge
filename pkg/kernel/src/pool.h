@@ -19,6 +19,7 @@ unsigned int pool_alloctask(void);
 unsigned int pool_picktaskfrom(struct list *list);
 void pool_freemailbox(unsigned int imailbox);
 void pool_freetask(unsigned int itask);
+void pool_failmailboxes(unsigned int inode);
 void pool_placecore(unsigned int icore, struct list *list);
 void pool_placetask(unsigned int itask, struct list *list);
 void pool_setup(void);

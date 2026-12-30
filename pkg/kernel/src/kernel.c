@@ -79,6 +79,7 @@ static unsigned int closechannel(unsigned int itask, unsigned int ichannel)
 
         unannounce(mailbox);
         mailbox_disconnect(mailbox);
+        pool_failmailboxes(inode);
         pool_freemailbox(task->imailbox[ichannel]);
 
         task->imailbox[ichannel] = 0;

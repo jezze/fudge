@@ -2,6 +2,10 @@
 #include "node.h"
 #include "board.h"
 #include "service.h"
+#include "mailbox.h"
+#include "task.h"
+#include "core.h"
+#include "pool.h"
 #include "unit.h"
 
 void unit_addinterface(struct unit *unit, struct node *interface)
@@ -16,9 +20,12 @@ void unit_addinterface(struct unit *unit, struct node *interface)
 void unit_removeinterface(struct unit *unit, struct node *interface)
 {
 
+    unsigned int inode = interface->inode;
+
     list_remove(&unit->interfaces, &interface->item);
     board_raise(interface);
     node_detach(interface);
+    pool_failmailboxes(inode);
     board_raise(&unit->node);
 
 }

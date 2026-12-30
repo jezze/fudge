@@ -74,11 +74,6 @@ static void freenode(unsigned int inode)
     if (noderow)
     {
 
-        unsigned int i;
-
-        for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
-            mailbox_fail(pool_getmailbox(i), inode);
-
         noderow->generation = (noderow->generation + 1) % POOL_GENERATIONS;
 
         list_add(&freenodes, &noderow->item);
