@@ -369,35 +369,40 @@ static unsigned int stat(unsigned int id, struct record *record)
 
 }
 
+static unsigned int fillrecord(struct record *record, unsigned int id, unsigned int index)
+{
+
+    if (index == 0)
+        record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
+    else if (index == 1)
+        record_init(record, getparent(id), RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
+    else
+        return isentry(&files[index - 2], id) && stat(getid(&files[index - 2]), record);
+
+    return 1;
+
+}
+
 static unsigned int readrecords(unsigned int id, struct record *records, unsigned int count, unsigned int offset)
 {
 
     unsigned int max = count / sizeof (struct record);
-    unsigned int index = 0;
+    unsigned int found = 0;
     unsigned int n = 0;
     unsigned int i;
 
     for (i = 0; i < MEMSRV_FILES + 2 && n < max; i++)
     {
 
-        if (i < 2 || isentry(&files[i - 2], id))
+        if (fillrecord(&records[n], id, i))
         {
 
-            index++;
+            found++;
 
-            if (index > offset)
+            if (found > offset)
             {
 
-                struct record *record = &records[n];
-
-                if (i == 0)
-                    record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
-                else if (i == 1)
-                    record_init(record, getparent(id), RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
-                else
-                    stat(getid(&files[i - 2]), record);
-
-                record->offset = index;
+                records[n].offset = found;
                 n++;
 
             }
