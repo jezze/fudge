@@ -12,6 +12,7 @@ unsigned int *framebuffer;
 unsigned int wmax, hmax, wmid, hmid;
 static struct keys keys;
 static unsigned int framecount;
+static unsigned int video;
 
 unsigned int inperiod(unsigned int frame, unsigned int start, unsigned int end)
 {
@@ -79,7 +80,20 @@ static void onchange(struct message *message)
 {
 
     if (framebuffer)
+    {
+
+        struct message_videoflush videoflush;
+
         render(framecount++);
+
+        videoflush.x = 0;
+        videoflush.y = 0;
+        videoflush.width = wmax;
+        videoflush.height = hmax;
+
+        channel_send(video, MESSAGE_TYPE_VIDEOFLUSH, sizeof (struct message_videoflush), &videoflush);
+
+    }
 
 }
 
@@ -112,8 +126,9 @@ static void onmain(struct message *message)
 
     unsigned int keyboard = channel_lookup(config_getstring("keyboard-service"));
     unsigned int timer = channel_lookup(config_getstring("timer-service"));
-    unsigned int video = channel_lookup(config_getstring("video-service"));
     unsigned int wm = channel_lookup(config_getstring("wm-service"));
+
+    video = channel_lookup(config_getstring("video-service"));
 
     if (wm)
     {
