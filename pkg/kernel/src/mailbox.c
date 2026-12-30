@@ -2,10 +2,8 @@
 #include "node.h"
 #include "task.h"
 #include "mmap.h"
-#include "pool.h"
 #include "service.h"
 #include "mailbox.h"
-#include "kernel.h"
 #include "debug.h"
 #include "page.h"
 
@@ -23,7 +21,7 @@ static void reset(struct mailbox *mailbox)
 
     spinlock_acquire(&mailbox->spinlock);
 
-    mailbox->itask = 0;
+    mailbox->task = 0;
     mailbox->ichannel = 0;
     mailbox->pending = 0;
 
@@ -41,16 +39,16 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
 {
 
     unsigned int status = MESSAGE_RETRY;
-    unsigned int itask;
+    struct task *task;
 
     spinlock_acquire(&mailbox->spinlock);
 
-    itask = mailbox->itask;
+    task = mailbox->task;
 
     if (mailbox->pending == source)
         mailbox->pending = 0;
 
-    if (!itask)
+    if (!task)
         status = MESSAGE_FAILED;
     else if (unpromised(mailbox) > keep)
     {
@@ -69,7 +67,7 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
     spinlock_release(&mailbox->spinlock);
 
     if (status == MESSAGE_OK)
-        task_signal(pool_gettask(itask), TASK_SIGNAL_UNBLOCK);
+        task_signal(task, TASK_SIGNAL_UNBLOCK);
 
     return status;
 
@@ -99,16 +97,16 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned 
 
 }
 
-unsigned int mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source)
+struct task *mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source)
 {
 
-    unsigned int itask;
+    struct task *task;
 
     spinlock_acquire(&mailbox->spinlock);
 
-    itask = mailbox->itask;
+    task = mailbox->task;
 
-    if (itask)
+    if (task)
         list_add_unsafe(&mailbox->queued, item);
 
     if (mailbox->pending == source)
@@ -116,10 +114,10 @@ unsigned int mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsi
 
     spinlock_release(&mailbox->spinlock);
 
-    if (itask)
-        task_signal(pool_gettask(itask), TASK_SIGNAL_UNBLOCK);
+    if (task)
+        task_signal(task, TASK_SIGNAL_UNBLOCK);
 
-    return itask;
+    return task;
 
 }
 
@@ -163,14 +161,14 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
     if (item)
     {
 
-        page_picked(mailbox->itask, page, (unsigned long)box);
+        page_picked(mailbox->task->id, page, (unsigned long)box);
 
         return MESSAGE_OK;
 
     }
 
     if (flags & MESSAGE_FLAG_BLOCK)
-        task_signal(pool_gettask(mailbox->itask), TASK_SIGNAL_BLOCK);
+        task_signal(mailbox->task, TASK_SIGNAL_BLOCK);
 
     return MESSAGE_RETRY;
 
@@ -179,9 +177,9 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 static unsigned int place(unsigned int target, struct message *message)
 {
 
-    struct mailbox *mailbox = pool_getnodemailbox(target);
+    struct node *node = node_get(target);
 
-    return (mailbox) ? mailbox_place(mailbox, 0, message->source, message->type, message->length, message->data) : MESSAGE_FAILED;
+    return (node) ? mailbox_place(node->data, 0, message->source, message->type, message->length, message->data) : MESSAGE_FAILED;
 
 }
 
@@ -239,12 +237,12 @@ void mailbox_fail(struct mailbox *mailbox, unsigned int target)
 
 }
 
-void mailbox_connect(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel)
+void mailbox_connect(struct mailbox *mailbox, struct task *task, unsigned int ichannel)
 {
 
     node_attach(&mailbox->node);
 
-    mailbox->itask = itask;
+    mailbox->task = task;
     mailbox->ichannel = ichannel;
 
 }

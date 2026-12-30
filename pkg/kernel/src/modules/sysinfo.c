@@ -195,13 +195,14 @@ static unsigned int writemailboxes(void)
     {
 
         struct mailbox *mailbox = pool_getmailbox(i);
+        struct task *task = mailbox->task;
         unsigned int nmessages = mailbox->slots - mailbox->free.count;
 
-        if (!mailbox->itask)
+        if (!task)
             continue;
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
-        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      itask \"%u\"\n", &mailbox->itask);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      itask \"%u\"\n", &task->id);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      ichannel \"%u\"\n", &mailbox->ichannel);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      inode \"%u\"\n", &mailbox->node.inode);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      nmessages \"%u\"\n", &nmessages);

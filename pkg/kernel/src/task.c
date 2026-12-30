@@ -105,11 +105,13 @@ void task_reset(struct task *task)
 
 }
 
-void task_init(struct task *task)
+void task_init(struct task *task, unsigned int id)
 {
 
     spinlock_init(&task->spinlock);
     task_reset(task);
+
+    task->id = id;
 
 }
 

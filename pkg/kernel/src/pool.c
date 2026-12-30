@@ -106,7 +106,7 @@ struct task *pool_getnodetask(unsigned int inode)
 
     struct mailbox *mailbox = pool_getnodemailbox(inode);
 
-    return (mailbox) ? pool_gettask(mailbox->itask) : 0;
+    return (mailbox) ? mailbox->task : 0;
 
 }
 
@@ -235,7 +235,7 @@ void pool_setup(void)
 
         struct taskrow *taskrow = &taskrows[i];
 
-        task_init(&taskrow->task);
+        task_init(&taskrow->task, i);
         list_inititem(&taskrow->item, taskrow);
         list_add(&freetasks, &taskrow->item);
 

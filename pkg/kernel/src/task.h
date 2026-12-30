@@ -32,6 +32,7 @@ struct task
     struct task_signals signals;
     struct task_thread thread;
     struct spinlock spinlock;
+    unsigned int id;
     unsigned int state;
     unsigned long mmap;
     unsigned int parent;
@@ -46,4 +47,4 @@ void task_signal(struct task *task, unsigned int signal);
 unsigned int task_transition(struct task *task, unsigned int from, unsigned int to);
 void task_load(struct task *task, unsigned long mmap, unsigned long ip, unsigned long sp);
 void task_reset(struct task *task);
-void task_init(struct task *task);
+void task_init(struct task *task, unsigned int id);
