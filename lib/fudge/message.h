@@ -59,6 +59,8 @@
 #define MESSAGE_TYPE_VIDEOFLUSH         0x35
 #define MESSAGE_TYPE_TIMERREQUEST       0x36
 #define MESSAGE_TYPE_TIMEREXPIRE        0x37
+#define MESSAGE_TYPE_VIDEORESOURCE      0x38
+#define MESSAGE_TYPE_VIDEOSUBMIT        0x39
 #define MESSAGE_TYPE_POWEROFF           0x3B
 #define MESSAGE_TYPE_REBOOT             0x3C
 #define MESSAGE_TYPE_BATTERYINFO        0x3D
@@ -254,6 +256,18 @@ struct message_videoflush
 
     unsigned int x;
     unsigned int y;
+    unsigned int width;
+    unsigned int height;
+
+};
+
+struct message_videoresource
+{
+
+    unsigned int id;
+    unsigned int target;
+    unsigned int format;
+    unsigned int bind;
     unsigned int width;
     unsigned int height;
 

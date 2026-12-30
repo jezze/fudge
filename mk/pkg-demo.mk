@@ -1,7 +1,9 @@
 DEMO_BIN:=\
+    $(DIR_PKG)/demo/src/cube3d \
     $(DIR_PKG)/demo/src/demo \
 
 DEMO_MQ:=\
+    $(DIR_PKG)/demo/mq/cube3d.mqs \
     $(DIR_PKG)/demo/mq/demo.mqs \
 
 PKG_demo:=$(call PKGFILES,bin,$(DEMO_BIN)) $(call PKGFILES,data/mq,$(DEMO_MQ))

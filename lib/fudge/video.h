@@ -1,4 +1,6 @@
 #define VIDEO_MODES                     16
+#define VIDEO_RESOURCES                 16
+#define VIDEO_SCREEN                    1
 
 struct video_mode
 {

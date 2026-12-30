@@ -17,6 +17,7 @@ fudge.tar
 report.xml
 pkg/asm/src/asm
 pkg/browser/src/browser
+pkg/demo/src/cube3d
 pkg/demo/src/demo
 pkg/doom/src/doom
 pkg/gameboy/src/gameboy

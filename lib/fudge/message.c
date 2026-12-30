@@ -38,6 +38,7 @@ unsigned int message_isdata(unsigned int type)
     case MESSAGE_TYPE_QUERYREQUEST:
     case MESSAGE_TYPE_QUERYRESPONSE:
     case MESSAGE_TYPE_VIDEOCMAP:
+    case MESSAGE_TYPE_VIDEOSUBMIT:
     case MESSAGE_TYPE_LOGINFO:
     case MESSAGE_TYPE_STATRESPONSE:
     case MESSAGE_TYPE_WMTEXT:
@@ -152,6 +153,9 @@ void *message_validate(struct message *message)
 
     case MESSAGE_TYPE_VIDEOFLUSH:
         return checksize(message, sizeof (struct message_videoflush));
+
+    case MESSAGE_TYPE_VIDEORESOURCE:
+        return checksize(message, sizeof (struct message_videoresource));
 
     case MESSAGE_TYPE_COREISOLATE:
     case MESSAGE_TYPE_CORERESTORE:

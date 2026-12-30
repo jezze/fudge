@@ -167,6 +167,22 @@ static unsigned int onvideoflush(struct video_interface *interface, struct messa
 
 }
 
+static unsigned int onvideoresource(struct video_interface *interface, struct message *message)
+{
+
+    struct message_videoresource *videoresource = message_validate(message);
+
+    return (interface->createresource && videoresource && interface->createresource(videoresource)) ? MESSAGE_OK : MESSAGE_FAILED;
+
+}
+
+static unsigned int onvideosubmit(struct video_interface *interface, struct message *message)
+{
+
+    return (interface->submit && interface->submit(message->length, message->data)) ? MESSAGE_OK : MESSAGE_FAILED;
+
+}
+
 static unsigned int place(unsigned int target, struct message *message)
 {
 
@@ -189,6 +205,12 @@ static unsigned int place(unsigned int target, struct message *message)
 
         case MESSAGE_TYPE_VIDEOFLUSH:
             return onvideoflush(node->data, message);
+
+        case MESSAGE_TYPE_VIDEORESOURCE:
+            return onvideoresource(node->data, message);
+
+        case MESSAGE_TYPE_VIDEOSUBMIT:
+            return onvideosubmit(node->data, message);
 
         }
 
@@ -235,6 +257,8 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
     interface->setcmap = setcmap;
     interface->setmode = setmode;
     interface->flush = 0;
+    interface->createresource = 0;
+    interface->submit = 0;
     interface->checkmode = 0;
     interface->detect = 0;
     interface->disable = 0;

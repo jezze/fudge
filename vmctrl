@@ -108,8 +108,11 @@ cmd_run() {
                 virtio)
                     cmd="${cmd} -vga none -machine i8042=off -device virtio-gpu-pci -device virtio-keyboard-pci -device virtio-mouse-pci"
                     ;;
+                virgl)
+                    cmd="${cmd} -vga none -machine i8042=off -device virtio-gpu-gl-pci -display gtk,gl=on -device virtio-keyboard-pci -device virtio-mouse-pci"
+                    ;;
                 *)
-                    error "Unknown display: ${display} (std or virtio)"
+                    error "Unknown display: ${display} (std, virtio or virgl)"
                     ;;
             esac
             ;;
@@ -497,7 +500,7 @@ cmd_help() {
     echo "        -s ahci, ide, nvme, usb or virtio (default virtio, disk fudge.qcow2), sd on arm (the only one there)"
     echo "        -n rtl8139 or virtio (default virtio, qemu user networking, -t for tap), smc91c111 on arm (the only one there)"
     echo "        -a ac97 or virtio (default ac97, virtio on m68k and riscv, none on arm), -o pa, pipewire, alsa or wav (default pa)"
-    echo "        -g std or virtio (default std; virtio also swaps PS/2 for a virtio keyboard and mouse), x86 only"
+    echo "        -g std, virtio or virgl (default std; virtio and virgl also swap PS/2 for a virtio keyboard and mouse, virgl has 3D), x86 only"
     echo "        -x x86, x86_64, aarch64, arm, m68k, riscv32 or riscv64 (default x86; arm has kernel debug output on the second serial port, in qemu's window)"
     echo "    nat <interface>"
     echo "    connect"

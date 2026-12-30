@@ -7,7 +7,9 @@
 #include "virtio.h"
 
 #define BPP                             4
-#define RESOURCE                        1
+#define CONTEXT                         1
+#define CONTEXTNAMESIZE                 64
+#define FEATURE_VIRGL                   (1 << 0)
 #define POLLS                           0x1000000
 #define SCANOUTS                        16
 #define CMD_GETDISPLAYINFO              0x0100
@@ -17,6 +19,11 @@
 #define CMD_RESOURCEFLUSH               0x0104
 #define CMD_TRANSFERTOHOST2D            0x0105
 #define CMD_RESOURCEATTACHBACKING       0x0106
+#define CMD_CONTEXTCREATE               0x0200
+#define CMD_CONTEXTDESTROY              0x0201
+#define CMD_CONTEXTATTACHRESOURCE       0x0202
+#define CMD_RESOURCECREATE3D            0x0204
+#define CMD_SUBMIT3D                    0x0207
 #define RESPONSE_OKNODATA               0x1100
 #define RESPONSE_OKDISPLAYINFO          0x1101
 #define FORMAT_B8G8R8X8                 2
@@ -126,6 +133,61 @@ struct flush
 
 };
 
+struct context
+{
+
+    struct header header;
+    unsigned int length;
+    unsigned int capset;
+    char name[CONTEXTNAMESIZE];
+
+};
+
+struct contextresource
+{
+
+    struct header header;
+    unsigned int resource;
+    unsigned int padding;
+
+};
+
+struct create3d
+{
+
+    struct header header;
+    unsigned int resource;
+    unsigned int target;
+    unsigned int format;
+    unsigned int bind;
+    unsigned int width;
+    unsigned int height;
+    unsigned int depth;
+    unsigned int layers;
+    unsigned int lastlevel;
+    unsigned int samples;
+    unsigned int flags;
+    unsigned int padding;
+
+};
+
+struct submit
+{
+
+    struct header header;
+    unsigned int length;
+    unsigned int padding;
+
+};
+
+struct submission
+{
+
+    struct submit submit;
+    unsigned char data[MESSAGE_SIZE];
+
+};
+
 static struct base_driver driver;
 static struct video_interface videointerface;
 static struct spinlock spinlock;
@@ -133,6 +195,10 @@ static struct virtio_queue queue;
 static unsigned char memory[VIRTIO_QUEUEMEMORY];
 static struct virtio_device device;
 static struct displayinfo response;
+static struct submission submission;
+static unsigned int resources[VIDEO_RESOURCES];
+static unsigned int virgl;
+static unsigned int context;
 static unsigned int ready;
 static unsigned int created;
 
@@ -202,14 +268,14 @@ static void getdisplayinfo(void)
 
 }
 
-static void unref(void)
+static void unref(unsigned int resource)
 {
 
     struct unref request;
 
     setheader(&request.header, CMD_RESOURCEUNREF);
 
-    request.resource = virtio_le32(RESOURCE);
+    request.resource = virtio_le32(resource);
     request.padding = 0;
 
     command(&request, sizeof (struct unref));
@@ -223,7 +289,7 @@ static unsigned int create(unsigned int width, unsigned int height)
 
     setheader(&request.header, CMD_RESOURCECREATE2D);
 
-    request.resource = virtio_le32(RESOURCE);
+    request.resource = virtio_le32(VIDEO_SCREEN);
     request.format = virtio_le32((virtio_le32(1) == 1) ? FORMAT_B8G8R8X8 : FORMAT_X8R8G8B8);
     request.width = virtio_le32(width);
     request.height = virtio_le32(height);
@@ -239,7 +305,7 @@ static unsigned int attach(unsigned long address, unsigned int length)
 
     setheader(&request.header, CMD_RESOURCEATTACHBACKING);
 
-    request.resource = virtio_le32(RESOURCE);
+    request.resource = virtio_le32(VIDEO_SCREEN);
     request.count = virtio_le32(1);
     request.addresslow = virtio_le32(address);
     request.addresshigh = virtio_le32((address >> 16) >> 16);
@@ -276,7 +342,7 @@ static void transfer(unsigned int x, unsigned int y, unsigned int width, unsigne
 
     request.offsetlow = virtio_le32(offset);
     request.offsethigh = 0;
-    request.resource = virtio_le32(RESOURCE);
+    request.resource = virtio_le32(VIDEO_SCREEN);
     request.padding = 0;
 
     command(&request, sizeof (struct transfer));
@@ -291,10 +357,127 @@ static void flush(unsigned int x, unsigned int y, unsigned int width, unsigned i
     setheader(&request.header, CMD_RESOURCEFLUSH);
     setrect(&request.rect, x, y, width, height);
 
-    request.resource = virtio_le32(RESOURCE);
+    request.resource = virtio_le32(VIDEO_SCREEN);
     request.padding = 0;
 
     command(&request, sizeof (struct flush));
+
+}
+
+static unsigned int createcontext(void)
+{
+
+    struct context request;
+
+    buffer_clear(&request, sizeof (struct context));
+    setheader(&request.header, CMD_CONTEXTCREATE);
+
+    request.header.context = virtio_le32(CONTEXT);
+
+    return command(&request, sizeof (struct context));
+
+}
+
+static void destroycontext(void)
+{
+
+    struct header request;
+
+    setheader(&request, CMD_CONTEXTDESTROY);
+
+    request.context = virtio_le32(CONTEXT);
+
+    command(&request, sizeof (struct header));
+
+}
+
+static unsigned int attachresource(unsigned int resource)
+{
+
+    struct contextresource request;
+
+    setheader(&request.header, CMD_CONTEXTATTACHRESOURCE);
+
+    request.header.context = virtio_le32(CONTEXT);
+    request.resource = virtio_le32(resource);
+    request.padding = 0;
+
+    return command(&request, sizeof (struct contextresource));
+
+}
+
+static unsigned int create3d(struct message_videoresource *videoresource)
+{
+
+    struct create3d request;
+
+    setheader(&request.header, CMD_RESOURCECREATE3D);
+
+    request.header.context = virtio_le32(CONTEXT);
+    request.resource = virtio_le32(videoresource->id);
+    request.target = virtio_le32(videoresource->target);
+    request.format = virtio_le32(videoresource->format);
+    request.bind = virtio_le32(videoresource->bind);
+    request.width = virtio_le32(videoresource->width);
+    request.height = virtio_le32(videoresource->height);
+    request.depth = virtio_le32(1);
+    request.layers = virtio_le32(1);
+    request.lastlevel = 0;
+    request.samples = 0;
+    request.flags = 0;
+    request.padding = 0;
+
+    return command(&request, sizeof (struct create3d));
+
+}
+
+static unsigned int submit(unsigned int count, void *data)
+{
+
+    setheader(&submission.submit.header, CMD_SUBMIT3D);
+    buffer_copy(submission.data, data, count);
+
+    submission.submit.header.context = virtio_le32(CONTEXT);
+    submission.submit.length = virtio_le32(count);
+    submission.submit.padding = 0;
+
+    return command(&submission, sizeof (struct submit) + count);
+
+}
+
+static void enable(unsigned int width, unsigned int height)
+{
+
+    created = create(width, height) && attach(ARCH_FRAMEBUFFER_BASE, width * height * BPP) && setscanout(width, height, VIDEO_SCREEN);
+
+    if (created && virgl)
+        context = createcontext() && attachresource(VIDEO_SCREEN);
+
+}
+
+static void disable(void)
+{
+
+    unsigned int i;
+
+    if (created && virgl)
+        destroycontext();
+
+    for (i = 0; i < VIDEO_RESOURCES; i++)
+    {
+
+        if (resources[i])
+            unref(i);
+
+        resources[i] = 0;
+
+    }
+
+    if (created)
+        unref(VIDEO_SCREEN);
+
+    context = 0;
+    created = 0;
 
 }
 
@@ -313,11 +496,8 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
 
     spinlock_acquire(&spinlock);
 
-    if (created)
-        unref();
-
-    created = create(width, height) && attach(ARCH_FRAMEBUFFER_BASE, width * height * BPP) && setscanout(width, height, RESOURCE);
-
+    disable();
+    enable(width, height);
     spinlock_release(&spinlock);
 
     if (created)
@@ -337,15 +517,9 @@ static void videointerface_disable(void)
     spinlock_acquire(&spinlock);
 
     if (created)
-    {
-
         setscanout(0, 0, 0);
-        unref();
 
-        created = 0;
-
-    }
-
+    disable();
     spinlock_release(&spinlock);
 
 }
@@ -369,6 +543,50 @@ static void videointerface_flush(unsigned int x, unsigned int y, unsigned int wi
 
 }
 
+static unsigned int videointerface_createresource(struct message_videoresource *videoresource)
+{
+
+    unsigned int id = videoresource->id;
+    unsigned int status = 0;
+
+    spinlock_acquire(&spinlock);
+
+    if (context && id > VIDEO_SCREEN && id < VIDEO_RESOURCES && !resources[id])
+    {
+
+        resources[id] = create3d(videoresource);
+        status = resources[id] && attachresource(id);
+
+    }
+
+    spinlock_release(&spinlock);
+
+    return status;
+
+}
+
+static unsigned int videointerface_submit(unsigned int count, void *data)
+{
+
+    unsigned int status = 0;
+
+    spinlock_acquire(&spinlock);
+
+    if (context && count && count <= MESSAGE_SIZE)
+    {
+
+        status = submit(count, data);
+
+        flush(0, 0, videointerface.state->width, videointerface.state->height);
+
+    }
+
+    spinlock_release(&spinlock);
+
+    return status;
+
+}
+
 static void driver_init(unsigned int id)
 {
 
@@ -387,7 +605,7 @@ static void driver_reset(unsigned int id)
     if (!virtio_setup(&device, id))
         return;
 
-    virtio_negotiate(&device, 0);
+    virgl = virtio_negotiate(&device, FEATURE_VIRGL);
 
     if (!virtio_setqueue(&queue, &device, 0, memory) || queue.size < 2)
         return;
@@ -410,6 +628,14 @@ static void driver_attach(unsigned int id)
     videointerface.checkmode = videointerface_checkmode;
     videointerface.disable = videointerface_disable;
 
+    if (virgl)
+    {
+
+        videointerface.createresource = videointerface_createresource;
+        videointerface.submit = videointerface_submit;
+
+    }
+
     virtio_setstatus(&device, VIRTIO_STATUS_DRIVEROK);
     getdisplayinfo();
     video_registerinterface(&videointerface);
@@ -423,10 +649,10 @@ static void driver_detach(unsigned int id)
         return;
 
     video_unregisterinterface(&videointerface);
+    videointerface_disable();
     virtio_reset(&device);
 
     ready = 0;
-    created = 0;
 
 }
 
