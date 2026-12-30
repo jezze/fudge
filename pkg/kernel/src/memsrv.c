@@ -9,7 +9,6 @@
 #include "page.h"
 
 #define ROOT                            1
-#define FILEPAGES                       (MEMSRV_FILESIZE / MEMSRV_PAGESIZE)
 #define NONE                            0xFFFFFFFF
 
 struct file
@@ -146,7 +145,7 @@ static unsigned int grow(struct file *file, unsigned int size)
     unsigned int have = countpages(file->size);
     unsigned int need = countpages(size);
 
-    if (need > FILEPAGES || need - have > nfree || (file->pinned && need > have))
+    if (size > MEMSRV_FILESIZE || need - have > nfree || (file->pinned && need > have))
         return 0;
 
     for (; have < need; have++)
