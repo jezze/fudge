@@ -238,6 +238,25 @@ static unsigned int placemessage(struct task *task, unsigned int target, struct 
 
 }
 
+static unsigned int placefrom(struct mailbox *mailbox, unsigned int target, struct message *message)
+{
+
+    unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, target) : MESSAGE_OK;
+
+    if (status == MESSAGE_OK)
+    {
+
+        status = placemessage(mailbox->task, target, message);
+
+        if (status != MESSAGE_OK)
+            mailbox_release(mailbox, target);
+
+    }
+
+    return status;
+
+}
+
 static unsigned int place(unsigned int itask, void *stack)
 {
 
@@ -253,22 +272,13 @@ static unsigned int place(unsigned int itask, void *stack)
         {
 
             struct mailbox *targetbox = pool_getnodemailbox(args->target);
-            unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
+            struct message message;
+            unsigned int status;
 
-            if (status == MESSAGE_OK)
-            {
+            message_init(&message, args->event, mailbox->node.inode, args->count, args->data);
 
-                struct message message;
-
-                message_init(&message, args->event, mailbox->node.inode, args->count, args->data);
-
-                message.page = args->page;
-                status = placemessage(task, args->target, &message);
-
-            }
-
-            if (status != MESSAGE_OK)
-                mailbox_release(mailbox, args->target);
+            message.page = args->page;
+            status = placefrom(mailbox, args->target, &message);
 
             if (status == MESSAGE_RETRY)
                 task_signal(task, TASK_SIGNAL_YIELD);
