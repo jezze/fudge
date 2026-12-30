@@ -211,13 +211,6 @@ static void onnotification(unsigned int id, void *data, unsigned int count)
 
 }
 
-static void ethernetinterface_getmac(unsigned char address[6])
-{
-
-    buffer_copy(address, mac, MACSIZE);
-
-}
-
 static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 {
 
@@ -291,7 +284,8 @@ static void driver_attach(unsigned int id)
 
     }
 
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
+    ethernet_initinterface(&ethernetinterface, ethernetinterface_send);
+    buffer_copy(ethernetinterface.state->address, mac, MACSIZE);
     ethernet_registerinterface(&ethernetinterface);
     usb_listen(id, onnotification);
 

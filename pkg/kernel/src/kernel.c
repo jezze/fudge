@@ -20,24 +20,6 @@ static void (*assigncorecallback)(unsigned int itask);
 static struct resource events;
 static struct service eventservice;
 
-static unsigned int operands_place(unsigned int target, struct message *message)
-{
-
-    switch (message->type)
-    {
-
-    case MESSAGE_TYPE_LINK:
-        return kernel_linknode(&events, message->source);
-
-    case MESSAGE_TYPE_UNLINK:
-        return kernel_unlinknode(&events, message->source);
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
 static struct core *getcore0(void)
 {
 
@@ -537,6 +519,31 @@ unsigned int kernel_announce(unsigned int inode, char *name)
 
 }
 
+unsigned int kernel_placelink(unsigned int target, struct message *message)
+{
+
+    struct resource *resource = pool_getnoderesource(target);
+
+    if (resource)
+    {
+
+        switch (message->type)
+        {
+
+        case MESSAGE_TYPE_LINK:
+            return kernel_linknode(resource, message->source);
+
+        case MESSAGE_TYPE_UNLINK:
+            return kernel_unlinknode(resource, message->source);
+
+        }
+
+    }
+
+    return MESSAGE_FAILED;
+
+}
+
 void kernel_notify(struct resource *resource, unsigned int event, unsigned int count, void *data)
 {
 
@@ -732,7 +739,7 @@ void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsign
 void kernel_setupevents(void)
 {
 
-    resource_init(&events, 0, 0, operands_place);
+    resource_init(&events, 0, 0, kernel_placelink);
     service_init(&eventservice, "kernel");
     service_register(&eventservice, pool_attachnode(&events));
 

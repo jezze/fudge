@@ -97,7 +97,7 @@ esac
 
 case "${arch}" in
     aarch64|arm|m68k|riscv32|riscv64)
-        ramdisk=$(sed -n 's/^#define ARCH_RAMDISK_BASE *\(.*ARCH_RAMBASE + \)*\(0x[0-9A-F]*\).*/\2/p' src/kernel/${arch}/arch.h)
+        ramdisk=$(sed -n 's/^#define ARCH_RAMDISK_BASE *\(.*ARCH_RAMBASE + \)*\(0x[0-9A-F]*\).*/\2/p' pkg/kernel/src/${arch}/arch.h)
         cmd="${cmd} -kernel fudge -device loader,file=fudge.test.cpio,addr=${ramdisk},force-raw=on"
         ;;
 esac

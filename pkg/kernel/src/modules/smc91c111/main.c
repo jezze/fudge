@@ -134,20 +134,6 @@ static void handleirq(unsigned int irq)
 
 }
 
-static void ethernetinterface_getmac(unsigned char address[6])
-{
-
-    unsigned int i;
-
-    setbank(1);
-
-    for (i = 0; i < 6; i++)
-        address[i] = regs[REG1_ADDRESS + i];
-
-    setbank(2);
-
-}
-
 static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 {
 
@@ -200,7 +186,7 @@ static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
+    ethernet_initinterface(&ethernetinterface, ethernetinterface_send);
 
 }
 
@@ -213,6 +199,8 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 
 static void driver_reset(unsigned int id)
 {
+
+    unsigned int i;
 
     regs = (volatile unsigned char *)platform_getbase(id);
 
@@ -228,6 +216,11 @@ static void driver_reset(unsigned int id)
     setbank(0);
     write16(REG0_TCR, REG0_TCR_TXENABLE | REG0_TCR_PAD);
     write16(REG0_RCR, REG0_RCR_RXENABLE | REG0_RCR_STRIPCRC);
+    setbank(1);
+
+    for (i = 0; i < ETHERNET_ADDRESSSIZE; i++)
+        ethernetinterface.state->address[i] = regs[REG1_ADDRESS + i];
+
     setbank(2);
 
 }

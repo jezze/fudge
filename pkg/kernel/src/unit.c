@@ -1,33 +1,7 @@
 #include <fudge.h>
 #include "resource.h"
-#include "pool.h"
 #include "unit.h"
 #include "kernel.h"
-
-static unsigned int place(unsigned int target, struct message *message)
-{
-
-    struct resource *resource = pool_getnoderesource(target);
-
-    if (resource)
-    {
-
-        switch (message->type)
-        {
-
-        case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, message->source);
-
-        case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, message->source);
-
-        }
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
 
 void unit_notify(struct unit *unit)
 {
@@ -53,7 +27,7 @@ void unit_unregister(struct unit *unit)
 void unit_init(struct unit *unit, unsigned int type, char *name)
 {
 
-    resource_init(&unit->resource, RESOURCE_UNIT, unit, place);
+    resource_init(&unit->resource, RESOURCE_UNIT, unit, kernel_placelink);
     buffer_clear(unit->name, UNIT_NAMESIZE);
     buffer_copy(unit->name, name, cstring_length_zero(name));
 

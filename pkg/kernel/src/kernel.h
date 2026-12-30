@@ -19,6 +19,7 @@ void kernel_signal(unsigned int itask, unsigned int signal);
 unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data);
 unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page);
 unsigned int kernel_announce(unsigned int inode, char *name);
+unsigned int kernel_placelink(unsigned int target, struct message *message);
 void kernel_notify(struct resource *resource, unsigned int event, unsigned int count, void *data);
 void kernel_event(unsigned int event, unsigned int count, void *data);
 void kernel_starttask(unsigned int itask);

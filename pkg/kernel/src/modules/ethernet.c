@@ -32,12 +32,6 @@ static unsigned int operands_place(unsigned int target, struct message *message)
         switch (message->type)
         {
 
-        case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, message->source);
-
-        case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, message->source);
-
         case MESSAGE_TYPE_DATA:
             return ondata(resource->data, message);
 
@@ -45,7 +39,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
     }
 
-    return MESSAGE_FAILED;
+    return kernel_placelink(target, message);
 
 }
 
@@ -73,8 +67,6 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
-    interface->getmac(interface->state->address);
-    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -83,21 +75,18 @@ void ethernet_registerinterface(struct ethernet_interface *interface)
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
 
-    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    board_unreserve(interface->state);
 
 }
 
-void ethernet_initinterface(struct ethernet_interface *interface, void (*getmac)(unsigned char address[6]), unsigned int (*send)(void *buffer, unsigned int count))
+void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
 {
 
     resource_init(&interface->resource, RESOURCE_ETHERNETINTERFACE, interface, operands_place);
 
-    interface->state = board_reserve();
+    interface->state = board_reserve(&interface->resource);
     interface->state->connected = 1;
-    interface->getmac = getmac;
     interface->send = send;
 
 }

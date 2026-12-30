@@ -119,12 +119,14 @@ test/change
 test/config
 test/configpeer
 test/control
+test/crash
 test/cut
 test/deadlock
 test/disks
 test/emit
 test/expand
 test/files
+test/fill
 test/flood
 test/init
 test/isolate
@@ -133,9 +135,11 @@ test/pages
 test/peer
 test/pingpong
 test/pipe
+test/pipecrash
 test/pipes
 test/relay
 test/repeat
+test/request
 test/runner
 test/scribble
 test/sender
@@ -147,6 +151,8 @@ test/stack
 test/stage
 test/stale
 test/stress
+test/taskexit
 test/verify
 test/window0
 test/window1
+test/zombie

@@ -210,33 +210,6 @@ unsigned int ring_write_reverse(struct ring *ring, void *buffer, unsigned int co
 
 }
 
-unsigned int ring_overwrite(struct ring *ring, void *buffer, unsigned int count)
-{
-
-    if (count)
-    {
-
-        char *b = buffer;
-        unsigned int c;
-
-        for (c = 0; count--; c++)
-        {
-
-            ring->buffer[mask(ring, ring->head++)] = b[c];
-
-            if (ring_isfull(ring))
-                ring->tail++;
-
-        }
-
-        return c;
-
-    }
-
-    return 0;
-
-}
-
 unsigned int ring_each(struct ring *ring, char value)
 {
 

@@ -4,31 +4,6 @@
 
 static struct unit unit;
 
-static unsigned int operands_place(unsigned int target, struct message *message)
-{
-
-    struct resource *resource = pool_getnoderesource(target);
-
-    if (resource)
-    {
-
-        switch (message->type)
-        {
-
-        case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, message->source);
-
-        case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, message->source);
-
-        }
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
 static void setpoint(struct touch_point *point, struct touch_contact *contact, unsigned int time)
 {
 
@@ -156,7 +131,6 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
 void touch_registerinterface(struct touch_interface *interface)
 {
 
-    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -165,19 +139,17 @@ void touch_registerinterface(struct touch_interface *interface)
 void touch_unregisterinterface(struct touch_interface *interface)
 {
 
-    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    board_unreserve(interface->state);
 
 }
 
 void touch_initinterface(struct touch_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_TOUCHINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_TOUCHINTERFACE, interface, kernel_placelink);
 
-    interface->state = board_reserve();
+    interface->state = board_reserve(&interface->resource);
 
 }
 

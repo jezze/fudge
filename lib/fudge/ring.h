@@ -19,7 +19,6 @@ unsigned int ring_read_reverse(struct ring *ring, void *buffer, unsigned int cou
 unsigned int ring_readcopy(struct ring *ring, void *buffer, unsigned int count);
 unsigned int ring_write(struct ring *ring, void *buffer, unsigned int count);
 unsigned int ring_write_reverse(struct ring *ring, void *buffer, unsigned int count);
-unsigned int ring_overwrite(struct ring *ring, void *buffer, unsigned int count);
 unsigned int ring_each(struct ring *ring, char value);
 void ring_reset(struct ring *ring);
 void ring_init(struct ring *ring, unsigned int capacity, void *buffer);

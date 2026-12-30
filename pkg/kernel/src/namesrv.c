@@ -310,15 +310,9 @@ static unsigned int operands_place(unsigned int target, struct message *message)
     case MESSAGE_TYPE_WALKREQUEST:
         return onwalkrequest(message);
 
-    case MESSAGE_TYPE_LINK:
-        return kernel_linknode(&server, message->source);
-
-    case MESSAGE_TYPE_UNLINK:
-        return kernel_unlinknode(&server, message->source);
-
     }
 
-    return MESSAGE_FAILED;
+    return kernel_placelink(target, message);
 
 }
 

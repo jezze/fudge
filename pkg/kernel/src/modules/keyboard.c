@@ -9,31 +9,6 @@
 
 static struct unit unit;
 
-static unsigned int operands_place(unsigned int target, struct message *message)
-{
-
-    struct resource *resource = pool_getnoderesource(target);
-
-    if (resource)
-    {
-
-        switch (message->type)
-        {
-
-        case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, message->source);
-
-        case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, message->source);
-
-        }
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
 static unsigned char getlock(struct keyboard_interface *interface, unsigned char scancode)
 {
 
@@ -114,7 +89,7 @@ void keyboard_unregisterinterface(struct keyboard_interface *interface)
 void keyboard_initinterface(struct keyboard_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_KEYBOARDINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_KEYBOARDINTERFACE, interface, kernel_placelink);
 
     interface->extended = 0;
     interface->held = 0;

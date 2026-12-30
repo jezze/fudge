@@ -237,18 +237,6 @@ static void handleirq(unsigned int irq)
 
 }
 
-static void ethernetinterface_getmac(unsigned char address[6])
-{
-
-    address[0] = io_inb(io + REG_IDR0);
-    address[1] = io_inb(io + REG_IDR1);
-    address[2] = io_inb(io + REG_IDR2);
-    address[3] = io_inb(io + REG_IDR3);
-    address[4] = io_inb(io + REG_IDR4);
-    address[5] = io_inb(io + REG_IDR5);
-
-}
-
 static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 {
 
@@ -293,7 +281,7 @@ static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
+    ethernet_initinterface(&ethernetinterface, ethernetinterface_send);
 
 }
 
@@ -317,6 +305,12 @@ static void driver_reset(unsigned int id)
     enable();
     pci_setmaster(id);
 
+    ethernetinterface.state->address[0] = io_inb(io + REG_IDR0);
+    ethernetinterface.state->address[1] = io_inb(io + REG_IDR1);
+    ethernetinterface.state->address[2] = io_inb(io + REG_IDR2);
+    ethernetinterface.state->address[3] = io_inb(io + REG_IDR3);
+    ethernetinterface.state->address[4] = io_inb(io + REG_IDR4);
+    ethernetinterface.state->address[5] = io_inb(io + REG_IDR5);
     ethernetinterface.state->connected = islinked();
 
 }

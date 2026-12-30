@@ -202,13 +202,10 @@ static unsigned int operands_place(unsigned int target, struct message *message)
         switch (message->type)
         {
 
-        case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, message->source);
-
         case MESSAGE_TYPE_UNLINK:
             unlink(resource->data, message->source);
 
-            return kernel_unlinknode(resource, message->source);
+            break;
 
         case MESSAGE_TYPE_TIMERREQUEST:
             return ontimerrequest(resource->data, message);
@@ -217,7 +214,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
     }
 
-    return MESSAGE_FAILED;
+    return kernel_placelink(target, message);
 
 }
 
@@ -234,7 +231,6 @@ void timer_notifytick(struct timer_interface *interface)
 void timer_registerinterface(struct timer_interface *interface)
 {
 
-    board_setstate(pool_attachnode(&interface->resource), interface->state);
     resource_register(&interface->resource);
     unit_notify(&unit);
 
@@ -243,10 +239,8 @@ void timer_registerinterface(struct timer_interface *interface)
 void timer_unregisterinterface(struct timer_interface *interface)
 {
 
-    board_setstate(interface->resource.inode, 0);
     resource_unregister(&interface->resource);
     unit_notify(&unit);
-    board_unreserve(interface->state);
 
 }
 
@@ -270,7 +264,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     }
 
-    interface->state = board_reserve();
+    interface->state = board_reserve(&interface->resource);
     interface->state->hz = hz;
 
 }

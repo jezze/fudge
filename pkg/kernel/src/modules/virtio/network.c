@@ -23,7 +23,6 @@ static unsigned char rxmemory[VIRTIO_QUEUEMEMORY];
 static unsigned char txmemory[VIRTIO_QUEUEMEMORY];
 static unsigned char rxbuffers[RXBUFFERS][BUFFERSIZE];
 static unsigned char txbuffers[TXBUFFERS][BUFFERSIZE];
-static unsigned char mac[6];
 static struct virtio_device device;
 static unsigned int headersize;
 static unsigned int ready;
@@ -63,13 +62,6 @@ static void handleirq(unsigned int irq)
 
     virtio_notify(&rxqueue);
     ethernet_setconnected(&ethernetinterface, islinked());
-
-}
-
-static void ethernetinterface_getmac(unsigned char address[6])
-{
-
-    buffer_copy(address, mac, 6);
 
 }
 
@@ -141,9 +133,6 @@ static void driver_reset(unsigned int id)
 
         unsigned int i;
 
-        for (i = 0; i < 6; i++)
-            mac[i] = virtio_getconfig(&device, i);
-
         if (!virtio_setqueue(&rxqueue, &device, QUEUE_RX, rxmemory) || rxqueue.size < RXBUFFERS)
             return;
 
@@ -167,10 +156,15 @@ static void driver_reset(unsigned int id)
 static void driver_attach(unsigned int id)
 {
 
+    unsigned int i;
+
     if (!ready)
         return;
 
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_getmac, ethernetinterface_send);
+    ethernet_initinterface(&ethernetinterface, ethernetinterface_send);
+
+    for (i = 0; i < ETHERNET_ADDRESSSIZE; i++)
+        ethernetinterface.state->address[i] = virtio_getconfig(&device, i);
 
     ethernetinterface.state->connected = islinked();
 

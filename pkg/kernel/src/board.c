@@ -25,13 +25,6 @@ static void *getdata(unsigned int page)
 
 }
 
-static unsigned int getpage(void *state)
-{
-
-    return (state) ? ((unsigned long)state - (unsigned long)board) / PAGE_SIZE : 0;
-
-}
-
 void board_raise(unsigned int inode)
 {
 
@@ -39,14 +32,7 @@ void board_raise(unsigned int inode)
 
 }
 
-void board_setstate(unsigned int inode, void *state)
-{
-
-    board[inode % BOARD_SIZE].page = getpage(state);
-
-}
-
-void *board_reserve(void)
+void *board_reserve(struct resource *resource)
 {
 
     unsigned int page;
@@ -65,14 +51,19 @@ void *board_reserve(void)
 
     buffer_clear(getdata(page), PAGE_SIZE);
 
+    board[pool_attachnode(resource) % BOARD_SIZE].page = page;
+
     return getdata(page);
 
 }
 
-void board_unreserve(void *state)
+void board_unreserve(unsigned int inode)
 {
 
-    used[getpage(state)] = 0;
+    unsigned int page = board[inode % BOARD_SIZE].page;
+
+    board[inode % BOARD_SIZE].page = 0;
+    used[page] = 0;
 
 }
 
