@@ -193,7 +193,7 @@ static void resettask(unsigned int itask)
 
 }
 
-static unsigned int createtask(unsigned long base, unsigned int id)
+static unsigned int createtask(unsigned int iparent, unsigned long base, unsigned int id)
 {
 
     unsigned int ntask = pool_alloctask();
@@ -218,7 +218,7 @@ static unsigned int createtask(unsigned long base, unsigned int id)
 
             mapentry(directory, mmap, mmap_alloc(header, MMAP_TYPE_NORMAL, mmap, KERNEL_VMMAP, MMAP_SIZE, MMAP_FLAG_WRITEABLE));
             resettask(ntask);
-            kernel_starttask(ntask);
+            kernel_starttask(ntask, iparent);
 
             return inode;
 
@@ -237,7 +237,7 @@ static unsigned int spawn(unsigned int itask, void *stack)
 
     struct {void *caller; unsigned int target; unsigned int id;} *args = stack;
     unsigned long base = memsrv_getbase(args->target, args->id);
-    unsigned int inode = (base) ? createtask(base, args->id) : 0;
+    unsigned int inode = (base) ? createtask(itask, base, args->id) : 0;
 
     if (!inode)
         debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "spawn failed");
@@ -856,7 +856,7 @@ void arch_runinit(unsigned long address)
 {
 
     struct core *core = kernel_getcore();
-    unsigned int target = createtask(address, 0);
+    unsigned int target = createtask(0, address, 0);
 
     if (core)
         core_register(core);

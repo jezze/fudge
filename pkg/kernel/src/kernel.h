@@ -16,7 +16,7 @@ void kernel_despawn(unsigned int itask, unsigned int code);
 void kernel_signal(unsigned int itask, unsigned int signal);
 unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page);
 void kernel_announce(struct mailbox *mailbox, char *name);
-void kernel_starttask(unsigned int itask);
+void kernel_starttask(unsigned int itask, unsigned int iparent);
 unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap);
 void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsigned int itask));
 void kernel_setupevents(void);

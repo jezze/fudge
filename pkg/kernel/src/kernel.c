@@ -292,17 +292,16 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
 
 }
 
-void kernel_starttask(unsigned int itask)
+void kernel_starttask(unsigned int itask, unsigned int iparent)
 {
 
-    struct core *core = kernel_getcore();
     struct task *task = pool_gettask(itask);
-    struct mailbox *parent = (core) ? kernel_openchannel(core->itask, 0) : 0;
+    struct mailbox *parent = kernel_openchannel(iparent, 0);
 
     task->parent = (parent) ? parent->node.inode : 0;
 
-    if (transition(itask, TASK_STATE_DEAD, TASK_STATE_ASSIGNED))
-        assigncorecallback(itask);
+    kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
+    transition(itask, TASK_STATE_DEAD, TASK_STATE_BLOCKED);
 
 }
 
