@@ -1,7 +1,7 @@
 struct mouse_interface
 {
 
-    struct resource resource;
+    struct node node;
     struct mouse_state *state;
 
 };

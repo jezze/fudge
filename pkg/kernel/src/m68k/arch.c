@@ -593,7 +593,7 @@ void arch_runinit(unsigned int address)
     if (target)
     {
 
-        kernel_place(0, target, MESSAGE_TYPE_MAIN, 0, 0);
+        node_place(0, target, MESSAGE_TYPE_MAIN, 0, 0);
         arch_leave();
 
     }

@@ -1,7 +1,7 @@
 struct clock_interface
 {
 
-    struct resource resource;
+    struct node node;
     void (*gettime)(struct message_clockinfo *clockinfo);
 
 };

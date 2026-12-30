@@ -1,7 +1,7 @@
 struct console_interface
 {
 
-    struct resource resource;
+    struct node node;
     unsigned int width;
     unsigned int height;
     unsigned int color;

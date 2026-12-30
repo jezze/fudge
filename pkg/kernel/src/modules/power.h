@@ -1,7 +1,7 @@
 struct power_interface
 {
 
-    struct resource resource;
+    struct node node;
     unsigned int (*poweroff)(void);
     unsigned int (*reboot)(void);
 

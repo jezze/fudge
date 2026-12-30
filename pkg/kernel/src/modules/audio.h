@@ -1,7 +1,7 @@
 struct audio_interface
 {
 
-    struct resource resource;
+    struct node node;
     unsigned int rate;
     unsigned int channels;
     unsigned int bits;

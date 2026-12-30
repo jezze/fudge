@@ -23,22 +23,22 @@ static unsigned int ondata(struct console_interface *interface, struct message *
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_DATA:
-            return ondata(resource->data, message);
+            return ondata(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
@@ -54,7 +54,7 @@ void console_notifydata(struct console_interface *interface, void *buffer, unsig
 
         consoledata.count = buffer_write(consoledata.data, MESSAGE_CONSOLESIZE, (char *)buffer + offset, count - offset, 0);
 
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
+        node_notify(&interface->node, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
 
     }
 
@@ -105,21 +105,21 @@ void console_cursorhome(struct console_interface *interface)
 void console_registerinterface(struct console_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void console_unregisterinterface(struct console_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void console_initinterface(struct console_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
     interface->width = 0;
     interface->height = 0;

@@ -1,10 +1,9 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "mmap.h"
 #include "service.h"
 #include "task.h"
 #include "pool.h"
-#include "mailbox.h"
 #include "kernel.h"
 #include "memsrv.h"
 #include "page.h"
@@ -34,7 +33,7 @@ struct file
 };
 
 static struct spinlock spinlock;
-static struct resource server;
+static struct node server;
 static struct service service;
 static struct file files[MEMSRV_FILES];
 static unsigned int *next;
@@ -732,7 +731,7 @@ static unsigned int oncreaterequest(struct message *message)
 
         response.id = create((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count);
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_CREATERESPONSE, sizeof (struct message_createresponse), &response);
 
     }
 
@@ -753,7 +752,7 @@ static unsigned int onmaprequest(struct message *message)
 
         response.address = (file && pin(file)) ? getaddress(file->first) : 0;
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
 
     }
 
@@ -772,7 +771,7 @@ static unsigned int onmmaprequest(struct message *message)
 
         response.address = map(message->source, request->id, request->size);
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_MMAPRESPONSE, sizeof (struct message_mmapresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_MMAPRESPONSE, sizeof (struct message_mmapresponse), &response);
 
     }
 
@@ -791,7 +790,7 @@ static unsigned int onmunmaprequest(struct message *message)
 
         response.status = unmap(message->source, request->id);
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_MUNMAPRESPONSE, sizeof (struct message_munmapresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_MUNMAPRESPONSE, sizeof (struct message_munmapresponse), &response);
 
     }
 
@@ -839,7 +838,7 @@ static unsigned int onremoverequest(struct message *message)
 
         response.status = remove(request->parent, request->id);
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_REMOVERESPONSE, sizeof (struct message_removeresponse), &response);
 
     }
 
@@ -859,7 +858,7 @@ static unsigned int onstatrequest(struct message *message)
 
         response->count = stat(request->id, (struct record *)(response + 1));
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
 
     }
 
@@ -878,7 +877,7 @@ static unsigned int onwalkrequest(struct message *message)
 
         response.id = walk((request->parent) ? request->parent : ROOT, (char *)(request + 1), request->length);
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -909,7 +908,7 @@ static unsigned int onwriterequest(struct message *message)
 
         }
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
     }
 
@@ -1200,9 +1199,9 @@ void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned
 {
 
     spinlock_init(&spinlock);
-    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, operands_place);
     service_init(&service, "mem");
-    service_register(&service, pool_attachnode(&server));
+    service_register(&service, node_attach(&server));
 
     base = start;
     npages = (end - start) / MEMSRV_PAGESIZE;

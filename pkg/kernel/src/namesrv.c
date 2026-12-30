@@ -1,25 +1,23 @@
 #include <fudge.h>
-#include "resource.h"
-#include "pool.h"
+#include "node.h"
 #include "service.h"
 #include "unit.h"
 #include "mailbox.h"
-#include "kernel.h"
 #include "page.h"
 #include "namesrv.h"
 
 #define LISTRECORDS                     8
 #define TEXTSIZE                        32
 
-static struct resource server;
+static struct node server;
 static struct service service;
 
 static struct unit *getunit(unsigned int id)
 {
 
-    struct resource *resource = pool_getnoderesource(id);
+    struct node *node = node_get(id);
 
-    return (resource && resource->type == RESOURCE_UNIT) ? resource->data : 0;
+    return (node && node->type == NODE_UNIT) ? node->data : 0;
 
 }
 
@@ -35,7 +33,7 @@ static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
 
         unit = (inode) ? 0 : unit_find(name, length);
 
-        return (unit) ? pool_attachnode(&unit->resource) : inode;
+        return (unit) ? node_attach(&unit->node) : inode;
 
     }
 
@@ -46,9 +44,9 @@ static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
 
         char current[TEXTSIZE];
         unsigned int index = cstring_read_value(name, length, 10);
-        struct resource *device = (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? unit_findinterface(unit, index) : 0;
+        struct node *device = (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? unit_findinterface(unit, index) : 0;
 
-        return (device) ? pool_attachnode(device) : 0;
+        return (device) ? node_attach(device) : 0;
 
     }
 
@@ -93,18 +91,18 @@ static unsigned int initrootrecord(struct record *record, unsigned int index, un
     if (service)
         record_init(record, service->inode, RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(service->name), service->name);
     else if (unit)
-        record_init(record, pool_attachnode(&unit->resource), RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(unit->name), unit->name);
+        record_init(record, node_attach(&unit->node), RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(unit->name), unit->name);
 
     return service || unit;
 
 }
 
-static void initdevicerecord(struct record *record, struct resource *device, unsigned int index, unsigned int offset)
+static void initdevicerecord(struct record *record, struct node *device, unsigned int index, unsigned int offset)
 {
 
     char name[TEXTSIZE];
 
-    record_init(record, pool_attachnode(device), RECORD_TYPE_NORMAL, 0, offset, cstring_write_value(name, TEXTSIZE, index, 10, 0, 0), name);
+    record_init(record, node_attach(device), RECORD_TYPE_NORMAL, 0, offset, cstring_write_value(name, TEXTSIZE, index, 10, 0, 0), name);
 
 }
 
@@ -130,14 +128,14 @@ static unsigned int onreadrequest(struct message *message)
         for (i = request->offset; (root || unit) && c < LISTRECORDS && (c + 1) * sizeof (struct record) <= length; i++)
         {
 
-            struct resource *resource;
+            struct node *node;
 
             if (i < 2)
                 record_init(&records[c++], request->id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
             else if (root && initrootrecord(&records[c], i - 2, i + 1))
                 c++;
-            else if (unit && (resource = unit_findinterface(unit, i - 2)))
-                initdevicerecord(&records[c++], resource, i - 2, i + 1);
+            else if (unit && (node = unit_findinterface(unit, i - 2)))
+                initdevicerecord(&records[c++], node, i - 2, i + 1);
             else
                 break;
 
@@ -173,7 +171,7 @@ static unsigned int onstatrequest(struct message *message)
         else
             response->count = 0;
 
-        return kernel_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
+        return node_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
 
     }
 
@@ -192,7 +190,7 @@ static unsigned int onwalkrequest(struct message *message)
 
         response.id = walk(request->parent, request->length, (char *)(request + 1));
 
-        return kernel_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return node_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -217,24 +215,24 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
 void namesrv_notify(void)
 {
 
-    kernel_notify(&server, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&server, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
 void namesrv_setup(void)
 {
 
-    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, operands_place);
     service_init(&service, "namesrv");
     service_register(&service, MESSAGE_ROOT);
-    pool_setroot(&server);
+    node_setroot(&server);
 
 }
 

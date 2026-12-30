@@ -18,50 +18,50 @@ static unsigned int oninfo(struct battery_interface *interface, struct message *
     batteryinfo.design = (batteryinfo.present) ? interface->getdesign() : MESSAGE_BATTERY_UNKNOWN;
     batteryinfo.voltage = (batteryinfo.present) ? interface->getvoltage() : MESSAGE_BATTERY_UNKNOWN;
 
-    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_BATTERYINFO, sizeof (struct message_batteryinfo), &batteryinfo);
+    return node_place(interface->node.inode, message->source, MESSAGE_TYPE_BATTERYINFO, sizeof (struct message_batteryinfo), &batteryinfo);
 
 }
 
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
+            return oninfo(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
 void battery_registerinterface(struct battery_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void battery_unregisterinterface(struct battery_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void battery_initinterface(struct battery_interface *interface, unsigned int unit, unsigned int (*getpresent)(void), unsigned int (*getstate)(void), unsigned int (*getrate)(void), unsigned int (*getremaining)(void), unsigned int (*getfull)(void), unsigned int (*getdesign)(void), unsigned int (*getvoltage)(void))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
     interface->unit = unit;
     interface->getpresent = getpresent;

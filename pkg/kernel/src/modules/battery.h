@@ -1,7 +1,7 @@
 struct battery_interface
 {
 
-    struct resource resource;
+    struct node node;
     unsigned int unit;
     unsigned int (*getpresent)(void);
     unsigned int (*getstate)(void);

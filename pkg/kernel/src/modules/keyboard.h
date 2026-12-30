@@ -1,7 +1,7 @@
 struct keyboard_interface
 {
 
-    struct resource resource;
+    struct node node;
     unsigned int extended;
     unsigned char held;
     unsigned char locks;

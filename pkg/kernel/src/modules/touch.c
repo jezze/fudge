@@ -124,30 +124,30 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
     if (frame->button != (state->button & 1))
         state->button++;
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
 void touch_registerinterface(struct touch_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void touch_unregisterinterface(struct touch_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void touch_initinterface(struct touch_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, kernel_placelink);
+    node_init(&interface->node, NODE_INTERFACE, interface, node_placelink);
 
-    interface->state = board_reserve(&interface->resource);
+    interface->state = board_reserve(&interface->node);
 
 }
 

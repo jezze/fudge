@@ -17,7 +17,7 @@ O:=\
     $(DIR_PKG)/kernel/src/page.o \
     $(DIR_PKG)/kernel/src/board.o \
     $(DIR_PKG)/kernel/src/pool.o \
-    $(DIR_PKG)/kernel/src/resource.o \
+    $(DIR_PKG)/kernel/src/node.o \
     $(DIR_PKG)/kernel/src/service.o \
     $(DIR_PKG)/kernel/src/task.o \
     $(DIR_PKG)/kernel/src/unit.o \

@@ -150,7 +150,7 @@ static void expire(struct timer_interface *interface, unsigned int counter)
 
         timerexpire.id = entry->id;
 
-        switch (kernel_place(interface->resource.inode, entry->target, MESSAGE_TYPE_TIMEREXPIRE, sizeof (struct message_timerexpire), &timerexpire))
+        switch (node_place(interface->node.inode, entry->target, MESSAGE_TYPE_TIMEREXPIRE, sizeof (struct message_timerexpire), &timerexpire))
         {
 
         case MESSAGE_OK:
@@ -194,27 +194,27 @@ static unsigned int ontimerrequest(struct timer_interface *interface, struct mes
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_UNLINK:
-            unlink(resource->data, message->source);
+            unlink(node->data, message->source);
 
             break;
 
         case MESSAGE_TYPE_TIMERREQUEST:
-            return ontimerrequest(resource->data, message);
+            return ontimerrequest(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
@@ -223,7 +223,7 @@ void timer_notifytick(struct timer_interface *interface)
 
     interface->state->counter++;
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
     expire(interface, interface->state->counter);
 
 }
@@ -231,14 +231,14 @@ void timer_notifytick(struct timer_interface *interface)
 void timer_registerinterface(struct timer_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void timer_unregisterinterface(struct timer_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
@@ -247,7 +247,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     unsigned int i;
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
     spinlock_init(&interface->spinlock);
     list_init(&interface->free);
 
@@ -262,7 +262,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     }
 
-    interface->state = board_reserve(&interface->resource);
+    interface->state = board_reserve(&interface->node);
     interface->state->hz = hz;
 
 }

@@ -16,7 +16,7 @@ struct block_session
 struct block_interface
 {
 
-    struct resource resource;
+    struct node node;
     struct block_session sessions[8];
     unsigned int blocksize;
     unsigned int blockcount;

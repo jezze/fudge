@@ -24,29 +24,29 @@ static unsigned int ondata(struct ethernet_interface *interface, struct message 
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_DATA:
-            return ondata(resource->data, message);
+            return ondata(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
 void ethernet_notifydata(struct ethernet_interface *interface, void *buffer, unsigned int count)
 {
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_DATA, count, buffer);
+    node_notify(&interface->node, MESSAGE_TYPE_DATA, count, buffer);
 
 }
 
@@ -58,7 +58,7 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 
         interface->state->connected = connected;
 
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+        node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
     }
 
@@ -67,23 +67,23 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
-    interface->state = board_reserve(&interface->resource);
+    interface->state = board_reserve(&interface->node);
     interface->state->connected = 1;
     interface->send = send;
 

@@ -48,7 +48,7 @@ static unsigned int oninfo(struct block_interface *interface, struct message *me
         blockinfo.readbytes = interface->readbytes;
         blockinfo.writebytes = interface->writebytes;
 
-        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
+        return node_place(interface->node.inode, message->source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
 
     }
 
@@ -104,28 +104,28 @@ static unsigned int onblockrequest(struct block_interface *interface, struct mes
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
+            return oninfo(node->data, message);
 
         case MESSAGE_TYPE_BLOCKREADREQUEST:
-            return onblockrequest(resource->data, message, BLOCK_TYPE_READ);
+            return onblockrequest(node->data, message, BLOCK_TYPE_READ);
 
         case MESSAGE_TYPE_BLOCKWRITEREQUEST:
-            return onblockrequest(resource->data, message, BLOCK_TYPE_WRITE);
+            return onblockrequest(node->data, message, BLOCK_TYPE_WRITE);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
@@ -152,7 +152,7 @@ void block_session_done(struct block_interface *interface, struct block_session 
         interface->reads++;
         interface->readbytes += session->count;
 
-        kernel_place(interface->resource.inode, session->source, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response);
+        node_place(interface->node.inode, session->source, MESSAGE_TYPE_BLOCKREADRESPONSE, sizeof (struct message_blockresponse), &response);
 
         break;
 
@@ -160,7 +160,7 @@ void block_session_done(struct block_interface *interface, struct block_session 
         interface->writes++;
         interface->writebytes += session->count;
 
-        kernel_place(interface->resource.inode, session->source, MESSAGE_TYPE_BLOCKWRITERESPONSE, sizeof (struct message_blockresponse), &response);
+        node_place(interface->node.inode, session->source, MESSAGE_TYPE_BLOCKWRITERESPONSE, sizeof (struct message_blockresponse), &response);
 
         break;
 
@@ -173,21 +173,21 @@ void block_session_done(struct block_interface *interface, struct block_session 
 void block_registerinterface(struct block_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void block_unregisterinterface(struct block_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void block_initinterface(struct block_interface *interface, unsigned int blocksize, unsigned int (*startsession)(struct block_session *session))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;

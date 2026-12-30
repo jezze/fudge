@@ -11,50 +11,50 @@ static unsigned int oninfo(struct clock_interface *interface, struct message *me
 
     interface->gettime(&clockinfo);
 
-    return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo);
+    return node_place(interface->node.inode, message->source, MESSAGE_TYPE_CLOCKINFO, sizeof (struct message_clockinfo), &clockinfo);
 
 }
 
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
+            return oninfo(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
 void clock_registerinterface(struct clock_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void clock_unregisterinterface(struct clock_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void clock_initinterface(struct clock_interface *interface, void (*gettime)(struct message_clockinfo *clockinfo))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
     interface->gettime = gettime;
 

@@ -1,5 +1,5 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "mmap.h"
 #include "binary.h"
 #include "service.h"
@@ -7,7 +7,6 @@
 #include "task.h"
 #include "memsrv.h"
 #include "page.h"
-#include "board.h"
 #include "core.h"
 #include "pool.h"
 #include "kernel.h"
@@ -15,7 +14,7 @@
 
 static struct core *(*getcorecallback)(void);
 static void (*assigncorecallback)(unsigned int itask);
-static struct resource events;
+static struct node events;
 static struct service eventservice;
 
 static struct core *getcore0(void)
@@ -43,7 +42,7 @@ static void reap(unsigned int itask)
 
     message.code = task->code;
 
-    if (task->parent && kernel_place(task->source, task->parent, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message) == MESSAGE_RETRY)
+    if (task->parent && node_place(task->source, task->parent, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message) == MESSAGE_RETRY)
     {
 
         spinlock_acquire(&task->spinlock);
@@ -82,7 +81,7 @@ static void retiretask(unsigned int itask)
         if (mailbox)
         {
 
-            unsigned int inode = mailbox->resource.inode;
+            unsigned int inode = mailbox->node.inode;
 
             if (mailbox->service.inode)
                 named = 1;
@@ -90,7 +89,7 @@ static void retiretask(unsigned int itask)
             mailbox_reset(mailbox);
             service_unregister(&mailbox->service);
 
-            mailbox->resource.inode = pool_renewnode(inode);
+            mailbox->node.inode = node_renew(inode);
 
             pool_unpickmailbox(task->imailbox[i]);
 
@@ -222,7 +221,7 @@ unsigned int kernel_getchannelinode(unsigned int itask, unsigned int ichannel)
 
         }
 
-        return (mailbox) ? mailbox->resource.inode : 0;
+        return (mailbox) ? mailbox->node.inode : 0;
 
     }
 
@@ -236,43 +235,6 @@ unsigned int kernel_getinodetask(unsigned int inode)
     struct mailbox *mailbox = pool_getnodemailbox(inode);
 
     return (mailbox) ? mailbox->itask : 0;
-
-}
-
-unsigned int kernel_linknode(struct resource *resource, unsigned int source)
-{
-
-    return (pool_getnoderesource(source) && pool_link(&resource->links, source)) ? MESSAGE_OK : MESSAGE_FAILED;
-
-}
-
-unsigned int kernel_unlinknode(struct resource *resource, unsigned int source)
-{
-
-    struct list *links = &resource->links;
-    struct list_item *current;
-    struct list_item *next;
-
-    spinlock_acquire(&links->spinlock);
-
-    for (current = links->head; current; current = next)
-    {
-
-        next = current->next;
-
-        if (pool_getlinktarget(current) == source)
-        {
-
-            list_remove_unsafe(links, current);
-            pool_unlink(current);
-
-        }
-
-    }
-
-    spinlock_release(&links->spinlock);
-
-    return MESSAGE_OK;
 
 }
 
@@ -412,26 +374,6 @@ void kernel_signal(unsigned int itask, unsigned int signal)
 
 }
 
-unsigned int kernel_place(unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    struct resource *resource = pool_getnoderesource(target);
-
-    if (resource && resource->place)
-    {
-
-        struct message message;
-
-        message_init(&message, event, source, count, data);
-
-        return resource->place(target, &message);
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
 static unsigned int placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
 {
 
@@ -452,7 +394,7 @@ static unsigned int placepage(unsigned int itask, unsigned int source, unsigned 
     }
 
     borrowed = page_borrow(source, page);
-    status = (borrowed) ? kernel_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
+    status = (borrowed) ? node_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
 
     if (status != MESSAGE_RETRY)
         page_free(itask, page);
@@ -470,7 +412,7 @@ static unsigned int placedata(unsigned int itask, unsigned int source, unsigned 
         return MESSAGE_FAILED;
 
     if (!pool_getnodemailbox(target))
-        return kernel_place(source, target, event, count, data);
+        return node_place(source, target, event, count, data);
 
     page = page_alloc(itask);
 
@@ -492,7 +434,7 @@ unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned 
     if (message_isdata(event))
         return placedata(itask, source, target, event, count, data);
 
-    return kernel_place(source, target, event, count, data);
+    return node_place(source, target, event, count, data);
 
 }
 
@@ -517,83 +459,11 @@ unsigned int kernel_announce(unsigned int inode, char *name)
 
 }
 
-unsigned int kernel_placelink(unsigned int target, struct message *message)
-{
-
-    struct resource *resource = pool_getnoderesource(target);
-
-    if (resource)
-    {
-
-        switch (message->type)
-        {
-
-        case MESSAGE_TYPE_LINK:
-            return kernel_linknode(resource, message->source);
-
-        case MESSAGE_TYPE_UNLINK:
-            return kernel_unlinknode(resource, message->source);
-
-        }
-
-    }
-
-    return MESSAGE_FAILED;
-
-}
-
-void kernel_notify(struct resource *resource, unsigned int event, unsigned int count, void *data)
-{
-
-    struct list *links = &resource->links;
-    struct list_item *current;
-    struct list_item *next;
-
-    spinlock_acquire(&links->spinlock);
-
-    if (event == MESSAGE_TYPE_CHANGE)
-        board_raise(resource->inode);
-
-    for (current = links->head; current; current = next)
-    {
-
-        unsigned int target = pool_getlinktarget(current);
-
-        next = current->next;
-
-        if (pool_getnoderesource(target))
-        {
-
-            struct mailbox *mailbox = pool_getnodemailbox(target);
-
-            if (mailbox && event == MESSAGE_TYPE_CHANGE)
-                kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
-            else if (mailbox)
-                mailbox_place(mailbox, MAILBOX_KEEP, resource->inode, event, count, data);
-            else
-                kernel_place(resource->inode, target, event, count, data);
-
-        }
-
-        else
-        {
-
-            list_remove_unsafe(links, current);
-            pool_unlink(current);
-
-        }
-
-    }
-
-    spinlock_release(&links->spinlock);
-
-}
-
 void kernel_event(unsigned int event, unsigned int count, void *data)
 {
 
     if (events.inode)
-        kernel_notify(&events, event, count, data);
+        node_notify(&events, event, count, data);
 
 }
 
@@ -711,9 +581,9 @@ void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsign
 void kernel_setupevents(void)
 {
 
-    resource_init(&events, RESOURCE_SERVER, 0, kernel_placelink);
+    node_init(&events, NODE_SERVER, 0, node_placelink);
     service_init(&eventservice, "kernel");
-    service_register(&eventservice, pool_attachnode(&events));
+    service_register(&eventservice, node_attach(&events));
 
 }
 

@@ -17,7 +17,7 @@ static unsigned int oninfo(struct audio_interface *interface, struct message *me
         audioinfo.bits = interface->bits;
         audioinfo.queued = interface->getqueued();
 
-        return kernel_place(interface->resource.inode, message->source, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
+        return node_place(interface->node.inode, message->source, MESSAGE_TYPE_AUDIOINFO, sizeof (struct message_audioinfo), &audioinfo);
 
     }
 
@@ -36,7 +36,7 @@ static unsigned int onaudioconf(struct audio_interface *interface, struct messag
         if (interface->setformat(audioconf->rate, audioconf->channels, audioconf->bits))
         {
 
-            kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+            node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
             return MESSAGE_OK;
 
@@ -65,49 +65,49 @@ static unsigned int ondata(struct audio_interface *interface, struct message *me
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_INFO:
-            return oninfo(resource->data, message);
+            return oninfo(node->data, message);
 
         case MESSAGE_TYPE_AUDIOCONF:
-            return onaudioconf(resource->data, message);
+            return onaudioconf(node->data, message);
 
         case MESSAGE_TYPE_DATA:
-            return ondata(resource->data, message);
+            return ondata(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
 void audio_registerinterface(struct audio_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void audio_unregisterinterface(struct audio_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void audio_initinterface(struct audio_interface *interface, unsigned int (*setformat)(unsigned int rate, unsigned int channels, unsigned int bits), unsigned int (*write)(void *buffer, unsigned int count), unsigned int (*getqueued)(void))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
     interface->setformat = setformat;
     interface->write = write;

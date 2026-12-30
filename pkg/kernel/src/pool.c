@@ -1,5 +1,5 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "service.h"
 #include "mailbox.h"
 #include "core.h"
@@ -12,14 +12,9 @@ static struct taskrow {struct list_item item; struct task task;} taskrows[POOL_T
 static struct mailboxrow {struct list_item item; struct mailbox mailbox;} mailboxrows[POOL_MAILBOXES];
 static struct message_box mailboxboxes[POOL_MAILSLOTS];
 static struct list_item mailboxitems[POOL_MAILSLOTS];
-static struct noderow {struct list_item item; struct resource *resource; unsigned int generation;} noderows[POOL_NODES];
-static struct linkrow {struct list_item item; unsigned int target;} linkrows[POOL_LINKS];
 static struct list freetasks;
 static struct list freemailboxes;
 static struct list freereplyboxes;
-static struct list freenodes;
-static struct list freelinks;
-static struct spinlock attachlock;
 
 static struct corerow *getcorerow(unsigned int icore)
 {
@@ -32,15 +27,6 @@ static struct mailboxrow *getmailboxrow(unsigned int imailbox)
 {
 
     return (imailbox && imailbox < POOL_MAILBOXES) ? &mailboxrows[imailbox] : 0;
-
-}
-
-static struct noderow *getnoderow(unsigned int inode)
-{
-
-    unsigned int index = inode % POOL_NODES;
-
-    return (index && noderows[index].generation == inode / POOL_NODES) ? &noderows[index] : 0;
 
 }
 
@@ -62,13 +48,6 @@ static unsigned int encodemailboxrow(struct mailboxrow *mailboxrow)
 {
 
     return mailboxrow - mailboxrows;
-
-}
-
-static unsigned int encodenoderow(struct noderow *noderow)
-{
-
-    return (noderow - noderows) + POOL_NODES * noderow->generation;
 
 }
 
@@ -104,21 +83,12 @@ struct mailbox *pool_getmailbox(unsigned int imailbox)
 
 }
 
-struct resource *pool_getnoderesource(unsigned int inode)
-{
-
-    struct noderow *noderow = getnoderow(inode);
-
-    return noderow ? noderow->resource : 0;
-
-}
-
 struct mailbox *pool_getnodemailbox(unsigned int inode)
 {
 
-    struct resource *resource = pool_getnoderesource(inode);
+    struct node *node = node_get(inode);
 
-    return (resource && resource->type == RESOURCE_MAILBOX) ? resource->data : 0;
+    return (node && node->type == NODE_MAILBOX) ? node->data : 0;
 
 }
 
@@ -128,15 +98,6 @@ struct task *pool_gettask(unsigned int itask)
     struct taskrow *taskrow = gettaskrow(itask);
 
     return taskrow ? &taskrow->task : 0;
-
-}
-
-unsigned int pool_getlinktarget(struct list_item *item)
-{
-
-    struct linkrow *linkrow = item->data;
-
-    return linkrow->target;
 
 }
 
@@ -155,129 +116,6 @@ unsigned int pool_pickmailbox(unsigned int ichannel)
     struct list_item *item = list_pickhead((ichannel) ? &freereplyboxes : &freemailboxes);
 
     return (item) ? encodemailboxrow(item->data) : 0;
-
-}
-
-static unsigned int picknode(struct resource *resource)
-{
-
-    struct list_item *item = list_pickhead(&freenodes);
-
-    if (item)
-    {
-
-        struct noderow *noderow = item->data;
-
-        noderow->resource = resource;
-
-        return encodenoderow(noderow);
-
-    }
-
-    return 0;
-
-}
-
-unsigned int pool_link(struct list *links, unsigned int target)
-{
-
-    struct list_item *item = list_pickhead(&freelinks);
-
-    if (item)
-    {
-
-        struct linkrow *linkrow = item->data;
-
-        linkrow->target = target;
-
-        list_add(links, item);
-
-    }
-
-    return item != 0;
-
-}
-
-void pool_unlink(struct list_item *item)
-{
-
-    list_add(&freelinks, item);
-
-}
-
-static unsigned int renewnode(struct noderow *noderow)
-{
-
-    unsigned int inode = encodenoderow(noderow);
-    unsigned int i;
-
-    for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
-        mailbox_fail(&mailboxrows[i].mailbox, inode);
-
-    noderow->generation = (noderow->generation + 1) % POOL_GENERATIONS;
-
-    return encodenoderow(noderow);
-
-}
-
-static void unpicknode(unsigned int inode)
-{
-
-    struct noderow *noderow = getnoderow(inode);
-
-    if (noderow)
-    {
-
-        renewnode(noderow);
-        list_add(&freenodes, &noderow->item);
-
-    }
-
-}
-
-unsigned int pool_attachnode(struct resource *resource)
-{
-
-    unsigned int inode;
-
-    spinlock_acquire(&attachlock);
-
-    if (!resource->inode)
-        resource->inode = picknode(resource);
-
-    inode = resource->inode;
-
-    spinlock_release(&attachlock);
-
-    return inode;
-
-}
-
-void pool_detachnode(struct resource *resource)
-{
-
-    struct list_item *item;
-    unsigned int inode;
-
-    spinlock_acquire(&attachlock);
-
-    inode = resource->inode;
-    resource->inode = 0;
-
-    spinlock_release(&attachlock);
-
-    while ((item = list_pickhead(&resource->links)))
-        pool_unlink(item);
-
-    unpicknode(inode);
-
-}
-
-void pool_setroot(struct resource *resource)
-{
-
-    noderows[MESSAGE_ROOT].resource = resource;
-    resource->inode = MESSAGE_ROOT;
 
 }
 
@@ -304,15 +142,6 @@ void pool_unpickmailbox(unsigned int imailbox)
 
     if (mailboxrow)
         list_add(getfreemailboxes(imailbox), &mailboxrow->item);
-
-}
-
-unsigned int pool_renewnode(unsigned int inode)
-{
-
-    struct noderow *noderow = getnoderow(inode);
-
-    return (noderow) ? renewnode(noderow) : 0;
 
 }
 
@@ -355,9 +184,7 @@ void pool_setup(void)
     list_init(&freetasks);
     list_init(&freemailboxes);
     list_init(&freereplyboxes);
-    list_init(&freenodes);
-    list_init(&freelinks);
-    spinlock_init(&attachlock);
+    node_setup();
 
     for (i = 0; i < POOL_CORES; i++)
     {
@@ -366,26 +193,6 @@ void pool_setup(void)
 
         core_init(&corerow->core);
         list_inititem(&corerow->item, corerow);
-
-    }
-
-    for (i = MESSAGE_ROOT + 1; i < POOL_NODES; i++)
-    {
-
-        struct noderow *noderow = &noderows[i];
-
-        list_inititem(&noderow->item, noderow);
-        list_add(&freenodes, &noderow->item);
-
-    }
-
-    for (i = 0; i < POOL_LINKS; i++)
-    {
-
-        struct linkrow *linkrow = &linkrows[i];
-
-        list_inititem(&linkrow->item, linkrow);
-        list_add(&freelinks, &linkrow->item);
 
     }
 

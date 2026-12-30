@@ -1,7 +1,7 @@
 struct ethernet_interface
 {
 
-    struct resource resource;
+    struct node node;
     struct ethernet_state *state;
     unsigned int (*send)(void *buffer, unsigned int count);
 

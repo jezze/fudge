@@ -1,5 +1,5 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "service.h"
 #include "mailbox.h"
 #include "task.h"
@@ -29,7 +29,7 @@ void board_raise(unsigned int inode)
 
 }
 
-void *board_reserve(struct resource *resource)
+void *board_reserve(struct node *node)
 {
 
     unsigned int page;
@@ -48,7 +48,7 @@ void *board_reserve(struct resource *resource)
 
     buffer_clear(getdata(page), PAGE_SIZE);
 
-    board[pool_attachnode(resource) % BOARD_SIZE].page = page;
+    board[node_attach(node) % BOARD_SIZE].page = page;
 
     return getdata(page);
 

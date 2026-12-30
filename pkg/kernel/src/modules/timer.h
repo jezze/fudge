@@ -15,7 +15,7 @@ struct timer_entry
 struct timer_interface
 {
 
-    struct resource resource;
+    struct node node;
     struct timer_state *state;
     struct spinlock spinlock;
     struct list slots[TIMER_SLOTS];

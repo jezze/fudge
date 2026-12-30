@@ -18,7 +18,7 @@ extern void smp_directory(void);
 extern void smp_stackbase(void);
 
 static struct list usedcores;
-static struct resource server;
+static struct node server;
 static struct service service;
 static struct spinlock spinlock;
 
@@ -219,7 +219,7 @@ void module_init(void)
         icore = apic_getid();
 
         spinlock_init(&spinlock);
-        resource_init(&server, RESOURCE_SERVER, 0, operands_place);
+        node_init(&server, NODE_SERVER, 0, operands_place);
         service_init(&service, "smp");
         list_init(&usedcores);
         apic_setup_bp();
@@ -263,7 +263,7 @@ void module_register(void)
 {
 
     if (acpi_findheader("APIC", 0))
-        service_register(&service, pool_attachnode(&server));
+        service_register(&service, node_attach(&server));
 
 }
 
@@ -274,7 +274,7 @@ void module_unregister(void)
     {
 
         service_unregister(&service);
-        pool_detachnode(&server);
+        node_detach(&server);
 
     }
 

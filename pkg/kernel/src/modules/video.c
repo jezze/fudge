@@ -170,31 +170,31 @@ static unsigned int onvideoflush(struct video_interface *interface, struct messa
 static unsigned int operands_place(unsigned int target, struct message *message)
 {
 
-    struct resource *resource = pool_getnoderesource(target);
+    struct node *node = node_get(target);
 
-    if (resource)
+    if (node)
     {
 
         switch (message->type)
         {
 
         case MESSAGE_TYPE_VIDEODETECT:
-            return onvideodetect(resource->data, message);
+            return onvideodetect(node->data, message);
 
         case MESSAGE_TYPE_VIDEOCMAP:
-            return onvideocmap(resource->data, message);
+            return onvideocmap(node->data, message);
 
         case MESSAGE_TYPE_VIDEOCONF:
-            return onvideoconf(resource->data, message);
+            return onvideoconf(node->data, message);
 
         case MESSAGE_TYPE_VIDEOFLUSH:
-            return onvideoflush(resource->data, message);
+            return onvideoflush(node->data, message);
 
         }
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
@@ -202,7 +202,7 @@ void video_notifychange(struct video_interface *interface)
 {
 
     updatemodes(interface);
-    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
@@ -210,23 +210,23 @@ void video_registerinterface(struct video_interface *interface)
 {
 
     updatemodes(interface);
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void video_unregisterinterface(struct video_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void video_initinterface(struct video_interface *interface, unsigned long framebuffer, unsigned int (*setcmap)(unsigned int count, void *data), void (*setmode)(unsigned int width, unsigned int height, unsigned int bpp))
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
-    interface->state = board_reserve(&interface->resource);
+    interface->state = board_reserve(&interface->node);
     interface->state->framebuffer = framebuffer;
     interface->state->connected = 1;
     interface->preferredwidth = PREFERREDWIDTH;

@@ -2,7 +2,7 @@
 #include <kernel.h>
 #include <disk.h>
 
-static struct resource server;
+static struct node server;
 static struct service service;
 static unsigned int address;
 
@@ -344,7 +344,7 @@ static unsigned int onstatrequest(struct message *message)
 
         response->count = (isheader(request->id)) ? stat(request->id, (struct record *)(response + 1)) : 0;
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
 
     }
 
@@ -368,7 +368,7 @@ static unsigned int onwalkrequest(struct message *message)
         else
             response.id = 0;
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -419,7 +419,7 @@ static unsigned int onwriterequest(struct message *message)
 
         }
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), &response);
 
     }
 
@@ -454,11 +454,11 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void cpio_setup(unsigned int addr)
 {
 
-    resource_init(&server, 0, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, operands_place);
     service_init(&service, "initrd");
 
     address = addr;
-    service_register(&service, pool_attachnode(&server));
+    service_register(&service, node_attach(&server));
 
 }
 

@@ -1,5 +1,5 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "task.h"
 #include "mmap.h"
 #include "pool.h"

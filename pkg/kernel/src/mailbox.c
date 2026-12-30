@@ -1,5 +1,5 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "task.h"
 #include "mmap.h"
 #include "pool.h"
@@ -231,7 +231,7 @@ void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct lis
 
     unsigned int i;
 
-    resource_init(&mailbox->resource, RESOURCE_MAILBOX, mailbox, operands_place);
+    node_init(&mailbox->node, NODE_MAILBOX, mailbox, operands_place);
     spinlock_init(&mailbox->spinlock);
 
     mailbox->items = items;
@@ -250,7 +250,7 @@ void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct lis
 
     mailbox_reset(mailbox);
 
-    pool_attachnode(&mailbox->resource);
+    node_attach(&mailbox->node);
 
 }
 

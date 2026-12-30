@@ -1,4 +1,4 @@
-#include <kernel/src/resource.h>
+#include <kernel/src/node.h>
 #include <kernel/src/debug.h>
 #include <kernel/src/mmap.h>
 #include <kernel/src/binary.h>

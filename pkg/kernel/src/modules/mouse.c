@@ -23,7 +23,7 @@ void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
     interface->state->point.x += relx;
     interface->state->point.y += rely;
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
@@ -33,7 +33,7 @@ void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, u
     interface->state->point.positionx = x;
     interface->state->point.positiony = y;
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
@@ -42,7 +42,7 @@ void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 
     interface->state->z += relz;
 
-    kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
@@ -72,30 +72,30 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
     }
 
     if (changed)
-        kernel_notify(&interface->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+        node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
 void mouse_registerinterface(struct mouse_interface *interface)
 {
 
-    unit_addinterface(&unit, &interface->resource);
+    unit_addinterface(&unit, &interface->node);
 
 }
 
 void mouse_unregisterinterface(struct mouse_interface *interface)
 {
 
-    unit_removeinterface(&unit, &interface->resource);
+    unit_removeinterface(&unit, &interface->node);
 
 }
 
 void mouse_initinterface(struct mouse_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, kernel_placelink);
+    node_init(&interface->node, NODE_INTERFACE, interface, node_placelink);
 
-    interface->state = board_reserve(&interface->resource);
+    interface->state = board_reserve(&interface->node);
 
 }
 

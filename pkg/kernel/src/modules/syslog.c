@@ -2,31 +2,8 @@
 #include <kernel.h>
 
 static struct debug_interface debuginterface;
-static struct resource server;
+static struct node server;
 static struct service service;
-
-static unsigned int islinked(unsigned int source)
-{
-
-    struct list *links = &server.links;
-    struct list_item *current;
-    unsigned int linked = 0;
-
-    spinlock_acquire(&links->spinlock);
-
-    for (current = links->head; current; current = current->next)
-    {
-
-        if (pool_getlinktarget(current) == source)
-            linked = 1;
-
-    }
-
-    spinlock_release(&links->spinlock);
-
-    return linked;
-
-}
 
 static void notify(unsigned int source, unsigned int level, unsigned int count, void *data)
 {
@@ -37,8 +14,8 @@ static void notify(unsigned int source, unsigned int level, unsigned int count, 
     message.loginfo.level = level;
     message.loginfo.count = buffer_write(message.data, sizeof (message.data), data, count, 0);
 
-    if (!islinked(source))
-        kernel_notify(&server, MESSAGE_TYPE_LOGINFO, sizeof (struct message_loginfo) + message.loginfo.count, &message);
+    if (!node_islinked(&server, source))
+        node_notify(&server, MESSAGE_TYPE_LOGINFO, sizeof (struct message_loginfo) + message.loginfo.count, &message);
 
 }
 
@@ -74,7 +51,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 
     }
 
-    return kernel_placelink(target, message);
+    return node_placelink(target, message);
 
 }
 
@@ -82,7 +59,7 @@ void module_init(void)
 {
 
     debug_initinterface(&debuginterface, debuginterface_write);
-    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, operands_place);
     service_init(&service, "log");
 
 }
@@ -91,7 +68,7 @@ void module_register(void)
 {
 
     debug_registerinterface(&debuginterface);
-    service_register(&service, pool_attachnode(&server));
+    service_register(&service, node_attach(&server));
 
 }
 
@@ -99,7 +76,7 @@ void module_unregister(void)
 {
 
     service_unregister(&service);
-    pool_detachnode(&server);
+    node_detach(&server);
     debug_unregisterinterface(&debuginterface);
 
 }

@@ -1,7 +1,7 @@
 struct video_interface
 {
 
-    struct resource resource;
+    struct node node;
     struct video_state *state;
     unsigned int preferredwidth;
     unsigned int preferredheight;

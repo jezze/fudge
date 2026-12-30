@@ -1,43 +1,38 @@
 #include <fudge.h>
-#include "resource.h"
+#include "node.h"
 #include "service.h"
-#include "mailbox.h"
-#include "task.h"
-#include "core.h"
-#include "pool.h"
 #include "unit.h"
 #include "board.h"
-#include "kernel.h"
 
 static struct list units;
 
-static void detach(struct list *list, struct resource *resource)
+static void detach(struct list *list, struct node *node)
 {
 
-    list_remove(list, &resource->item);
-    kernel_notify(resource, MESSAGE_TYPE_CHANGE, 0, 0);
-    pool_detachnode(resource);
+    list_remove(list, &node->item);
+    node_notify(node, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_detach(node);
 
 }
 
-void unit_addinterface(struct unit *unit, struct resource *interface)
+void unit_addinterface(struct unit *unit, struct node *interface)
 {
 
     list_add(&unit->interfaces, &interface->item);
-    kernel_notify(&unit->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
-void unit_removeinterface(struct unit *unit, struct resource *interface)
+void unit_removeinterface(struct unit *unit, struct node *interface)
 {
 
     board_unreserve(interface->inode);
     detach(&unit->interfaces, interface);
-    kernel_notify(&unit->resource, MESSAGE_TYPE_CHANGE, 0, 0);
+    node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
 }
 
-struct resource *unit_findinterface(struct unit *unit, unsigned int index)
+struct node *unit_findinterface(struct unit *unit, unsigned int index)
 {
 
     struct list_item *item = list_get(&unit->interfaces, index);
@@ -57,8 +52,8 @@ struct unit *unit_find(char *name, unsigned int length)
     for (item = units.head; item && !found; item = item->next)
     {
 
-        struct resource *resource = item->data;
-        struct unit *unit = resource->data;
+        struct node *node = item->data;
+        struct unit *unit = node->data;
 
         if (length < UNIT_NAMESIZE && !unit->name[length] && buffer_match(unit->name, name, length))
             found = unit;
@@ -75,27 +70,27 @@ struct unit *unit_get(unsigned int index)
 {
 
     struct list_item *item = list_get(&units, index);
-    struct resource *resource = (item) ? item->data : 0;
+    struct node *node = (item) ? item->data : 0;
 
-    return (resource) ? resource->data : 0;
+    return (node) ? node->data : 0;
 
 }
 
 void unit_register(struct unit *unit, char *name)
 {
 
-    resource_init(&unit->resource, RESOURCE_UNIT, unit, kernel_placelink);
+    node_init(&unit->node, NODE_UNIT, unit, node_placelink);
     list_init(&unit->interfaces);
     buffer_clear(unit->name, UNIT_NAMESIZE);
     buffer_copy(unit->name, name, cstring_length_zero(name));
-    list_add(&units, &unit->resource.item);
+    list_add(&units, &unit->node.item);
 
 }
 
 void unit_unregister(struct unit *unit)
 {
 
-    detach(&units, &unit->resource);
+    detach(&units, &unit->node);
 
 }
 

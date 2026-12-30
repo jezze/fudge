@@ -9,7 +9,7 @@
 #define ROOTRECORDS                     10
 #define OUTPUTSIZE                      0x4000
 
-static struct resource server;
+static struct node server;
 static struct service service;
 static struct record rootrecords[ROOTRECORDS];
 static struct spinlock spinlock;
@@ -203,7 +203,7 @@ static unsigned int writemailboxes(void)
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      itask \"%u\"\n", &mailbox->itask);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      ichannel \"%u\"\n", &mailbox->ichannel);
-        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      inode \"%u\"\n", &mailbox->resource.inode);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      inode \"%u\"\n", &mailbox->node.inode);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      nmessages \"%u\"\n", &nmessages);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    }\n");
 
@@ -554,7 +554,7 @@ static unsigned int onstatrequest(struct message *message)
         spinlock_acquire(&spinlock);
 
         statresponse->count = stat(request->id, statresponse + 1);
-        status = kernel_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + statresponse->count, response);
+        status = node_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + statresponse->count, response);
 
         spinlock_release(&spinlock);
 
@@ -577,7 +577,7 @@ static unsigned int onwalkrequest(struct message *message)
 
         response.id = walk(request->parent ? request->parent : ROOT, request->length, (char *)(request + 1));
 
-        return kernel_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
     }
 
@@ -620,7 +620,7 @@ void module_init(void)
     record_init(&rootrecords[8], 0x1007, RECORD_TYPE_NORMAL, 0, 9, 8, "pages.mq");
     record_init(&rootrecords[9], 0x1008, RECORD_TYPE_NORMAL, 0, 10, 9, "memory.mq");
     spinlock_init(&spinlock);
-    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, operands_place);
     service_init(&service, "sysinfo");
 
 }
@@ -628,7 +628,7 @@ void module_init(void)
 void module_register(void)
 {
 
-    service_register(&service, pool_attachnode(&server));
+    service_register(&service, node_attach(&server));
 
 }
 
@@ -636,7 +636,7 @@ void module_unregister(void)
 {
 
     service_unregister(&service);
-    pool_detachnode(&server);
+    node_detach(&server);
 
 }
 

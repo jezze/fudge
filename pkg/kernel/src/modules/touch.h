@@ -22,7 +22,7 @@ struct touch_frame
 struct touch_interface
 {
 
-    struct resource resource;
+    struct node node;
     struct touch_state *state;
     unsigned int ids[TOUCH_FINGERS];
 
