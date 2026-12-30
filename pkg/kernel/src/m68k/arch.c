@@ -569,6 +569,7 @@ void arch_setup2(void)
 
     isr_stack = ARCH_KERNEL_STACKBASE + ARCH_KERNEL_STACKSIZE;
 
+    node_setup();
     pool_setup();
 
     board_setup(ARCH_BOARD_BASE);

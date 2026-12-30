@@ -445,6 +445,7 @@ void arch_setup2(void)
     cpu_setttbr(ARCH_MMU_KERNELBASE);
     mmu_enable();
     setupvectors();
+    node_setup();
     pool_setup();
     board_setup(ARCH_BOARD_BASE);
     page_setup(ARCH_PAGEPOOL_BASE);

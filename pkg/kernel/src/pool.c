@@ -193,7 +193,6 @@ void pool_setup(void)
     list_init(&freetasks);
     list_init(&freemailboxes);
     list_init(&freereplyboxes);
-    node_setup();
 
     for (i = 0; i < POOL_CORES; i++)
     {

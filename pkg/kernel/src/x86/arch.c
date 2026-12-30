@@ -794,6 +794,7 @@ void arch_setup2(void)
     configureidt();
     configuretss();
     pic_init();
+    node_setup();
     pool_setup();
     board_setup(ARCH_BOARD_BASE);
     page_setup(ARCH_PAGEPOOL_BASE);
