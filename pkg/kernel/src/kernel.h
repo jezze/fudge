@@ -14,4 +14,4 @@ void kernel_starttask(unsigned int itask, unsigned int iparent);
 unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap);
 void kernel_freetask(unsigned int itask);
 void kernel_destroytask(unsigned int itask, unsigned int from);
-void kernel_setupevents(void);
+void kernel_setup(void);

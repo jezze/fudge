@@ -849,7 +849,7 @@ void arch_setup2(void)
     board_setup(ARCH_BOARD_BASE);
     page_setup(ARCH_PAGEPOOL_BASE);
     namesrv_setup();
-    kernel_setupevents();
+    kernel_setup();
     setupmem();
 
 }

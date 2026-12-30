@@ -151,8 +151,7 @@ static void notifyexit(unsigned int inode, unsigned int code)
     taskexit.source = inode;
     taskexit.code = code;
 
-    if (events.inode)
-        link_notify(&events, MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit);
+    link_notify(&events, MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit);
 
 }
 
@@ -288,7 +287,7 @@ void kernel_despawn(unsigned int itask, unsigned int code)
 
 }
 
-void kernel_setupevents(void)
+void kernel_setup(void)
 {
 
     node_init(&events, NODE_SERVER, 0, link_place);
