@@ -6,6 +6,10 @@
 #include "i915.h"
 #include "render.h"
 
+#define SHADER8WORDS                    28
+#define SHADER16WORDS                   44
+#define BATCHWORDS                      295
+
 struct engine
 {
 
@@ -52,6 +56,104 @@ static unsigned short layout[RENDER_LAYOUT_RENDER] = {
     0x600, 0x604, 0x608, 0x60C, 0x610, 0x614, 0x618, 0x61C, 0x620, 0x624, 0x628, 0x62C, 0x630, 0x634, 0x638, 0x63C,
     0x640, 0x644, 0x648, 0x64C, 0x650, 0x654, 0x658, 0x65C, 0x660, 0x664, 0x668, 0x66C, 0x670, 0x674, 0x678, 0x67C,
     0x068, 0x084
+};
+/* from mesa: blends the colors of the three corners and writes the result, for 8 and 16 pixels at a time */
+static unsigned int shader8[SHADER8WORDS] = {
+    0x0003005B, 0x000402A0, 0x02020464, 0x03050424,
+    0x0003005B, 0x010402A0, 0x020204E4, 0x030504A4,
+    0x0003005B, 0x060402A0, 0x02020564, 0x03050524,
+    0x0003005B, 0x070402A0, 0x020205E4, 0x030505A4,
+    0x217F045B, 0x04020001,
+    0x217C045B, 0x04020171,
+    0x217D045B, 0x05020601,
+    0x217E045B, 0x05020771,
+    0x00030132, 0x00000004, 0x58007F0C, 0x00C47C1C
+};
+static unsigned int shader16[SHADER16WORDS] = {
+    0x640C0061, 0x00100200,
+    0x640D0061, 0x00100400,
+    0x64000061, 0x00100300,
+    0x64010061, 0x00100500,
+    0x80000101, 0x00000000, 0x00000000, 0x00000000,
+    0x0004005B, 0x020402A0, 0x02020664, 0x00050624,
+    0x0004005B, 0x040402A0, 0x020206E4, 0x000506A4,
+    0x0004005B, 0x080402A0, 0x02020764, 0x00050724,
+    0x0004005B, 0x0A0402A0, 0x020207E4, 0x000507A4,
+    0x80000401, 0x00000000, 0x00000000, 0x00000000,
+    0x207E005B, 0x060C0201,
+    0x2078045B, 0x060C0471,
+    0x207A045B, 0x070C0801,
+    0x207C045B, 0x070C0A71,
+    0x00040132, 0x00000004, 0x50007E14, 0x00C47834
+};
+static unsigned int batch[BATCHWORDS] = {
+    RENDER_CMD_SELECT3D,
+    RENDER_CMD_BASEADDRESS, RENDER_3D_BASEZERO, 0, RENDER_MOCS_FIELD << 16, RENDER_3D_BASE, 0, RENDER_3D_BASE, 0, RENDER_3D_BASEZERO, 0, RENDER_3D_BASE, 0,
+    RENDER_3D_SIZEALL, RENDER_3D_SIZEALL, RENDER_3D_SIZEALL, RENDER_3D_SIZEALL, RENDER_MOCS_FIELD << 4, 0, 0, RENDER_MOCS_FIELD << 4, 0, 0,
+    RENDER_CMD_PIPE, 0x00100404, 0, 0, 0, 0,
+    RENDER_3D_SLICEHASH, 0x00000002, 0, 0, 0, 0, 0x24491244, 0x49124491, 0x12449124, 0x44912449, 0x91244912, 0x24491244, 0x49124491, 0x12449124,
+    RENDER_3D_MODE, 0x00200020,
+    RENDER_3D_RECTANGLE, 0, 0xFFFFFFFF, 0,
+    RENDER_3D_SAMPLEPATTERN, 0xC75A7599, 0xB3DBAD36, 0x2C42816E, 0x10EFF408, 0xF1BF173D, 0x53D97B95, 0xAE2AE662, 0x008844CC,
+    RENDER_3D_LINES, 0, 0,
+    RENDER_3D_CHROMAKEY, 0,
+    RENDER_3D_DEPTHOPERATION, 0, 0, 0, 0,
+    RENDER_3D_PUSHVERTEX, 0x00000006,
+    RENDER_3D_PUSHHULL, 0x00060006,
+    RENDER_3D_PUSHDOMAIN, 0x000C0006,
+    RENDER_3D_PUSHGEOMETRY, 0x00120006,
+    RENDER_3D_PUSHPIXEL, 0x00180008,
+    RENDER_3D_VERTEXBUFFERS, 0x02004000 | (RENDER_MOCS_FIELD << 16) | (RENDER_VERTEXWORDS * 4), RENDER_HEAPADDRESS + RENDER_HEAP_VERTICES, 0, RENDER_VERTICES * RENDER_VERTEXWORDS * 4,
+    RENDER_3D_VERTEXELEMENTS, 0x02000000, 0x22220000, 0x02000000, 0x11110000, 0x02000010, 0x11110000,
+    RENDER_3D_VERTEXSTATISTICS,
+    RENDER_3D_SYSTEMVALUES, 0,
+    RENDER_3D_SYSTEMVALUES2, 0, 0,
+    RENDER_3D_INSTANCING, 0, 0,
+    RENDER_3D_INSTANCING, 1, 0,
+    RENDER_3D_INSTANCING, 2, 0,
+    RENDER_3D_TOPOLOGY, RENDER_3D_TRIANGLES,
+    RENDER_3D_URBVERTEX, 0x00801000, 0x0DF80DF8,
+    RENDER_3D_URBHULL, 0x00801000, 0,
+    RENDER_3D_URBDOMAIN, 0x00801000, 0,
+    RENDER_3D_URBGEOMETRY, 0x00801000, 0,
+    RENDER_3D_BLEND, RENDER_HEAP_BLEND | 1,
+    RENDER_3D_PIXELBLEND, 0x40000000,
+    RENDER_3D_COLORCALC, RENDER_HEAP_COLORCALC | 1,
+    RENDER_3D_DEPTHSTENCIL, 0, 0, 0,
+    RENDER_3D_DEPTHBOUNDS, 0, 0, RENDER_FLOAT_ONE,
+    RENDER_3D_CONSTANTS, RENDER_MOCS_FIELD,
+    RENDER_3D_MULTISAMPLE, 0,
+    RENDER_3D_SAMPLEMASK, 1,
+    RENDER_3D_VERTEXSHADER, 0, 0, 0, 0, 0, 0, 0, 0,
+    RENDER_3D_HULLSHADER, 0, 0, 0, 0, 0, 0, 0, 0,
+    RENDER_3D_TESSELLATE, 0, 0, 0, 0,
+    RENDER_3D_DOMAINSHADER, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    RENDER_3D_STREAMOUT, 0, 0, 0, 0,
+    RENDER_3D_GEOMETRYSHADER, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    RENDER_3D_CLIP, 0, 0x00000200, 0,
+    RENDER_3D_SETUP, 0, 0, 0,
+    RENDER_3D_RASTER, 0x00010000, 0, 0, 0,
+    RENDER_3D_SETUPOUTPUT, 0x30400820, 0, 0, 0xFFFFFFFF, 0xFFFFFFFF,
+    RENDER_3D_WINDOW, 0x00000800,
+    RENDER_3D_PIXELSHADER, RENDER_HEAP_SHADER8, 0, 0x40040000, 0, 0, 0x1F800003, 0x00040006, RENDER_HEAP_SHADER8, 0, RENDER_HEAP_SHADER16, 0,
+    RENDER_3D_PIXELEXTRA, 0x80000100,
+    RENDER_3D_VIEWPORT, RENDER_HEAP_VIEWPORT,
+    RENDER_3D_REPLICATION, 0, 0, 0, 0, 0,
+    RENDER_CMD_PIPE, 0x00100000, 0, 0, 0, 0,
+    RENDER_3D_BINDINGPOOL, RENDER_HEAPADDRESS | 0x800 | RENDER_MOCS_FIELD, 0, 0x00080000,
+    RENDER_CMD_PIPE, 0x00100404, 0, 0, 0, 0,
+    RENDER_3D_BINDINGSVERTEX, 0,
+    RENDER_3D_BINDINGSHULL, 0,
+    RENDER_3D_BINDINGSDOMAIN, 0,
+    RENDER_3D_BINDINGSGEOMETRY, 0,
+    RENDER_3D_BINDINGSPIXEL, RENDER_HEAP_BINDINGS,
+    RENDER_3D_DEPTHBUFFER, 0xE1000000, 0, 0, 0, RENDER_MOCS_FIELD, 0, 0,
+    RENDER_3D_STENCILBUFFER, 0xE0000000, 0, 0, 0, RENDER_MOCS_FIELD, 0, 0,
+    RENDER_3D_DEPTHHIERARCHY, RENDER_MOCS_FIELD << 25, 0, 0, 0,
+    RENDER_3D_CLEARPARAMS, 0, 0,
+    RENDER_3D_DRAW, RENDER_3D_TRIANGLES, RENDER_VERTICES, 0, 1, 0, 0,
+    RENDER_CMD_PIPE, 0x00101021, 0, 0, 0, 0,
+    RENDER_CMD_BATCHEND
 };
 static unsigned long mmio;
 static unsigned long window;
@@ -278,6 +380,9 @@ static unsigned int getstate(unsigned int block, unsigned int offset, unsigned i
     case RENDER_ENGINE_DIRECTORYLOW:
         return physical + block + RENDER_DIRECTORY;
 
+    case RENDER_ENGINE_POWER:
+        return RENDER_ENGINE_POWERONESLICE;
+
     case RENDER_ENGINE_MIMODE:
         return RENDER_ENGINE_MIMODESTOP << 16;
 
@@ -405,6 +510,158 @@ static void writetable(unsigned int table, unsigned int index, unsigned int addr
 
 }
 
+static void mapheap(unsigned int block)
+{
+
+    unsigned int i;
+
+    writetable(block + RENDER_DIRECTORY, 0, physical + RENDER_TABLES, RENDER_TABLE_FLAGS);
+    writetable(RENDER_TABLES_MIDDLE, RENDER_HEAPENTRY, physical + RENDER_TABLES_HEAP, RENDER_TABLE_FLAGS);
+
+    for (i = 0; i < RENDER_HEAPPAGES; i++)
+        writetable(RENDER_TABLES_HEAP, i, physical + RENDER_HEAP + i * I915_PAGESIZE, RENDER_PAGE_FLAGS);
+
+}
+
+static void writeheap(unsigned int offset, unsigned int count, unsigned int *words)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < count; i++)
+        writemem(RENDER_HEAP + offset + i * 4, words[i]);
+
+}
+
+static unsigned int tofloat(unsigned int value)
+{
+
+    unsigned int exponent = 127 + 23;
+
+    if (value)
+    {
+
+        while (!(value & 0x00800000))
+        {
+
+            value <<= 1;
+            exponent--;
+
+        }
+
+        return (exponent << 23) | (value & 0x007FFFFF);
+
+    }
+
+    return 0;
+
+}
+
+static void writevertex(unsigned int index, unsigned int x, unsigned int y)
+{
+
+    unsigned int words[RENDER_VERTEXWORDS];
+    unsigned int i;
+
+    words[0] = tofloat(x);
+    words[1] = tofloat(y);
+    words[2] = 0;
+    words[3] = RENDER_FLOAT_ONE;
+
+    for (i = 0; i < RENDER_VERTICES; i++)
+        words[4 + i] = (i == index) ? RENDER_FLOAT_ONE : 0;
+
+    words[7] = RENDER_FLOAT_ONE;
+
+    writeheap(RENDER_HEAP_VERTICES + index * RENDER_VERTEXWORDS * 4, RENDER_VERTEXWORDS, words);
+
+}
+
+static void writesurface(unsigned int width, unsigned int height, unsigned int pitch)
+{
+
+    unsigned int words[16];
+
+    buffer_clear(words, sizeof (words));
+
+    words[0] = 0x23014000;
+    words[1] = RENDER_MOCS_FIELD << 24;
+    words[2] = ((height - 1) << 16) | (width - 1);
+    words[3] = pitch - 1;
+    words[5] = 0x00000100;
+    words[7] = 0x09770000;
+    words[8] = RENDER_SCREEN;
+
+    writeheap(RENDER_HEAP_SURFACE, 16, words);
+    writemem(RENDER_HEAP + RENDER_HEAP_BINDINGS, RENDER_HEAP_SURFACE);
+
+}
+
+static void writestate(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < RENDER_BLENDTARGETS; i++)
+        writemem(RENDER_HEAP + RENDER_HEAP_BLEND + 8 + i * 8, 0x0000000B);
+
+    for (i = 0; i < RENDER_VIEWPORTS; i++)
+        writemem(RENDER_HEAP + RENDER_HEAP_VIEWPORT + 4 + i * 8, RENDER_FLOAT_ONE);
+
+    writeheap(RENDER_HEAP_SHADER8, SHADER8WORDS, shader8);
+    writeheap(RENDER_HEAP_SHADER16, SHADER16WORDS, shader16);
+    writeheap(RENDER_HEAP_BATCH, BATCHWORDS, batch);
+
+}
+
+static unsigned int writetriangle(unsigned int block, unsigned int value)
+{
+
+    unsigned int commands[RENDER_TRIANGLECOMMANDS];
+
+    commands[0] = RENDER_CMD_PIPE;
+    commands[1] = RENDER_CMD_PIPEINVALIDATE | RENDER_CMD_PIPEGLOBAL;
+    commands[2] = surface + block + RENDER_SCRATCH;
+    commands[3] = 0;
+    commands[4] = 0;
+    commands[5] = 0;
+    commands[6] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[7] = RENDER_L3ALLOC;
+    commands[8] = RENDER_L3ALLOC_VALUE;
+    commands[9] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[10] = RENDER_GTMODE;
+    commands[11] = 0x04000400;
+    commands[12] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[13] = RENDER_CHICKEN_CACHE;
+    commands[14] = 0x00100010;
+    commands[15] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[16] = RENDER_FFMODE2;
+    commands[17] = RENDER_FFMODE2_TIMERS;
+    commands[18] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[19] = RENDER_CHICKEN_SLICE1;
+    commands[20] = 0x40004000;
+    commands[21] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[22] = RENDER_CHICKEN_DEPTH;
+    commands[23] = 0x20002000;
+    commands[24] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[25] = RENDER_CHICKEN_SLICE3;
+    commands[26] = 0x02000200;
+    commands[27] = 0;
+    commands[28] = RENDER_CMD_BATCH;
+    commands[29] = RENDER_HEAPADDRESS + RENDER_HEAP_BATCH;
+    commands[30] = 0;
+    commands[31] = 0;
+    commands[32] = RENDER_CMD_PIPE;
+    commands[33] = RENDER_CMD_PIPEFLUSH;
+    commands[34] = surface + block + RENDER_RESULT;
+    commands[35] = 0;
+    commands[36] = value;
+    commands[37] = 0;
+
+    return writering(block, RENDER_TRIANGLECOMMANDS, commands);
+
+}
+
 static unsigned int mapscreen(unsigned int block, unsigned int size)
 {
 
@@ -437,6 +694,7 @@ static void start(struct engine *engine, unsigned int block)
     unsigned int registers = engine->registers;
 
     writereg(RENDER_MOCS + RENDER_MOCS_UNCACHED * 4, RENDER_MOCS_UNCACHEDVALUE);
+    writereg(RENDER_L3MOCS, RENDER_L3MOCS_UNCACHEDPAIR);
     writereg(RENDER_PAGETYPE + RENDER_PAGETYPE_UNCACHED * 4, 0);
     writereg(registers + RENDER_ENGINE_CACHE, RENDER_ENGINE_CACHEMASK | (RENDER_MOCS_UNCACHED << 8) | (RENDER_MOCS_UNCACHED << 1));
     writereg(registers + RENDER_ENGINE_IRQMASK, 0xFFFFFFFF);
@@ -465,16 +723,18 @@ static void dump(struct engine *engine)
     unsigned int header = readreg(registers + RENDER_ENGINE_HEADER);
     unsigned int error = readreg(registers + RENDER_ENGINE_ERROR);
     unsigned int fault = readreg(RENDER_FAULT);
+    unsigned int done = readreg(registers + RENDER_ENGINE_DONE);
+    unsigned int slicedone = readreg(RENDER_SLICEDONE);
     unsigned int faultlow = readreg(RENDER_FAULTLOW);
     unsigned int faulthigh = readreg(RENDER_FAULTHIGH);
     unsigned int low = readreg(registers + RENDER_ENGINE_EXECSTATUS);
     unsigned int high = readreg(registers + RENDER_ENGINE_EXECSTATUS + 4);
 
-    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: head %H8u tail %H8u ring %H8u control %H8u mode %H8u active %H8u header %H8u error %H8u fault %H8u at %H8u:%H8u exec %H8u:%H8u", engine->name, &head, &tail, &ring, &control, &mode, &active, &header, &error, &fault, &faulthigh, &faultlow, &high, &low);
+    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: head %H8u tail %H8u ring %H8u control %H8u mode %H8u active %H8u header %H8u error %H8u fault %H8u at %H8u:%H8u exec %H8u:%H8u done %H8u %H8u", engine->name, &head, &tail, &ring, &control, &mode, &active, &header, &error, &fault, &faulthigh, &faultlow, &high, &low, &done, &slicedone);
 
 }
 
-static unsigned int check(struct engine *engine, unsigned int block, unsigned int value, unsigned int before, unsigned int after)
+static unsigned int check(struct engine *engine, unsigned int block, unsigned int value)
 {
 
     unsigned int general;
@@ -486,9 +746,12 @@ static unsigned int check(struct engine *engine, unsigned int block, unsigned in
     general = readreg(engine->registers + RENDER_ENGINE_GENERAL0);
     memory = readmem(block + RENDER_RESULT);
 
-    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: %s, wanted %H8u register %H8u memory %H8u clock %H8u-%H8u", engine->name, (general == value && memory == value) ? "OK" : "FAILED", &value, &general, &memory, &before, &after);
+    if (general == value && memory == value)
+        return 1;
 
-    return general == value && memory == value;
+    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: FAILED, wanted %H8u register %H8u memory %H8u", engine->name, &value, &general, &memory);
+
+    return 0;
 
 }
 
@@ -516,14 +779,8 @@ static unsigned int test(struct engine *engine, unsigned int block)
 {
 
     unsigned int value = RENDER_VALUE + engine->class;
-    unsigned int before = readreg(engine->registers + RENDER_ENGINE_TIMESTAMP);
-    unsigned int after = before;
-    unsigned int i;
 
-    for (i = 0; i < RENDER_TIMEOUT && after == before; i++)
-        after = readreg(engine->registers + RENDER_ENGINE_TIMESTAMP);
-
-    if (submit(engine, block, writenumber(engine, block, value)) && check(engine, block, value, before, after))
+    if (submit(engine, block, writenumber(engine, block, value)) && check(engine, block, value))
         return 1;
 
     dump(engine);
@@ -532,10 +789,10 @@ static unsigned int test(struct engine *engine, unsigned int block)
 
 }
 
-static unsigned int readpixel(unsigned int id, struct area *area)
+static unsigned int readpixel(unsigned int id, unsigned int pitch, unsigned int x, unsigned int y)
 {
 
-    unsigned int offset = screen + (area->y + area->height / 2) * area->pitch + (area->x + area->width / 2) * 4;
+    unsigned int offset = screen + y * pitch + x * 4;
     unsigned int inpage = offset & (I915_PAGESIZE - 1);
     unsigned long address = arch_mapdevice(pci_getbar(id, 2) + offset - inpage, I915_PAGESIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
@@ -543,7 +800,86 @@ static unsigned int readpixel(unsigned int id, struct area *area)
 
 }
 
-static void fill(unsigned int id, struct engine *engine, unsigned int block)
+static unsigned int fill(unsigned int id, struct engine *engine, unsigned int block, struct area *area)
+{
+
+    if (submit(engine, block, writefill(engine, block, area, RENDER_VALUE_FILL)))
+    {
+
+        unsigned int done = waitmem(block + RENDER_RESULT, RENDER_VALUE_FILL);
+        unsigned int pixel = readpixel(id, area->pitch, area->x + area->width / 2, area->y + area->height / 2);
+        unsigned int status = done && pixel == RENDER_COLOR;
+
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: fill %s, %ux%u at %u,%u pitch %u, pixel %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &area->width, &area->height, &area->x, &area->y, &area->pitch, &pixel, (done) ? "finished" : "never finished");
+
+        if (status)
+            return 1;
+
+    }
+
+    dump(engine);
+
+    return 0;
+
+}
+
+static unsigned int ismixed(unsigned int pixel)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < 24; i += 8)
+    {
+
+        unsigned int channel = (pixel >> i) & 0xFF;
+
+        if (channel < RENDER_COLOR_MIN || channel > RENDER_COLOR_MAX)
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
+static void triangle(unsigned int id, struct engine *engine, unsigned int block, struct area *area)
+{
+
+    unsigned int middle = area->x + area->width / 2;
+    unsigned int reach = area->height / 2;
+    unsigned int top = area->y + area->height / 8;
+    unsigned int bottom = area->y + area->height / 8 * 7;
+
+    writestate();
+    writesurface(area->x + area->width, area->y + area->height, area->pitch);
+    writevertex(0, middle, top);
+    writevertex(1, middle + reach, bottom);
+    writevertex(2, middle - reach, bottom);
+
+    if (submit(engine, block, writetriangle(block, RENDER_VALUE_TRIANGLE)))
+    {
+
+        unsigned int done = waitmem(block + RENDER_RESULT, RENDER_VALUE_TRIANGLE);
+        unsigned int pixel = readpixel(id, area->pitch, middle, (top + bottom * 2) / 3);
+        unsigned int status = done && ismixed(pixel);
+
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: triangle %s, pixel %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &pixel, (done) ? "finished" : "never finished");
+
+        if (!status)
+            dump(engine);
+
+    }
+
+    else
+    {
+
+        dump(engine);
+
+    }
+
+}
+
+static void draw(unsigned int id)
 {
 
     unsigned int size = readreg(I915_PLANE_SIZE_1_A);
@@ -557,46 +893,29 @@ static void fill(unsigned int id, struct engine *engine, unsigned int block)
     area.height = height / 4;
     area.pitch = (readreg(I915_PLANE_STRIDE_1_A) & RENDER_STRIDEMASK) * 64;
 
-    if (mapscreen(block, area.pitch * height))
+    if (mapscreen(0, area.pitch * height) && mapscreen(RENDER_BLOCKSIZE, area.pitch * height))
     {
 
-        if (submit(engine, block, writefill(engine, block, &area, RENDER_VALUE_FILL)))
-        {
+        mapheap(RENDER_BLOCKSIZE);
 
-            unsigned int done = waitmem(block + RENDER_RESULT, RENDER_VALUE_FILL);
-            unsigned int pixel = readpixel(id, &area);
-            unsigned int status = done && pixel == RENDER_COLOR;
-
-            debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: fill %s, %ux%u at %u,%u pitch %u, pixel %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &area.width, &area.height, &area.x, &area.y, &area.pitch, &pixel, (done) ? "finished" : "never finished");
-
-            if (!status)
-                dump(engine);
-
-        }
-
-        else
-        {
-
-            dump(engine);
-
-        }
+        if (fill(id, &engines[0], 0, &area))
+            triangle(id, &engines[1], RENDER_BLOCKSIZE, &area);
 
     }
 
     else
     {
 
-        fail(engine, "screen size");
+        fail(&engines[0], "screen size");
 
     }
 
 }
 
-/* log can lock up on a burst of 8 lines, so this stays at 4: fill only runs after two good tests */
+/* log can lock up on a burst of 8 lines, so each step only runs when the ones before it worked */
 static void testall(unsigned int id)
 {
 
-    unsigned int good = 0;
     unsigned int awake = 0;
     unsigned int i;
 
@@ -616,11 +935,8 @@ static void testall(unsigned int id)
         for (i = 0; i < RENDER_SIZE; i += 4)
             writemem(i, 0);
 
-        for (i = 0; i < RENDER_ENGINES; i++)
-            good += test(&engines[i], i * RENDER_BLOCKSIZE);
-
-        if (good == RENDER_ENGINES)
-            fill(id, &engines[0], 0);
+        if (test(&engines[0], 0) && test(&engines[1], RENDER_BLOCKSIZE))
+            draw(id);
 
     }
 
