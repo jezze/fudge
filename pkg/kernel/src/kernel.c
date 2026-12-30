@@ -34,94 +34,6 @@ static void assign0(unsigned int itask)
 
 }
 
-static void reap(unsigned int itask)
-{
-
-    struct task *task = pool_gettask(itask);
-    struct message_status message;
-
-    message.code = task->code;
-
-    if (task->parent && node_place(task->source, task->parent, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message) == MESSAGE_RETRY)
-    {
-
-        spinlock_acquire(&task->spinlock);
-
-        task->state = TASK_STATE_ZOMBIE;
-
-        spinlock_release(&task->spinlock);
-
-    }
-
-    else
-    {
-
-        task_reset(task);
-        pool_freetask(itask);
-
-    }
-
-}
-
-static void notifyexit(struct message_taskexit *taskexit)
-{
-
-    if (events.inode)
-        node_notify(&events, MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), taskexit);
-
-}
-
-static void retiretask(unsigned int itask)
-{
-
-    struct task *task = pool_gettask(itask);
-    struct message_taskexit taskexit[MESSAGE_CHANNELS];
-    unsigned int code = task->code;
-    unsigned int nexits = 0;
-    unsigned int named = 0;
-    unsigned int i;
-
-    for (i = 0; i < MESSAGE_CHANNELS; i++)
-    {
-
-        struct mailbox *mailbox = pool_getmailbox(task->imailbox[i]);
-
-        if (mailbox)
-        {
-
-            unsigned int inode = mailbox->node.inode;
-
-            if (mailbox->service.inode)
-                named = 1;
-
-            service_unregister(&mailbox->service);
-            mailbox_disconnect(mailbox);
-            pool_freemailbox(task->imailbox[i]);
-
-            if (!i)
-                task->source = inode;
-
-            taskexit[nexits].source = inode;
-            taskexit[nexits].code = code;
-            nexits++;
-
-        }
-
-    }
-
-    memsrv_untask((struct mmap_header *)task->mmap);
-    page_untask(itask);
-
-    for (i = 0; i < nexits; i++)
-        notifyexit(&taskexit[i]);
-
-    if (named)
-        namesrv_notify();
-
-    reap(itask);
-
-}
-
 static unsigned int transition(unsigned int itask, unsigned int from, unsigned int to)
 {
 
@@ -163,51 +75,42 @@ static unsigned int transition(unsigned int itask, unsigned int from, unsigned i
 
 }
 
-static void killtask(unsigned int itask, unsigned int from)
-{
-
-    if (transition(itask, from, TASK_STATE_DEAD))
-        retiretask(itask);
-
-}
-
-static void unblocktasks(void)
-{
-
-    unsigned int itask;
-
-    for (itask = 1; itask < POOL_TASKS; itask++)
-    {
-
-        struct task *task = pool_gettask(itask);
-
-        switch (task->state)
-        {
-
-        case TASK_STATE_BLOCKED:
-            if (task->signals.kill)
-                killtask(itask, TASK_STATE_BLOCKED);
-            else if (task->signals.unblock && transition(itask, TASK_STATE_BLOCKED, TASK_STATE_ASSIGNED))
-                assigncorecallback(itask);
-
-            break;
-
-        case TASK_STATE_ZOMBIE:
-            if (transition(itask, TASK_STATE_ZOMBIE, TASK_STATE_DEAD))
-                reap(itask);
-
-            break;
-
-        }
-
-    }
-
-}
-
 struct core *kernel_getcore(void)
 {
 
     return getcorecallback();
+
+}
+
+unsigned int kernel_getinodetask(unsigned int inode)
+{
+
+    struct mailbox *mailbox = pool_getnodemailbox(inode);
+
+    return (mailbox) ? mailbox->itask : 0;
+
+}
+
+void kernel_announce(struct mailbox *mailbox, char *name)
+{
+
+    service_unregister(&mailbox->service);
+    service_init(&mailbox->service, name);
+    service_register(&mailbox->service, mailbox->node.inode);
+    namesrv_notify();
+
+}
+
+static void unannounce(struct mailbox *mailbox)
+{
+
+    if (mailbox->service.inode)
+    {
+
+        service_unregister(&mailbox->service);
+        namesrv_notify();
+
+    }
 
 }
 
@@ -239,12 +142,242 @@ struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
 
 }
 
-unsigned int kernel_getinodetask(unsigned int inode)
+static unsigned int closechannel(unsigned int itask, unsigned int ichannel)
 {
 
-    struct mailbox *mailbox = pool_getnodemailbox(inode);
+    struct task *task = pool_gettask(itask);
+    struct mailbox *mailbox = pool_getmailbox(task->imailbox[ichannel]);
+    unsigned int inode = 0;
 
-    return (mailbox) ? mailbox->itask : 0;
+    if (mailbox)
+    {
+
+        inode = mailbox->node.inode;
+
+        unannounce(mailbox);
+        mailbox_disconnect(mailbox);
+        pool_freemailbox(task->imailbox[ichannel]);
+
+        task->imailbox[ichannel] = 0;
+
+    }
+
+    return inode;
+
+}
+
+static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, unsigned int id)
+{
+
+    unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
+    unsigned int span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
+    unsigned int count = 0;
+
+    entry->type = MMAP_TYPE_MEM;
+    entry->paddress = memsrv_create(span, 0);
+    entry->vaddress -= head;
+    entry->size = span;
+
+    if (entry->paddress && id)
+        count = memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset);
+    else if (entry->paddress)
+        count = memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
+
+    return entry->paddress && count == entry->fsize;
+
+}
+
+static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < header->nentries; i++)
+    {
+
+        struct mmap_entry *entry = &header->entries[i];
+
+        if (entry->type == MMAP_TYPE_BINARY && !loadsegment(entry, base, id))
+            return 0;
+
+    }
+
+    return 1;
+
+}
+
+static unsigned int loadstack(struct mmap_header *header)
+{
+
+    struct mmap_entry *entry = mmap_alloc(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - MEMSRV_FILESIZE, MEMSRV_FILESIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+
+    if (entry)
+        entry->paddress = memsrv_create(MEMSRV_PAGESIZE, 1);
+
+    return entry && entry->paddress;
+
+}
+
+static void notifyexit(unsigned int inode, unsigned int code)
+{
+
+    struct message_taskexit taskexit;
+
+    taskexit.source = inode;
+    taskexit.code = code;
+
+    if (events.inode)
+        node_notify(&events, MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit);
+
+}
+
+static void unloadtask(unsigned int itask)
+{
+
+    struct task *task = pool_gettask(itask);
+    unsigned int inodes[MESSAGE_CHANNELS];
+    unsigned int i;
+
+    for (i = 0; i < MESSAGE_CHANNELS; i++)
+        inodes[i] = closechannel(itask, i);
+
+    memsrv_untask((struct mmap_header *)task->mmap);
+    page_untask(itask);
+    task_load(task, 0, 0, 0);
+
+    for (i = 0; i < MESSAGE_CHANNELS; i++)
+    {
+
+        if (inodes[i])
+            notifyexit(inodes[i], task->code);
+
+    }
+
+}
+
+unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap)
+{
+
+    struct task *task = pool_gettask(itask);
+    struct binary_format *format = binary_findformat(base);
+
+    if (task && format)
+    {
+
+        struct mmap_header *header = (struct mmap_header *)mmap;
+
+        task_reset(task);
+        task_load(task, mmap, format->findentry(base), KERNEL_VSTACK);
+        mmap_initheader(header);
+        mmap_alloc(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+
+        if (task->thread.ip && loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadbinary(header, base, id))
+        {
+
+            struct mailbox *mailbox = kernel_openchannel(itask, 0);
+
+            if (mailbox)
+                task->source = mailbox->node.inode;
+
+        }
+
+        if (!task->source)
+            unloadtask(itask);
+
+        return task->source;
+
+    }
+
+    return 0;
+
+}
+
+void kernel_starttask(unsigned int itask)
+{
+
+    struct core *core = kernel_getcore();
+    struct task *task = pool_gettask(itask);
+    struct mailbox *parent = (core) ? kernel_openchannel(core->itask, 0) : 0;
+
+    task->parent = (parent) ? parent->node.inode : 0;
+
+    if (transition(itask, TASK_STATE_DEAD, TASK_STATE_ASSIGNED))
+        assigncorecallback(itask);
+
+}
+
+static unsigned int stoptask(unsigned int itask, unsigned int from)
+{
+
+    return transition(itask, from, TASK_STATE_DEAD);
+
+}
+
+static unsigned int reportexit(unsigned int itask)
+{
+
+    struct task *task = pool_gettask(itask);
+    struct message_status message;
+
+    message.code = task->code;
+
+    return !task->parent || node_place(task->source, task->parent, MESSAGE_TYPE_STATUS, sizeof (struct message_status), &message) != MESSAGE_RETRY;
+
+}
+
+static void freetask(unsigned int itask)
+{
+
+    if (reportexit(itask))
+        pool_freetask(itask);
+    else
+        transition(itask, TASK_STATE_DEAD, TASK_STATE_ZOMBIE);
+
+}
+
+static void destroytask(unsigned int itask, unsigned int from)
+{
+
+    if (stoptask(itask, from))
+    {
+
+        unloadtask(itask);
+        freetask(itask);
+
+    }
+
+}
+
+static void unblocktasks(void)
+{
+
+    unsigned int itask;
+
+    for (itask = 1; itask < POOL_TASKS; itask++)
+    {
+
+        struct task *task = pool_gettask(itask);
+
+        switch (task->state)
+        {
+
+        case TASK_STATE_BLOCKED:
+            if (task->signals.kill)
+                destroytask(itask, TASK_STATE_BLOCKED);
+            else if (task->signals.unblock && transition(itask, TASK_STATE_BLOCKED, TASK_STATE_ASSIGNED))
+                assigncorecallback(itask);
+
+            break;
+
+        case TASK_STATE_ZOMBIE:
+            if (transition(itask, TASK_STATE_ZOMBIE, TASK_STATE_DEAD))
+                freetask(itask);
+
+            break;
+
+        }
+
+    }
 
 }
 
@@ -289,7 +422,7 @@ static void leavetask(struct core *core)
     struct task *task = pool_gettask(core->itask);
 
     if (task->signals.kill)
-        killtask(core->itask, TASK_STATE_RUNNING);
+        destroytask(core->itask, TASK_STATE_RUNNING);
     else if (task->signals.block)
         transition(core->itask, TASK_STATE_RUNNING, TASK_STATE_BLOCKED);
     else if (transition(core->itask, TASK_STATE_RUNNING, TASK_STATE_ASSIGNED))
@@ -312,7 +445,7 @@ static void entertask(struct core *core)
         if (!task->signals.kill)
             break;
 
-        killtask(core->itask, TASK_STATE_RUNNING);
+        destroytask(core->itask, TASK_STATE_RUNNING);
 
     }
 
@@ -462,120 +595,6 @@ unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned 
         return placedata(itask, source, target, event, count, data);
 
     return node_place(source, target, event, count, data);
-
-}
-
-void kernel_announce(struct mailbox *mailbox, char *name)
-{
-
-    service_unregister(&mailbox->service);
-    service_init(&mailbox->service, name);
-    service_register(&mailbox->service, mailbox->node.inode);
-    namesrv_notify();
-
-}
-
-static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, unsigned int id)
-{
-
-    unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
-    unsigned int span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
-    unsigned int count = 0;
-
-    entry->type = MMAP_TYPE_MEM;
-    entry->paddress = memsrv_create(span, 0);
-    entry->vaddress -= head;
-    entry->size = span;
-
-    if (entry->paddress && id)
-        count = memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset);
-    else if (entry->paddress)
-        count = memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
-
-    return entry->paddress && count == entry->fsize;
-
-}
-
-static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < header->nentries; i++)
-    {
-
-        struct mmap_entry *entry = &header->entries[i];
-
-        if (entry->type == MMAP_TYPE_BINARY && !loadsegment(entry, base, id))
-            return 0;
-
-    }
-
-    return 1;
-
-}
-
-static unsigned int loadstack(struct mmap_header *header)
-{
-
-    struct mmap_entry *entry = mmap_alloc(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - MEMSRV_FILESIZE, MEMSRV_FILESIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
-
-    if (entry)
-        entry->paddress = memsrv_create(MEMSRV_PAGESIZE, 1);
-
-    return entry && entry->paddress;
-
-}
-
-unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap)
-{
-
-    struct task *task = pool_gettask(itask);
-    struct binary_format *format = binary_findformat(base);
-    unsigned int inode = 0;
-
-    if (task && format)
-    {
-
-        struct mmap_header *header = (struct mmap_header *)mmap;
-        struct mailbox *mailbox;
-
-        task_reset(task);
-        mmap_initheader(header);
-        mmap_alloc(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
-
-        if (loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadbinary(header, base, id))
-            task_load(task, mmap, format->findentry(base), KERNEL_VSTACK);
-
-        mailbox = (task->thread.ip) ? kernel_openchannel(itask, 0) : 0;
-
-        if (mailbox)
-            inode = mailbox->node.inode;
-        else
-        {
-
-            memsrv_untask(header);
-            task_reset(task);
-
-        }
-
-    }
-
-    return inode;
-
-}
-
-void kernel_starttask(unsigned int itask)
-{
-
-    struct core *core = kernel_getcore();
-    struct task *task = pool_gettask(itask);
-    struct mailbox *parent = (core) ? kernel_openchannel(core->itask, 0) : 0;
-
-    task->parent = (parent) ? parent->node.inode : 0;
-
-    if (transition(itask, TASK_STATE_DEAD, TASK_STATE_ASSIGNED))
-        assigncorecallback(itask);
 
 }
 
