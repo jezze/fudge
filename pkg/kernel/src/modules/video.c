@@ -224,7 +224,7 @@ void video_unregisterinterface(struct video_interface *interface)
 void video_initinterface(struct video_interface *interface, unsigned long framebuffer, unsigned int (*setcmap)(unsigned int count, void *data), void (*setmode)(unsigned int width, unsigned int height, unsigned int bpp))
 {
 
-    resource_init(&interface->resource, 0, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
 
     interface->state = board_reserve(&interface->resource);
     interface->state->framebuffer = framebuffer;

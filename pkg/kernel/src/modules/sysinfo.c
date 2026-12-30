@@ -635,7 +635,7 @@ void module_init(void)
     record_init(&rootrecords[8], 0x1007, RECORD_TYPE_NORMAL, 0, 9, 8, "pages.mq");
     record_init(&rootrecords[9], 0x1008, RECORD_TYPE_NORMAL, 0, 10, 9, "memory.mq");
     spinlock_init(&spinlock);
-    resource_init(&server, 0, 0, operands_place);
+    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
     service_init(&service, "sysinfo");
 
 }

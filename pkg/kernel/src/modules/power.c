@@ -60,7 +60,7 @@ void power_unregisterinterface(struct power_interface *interface)
 void power_initinterface(struct power_interface *interface, unsigned int (*poweroff)(void), unsigned int (*reboot)(void))
 {
 
-    resource_init(&interface->resource, 0, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
 
     interface->poweroff = poweroff;
     interface->reboot = reboot;

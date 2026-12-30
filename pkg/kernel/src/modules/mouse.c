@@ -93,7 +93,7 @@ void mouse_unregisterinterface(struct mouse_interface *interface)
 void mouse_initinterface(struct mouse_interface *interface)
 {
 
-    resource_init(&interface->resource, 0, interface, kernel_placelink);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, kernel_placelink);
 
     interface->state = board_reserve(&interface->resource);
 

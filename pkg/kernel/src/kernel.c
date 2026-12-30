@@ -739,7 +739,7 @@ void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsign
 void kernel_setupevents(void)
 {
 
-    resource_init(&events, 0, 0, kernel_placelink);
+    resource_init(&events, RESOURCE_SERVER, 0, kernel_placelink);
     service_init(&eventservice, "kernel");
     service_register(&eventservice, pool_attachnode(&events));
 

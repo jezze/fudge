@@ -187,7 +187,7 @@ void block_unregisterinterface(struct block_interface *interface)
 void block_initinterface(struct block_interface *interface, unsigned int blocksize, unsigned int (*startsession)(struct block_session *session))
 {
 
-    resource_init(&interface->resource, 0, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;

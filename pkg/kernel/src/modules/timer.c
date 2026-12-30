@@ -247,7 +247,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     unsigned int i;
 
-    resource_init(&interface->resource, 0, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
     spinlock_init(&interface->spinlock);
     list_init(&interface->free);
 

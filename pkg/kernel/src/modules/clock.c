@@ -54,7 +54,7 @@ void clock_unregisterinterface(struct clock_interface *interface)
 void clock_initinterface(struct clock_interface *interface, void (*gettime)(struct message_clockinfo *clockinfo))
 {
 
-    resource_init(&interface->resource, 0, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
 
     interface->gettime = gettime;
 

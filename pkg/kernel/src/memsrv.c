@@ -1200,7 +1200,7 @@ void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned
 {
 
     spinlock_init(&spinlock);
-    resource_init(&server, 0, 0, operands_place);
+    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
     service_init(&service, "mem");
     service_register(&service, pool_attachnode(&server));
 

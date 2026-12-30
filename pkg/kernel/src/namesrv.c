@@ -310,7 +310,7 @@ void namesrv_notify(void)
 void namesrv_setup(void)
 {
 
-    resource_init(&server, 0, 0, operands_place);
+    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
     service_init(&service, "namesrv");
     service_register(&service, MESSAGE_ROOT);
     pool_setroot(&server);

@@ -219,7 +219,7 @@ void module_init(void)
         icore = apic_getid();
 
         spinlock_init(&spinlock);
-        resource_init(&server, 0, 0, operands_place);
+        resource_init(&server, RESOURCE_SERVER, 0, operands_place);
         service_init(&service, "smp");
         list_init(&usedcores);
         apic_setup_bp();

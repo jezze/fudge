@@ -87,7 +87,7 @@ void keyboard_unregisterinterface(struct keyboard_interface *interface)
 void keyboard_initinterface(struct keyboard_interface *interface)
 {
 
-    resource_init(&interface->resource, 0, interface, kernel_placelink);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, kernel_placelink);
 
     interface->extended = 0;
     interface->held = 0;

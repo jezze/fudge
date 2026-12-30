@@ -82,7 +82,7 @@ void module_init(void)
 {
 
     debug_initinterface(&debuginterface, debuginterface_write);
-    resource_init(&server, 0, 0, operands_place);
+    resource_init(&server, RESOURCE_SERVER, 0, operands_place);
     service_init(&service, "log");
 
 }

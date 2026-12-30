@@ -81,7 +81,7 @@ void ethernet_unregisterinterface(struct ethernet_interface *interface)
 void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
 {
 
-    resource_init(&interface->resource, 0, interface, operands_place);
+    resource_init(&interface->resource, RESOURCE_INTERFACE, interface, operands_place);
 
     interface->state = board_reserve(&interface->resource);
     interface->state->connected = 1;
