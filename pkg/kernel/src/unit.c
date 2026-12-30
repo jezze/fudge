@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include "node.h"
+#include "board.h"
 #include "service.h"
 #include "unit.h"
 
@@ -8,7 +9,7 @@ void unit_addinterface(struct unit *unit, struct node *interface)
 
     node_attach(interface);
     list_add(&unit->interfaces, &interface->item);
-    node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&unit->node);
 
 }
 
@@ -16,9 +17,9 @@ void unit_removeinterface(struct unit *unit, struct node *interface)
 {
 
     list_remove(&unit->interfaces, &interface->item);
-    node_notify(interface, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(interface);
     node_detach(interface);
-    node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&unit->node);
 
 }
 
@@ -42,7 +43,7 @@ void unit_unregister(struct unit *unit)
 {
 
     service_unregister(&unit->service);
-    node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&unit->node);
     node_detach(&unit->node);
 
 }

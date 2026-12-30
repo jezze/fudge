@@ -202,7 +202,7 @@ void video_notifychange(struct video_interface *interface)
 {
 
     updatemodes(interface);
-    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&interface->node);
 
 }
 

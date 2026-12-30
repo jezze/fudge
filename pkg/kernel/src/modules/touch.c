@@ -124,7 +124,7 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
     if (frame->button != (state->button & 1))
         state->button++;
 
-    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&interface->node);
 
 }
 

@@ -58,7 +58,7 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 
         interface->state->connected = connected;
 
-        node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+        board_raise(&interface->node);
 
     }
 

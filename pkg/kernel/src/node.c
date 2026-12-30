@@ -4,7 +4,6 @@
 #include "mailbox.h"
 #include "task.h"
 #include "pool.h"
-#include "board.h"
 #include "kernel.h"
 
 static struct noderow {struct list_item item; struct node *node; unsigned int generation;} noderows[POOL_NODES];
@@ -207,6 +206,29 @@ static unsigned int unlink(struct node *node, unsigned int source)
 
 }
 
+static void prunelinks(struct list *links)
+{
+
+    struct list_item *current;
+    struct list_item *next;
+
+    for (current = links->head; current; current = next)
+    {
+
+        next = current->next;
+
+        if (!node_get(getlinktarget(current)))
+        {
+
+            list_remove_unsafe(links, current);
+            list_add(&freelinks, current);
+
+        }
+
+    }
+
+}
+
 unsigned int node_place(unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
@@ -257,42 +279,43 @@ void node_notify(struct node *node, unsigned int event, unsigned int count, void
 
     struct list *links = &node->links;
     struct list_item *current;
-    struct list_item *next;
 
     spinlock_acquire(&links->spinlock);
+    prunelinks(links);
 
-    if (event == MESSAGE_TYPE_CHANGE)
-        board_raise(node->inode);
-
-    for (current = links->head; current; current = next)
+    for (current = links->head; current; current = current->next)
     {
 
         unsigned int target = getlinktarget(current);
+        struct mailbox *mailbox = pool_getnodemailbox(target);
 
-        next = current->next;
-
-        if (node_get(target))
-        {
-
-            struct mailbox *mailbox = pool_getnodemailbox(target);
-            struct task *task = pool_getnodetask(target);
-
-            if (task && event == MESSAGE_TYPE_CHANGE)
-                task_signal(task, TASK_SIGNAL_UNBLOCK);
-            else if (mailbox)
-                mailbox_place(mailbox, MAILBOX_KEEP, node->inode, event, count, data);
-            else
-                node_place(node->inode, target, event, count, data);
-
-        }
-
+        if (mailbox)
+            mailbox_place(mailbox, MAILBOX_KEEP, node->inode, event, count, data);
         else
-        {
+            node_place(node->inode, target, event, count, data);
 
-            list_remove_unsafe(links, current);
-            list_add(&freelinks, current);
+    }
 
-        }
+    spinlock_release(&links->spinlock);
+
+}
+
+void node_wake(struct node *node)
+{
+
+    struct list *links = &node->links;
+    struct list_item *current;
+
+    spinlock_acquire(&links->spinlock);
+    prunelinks(links);
+
+    for (current = links->head; current; current = current->next)
+    {
+
+        struct task *task = pool_getnodetask(getlinktarget(current));
+
+        if (task)
+            task_signal(task, TASK_SIGNAL_UNBLOCK);
 
     }
 

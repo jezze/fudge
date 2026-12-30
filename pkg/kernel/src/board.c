@@ -22,10 +22,15 @@ static void *getdata(unsigned int page)
 
 }
 
-void board_raise(unsigned int inode)
+void board_raise(struct node *node)
 {
 
-    board[inode % BOARD_SIZE].number++;
+    spinlock_acquire(&spinlock);
+
+    board[node->inode % BOARD_SIZE].number++;
+
+    spinlock_release(&spinlock);
+    node_wake(node);
 
 }
 

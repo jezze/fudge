@@ -223,7 +223,7 @@ void timer_notifytick(struct timer_interface *interface)
 
     interface->state->counter++;
 
-    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&interface->node);
     expire(interface, interface->state->counter);
 
 }

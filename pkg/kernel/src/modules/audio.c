@@ -36,7 +36,7 @@ static unsigned int onaudioconf(struct audio_interface *interface, struct messag
         if (interface->setformat(audioconf->rate, audioconf->channels, audioconf->bits))
         {
 
-            node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+            board_raise(&interface->node);
 
             return MESSAGE_OK;
 

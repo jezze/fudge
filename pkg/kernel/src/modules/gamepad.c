@@ -42,7 +42,7 @@ void gamepad_notifyframe(struct gamepad_interface *interface, struct gamepad_fra
         setcounts(state->directions, GAMEPAD_DIRECTIONS, frame->directions);
         setcounts(state->buttons, GAMEPAD_BUTTONS, frame->buttons);
         buffer_copy(&interface->frame, frame, sizeof (struct gamepad_frame));
-        node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+        board_raise(&interface->node);
 
     }
 

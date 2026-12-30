@@ -23,5 +23,6 @@ unsigned int node_islinked(struct node *node, unsigned int source);
 unsigned int node_place(unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data);
 unsigned int node_placelink(unsigned int target, struct message *message);
 void node_notify(struct node *node, unsigned int event, unsigned int count, void *data);
+void node_wake(struct node *node);
 void node_init(struct node *node, unsigned int type, void *data, unsigned int (*place)(unsigned int target, struct message *message));
 void node_setup(void);

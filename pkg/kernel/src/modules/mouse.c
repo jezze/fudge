@@ -23,7 +23,7 @@ void mouse_notifymove(struct mouse_interface *interface, char relx, char rely)
     interface->state->point.x += relx;
     interface->state->point.y += rely;
 
-    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&interface->node);
 
 }
 
@@ -33,7 +33,7 @@ void mouse_notifyposition(struct mouse_interface *interface, unsigned short x, u
     interface->state->point.positionx = x;
     interface->state->point.positiony = y;
 
-    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&interface->node);
 
 }
 
@@ -42,7 +42,7 @@ void mouse_notifyscroll(struct mouse_interface *interface, char relz)
 
     interface->state->z += relz;
 
-    node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&interface->node);
 
 }
 
@@ -72,7 +72,7 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
     }
 
     if (changed)
-        node_notify(&interface->node, MESSAGE_TYPE_CHANGE, 0, 0);
+        board_raise(&interface->node);
 
 }
 

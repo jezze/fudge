@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include "node.h"
+#include "board.h"
 #include "service.h"
 #include "unit.h"
 #include "mailbox.h"
@@ -212,7 +213,7 @@ static unsigned int place(unsigned int target, struct message *message)
 void namesrv_notify(void)
 {
 
-    node_notify(&server, MESSAGE_TYPE_CHANGE, 0, 0);
+    board_raise(&server);
 
 }
 
