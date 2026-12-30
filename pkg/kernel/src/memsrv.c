@@ -290,6 +290,15 @@ static void freeunused(struct file *file)
 
 }
 
+static void leavefile(struct file *file)
+{
+
+    file->ntasks--;
+
+    freeunused(file);
+
+}
+
 static unsigned int isentry(struct file *file, unsigned int parent)
 {
 
@@ -546,12 +555,25 @@ static struct mmap_entry *findmapping(struct mmap_header *header, unsigned int i
 
 }
 
-static struct mmap_entry *addmapping(struct mmap_header *header, unsigned int id, unsigned int size)
+static struct mmap_entry *addmapping(struct mmap_header *header, struct file *file, unsigned int size)
 {
 
     unsigned long vaddress = mmap_findgap(header, KERNEL_VMEM, KERNEL_VMEMEND, size);
+    struct mmap_entry *entry = (vaddress) ? mmap_alloc(header, MMAP_TYPE_MEM, getid(file), vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE) : 0;
 
-    return (vaddress) ? mmap_alloc(header, MMAP_TYPE_MEM, id, vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE) : 0;
+    if (entry)
+        file->ntasks++;
+
+    return entry;
+
+}
+
+static void removemapping(struct mmap_header *header, struct file *file, struct mmap_entry *entry)
+{
+
+    unmapcallback(entry->vaddress, entry->size);
+    mmap_free(header, entry);
+    leavefile(file);
 
 }
 
@@ -574,14 +596,7 @@ static unsigned long map(unsigned int source, unsigned int id, unsigned int size
             unsigned int span = countpages(length) * MEMSRV_PAGESIZE;
 
             if (!entry)
-            {
-
-                entry = addmapping(header, id, span);
-
-                if (entry)
-                    file->ntasks++;
-
-            }
+                entry = addmapping(header, file, span);
 
             if (entry && entry->size >= span)
                 return entry->vaddress;
@@ -599,19 +614,21 @@ static unsigned int unmap(unsigned int source, unsigned int id)
 
     struct file *file = getused(id);
     struct task *task = pool_getnodetask(source);
-    struct mmap_entry *entry = (file && task) ? findmapping((struct mmap_header *)task->mmap, id) : 0;
 
-    if (entry)
+    if (file && task)
     {
 
-        unmapcallback(entry->vaddress, entry->size);
-        mmap_free((struct mmap_header *)task->mmap, entry);
+        struct mmap_header *header = (struct mmap_header *)task->mmap;
+        struct mmap_entry *entry = findmapping(header, id);
 
-        file->ntasks--;
+        if (entry)
+        {
 
-        freeunused(file);
+            removemapping(header, file, entry);
 
-        return 1;
+            return 1;
+
+        }
 
     }
 
@@ -1028,13 +1045,7 @@ void memsrv_untask(struct mmap_header *header)
             struct file *file = (entry->type == MMAP_TYPE_MEM) ? getused(entry->paddress) : 0;
 
             if (file && file->ntasks)
-            {
-
-                file->ntasks--;
-
-                freeunused(file);
-
-            }
+                leavefile(file);
 
         }
 
