@@ -9,6 +9,84 @@
 #include <mboot2/elf.h>
 #include <mboot2/mboot.h>
 
+#define RAMDISK_BASE                    (ARCH_KERNEL_CODEBASE + KERNEL_CODESIZE)
+
+static unsigned int isreachable(struct mboot_tag_module *module)
+{
+
+    return module->start >= ARCH_KERNEL_CODEBASE && module->end <= ARCH_KERNEL_STACKBASE;
+
+}
+
+static unsigned int findroom(unsigned long address, struct mboot_tag_module *module)
+{
+
+    struct mboot_info *info = (struct mboot_info *)address;
+    struct mboot_tag *tag = (struct mboot_tag *)(info + 1);
+    unsigned int size = module->end - module->start;
+    unsigned int start = RAMDISK_BASE;
+
+    if (address >= RAMDISK_BASE && address < ARCH_KERNEL_STACKBASE)
+        start = ARCH_ALIGN(address + info->size, 0x1000);
+
+    while (tag->type != MBOOT_TAG_END)
+    {
+
+        struct mboot_tag_module *other = (struct mboot_tag_module *)(tag + 1);
+
+        if (tag->type == MBOOT_TAG_MODULE && other != module && other->start < start + size && other->end > start)
+        {
+
+            start = ARCH_ALIGN(other->end, 0x1000);
+            tag = (struct mboot_tag *)(info + 1);
+
+        }
+
+        else
+        {
+
+            tag = (struct mboot_tag *)((unsigned char *)tag + ((tag->size + 7) & ~7));
+
+        }
+
+    }
+
+    return (start < ARCH_KERNEL_STACKBASE && size <= ARCH_KERNEL_STACKBASE - start) ? start : 0;
+
+}
+
+static void movemodules(unsigned long address)
+{
+
+    struct mboot_tag *tag;
+
+    for (tag = (struct mboot_tag *)(address + 8); tag->type != MBOOT_TAG_END; tag = (struct mboot_tag *)((unsigned char *)tag + ((tag->size + 7) & ~7)))
+    {
+
+        struct mboot_tag_module *module = (struct mboot_tag_module *)(tag + 1);
+
+        if (tag->type == MBOOT_TAG_MODULE && !isreachable(module))
+        {
+
+            unsigned int size = module->end - module->start;
+            unsigned int start = findroom(address, module);
+
+            if (start)
+            {
+
+                buffer_copy((void *)(unsigned long)start, (void *)(unsigned long)module->start, size);
+
+                module->start = start;
+                module->end = start + size;
+
+            }
+
+        }
+
+    }
+
+}
+
 void mboot_setup(unsigned long address, unsigned long magic)
 {
 
@@ -33,7 +111,8 @@ void mboot_setup(unsigned long address, unsigned long magic)
 
             struct mboot_tag_basicmeminfo *meminfo = (struct mboot_tag_basicmeminfo *)(tag + 1);
 
-            ramkb = meminfo->upper + 1024;
+            if (ramkb < meminfo->upper + 1024)
+                ramkb = meminfo->upper + 1024;
 
         }
 
@@ -49,7 +128,17 @@ void mboot_setup(unsigned long address, unsigned long magic)
                 struct mboot_mmap_entry *entry = (struct mboot_mmap_entry *)current;
 
                 if (entry->type == MBOOT_MMAP_AVAILABLE && !entry->address[1])
-                    arch_addram(entry->address[0], (entry->length[1] || entry->length[0] > 0xFFFFFFFF - entry->address[0]) ? 0xFFFFFFFF - entry->address[0] : entry->length[0]);
+                {
+
+                    unsigned int length = (entry->length[1] || entry->length[0] > 0xFFFFFFFF - entry->address[0]) ? 0xFFFFFFFF - entry->address[0] : entry->length[0];
+                    unsigned int endkb = (entry->address[0] + length) / 1024;
+
+                    if (ramkb < endkb)
+                        ramkb = endkb;
+
+                    arch_addram(entry->address[0], length);
+
+                }
 
             }
 
@@ -62,6 +151,7 @@ void mboot_setup(unsigned long address, unsigned long magic)
     if (!mapped && ramkb)
         arch_addram(0x00100000, (ramkb - 1024) * 1024UL);
 
+    movemodules(address);
     arch_setup1(ramkb);
 
     for (tag = (struct mboot_tag *)(address + 8); tag->type != MBOOT_TAG_END; tag = (struct mboot_tag *)((unsigned char *)tag + ((tag->size + 7) & ~7)))
@@ -74,10 +164,10 @@ void mboot_setup(unsigned long address, unsigned long magic)
             struct elf_header *eheader = (struct elf_header *)(unsigned long)module->start;
             struct cpio_header *cheader = (struct cpio_header *)(unsigned long)module->start;
 
-            if (module->end > ARCH_KERNEL_STACKBASE)
+            if (!isreachable(module))
             {
 
-                debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Boot module overlaps kernel stacks");
+                debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "No room for boot module");
 
                 continue;
 

@@ -22,6 +22,14 @@
 #define MBOOT_FRAMEBUFFER_TYPE_RGB      1
 #define MBOOT_MMAP_AVAILABLE            1
 
+struct mboot_info
+{
+
+    unsigned int size;
+    unsigned int reserved;
+
+};
+
 struct mboot_tag
 {
 
