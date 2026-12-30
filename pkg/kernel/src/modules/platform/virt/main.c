@@ -13,8 +13,10 @@
 #define REG_PLIC                        0x0C000000
 #define REG_PLIC_PRIORITY               0x000000
 #define REG_PLIC_ENABLE                 0x002080
+#define REG_PLIC_ENABLESIZE             0x100
 #define REG_PLIC_THRESHOLD              0x201000
 #define REG_PLIC_CLAIM                  0x201004
+#define REG_PLIC_CONTEXTSIZE            0x2000
 #define REG_RTC                         0x00101000
 #define REG_UART0                       0x10000000
 #define REG_VIRTIO                      0x10001000
@@ -36,6 +38,9 @@ struct device
 
 static struct base_bus bus;
 static struct power_interface powerinterface;
+static unsigned int plicenable;
+static unsigned int plicthreshold;
+static unsigned int plicclaim;
 static void (*routines[ROUTINES][SHARED])(unsigned int irq);
 
 static struct device devices[DEVICES] = {
@@ -156,7 +161,7 @@ static volatile unsigned int *plic(unsigned int offset)
 static void setenable(unsigned int irq, unsigned int enable)
 {
 
-    volatile unsigned int *word = plic(REG_PLIC_ENABLE + (irq / 32) * 4);
+    volatile unsigned int *word = plic(plicenable + (irq / 32) * 4);
 
     if (enable)
         *word |= 1 << (irq % 32);
@@ -170,13 +175,13 @@ static void handleirq(void)
 
     unsigned int irq;
 
-    while ((irq = *plic(REG_PLIC_CLAIM)))
+    while ((irq = *plic(plicclaim)))
     {
 
         if (irq < ROUTINES)
             callroutines(irq);
 
-        *plic(REG_PLIC_CLAIM) = irq;
+        *plic(plicclaim) = irq;
 
     }
 
@@ -243,11 +248,17 @@ static unsigned int bus_next(unsigned int id)
 void module_init(void)
 {
 
-    arch_kmap(REG_PLIC + REG_PLIC_PRIORITY, REG_PLIC + REG_PLIC_PRIORITY, 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-    arch_kmap(REG_PLIC + (REG_PLIC_ENABLE & ~0xFFF), REG_PLIC + (REG_PLIC_ENABLE & ~0xFFF), 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-    arch_kmap(REG_PLIC + REG_PLIC_THRESHOLD, REG_PLIC + REG_PLIC_THRESHOLD, 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+    unsigned int hart = cpu_gethart();
 
-    *plic(REG_PLIC_THRESHOLD) = 0;
+    plicenable = REG_PLIC_ENABLE + hart * REG_PLIC_ENABLESIZE;
+    plicthreshold = REG_PLIC_THRESHOLD + hart * REG_PLIC_CONTEXTSIZE;
+    plicclaim = REG_PLIC_CLAIM + hart * REG_PLIC_CONTEXTSIZE;
+
+    arch_kmap(REG_PLIC + REG_PLIC_PRIORITY, REG_PLIC + REG_PLIC_PRIORITY, 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+    arch_kmap(REG_PLIC + (plicenable & ~0xFFF), REG_PLIC + (plicenable & ~0xFFF), 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+    arch_kmap(REG_PLIC + plicthreshold, REG_PLIC + plicthreshold, 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+
+    *plic(plicthreshold) = 0;
 
     arch_setinterrupt(CPU_CAUSE_EXTERNAL, handleirq);
     base_initbus(&bus, PLATFORM_BUS, "platform", bus_setup, bus_next);

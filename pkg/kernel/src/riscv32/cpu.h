@@ -84,6 +84,8 @@ void cpu_enableinterrupt(unsigned long mask);
 void cpu_disableinterrupt(unsigned long mask);
 void cpu_settrap(void (*trap)(void));
 void cpu_setstatus(unsigned long value);
+void cpu_sethart(unsigned int id);
+unsigned int cpu_gethart(void);
 void cpu_halt(void);
 void cpu_savefpu(void *state);
 void cpu_loadfpu(void *state);

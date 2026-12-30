@@ -9,6 +9,7 @@ _start:
     la sp, stack
     li t0, STACK_SIZE
     add sp, sp, t0
+    call cpu_sethart
     call virt_setup
 
 halt:

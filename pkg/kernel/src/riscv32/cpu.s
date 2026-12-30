@@ -65,6 +65,19 @@ cpu_setstatus:
     csrw sstatus, a0
     ret
 
+# The hart the firmware started the kernel on, only known at entry
+.global cpu_sethart
+cpu_sethart:
+    la t0, hart
+    sw a0, 0(t0)
+    ret
+
+.global cpu_gethart
+cpu_gethart:
+    la t0, hart
+    lw a0, 0(t0)
+    ret
+
 .global cpu_halt
 cpu_halt:
     wfi
@@ -160,4 +173,10 @@ cpu_loadfpu:
     ret
 
 .option pop
+
+.section .data
+
+.balign 4
+hart:
+    .word 0
 
