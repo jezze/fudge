@@ -146,7 +146,7 @@ static unsigned int batch[BATCHWORDS] = {
     RENDER_3D_BINDINGSHULL, 0,
     RENDER_3D_BINDINGSDOMAIN, 0,
     RENDER_3D_BINDINGSGEOMETRY, 0,
-    RENDER_3D_BINDINGSPIXEL, RENDER_HEAP_BINDINGS,
+    RENDER_3D_BINDINGSPIXEL, RENDER_HEAP_BINDINGSFIELD,
     RENDER_3D_DEPTHBUFFER, 0xE1000000, 0, 0, 0, RENDER_MOCS_FIELD, 0, 0,
     RENDER_3D_STENCILBUFFER, 0xE0000000, 0, 0, 0, RENDER_MOCS_FIELD, 0, 0,
     RENDER_3D_DEPTHHIERARCHY, RENDER_MOCS_FIELD << 25, 0, 0, 0,
@@ -708,8 +708,13 @@ static void start(struct engine *engine, unsigned int block)
     writereg(RENDER_THREADMODE, readreg(RENDER_THREADMODE) | RENDER_THREADMODE_NOGATE);
     writereg(RENDER_CHICKEN_RATIO, readreg(RENDER_CHICKEN_RATIO) | RENDER_CHICKEN_RATIOOFF);
     writereg(RENDER_CLOCKGATE, readreg(RENDER_CLOCKGATE) & ~RENDER_CLOCKGATE_RENDER);
-    writereg(RENDER_MOCS + RENDER_MOCS_UNCACHED * 4, RENDER_MOCS_UNCACHEDVALUE);
-    writereg(RENDER_L3MOCS, RENDER_L3MOCS_UNCACHEDPAIR);
+
+    for (i = 0; i < RENDER_MOCS_COUNT; i++)
+        writereg(RENDER_MOCS + i * 4, RENDER_MOCS_UNCACHEDVALUE);
+
+    for (i = 0; i < RENDER_L3MOCS_COUNT; i++)
+        writereg(RENDER_L3MOCS + i * 4, RENDER_L3MOCS_UNCACHEDPAIR);
+
     writereg(RENDER_PAGETYPE + RENDER_PAGETYPE_UNCACHED * 4, 0);
     writereg(registers + RENDER_ENGINE_CACHE, RENDER_ENGINE_CACHEMASK | (RENDER_MOCS_UNCACHED << 8) | (RENDER_MOCS_UNCACHED << 1));
     writereg(registers + RENDER_ENGINE_IRQMASK, 0xFFFFFFFF);
@@ -757,8 +762,10 @@ static void dumpcounts(struct engine *engine)
     unsigned int clipped = readreg(RENDER_COUNT_CLIPPED);
     unsigned int pixels = readreg(RENDER_COUNT_PIXELS);
     unsigned int rowdone = readreg(RENDER_ROWDONE);
+    unsigned int slicedone2 = readreg(RENDER_SLICEDONE2);
+    unsigned int slicedone3 = readreg(RENDER_SLICEDONE3);
 
-    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: vertices %u triangles in %u out %u pixels %u row %H8u", engine->name, &vertices, &clipper, &clipped, &pixels, &rowdone);
+    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: vertices %u triangles in %u out %u pixels %u row %H8u slice %H8u %H8u", engine->name, &vertices, &clipper, &clipped, &pixels, &rowdone, &slicedone2, &slicedone3);
 
 }
 

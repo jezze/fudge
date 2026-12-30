@@ -24,7 +24,8 @@
 #define RENDER_HEAP_COLORCALC           0x2080
 #define RENDER_HEAP_VIEWPORT            0x20C0
 #define RENDER_HEAP_SURFACE             0x2100
-#define RENDER_HEAP_BINDINGS            0x2140
+#define RENDER_HEAP_BINDINGS            0x2200
+#define RENDER_HEAP_BINDINGSFIELD       (RENDER_HEAP_BINDINGS >> 3)
 #define RENDER_HEAP_VERTICES            0x3000
 #define RENDER_SCREEN                   0x40000000
 #define RENDER_SCREEN_ENTRY             1
@@ -59,10 +60,12 @@
 #define RENDER_GDRST_RENDER             (1 << 1)
 #define RENDER_GDRST_BLITTER            (1 << 2)
 #define RENDER_MOCS                     0x4000
+#define RENDER_MOCS_COUNT               64
 #define RENDER_MOCS_UNCACHED            3
 #define RENDER_MOCS_UNCACHEDVALUE       0x05
 #define RENDER_MOCS_FIELD               (RENDER_MOCS_UNCACHED << 1)
-#define RENDER_L3MOCS                   0xB024
+#define RENDER_L3MOCS                   0xB020
+#define RENDER_L3MOCS_COUNT             32
 #define RENDER_L3MOCS_UNCACHEDPAIR      0x00100010
 #define RENDER_L3ALLOC                  0xB134
 #define RENDER_L3ALLOC_VALUE            0xB0000040
@@ -87,6 +90,8 @@
 #define RENDER_FFMODE2                  0x6604
 #define RENDER_FFMODE2_TIMERS           0xE004E000
 #define RENDER_SLICEDONE                0x7100
+#define RENDER_SLICEDONE2               0x7104
+#define RENDER_SLICEDONE3               0x7108
 #define RENDER_ROWDONE                  0xE164
 #define RENDER_COUNT_VERTICES           0x2310
 #define RENDER_COUNT_CLIPPER            0x2338
