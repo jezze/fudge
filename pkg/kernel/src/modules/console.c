@@ -38,7 +38,7 @@ static unsigned int place(unsigned int target, struct message *message)
 
     }
 
-    return node_placelink(target, message);
+    return link_place(target, message);
 
 }
 
@@ -54,7 +54,7 @@ void console_notifydata(struct console_interface *interface, void *buffer, unsig
 
         consoledata.count = buffer_write(consoledata.data, MESSAGE_CONSOLESIZE, (char *)buffer + offset, count - offset, 0);
 
-        node_notify(&interface->node, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
+        link_notify(&interface->node, MESSAGE_TYPE_CONSOLEDATA, sizeof (struct message_consoledata), &consoledata);
 
     }
 

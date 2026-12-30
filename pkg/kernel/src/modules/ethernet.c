@@ -39,14 +39,14 @@ static unsigned int place(unsigned int target, struct message *message)
 
     }
 
-    return node_placelink(target, message);
+    return link_place(target, message);
 
 }
 
 void ethernet_notifydata(struct ethernet_interface *interface, void *buffer, unsigned int count)
 {
 
-    node_notify(&interface->node, MESSAGE_TYPE_DATA, count, buffer);
+    link_notify(&interface->node, MESSAGE_TYPE_DATA, count, buffer);
 
 }
 

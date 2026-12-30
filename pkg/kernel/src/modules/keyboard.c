@@ -51,7 +51,7 @@ unsigned int keyboard_notifypress(struct keyboard_interface *interface, unsigned
     keypress.scancode = scancode;
     keypress.locks = interface->locks;
 
-    node_notify(&interface->node, MESSAGE_TYPE_KEYPRESS, sizeof (struct message_keypress), &keypress);
+    link_notify(&interface->node, MESSAGE_TYPE_KEYPRESS, sizeof (struct message_keypress), &keypress);
 
     return changed;
 
@@ -66,7 +66,7 @@ void keyboard_notifyrelease(struct keyboard_interface *interface, unsigned char 
     keyrelease.scancode = scancode;
     keyrelease.locks = interface->locks;
 
-    node_notify(&interface->node, MESSAGE_TYPE_KEYRELEASE, sizeof (struct message_keyrelease), &keyrelease);
+    link_notify(&interface->node, MESSAGE_TYPE_KEYRELEASE, sizeof (struct message_keyrelease), &keyrelease);
 
 }
 
@@ -87,7 +87,7 @@ void keyboard_unregisterinterface(struct keyboard_interface *interface)
 void keyboard_initinterface(struct keyboard_interface *interface)
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, node_placelink);
+    node_init(&interface->node, NODE_INTERFACE, interface, link_place);
 
     interface->extended = 0;
     interface->held = 0;

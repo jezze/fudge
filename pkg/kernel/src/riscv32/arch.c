@@ -503,6 +503,7 @@ void arch_setup2(void)
     cpu_setstatus(CPU_STATUS_SUM);
     setdirectory(ARCH_MMU_KERNELBASE);
     node_setup();
+    link_setup();
     pool_setup();
     board_setup(ARCH_BOARD_BASE);
     page_setup(ARCH_PAGEPOOL_BASE);

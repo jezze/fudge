@@ -146,7 +146,7 @@ void touch_unregisterinterface(struct touch_interface *interface)
 void touch_initinterface(struct touch_interface *interface)
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, node_placelink);
+    node_init(&interface->node, NODE_INTERFACE, interface, link_place);
 
     interface->state = board_alloc(&interface->node);
 

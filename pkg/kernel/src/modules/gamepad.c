@@ -66,7 +66,7 @@ void gamepad_unregisterinterface(struct gamepad_interface *interface)
 void gamepad_initinterface(struct gamepad_interface *interface)
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, node_placelink);
+    node_init(&interface->node, NODE_INTERFACE, interface, link_place);
     buffer_clear(&interface->frame, sizeof (struct gamepad_frame));
 
     interface->state = board_alloc(&interface->node);

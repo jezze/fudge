@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include "node.h"
+#include "link.h"
 #include "board.h"
 #include "service.h"
 #include "unit.h"
@@ -206,7 +207,7 @@ static unsigned int place(unsigned int target, struct message *message)
 
     }
 
-    return node_placelink(target, message);
+    return link_place(target, message);
 
 }
 

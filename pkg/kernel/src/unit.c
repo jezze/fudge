@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include "node.h"
+#include "link.h"
 #include "board.h"
 #include "service.h"
 #include "mailbox.h"
@@ -25,6 +26,7 @@ void unit_removeinterface(struct unit *unit, struct node *interface)
     list_remove(&unit->interfaces, &interface->item);
     board_raise(interface);
     node_detach(interface);
+    link_clear(interface);
     pool_failmailboxes(inode);
     board_raise(&unit->node);
 
@@ -52,13 +54,14 @@ void unit_unregister(struct unit *unit)
     service_unregister(&unit->service);
     board_raise(&unit->node);
     node_detach(&unit->node);
+    link_clear(&unit->node);
 
 }
 
 void unit_init(struct unit *unit, char *name)
 {
 
-    node_init(&unit->node, NODE_UNIT, unit, node_placelink);
+    node_init(&unit->node, NODE_UNIT, unit, link_place);
     list_init(&unit->interfaces);
     service_init(&unit->service, name);
 

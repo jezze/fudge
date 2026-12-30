@@ -125,7 +125,7 @@ static unsigned int place(unsigned int target, struct message *message)
 
     }
 
-    return node_placelink(target, message);
+    return link_place(target, message);
 
 }
 

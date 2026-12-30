@@ -11,6 +11,7 @@ O:=\
     $(DIR_PKG)/kernel/src/debug.o \
     $(DIR_PKG)/kernel/src/frame.o \
     $(DIR_PKG)/kernel/src/kernel.o \
+    $(DIR_PKG)/kernel/src/link.o \
     $(DIR_PKG)/kernel/src/mailbox.o \
     $(DIR_PKG)/kernel/src/memsrv.o \
     $(DIR_PKG)/kernel/src/mmap.o \

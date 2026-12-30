@@ -1,5 +1,6 @@
 #include <fudge.h>
 #include "node.h"
+#include "link.h"
 #include "service.h"
 #include "mailbox.h"
 #include "task.h"
@@ -30,7 +31,7 @@ void board_raise(struct node *node)
     board[node->inode % BOARD_SIZE].number++;
 
     spinlock_release(&spinlock);
-    node_wake(node);
+    link_wake(node);
 
 }
 

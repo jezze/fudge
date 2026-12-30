@@ -14,8 +14,8 @@ static void notify(unsigned int source, unsigned int level, unsigned int count, 
     message.loginfo.level = level;
     message.loginfo.count = buffer_write(message.data, sizeof (message.data), data, count, 0);
 
-    if (!node_islinked(&server, source))
-        node_notify(&server, MESSAGE_TYPE_LOGINFO, sizeof (struct message_loginfo) + message.loginfo.count, &message);
+    if (!link_exists(&server, source))
+        link_notify(&server, MESSAGE_TYPE_LOGINFO, sizeof (struct message_loginfo) + message.loginfo.count, &message);
 
 }
 
@@ -51,7 +51,7 @@ static unsigned int place(unsigned int target, struct message *message)
 
     }
 
-    return node_placelink(target, message);
+    return link_place(target, message);
 
 }
 
@@ -77,6 +77,7 @@ void module_unregister(void)
 
     service_unregister(&service);
     node_detach(&server);
+    link_clear(&server);
     debug_unregisterinterface(&debuginterface);
 
 }
