@@ -36,7 +36,7 @@ static unsigned int checkargs(void *address, unsigned int count)
     struct mmap_header *header = (struct mmap_header *)KERNEL_VMMAP;
     struct mmap_entry *entry = mmap_find(header, vaddress);
 
-    if (entry && (entry->flags & MMAP_FLAG_USERMODE) && (vaddress >= entry->vaddress) && (count <= entry->size) && ((vaddress - entry->vaddress) <= (entry->size - count)))
+    if (entry && (entry->flags & MMAP_FLAG_USERMODE) && count <= entry->size - (vaddress - entry->vaddress))
     {
 
         /* a page fault while a lock is held can deadlock, so everything is mapped before any lock is taken */
@@ -47,6 +47,19 @@ static unsigned int checkargs(void *address, unsigned int count)
     }
 
     return 0;
+
+}
+
+static unsigned int checkmessage(struct task *task, void *data, unsigned int count, unsigned int page)
+{
+
+    if (count > PAGE_SIZE)
+        return 0;
+
+    if (page)
+        return page_borrow(task, page) != 0;
+
+    return !count || checkargs(data, count);
 
 }
 
@@ -218,9 +231,6 @@ static unsigned int placemessage(struct task *task, unsigned int target, struct 
     if (message->page)
         return placepage(task, target, message);
 
-    if (message_isdata(message->type) && message->length > PAGE_SIZE)
-        return MESSAGE_FAILED;
-
     if (message_isdata(message->type) && pool_getnodemailbox(target))
         return placedata(task, target, message);
 
@@ -234,7 +244,7 @@ static unsigned int place(unsigned int itask, void *stack)
     struct {void *caller; unsigned int ichannel; unsigned int target; unsigned int event; unsigned int count; void *data; unsigned int page;} *args = stack;
     struct task *task = pool_gettask(itask);
 
-    if ((args->page && args->count <= PAGE_SIZE) || (args->data && args->count && checkargs(args->data, args->count)) || (!args->data && !args->count))
+    if (checkmessage(task, args->data, args->count, args->page))
     {
 
         struct mailbox *mailbox = kernel_openchannel(task, args->ichannel);
