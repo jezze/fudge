@@ -9,14 +9,6 @@
 #define ROOTRECORDS                     10
 #define OUTPUTSIZE                      0x4000
 
-struct taskmemory
-{
-
-    unsigned int own;
-    unsigned int mapped;
-
-};
-
 static struct node server;
 static struct service service;
 static struct record rootrecords[ROOTRECORDS];
@@ -101,14 +93,12 @@ static unsigned int getrunning(unsigned int itask, unsigned int now)
 
 }
 
-static void getmemory(struct taskmemory *memory, struct task *task)
+static unsigned int getmapped(struct task *task)
 {
 
     struct mmap_header *header = (struct mmap_header *)task->mmap;
+    unsigned int mapped = 0;
     unsigned int i;
-
-    memory->own = 0;
-    memory->mapped = 0;
 
     for (i = 0; header && i < header->nentries && i < MMAP_SLOTS; i++)
     {
@@ -116,11 +106,11 @@ static void getmemory(struct taskmemory *memory, struct task *task)
         struct mmap_entry *entry = &header->entries[i];
 
         if (entry->type == MMAP_TYPE_MEM)
-            memory->mapped += entry->size / 1024;
-        else if ((entry->flags & MMAP_FLAG_USERMODE) && entry->vaddress != PAGE_VBASE)
-            memory->own += entry->size / 1024;
+            mapped += entry->size / 1024;
 
     }
+
+    return mapped;
 
 }
 
@@ -147,22 +137,20 @@ static unsigned int writetasks(void)
     {
 
         struct task *task = pool_gettask(i);
-        struct taskmemory memory;
         unsigned int busy;
+        unsigned int mapped;
 
         if (task->state == TASK_STATE_DEAD)
             continue;
 
-        getmemory(&memory, task);
-
         busy = task->busy + getrunning(i, now);
+        mapped = getmapped(task);
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      id \"%u\"\n", &i);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      state \"%s\"\n", states[task->state]);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      busy \"%u\"\n", &busy);
-        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      memory \"%u\"\n", &memory.own);
-        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      mapped \"%u\"\n", &memory.mapped);
+        c += cstring_write_fmt(output, OUTPUTSIZE, c, "      mapped \"%u\"\n", &mapped);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      signals\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "        {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "          kill \"%u\"\n", &task->signals.kill);

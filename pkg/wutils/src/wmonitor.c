@@ -641,7 +641,7 @@ static void refreshdisk(void)
 
 }
 
-static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, unsigned int counter, unsigned int memory, unsigned int mapped)
+static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, unsigned int counter, unsigned int mapped)
 {
 
     struct tasksample *sample = &tasksamples[id];
@@ -655,7 +655,7 @@ static void refreshtask(unsigned int key, unsigned int id, unsigned int busy, un
 
     reserve();
 
-    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" memory \"%Kb (%Kb mapped)\"\n", &key, &id, &usage, &memory, &mapped);
+    outcount += cstring_write_fmt(out, MESSAGE_SIZE, outcount, "@ tasks %u id \"%u\" usage \"%u\" mapped \"%Kb\"\n", &key, &id, &usage, &mapped);
 
 }
 
@@ -699,7 +699,7 @@ static void refreshtasks(void)
         if (id < TASKS)
         {
 
-            refreshtask(ntasks, id, getnumber(&document, element, "busy"), counter, getnumber(&document, element, "memory"), getnumber(&document, element, "mapped"));
+            refreshtask(ntasks, id, getnumber(&document, element, "busy"), counter, getnumber(&document, element, "mapped"));
 
             ntasks++;
 
