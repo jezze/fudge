@@ -1,7 +1,7 @@
 #include <fudge.h>
 #include <abi.h>
 
-#define SPINS                           100000000
+#define WAITS                           50000
 #define TASKSSIZE                       0x8000
 
 static char tasks[TASKSSIZE];
@@ -30,7 +30,8 @@ static void onmain(struct message *message)
     unsigned int target = fs_spawn("initrd:test/fill");
     struct message *current;
     struct message_status *status;
-    volatile unsigned int i;
+    unsigned int found = 0;
+    unsigned int i;
 
     if (!target)
     {
@@ -43,9 +44,10 @@ static void onmain(struct message *message)
 
     channel_send(target, MESSAGE_TYPE_MAIN, 0, 0);
 
-    for (i = 0; i < SPINS; i++);
+    for (i = 0; i < WAITS && !found; i++)
+        found = haszombie();
 
-    if (!haszombie())
+    if (!found)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "sysinfo shows no zombie\n");
 
     if (!(current = channel_poll(target, MESSAGE_TYPE_STATUS)))
