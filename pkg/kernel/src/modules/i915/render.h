@@ -14,9 +14,14 @@
 #define RENDER_TABLES_HEAP              (RENDER_TABLES_LOW + RENDER_TABLES_LOWCOUNT * I915_PAGESIZE)
 #define RENDER_HEAP                     (RENDER_TABLES_HEAP + 0x1000)
 #define RENDER_HEAPPAGES                4
-#define RENDER_SIZE                     (RENDER_HEAP + RENDER_HEAPPAGES * I915_PAGESIZE)
+#define RENDER_DEPTH                    (RENDER_HEAP + RENDER_HEAPPAGES * I915_PAGESIZE)
+#define RENDER_DEPTHPAGES               144
+#define RENDER_DEPTHSIZE                (RENDER_DEPTHPAGES * I915_PAGESIZE)
+#define RENDER_SIZE                     (RENDER_DEPTH + RENDER_DEPTHSIZE)
 #define RENDER_HEAPADDRESS              0x44000000
 #define RENDER_HEAPENTRY                32
+#define RENDER_DEPTHENTRY               16
+#define RENDER_DEPTHADDRESS             (RENDER_HEAPADDRESS + RENDER_DEPTHENTRY * I915_PAGESIZE)
 #define RENDER_HEAP_BATCH               0x0000
 #define RENDER_HEAP_SHADER8             0x1000
 #define RENDER_HEAP_SHADER16            0x1080
@@ -26,6 +31,7 @@
 #define RENDER_HEAP_SURFACE             0x2100
 #define RENDER_HEAP_BINDINGS            0x2200
 #define RENDER_HEAP_BINDINGSFIELD       (RENDER_HEAP_BINDINGS >> 3)
+#define RENDER_HEAP_SCRATCH             0x2300
 #define RENDER_HEAP_VERTICES            0x3000
 #define RENDER_SCREEN                   0x40000000
 #define RENDER_SCREEN_ENTRY             1
@@ -40,22 +46,31 @@
 #define RENDER_SCRATCH                  0x3010
 #define RENDER_VALUE                    0xF00D0001
 #define RENDER_VALUE_FILL               0xF11D0001
-#define RENDER_VALUE_TRIANGLE           0x3D3D0001
+#define RENDER_VALUE_CUBE               0x3D3D0001
 #define RENDER_COLOR                    0x00102040
-#define RENDER_COLOR_MIN                0x50
-#define RENDER_COLOR_MAX                0x5A
 #define RENDER_COLORMASK                0x00FFFFFF
+#define RENDER_COLORMARGIN              2
 #define RENDER_STRIDEMASK               0x0FFF
 #define RENDER_NUMBERCOMMANDS           8
 #define RENDER_FILLCOMMANDS             18
 #define RENDER_SETTINGS                 12
 #define RENDER_FIXES                    6
-#define RENDER_TRIANGLECOMMANDS         (18 + RENDER_SETTINGS * 2)
-#define RENDER_VERTICES                 3
+#define RENDER_CUBECOMMANDS             (18 + RENDER_SETTINGS * 2)
+#define RENDER_CORNERS                  8
+#define RENDER_FACES                    6
+#define RENDER_FACESVISIBLE             3
+#define RENDER_FACECORNERS              4
+#define RENDER_FACEVERTICES             6
+#define RENDER_VERTICES                 (RENDER_FACES * RENDER_FACEVERTICES)
 #define RENDER_VERTEXWORDS              8
 #define RENDER_BLENDTARGETS             8
 #define RENDER_VIEWPORTS                4
 #define RENDER_FLOAT_ONE                0x3F800000
+#define RENDER_FLOAT_FRACTION           (10 << 23)
+#define RENDER_AREASIZE                 384
+#define RENDER_AREAMARGIN               32
+#define RENDER_AREAALIGN                16
+#define RENDER_AREAFIELD                (((RENDER_AREASIZE - 1) << 17) | ((RENDER_AREASIZE - 1) << 1))
 #define RENDER_GDRST                    0x941C
 #define RENDER_GDRST_RENDER             (1 << 1)
 #define RENDER_GDRST_BLITTER            (1 << 2)
@@ -161,6 +176,8 @@
 #define RENDER_CMD_BATCH                0x18800101
 #define RENDER_CMD_BATCHEND             0x05000000
 #define RENDER_CMD_PIPE                 0x7A000204
+#define RENDER_CMD_PIPEPLAIN            0x7A000004
+#define RENDER_CMD_PIPEWRITE            0x00004000
 #define RENDER_CMD_PIPEINVALIDATE       0x20144C1C
 #define RENDER_CMD_PIPEWAIT             0x00100002
 #define RENDER_CMD_PIPEFLUSH            0x111070A1

@@ -8,7 +8,7 @@
 
 #define SHADER8WORDS                    28
 #define SHADER16WORDS                   44
-#define BATCHWORDS                      295
+#define BATCHWORDS                      301
 
 struct engine
 {
@@ -119,7 +119,7 @@ static unsigned int batch[BATCHWORDS] = {
     RENDER_3D_BLEND, RENDER_HEAP_BLEND | 1,
     RENDER_3D_PIXELBLEND, 0x40000000,
     RENDER_3D_COLORCALC, RENDER_HEAP_COLORCALC | 1,
-    RENDER_3D_DEPTHSTENCIL, 0, 0, 0,
+    RENDER_3D_DEPTHSTENCIL, 0x00000043, 0, 0,
     RENDER_3D_DEPTHBOUNDS, 0, 0, RENDER_FLOAT_ONE,
     RENDER_3D_CONSTANTS, RENDER_MOCS_FIELD,
     RENDER_3D_MULTISAMPLE, 0,
@@ -147,10 +147,11 @@ static unsigned int batch[BATCHWORDS] = {
     RENDER_3D_BINDINGSDOMAIN, 0,
     RENDER_3D_BINDINGSGEOMETRY, 0,
     RENDER_3D_BINDINGSPIXEL, RENDER_HEAP_BINDINGSFIELD,
-    RENDER_3D_DEPTHBUFFER, 0xE1000000, 0, 0, 0, RENDER_MOCS_FIELD, 0, 0,
+    RENDER_3D_DEPTHBUFFER, 0x31000000 | (RENDER_AREASIZE * 4 - 1), RENDER_DEPTHADDRESS, 0, RENDER_AREAFIELD, RENDER_MOCS_FIELD, 0x04000000, RENDER_AREASIZE / 4,
     RENDER_3D_STENCILBUFFER, 0xE0000000, 0, 0, 0, RENDER_MOCS_FIELD, 0, 0,
     RENDER_3D_DEPTHHIERARCHY, RENDER_MOCS_FIELD << 25, 0, 0, 0,
     RENDER_3D_CLEARPARAMS, 0, 0,
+    RENDER_CMD_PIPEPLAIN, RENDER_CMD_PIPEWRITE, RENDER_HEAPADDRESS + RENDER_HEAP_SCRATCH, 0, 0, 0,
     RENDER_3D_DRAW, RENDER_3D_TRIANGLES, RENDER_VERTICES, 0, 1, 0, 0,
     RENDER_CMD_PIPE, RENDER_CMD_PIPEWAIT, 0, 0, 0, 0,
     RENDER_CMD_BATCHEND
@@ -169,6 +170,35 @@ static unsigned int settings[RENDER_SETTINGS * 2] = {
     RENDER_COUNT_CLIPPED, 0,
     RENDER_COUNT_PIXELS, 0
 };
+/* a cube seen in perspective, x and y in pixels and z in 1024ths from near to far */
+static unsigned int corners[RENDER_CORNERS][3] = {
+    {65, 284, 768},
+    {221, 366, 530},
+    {230, 161, 163},
+    {37, 108, 539},
+    {173, 207, 990},
+    {309, 255, 850},
+    {332, 91, 660},
+    {170, 63, 855}
+};
+/* the hidden faces come last, so without a working depth buffer they cover the visible ones */
+static unsigned int faces[RENDER_FACES][RENDER_FACECORNERS] = {
+    {0, 1, 2, 3},
+    {1, 5, 6, 2},
+    {3, 2, 6, 7},
+    {5, 4, 7, 6},
+    {4, 0, 3, 7},
+    {4, 5, 1, 0}
+};
+static unsigned int colors[RENDER_FACES] = {
+    0x00E63333,
+    0x003366E6,
+    0x00F2F2F2,
+    0x00E6991A,
+    0x0033B34D,
+    0x00E6E633
+};
+static unsigned int facevertices[RENDER_FACEVERTICES] = {0, 1, 2, 0, 2, 3};
 /* from linux: hardware bugs to work around on every reset */
 static unsigned int fixes[RENDER_FIXES * 2] = {
     RENDER_DEBUGMODE, 0x00020002,
@@ -544,6 +574,9 @@ static void mapheap(unsigned int block)
     for (i = 0; i < RENDER_HEAPPAGES; i++)
         writetable(RENDER_TABLES_HEAP, i, physical + RENDER_HEAP + i * I915_PAGESIZE, RENDER_PAGE_FLAGS);
 
+    for (i = 0; i < RENDER_DEPTHPAGES; i++)
+        writetable(RENDER_TABLES_HEAP, RENDER_DEPTHENTRY + i, physical + RENDER_DEPTH + i * I915_PAGESIZE, RENDER_PAGE_FLAGS);
+
 }
 
 static void writeheap(unsigned int offset, unsigned int count, unsigned int *words)
@@ -580,27 +613,58 @@ static unsigned int tofloat(unsigned int value)
 
 }
 
-static void writevertex(unsigned int index, unsigned int x, unsigned int y)
+static unsigned int tofraction(unsigned int value)
+{
+
+    return (value) ? tofloat(value) - RENDER_FLOAT_FRACTION : 0;
+
+}
+
+static void writevertex(unsigned int index, unsigned int corner, unsigned int color)
 {
 
     unsigned int words[RENDER_VERTEXWORDS];
-    unsigned int i;
 
-    words[0] = tofloat(x);
-    words[1] = tofloat(y);
-    words[2] = 0;
+    words[0] = tofloat(corners[corner][0]);
+    words[1] = tofloat(corners[corner][1]);
+    words[2] = tofraction(corners[corner][2]);
     words[3] = RENDER_FLOAT_ONE;
-
-    for (i = 0; i < RENDER_VERTICES; i++)
-        words[4 + i] = (i == index) ? RENDER_FLOAT_ONE : 0;
-
+    words[4] = tofraction(((color >> 16) & 0xFF) * 1024 / 255);
+    words[5] = tofraction(((color >> 8) & 0xFF) * 1024 / 255);
+    words[6] = tofraction((color & 0xFF) * 1024 / 255);
     words[7] = RENDER_FLOAT_ONE;
 
     writeheap(RENDER_HEAP_VERTICES + index * RENDER_VERTEXWORDS * 4, RENDER_VERTEXWORDS, words);
 
 }
 
-static void writesurface(unsigned int width, unsigned int height, unsigned int pitch)
+static void writevertices(void)
+{
+
+    unsigned int i;
+    unsigned int j;
+
+    for (i = 0; i < RENDER_FACES; i++)
+    {
+
+        for (j = 0; j < RENDER_FACEVERTICES; j++)
+            writevertex(i * RENDER_FACEVERTICES + j, faces[i][facevertices[j]], colors[i]);
+
+    }
+
+}
+
+static void writedepth(void)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < RENDER_DEPTHSIZE; i += 4)
+        writemem(RENDER_DEPTH + i, RENDER_FLOAT_ONE);
+
+}
+
+static void writesurface(struct area *area)
 {
 
     unsigned int words[16];
@@ -609,11 +673,11 @@ static void writesurface(unsigned int width, unsigned int height, unsigned int p
 
     words[0] = 0x23014000;
     words[1] = RENDER_MOCS_FIELD << 24;
-    words[2] = ((height - 1) << 16) | (width - 1);
-    words[3] = pitch - 1;
+    words[2] = ((area->height - 1) << 16) | (area->width - 1);
+    words[3] = area->pitch - 1;
     words[5] = 0x00000100;
     words[7] = 0x09770000;
-    words[8] = RENDER_SCREEN;
+    words[8] = RENDER_SCREEN + area->y * area->pitch + area->x * 4;
 
     writeheap(RENDER_HEAP_SURFACE, 16, words);
     writemem(RENDER_HEAP + RENDER_HEAP_BINDINGS, RENDER_HEAP_SURFACE);
@@ -637,10 +701,10 @@ static void writestate(void)
 
 }
 
-static unsigned int writetriangle(unsigned int block, unsigned int value)
+static unsigned int writecube(unsigned int block, unsigned int value)
 {
 
-    unsigned int commands[RENDER_TRIANGLECOMMANDS];
+    unsigned int commands[RENDER_CUBECOMMANDS];
     unsigned int i;
 
     commands[0] = RENDER_CMD_PIPE;
@@ -666,7 +730,7 @@ static unsigned int writetriangle(unsigned int block, unsigned int value)
     commands[16 + i] = value;
     commands[17 + i] = 0;
 
-    return writering(block, RENDER_TRIANGLECOMMANDS, commands);
+    return writering(block, RENDER_CUBECOMMANDS, commands);
 
 }
 
@@ -858,7 +922,7 @@ static unsigned int fill(unsigned int id, struct engine *engine, unsigned int bl
 
 }
 
-static unsigned int ismixed(unsigned int pixel)
+static unsigned int isclose(unsigned int pixel, unsigned int color)
 {
 
     unsigned int i;
@@ -866,9 +930,9 @@ static unsigned int ismixed(unsigned int pixel)
     for (i = 0; i < 24; i += 8)
     {
 
-        unsigned int channel = (pixel >> i) & 0xFF;
+        unsigned int difference = ((pixel >> i) & 0xFF) - ((color >> i) & 0xFF) + RENDER_COLORMARGIN;
 
-        if (channel < RENDER_COLOR_MIN || channel > RENDER_COLOR_MAX)
+        if (difference > RENDER_COLORMARGIN * 2)
             return 0;
 
     }
@@ -877,28 +941,52 @@ static unsigned int ismixed(unsigned int pixel)
 
 }
 
-static void triangle(unsigned int id, struct engine *engine, unsigned int block, struct area *area)
+static unsigned int readface(unsigned int id, struct area *area, unsigned int face)
 {
 
-    unsigned int middle = area->x + area->width / 2;
-    unsigned int reach = area->height / 2;
-    unsigned int top = area->y + area->height / 8;
-    unsigned int bottom = area->y + area->height / 8 * 7;
+    unsigned int x = 0;
+    unsigned int y = 0;
+    unsigned int i;
 
-    writestate();
-    writesurface(area->x + area->width, area->y + area->height, area->pitch);
-    writevertex(0, middle, top);
-    writevertex(1, middle + reach, bottom);
-    writevertex(2, middle - reach, bottom);
-
-    if (submit(engine, block, writetriangle(block, RENDER_VALUE_TRIANGLE)))
+    for (i = 0; i < RENDER_FACECORNERS; i++)
     {
 
-        unsigned int done = waitmem(block + RENDER_RESULT, RENDER_VALUE_TRIANGLE);
-        unsigned int pixel = readpixel(id, area->pitch, middle, (top + bottom * 2) / 3);
-        unsigned int status = done && ismixed(pixel);
+        x += corners[faces[face][i]][0];
+        y += corners[faces[face][i]][1];
 
-        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: triangle %s, pixel %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &pixel, (done) ? "finished" : "never finished");
+    }
+
+    return readpixel(id, area->pitch, area->x + x / RENDER_FACECORNERS, area->y + y / RENDER_FACECORNERS);
+
+}
+
+static void cube(unsigned int id, struct engine *engine, unsigned int block, struct area *area)
+{
+
+    writestate();
+    writesurface(area);
+    writevertices();
+    writedepth();
+
+    if (submit(engine, block, writecube(block, RENDER_VALUE_CUBE)))
+    {
+
+        unsigned int done = waitmem(block + RENDER_RESULT, RENDER_VALUE_CUBE);
+        unsigned int pixels[RENDER_FACESVISIBLE];
+        unsigned int status = done;
+        unsigned int i;
+
+        for (i = 0; i < RENDER_FACESVISIBLE; i++)
+        {
+
+            pixels[i] = readface(id, area, i);
+
+            if (!isclose(pixels[i], colors[i]))
+                status = 0;
+
+        }
+
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: cube %s, faces %H8u %H8u %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &pixels[0], &pixels[1], &pixels[2], (done) ? "finished" : "never finished");
 
         if (!status)
         {
@@ -927,19 +1015,19 @@ static void draw(unsigned int id)
     unsigned int height = (size >> 16) + 1;
     struct area area;
 
-    area.x = width / 8 * 5;
-    area.y = height / 8 * 5;
-    area.width = width / 4;
-    area.height = height / 4;
+    area.x = (width - RENDER_AREASIZE - RENDER_AREAMARGIN) & ~(RENDER_AREAALIGN - 1);
+    area.y = height - RENDER_AREASIZE - RENDER_AREAMARGIN;
+    area.width = RENDER_AREASIZE;
+    area.height = RENDER_AREASIZE;
     area.pitch = (readreg(I915_PLANE_STRIDE_1_A) & RENDER_STRIDEMASK) * 64;
 
-    if (mapscreen(0, area.pitch * height) && mapscreen(RENDER_BLOCKSIZE, area.pitch * height))
+    if (width >= RENDER_AREASIZE + RENDER_AREAMARGIN && height >= RENDER_AREASIZE + RENDER_AREAMARGIN && mapscreen(0, area.pitch * height) && mapscreen(RENDER_BLOCKSIZE, area.pitch * height))
     {
 
         mapheap(RENDER_BLOCKSIZE);
 
         if (fill(id, &engines[0], 0, &area))
-            triangle(id, &engines[1], RENDER_BLOCKSIZE, &area);
+            cube(id, &engines[1], RENDER_BLOCKSIZE, &area);
 
     }
 
