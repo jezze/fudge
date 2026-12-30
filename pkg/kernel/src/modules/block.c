@@ -56,6 +56,24 @@ static unsigned int oninfo(struct block_interface *interface, struct message *me
 
 }
 
+static unsigned int claimsession(struct block_interface *interface, struct block_session *session, unsigned int source)
+{
+
+    unsigned int claimed;
+
+    spinlock_acquire(&interface->spinlock);
+
+    claimed = !session->source;
+
+    if (claimed)
+        session->source = source;
+
+    spinlock_release(&interface->spinlock);
+
+    return claimed;
+
+}
+
 static unsigned int onblockrequest(struct block_interface *interface, struct message *message, unsigned int type)
 {
 
@@ -70,13 +88,12 @@ static unsigned int onblockrequest(struct block_interface *interface, struct mes
         if (!borrowed)
             return MESSAGE_FAILED;
 
-        if (!session->source)
+        if (claimsession(interface, session, message->source))
         {
 
             unsigned int status;
 
             session->type = type;
-            session->source = message->source;
             session->buffer = (unsigned long)borrowed;
             session->sector = request->sector;
             session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
@@ -188,6 +205,7 @@ void block_initinterface(struct block_interface *interface, unsigned int blocksi
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, place);
+    spinlock_init(&interface->spinlock);
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;

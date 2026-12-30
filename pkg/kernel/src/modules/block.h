@@ -17,6 +17,7 @@ struct block_interface
 {
 
     struct node node;
+    struct spinlock spinlock;
     struct block_session sessions[8];
     unsigned int blocksize;
     unsigned int blockcount;
