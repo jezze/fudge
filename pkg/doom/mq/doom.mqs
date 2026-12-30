@@ -13,6 +13,7 @@
     renderheight "400"
     audio-service "mixer"
     config-service "config"
+    gamepad-service "gamepad/0"
     keyboard-service "keyboard/0"
     mouse-service "mouse/0"
     timer-service "timer/0"

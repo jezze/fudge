@@ -28,6 +28,7 @@
 #define TRANSLATIONS                    256
 #define BUTTONS                         4
 #define SCREENS                         16
+#define STICKLIMIT                      (GAMEPAD_STICK_MAX / 2)
 
 int use_fullscreen;
 int desired_fullscreen;
@@ -54,6 +55,8 @@ static struct mouse_state *mouse;
 static struct mouse_state seen;
 static int mousebuttons;
 static const int buttonbits[BUTTONS] = {0, 1, 4, 2};
+static unsigned int gamepadtarget;
+static unsigned int gamepadused;
 static unsigned int *framebuffer;
 static unsigned int fbwidth;
 static unsigned int fbheight;
@@ -356,6 +359,53 @@ static void readmouse(void)
 
     if (relx || rely)
         post(ev_mouse, mousebuttons, relx << 4, -rely << 4);
+
+}
+
+static int getdirection(int axis, unsigned int less, unsigned int more)
+{
+
+    if (axis < -STICKLIMIT || (less & 1))
+        return -1;
+
+    if (axis > STICKLIMIT || (more & 1))
+        return 1;
+
+    return 0;
+
+}
+
+/* posted every tic like upstream does, since the menus repeat a held direction from it, and once more when the gamepad is gone */
+static void readgamepad(void)
+{
+
+    struct gamepad_state *gamepad = (usejoystick) ? page_state(gamepadtarget) : 0;
+
+    if (gamepad)
+    {
+
+        struct gamepad_stick *stick = &gamepad->sticks[GAMEPAD_STICK_LEFT];
+        unsigned int *directions = gamepad->directions;
+        int buttons = 0;
+        unsigned int i;
+
+        for (i = 0; i < GAMEPAD_BUTTONS; i++)
+            buttons |= (gamepad->buttons[i] & 1) << i;
+
+        post(ev_joystick, buttons, getdirection(stick->x, directions[GAMEPAD_LEFT], directions[GAMEPAD_RIGHT]), getdirection(stick->y, directions[GAMEPAD_UP], directions[GAMEPAD_DOWN]));
+
+        gamepadused = 1;
+
+    }
+
+    else if (gamepadused)
+    {
+
+        post(ev_joystick, 0, 0, 0);
+
+        gamepadused = 0;
+
+    }
 
 }
 
@@ -699,6 +749,8 @@ void I_StartTic(void)
     if (fullscreen && mouse)
         readmouse();
 
+    readgamepad();
+
     while (eventtail != eventhead)
     {
 
@@ -804,6 +856,7 @@ void I_InitGraphics(void)
 
     mousetarget = channel_lookup(config_getstring("mouse-service"));
     mouse = page_state(mousetarget);
+    gamepadtarget = channel_lookup(config_getstring("gamepad-service"));
     wm = channel_lookup(config_getstring("wm-service"));
 
     atexit(shutdowngraphics);
