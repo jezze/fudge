@@ -121,17 +121,17 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned 
 
 }
 
-unsigned int mailbox_send(struct mailbox *mailbox, struct task *task, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
+unsigned int mailbox_send(struct mailbox *mailbox, struct task *sender, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
 {
 
     unsigned int status = MESSAGE_FAILED;
-    struct task *owner;
+    struct task *task;
 
     spinlock_acquire(&mailbox->spinlock);
 
-    owner = mailbox->task;
+    task = mailbox->task;
 
-    if (owner && count <= PAGE_SIZE && page_give(task, page, owner))
+    if (task && count <= PAGE_SIZE && page_give(sender, page, task))
     {
 
         struct list_item *item = page_getitem(page);
@@ -151,7 +151,7 @@ unsigned int mailbox_send(struct mailbox *mailbox, struct task *task, unsigned i
     spinlock_release(&mailbox->spinlock);
 
     if (status == MESSAGE_OK)
-        task_signal(owner, TASK_SIGNAL_UNBLOCK);
+        task_signal(task, TASK_SIGNAL_UNBLOCK);
 
     return status;
 
