@@ -69,7 +69,7 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
     spinlock_release(&mailbox->spinlock);
 
     if (status == MESSAGE_OK)
-        kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
+        task_signal(pool_gettask(itask), TASK_SIGNAL_UNBLOCK);
 
     return status;
 
@@ -115,7 +115,9 @@ unsigned int mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsi
         mailbox->pending = 0;
 
     spinlock_release(&mailbox->spinlock);
-    kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
+
+    if (itask)
+        task_signal(pool_gettask(itask), TASK_SIGNAL_UNBLOCK);
 
     return itask;
 
@@ -168,7 +170,7 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
     }
 
     if (flags & MESSAGE_FLAG_BLOCK)
-        kernel_signal(mailbox->itask, TASK_SIGNAL_BLOCK);
+        task_signal(pool_gettask(mailbox->itask), TASK_SIGNAL_BLOCK);
 
     return MESSAGE_RETRY;
 

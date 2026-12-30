@@ -46,7 +46,7 @@ static unsigned int kill(unsigned int itask, void *stack)
     if (itarget)
     {
 
-        kernel_signal(itarget, TASK_SIGNAL_KILL);
+        task_signal(pool_gettask(itarget), TASK_SIGNAL_KILL);
 
         return MESSAGE_OK;
 
@@ -234,7 +234,7 @@ static unsigned int place(unsigned int itask, void *stack)
                 mailbox_release(mailbox, args->target);
 
             if (status == MESSAGE_RETRY)
-                kernel_signal(itask, TASK_SIGNAL_YIELD);
+                task_signal(pool_gettask(itask), TASK_SIGNAL_YIELD);
 
             return (targetbox || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 

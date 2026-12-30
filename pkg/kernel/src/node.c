@@ -275,9 +275,10 @@ void node_notify(struct node *node, unsigned int event, unsigned int count, void
         {
 
             struct mailbox *mailbox = pool_getnodemailbox(target);
+            struct task *task = (mailbox) ? pool_gettask(mailbox->itask) : 0;
 
-            if (mailbox && event == MESSAGE_TYPE_CHANGE)
-                kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
+            if (task && event == MESSAGE_TYPE_CHANGE)
+                task_signal(task, TASK_SIGNAL_UNBLOCK);
             else if (mailbox)
                 mailbox_place(mailbox, MAILBOX_KEEP, node->inode, event, count, data);
             else

@@ -4,6 +4,8 @@
 void task_signal(struct task *task, unsigned int signal)
 {
 
+    spinlock_acquire(&task->spinlock);
+
     switch (signal)
     {
 
@@ -28,6 +30,7 @@ void task_signal(struct task *task, unsigned int signal)
         break;
 
     }
+    spinlock_release(&task->spinlock);
 
 }
 

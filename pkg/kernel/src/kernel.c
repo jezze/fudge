@@ -232,7 +232,7 @@ void kernel_starttask(unsigned int itask, unsigned int iparent)
 
     task->parent = (parent) ? parent->node.inode : 0;
 
-    kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
+    task_signal(task, TASK_SIGNAL_UNBLOCK);
     task_transition(task, TASK_STATE_DEAD, TASK_STATE_BLOCKED);
 
 }
@@ -287,26 +287,9 @@ void kernel_despawn(unsigned int itask, unsigned int code)
     if (task)
     {
 
-        spinlock_acquire(&task->spinlock);
         task->code = code;
+
         task_signal(task, TASK_SIGNAL_KILL);
-        spinlock_release(&task->spinlock);
-
-    }
-
-}
-
-void kernel_signal(unsigned int itask, unsigned int signal)
-{
-
-    struct task *task = pool_gettask(itask);
-
-    if (task)
-    {
-
-        spinlock_acquire(&task->spinlock);
-        task_signal(task, signal);
-        spinlock_release(&task->spinlock);
 
     }
 

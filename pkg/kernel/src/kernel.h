@@ -10,7 +10,6 @@
 struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel);
 unsigned int kernel_getinodetask(unsigned int inode);
 void kernel_despawn(unsigned int itask, unsigned int code);
-void kernel_signal(unsigned int itask, unsigned int signal);
 void kernel_announce(struct mailbox *mailbox, char *name);
 void kernel_starttask(unsigned int itask, unsigned int iparent);
 unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap);

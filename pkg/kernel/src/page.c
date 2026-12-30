@@ -133,7 +133,7 @@ static void wakewaiting(void)
 
             waiting[itask] = 0;
 
-            kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
+            task_signal(pool_gettask(itask), TASK_SIGNAL_UNBLOCK);
 
         }
 
@@ -177,7 +177,7 @@ unsigned int page_alloc(unsigned int itask)
     spinlock_release(&spinlock);
 
     if (!page)
-        kernel_signal(itask, TASK_SIGNAL_BLOCK);
+        task_signal(pool_gettask(itask), TASK_SIGNAL_BLOCK);
 
     return page;
 
