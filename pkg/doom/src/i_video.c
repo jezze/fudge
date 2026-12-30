@@ -364,16 +364,6 @@ void I_StartFrame(void)
 
 }
 
-void I_InitJoystick(void)
-{
-
-}
-
-void I_PollJoystick(void)
-{
-
-}
-
 /* every palette of PLAYPAL through the gamma table, as 0xFFRRGGBB (the wm needs the alpha) */
 static void loadpalettes(void)
 {

@@ -236,11 +236,6 @@ void HUlib_initIText
 /* resets line and left margin */
 void HUlib_resetIText(hu_itext_t* it);
 
-/* left of left-margin */
-void HUlib_addPrefixToIText
-( hu_itext_t* it,
-  char*   str );
-
 /* whether eaten */
 dboolean HUlib_keyInIText
 ( hu_itext_t* it,

@@ -70,12 +70,6 @@ float pspritexscale_f;
 
 int sprites_doom_order;
 
-int health_bar;
-int health_bar_full_length;
-int health_bar_red;
-int health_bar_yellow;
-int health_bar_green;
-
 typedef struct drawseg_xrange_item_s
 {
   short x1, x2;
@@ -831,30 +825,6 @@ void R_AddSprites(subsector_t* subsec, int lightlevel)
   }
 }
 
-
-/* R_AddAllAliveMonstersSprites */
-/* Add all alive monsters. */
-
-void R_AddAllAliveMonstersSprites(void)
-{
-  int i;
-  sector_t* sec;
-  mobj_t *thing;
-
-  for (i = 0; i < numsectors; i++)
-  {
-    sec = &sectors[i];
-    for (thing = sec->thinglist; thing; thing = thing->snext)
-    {
-      if (ALIVE(thing))
-      {
-        thing->flags |= MF_NO_DEPTH_TEST;
-        R_ProjectSprite(thing, 255);
-        thing->flags &= ~MF_NO_DEPTH_TEST;
-      }
-    }
-  }
-}
 
 /* [crispy] apply bobbing (or centering) to the player's weapon sprite */
 static void R_ApplyWeaponBob (fixed_t *sx, dboolean bobx, fixed_t *sy, dboolean boby)

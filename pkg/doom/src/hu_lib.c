@@ -43,13 +43,6 @@ extern int  key_backspace;                                          /* phares */
 extern int  key_enter;                                              /* phares */
 
 
-/* not used currently */
-/* code to initialize HUlib would go here if needed */
-
-static void HUlib_init(void)
-{
-}
-
 /*////////////////////////////////////////////////////// */
 
 /* Basic text line widget */
@@ -697,20 +690,6 @@ static void HUlib_delCharFromIText(hu_itext_t* it)
 }
 
 
-/* HUlib_eraseLineFromIText() */
-
-/* Deletes all characters from a hu_itext_t widget */
-
-/* Passed the hu_itext_t */
-/* Returns nothing */
-
-static void HUlib_eraseLineFromIText(hu_itext_t* it)
-{
-  while (it->lm != it->l.len)
-    HUlib_delCharFromTextLine(&it->l);
-}
-
-
 /* HUlib_resetIText() */
 
 /* Deletes all characters from a hu_itext_t widget */
@@ -723,24 +702,6 @@ void HUlib_resetIText(hu_itext_t* it)
 {
   it->lm = 0;
     HUlib_clearTextLine(&it->l);
-}
-
-
-/* HUlib_addPrefixToIText() */
-
-/* Adds a prefix string passed to a hu_itext_t widget */
-/* Sets left margin to length of string added */
-
-/* Passed the hu_itext_t and the prefix string */
-/* Returns nothing */
-
-void HUlib_addPrefixToIText
-( hu_itext_t* it,
-  char*   str )
-{
-  while (*str)
-    HUlib_addCharToTextLine(&it->l, *(str++));
-  it->lm = it->l.len;
 }
 
 

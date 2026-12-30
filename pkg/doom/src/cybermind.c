@@ -290,20 +290,3 @@ void cyb_Levelstat2(void)
 	}
 }
 
-demo_comment_t *demo_comments;
-demo_comment_t *last_comment;
-
-void Cyb_AddNewComment(int tick, char* message)
-{
-	demo_comment_t *c = (demo_comment_t*)malloc(sizeof(demo_comment_t));
-	c->ticknum = tick;
-	c->message = message;
-	c->next = NULL;
-	if (last_comment) {
-		c->prev = last_comment;
-		last_comment = c;
-	} else {
-		c->prev = NULL;
-		demo_comments = last_comment = c;
-	}
-}

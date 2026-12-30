@@ -44,11 +44,9 @@ static void OpenScriptByNum(int lump);
 /* PUBLIC DATA DEFINITIONS ------------------------------------------------- */
 
 char *sc_String;
-int sc_Number;
 int sc_Line;
 dboolean sc_End;
 dboolean sc_Crossed;
-dboolean sc_FileScripts = false;
 
 /* PRIVATE DATA DEFINITIONS ------------------------------------------------ */
 
@@ -234,89 +232,6 @@ dboolean SC_GetString(void)
 
 /*========================================================================== */
 
-/* SC_MustGetString */
-
-/*========================================================================== */
-
-void SC_MustGetString(void)
-{
-  if (SC_GetString() == false)
-  {
-    SC_ScriptError("Missing string.");
-  }
-}
-
-/*========================================================================== */
-
-/* SC_MustGetStringName */
-
-/*========================================================================== */
-
-void SC_MustGetStringName(const char *name)
-{
-  SC_MustGetString();
-  if (SC_Compare(name) == false)
-  {
-    SC_ScriptError(NULL);
-  }
-}
-
-/*========================================================================== */
-
-/* SC_GetNumber */
-
-/*========================================================================== */
-
-dboolean SC_GetNumber(void)
-{
-  char *stopper;
-
-  CheckOpen();
-  if (SC_GetString())
-  {
-    sc_Number = strtol(sc_String, &stopper, 0);
-    if (*stopper != 0)
-    {
-      I_Error("SC_GetNumber: Bad numeric constant \"%s\".\n"
-        "Script %s, Line %d", sc_String, ScriptName, sc_Line);
-    }
-    return true;
-  }
-  else
-  {
-    return false;
-  }
-}
-
-/*========================================================================== */
-
-/* SC_MustGetNumber */
-
-/*========================================================================== */
-
-void SC_MustGetNumber(void)
-{
-  if (SC_GetNumber() == false)
-  {
-    SC_ScriptError("Missing integer.");
-  }
-}
-
-/*========================================================================== */
-
-/* SC_UnGet */
-
-/* Assumes there is a valid string in sc_String. */
-
-/*========================================================================== */
-
-void SC_UnGet(void)
-{
-  AlreadyGot = true;
-}
-
-/*========================================================================== */
-
 /* SC_Check */
 
 /* Returns true if another token is on the current line. */
@@ -356,47 +271,6 @@ dboolean SC_Check(void)
 
 /*========================================================================== */
 
-/* SC_MatchString */
-
-/* Returns the index of the first match to sc_String from the passed */
-/* array of strings, or -1 if not found. */
-
-/*========================================================================== */
-
-int SC_MatchString(const char **strings)
-{
-  int i;
-
-  for (i = 0; *strings != NULL; i++)
-  {
-    if (SC_Compare(*strings++))
-    {
-      return i;
-    }
-  }
-  return -1;
-}
-
-/*========================================================================== */
-
-/* SC_MustMatchString */
-
-/*========================================================================== */
-
-int SC_MustMatchString(const char **strings)
-{
-  int i;
-
-  i = SC_MatchString(strings);
-  if (i == -1)
-  {
-    SC_ScriptError(NULL);
-  }
-  return i;
-}
-
-/*========================================================================== */
-
 /* SC_Compare */
 
 /*========================================================================== */
@@ -408,21 +282,6 @@ dboolean SC_Compare(const char *text)
     return true;
   }
   return false;
-}
-
-/*========================================================================== */
-
-/* SC_ScriptError */
-
-/*========================================================================== */
-
-void SC_ScriptError(const char *message)
-{
-  if (message == NULL)
-  {
-    message = "Bad syntax.";
-  }
-  I_Error("Script error, \"%s\" line %d: %s", ScriptName, sc_Line, message);
 }
 
 /*========================================================================== */

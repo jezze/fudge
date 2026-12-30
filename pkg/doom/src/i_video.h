@@ -44,20 +44,15 @@
 
 extern int render_vsync;
 extern int render_screen_multiply;
-extern int screen_multiply;
 
 extern const char *screen_resolutions_list[];
 extern const char *screen_resolution;
 
 extern const char *sdl_video_window_pos;
 
-void I_PreInitGraphics(void); /* CPhipps - do stuff immediately on start */
 void I_InitScreenResolution(void); /* init resolution */
-void I_SetWindowCaption(void); /* Set the window caption */
-void I_SetWindowIcon(void); /* Set the application icon */
 void I_InitGraphics (void);
 void I_UpdateVideoMode(void);
-void I_ShutdownGraphics(void);
 
 /* Takes full 8 bit values. */
 void I_SetPalette(int pal); /* CPhipps - pass down palette number */
@@ -66,8 +61,6 @@ void I_UpdateNoBlit (void);
 void I_FinishUpdate (void);
 
 int I_ScreenShot (const char *fname);
-/* NSM expose lower level screen data grab for vidcap */
-unsigned char *I_GrabScreen (void);
 
 /* I_StartTic
  * Called by D_DoomLoop,
@@ -91,12 +84,9 @@ void I_StartFrame (void);
 extern int use_fullscreen;  /* proff 21/05/2000 */
 extern int desired_fullscreen; /*e6y */
 
-/* Set the process affinity mask so that all threads */
-extern int process_affinity_mask;
 /* Priority class for the prboom-plus process */
 extern int process_priority;
 
 extern dboolean window_focused;
-void UpdateGrab(void);
 
 #endif

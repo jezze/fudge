@@ -78,8 +78,6 @@ int mouseSensitivity_vert;  /* has default */
 
 int showMessages;    /* Show messages has default, 0 = off, 1 = on */
 
-int hide_setup=1; /* killough 5/15/98 */
-
 /* Blocky mode, has default, 0 = high, 1 = normal */
 /*int     detailLevel;    obsolete -- killough */
 int screenblocks;    /* has default */
@@ -93,9 +91,6 @@ int messageToPrint;  /* 1 = message to be printed */
 /* CPhipps - static const */
 static const char* messageString; /* ...and here is the message string! */
 
-/* message x & y */
-int     messx;
-int     messy;
 int     messageLastMenuActive;
 
 dboolean messageNeedsInput; /* timed message = no input from user */
@@ -257,15 +252,12 @@ void M_DrawHelp (void);                                     /* phares 5/04/98 */
 void M_DrawSaveLoadBorder(int x,int y);
 void M_SetupNextMenu(menu_t *menudef);
 void M_DrawThermo(int x,int y,int thermWidth,int thermDot);
-void M_DrawEmptyCell(menu_t *menu,int item);
-void M_DrawSelCell(menu_t *menu,int item);
 void M_WriteText(int x, int y, const char *string, int cm);
 int  M_StringWidth(const char *string);
 int  M_StringHeight(const char *string);
 void M_DrawTitle(int x, int y, const char *patch, int cm,
                  const char *alttext, int altcm);
 void M_StartMessage(const char *string,void (*routine)(int),dboolean input);
-void M_StopMessage(void);
 void M_ClearMenus (void);
 
 /* phares 3/30/98 */
@@ -296,13 +288,11 @@ void M_DrawMessages(void);
 void M_DrawChatStrings(void);
 void M_Compat(int);       /* killough 10/98 */
 void M_ChangeDemoSmoothTurns(void);
-void M_ChangeTextureParams(void);
 void M_General(int);      /* killough 10/98 */
 void M_DrawCompat(void);  /* killough 10/98 */
 void M_DrawGeneral(void); /* killough 10/98 */
 void M_ChangeFullScreen(void);
 void M_ChangeVideoMode(void);
-void M_ChangeUseGLSurface(void);
 void M_ChangeApplyPalette(void);
 
 menu_t NewDef;                                              /* phares 5/04/98 */
@@ -1004,9 +994,6 @@ menu_t OptionsDef =
 };
 
 
-/* M_Options */
-
-char detailNames[2][9] = {"M_GDHIGH","M_GDLOW"};
 char msgNames[2][9]  = {"M_MSGOFF","M_MSGON"};
 
 
@@ -2856,7 +2843,6 @@ void M_Automap(int choice)
 
 int color_palette_x; /* X position of the cursor on the color palette */
 int color_palette_y; /* Y position of the cursor on the color palette */
-byte palette_background[16*(CHIP_SIZE+1)+8];
 
 /* M_DrawColPal() draws the color palette when the user needs to select a */
 /* color. */
@@ -3065,9 +3051,6 @@ setup_menu_t* gen_settings[] =
 static const char *videomodes[] = {
   "8bit","15bit","16bit", "32bit", "OpenGL", NULL};
 
-static const char *gltexformats[] = {
-  "GL_RGBA","GL_RGB5_A1", "GL_RGBA4", NULL};
-
 setup_menu_t gen_settings1[] = { /* General Settings screen1 */
 
   {"Video",                          S_SKIP|S_TITLE,     m_null, G_X, G_Y+ 1*8},
@@ -3248,12 +3231,6 @@ setup_menu_t gen_settings7[] =
   {0,S_SKIP|S_END,m_null}
 };
 
-static const char *gltexfilters[] = {
-  "None", "Linear", "Nearest Mipmap", "Linear Mipmap", "Bilinear", "Trilinear", NULL};
-
-static const char *gltexfilters_anisotropics[] = 
-  {"Off", "2x", "4x", "8x", "16x", NULL};
-
 setup_menu_t gen_settings8[] = { /* General Settings screen4 */
 
   {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+21*8, {gen_settings7}},
@@ -3279,18 +3256,9 @@ void M_ChangeVideoMode(void)
   V_ChangeScreenResolution();
 }
 
-void M_ChangeUseGLSurface(void)
-{
-  V_ChangeScreenResolution();
-}
-
 void M_ChangeDemoSmoothTurns(void)
 {
   R_SmoothPlaying_Reset(NULL);
-}
-
-void M_ChangeTextureParams(void)
-{
 }
 
 /* Setting up for the General screen. Turn on flags, set pointers, */
@@ -5731,12 +5699,6 @@ void M_StartMessage(const char* string,void (*routine)(int),dboolean input)
   return;
 }
 
-void M_StopMessage(void)
-{
-  menuactive = messageLastMenuActive;
-  messageToPrint = 0;
-}
-
 /*/////////////////////////// */
 
 /* Thermometer Routines */
@@ -5783,23 +5745,8 @@ void M_DrawThermo(int x,int y,int thermWidth,int thermDot )
 /* Draw an empty cell in the thermometer */
 
 
-void M_DrawEmptyCell (menu_t* menu,int item)
-{
-  /* CPhipps - patch drawing updated */
-  V_DrawNamePatch(menu->x - 10, menu->y+item*LINEHEIGHT - 1, 0,
-      "M_CELL1", CR_DEFAULT, VPT_STRETCH);
-}
-
-
 /* Draw a full cell in the thermometer */
 
-
-void M_DrawSelCell (menu_t* menu,int item)
-{
-  /* CPhipps - patch drawing updated */
-  V_DrawNamePatch(menu->x - 10, menu->y+item*LINEHEIGHT - 1, 0,
-      "M_CELL2", CR_DEFAULT, VPT_STRETCH);
-}
 
 /*/////////////////////////// */
 

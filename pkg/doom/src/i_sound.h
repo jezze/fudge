@@ -48,7 +48,6 @@ extern int record_sound;
 extern int record_sound_start;
 extern int record_sound_paused;
 extern int post_record_sound;
-extern const void *record_handle;
 extern char* recorddata;
 extern int recordlen;
 extern int recordisplaying;
@@ -57,26 +56,17 @@ extern int record_remove_tempfiles;
 extern const char *record_soundcommand;
 void I_InitRecording(void);
 void I_ShutdownRecording(void);
-void I_StopRecording();
 void I_SetRecordingVolume (int volume);
 void I_StartRecording(void);
-void I_UpdateRecording(void *userdata, unsigned char *stream, int len);
-unsigned char* I_RenderRecording (void *buff, unsigned nsamp);
 void I_PauseRecordingAudio();
 void I_ResumeRecordingAudio();
 void I_SeekRecording(int pos);
-void I_RegisterRecording(const void *data, size_t len);
-void I_UnRegisterRecording();
 void I_PlayRecording();
 void I_PauseRecording();
 void I_ResumeRecording ();
 
 /* Init at program start... */
 void I_InitSound(void);
-
-/* ... shut down and relase at program termination. */
-void I_ShutdownSound(void);
-
 
 /*  SFX I/O */
 
@@ -105,12 +95,6 @@ dboolean I_AnySoundStillPlaying(void);
 /*  and pitch of a sound channel. */
 void I_UpdateSoundParams(int handle, int vol, int sep, int pitch);
 
-/* NSM sound capture routines */
-/* silences sound output, and instead allows sound capture to work */
-/* call this before sound startup */
-void I_SetSoundCap (void);
-/* grabs len samples of audio (16 bit interleaved) */
-unsigned char *I_GrabSound (int len);
 /* grabs len samples of audio (16 bit mono) */
 unsigned char *I_GrabRecording (int len);
 
@@ -122,10 +106,6 @@ void I_ResampleStream (music_player_t *music, void *dest, unsigned nsamp, void (
 
 extern const char *snd_soundfont;
 extern const char *snd_mididev;
-extern char music_player_order[][200];
-
-void I_InitMusic(void);
-void I_ShutdownMusic(void);
 
 /* Volume. */
 void I_SetMusicVolume(int volume);
@@ -157,8 +137,6 @@ extern int snd_card;
 extern int mus_card;
 /* CPhipps - put these in config file */
 extern int snd_samplerate;
-
-extern int use_experimental_music;
 
 extern int mus_fluidsynth_chorus;
 extern int mus_fluidsynth_reverb;

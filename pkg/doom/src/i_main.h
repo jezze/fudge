@@ -36,31 +36,6 @@
 #ifndef __I_MAIN__
 #define __I_MAIN__
 
-
-/* e6y: exeptions handling */
-
-
-typedef enum
-{
-  EXEPTION_NONE,
-  EXEPTION_glFramebufferTexture2DEXT,
-  EXEPTION_MAX
-} ExeptionsList_t;
-
-typedef struct
-{
-  const char * error_message;
-} ExeptionParam_t;
-
-extern ExeptionParam_t ExeptionsParams[];
-
-void I_ExeptionBegin(ExeptionsList_t exception_index);
-void I_ExeptionEnd(void);
-void I_ExeptionProcess(void);
-
-#define PRBOOM_TRY(exception_index) I_ExeptionBegin(exception_index);
-#define PRBOOM_EXCEPT(exception_index) I_ExeptionEnd();
-
 void I_Init(void);
 void I_SafeExit(int rc);
 

@@ -91,20 +91,12 @@ int map_scroll_speed;
 int map_wheel_zoom;
 int map_use_multisamling;
 int map_textured;
-int map_textured_trans;
-int map_textured_overlay_trans;
-int map_lines_overlay_trans;
 int map_overlay_pos_x;
 int map_overlay_pos_y;
 int map_overlay_pos_width;
 int map_overlay_pos_height;
 
 map_things_appearance_t map_things_appearance;
-const char *map_things_appearance_list[map_things_appearance_max] =
-{
-  "classic",
-  "scaled",
-};
 
 /* drawing stuff */
 #define FB    0
@@ -266,8 +258,6 @@ int markpointnum_max = 0;       /* killough 2/22/98 */
 static dboolean stopped = true;
 
 am_frame_t am_frame;
-
-array_t map_lines;
 
 static void AM_rotate(fixed_t* x,  fixed_t* y, angle_t a);
 
@@ -1656,15 +1646,6 @@ static void AM_drawPlayers(void)
   }
 }
 
-static void AM_ProcessNiceThing(mobj_t* mobj, angle_t angle, fixed_t x, fixed_t y)
-{
-}
-
-static void AM_DrawNiceThings(void)
-{
-}
-
-
 /* AM_drawThings() */
 
 /* Draws the things on the automap in double IDDT cheat mode */
@@ -1877,10 +1858,6 @@ static void AM_drawCrosshair(int color)
   AM_SetFPointFloatValue(&line.a);
   AM_SetFPointFloatValue(&line.b);
   V_DrawLine(&line, color);
-}
-
-void M_ChangeMapTextured(void)
-{
 }
 
 void M_ChangeMapMultisamling(void)

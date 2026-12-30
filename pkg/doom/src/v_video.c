@@ -956,7 +956,6 @@ static void NULL_FillPatch(int lump, int n, int x, int y, int width, int height,
 static void NULL_DrawBackground(const char *flatname, int n) {}
 static void NULL_DrawNumPatch(int x, int y, int scrn, int lump, int cm, enum patch_translation_e flags) {}
 static void NULL_DrawNumPatchPrecise(float x, float y, int scrn, int lump, int cm, enum patch_translation_e flags) {}
-static void NULL_DrawBlock(int x, int y, int scrn, int width, int height, const byte *src, enum patch_translation_e flags) {}
 static void NULL_PlotPixel(int scrn, int x, int y, byte color) {}
 static void NULL_PlotPixelWu(int scrn, int x, int y, byte color, int weight) {}
 static void NULL_DrawLine(fline_t* fl, int color) {}
@@ -1064,19 +1063,6 @@ int V_GetModePixelDepth(video_mode_t mode) {
     case VID_MODE15: return 2;
     case VID_MODE16: return 2;
     case VID_MODE32: return 4;
-    default: return 0;
-  }
-}
-
-
-/* V_GetNumPixelBits */
-
-int V_GetNumPixelBits(void) {
-  switch (current_videomode) {
-    case VID_MODE8: return 8;
-    case VID_MODE15: return 15;
-    case VID_MODE16: return 16;
-    case VID_MODE32: return 32;
     default: return 0;
   }
 }

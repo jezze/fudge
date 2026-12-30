@@ -275,13 +275,6 @@ void I_InitSound(void)
 
 }
 
-void I_ShutdownSound(void)
-{
-
-    shutdownsound();
-
-}
-
 void I_SetChannels(void)
 {
 

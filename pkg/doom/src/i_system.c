@@ -118,24 +118,6 @@ unsigned long I_GetRandomTimeSeed(void)
 
 }
 
-const char *I_GetVersionString(char *buf, size_t sz)
-{
-
-    snprintf(buf, sz, "%s v%s", PACKAGE_NAME, PACKAGE_VERSION);
-
-    return buf;
-
-}
-
-const char *I_SigString(char *buf, size_t sz, int signum)
-{
-
-    snprintf(buf, sz, "signal %d", signum);
-
-    return buf;
-
-}
-
 void I_Read(int fd, void *vbuf, size_t sz)
 {
 
@@ -258,11 +240,6 @@ void I_CapturePrep(const char *fn)
 }
 
 void I_CaptureFrame(void)
-{
-
-}
-
-void I_CaptureFinish(void)
 {
 
 }

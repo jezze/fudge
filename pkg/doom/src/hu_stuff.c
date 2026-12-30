@@ -134,7 +134,6 @@ const char* player_names[] =
 /*jff 3/17/98 translate player colmap to text color ranges */
 int plyrcoltran[MAXPLAYERS]={CR_GREEN,CR_GRAY,CR_BROWN,CR_RED};
 
-char chat_char;                 /* remove later. */
 static player_t*  plr;
 
 /* font sets */

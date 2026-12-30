@@ -163,28 +163,6 @@ void R_InitPatches(void) {
 }
 
 /*--------------------------------------------------------------------------- */
-void R_FlushAllPatches(void) {
-  int i;
-
-  if (patches)
-  {
-    for (i=0; i < numlumps; i++)
-      if (patches[i].locks > 0)
-        I_Error("R_FlushAllPatches: patch number %i still locked",i);
-    free(patches);
-    patches = NULL;
-  }
-  if (texture_composites)
-  {
-    for (i=0; i<numtextures; i++)
-      if (texture_composites[i].data)
-        free(texture_composites[i].data);
-    free(texture_composites);
-    texture_composites = NULL;
-  }
-}
-
-/*--------------------------------------------------------------------------- */
 int R_NumPatchWidth(int lump)
 {
   const rpatch_t *patch = R_CachePatchNum(lump);

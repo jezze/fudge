@@ -106,8 +106,6 @@ player_t *viewplayer;
 /* e6y: Added for more precise flats drawing */
 fixed_t viewfocratio;
 
-int r_nearclip = 5;
-
 int FieldOfView;
 int viewport[4];
 float modelMatrix[16];
@@ -262,41 +260,6 @@ angle_t R_PointToAngleEx2(fixed_t x1, fixed_t y1, fixed_t x, fixed_t y)
   }
 
   return R_PointToAngleSlope(x1, y1, x, y, SlopeDivEx);
-}
-
-
-/*----------------------------------------------------------------------------- */
-
-/* ! Returns the pseudoangle between the line p1 to (infinity, p1.y) and the */
-/* line from p1 to p2. The pseudoangle has the property that the ordering of */
-/* points by true angle anround p1 and ordering of points by pseudoangle are the */
-/* same. */
-
-/* For clipping exact angles are not needed. Only the ordering matters. */
-/* This is about as fast as the fixed point R_PointToAngle2 but without */
-/* the precision issues associated with that function. */
-
-/*----------------------------------------------------------------------------- */
-
-angle_t R_PointToPseudoAngle (fixed_t x, fixed_t y)
-{
-  /* Note: float won't work here as it's less precise than the BAM values being passed as parameters */
-  double vecx = (double)x - viewx;
-  double vecy = (double)y - viewy;
-
-  if (vecx == 0 && vecy == 0)
-  {
-    return 0;
-  }
-  else
-  {
-    double result = vecy / (fabs(vecx) + fabs(vecy));
-    if (vecx < 0)
-    {
-      result = 2.0 - result;
-    }
-    return (angle_t)(result * (1 << 30));
-  }
 }
 
 

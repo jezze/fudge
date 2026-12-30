@@ -97,20 +97,15 @@ void WadDataFree(waddata_t *wadfiles);
 
 int CheckDemoExDemo(void);
 int CheckAutoDemo(void);
-int ParseDemoPattern(const char *str, waddata_t* waddata, char **missed, dboolean trytodownload);
-int DemoNameToWadData(const char * demoname, waddata_t *waddata, patterndata_t *patterndata);
 void WadDataToWadFiles(waddata_t *waddata);
-void WadFilesToWadData(waddata_t *waddata);
 
 void M_ChangeDemoExtendedFormat(void);
 
 byte* G_GetDemoFooter(const char *filename, const byte **footer, size_t *size);
-void G_SetDemoFooter(const char *filename, wadtbl_t *wadtbl);
 void G_WriteDemoFooter(FILE *file);
 void I_DemoExShutdown(void);
 
 void W_InitPWADTable(wadtbl_t *wadtbl);
-void W_FreePWADTable(wadtbl_t *wadtbl);
 void W_AddLump(wadtbl_t *wadtbl, const char *name, const byte* data, size_t size);
 
 extern dboolean use_demoex_info;

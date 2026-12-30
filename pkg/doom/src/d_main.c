@@ -114,7 +114,6 @@ skill_t startskill;
 int     startepisode;
 int     startmap;
 dboolean autostart;
-FILE    *debugfile;
 int ffmap;
 
 dboolean advancedemo;

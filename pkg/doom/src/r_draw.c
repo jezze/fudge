@@ -53,7 +53,6 @@
 /*  and the total size == width*height*depth/8., */
 
 
-byte *viewimage;
 int  viewwidth;
 int  scaledviewwidth;
 int  viewheight;

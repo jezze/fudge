@@ -87,8 +87,6 @@ side_t   *sides;
 int      *sslines_indexes;
 ssline_t *sslines;
 
-byte     *map_subsectors;
-
 /*////////////////////////////////////////////////////////////////////////////////////////// */
 /* figgi 08/21/00 -- constants and globals for glBsp support */
 #define GL_VERT_OFFSET  4
@@ -432,19 +430,6 @@ static int checkGLVertex(int num)
   return num;
 }
 
-
-static float GetDistance(int dx, int dy)
-{
-  float fx = (float)(dx)/FRACUNIT, fy = (float)(dy)/FRACUNIT;
-  return (float)sqrt(fx*fx + fy*fy);
-}
-
-static float GetTexelDistance(int dx, int dy)
-{
-  /*return (float)((int)(GetDistance(dx, dy) + 0.5f)); */
-  float fx = (float)(dx)/FRACUNIT, fy = (float)(dy)/FRACUNIT;
-  return (float)((int)(0.5f + (float)sqrt(fx*fx + fy*fy)));
-}
 
 static int GetOffset(vertex_t *v1, vertex_t *v2)
 {

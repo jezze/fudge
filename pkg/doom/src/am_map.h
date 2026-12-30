@@ -50,8 +50,6 @@ typedef struct map_line_s
   map_point_t point[2];
 } PACKEDATTR map_line_t;
 
-extern array_t map_lines;
-
 #define MAPBITS 12
 #define FRACTOMAPBITS (FRACBITS-MAPBITS)
 
@@ -145,15 +143,10 @@ extern int map_wheel_zoom;
 extern int map_use_multisamling;
 
 extern int map_textured;
-extern int map_textured_trans;
-extern int map_textured_overlay_trans;
-extern int map_lines_overlay_trans;
 extern int map_overlay_pos_x;
 extern int map_overlay_pos_y;
 extern int map_overlay_pos_width;
 extern int map_overlay_pos_height;
-extern int map_type;
-void M_ChangeMapTextured(void);
 void M_ChangeMapMultisamling(void);
 
 typedef struct am_frame_s
@@ -178,6 +171,5 @@ typedef enum
   map_things_appearance_max
 } map_things_appearance_t;
 extern map_things_appearance_t map_things_appearance;
-extern const char *map_things_appearance_list[];
 
 #endif

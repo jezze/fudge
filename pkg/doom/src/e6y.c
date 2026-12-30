@@ -68,14 +68,12 @@
 
 dboolean wasWiped = false;
 
-int secretfound;
 int demo_skiptics;
 int demo_playerscount;
 int demo_tics_count;
 int demo_curr_tic;
 char demo_len_st[80];
 
-int avi_shot_time;
 int avi_shot_num;
 const char *avi_shot_fname;
 
@@ -111,15 +109,11 @@ int hudadd_crosshair_target_color;
 int hudadd_crosshair_lock_target;
 int movement_strafe50;
 int movement_shorttics;
-int movement_strafe50onturns;
 int movement_mouselook;
 int movement_mouseinvert;
 int movement_maxviewpitch;
-int mouse_handler;
 int mouse_doubleclick_as_use;
 int render_fov = 90;
-int render_multisampling;
-int render_paperitems;
 int render_wipescreen;
 int mouse_acceleration;
 int demo_overwriteexisting;
@@ -138,36 +132,17 @@ hu_textline_t  w_hudadd;
 hu_textline_t  w_centermsg;
 hu_textline_t  w_precache;
 char hud_add[80];
-char hud_centermsg[80];
 
 int mouseSensitivity_mlook;
 angle_t viewpitch;
 float skyscale;
 float screen_skybox_zplane;
-float tan_pitch;
 float skyUpAngle;
 float skyUpShift;
-float skyXShift;
-float skyYShift;
-dboolean mlook_or_fov;
 
 int maxViewPitch;
 int minViewPitch;
 
-
-/*-------------------------------------------------- */
-
-void e6y_assert(const char *format, ...) 
-{
-  static FILE *f = NULL;
-  va_list argptr;
-  va_start(argptr,format);
-  /*if (!f) */
-    f = fopen("d:\\a.txt", "ab+");
-  vfprintf(f, format, argptr);
-  fclose(f);
-  va_end(argptr);
-}
 
 /* ParamsMatchingCheck
  * Conflicting command-line parameters could cause the engine to be confused 
@@ -457,10 +432,6 @@ dboolean GetMouseLook(void)
 {
   return movement_mouselook;
 }
-dboolean HaveMouseLook(void)
-{
-  return (viewpitch != 0);
-}
 
 void CheckPitch(signed int *pitch)
 {
@@ -560,7 +531,6 @@ void MouseAccelChanging(void)
   mouse_accelfactor = (float)mouse_acceleration/100.0f+1.0f;
 }
 
-float viewPitch;
 dboolean transparentpresent;
 
 int StepwiseSum(int value, int direction, int step, int minval, int maxval, int defval)
@@ -607,14 +577,6 @@ void I_vWarning(const char *message, va_list argList)
   char msg[1024];
   doom_vsnprintf(msg,sizeof(msg),message,argList);
   lprintf(LO_ERROR, "%s\n", msg);
-}
-
-void I_Warning(const char *message, ...)
-{
-  va_list argptr;
-  va_start(argptr,message);
-  I_vWarning(message, argptr);
-  va_end(argptr);
 }
 
 int I_MessageBox(const char* text, unsigned int type)
@@ -914,88 +876,6 @@ char* PathFindFileName(const char* pPath)
   return (char*)pT;
 }
 
-void NormalizeSlashes2(char *str)
-{
-  size_t l;
-
-  if (!str || !(l = strlen(str)))
-    return;
-  if (str[--l]=='\\' || str[l]=='/')
-    str[l]=0;
-  while (l--)
-    if (str[l]=='/')
-      str[l]='\\';
-}
-
-unsigned int AfxGetFileName(const char* lpszPathName, char* lpszTitle, unsigned int nMax)
-{
-  char* lpszTemp = PathFindFileName(lpszPathName);
-  
-  if (lpszTitle == NULL)
-    return strlen(lpszTemp)+1;
-  
-  strncpy(lpszTitle, lpszTemp, nMax-1);
-  return 0;
-}
-
-void AbbreviateName(char* lpszCanon, int cchMax, int bAtLeastName)
-{
-  int cchFullPath, cchFileName, cchVolName;
-  const char* lpszCur;
-  const char* lpszBase;
-  const char* lpszFileName;
-  
-  lpszBase = lpszCanon;
-  cchFullPath = strlen(lpszCanon);
-  
-  cchFileName = AfxGetFileName(lpszCanon, NULL, 0) - 1;
-  lpszFileName = lpszBase + (cchFullPath-cchFileName);
-  
-  if (cchMax >= cchFullPath)
-    return;
-  
-  if (cchMax < cchFileName)
-  {
-    strcpy(lpszCanon, (bAtLeastName) ? lpszFileName : "");
-    return;
-  }
-  
-  lpszCur = lpszBase + 2;
-  
-  if (lpszBase[0] == '\\' && lpszBase[1] == '\\')
-  {
-    while (*lpszCur != '\\')
-      lpszCur++;
-  }
-  
-  if (cchFullPath - cchFileName > 3)
-  {
-    lpszCur++;
-    while (*lpszCur != '\\')
-      lpszCur++;
-  }
-  
-  cchVolName = (int)(lpszCur - lpszBase);
-  if (cchMax < cchVolName + 5 + cchFileName)
-  {
-    strcpy(lpszCanon, lpszFileName);
-    return;
-  }
-  
-  while (cchVolName + 4 + (int)strlen(lpszCur) > cchMax)
-  {
-    do
-    {
-      lpszCur++;
-    }
-    while (*lpszCur != '\\');
-  }
-  
-  lpszCanon[cchVolName] = '\0';
-  strcat(lpszCanon, "\\...");
-  strcat(lpszCanon, lpszCur);
-}
-
 int levelstarttic;
 
 int force_singletics_to = 0;
@@ -1085,55 +965,6 @@ int HU_DrawDemoProgress(int force)
 #endif
 
 #define CHKPIX(ofs) (l1[(ofs)*4+MSB]==255 ? (( ((unsigned int*)l1)[0] = ((unsigned int*)l1)[ofs]&SOME_MASK), trans=true ) : false)
-
-dboolean SmoothEdges(unsigned char * buffer,int w, int h)
-{
-  int x,y;
-  dboolean trans=buffer[MSB]==0; /* If I set this to false here the code won't detect textures */
-                                /* that only contain transparent pixels. */
-  unsigned char * l1;
-
-  /* makes (a) no sense and (b) doesn't work with this code! */
-  /* if (h<=1 || w<=1) */
-  /* e6y: Do not smooth small patches. */
-  /* Makes sense for HUD small digits */
-  /* 2 and 7 still look ugly */
-  if (h<=8 || w<=8)
-    return false;
-
-  l1=buffer;
-
-  if (l1[MSB]==0 && !CHKPIX(1)) CHKPIX(w);
-  l1+=4;
-  for(x=1;x<w-1;x++, l1+=4)
-  {
-    if (l1[MSB]==0 &&  !CHKPIX(-1) && !CHKPIX(1)) CHKPIX(w);
-  }
-  if (l1[MSB]==0 && !CHKPIX(-1)) CHKPIX(w);
-  l1+=4;
-
-  for(y=1;y<h-1;y++)
-  {
-    if (l1[MSB]==0 && !CHKPIX(-w) && !CHKPIX(1)) CHKPIX(w);
-    l1+=4;
-    for(x=1;x<w-1;x++, l1+=4)
-    {
-      if (l1[MSB]==0 &&  !CHKPIX(-w) && !CHKPIX(-1) && !CHKPIX(1)) CHKPIX(w);
-    }
-    if (l1[MSB]==0 && !CHKPIX(-w) && !CHKPIX(-1)) CHKPIX(w);
-    l1+=4;
-  }
-
-  if (l1[MSB]==0 && !CHKPIX(-w)) CHKPIX(1);
-  l1+=4;
-  for(x=1;x<w-1;x++, l1+=4)
-  {
-    if (l1[MSB]==0 &&  !CHKPIX(-w) && !CHKPIX(-1)) CHKPIX(1);
-  }
-  if (l1[MSB]==0 && !CHKPIX(-w)) CHKPIX(-1);
-
-  return trans;
-}
 
 #undef MSB
 #undef SOME_MASK

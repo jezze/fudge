@@ -107,11 +107,6 @@ static int free_memory = 0;
 
 
 
-void Z_DumpHistory(char *buf)
-{
-}
-
-
 void Z_Close(void)
 {
 }

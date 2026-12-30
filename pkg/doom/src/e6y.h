@@ -77,14 +77,12 @@ extern dboolean wasWiped;
 
 extern int totalleveltimes;
 
-extern int secretfound;
 extern int demo_skiptics;
 extern int demo_tics_count;
 extern int demo_curr_tic;
 extern int demo_playerscount;
 extern char demo_len_st[80];
 
-extern int avi_shot_time;
 extern int avi_shot_num;
 extern const char *avi_shot_fname;
 
@@ -123,10 +121,7 @@ extern int movement_shorttics;
 extern int movement_mouselook;
 extern int movement_mouseinvert;
 extern int movement_maxviewpitch;
-extern int mouse_handler;
 extern int mouse_doubleclick_as_use;
-extern int render_multisampling;
-extern int render_paperitems;
 extern int render_wipescreen;
 extern int mouse_acceleration;
 extern int demo_overwriteexisting;
@@ -148,26 +143,17 @@ extern int palette_onpowers;
 
 extern camera_t walkcamera;
 
-extern int PitchSign;
 extern int mouseSensitivity_mlook;
 extern angle_t viewpitch;
 extern float skyscale;
 extern float screen_skybox_zplane;
-extern float maxNoPitch[];
-extern float tan_pitch;
 extern float skyUpAngle;
 extern float skyUpShift;
-extern float skyXShift;
-extern float skyYShift;
-extern dboolean mlook_or_fov;
 
 extern hu_textline_t  w_hudadd;
 extern hu_textline_t  w_centermsg;
 extern hu_textline_t  w_precache;
 extern char hud_add[80];
-extern char hud_centermsg[80];
-
-void e6y_assert(const char *format, ...);
 
 void ParamsMatchingCheck();
 void e6y_InitCommandLine(void);
@@ -177,7 +163,6 @@ void P_SyncWalkcam(dboolean sync_coords, dboolean sync_sight);
 void P_ResetWalkcam(void);
 
 extern dboolean sound_inited_once;
-void e6y_I_uSleep(unsigned long usecs);
 void G_SkipDemoStart(void);
 void G_SkipDemoStop(void);
 void G_SkipDemoCheck(void);
@@ -192,16 +177,13 @@ void M_ChangeFOV(void);
 
 void M_ChangeSpeed(void);
 void M_ChangeScreenMultipleFactor(void);
-void M_ChangeInterlacedScanning(void);
 void M_MouseMLook(int choice);
 void M_MouseAccel(int choice);
 void CheckPitch(signed int *pitch);
 void I_Init2(void);
 
 dboolean GetMouseLook(void);
-dboolean HaveMouseLook(void);
 
-extern float viewPitch;
 extern dboolean transparentpresent;
 
 void R_ClearClipSegs (void);
@@ -284,9 +266,6 @@ void e6y_WriteStats(void);
 
 void e6y_G_DoWorldDone(void);
 
-void I_ProcessWin32Mouse(void);
-void I_StartWin32Mouse(void);
-void I_EndWin32Mouse(void);
 int AccelerateMouse(int val);
 void MouseAccelChanging(void);
 
@@ -300,13 +279,6 @@ extern dboolean zerotag_manual;
 dboolean ProcessNoTagLines(line_t* line, sector_t **sec, int *secnum);
 
 char* PathFindFileName(const char* pPath);
-void NormalizeSlashes2(char *str);
-unsigned int AfxGetFileName(const char* lpszPathName, char* lpszTitle, unsigned int nMax);
-void AbbreviateName(char* lpszCanon, int cchMax, int bAtLeastName);
-
-/*extern int viewMaxY; */
-
-extern dboolean isskytexture;
 
 extern int levelstarttic;
 
@@ -316,7 +288,6 @@ int HU_DrawDemoProgress(int force);
 
 
 void I_vWarning(const char *message, va_list argList);
-void I_Warning(const char *message, ...);
 
 #define PRB_MB_OK                       0x00000000
 #define PRB_MB_OKCANCEL                 0x00000001
@@ -335,8 +306,5 @@ void I_Warning(const char *message, ...);
 #define PRB_IDYES               6
 #define PRB_IDNO                7
 int I_MessageBox(const char* text, unsigned int type);
-
-dboolean SmoothEdges(unsigned char * buffer,int w, int h);
-
 
 #endif

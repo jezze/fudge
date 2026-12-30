@@ -221,8 +221,6 @@ extern  int totalkills, totallive;
 extern  int totalitems;
 extern  int totalsecret;
 
-extern  int show_alive;
-
 /* Timer, for scores. */
 extern  int basetic;    /* killough 9/29/98: levelstarttic, adjusted */
 extern  int leveltime;  /* tics in game play for par */
@@ -261,7 +259,6 @@ extern  int       upmove;
 
 /* Alive? Disconnected? */
 extern  dboolean   playeringame[MAXPLAYERS];
-extern  dboolean   realplayeringame[MAXPLAYERS];
 
 extern  mapthing_t *deathmatchstarts;     /* killough */
 extern  size_t     num_deathmatchstarts; /* killough */
@@ -278,9 +275,6 @@ extern wbstartstruct_t wminfo;
 /*----------------------------------------- */
 /* Internal parameters, used for engine. */
 
-
-/* File handling stuff. */
-extern  FILE   *debugfile;
 
 /* if true, load all graphics at level load */
 extern  dboolean precache;

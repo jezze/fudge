@@ -303,15 +303,6 @@ void W_InitPWADTable(wadtbl_t *wadtbl)
   wadtbl->datasize = 0;
 }
 
-void W_FreePWADTable(wadtbl_t *wadtbl)
-{
-  /*clear PWAD lookup table */
-  free(wadtbl->lumps);
-  
-  /*clear PWAD data */
-  free(wadtbl->data);
-}
-
 void W_AddLump(wadtbl_t *wadtbl, const char *name, const byte* data, size_t size)
 {
   int lumpnum;
@@ -344,62 +335,6 @@ void W_AddLump(wadtbl_t *wadtbl, const char *name, const byte* data, size_t size
 
     wadtbl->header.infotableofs += size;
   }
-}
-
-void R_DemoEx_ShowComment(void)
-{
-  extern patchnum_t hu_font[];
-
-  int         lump;
-  int         cx = 10;
-  int         cy = 10;
-  const char* ch;
-  int         count;
-  int         w;
-
-  if (!use_demoex_info)
-    return;
-
-  lump = W_CheckNumForName(DEMOEX_COMMENT_LUMPNAME);
-  if (lump == -1)
-    return;
-
-  count = W_LumpLength(lump);
-
-  if (count <= 0)
-    return;
-
-  ch = W_CacheLumpNum(lump);
-
-  for ( ; count ; count-- )
-  {
-    int c = *ch++;
-
-    if (!c)
-      break;
-    if (c == '\n')
-    {
-      cx = 10;
-      cy += 11;
-      continue;
-    }
-
-    c = toupper(c) - HU_FONTSTART;
-    if (c < 0 || c> HU_FONTSIZE)
-    {
-      cx += 4;
-      continue;
-    }
-
-    w = hu_font[c].width;
-    if (cx + w > SCREENWIDTH)
-      break;
-
-    V_DrawNumPatch(cx, cy, 0, hu_font[c].lumpnum, CR_DEFAULT, VPT_STRETCH);
-    cx += w;
-  }
-
-  W_UnlockLumpNum(lump);
 }
 
 angle_t R_DemoEx_ReadMLook(void)
@@ -930,47 +865,6 @@ byte* G_GetDemoFooter(const char *filename, const byte **footer, size_t *size)
   return result;
 }
 
-void G_SetDemoFooter(const char *filename, wadtbl_t *wadtbl)
-{
-  FILE *hfile;
-  byte *buffer = NULL;
-  const byte *demoex_p = NULL;
-  size_t size;
-
-  buffer = G_GetDemoFooter(filename, &demoex_p, &size);
-  if (buffer)
-  {
-    char newfilename[PATH_MAX];
-
-    strncpy(newfilename, filename, sizeof(newfilename) - 5);
-    newfilename[sizeof(newfilename) - 5] = 0;
-    strcat(newfilename, ".out");
-
-    hfile = fopen(newfilename, "wb");
-    if (hfile)
-    {
-      int demosize = (demoex_p - buffer);
-      int headersize = sizeof(wadtbl->header);
-      int datasize = wadtbl->datasize;
-      int lumpssize = wadtbl->header.numlumps * sizeof(wadtbl->lumps[0]);
-  
-      /*write pwad header, all data and lookup table to the end of a demo */
-      if (
-        fwrite(buffer, demosize, 1, hfile) != 1 ||
-        fwrite(&wadtbl->header, headersize, 1, hfile) != 1 ||
-        fwrite(wadtbl->data, datasize, 1, hfile) != 1 ||
-        fwrite(wadtbl->lumps, lumpssize, 1, hfile) != 1 ||
-        false)
-      {
-        I_Error("G_SetDemoFooter: error writing");
-      }
-
-      fclose(hfile);
-    }
-    free(buffer);
-  }
-}
-
 int CheckWadBufIntegrity(const char *buffer, size_t size)
 {
   int i;
@@ -1004,52 +898,6 @@ int CheckWadBufIntegrity(const char *buffer, size_t size)
         result = (i == header->numlumps);
       }
     }
-  }
-
-  return result;
-}
-
-int CheckWadFileIntegrity(const char *filename)
-{
-  FILE *hfile;
-  int i;
-  unsigned int length;
-  wadinfo_t header;
-  filelump_t *fileinfo, *fileinfo2free = NULL;
-  int result = false;
-  
-  hfile = fopen(filename, "rb");
-  if (hfile)
-  {
-    if (fread(&header, sizeof(header), 1, hfile) == 1 &&
-      (strncmp(header.identification, "IWAD", 4) == 0 ||
-       strncmp(header.identification, "PWAD", 4) == 0))
-    {
-      header.numlumps = LittleLong(header.numlumps);
-      header.infotableofs = LittleLong(header.infotableofs);
-      length = header.numlumps * sizeof(filelump_t);
-
-      fileinfo2free = fileinfo = malloc(length);
-      if (fileinfo)
-      {
-        if (fseek(hfile, header.infotableofs, SEEK_SET) == 0 &&
-          fread(fileinfo, length, 1, hfile) == 1)
-        {
-          for (i = 0; i < header.numlumps; i++, fileinfo++)
-          {
-            if (fileinfo->filepos < 0 ||
-              fileinfo->filepos > header.infotableofs ||
-              fileinfo->filepos + fileinfo->size > header.infotableofs)
-            {
-              break;
-            }
-          }
-          result = (i == header.numlumps);
-        }
-        free(fileinfo2free);
-      }
-    }
-    fclose(hfile);
   }
 
   return result;
@@ -1302,71 +1150,6 @@ int WadDataAddItem(waddata_t *waddata, const char *filename, wad_source_t source
   return true;
 }
 
-int ParseDemoPattern(const char *str, waddata_t* waddata, char **missed, dboolean trytodownload)
-{
-  int processed = 0;
-  wadfile_info_t *wadfiles = NULL;
-  size_t numwadfiles = 0;
-  char *pStr = strdup(str);
-  char *pToken = pStr;
-  
-  if (missed)
-  {
-    *missed = NULL;
-  }
-
-  for (;(pToken = strtok(pToken,"|"));pToken = NULL)
-  {
-    char *token = NULL;
-    processed++;
-
-    if (trytodownload && !I_FindFile2(pToken, ".wad"))
-    {
-      D_TryGetWad(pToken);
-    }
-    if ((token = I_FindFile(pToken, ".wad")))
-    {
-      wadfiles = realloc(wadfiles, sizeof(*wadfiles)*(numwadfiles+1));
-      wadfiles[numwadfiles].name = token;
-      wadfiles[numwadfiles].handle = 0;
-      
-      if (pToken == pStr)
-      {
-        wadfiles[numwadfiles].src = source_iwad;
-      }
-      else
-      {
-        char *p = (char*)wadfiles[numwadfiles].name;
-        int len = strlen(p);
-        if (!strcasecmp(&p[len-4],".wad"))
-          wadfiles[numwadfiles].src = source_pwad;
-        if (!strcasecmp(&p[len-4],".deh") || !strcasecmp(&p[len-4],".bex"))
-          wadfiles[numwadfiles].src = source_deh;
-      }
-      numwadfiles++;
-    }
-    else
-    {
-      if (missed)
-      {
-        int len = (*missed ? strlen(*missed) : 0);
-        *missed = realloc(*missed, len + strlen(pToken) + 100);
-        sprintf(*missed + len, " %s not found\n", pToken);
-      }
-    }
-  }
-
-  WadDataFree(waddata);
-
-  waddata->wadfiles = wadfiles;
-  waddata->numwadfiles = numwadfiles;
-
-  free(pStr);
-
-  return processed;
-}
-
-
 void WadDataToWadFiles(waddata_t *waddata)
 {
   void ProcessDehFile(const char *filename, const char *outfilename, int lumpnum);
@@ -1462,19 +1245,6 @@ void WadDataToWadFiles(waddata_t *waddata)
   }
 
   free(old_wadfiles);
-}
-
-void WadFilesToWadData(waddata_t *waddata)
-{
-  int i;
-
-  if (!waddata)
-    return;
-
-  for (i = 0; i < (int)numwadfiles; i++)
-  {
-    WadDataAddItem(waddata, wadfiles[i].name, wadfiles[i].src, wadfiles[i].handle);
-  }
 }
 
 int CheckDemoExDemo(void)

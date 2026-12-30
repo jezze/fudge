@@ -202,8 +202,4 @@ void STlib_initBinIcon
   dboolean* val,
   dboolean* on );
 
-void STlib_updateBinIcon
-( st_binicon_t* bi,
-  dboolean refresh );
-
 #endif

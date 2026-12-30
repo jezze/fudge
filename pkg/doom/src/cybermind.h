@@ -42,7 +42,6 @@ extern  int alternative_kills_counter;
 extern int demo_playvoice;
 
 extern void cyb_Levelstat2(void);
-extern void cyb_DumpThings(void);
 
 typedef struct demo_comment_s
 {
@@ -51,9 +50,6 @@ typedef struct demo_comment_s
 	struct demo_comment_s* prev;
 	struct demo_comment_s* next;
 }demo_comment_t;
-
-extern demo_comment_t *demo_comments;
-extern demo_comment_t *last_comment;
 
 /*
 ---------------------------------------

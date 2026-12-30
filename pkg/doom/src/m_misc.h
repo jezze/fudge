@@ -118,12 +118,10 @@ typedef struct default_s
 #define UL (-123456789) /* magic number for no min or max for parameter */
 
 int M_StrToInt(const char *s, int *l);
-int M_StrToFloat(const char *s, float *f);
 
 int M_DoubleToInt(double x);
 
 char* M_Strlwr(char* str);
-char* M_Strupr(char* str);
 char* M_StrRTrim(char* str);
 
 extern const char *screenshot_dir;
@@ -134,9 +132,5 @@ typedef struct array_s
   int capacity;
   int count;
 } array_t;
-void M_ArrayClear(array_t *data);
-void M_ArrayFree(array_t *data);
-void M_ArrayAddItem(array_t *data, void *item, int itemsize);
-void* M_ArrayGetNewItem(array_t *data, int itemsize);
 
 #endif

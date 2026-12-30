@@ -198,10 +198,6 @@ static const unsigned int volume_mapping_table[] = {
     120, 121, 121, 122, 122, 123, 123, 123,
     124, 124, 125, 125, 126, 126, 127, 127
 };
-/* Configuration file variable, containing the port number for the */
-/* adlib chip. */
-
-int opl_io_port = 0x388;
 
 /* Load instrument table from GENMIDI lump: */
 
@@ -1191,13 +1187,6 @@ static void I_OPL_UnRegisterSong(music_player_t *music, const void *handle)
     {
         MIDI_FreeFile((void *) handle);
     }
-}
-
-/* Determine whether memory block is a .mid file */
-
-static dboolean IsMid(byte *mem, int len)
-{
-    return len > 4 && !memcmp(mem, "MThd", 4);
 }
 
 /* now only takes files in MIDI format */

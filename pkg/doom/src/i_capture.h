@@ -58,7 +58,4 @@ void I_CapturePrep (const char *fn);
 /* and send it to pipes */
 void I_CaptureFrame (void);
 
-/* close pipes, call muxcommand, finalize */
-void I_CaptureFinish (void);
-
 #endif

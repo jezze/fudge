@@ -61,7 +61,6 @@ void G_RecordDemo(const char *name);          /* Only called by startup code. */
 void G_ExitLevel(void);
 void G_SecretExitLevel(void);
 void G_WorldDone(void);
-void G_EndGame(void); /* cph - make m_menu.c call a G_* function for this */
 void G_Ticker(void);
 void G_ScreenShot(void);
 void G_ReloadDefaults(void);     /* killough 3/1/98: loads game defaults */
@@ -80,10 +79,8 @@ const byte *G_ReadOptions(const byte *demo_p);   /* killough 3/1/98 - cph: const
 byte *G_WriteOptions(byte *demo_p);        /* killough 3/1/98 */
 void G_PlayerReborn(int player);
 void G_RestartLevel(void); /* CPhipps - menu involked level restart */
-void G_DoVictory(void);
 void G_BuildTiccmd (ticcmd_t* cmd); /* CPhipps - move decl to header */
 void G_ChangedPlayerColour(int pn, int cl); /* CPhipps - On-the-fly player colour changing */
-void G_MakeSpecialEvent(buttoncode_t bc, ...); /* cph - new event stuff */
 
 /*e6y */
 extern dboolean democontinue;
@@ -96,7 +93,6 @@ void G_SetSpeed(void);
 #define RDH_SKIP_HEADER 0x00000002
 const byte* G_ReadDemoHeaderEx(const byte* demo_p, size_t size, unsigned int params);
 const byte* G_ReadDemoHeader(const byte* demo_p, size_t size);
-void G_CalculateDemoParams(const byte *demo_p);
 
 /* killough 1/18/98: Doom-style printf;   killough 4/25/98: add gcc attributes */
 /* CPhipps - renames to doom_printf to avoid name collision with glibc */
@@ -148,10 +144,6 @@ extern int  key_gamma;
 extern int  key_spy;
 extern int  key_pause;
 extern int  key_setup;
-extern int  key_forward;
-extern int  key_leftturn;
-extern int  key_rightturn;
-extern int  key_backward;
 extern int  key_weapontoggle;
 extern int  key_weapon1;
 extern int  key_weapon2;
@@ -179,7 +171,6 @@ extern int  key_map_clear;                                          /*    | */
 extern int  key_map_grid;                                           /* phares */
 extern int  key_map_rotate; /* cph - map rotation */
 extern int  key_map_overlay;/* cph - map overlay */
-extern int  key_map_textured;  /*e6y: textured automap */
 extern int  key_screenshot;    /* killough 2/22/98 -- add key for screenshot */
 extern int  autorun;           /* always running?                   // phares */
 extern int  mousebfire;

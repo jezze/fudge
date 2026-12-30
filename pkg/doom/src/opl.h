@@ -91,19 +91,10 @@ unsigned int OPL_ReadStatus(void);
 
 void OPL_WriteRegister(int reg, int value);
 
-/* Perform a detection sequence to determine that an */
-/* OPL chip is present. */
-
-int OPL_Detect(void);
-
 /* Initialize all registers, performed on startup. */
 
 void OPL_InitRegisters(void);
 
-
-/* Block until the specified number of milliseconds have elapsed. */
-
-void OPL_Delay(unsigned int ms);
 
 /* Pause the OPL callbacks. */
 

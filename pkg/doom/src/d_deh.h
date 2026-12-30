@@ -74,10 +74,6 @@ extern const char *s_PRESSKEY; /* = PRESSKEY; */
 extern const char *s_PRESSYN; /* = PRESSYN; */
 /*#define QUITMSG       "are you sure you want to\nquit this great game?" */
 extern const char *s_QUITMSG; /* = QUITMSG; */
-/*#define LOADNET       "you can't do load while in a net game!\n\n"PRESSKEY */
-extern const char *s_LOADNET; /* = LOADNET; */
-/*#define QLOADNET      "you can't quickload during a netgame!\n\n"PRESSKEY */
-extern const char *s_QLOADNET; /* = QLOADNET; */
 /*#define QSAVESPOT     "you haven't picked a quicksave slot yet!\n\n"PRESSKEY */
 extern const char *s_QSAVESPOT; /* = QSAVESPOT; */
 /*#define SAVEDEAD      "you can't save if you aren't playing!\n\n"PRESSKEY */
@@ -621,9 +617,6 @@ extern const char* s_AMSTR_ROTATEON;
 extern const char* s_AMSTR_ROTATEOFF;
 extern const char* s_AMSTR_OVERLAYON;
 extern const char* s_AMSTR_OVERLAYOFF;
-/* e6y: textured automap */
-extern const char* s_AMSTR_TEXTUREDON;
-extern const char* s_AMSTR_TEXTUREDOFF;
 
 
 /*      ST_stuff.C */
