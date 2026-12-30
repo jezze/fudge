@@ -235,7 +235,7 @@ static unsigned int reportexit(struct task *task)
 
 }
 
-void kernel_freetask(struct task *task)
+void kernel_endtask(struct task *task)
 {
 
     if (reportexit(task))
@@ -252,7 +252,7 @@ void kernel_destroytask(struct task *task, unsigned int from)
     {
 
         unloadtask(task);
-        kernel_freetask(task);
+        kernel_endtask(task);
 
     }
 

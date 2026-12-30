@@ -12,6 +12,6 @@ void kernel_despawn(struct task *task, unsigned int code);
 void kernel_announce(struct mailbox *mailbox, char *name);
 void kernel_starttask(struct task *task, struct task *parent);
 unsigned int kernel_loadtask(struct task *task, unsigned long base, unsigned int id, unsigned long mmap);
-void kernel_freetask(struct task *task);
+void kernel_endtask(struct task *task);
 void kernel_destroytask(struct task *task, unsigned int from);
 void kernel_setup(void);

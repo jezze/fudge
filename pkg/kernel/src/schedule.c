@@ -58,7 +58,7 @@ static void unblocktasks(void)
 
         case TASK_STATE_ZOMBIE:
             if (task_transition(task, TASK_STATE_ZOMBIE, TASK_STATE_DEAD))
-                kernel_freetask(task);
+                kernel_endtask(task);
 
             break;
 
