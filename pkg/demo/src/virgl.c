@@ -20,6 +20,8 @@
 #define DEPTH_WRITE                     (1 << 1)
 #define DEPTH_LESS                      (1 << 2)
 #define SHADER_TOKENS                   1024
+#define SHADER_HEADER                   6
+#define SHADER_CONTINUE                 0x80000000
 #define CLEAR_DEPTH                     (1 << 0)
 #define CLEAR_COLOR                     (1 << 2)
 #define CLEAR_DEPTHONELOW               0x00000000
@@ -152,6 +154,83 @@ void virgl_createshader(struct virgl_stream *stream, unsigned int handle, unsign
     put(stream, SHADER_TOKENS);
     put(stream, 0);
     puttext(stream, count, text);
+
+}
+
+static void startshader(struct virgl_stream *stream, unsigned int handle, unsigned int type, unsigned int tokens, unsigned int length)
+{
+
+    virgl_init(stream);
+    putcommand(stream, COMMAND_CREATEOBJECT, VIRGL_OBJECT_SHADER, 0);
+    put(stream, handle);
+    put(stream, type);
+    put(stream, length);
+    put(stream, tokens);
+    put(stream, 0);
+
+}
+
+static unsigned int endshader(struct virgl_stream *stream, unsigned int target)
+{
+
+    stream->words[0] |= (stream->count - 1) << 16;
+
+    return virgl_submit(stream, target);
+
+}
+
+/* a long shader takes several submits, each but the first one says where it continues */
+unsigned int virgl_writeshader(struct virgl_stream *stream, unsigned int target, unsigned int handle, unsigned int type, unsigned int tokens, unsigned int count, char **lines)
+{
+
+    unsigned int length = 1;
+    unsigned int total = 0;
+    unsigned int word = 0;
+    unsigned int i;
+
+    for (i = 0; i < count; i++)
+        length += cstring_length(lines[i]);
+
+    startshader(stream, handle, type, tokens, length);
+
+    for (i = 0; i < count; i++)
+    {
+
+        char *line = lines[i];
+        unsigned int j;
+
+        for (j = 0; line[j]; j++)
+        {
+
+            word |= (unsigned int)(unsigned char)line[j] << ((total % 4) * 8);
+            total++;
+
+            if (!(total % 4))
+            {
+
+                put(stream, word);
+
+                word = 0;
+
+                if (stream->count == VIRGL_WORDS)
+                {
+
+                    if (!endshader(stream, target))
+                        return 0;
+
+                    startshader(stream, handle, type, tokens, total | SHADER_CONTINUE);
+
+                }
+
+            }
+
+        }
+
+    }
+
+    put(stream, word);
+
+    return endshader(stream, target);
 
 }
 

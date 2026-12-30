@@ -19,6 +19,7 @@ pkg/asm/src/asm
 pkg/browser/src/browser
 pkg/demo/src/cube3d
 pkg/demo/src/demo
+pkg/demo/src/shaders
 pkg/doom/src/doom
 pkg/gameboy/src/gameboy
 pkg/kernel/src/fudge

@@ -41,3 +41,24 @@ $(DIR_PKG)/demo/src/virgl.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAG
 $(DIR_PKG)/demo/src/i915.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 
 include $(DIR_MK)/bin.mk
+
+B:=\
+    $(DIR_PKG)/demo/src/shaders \
+
+O:=\
+    $(DIR_PKG)/demo/src/shaders.o \
+    $(DIR_PKG)/demo/src/virgl.o \
+    $(DIR_PKG)/demo/src/i915.o \
+    $(DIR_PKG)/demo/src/shader/waves.o \
+    $(DIR_PKG)/demo/src/shader/tunnel.o \
+    $(DIR_PKG)/demo/src/shader/julia.o \
+    $(DIR_PKG)/demo/src/shader/clouds.o \
+    $(DIR_PKG)/demo/src/shader/spheres.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+$(DIR_PKG)/demo/src/shaders.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
+
+include $(DIR_MK)/bin.mk

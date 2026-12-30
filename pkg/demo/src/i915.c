@@ -13,6 +13,8 @@
 #define OFFSET_BINDINGS                 0x900
 #define OFFSET_VERTICES                 0xA00
 #define COMMAND_BATCHEND                0x05000000
+#define COMMAND_STORE                   0x10000002
+#define STORE_WORDS                     4
 #define COMMAND_BASEADDRESS             0x61010014
 #define COMMAND_VERTEXSTATISTICS        0x680B0000
 #define COMMAND_SELECT3D                0x69041310
@@ -87,9 +89,13 @@
 #define BLEND_HIDDEN                    0x0000000F
 #define VIEWPORTS                       4
 #define DEPTH_FLOAT                     0x31000000
+#define DEPTH_NONE                      0xE1000000
 #define DEPTH_ENABLE                    (1 << 1)
 #define DEPTH_WRITE                     (1 << 0)
 #define TILE_WIDTH                      128
+#define SHADER_LAYOUT                   0x40040000
+#define SHADER_THREADS                  0x1F800003
+#define SHADER_REGISTERS                0x00040006
 #define SHADER8_WORDS                   28
 #define SHADER16_WORDS                  44
 #define STATE_WORDS                     246
@@ -169,7 +175,7 @@ static unsigned int state[STATE_WORDS] = {
     COMMAND_RASTER, 0x00010000, 0, 0, 0,
     COMMAND_SETUPOUTPUT, 0x30400820, 0, 0, 0xFFFFFFFF, 0xFFFFFFFF,
     COMMAND_WINDOW, 0x80000800,
-    COMMAND_PIXELSHADER, OFFSET_SHADER8, 0, 0x40040000, 0, 0, 0x1F800003, 0x00040006, OFFSET_SHADER8, 0, OFFSET_SHADER16, 0,
+    COMMAND_PIXELSHADER, OFFSET_SHADER8, 0, SHADER_LAYOUT, 0, 0, SHADER_THREADS, SHADER_REGISTERS, OFFSET_SHADER8, 0, OFFSET_SHADER16, 0,
     COMMAND_PIXELEXTRA, 0x80000100,
     COMMAND_VIEWPORT, OFFSET_VIEWPORT,
     COMMAND_REPLICATION, 0, 0, 0, 0, 0,
@@ -287,19 +293,9 @@ void i915_init(struct i915_stream *stream, unsigned int width, unsigned int heig
 
 }
 
-void i915_setdepth(struct i915_stream *stream, unsigned int resource, unsigned int width, unsigned int height)
+static void finishdepth(struct i915_stream *stream)
 {
 
-    unsigned int pitch = (width * 4 + TILE_WIDTH - 1) & ~(TILE_WIDTH - 1);
-
-    put(stream, COMMAND_DEPTHBUFFER);
-    put(stream, DEPTH_FLOAT | (pitch - 1));
-    put(stream, I915_ADDRESS(resource));
-    put(stream, 0);
-    put(stream, ((height - 1) << 17) | ((width - 1) << 1));
-    put(stream, UNCACHED);
-    put(stream, 0x04000000);
-    put(stream, (height + 3) / 4);
     put(stream, COMMAND_STENCILBUFFER);
     put(stream, 0xE0000000);
     putzeros(stream, 3);
@@ -317,7 +313,55 @@ void i915_setdepth(struct i915_stream *stream, unsigned int resource, unsigned i
 
 }
 
-void i915_addvertex(struct i915_stream *stream, float x, float y, float z, float *color)
+void i915_setdepth(struct i915_stream *stream, unsigned int resource, unsigned int width, unsigned int height)
+{
+
+    unsigned int pitch = (width * 4 + TILE_WIDTH - 1) & ~(TILE_WIDTH - 1);
+
+    put(stream, COMMAND_DEPTHBUFFER);
+    put(stream, DEPTH_FLOAT | (pitch - 1));
+    put(stream, I915_ADDRESS(resource));
+    put(stream, 0);
+    put(stream, ((height - 1) << 17) | ((width - 1) << 1));
+    put(stream, UNCACHED);
+    put(stream, 0x04000000);
+    put(stream, (height + 3) / 4);
+    finishdepth(stream);
+
+}
+
+void i915_cleardepth(struct i915_stream *stream)
+{
+
+    put(stream, COMMAND_DEPTHBUFFER);
+    put(stream, DEPTH_NONE);
+    putzeros(stream, 3);
+    put(stream, UNCACHED);
+    putzeros(stream, 2);
+    finishdepth(stream);
+
+}
+
+void i915_setshader(struct i915_stream *stream, unsigned int resource, unsigned int offset, unsigned int wide)
+{
+
+    unsigned int address = I915_ADDRESS(resource) - I915_COMMANDS + offset;
+
+    put(stream, COMMAND_PIXELSHADER);
+    put(stream, address);
+    put(stream, 0);
+    put(stream, SHADER_LAYOUT);
+    putzeros(stream, 2);
+    put(stream, SHADER_THREADS);
+    put(stream, SHADER_REGISTERS);
+    put(stream, address);
+    put(stream, 0);
+    put(stream, address + wide);
+    put(stream, 0);
+
+}
+
+void i915_addvertex(struct i915_stream *stream, float x, float y, float z, float *values)
 {
 
     if (stream->vertices < I915_VERTICES)
@@ -329,10 +373,10 @@ void i915_addvertex(struct i915_stream *stream, float x, float y, float z, float
         stream->words[vertex + 1] = toword(y);
         stream->words[vertex + 2] = toword(z);
         stream->words[vertex + 3] = FLOAT_ONE;
-        stream->words[vertex + 4] = toword(color[0]);
-        stream->words[vertex + 5] = toword(color[1]);
-        stream->words[vertex + 6] = toword(color[2]);
-        stream->words[vertex + 7] = FLOAT_ONE;
+        stream->words[vertex + 4] = toword(values[0]);
+        stream->words[vertex + 5] = toword(values[1]);
+        stream->words[vertex + 6] = toword(values[2]);
+        stream->words[vertex + 7] = toword(values[3]);
         stream->vertices++;
 
     }
@@ -359,7 +403,7 @@ static void draw(struct i915_stream *stream, unsigned int start, unsigned int co
 void i915_draw(struct i915_stream *stream, unsigned int start, unsigned int count, unsigned int compare)
 {
 
-    draw(stream, start, count, OFFSET_BLEND, DEPTH_ENABLE | (compare << 5));
+    draw(stream, start, count, OFFSET_BLEND, (compare) ? DEPTH_ENABLE | (compare << 5) : 0);
 
 }
 
@@ -379,6 +423,41 @@ unsigned int i915_submit(struct i915_stream *stream, unsigned int target)
     put(stream, COMMAND_BATCHEND);
 
     return channel_send(target, MESSAGE_TYPE_VIDEOSUBMIT, MESSAGE_SIZE, stream->words);
+
+}
+
+/* the commands carry the words themselves, so this works for any amount in any resource */
+unsigned int i915_write(struct i915_stream *stream, unsigned int target, unsigned int resource, unsigned int offset, unsigned int count, unsigned int *words)
+{
+
+    unsigned int max = (I915_WORDS - 1) / STORE_WORDS;
+    unsigned int i;
+
+    for (i = 0; i < count; i += max)
+    {
+
+        unsigned int j;
+
+        stream->count = 0;
+
+        for (j = 0; j < max && i + j < count; j++)
+        {
+
+            stream->words[stream->count++] = COMMAND_STORE;
+            stream->words[stream->count++] = I915_ADDRESS(resource) + offset + (i + j) * 4;
+            stream->words[stream->count++] = 0;
+            stream->words[stream->count++] = words[i + j];
+
+        }
+
+        stream->words[stream->count++] = COMMAND_BATCHEND;
+
+        if (!channel_send(target, MESSAGE_TYPE_VIDEOSUBMIT, stream->count * 4, stream->words))
+            return 0;
+
+    }
+
+    return 1;
 
 }
 

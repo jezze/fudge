@@ -15,6 +15,7 @@
 #define VIRGL_FORMAT_B8G8R8X8           2
 #define VIRGL_FORMAT_Z24X8              21
 #define VIRGL_FORMAT_R32G32B32          30
+#define VIRGL_FORMAT_R32G32B32A32       31
 #define VIRGL_FORMAT_R8                 64
 
 struct virgl_stream
@@ -31,6 +32,7 @@ void virgl_createblend(struct virgl_stream *stream, unsigned int handle);
 void virgl_createrasterizer(struct virgl_stream *stream, unsigned int handle);
 void virgl_createdepth(struct virgl_stream *stream, unsigned int handle);
 void virgl_createshader(struct virgl_stream *stream, unsigned int handle, unsigned int type, char *text);
+unsigned int virgl_writeshader(struct virgl_stream *stream, unsigned int target, unsigned int handle, unsigned int type, unsigned int tokens, unsigned int count, char **lines);
 void virgl_createvertexelements(struct virgl_stream *stream, unsigned int handle, unsigned int count, unsigned int format, unsigned int size);
 void virgl_createsurface(struct virgl_stream *stream, unsigned int handle, unsigned int resource, unsigned int format);
 void virgl_bindobject(struct virgl_stream *stream, unsigned int object, unsigned int handle);

@@ -56,16 +56,16 @@ static float corners[FACES][FACECORNERS][3] = {
     {{-1, 1, 1}, {1, 1, 1}, {1, 1, -1}, {-1, 1, -1}},
     {{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}}
 };
-static float colors[FACES][3] = {
-    {0.9, 0.2, 0.2},
-    {0.9, 0.6, 0.1},
-    {0.2, 0.7, 0.3},
-    {0.2, 0.4, 0.9},
-    {0.95, 0.95, 0.95},
-    {0.9, 0.9, 0.2}
+static float colors[FACES][4] = {
+    {0.9, 0.2, 0.2, 1.0},
+    {0.9, 0.6, 0.1, 1.0},
+    {0.2, 0.7, 0.3, 1.0},
+    {0.2, 0.4, 0.9, 1.0},
+    {0.95, 0.95, 0.95, 1.0},
+    {0.9, 0.9, 0.2, 1.0}
 };
 static unsigned int facevertices[FACEVERTICES] = {0, 1, 2, 0, 2, 3};
-static float background[3] = {0.0, 0.06, 0.12};
+static float background[4] = {0.0, 0.06, 0.12, 1.0};
 static struct virgl_stream stream;
 static struct i915_stream i915stream;
 static struct keys keys;

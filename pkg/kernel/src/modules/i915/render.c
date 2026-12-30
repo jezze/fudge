@@ -111,7 +111,7 @@ static unsigned int waitmem(unsigned int offset, unsigned int value)
 
     unsigned int i;
 
-    for (i = 0; i < RENDER_TIMEOUT; i++)
+    for (i = 0; i < RENDER_FRAMETIMEOUT; i++)
     {
 
         if (readmem(offset) == value)
