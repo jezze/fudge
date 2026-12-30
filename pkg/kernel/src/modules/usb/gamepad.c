@@ -157,29 +157,28 @@ static void parseinput(unsigned int flags)
 
     parser.offsets[parser.reportid] += parser.reportsize * parser.reportcount;
 
-    if (!parser.paddepth || (flags & HID_INPUT_CONSTANT) || !(flags & HID_INPUT_VARIABLE))
-        return;
-
-    if (hidpad.found && hidpad.reportid != parser.reportid)
-        return;
-
-    for (i = 0; i < parser.reportcount; i++)
+    if (parser.paddepth && !(flags & HID_INPUT_CONSTANT) && (flags & HID_INPUT_VARIABLE) && (!hidpad.found || hidpad.reportid == parser.reportid))
     {
 
-        unsigned int usage = getusage(i);
-        unsigned int offset = base + i * parser.reportsize;
+        for (i = 0; i < parser.reportcount; i++)
+        {
 
-        if (usage >= HID_USAGE_X && usage < HID_USAGE_X + AXES)
-            setfield(&hidpad.axes[usage - HID_USAGE_X], offset);
-        else if (usage == HID_USAGE_HAT)
-            setfield(&hidpad.hat, offset);
-        else if (usage >= HID_USAGE_BUTTON1 && usage < HID_USAGE_BUTTON1 + GAMEPAD_BUTTONS)
-            setfield(&hidpad.buttons[usage - HID_USAGE_BUTTON1], offset);
-        else
-            continue;
+            unsigned int usage = getusage(i);
+            unsigned int offset = base + i * parser.reportsize;
 
-        hidpad.found = 1;
-        hidpad.reportid = parser.reportid;
+            if (usage >= HID_USAGE_X && usage < HID_USAGE_X + AXES)
+                setfield(&hidpad.axes[usage - HID_USAGE_X], offset);
+            else if (usage == HID_USAGE_HAT)
+                setfield(&hidpad.hat, offset);
+            else if (usage >= HID_USAGE_BUTTON1 && usage < HID_USAGE_BUTTON1 + GAMEPAD_BUTTONS)
+                setfield(&hidpad.buttons[usage - HID_USAGE_BUTTON1], offset);
+            else
+                continue;
+
+            hidpad.found = 1;
+            hidpad.reportid = parser.reportid;
+
+        }
 
     }
 
@@ -384,25 +383,18 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 {
 
     unsigned char *report = data;
+    unsigned int start = (hidpad.usesids) ? 1 : 0;
 
-    if (count && hidpad.usesids)
-    {
-
-        if (report[0] != hidpad.reportid)
-            return;
-
-        report++;
-        count--;
-
-    }
-
-    if (count)
+    if (count > start && (!start || report[0] == hidpad.reportid))
     {
 
         struct gamepad_frame frame;
         struct field *axes = hidpad.axes;
         unsigned int swapped = isswapped(axes);
         unsigned int i;
+
+        report += start;
+        count -= start;
 
         frame.sticks[GAMEPAD_STICK_LEFT].x = getaxis(report, count, &axes[AXIS_X]);
         frame.sticks[GAMEPAD_STICK_LEFT].y = getaxis(report, count, &axes[AXIS_Y]);
