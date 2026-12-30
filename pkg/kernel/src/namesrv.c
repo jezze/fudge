@@ -25,33 +25,30 @@ static struct unit *getunit(unsigned int id)
 
 }
 
-static struct node *finddevice(struct unit *unit, char *name, unsigned int length)
-{
-
-    char current[TEXTSIZE];
-    unsigned int index = cstring_read_value(name, length, 10);
-
-    return (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? unit_findinterface(unit, index) : 0;
-
-}
-
-static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
+static unsigned int findinterface(unsigned int id, char *name, unsigned int length)
 {
 
     struct unit *unit = getunit(id);
-    struct node *device = (unit) ? finddevice(unit, name, length) : 0;
+    char current[TEXTSIZE];
+    unsigned int index = cstring_read_value(name, length, 10);
 
-    if (id == MESSAGE_ROOT)
-        return service_find(name, length);
+    if (unit && cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length))
+    {
 
-    return (device) ? device->inode : 0;
+        struct node *interface = unit_findinterface(unit, index);
+
+        if (interface)
+            return interface->inode;
+
+    }
+
+    return 0;
 
 }
 
-static unsigned int walk(unsigned int parent, unsigned int length, char *path)
+static unsigned int walk(unsigned int id, char *path, unsigned int length)
 {
 
-    unsigned int id = (parent) ? parent : MESSAGE_ROOT;
     unsigned int offset = 0;
 
     while (id && offset < length)
@@ -60,10 +57,10 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
         char *cp = path + offset;
         unsigned int cl = buffer_findbyte(cp, length - offset, '/');
 
-        if (cl == 2 && buffer_match(cp, "..", 2))
+        if (cl == 2 && cp[0] == '.' && cp[1] == '.')
             id = MESSAGE_ROOT;
-        else if (cl && (cl != 1 || !buffer_match(cp, ".", 1)))
-            id = walkchild(id, cp, cl);
+        else if (cl && (cl != 1 || cp[0] != '.'))
+            id = (id == MESSAGE_ROOT) ? service_find(cp, cl) : findinterface(id, cp, cl);
 
         offset += cl + 1;
 
@@ -192,7 +189,7 @@ static unsigned int onwalkrequest(struct message *message)
     if (request)
     {
 
-        response.id = walk(request->parent, request->length, (char *)(request + 1));
+        response.id = walk((request->parent) ? request->parent : MESSAGE_ROOT, (char *)(request + 1), request->length);
 
         return node_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_WALKRESPONSE, sizeof (struct message_walkresponse), &response);
 
