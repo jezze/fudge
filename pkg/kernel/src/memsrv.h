@@ -17,7 +17,7 @@ unsigned long memsrv_locate(unsigned int target, unsigned int id);
 unsigned int memsrv_create(unsigned int size, unsigned int growsdown);
 unsigned int memsrv_write(unsigned int id, void *buffer, unsigned int count, unsigned int offset);
 unsigned int memsrv_copy(unsigned int target, unsigned int source, unsigned int count, unsigned int toffset, unsigned int soffset);
-struct memsrv_usage memsrv_getusage(void);
+void memsrv_getusage(struct memsrv_usage *usage);
 void memsrv_untask(struct mmap_header *header);
 void memsrv_addmemory(unsigned long address, unsigned long size);
 void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned long vaddress, unsigned int size));

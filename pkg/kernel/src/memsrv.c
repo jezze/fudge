@@ -1088,28 +1088,25 @@ unsigned int memsrv_copy(unsigned int target, unsigned int source, unsigned int 
 
 }
 
-struct memsrv_usage memsrv_getusage(void)
+void memsrv_getusage(struct memsrv_usage *usage)
 {
 
-    struct memsrv_usage usage;
     unsigned int i;
 
     spinlock_acquire(&spinlock);
 
-    usage.free = nfree;
-    usage.total = nfree;
+    usage->free = nfree;
+    usage->total = nfree;
 
     for (i = 0; i < MEMSRV_FILES; i++)
     {
 
         if (files[i].used)
-            usage.total += countpages(files[i].size);
+            usage->total += countpages(files[i].size);
 
     }
 
     spinlock_release(&spinlock);
-
-    return usage;
 
 }
 

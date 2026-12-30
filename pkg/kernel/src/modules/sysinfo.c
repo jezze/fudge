@@ -330,9 +330,11 @@ static unsigned int writepages(void)
 static unsigned int writememory(void)
 {
 
-    struct memsrv_usage usage = memsrv_getusage();
+    struct memsrv_usage usage;
     unsigned int pagesize = MEMSRV_PAGESIZE;
     unsigned int c = 0;
+
+    memsrv_getusage(&usage);
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  pagesize \"%u\"\n", &pagesize);

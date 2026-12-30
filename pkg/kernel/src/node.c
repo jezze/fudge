@@ -175,7 +175,7 @@ unsigned int node_islinked(struct node *node, unsigned int source)
 
 }
 
-unsigned int node_link(struct node *node, unsigned int source)
+static unsigned int link(struct node *node, unsigned int source)
 {
 
     struct list_item *item = (node_get(source)) ? list_pickhead(&freelinks) : 0;
@@ -195,7 +195,7 @@ unsigned int node_link(struct node *node, unsigned int source)
 
 }
 
-unsigned int node_unlink(struct node *node, unsigned int source)
+static unsigned int unlink(struct node *node, unsigned int source)
 {
 
     struct list *links = &node->links;
@@ -257,10 +257,10 @@ unsigned int node_placelink(unsigned int target, struct message *message)
         {
 
         case MESSAGE_TYPE_LINK:
-            return node_link(node, message->source);
+            return link(node, message->source);
 
         case MESSAGE_TYPE_UNLINK:
-            return node_unlink(node, message->source);
+            return unlink(node, message->source);
 
         }
 

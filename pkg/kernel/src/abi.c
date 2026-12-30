@@ -120,7 +120,7 @@ static unsigned int pick(unsigned int itask, void *stack)
     if (args->box && checkargs(args->box, sizeof (struct message_box)))
     {
 
-        struct mailbox *mailbox = pool_getnodemailbox(kernel_getchannelinode(itask, args->ichannel));
+        struct mailbox *mailbox = kernel_openchannel(itask, args->ichannel);
 
         return (mailbox) ? mailbox_pick(mailbox, args->box, args->flags) : MESSAGE_FAILED;
 
@@ -140,8 +140,7 @@ static unsigned int place(unsigned int itask, void *stack)
     if ((args->page && args->count <= PAGE_SIZE) || (args->data && args->count && checkargs(args->data, args->count)) || (!args->data && !args->count))
     {
 
-        unsigned int inode = kernel_getchannelinode(itask, args->ichannel);
-        struct mailbox *mailbox = pool_getnodemailbox(inode);
+        struct mailbox *mailbox = kernel_openchannel(itask, args->ichannel);
 
         if (mailbox)
         {
@@ -150,7 +149,7 @@ static unsigned int place(unsigned int itask, void *stack)
             unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
             if (status == MESSAGE_OK)
-                status = kernel_placetask(itask, inode, args->target, args->event, args->count, args->data, args->page);
+                status = kernel_placetask(itask, mailbox->node.inode, args->target, args->event, args->count, args->data, args->page);
 
             if (status != MESSAGE_OK)
                 mailbox_release(mailbox, args->target);
@@ -181,13 +180,21 @@ static unsigned int announce(unsigned int itask, void *stack)
     if (args->name && args->length < SERVICE_NAMESIZE && checkargs(args->name, args->length))
     {
 
-        unsigned int inode = kernel_getchannelinode(itask, args->ichannel);
+        struct mailbox *mailbox = kernel_openchannel(itask, args->ichannel);
         char name[SERVICE_NAMESIZE];
 
-        buffer_clear(name, SERVICE_NAMESIZE);
-        buffer_copy(name, args->name, args->length);
+        if (mailbox)
+        {
 
-        return (inode) ? kernel_announce(inode, name) : MESSAGE_FAILED;
+            buffer_clear(name, SERVICE_NAMESIZE);
+            buffer_copy(name, args->name, args->length);
+            kernel_announce(mailbox, name);
+
+            return MESSAGE_OK;
+
+        }
+
+        return MESSAGE_FAILED;
 
     }
 
