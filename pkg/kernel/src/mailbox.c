@@ -20,13 +20,18 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
 {
 
     unsigned int status = MESSAGE_RETRY;
+    unsigned int itask;
 
     spinlock_acquire(&mailbox->spinlock);
+
+    itask = mailbox->itask;
 
     if (mailbox->pending == source)
         mailbox->pending = 0;
 
-    if (unpromised(mailbox) > keep)
+    if (!itask)
+        status = MESSAGE_FAILED;
+    else if (unpromised(mailbox) > keep)
     {
 
         struct list_item *item = mailbox->free.head;
@@ -43,7 +48,7 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
     spinlock_release(&mailbox->spinlock);
 
     if (status == MESSAGE_OK)
-        kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
+        kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
 
     return status;
 
@@ -54,41 +59,44 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned 
 
     unsigned int status = MESSAGE_FAILED;
 
-    if (mailbox->itask)
+    if (message_isdata(event))
     {
 
-        if (message_isdata(event))
-        {
+        status = page_deliver(mailbox, event, count, source, data);
 
-            status = page_deliver(mailbox, event, count, source, data);
-
-            if (status != MESSAGE_OK)
-                mailbox_fail(mailbox, source);
-
-        }
-
-        else if (count <= MESSAGE_CONTROLSIZE)
-            status = placecontrol(mailbox, keep, source, event, count, data);
-        else
-            debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
+        if (status != MESSAGE_OK)
+            mailbox_fail(mailbox, source);
 
     }
+
+    else if (count <= MESSAGE_CONTROLSIZE)
+        status = placecontrol(mailbox, keep, source, event, count, data);
+    else
+        debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
 
     return status;
 
 }
 
-void mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source)
+unsigned int mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source)
 {
 
+    unsigned int itask;
+
     spinlock_acquire(&mailbox->spinlock);
-    list_add_unsafe(&mailbox->queued, item);
+
+    itask = mailbox->itask;
+
+    if (itask)
+        list_add_unsafe(&mailbox->queued, item);
 
     if (mailbox->pending == source)
         mailbox->pending = 0;
 
     spinlock_release(&mailbox->spinlock);
-    kernel_signal(mailbox->itask, TASK_SIGNAL_UNBLOCK);
+    kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
+
+    return itask;
 
 }
 
@@ -213,6 +221,8 @@ void mailbox_reset(struct mailbox *mailbox)
 
     unsigned int i;
 
+    spinlock_acquire(&mailbox->spinlock);
+
     mailbox->itask = 0;
     mailbox->ichannel = 0;
     mailbox->pending = 0;
@@ -222,6 +232,8 @@ void mailbox_reset(struct mailbox *mailbox)
 
     for (i = 0; i < mailbox->slots; i++)
         list_add_unsafe(&mailbox->free, mailbox->items + i);
+
+    spinlock_release(&mailbox->spinlock);
 
 }
 

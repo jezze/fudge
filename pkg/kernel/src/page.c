@@ -186,29 +186,11 @@ unsigned int page_alloc(unsigned int itask)
 unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source)
 {
 
-    struct task *task = pool_gettask(mailbox->itask);
-    unsigned int status = MESSAGE_FAILED;
+    unsigned int owner = 0;
 
-    if (task && count <= PAGE_SIZE)
-    {
+    spinlock_acquire(&spinlock);
 
-        spinlock_acquire(&spinlock);
-
-        if (isheld(page, itask) && task->state != TASK_STATE_DEAD)
-        {
-
-            rows[page].info.owner = mailbox->itask;
-            rows[page].info.queued = 1;
-            rows[page].box = 0;
-            status = MESSAGE_OK;
-
-        }
-
-        spinlock_release(&spinlock);
-
-    }
-
-    if (status == MESSAGE_OK)
+    if (isheld(page, itask) && count <= PAGE_SIZE)
     {
 
         message_init(&rows[page].message, event, source, count, getaddress(page));
@@ -216,27 +198,40 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
         rows[page].message.page = page;
 
         list_inititem(&rows[page].item, &rows[page].message);
-        mailbox_queue(mailbox, &rows[page].item, source);
+
+        owner = mailbox_queue(mailbox, &rows[page].item, source);
+
+        if (owner)
+        {
+
+            rows[page].info.owner = owner;
+            rows[page].info.queued = 1;
+            rows[page].box = 0;
+
+        }
 
     }
 
-    return status;
+    spinlock_release(&spinlock);
+
+    return (owner) ? MESSAGE_OK : MESSAGE_FAILED;
 
 }
 
 unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source, void *data)
 {
 
+    unsigned int itask = mailbox->itask;
     unsigned int status = MESSAGE_FAILED;
 
-    if (count <= PAGE_SIZE)
+    if (itask && count <= PAGE_SIZE)
     {
 
         unsigned int page;
 
         spinlock_acquire(&spinlock);
 
-        page = take(mailbox->itask);
+        page = take(itask);
 
         spinlock_release(&spinlock);
 
@@ -245,10 +240,10 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
             buffer_copy(getdata(page), data, count);
 
-            status = page_send(mailbox->itask, page, mailbox, event, count, source);
+            status = page_send(itask, page, mailbox, event, count, source);
 
             if (status != MESSAGE_OK)
-                page_free(mailbox->itask, page);
+                page_free(itask, page);
 
         }
 
