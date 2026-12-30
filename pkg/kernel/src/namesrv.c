@@ -11,7 +11,6 @@
 #include "page.h"
 #include "namesrv.h"
 
-#define LISTRECORDS                     8
 #define TEXTSIZE                        32
 
 static struct node server;
@@ -88,45 +87,52 @@ static unsigned int stat(unsigned int id, struct record *record)
 
 }
 
-static void initrootrecord(struct record *record, struct service *service, unsigned int offset)
+static void initservicerecord(struct record *record, struct service *service)
 {
 
-    record_init(record, service->inode, RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(service->name), service->name);
+    record_init(record, service->inode, RECORD_TYPE_DIRECTORY, 0, 0, cstring_length(service->name), service->name);
 
 }
 
-static void initdevicerecord(struct record *record, struct node *device, unsigned int index, unsigned int offset)
+static void initinterfacerecord(struct record *record, struct node *interface, unsigned int index)
 {
 
     char name[TEXTSIZE];
 
-    record_init(record, device->inode, RECORD_TYPE_NORMAL, 0, offset, cstring_write_value(name, TEXTSIZE, index, 10, 0, 0), name);
+    record_init(record, interface->inode, RECORD_TYPE_NORMAL, 0, 0, cstring_write_value(name, TEXTSIZE, index, 10, 0, 0), name);
+
+}
+
+static unsigned int fillrecord(struct record *record, unsigned int id, unsigned int index)
+{
+
+    struct unit *unit = getunit(id);
+    struct service *service;
+    struct node *interface;
+
+    if (index == 0)
+        record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
+    else if (index == 1)
+        record_init(record, MESSAGE_ROOT, RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
+    else if (id == MESSAGE_ROOT && (service = service_get(index - 2)))
+        initservicerecord(record, service);
+    else if (unit && (interface = unit_findinterface(unit, index - 2)))
+        initinterfacerecord(record, interface, index - 2);
+    else
+        return 0;
+
+    return 1;
 
 }
 
 static unsigned int readrecords(unsigned int id, struct record *records, unsigned int count, unsigned int offset)
 {
 
-    struct unit *unit = getunit(id);
+    unsigned int max = count / sizeof (struct record);
     unsigned int n;
 
-    for (n = 0; n < LISTRECORDS && n < count / sizeof (struct record); n++)
-    {
-
-        unsigned int i = offset + n;
-        struct service *service;
-        struct node *device;
-
-        if (i < 2)
-            record_init(&records[n], id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
-        else if (id == MESSAGE_ROOT && (service = service_get(i - 2)))
-            initrootrecord(&records[n], service, i + 1);
-        else if (unit && (device = unit_findinterface(unit, i - 2)))
-            initdevicerecord(&records[n], device, i - 2, i + 1);
-        else
-            break;
-
-    }
+    for (n = 0; n < max && fillrecord(&records[n], id, offset + n); n++)
+        records[n].offset = offset + n + 1;
 
     return n * sizeof (struct record);
 
