@@ -19,6 +19,7 @@ void mboot_setup(unsigned long address, unsigned long magic)
     unsigned int efi = 0;
     unsigned int ramkb = 0;
     unsigned int mapped = 0;
+    unsigned long pixels = 0;
     struct mboot_tag *tag;
 
     buffer_clear(&ramdisk, sizeof (struct mboot_tag_module));
@@ -129,7 +130,7 @@ void mboot_setup(unsigned long address, unsigned long magic)
             firmware->pitch = framebuffer->pitch;
             firmware->bpp = framebuffer->bpp;
 
-            arch_kmap(firmware->address, 0xA0000000, firmware->pitch * firmware->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
+            pixels = arch_mapdevice(firmware->address, firmware->pitch * firmware->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH);
 
         }
 
@@ -138,8 +139,8 @@ void mboot_setup(unsigned long address, unsigned long magic)
     elf_setup();
     arch_setup2();
 
-    if (firmware->bpp == 24 || firmware->bpp == 32)
-        udebug_setframebuffer((void *)0xA0000000, firmware->pitch, firmware->bpp / 8);
+    if (pixels && (firmware->bpp == 24 || firmware->bpp == 32))
+        udebug_setframebuffer((void *)pixels, firmware->pitch, firmware->bpp / 8);
 
     if (ramdisk.start && init.start)
     {
