@@ -202,10 +202,17 @@ void block_initinterface(struct block_interface *interface, unsigned int blocksi
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "block");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "block");
+    unit_register(&unit);
 
 }
 

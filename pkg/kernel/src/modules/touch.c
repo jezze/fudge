@@ -151,10 +151,17 @@ void touch_initinterface(struct touch_interface *interface)
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "touch");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "touch");
+    unit_register(&unit);
 
 }
 

@@ -115,10 +115,17 @@ void audio_initinterface(struct audio_interface *interface, unsigned int (*setfo
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "audio");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "audio");
+    unit_register(&unit);
 
 }
 

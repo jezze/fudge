@@ -267,10 +267,17 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "timer");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "timer");
+    unit_register(&unit);
 
 }
 

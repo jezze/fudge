@@ -240,10 +240,17 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "video");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "video");
+    unit_register(&unit);
 
 }
 

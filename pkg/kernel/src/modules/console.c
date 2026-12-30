@@ -129,10 +129,17 @@ void console_initinterface(struct console_interface *interface, unsigned int (*s
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "console");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "console");
+    unit_register(&unit);
 
 }
 

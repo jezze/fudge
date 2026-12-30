@@ -60,10 +60,17 @@ void clock_initinterface(struct clock_interface *interface, void (*gettime)(stru
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "clock");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "clock");
+    unit_register(&unit);
 
 }
 

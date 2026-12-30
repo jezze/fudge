@@ -89,10 +89,17 @@ void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "ethernet");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "ethernet");
+    unit_register(&unit);
 
 }
 

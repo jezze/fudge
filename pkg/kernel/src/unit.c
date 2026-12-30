@@ -32,12 +32,9 @@ struct node *unit_findinterface(struct unit *unit, unsigned int index)
 
 }
 
-void unit_register(struct unit *unit, char *name)
+void unit_register(struct unit *unit)
 {
 
-    node_init(&unit->node, NODE_UNIT, unit, node_placelink);
-    list_init(&unit->interfaces);
-    service_init(&unit->service, name);
     service_register(&unit->service, node_attach(&unit->node));
 
 }
@@ -48,6 +45,15 @@ void unit_unregister(struct unit *unit)
     service_unregister(&unit->service);
     node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
     node_detach(&unit->node);
+
+}
+
+void unit_init(struct unit *unit, char *name)
+{
+
+    node_init(&unit->node, NODE_UNIT, unit, node_placelink);
+    list_init(&unit->interfaces);
+    service_init(&unit->service, name);
 
 }
 

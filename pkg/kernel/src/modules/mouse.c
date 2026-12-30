@@ -99,10 +99,17 @@ void mouse_initinterface(struct mouse_interface *interface)
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "mouse");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "mouse");
+    unit_register(&unit);
 
 }
 

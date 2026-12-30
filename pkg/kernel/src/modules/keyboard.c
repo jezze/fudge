@@ -95,10 +95,17 @@ void keyboard_initinterface(struct keyboard_interface *interface)
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "keyboard");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "keyboard");
+    unit_register(&unit);
 
 }
 

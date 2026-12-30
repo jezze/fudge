@@ -74,10 +74,17 @@ void battery_initinterface(struct battery_interface *interface, unsigned int uni
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "battery");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "battery");
+    unit_register(&unit);
 
 }
 

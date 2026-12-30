@@ -67,10 +67,17 @@ void power_initinterface(struct power_interface *interface, unsigned int (*power
 
 }
 
+void module_init(void)
+{
+
+    unit_init(&unit, "power");
+
+}
+
 void module_register(void)
 {
 
-    unit_register(&unit, "power");
+    unit_register(&unit);
 
 }
 
