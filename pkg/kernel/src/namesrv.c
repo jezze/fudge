@@ -74,6 +74,20 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 
 }
 
+static unsigned int stat(unsigned int id, struct record *record)
+{
+
+    struct unit *unit = getunit(id);
+
+    if (id == MESSAGE_ROOT)
+        record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
+    else if (unit)
+        record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, cstring_length(unit->service.name), unit->service.name);
+
+    return (id == MESSAGE_ROOT || unit) ? sizeof (struct record) : 0;
+
+}
+
 static void initrootrecord(struct record *record, struct service *service, unsigned int offset)
 {
 
@@ -148,25 +162,14 @@ static unsigned int onstatrequest(struct message *message)
 {
 
     struct message_statrequest *request = message_validate(message);
-    unsigned char buffer[sizeof (struct message_statresponse) + sizeof (struct record)];
-    struct message_statresponse *response = (struct message_statresponse *)buffer;
-    struct record *record = (struct record *)(response + 1);
+    struct {struct message_statresponse header; struct record record;} response;
 
     if (request)
     {
 
-        struct unit *unit = getunit(request->id);
+        response.header.count = stat(request->id, &response.record);
 
-        response->count = sizeof (struct record);
-
-        if (request->id == MESSAGE_ROOT)
-            record_init(record, MESSAGE_ROOT, RECORD_TYPE_DIRECTORY, 0, 1, 1, ".");
-        else if (unit)
-            record_init(record, request->id, RECORD_TYPE_DIRECTORY, 0, 0, cstring_length(unit->service.name), unit->service.name);
-        else
-            response->count = 0;
-
-        return node_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, buffer);
+        return node_place(MESSAGE_ROOT, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response.header.count, &response);
 
     }
 
