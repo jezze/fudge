@@ -107,23 +107,26 @@ static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, un
 
     unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
     unsigned int span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
-    unsigned int count = 0;
 
     entry->type = MMAP_TYPE_MEM;
     entry->paddress = memsrv_create(span, 0);
     entry->vaddress -= head;
     entry->size = span;
 
-    if (entry->paddress && id)
-        count = memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset);
-    else if (entry->paddress)
-        count = memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
+    if (entry->paddress)
+    {
 
-    return entry->paddress && count == entry->fsize;
+        unsigned int count = (id) ? memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset) : memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
+
+        return count == entry->fsize;
+
+    }
+
+    return 0;
 
 }
 
-static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
+static unsigned int loadsegments(struct mmap_header *header, unsigned long base, unsigned int id)
 {
 
     unsigned int i;
@@ -154,6 +157,16 @@ static unsigned int loadstack(struct mmap_header *header)
 
 }
 
+static unsigned int loadmemory(struct mmap_header *header, struct binary_format *format, unsigned long base, unsigned int id)
+{
+
+    mmap_initheader(header);
+    mmap_alloc(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+
+    return loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadsegments(header, base, id);
+
+}
+
 static void unloadtask(unsigned int itask)
 {
 
@@ -174,18 +187,15 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
 
     struct task *task = pool_gettask(itask);
     struct binary_format *format = binary_findformat(base);
+    unsigned long ip = (format) ? format->findentry(base) : 0;
 
-    if (task && format)
+    if (ip)
     {
 
-        struct mmap_header *header = (struct mmap_header *)mmap;
-
         task_reset(task);
-        task_load(task, mmap, format->findentry(base), KERNEL_VSTACK);
-        mmap_initheader(header);
-        mmap_alloc(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+        task_load(task, mmap, ip, KERNEL_VSTACK);
 
-        if (task->thread.ip && loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadbinary(header, base, id))
+        if (loadmemory((struct mmap_header *)mmap, format, base, id))
         {
 
             struct mailbox *mailbox = kernel_openchannel(itask, 0);
