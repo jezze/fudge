@@ -41,6 +41,34 @@ L:=\
 include $(DIR_MK)/kmod.mk
 
 M:=\
+    $(DIR_PKG)/kernel/src/modules/usb/usb-gamepad.ko \
+
+N:=\
+    $(DIR_PKG)/kernel/src/modules/usb/usb-gamepad.ko.map \
+
+O:=\
+    $(DIR_PKG)/kernel/src/modules/usb/gamepad.o \
+
+L:=\
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/kmod.mk
+
+M:=\
+    $(DIR_PKG)/kernel/src/modules/usb/usb-xinput.ko \
+
+N:=\
+    $(DIR_PKG)/kernel/src/modules/usb/usb-xinput.ko.map \
+
+O:=\
+    $(DIR_PKG)/kernel/src/modules/usb/xinput.o \
+
+L:=\
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/kmod.mk
+
+M:=\
     $(DIR_PKG)/kernel/src/modules/usb/usb-block.ko \
 
 N:=\

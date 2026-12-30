@@ -113,6 +113,20 @@ L:=\
 include $(DIR_MK)/kmod.mk
 
 M:=\
+    $(DIR_PKG)/kernel/src/modules/gamepad.ko \
+
+N:=\
+    $(DIR_PKG)/kernel/src/modules/gamepad.ko.map \
+
+O:=\
+    $(DIR_PKG)/kernel/src/modules/gamepad.o \
+
+L:=\
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/kmod.mk
+
+M:=\
     $(DIR_PKG)/kernel/src/modules/touch.ko \
 
 N:=\

@@ -14,7 +14,7 @@
 #define CONTROLLERS                     2
 #define DEVICES                         8
 #define SCRATCHPADS                     72
-#define INTERFACES                      3
+#define INTERFACES                      4
 #define DEVICEPAGES                     (7 + BULKPAGES + INTERFACES)
 #define REPORTSIZE                      512
 #define BULKPAGES                       4
@@ -105,6 +105,7 @@
 #define DESCRIPTOR_CONFIGURATION        2
 #define DESCRIPTOR_INTERFACE            4
 #define DESCRIPTOR_ENDPOINT             5
+#define DESCRIPTOR_HID                  0x21
 
 struct trb
 {
@@ -132,6 +133,7 @@ struct interface
     unsigned int class;
     unsigned int subclass;
     unsigned int protocol;
+    unsigned int reportlength;
     unsigned int endpoint;
     unsigned int endpointsize;
     unsigned int endpointinterval;
@@ -814,6 +816,14 @@ static void parseconfiguration(struct device *device, unsigned char *data, unsig
                 interface->protocol = descriptor[7];
 
             }
+
+        }
+
+        else if (descriptor[1] == DESCRIPTOR_HID && descriptor[0] >= 9)
+        {
+
+            if (interface)
+                interface->reportlength = descriptor[7] | (descriptor[8] << 8);
 
         }
 
@@ -1529,6 +1539,15 @@ unsigned int usb_getinterface(unsigned int id)
     struct interface *interface = getinterface(id);
 
     return (interface) ? interface->number : 0;
+
+}
+
+unsigned int usb_getreportlength(unsigned int id)
+{
+
+    struct interface *interface = getinterface(id);
+
+    return (interface) ? interface->reportlength : 0;
 
 }
 

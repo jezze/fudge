@@ -10,6 +10,7 @@
 #include <fudge/page.h>
 #include <fudge/board.h>
 #include <fudge/mouse.h>
+#include <fudge/gamepad.h>
 #include <fudge/touch.h>
 #include <fudge/ethernet.h>
 #include <fudge/video.h>
