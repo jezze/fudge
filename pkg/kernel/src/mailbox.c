@@ -168,7 +168,6 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 {
 
     struct list_item *item;
-    unsigned int page = 0;
 
     spinlock_acquire(&mailbox->spinlock);
 
@@ -179,12 +178,10 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 
         struct message *message = item->data;
 
-        page = message->page;
-
         list_remove_unsafe(&mailbox->queued, item);
         buffer_copy(&box->message, message, sizeof (struct message));
 
-        if (!page)
+        if (!message->page)
         {
 
             struct message_box *mail = item->data;
@@ -204,7 +201,7 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
     if (item)
     {
 
-        page_picked(mailbox->task, page, (unsigned long)box);
+        page_picked(mailbox->task, box->message.page, (unsigned long)box);
 
         return MESSAGE_OK;
 
