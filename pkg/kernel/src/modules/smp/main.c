@@ -180,7 +180,7 @@ static unsigned int restore(unsigned int icore)
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct message_core *request = message_validate(message);
@@ -219,7 +219,7 @@ void module_init(void)
         icore = apic_getid();
 
         spinlock_init(&spinlock);
-        node_init(&server, NODE_SERVER, 0, operands_place);
+        node_init(&server, NODE_SERVER, 0, place);
         service_init(&service, "smp");
         list_init(&usedcores);
         apic_setup_bp();

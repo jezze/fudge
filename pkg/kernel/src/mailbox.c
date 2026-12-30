@@ -176,7 +176,7 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
@@ -262,7 +262,7 @@ void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct lis
 
     unsigned int i;
 
-    node_init(&mailbox->node, NODE_MAILBOX, mailbox, operands_place);
+    node_init(&mailbox->node, NODE_MAILBOX, mailbox, place);
     spinlock_init(&mailbox->spinlock);
 
     mailbox->items = items;

@@ -101,7 +101,7 @@ static unsigned int onblockrequest(struct block_interface *interface, struct mes
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -187,7 +187,7 @@ void block_unregisterinterface(struct block_interface *interface)
 void block_initinterface(struct block_interface *interface, unsigned int blocksize, unsigned int (*startsession)(struct block_session *session))
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;

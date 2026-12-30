@@ -62,7 +62,7 @@ static unsigned int ondata(struct audio_interface *interface, struct message *me
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -107,7 +107,7 @@ void audio_unregisterinterface(struct audio_interface *interface)
 void audio_initinterface(struct audio_interface *interface, unsigned int (*setformat)(unsigned int rate, unsigned int channels, unsigned int bits), unsigned int (*write)(void *buffer, unsigned int count), unsigned int (*getqueued)(void))
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
 
     interface->setformat = setformat;
     interface->write = write;

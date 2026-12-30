@@ -40,7 +40,7 @@ static unsigned int onnotify(struct message *message)
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     switch (message->type)
@@ -59,7 +59,7 @@ void module_init(void)
 {
 
     debug_initinterface(&debuginterface, debuginterface_write);
-    node_init(&server, NODE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, place);
     service_init(&service, "log");
 
 }

@@ -15,7 +15,7 @@ static unsigned int oninfo(struct clock_interface *interface, struct message *me
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -54,7 +54,7 @@ void clock_unregisterinterface(struct clock_interface *interface)
 void clock_initinterface(struct clock_interface *interface, void (*gettime)(struct message_clockinfo *clockinfo))
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
 
     interface->gettime = gettime;
 

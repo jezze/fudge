@@ -191,7 +191,7 @@ static unsigned int ontimerrequest(struct timer_interface *interface, struct mes
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -248,7 +248,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     unsigned int i;
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
     spinlock_init(&interface->spinlock);
     list_init(&interface->free);
 

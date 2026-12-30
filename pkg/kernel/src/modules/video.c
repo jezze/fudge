@@ -167,7 +167,7 @@ static unsigned int onvideoflush(struct video_interface *interface, struct messa
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -225,7 +225,7 @@ void video_unregisterinterface(struct video_interface *interface)
 void video_initinterface(struct video_interface *interface, unsigned long framebuffer, unsigned int (*setcmap)(unsigned int count, void *data), void (*setmode)(unsigned int width, unsigned int height, unsigned int bpp))
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
 
     interface->state = board_alloc(&interface->node);
     interface->state->framebuffer = framebuffer;

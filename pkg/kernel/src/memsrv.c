@@ -848,7 +848,7 @@ static unsigned int handle(struct message *message)
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     unsigned int status;
@@ -1050,7 +1050,7 @@ void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned
 
     spinlock_init(&spinlock);
     frame_setup(start, end);
-    node_init(&server, NODE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, place);
     service_init(&service, "mem");
     service_register(&service, node_attach(&server));
 

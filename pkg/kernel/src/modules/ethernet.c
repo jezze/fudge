@@ -21,7 +21,7 @@ static unsigned int ondata(struct ethernet_interface *interface, struct message 
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -82,7 +82,7 @@ void ethernet_unregisterinterface(struct ethernet_interface *interface)
 void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
 
     interface->state = board_alloc(&interface->node);
     interface->state->connected = 1;

@@ -443,7 +443,7 @@ static unsigned int onwriterequest(struct message *message)
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     switch (message->type)
@@ -470,7 +470,7 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void cpio_setup(unsigned int addr)
 {
 
-    node_init(&server, NODE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, place);
     service_init(&service, "initrd");
 
     address = addr;

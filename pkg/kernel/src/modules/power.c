@@ -18,7 +18,7 @@ static unsigned int onreboot(struct power_interface *interface, struct message *
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     struct node *node = node_get(target);
@@ -60,7 +60,7 @@ void power_unregisterinterface(struct power_interface *interface)
 void power_initinterface(struct power_interface *interface, unsigned int (*poweroff)(void), unsigned int (*reboot)(void))
 {
 
-    node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
+    node_init(&interface->node, NODE_INTERFACE, interface, place);
 
     interface->poweroff = poweroff;
     interface->reboot = reboot;

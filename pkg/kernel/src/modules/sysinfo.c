@@ -587,7 +587,7 @@ static unsigned int onwalkrequest(struct message *message)
 
 }
 
-static unsigned int operands_place(unsigned int target, struct message *message)
+static unsigned int place(unsigned int target, struct message *message)
 {
 
     switch (message->type)
@@ -622,7 +622,7 @@ void module_init(void)
     record_init(&rootrecords[8], 0x1007, RECORD_TYPE_NORMAL, 0, 9, 8, "pages.mq");
     record_init(&rootrecords[9], 0x1008, RECORD_TYPE_NORMAL, 0, 10, 9, "memory.mq");
     spinlock_init(&spinlock);
-    node_init(&server, NODE_SERVER, 0, operands_place);
+    node_init(&server, NODE_SERVER, 0, place);
     service_init(&service, "sysinfo");
 
 }
