@@ -150,7 +150,7 @@ unsigned int frame_walk(unsigned int frame, unsigned int steps)
 
 }
 
-unsigned int frame_append(unsigned int last)
+unsigned int frame_alloc(unsigned int last)
 {
 
     unsigned int frame = freehead;
@@ -173,7 +173,7 @@ unsigned int frame_append(unsigned int last)
 
 }
 
-void frame_release(unsigned int first, unsigned int last, unsigned int count)
+void frame_free(unsigned int first, unsigned int last, unsigned int count)
 {
 
     next[last] = freehead;

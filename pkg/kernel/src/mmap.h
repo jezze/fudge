@@ -35,6 +35,6 @@ struct mmap_entry *mmap_find(struct mmap_header *header, unsigned long vaddress)
 struct mmap_entry *mmap_findphysical(struct mmap_header *header, unsigned long start, unsigned long end, unsigned long paddress, unsigned int size, unsigned int flags);
 unsigned long mmap_findgap(struct mmap_header *header, unsigned long start, unsigned long end, unsigned int size);
 void mmap_setbinary(struct mmap_entry *entry, unsigned int foffset, unsigned int fsize);
-struct mmap_entry *mmap_allocate(struct mmap_header *header, unsigned int type, unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
-void mmap_remove(struct mmap_header *header, struct mmap_entry *entry);
+struct mmap_entry *mmap_alloc(struct mmap_header *header, unsigned int type, unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags);
+void mmap_free(struct mmap_header *header, struct mmap_entry *entry);
 void mmap_initheader(struct mmap_header *header);

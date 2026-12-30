@@ -57,7 +57,7 @@ static void reap(unsigned int itask)
     {
 
         task_reset(task);
-        pool_unpicktask(itask);
+        pool_freetask(itask);
 
     }
 
@@ -99,7 +99,7 @@ static void retiretask(unsigned int itask)
 
             mailbox->node.inode = node_renew(inode);
 
-            pool_unpickmailbox(task->imailbox[i]);
+            pool_freemailbox(task->imailbox[i]);
 
             if (!i)
                 task->source = inode;
@@ -228,7 +228,7 @@ struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
         if (!mailbox)
         {
 
-            task->imailbox[ichannel] = pool_pickmailbox(ichannel);
+            task->imailbox[ichannel] = pool_allocmailbox(ichannel);
             mailbox = pool_getmailbox(task->imailbox[ichannel]);
 
             if (mailbox)
@@ -521,7 +521,7 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
 static unsigned int loadstack(struct mmap_header *header)
 {
 
-    struct mmap_entry *entry = mmap_allocate(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - MEMSRV_FILESIZE, MEMSRV_FILESIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+    struct mmap_entry *entry = mmap_alloc(header, MMAP_TYPE_MEM, 0, KERNEL_VSTACK - MEMSRV_FILESIZE, MEMSRV_FILESIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
     if (entry)
         entry->paddress = memsrv_create(MEMSRV_PAGESIZE, 1);
@@ -545,7 +545,7 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
 
         task_reset(task);
         mmap_initheader(header);
-        mmap_allocate(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+        mmap_alloc(header, MMAP_TYPE_NORMAL, page_getbase(), PAGE_VBASE, PAGE_COUNT * PAGE_SIZE, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
         if (loadstack(header) && format->map(base, MEMSRV_PAGESIZE, header) && loadbinary(header, base, id))
             task_load(task, mmap, format->findentry(base), KERNEL_VSTACK);

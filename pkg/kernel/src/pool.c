@@ -110,7 +110,7 @@ unsigned int pool_pickcorefrom(struct list *list)
 
 }
 
-unsigned int pool_pickmailbox(unsigned int ichannel)
+unsigned int pool_allocmailbox(unsigned int ichannel)
 {
 
     struct list_item *item = list_pickhead((ichannel) ? &freereplyboxes : &freemailboxes);
@@ -119,7 +119,7 @@ unsigned int pool_pickmailbox(unsigned int ichannel)
 
 }
 
-unsigned int pool_picktask(void)
+unsigned int pool_alloctask(void)
 {
 
     return pool_picktaskfrom(&freetasks);
@@ -135,7 +135,7 @@ unsigned int pool_picktaskfrom(struct list *list)
 
 }
 
-void pool_unpickmailbox(unsigned int imailbox)
+void pool_freemailbox(unsigned int imailbox)
 {
 
     struct mailboxrow *mailboxrow = getmailboxrow(imailbox);
@@ -145,7 +145,7 @@ void pool_unpickmailbox(unsigned int imailbox)
 
 }
 
-void pool_unpicktask(unsigned int itask)
+void pool_freetask(unsigned int itask)
 {
 
     struct taskrow *taskrow = gettaskrow(itask);

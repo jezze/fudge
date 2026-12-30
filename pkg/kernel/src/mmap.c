@@ -85,7 +85,7 @@ void mmap_setbinary(struct mmap_entry *entry, unsigned int foffset, unsigned int
 
 }
 
-struct mmap_entry *mmap_allocate(struct mmap_header *header, unsigned int type, unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags)
+struct mmap_entry *mmap_alloc(struct mmap_header *header, unsigned int type, unsigned long paddress, unsigned long vaddress, unsigned int size, unsigned int flags)
 {
 
     if (header->nentries < MMAP_SLOTS)
@@ -111,7 +111,7 @@ struct mmap_entry *mmap_allocate(struct mmap_header *header, unsigned int type, 
 
 }
 
-void mmap_remove(struct mmap_header *header, struct mmap_entry *entry)
+void mmap_free(struct mmap_header *header, struct mmap_entry *entry)
 {
 
     header->nentries--;

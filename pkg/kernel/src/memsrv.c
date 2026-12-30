@@ -146,7 +146,7 @@ static unsigned int grow(struct file *file, unsigned int size)
         for (; have < need; have++)
         {
 
-            file->last = frame_append((have) ? file->last : FRAME_NONE);
+            file->last = frame_alloc((have) ? file->last : FRAME_NONE);
 
             if (!have)
                 file->first = file->last;
@@ -238,7 +238,7 @@ static unsigned int writedata(struct file *file, unsigned char *buffer, unsigned
 
 }
 
-static struct file *pickfile(unsigned int growsdown)
+static struct file *allocfile(unsigned int growsdown)
 {
 
     unsigned int i;
@@ -272,14 +272,14 @@ static struct file *pickfile(unsigned int growsdown)
 
 }
 
-static void releaseunused(struct file *file)
+static void freeunused(struct file *file)
 {
 
     if (file->used && !file->linked && !file->ntasks && !file->pinned)
     {
 
         if (file->size)
-            frame_release(file->first, file->last, countpages(file->size));
+            frame_free(file->first, file->last, countpages(file->size));
 
         file->size = 0;
         file->cacheframe = FRAME_NONE;
@@ -426,7 +426,7 @@ static unsigned int create(unsigned int parent, unsigned int type, char *name, u
     if (isdirectory(parent) && (type == RECORD_TYPE_NORMAL || type == RECORD_TYPE_DIRECTORY) && isvalidname(name, length) && !findfile(parent, name, length))
     {
 
-        struct file *file = pickfile(0);
+        struct file *file = allocfile(0);
 
         if (file)
         {
@@ -451,7 +451,7 @@ static unsigned int create(unsigned int parent, unsigned int type, char *name, u
 static unsigned int createanon(unsigned int size, unsigned int growsdown)
 {
 
-    struct file *file = pickfile(growsdown);
+    struct file *file = allocfile(growsdown);
 
     if (file)
     {
@@ -465,7 +465,7 @@ static unsigned int createanon(unsigned int size, unsigned int growsdown)
 
         }
 
-        releaseunused(file);
+        freeunused(file);
 
     }
 
@@ -483,7 +483,7 @@ static unsigned int remove(unsigned int parent, unsigned int id)
 
         file->linked = 0;
 
-        releaseunused(file);
+        freeunused(file);
 
         return 1;
 
@@ -542,7 +542,7 @@ static struct mmap_entry *addmapping(struct mmap_header *header, unsigned int id
 
     unsigned long vaddress = mmap_findgap(header, KERNEL_VMEM, KERNEL_VMEMEND, size);
 
-    return (vaddress) ? mmap_allocate(header, MMAP_TYPE_MEM, id, vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE) : 0;
+    return (vaddress) ? mmap_alloc(header, MMAP_TYPE_MEM, id, vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE) : 0;
 
 }
 
@@ -596,11 +596,11 @@ static unsigned int unmap(unsigned int source, unsigned int id)
     {
 
         unmapcallback(entry->vaddress, entry->size);
-        mmap_remove((struct mmap_header *)task->mmap, entry);
+        mmap_free((struct mmap_header *)task->mmap, entry);
 
         file->ntasks--;
 
-        releaseunused(file);
+        freeunused(file);
 
         return 1;
 
@@ -1024,7 +1024,7 @@ void memsrv_untask(struct mmap_header *header)
 
                 file->ntasks--;
 
-                releaseunused(file);
+                freeunused(file);
 
             }
 

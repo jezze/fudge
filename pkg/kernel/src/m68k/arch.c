@@ -158,7 +158,7 @@ static void resettask(unsigned int itask)
 static unsigned int createtask(unsigned long base, unsigned int id)
 {
 
-    unsigned int ntask = pool_picktask();
+    unsigned int ntask = pool_alloctask();
 
     if (ntask)
     {
@@ -173,7 +173,7 @@ static unsigned int createtask(unsigned long base, unsigned int id)
 
             cpu_invalidatecode();
             buffer_copy((void *)directory, (void *)ARCH_MMU_KERNELBASE, MMU_ROOTSIZE);
-            mapentry(directory, mmap, mmap_allocate(header, MMAP_TYPE_NORMAL, mmap, KERNEL_VMMAP, MMAP_SIZE, MMAP_FLAG_WRITEABLE));
+            mapentry(directory, mmap, mmap_alloc(header, MMAP_TYPE_NORMAL, mmap, KERNEL_VMMAP, MMAP_SIZE, MMAP_FLAG_WRITEABLE));
             resettask(ntask);
 
             kernel_starttask(ntask);
@@ -182,7 +182,7 @@ static unsigned int createtask(unsigned long base, unsigned int id)
 
         }
 
-        pool_unpicktask(ntask);
+        pool_freetask(ntask);
 
     }
 
@@ -329,7 +329,7 @@ unsigned int arch_getcounter(void)
 void arch_kmap(unsigned int paddress, unsigned int vaddress, unsigned int size, unsigned int flags)
 {
 
-    mapentry(ARCH_MMU_KERNELBASE, ARCH_MMAP_BASE, mmap_allocate((struct mmap_header *)ARCH_MMAP_BASE, MMAP_TYPE_NORMAL, paddress, vaddress, size, flags));
+    mapentry(ARCH_MMU_KERNELBASE, ARCH_MMAP_BASE, mmap_alloc((struct mmap_header *)ARCH_MMAP_BASE, MMAP_TYPE_NORMAL, paddress, vaddress, size, flags));
 
 }
 

@@ -4,8 +4,8 @@
 unsigned long frame_getaddress(unsigned int frame);
 unsigned int frame_getfree(void);
 unsigned int frame_walk(unsigned int frame, unsigned int steps);
-unsigned int frame_append(unsigned int last);
-void frame_release(unsigned int first, unsigned int last, unsigned int count);
+unsigned int frame_alloc(unsigned int last);
+void frame_free(unsigned int first, unsigned int last, unsigned int count);
 unsigned int frame_gather(unsigned int first, unsigned int count);
 void frame_addmemory(unsigned long address, unsigned long size);
 void frame_setup(unsigned long start, unsigned long end);

@@ -59,7 +59,7 @@ static void *getaddress(unsigned int page)
 
 }
 
-static unsigned int take(unsigned int itask)
+static unsigned int allocpage(unsigned int itask)
 {
 
     unsigned int page = (charged[itask] < PAGE_TASKLIMIT) ? freehead : 0;
@@ -80,7 +80,7 @@ static unsigned int take(unsigned int itask)
 
 }
 
-static void release(unsigned int page)
+static void freepage(unsigned int page)
 {
 
     if (rows[page].info.origin)
@@ -96,7 +96,7 @@ static void release(unsigned int page)
 
 }
 
-static unsigned int releasebox(unsigned int itask, unsigned long box)
+static unsigned int freebox(unsigned int itask, unsigned long box)
 {
 
     unsigned int released = 0;
@@ -108,7 +108,7 @@ static unsigned int releasebox(unsigned int itask, unsigned long box)
         if (isheld(page, itask) && rows[page].box == box)
         {
 
-            release(page);
+            freepage(page);
 
             released = 1;
 
@@ -169,7 +169,7 @@ unsigned int page_alloc(unsigned int itask)
 
     spinlock_acquire(&spinlock);
 
-    page = take(itask);
+    page = allocpage(itask);
 
     if (!page)
         waiting[itask] = 1;
@@ -231,7 +231,7 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
         spinlock_acquire(&spinlock);
 
-        page = take(itask);
+        page = allocpage(itask);
 
         spinlock_release(&spinlock);
 
@@ -258,7 +258,7 @@ void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 
     spinlock_acquire(&spinlock);
 
-    if (releasebox(itask, box))
+    if (freebox(itask, box))
         wakewaiting();
 
     if (isvalid(page))
@@ -285,7 +285,7 @@ unsigned int page_free(unsigned int itask, unsigned int page)
     if (held)
     {
 
-        release(page);
+        freepage(page);
         wakewaiting();
 
     }
@@ -321,7 +321,7 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
         else
         {
 
-            release(page);
+            freepage(page);
             wakewaiting();
 
         }
@@ -376,7 +376,7 @@ void page_untask(unsigned int itask)
     {
 
         if (rows[page].info.owner == itask)
-            release(page);
+            freepage(page);
         else if (rows[page].info.origin == itask)
             rows[page].info.origin = 0;
 
@@ -402,7 +402,7 @@ void page_setup(unsigned long address)
     nfree = 0;
 
     for (page = PAGE_COUNT; page; page--)
-        release(page);
+        freepage(page);
 
 }
 

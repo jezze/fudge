@@ -103,7 +103,7 @@ static unsigned int format_map(unsigned long base, unsigned int count, struct mm
             if (programheader->fsize > programheader->msize)
                 return 0;
 
-            entry = mmap_allocate(mheader, MMAP_TYPE_BINARY, 0, programheader->vaddress, programheader->msize, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
+            entry = mmap_alloc(mheader, MMAP_TYPE_BINARY, 0, programheader->vaddress, programheader->msize, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE);
 
             if (!entry)
                 return 0;

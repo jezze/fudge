@@ -47,7 +47,7 @@ struct node *node_get(unsigned int inode)
 
 }
 
-static unsigned int picknode(struct node *node)
+static unsigned int allocnode(struct node *node)
 {
 
     struct list_item *item = list_pickhead(&freenodes);
@@ -82,7 +82,7 @@ static unsigned int renewnode(struct noderow *noderow)
 
 }
 
-static void unpicknode(unsigned int inode)
+static void freenode(unsigned int inode)
 {
 
     struct noderow *noderow = getnoderow(inode);
@@ -105,7 +105,7 @@ unsigned int node_attach(struct node *node)
     spinlock_acquire(&attachlock);
 
     if (!node->inode)
-        node->inode = picknode(node);
+        node->inode = allocnode(node);
 
     inode = node->inode;
 
@@ -131,7 +131,7 @@ void node_detach(struct node *node)
     while ((item = list_pickhead(&node->links)))
         list_add(&freelinks, item);
 
-    unpicknode(inode);
+    freenode(inode);
 
 }
 
