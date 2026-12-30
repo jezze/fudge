@@ -849,9 +849,6 @@ static void ControllerEvent(opl_synth_player_t *opl, opl_track_data_t *track, mi
             break;
 
         default:
-#ifdef OPL_MIDI_DEBUG
-            lprintf (LO_WARN, "Unknown MIDI controller type: %i\n", controller);
-#endif
             break;
     }
 }
@@ -906,10 +903,6 @@ static void MetaEvent(opl_track_data_t *track, midi_event_t *event)
             break;
 
         default:
-#ifdef OPL_MIDI_DEBUG
-            lprintf (LO_WARN, "Unknown MIDI meta event type: %i\n",
-                            event->data.meta.type);
-#endif
             break;
     }
 }
@@ -951,9 +944,6 @@ static void ProcessEvent(opl_synth_player_t *opl, opl_track_data_t *track, midi_
             break;
 
         default:
-#ifdef OPL_MIDI_DEBUG
-            lprintf (LO_WARN, "Unknown MIDI event type %i\n", event->event_type);
-#endif
             break;
     }
 }

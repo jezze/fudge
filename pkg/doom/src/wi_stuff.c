@@ -1962,22 +1962,6 @@ void WI_initVariables(wbstartstruct_t* wbstartstruct)
 
   wbs = wbstartstruct;
 
-#ifdef RANGECHECKING
-  if (gamemode != commercial)
-  {
-    if ( gamemode == retail )
-      RNGCHECK(wbs->epsd, 0, 3);
-    else
-      RNGCHECK(wbs->epsd, 0, 2);
-  }
-  else
-  {
-    RNGCHECK(wbs->last, 0, 8);
-    RNGCHECK(wbs->next, 0, 8);
-  }
-  RNGCHECK(wbs->pnum, 0, MAXPLAYERS);
-  RNGCHECK(wbs->pnum, 0, MAXPLAYERS);
-#endif
 
   acceleratestage = 0;
   cnt = bcnt = 0;

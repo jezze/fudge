@@ -537,10 +537,6 @@ static void R_Subsector(int num)
   int         floorlightlevel;      /* killough 3/16/98: set floor lightlevel */
   int         ceilinglightlevel;    /* killough 4/11/98 */
 
-#ifdef RANGECHECK
-  if (num>=numsubsectors)
-    I_Error ("R_Subsector: ss %i with numss = %i", num, numsubsectors);
-#endif
 
   sub = &subsectors[num];
   currentsubsectornum = num;

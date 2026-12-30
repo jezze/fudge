@@ -237,11 +237,6 @@ static void FUNC_V_CopyRect(int srcscrn, int destscrn,
     y += params->deltay1;
   }
 
-#ifdef RANGECHECK
-  if (x < 0 || x + width > SCREENWIDTH ||
-      y < 0 || y + height > SCREENHEIGHT)
-    I_Error ("V_CopyRect: Bad arguments");
-#endif
 
   src = screens[srcscrn].data + screens[srcscrn].byte_pitch * y + x * pixel_depth;
   dest = screens[destscrn].data + screens[destscrn].byte_pitch * y + x * pixel_depth;
@@ -1172,23 +1167,6 @@ static void WRAP_V_DrawLine(fline_t* fl, int color)
   register int ay;
   register int d;
 
-#ifdef RANGECHECK         /* killough 2/22/98 */
-  static int fuck = 0;
-
-  /* For debugging only */
-  if
-  (
-       fl->a.x < 0 || fl->a.x >= SCREENWIDTH
-    || fl->a.y < 0 || fl->a.y >= SCREENHEIGHT
-    || fl->b.x < 0 || fl->b.x >= SCREENWIDTH
-    || fl->b.y < 0 || fl->b.y >= SCREENHEIGHT
-  )
-  {
-    /*jff 8/3/98 use logical output routine */
-    lprintf(LO_DEBUG, "fuck %d \r", fuck++);
-    return;
-  }
-#endif
 
   dx = fl->b.x - fl->a.x;
   ax = 2 * (dx<0 ? -dx : dx);

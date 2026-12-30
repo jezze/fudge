@@ -170,10 +170,6 @@ static void R_MapPlane(int y, int x1, int x2, draw_span_vars_t *dsvars)
   fixed_t distance;
   unsigned index;
 
-#ifdef RANGECHECK
-  if (x2 < x1 || x1<0 || x2>=viewwidth || (unsigned)y>(unsigned)viewheight)
-    I_Error ("R_MapPlane: %i, %i at %i",x1,x2,y);
-#endif
 
   /* [RH]Instead of using the xtoviewangle array, I calculated the fractional values */
   /* at the middle of the screen, then used the calculated ds_xstep and ds_ystep */

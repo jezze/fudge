@@ -157,12 +157,6 @@ static void R_DRAWCOLUMN_FUNCNAME(draw_column_vars_t *dcvars)
   if (count < 0)    /* Zero length, column does not exceed a pixel. */
     return;
 
-#ifdef RANGECHECK
-  if (dcvars->x >= SCREENWIDTH
-      || dcvars->yl < 0
-      || dcvars->yh >= SCREENHEIGHT)
-    I_Error("R_DrawColumn: %i to %i at %i", dcvars->yl, dcvars->yh, dcvars->x);
-#endif
 
   /* Determine scaling, which is the only mapping to be done. */
   #if (R_DRAWCOLUMN_PIPELINE & RDC_BILINEAR)

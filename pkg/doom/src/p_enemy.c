@@ -334,10 +334,6 @@ static dboolean P_Move(mobj_t *actor, dboolean dropoff) /* killough 9/12/98 */
   if (actor->movedir == DI_NODIR)
     return false;
 
-#ifdef RANGECHECK
-  if ((unsigned)actor->movedir >= 8)
-    I_Error ("P_Move: Weird actor->movedir!");
-#endif
 
   /* killough 10/98: make monsters get affected by ice and sludge too: */
 
@@ -796,10 +792,6 @@ static dboolean P_LookForPlayers(mobj_t *actor, dboolean allaround)
     {  /* killough 9/9/98: friendly monsters go about players differently */
       int anyone;
 
-#if 0
-      if (!allaround) /* If you want friendly monsters not to awaken unprovoked */
-  return false;
-#endif
 
       /* Go back to a player, no matter whether it's visible or not */
       for (anyone=0; anyone<=1; anyone++)
@@ -2177,22 +2169,6 @@ void A_SkullPop(mobj_t *actor)
     player->damagecount = 32;
   }
 
-#if 0
-  if (player)
-  {
-    int i;
-    int plr = player - players;
-    int delay = 4 * TICRATE;
-    static const char *msg = "e6ylity";
-
-    SetCustomMessage(plr, msg, delay, 3*TICRATE, CR_RED, sfx_secret);
-    for (i = 0; i < 6; i++)
-    {
-      delay += 1; SetCustomMessage(plr, msg, delay, 3*TICRATE, CR_GOLD, sfx_None);
-      delay += 1; SetCustomMessage(plr, msg, delay, 3*TICRATE, CR_RED, sfx_None);
-    }
-  }
-#endif
 }
 
 void A_Pain(mobj_t *actor)

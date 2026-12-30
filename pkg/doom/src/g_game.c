@@ -1936,10 +1936,6 @@ unsigned int GetPackageVersion(void)
     sscanf(PACKAGE_VERSION, "%d.%d.%d.%d", &b[0], &b[1], &b[2], &b[3]);
     for (i = 3; i >= 0; i--, k *= 256)
     {
-#ifdef RANGECHECK
-      if (b[i] >= 256)
-        I_Error("Wrong version number of package: %s", PACKAGE_VERSION);
-#endif
       PACKAGEVERSION += b[i] * k;
     }
   }
@@ -2166,18 +2162,6 @@ void (CheckSaveGame)(size_t size, const char* file, int line)
 {
   size_t pos = save_p - savebuffer;
 
-#ifdef RANGECHECK
-  /* cph 2006/08/07 - after-the-fact sanity checking of CheckSaveGame calls */
-  static size_t prev_check;
-  static const char* prevf;
-  static int prevl;
-
-  if (pos > prev_check)
-    I_Error("CheckSaveGame at %s:%d called for insufficient buffer (%u < %u)", prevf, prevl, prev_check, pos);
-  prev_check = size + pos;
-  prevf = file;
-  prevl = line;
-#endif
 
   size += 1024;  /* breathing room */
   if (pos+size > savegamesize)

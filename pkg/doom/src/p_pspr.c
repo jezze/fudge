@@ -57,15 +57,7 @@
 
 /* Checking correctness of input parameters for weapon codepointers */
 /* for avoiding crashes when they are used with player/monster states. */
-#ifdef PRBOOM_DEBUG
-  #define CHECK_WEAPON_CODEPOINTER(codepointer, player)\
-    if (!player->mo->player) {\
-      I_Error("%s: Weapon codepointers cannot be used with player/monster states (incorrect DEH).", codepointer);\
-      return;\
-    }
-#else
   #define CHECK_WEAPON_CODEPOINTER(codepointer, player)
-#endif
 
 extern void P_Thrust(player_t *, angle_t, fixed_t);
 

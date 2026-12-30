@@ -418,10 +418,6 @@ static void createPatch(int id) {
   int numPostsUsedSoFar;
   int edgeSlope;
 
-#ifdef RANGECHECK
-  if (id >= numlumps)
-    I_Error("createPatch: %i >= numlumps", id);
-#endif
 
   if (!CheckIfPatch(patchNum))
   {
@@ -581,10 +577,6 @@ static void switchPosts(rpost_t *post1, rpost_t *post2) {
 
 static void removePostFromColumn(rcolumn_t *column, int post) {
   int i;
-#ifdef RANGECHECK
-  if (post >= column->numPosts)
-    I_Error("removePostFromColumn: invalid post index");
-#endif
   if (post < column->numPosts)
     for (i=post; i<(column->numPosts-1); i++) {
       rpost_t *post1 = &column->posts[i];
@@ -616,10 +608,6 @@ static void createTextureCompositePatch(int id) {
   int edgeSlope;
   count_t *countsInColumn;
 
-#ifdef RANGECHECK
-  if (id >= numtextures)
-    I_Error("createTextureCompositePatch: %i >= numtextures", id);
-#endif
 
   composite_patch = &texture_composites[id];
 
@@ -852,10 +840,6 @@ const rpatch_t *R_CachePatchNum(int id) {
   if (!patches)
     I_Error("R_CachePatchNum: Patches not initialized");
 
-#ifdef RANGECHECK
-  if (id >= numlumps)
-    I_Error("createPatch: %i >= numlumps", id);
-#endif
 
   if (!patches[id].data)
     createPatch(id);
@@ -863,9 +847,6 @@ const rpatch_t *R_CachePatchNum(int id) {
   /* cph - if wasn't locked but now is, tell z_zone to hold it */
   if (!patches[id].locks && locks) {
     Z_ChangeTag(patches[id].data,PU_STATIC);
-#ifdef TIMEDIAG
-    patches[id].locktic = gametic;
-#endif
   }
   patches[id].locks += locks;
 
@@ -901,10 +882,6 @@ const rpatch_t *R_CacheTextureCompositePatchNum(int id) {
   if (!texture_composites)
     I_Error("R_CacheTextureCompositePatchNum: Composite patches not initialized");
 
-#ifdef RANGECHECK
-  if (id >= numtextures)
-    I_Error("createTextureCompositePatch: %i >= numtextures", id);
-#endif
 
   if (!texture_composites[id].data)
     createTextureCompositePatch(id);
@@ -912,9 +889,6 @@ const rpatch_t *R_CacheTextureCompositePatchNum(int id) {
   /* cph - if wasn't locked but now is, tell z_zone to hold it */
   if (!texture_composites[id].locks && locks) {
     Z_ChangeTag(texture_composites[id].data,PU_STATIC);
-#ifdef TIMEDIAG
-    texture_composites[id].locktic = gametic;
-#endif
   }
   texture_composites[id].locks += locks;
 

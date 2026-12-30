@@ -660,18 +660,9 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
     return;
 
     /* decide which patch to use for sprite relative to player */
-#ifdef RANGECHECK
-  if ((unsigned) thing->sprite >= (unsigned)numsprites)
-    I_Error ("R_ProjectSprite: Invalid sprite number %i", thing->sprite);
-#endif
 
   sprdef = &sprites[thing->sprite];
 
-#ifdef RANGECHECK
-  if ((thing->frame&FF_FRAMEMASK) >= sprdef->numframes)
-    I_Error ("R_ProjectSprite: Invalid sprite frame %i : %i", thing->sprite,
-             thing->frame);
-#endif
 
   if (!sprdef->spriteframes)
     I_Error ("R_ProjectSprite: Missing spriteframes %i : %i", thing->sprite,
@@ -911,18 +902,9 @@ static void R_DrawPSprite (pspdef_t *psp)
 
   /* decide which patch to use */
 
-#ifdef RANGECHECK
-  if ( (unsigned)psp->state->sprite >= (unsigned)numsprites)
-    I_Error ("R_ProjectSprite: Invalid sprite number %i", psp->state->sprite);
-#endif
 
   sprdef = &sprites[psp->state->sprite];
 
-#ifdef RANGECHECK
-  if ( (psp->state->frame & FF_FRAMEMASK)  >= sprdef->numframes)
-    I_Error ("R_ProjectSprite: Invalid sprite frame %i : %li",
-             psp->state->sprite, psp->state->frame);
-#endif
 
   sprframe = &sprdef->spriteframes[psp->state->frame & FF_FRAMEMASK];
 

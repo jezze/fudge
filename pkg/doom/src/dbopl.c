@@ -64,16 +64,9 @@
 /*Try to use most precision for frequencies */
 /*Else try to keep different waves in synch */
 /*#define WAVE_PRECISION  1 */
-#ifndef WAVE_PRECISION
 /*Wave bits available in the top of the 32bit range */
 /*Original adlib uses 10.10, we use 10.22 */
 #define WAVE_BITS 10
-#else
-/*Need some extra bits at the top to have room for octaves and frequency multiplier */
-/*We support to 8 times lower rate */
-/*128 * 15 * 8 = 15350, 2^13.9, so need 14 bits */
-#define WAVE_BITS 14
-#endif
 #define WAVE_SH   ( 32 - WAVE_BITS )
 #define WAVE_MASK ( ( 1 << WAVE_SH ) - 1 )
 
@@ -253,12 +246,6 @@ static __inline__ Bits MakeVolume( Bitu wave, Bitu volume ) {
   Bitu index = total & 0xff;
   Bitu sig = ExpTable[ index ];
   Bitu exp = total >> 8;
-#if 0
-  /*Check if we overflow the 31 shift limit */
-  if ( exp >= 32 ) {
-    LOG_MSG( "WTF %d %d", total, exp );
-  }
-#endif
   return (sig >> exp);
 };
 
@@ -373,20 +360,11 @@ static __inline__ void Operator__UpdateAttenuation(Operator *self) {
 static void Operator__UpdateFrequency(Operator *self) {
   Bit32u freq = self->chanData & (( 1 << 10 ) - 1);
   Bit32u block = (self->chanData >> 10) & 0xff;
-#ifdef WAVE_PRECISION
-  block = 7 - block;
-  self->waveAdd = ( freq * self->freqMul ) >> block;
-#else
   self->waveAdd = ( freq << block ) * self->freqMul;
-#endif
   if ( self->reg20 & MASK_VIBRATO ) {
     self->vibStrength = (Bit8u)(freq >> 7);
 
-#ifdef WAVE_PRECISION
-    self->vibrato = ( self->vibStrength * self->freqMul ) >> block;
-#else
     self->vibrato = ( self->vibStrength << block ) * self->freqMul;
-#endif
   } else {
     self->vibStrength = 0;
     self->vibrato = 0;
@@ -1315,17 +1293,10 @@ void Chip__Setup(Chip *self, Bit32u rate ) {
   /*With higher octave this gets shifted up */
   /*-1 since the freqCreateTable = *2 */
   {
-#ifdef WAVE_PRECISION
-  double freqScale = ( 1 << 7 ) * scale * ( 1 << ( WAVE_SH - 1 - 10));
-  for ( i = 0; i < 16; i++ ) {
-    self->freqMul[i] = (Bit32u)( 0.5 + freqScale * FreqCreateTable[ i ] );
-  }
-#else
   Bit32u freqScale = (Bit32u)( 0.5 + scale * ( 1 << ( WAVE_SH - 1 - 10)));
   for ( i = 0; i < 16; i++ ) {
     self->freqMul[i] = freqScale * FreqCreateTable[ i ];
   }
-#endif
   }
 
   /*-3 since the real envelope takes 8 steps to reach the single value we supply */
@@ -1558,33 +1529,6 @@ void DBOPL_InitTables( void ) {
     blah = (Bitu) ( &(chan->op[opNum]) );
     OpOffsetTable[i] = (Bit16u) (ChanOffsetTable[ chNum ] + blah);
   }
-#if 0
-  /*Stupid checks if table's are correct */
-  for ( Bitu i = 0; i < 18; i++ ) {
-    Bit32u find = (Bit16u)( &(chip->chan[ i ]) );
-    for ( Bitu c = 0; c < 32; c++ ) {
-      if ( ChanOffsetTable[c] == find ) {
-        find = 0;
-        break;
-      }
-    }
-    if ( find ) {
-      find = find;
-    }
-  }
-  for ( Bitu i = 0; i < 36; i++ ) {
-    Bit32u find = (Bit16u)( &(chip->chan[ i / 2 ].op[i % 2]) );
-    for ( Bitu c = 0; c < 64; c++ ) {
-      if ( OpOffsetTable[c] == find ) {
-        find = 0;
-        break;
-      }
-    }
-    if ( find ) {
-      find = find;
-    }
-  }
-#endif
 }
 
 

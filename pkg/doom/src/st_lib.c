@@ -128,10 +128,6 @@ static void STlib_drawNum
   /* clear the area */
   x = n->x - numdigits*w;
 
-#ifdef RANGECHECK
-  if (n->y - ST_Y < 0)
-    I_Error("STlib_drawNum: n->y - ST_Y < 0");
-#endif
 
   V_CopyRect(BG, FG, x, n->y, w * numdigits, h, VPT_STRETCH | VPT_ALIGN_BOTTOM);
 
@@ -291,10 +287,6 @@ void STlib_updateMultIcon
       w = mi->p[mi->oldinum].width;
       h = mi->p[mi->oldinum].height;
 
-#ifdef RANGECHECK
-      if (y - ST_Y < 0)
-        I_Error("STlib_updateMultIcon: y - ST_Y < 0");
-#endif
 
       V_CopyRect(BG, FG, x, y, w, h, VPT_STRETCH | VPT_ALIGN_BOTTOM);
     }
@@ -359,10 +351,6 @@ void STlib_updateBinIcon
     w = bi->p->width;
     h = bi->p->height;
 
-#ifdef RANGECHECK
-    if (y - ST_Y < 0)
-      I_Error("STlib_updateBinIcon: y - ST_Y < 0");
-#endif
 
     if (*bi->val)
       V_DrawNumPatch(bi->x, bi->y, FG, bi->p->lumpnum, CR_DEFAULT, VPT_STRETCH);

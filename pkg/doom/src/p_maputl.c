@@ -383,10 +383,6 @@ dboolean P_BlockLinesIterator(int x, int y, dboolean func(line_t*))
   for ( ; *list != -1 ; list++)                                   /* phares */
     {
       line_t *ld;
-#ifdef RANGECHECK
-      if(*list < 0 || *list >= numlines)
-        I_Error("P_BlockLinesIterator: index >= numlines");
-#endif
       ld = &lines[*list];
       if (ld->validcount == validcount)
         continue;       /* line has already been checked */

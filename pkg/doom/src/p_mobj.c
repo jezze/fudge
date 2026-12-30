@@ -148,14 +148,6 @@ static void P_XYMovement (mobj_t* mo)
   /*e6y */
   fixed_t   oldx,oldy; /* phares 9/10/98: reducing bobbing/momentum on ice */
 
-#if 0
-  fixed_t   ptryx;
-  fixed_t   ptryy;
-  fixed_t   xmove;
-  fixed_t   ymove;
-  fixed_t   oldx,oldy; /* phares 9/10/98: reducing bobbing/momentum on ice */
-                       /* when up against walls */
-#endif
   if (!(mo->momx | mo->momy)) /* Any momentum? */
     {
     if (mo->flags & MF_SKULLFLY)
@@ -288,15 +280,6 @@ static void P_XYMovement (mobj_t* mo)
 
   /* slow down */
 
-#if 0  /* killough 10/98: this is unused code (except maybe in .deh files?) */
-  if (player && player->cheats & CF_NOMOMENTUM)
-    {
-    /* debug option for no sliding at all */
-    mo->momx = mo->momy = 0;
-    player->momx = player->momy = 0;         /* killough 10/98 */
-    return;
-    }
-#endif
 
   /* no friction for missiles or skulls ever, no friction when airborne */
   if (mo->flags & (MF_MISSILE | MF_SKULLFLY))

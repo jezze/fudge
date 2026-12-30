@@ -44,11 +44,7 @@
  * Use -DFRENCH etc.
  */
 
-#ifdef FRENCH
-#include "d_french.h"
-#else
 #include "d_englsh.h"
-#endif
 
 /* Note this is not externally modifiable through DEH/BEX
  * Misc. other strings.
