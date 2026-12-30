@@ -27,7 +27,7 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned 
     if (message_isdata(event))
     {
 
-        status = page_deliver(mailbox, event, source, count, data);
+        status = page_deliver(mailbox, event, count, source, data);
 
         if (status != MESSAGE_OK)
             mailbox_fail(mailbox, source);

@@ -6,8 +6,11 @@
 #include "service.h"
 #include "mailbox.h"
 #include "kernel.h"
-#include "debug.h"
 #include "page.h"
+
+#if PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT
+#error "The page pool is smaller than every task at its limit"
+#endif
 
 struct pagerow
 {
@@ -35,10 +38,45 @@ static unsigned int isvalid(unsigned int page)
 
 }
 
+static unsigned int isheld(unsigned int page, unsigned int itask)
+{
+
+    return isvalid(page) && rows[page].info.owner == itask && !rows[page].info.queued;
+
+}
+
 static void *getdata(unsigned int page)
 {
 
     return (void *)(base + (unsigned long)(page - 1) * PAGE_SIZE);
+
+}
+
+static void *getaddress(unsigned int page)
+{
+
+    return (void *)(PAGE_VBASE + (unsigned long)(page - 1) * PAGE_SIZE);
+
+}
+
+static unsigned int take(unsigned int itask)
+{
+
+    unsigned int page = (charged[itask] < PAGE_TASKLIMIT) ? freehead : 0;
+
+    if (page)
+    {
+
+        freehead = rows[page].next;
+        nfree--;
+        charged[itask]++;
+        rows[page].info.origin = itask;
+        rows[page].info.owner = itask;
+        rows[page].next = 0;
+
+    }
+
+    return page;
 
 }
 
@@ -55,6 +93,30 @@ static void release(unsigned int page)
     rows[page].next = freehead;
     freehead = page;
     nfree++;
+
+}
+
+static unsigned int releasebox(unsigned int itask, unsigned long box)
+{
+
+    unsigned int released = 0;
+    unsigned int page;
+
+    for (page = 1; page <= PAGE_COUNT; page++)
+    {
+
+        if (isheld(page, itask) && rows[page].box == box)
+        {
+
+            release(page);
+
+            released = 1;
+
+        }
+
+    }
+
+    return released;
 
 }
 
@@ -100,27 +162,6 @@ struct page_info *page_getinfo(unsigned int page)
 
 }
 
-static unsigned int take(unsigned int itask)
-{
-
-    unsigned int page = (charged[itask] < PAGE_TASKLIMIT) ? freehead : 0;
-
-    if (page)
-    {
-
-        freehead = rows[page].next;
-        nfree--;
-        charged[itask]++;
-        rows[page].info.origin = itask;
-        rows[page].info.owner = itask;
-        rows[page].next = 0;
-
-    }
-
-    return page;
-
-}
-
 unsigned int page_alloc(unsigned int itask)
 {
 
@@ -148,61 +189,70 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
     struct task *task = pool_gettask(mailbox->itask);
     unsigned int status = MESSAGE_FAILED;
 
-    if (!task || !isvalid(page) || count > PAGE_SIZE)
-        return MESSAGE_FAILED;
-
-    spinlock_acquire(&spinlock);
-
-    if (rows[page].info.owner == itask && !rows[page].info.queued && task->state != TASK_STATE_DEAD)
+    if (task && count <= PAGE_SIZE)
     {
 
-        rows[page].info.owner = mailbox->itask;
-        rows[page].info.queued = 1;
-        rows[page].box = 0;
-        status = MESSAGE_OK;
+        spinlock_acquire(&spinlock);
+
+        if (isheld(page, itask) && task->state != TASK_STATE_DEAD)
+        {
+
+            rows[page].info.owner = mailbox->itask;
+            rows[page].info.queued = 1;
+            rows[page].box = 0;
+            status = MESSAGE_OK;
+
+        }
+
+        spinlock_release(&spinlock);
 
     }
 
-    spinlock_release(&spinlock);
+    if (status == MESSAGE_OK)
+    {
 
-    if (status != MESSAGE_OK)
-        return status;
+        message_init(&rows[page].message, event, source, count, getaddress(page));
 
-    message_init(&rows[page].message, event, source, count, (void *)(PAGE_VBASE + (unsigned long)(page - 1) * PAGE_SIZE));
+        rows[page].message.page = page;
 
-    rows[page].message.page = page;
+        list_inititem(&rows[page].item, &rows[page].message);
+        mailbox_queue(mailbox, &rows[page].item, source);
 
-    list_inititem(&rows[page].item, &rows[page].message);
-    mailbox_queue(mailbox, &rows[page].item, source);
+    }
 
-    return MESSAGE_OK;
+    return status;
 
 }
 
-unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned int source, unsigned int count, void *data)
+unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source, void *data)
 {
 
-    unsigned int page;
-    unsigned int status;
+    unsigned int status = MESSAGE_FAILED;
 
-    if (count > PAGE_SIZE)
-        return MESSAGE_FAILED;
+    if (count <= PAGE_SIZE)
+    {
 
-    spinlock_acquire(&spinlock);
+        unsigned int page;
 
-    page = take(mailbox->itask);
+        spinlock_acquire(&spinlock);
 
-    spinlock_release(&spinlock);
+        page = take(mailbox->itask);
 
-    if (!page)
-        return MESSAGE_FAILED;
+        spinlock_release(&spinlock);
 
-    buffer_copy(getdata(page), data, count);
+        if (page)
+        {
 
-    status = page_send(mailbox->itask, page, mailbox, event, count, source);
+            buffer_copy(getdata(page), data, count);
 
-    if (status != MESSAGE_OK)
-        page_free(mailbox->itask, page);
+            status = page_send(mailbox->itask, page, mailbox, event, count, source);
+
+            if (status != MESSAGE_OK)
+                page_free(mailbox->itask, page);
+
+        }
+
+    }
 
     return status;
 
@@ -211,24 +261,10 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 {
 
-    unsigned int freed = 0;
-    unsigned int i;
-
     spinlock_acquire(&spinlock);
 
-    for (i = 1; i <= PAGE_COUNT; i++)
-    {
-
-        if (rows[i].info.owner == itask && rows[i].box == box && !rows[i].info.queued)
-        {
-
-            release(i);
-
-            freed = 1;
-
-        }
-
-    }
+    if (releasebox(itask, box))
+        wakewaiting();
 
     if (isvalid(page))
     {
@@ -238,9 +274,6 @@ void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 
     }
 
-    if (freed)
-        wakewaiting();
-
     spinlock_release(&spinlock);
 
 }
@@ -248,26 +281,23 @@ void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 unsigned int page_free(unsigned int itask, unsigned int page)
 {
 
-    unsigned int freed = 0;
-
-    if (!isvalid(page))
-        return 0;
+    unsigned int held;
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].info.owner == itask && !rows[page].info.queued)
+    held = isheld(page, itask);
+
+    if (held)
     {
 
         release(page);
         wakewaiting();
 
-        freed = 1;
-
     }
 
     spinlock_release(&spinlock);
 
-    return freed;
+    return held;
 
 }
 
@@ -275,23 +305,19 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
-    struct task *task = (mailbox) ? pool_gettask(mailbox->itask) : 0;
+    unsigned int owner = (mailbox) ? mailbox->itask : itask;
+    struct task *task = pool_gettask(owner);
     unsigned int status = MESSAGE_FAILED;
-
-    if (!isvalid(page))
-        return MESSAGE_FAILED;
 
     spinlock_acquire(&spinlock);
 
-    if (rows[page].info.owner == itask && !rows[page].info.queued)
+    if (isheld(page, itask))
     {
 
-        if (!task || task->state != TASK_STATE_DEAD)
+        if (task && task->state != TASK_STATE_DEAD)
         {
 
-            if (mailbox)
-                rows[page].info.owner = mailbox->itask;
-
+            rows[page].info.owner = owner;
             rows[page].box = 0;
             status = MESSAGE_OK;
 
@@ -319,15 +345,17 @@ void *page_borrow(unsigned int source, unsigned int page)
     struct mailbox *mailbox = pool_getnodemailbox(source);
     void *data = 0;
 
-    if (!mailbox || !isvalid(page))
-        return 0;
+    if (mailbox)
+    {
 
-    spinlock_acquire(&spinlock);
+        spinlock_acquire(&spinlock);
 
-    if (rows[page].info.owner == mailbox->itask && !rows[page].info.queued)
-        data = getdata(page);
+        if (isheld(page, mailbox->itask))
+            data = getdata(page);
 
-    spinlock_release(&spinlock);
+        spinlock_release(&spinlock);
+
+    }
 
     return data;
 
@@ -338,10 +366,7 @@ unsigned int page_answer(unsigned int target, unsigned int page, unsigned int ev
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
 
-    if (!mailbox)
-        return MESSAGE_FAILED;
-
-    return page_send(mailbox->itask, page, mailbox, event, count, source);
+    return (mailbox) ? page_send(mailbox->itask, page, mailbox, event, count, source) : MESSAGE_FAILED;
 
 }
 
@@ -383,9 +408,6 @@ void page_setup(unsigned long address)
 
     for (page = PAGE_COUNT; page; page--)
         release(page);
-
-    if (PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT)
-        debug_fmt(DEBUG_CRITICAL, __FILE__, __LINE__, "The page pool is smaller than every task at its limit");
 
 }
 
