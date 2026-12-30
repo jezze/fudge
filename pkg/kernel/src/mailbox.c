@@ -99,6 +99,9 @@ static unsigned int placedata(struct mailbox *mailbox, unsigned int source, unsi
 
     }
 
+    if (status != MESSAGE_OK)
+        mailbox_fail(mailbox, source);
+
     return status;
 
 }
@@ -106,24 +109,15 @@ static unsigned int placedata(struct mailbox *mailbox, unsigned int source, unsi
 unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
 
-    unsigned int status = MESSAGE_FAILED;
-
     if (message_isdata(event))
-    {
+        return placedata(mailbox, source, event, count, data);
 
-        status = placedata(mailbox, source, event, count, data);
+    if (count <= MESSAGE_CONTROLSIZE)
+        return placecontrol(mailbox, keep, source, event, count, data);
 
-        if (status != MESSAGE_OK)
-            mailbox_fail(mailbox, source);
+    debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
 
-    }
-
-    else if (count <= MESSAGE_CONTROLSIZE)
-        status = placecontrol(mailbox, keep, source, event, count, data);
-    else
-        debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
-
-    return status;
+    return MESSAGE_FAILED;
 
 }
 
@@ -262,15 +256,7 @@ void mailbox_release(struct mailbox *mailbox, unsigned int target)
 void mailbox_fail(struct mailbox *mailbox, unsigned int target)
 {
 
-    unsigned int pending;
-
-    spinlock_acquire(&mailbox->spinlock);
-
-    pending = mailbox->pending == target;
-
-    spinlock_release(&mailbox->spinlock);
-
-    if (pending)
+    if (mailbox->pending == target)
     {
 
         struct message_status message;
