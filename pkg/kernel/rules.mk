@@ -9,6 +9,7 @@ O:=\
     $(DIR_PKG)/kernel/src/binary.o \
     $(DIR_PKG)/kernel/src/core.o \
     $(DIR_PKG)/kernel/src/debug.o \
+    $(DIR_PKG)/kernel/src/frame.o \
     $(DIR_PKG)/kernel/src/kernel.o \
     $(DIR_PKG)/kernel/src/mailbox.o \
     $(DIR_PKG)/kernel/src/memsrv.o \

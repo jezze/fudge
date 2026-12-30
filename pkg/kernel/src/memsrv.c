@@ -5,11 +5,15 @@
 #include "task.h"
 #include "pool.h"
 #include "kernel.h"
+#include "frame.h"
 #include "memsrv.h"
 #include "page.h"
 
 #define ROOT                            1
-#define NONE                            0xFFFFFFFF
+
+#if MEMSRV_PAGESIZE != FRAME_SIZE
+#error "A page of a file is one frame"
+#endif
 
 struct file
 {
@@ -23,7 +27,7 @@ struct file
     unsigned int first;
     unsigned int last;
     unsigned int cachen;
-    unsigned int cachepage;
+    unsigned int cacheframe;
     unsigned int parent;
     unsigned int type;
     unsigned int length;
@@ -35,12 +39,6 @@ static struct spinlock spinlock;
 static struct node server;
 static struct service service;
 static struct file files[MEMSRV_FILES];
-static unsigned int *next;
-static unsigned char *freemap;
-static unsigned int npages;
-static unsigned int freepages;
-static unsigned int nfree;
-static unsigned long base;
 static void (*unmapcallback)(unsigned long vaddress, unsigned int size);
 
 static struct file *getused(unsigned int id)
@@ -50,7 +48,7 @@ static struct file *getused(unsigned int id)
 
 }
 
-static struct file *getfile(unsigned int id)
+static struct file *getlinked(unsigned int id)
 {
 
     struct file *file = getused(id);
@@ -59,10 +57,10 @@ static struct file *getfile(unsigned int id)
 
 }
 
-static struct file *getdata(unsigned int id)
+static struct file *getnormal(unsigned int id)
 {
 
-    struct file *file = getfile(id);
+    struct file *file = getlinked(id);
 
     return (file && file->type == RECORD_TYPE_NORMAL) ? file : 0;
 
@@ -71,7 +69,7 @@ static struct file *getdata(unsigned int id)
 static unsigned int isdirectory(unsigned int id)
 {
 
-    struct file *file = getfile(id);
+    struct file *file = getlinked(id);
 
     return id == ROOT || (file && file->type == RECORD_TYPE_DIRECTORY);
 
@@ -80,7 +78,7 @@ static unsigned int isdirectory(unsigned int id)
 static unsigned int getparent(unsigned int id)
 {
 
-    struct file *file = getfile(id);
+    struct file *file = getlinked(id);
 
     return (file) ? file->parent : ROOT;
 
@@ -93,13 +91,6 @@ static unsigned int getid(struct file *file)
 
 }
 
-static unsigned long getaddress(unsigned int page)
-{
-
-    return base + (unsigned long)page * MEMSRV_PAGESIZE;
-
-}
-
 static unsigned int countpages(unsigned int size)
 {
 
@@ -107,35 +98,39 @@ static unsigned int countpages(unsigned int size)
 
 }
 
-static unsigned char *getpage(struct file *file, unsigned int offset)
+static unsigned int getchunk(unsigned int offset, unsigned int count)
+{
+
+    unsigned int left = MEMSRV_PAGESIZE - offset % MEMSRV_PAGESIZE;
+
+    return (count < left) ? count : left;
+
+}
+
+static unsigned char *locate(struct file *file, unsigned int offset)
 {
 
     unsigned int n = offset / MEMSRV_PAGESIZE;
-    unsigned int page = file->first;
-    unsigned int i = 0;
 
-    if (file->cachepage != NONE && file->cachen <= n)
+    if (file->cacheframe == FRAME_NONE || file->cachen > n)
     {
 
-        page = file->cachepage;
-        i = file->cachen;
+        file->cachen = 0;
+        file->cacheframe = file->first;
 
     }
 
-    for (; i < n; i++)
-        page = next[page];
-
+    file->cacheframe = frame_walk(file->cacheframe, n - file->cachen);
     file->cachen = n;
-    file->cachepage = page;
 
-    return (unsigned char *)getaddress(page) + offset % MEMSRV_PAGESIZE;
+    return (unsigned char *)frame_getaddress(file->cacheframe) + offset % MEMSRV_PAGESIZE;
 
 }
 
 static unsigned long findpage(struct file *file, unsigned int offset)
 {
 
-    return (file && offset < countpages(file->size) * MEMSRV_PAGESIZE) ? (unsigned long)getpage(file, offset - offset % MEMSRV_PAGESIZE) : 0;
+    return (file && offset < countpages(file->size) * MEMSRV_PAGESIZE) ? (unsigned long)locate(file, offset - offset % MEMSRV_PAGESIZE) : 0;
 
 }
 
@@ -145,267 +140,101 @@ static unsigned int grow(struct file *file, unsigned int size)
     unsigned int have = countpages(file->size);
     unsigned int need = countpages(size);
 
-    if (size > MEMSRV_FILESIZE || need - have > nfree || (file->pinned && need > have))
-        return 0;
-
-    for (; have < need; have++)
+    if (size <= MEMSRV_FILESIZE && need - have <= frame_getfree() && (need == have || !file->pinned))
     {
 
-        unsigned int page = freepages;
+        for (; have < need; have++)
+        {
 
-        freepages = next[page];
-        next[page] = NONE;
-        nfree--;
+            file->last = frame_append((have) ? file->last : FRAME_NONE);
 
-        if (have)
-            next[file->last] = page;
-        else
-            file->first = page;
+            if (!have)
+                file->first = file->last;
 
-        file->last = page;
+        }
 
-        buffer_clear((void *)getaddress(page), MEMSRV_PAGESIZE);
+        file->size = size;
+
+        return 1;
 
     }
 
-    file->size = size;
-
-    return 1;
+    return 0;
 
 }
 
-static void copydata(struct file *file, unsigned char *buffer, unsigned int count, unsigned int offset, unsigned int write)
+static unsigned int copydata(struct file *target, struct file *source, unsigned int count, unsigned int toffset, unsigned int soffset)
 {
 
-    unsigned int done = 0;
-
-    while (done < count)
+    if (soffset <= source->size && count <= source->size - soffset && toffset <= target->size && count <= target->size - toffset)
     {
 
-        unsigned char *page = getpage(file, offset + done);
-        unsigned int chunk = MEMSRV_PAGESIZE - (offset + done) % MEMSRV_PAGESIZE;
+        unsigned int done;
+        unsigned int chunk;
 
-        if (chunk > count - done)
-            chunk = count - done;
+        for (done = 0; done < count; done += chunk)
+        {
 
-        if (write)
-            buffer_copy(page, buffer + done, chunk);
-        else
-            buffer_copy(buffer + done, page, chunk);
+            chunk = getchunk(toffset + done, getchunk(soffset + done, count - done));
 
-        done += chunk;
+            buffer_copy(locate(target, toffset + done), locate(source, soffset + done), chunk);
+
+        }
+
+        return count;
 
     }
 
-}
-
-static unsigned int copyfile(struct file *target, struct file *source, unsigned int count, unsigned int toffset, unsigned int soffset)
-{
-
-    unsigned int done = 0;
-
-    if (soffset > source->size || count > source->size - soffset || toffset > target->size || count > target->size - toffset)
-        return 0;
-
-    while (done < count)
-    {
-
-        unsigned int tchunk = MEMSRV_PAGESIZE - (toffset + done) % MEMSRV_PAGESIZE;
-        unsigned int schunk = MEMSRV_PAGESIZE - (soffset + done) % MEMSRV_PAGESIZE;
-        unsigned int chunk = (tchunk < schunk) ? tchunk : schunk;
-
-        if (chunk > count - done)
-            chunk = count - done;
-
-        buffer_copy(getpage(target, toffset + done), getpage(source, soffset + done), chunk);
-
-        done += chunk;
-
-    }
-
-    return count;
+    return 0;
 
 }
 
 static unsigned int readdata(struct file *file, unsigned char *buffer, unsigned int count, unsigned int offset)
 {
 
-    if (offset >= file->size)
-        return 0;
+    unsigned int left = (offset < file->size) ? file->size - offset : 0;
+    unsigned int total = (count < left) ? count : left;
+    unsigned int done;
+    unsigned int chunk;
 
-    if (count > file->size - offset)
-        count = file->size - offset;
+    for (done = 0; done < total; done += chunk)
+    {
 
-    copydata(file, buffer, count, offset, 0);
+        chunk = getchunk(offset + done, total - done);
 
-    return count;
+        buffer_copy(buffer + done, locate(file, offset + done), chunk);
+
+    }
+
+    return total;
 
 }
 
 static unsigned int writedata(struct file *file, unsigned char *buffer, unsigned int count, unsigned int offset)
 {
 
-    if (!count || offset + count < offset)
-        return 0;
+    unsigned int end = offset + count;
 
-    if (offset + count > file->size && !grow(file, offset + count))
-        return 0;
-
-    copydata(file, buffer, count, offset, 1);
-
-    return count;
-
-}
-
-static struct mmap_entry *findmapping(struct mmap_header *header, unsigned int id)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < header->nentries; i++)
+    if (end > offset && (end <= file->size || grow(file, end)))
     {
 
-        struct mmap_entry *entry = &header->entries[i];
+        unsigned int done;
+        unsigned int chunk;
 
-        if (entry->type == MMAP_TYPE_MEM && entry->paddress == id)
-            return entry;
-
-    }
-
-    return 0;
-
-}
-
-static void release(struct file *file)
-{
-
-    if (file->used && !file->linked && !file->ntasks && !file->pinned)
-    {
-
-        if (file->size)
+        for (done = 0; done < count; done += chunk)
         {
 
-            next[file->last] = freepages;
-            freepages = file->first;
-            nfree += countpages(file->size);
+            chunk = getchunk(offset + done, count - done);
+
+            buffer_copy(locate(file, offset + done), buffer + done, chunk);
 
         }
 
-        file->size = 0;
-        file->cachepage = NONE;
-        file->used = 0;
-
-    }
-
-}
-
-static unsigned int findfile(unsigned int parent, char *name, unsigned int length)
-{
-
-    unsigned int i;
-
-    for (i = 0; i < MEMSRV_FILES; i++)
-    {
-
-        if (files[i].linked && files[i].parent == parent && files[i].length == length && buffer_match(files[i].name, name, length))
-            return getid(&files[i]);
+        return count;
 
     }
 
     return 0;
-
-}
-
-static unsigned int walk(unsigned int id, char *path, unsigned int length)
-{
-
-    unsigned int offset = 0;
-
-    while (offset < length)
-    {
-
-        char *cp = path + offset;
-        unsigned int cl = buffer_findbyte(cp, length - offset, '/');
-
-        if (cl == 0)
-            id = ROOT;
-        else if (cl == 2 && cp[0] == '.' && cp[1] == '.')
-            id = getparent(id);
-        else if (cl != 1 || cp[0] != '.')
-            id = (isdirectory(id)) ? findfile(id, cp, cl) : 0;
-
-        if (!id)
-            return 0;
-
-        offset += cl + 1;
-
-    }
-
-    return id;
-
-}
-
-static unsigned int stat(unsigned int id, struct record *record)
-{
-
-    struct file *file = getfile(id);
-
-    if (id == ROOT)
-    {
-
-        record_init(record, ROOT, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
-
-        return sizeof (struct record);
-
-    }
-
-    if (file)
-    {
-
-        record_init(record, id, file->type, file->size, 0, file->length, file->name);
-
-        return sizeof (struct record);
-
-    }
-
-    return 0;
-
-}
-
-static unsigned int readrecords(unsigned int id, struct record *records, unsigned int count, unsigned int offset)
-{
-
-    unsigned int index = 0;
-    unsigned int n = 0;
-    unsigned int i;
-
-    for (i = 0; i < MEMSRV_FILES + 2; i++)
-    {
-
-        struct record *record = &records[n / sizeof (struct record)];
-
-        if (i > 1 && (!files[i - 2].linked || files[i - 2].parent != id))
-            continue;
-
-        if (index++ < offset)
-            continue;
-
-        if (n + sizeof (struct record) > count)
-            break;
-
-        if (i == 0)
-            record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
-        else if (i == 1)
-            record_init(record, getparent(id), RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
-        else
-            stat(getid(&files[i - 2]), record);
-
-        record->offset = index;
-        n += sizeof (struct record);
-
-    }
-
-    return n;
 
 }
 
@@ -428,7 +257,7 @@ static struct file *pickfile(unsigned int growsdown)
             file->growsdown = growsdown;
             file->ntasks = 0;
             file->size = 0;
-            file->cachepage = NONE;
+            file->cacheframe = FRAME_NONE;
             file->parent = 0;
             file->type = RECORD_TYPE_NORMAL;
             file->length = 0;
@@ -443,6 +272,30 @@ static struct file *pickfile(unsigned int growsdown)
 
 }
 
+static void releaseunused(struct file *file)
+{
+
+    if (file->used && !file->linked && !file->ntasks && !file->pinned)
+    {
+
+        if (file->size)
+            frame_release(file->first, file->last, countpages(file->size));
+
+        file->size = 0;
+        file->cacheframe = FRAME_NONE;
+        file->used = 0;
+
+    }
+
+}
+
+static unsigned int isentry(struct file *file, unsigned int parent)
+{
+
+    return file->linked && file->parent == parent;
+
+}
+
 static unsigned int haschildren(unsigned int id)
 {
 
@@ -451,7 +304,7 @@ static unsigned int haschildren(unsigned int id)
     for (i = 0; i < MEMSRV_FILES; i++)
     {
 
-        if (files[i].linked && files[i].parent == id)
+        if (isentry(&files[i], id))
             return 1;
 
     }
@@ -460,27 +313,138 @@ static unsigned int haschildren(unsigned int id)
 
 }
 
+static unsigned int findfile(unsigned int parent, char *name, unsigned int length)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < MEMSRV_FILES; i++)
+    {
+
+        if (isentry(&files[i], parent) && files[i].length == length && buffer_match(files[i].name, name, length))
+            return getid(&files[i]);
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int walk(unsigned int id, char *path, unsigned int length)
+{
+
+    unsigned int offset = 0;
+
+    while (id && offset < length)
+    {
+
+        char *cp = path + offset;
+        unsigned int cl = buffer_findbyte(cp, length - offset, '/');
+
+        if (cl == 0)
+            id = ROOT;
+        else if (cl == 2 && cp[0] == '.' && cp[1] == '.')
+            id = getparent(id);
+        else if (cl != 1 || cp[0] != '.')
+            id = (isdirectory(id)) ? findfile(id, cp, cl) : 0;
+
+        offset += cl + 1;
+
+    }
+
+    return id;
+
+}
+
+static unsigned int stat(unsigned int id, struct record *record)
+{
+
+    struct file *file = getlinked(id);
+
+    if (id == ROOT)
+        record_init(record, ROOT, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
+    else if (file)
+        record_init(record, id, file->type, file->size, 0, file->length, file->name);
+
+    return (id == ROOT || file) ? sizeof (struct record) : 0;
+
+}
+
+static unsigned int readrecords(unsigned int id, struct record *records, unsigned int count, unsigned int offset)
+{
+
+    unsigned int max = count / sizeof (struct record);
+    unsigned int index = 0;
+    unsigned int n = 0;
+    unsigned int i;
+
+    for (i = 0; i < MEMSRV_FILES + 2 && n < max; i++)
+    {
+
+        if (i < 2 || isentry(&files[i - 2], id))
+        {
+
+            index++;
+
+            if (index > offset)
+            {
+
+                struct record *record = &records[n];
+
+                if (i == 0)
+                    record_init(record, id, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
+                else if (i == 1)
+                    record_init(record, getparent(id), RECORD_TYPE_DIRECTORY, 0, 0, 2, "..");
+                else
+                    stat(getid(&files[i - 2]), record);
+
+                record->offset = index;
+                n++;
+
+            }
+
+        }
+
+    }
+
+    return n * sizeof (struct record);
+
+}
+
+static unsigned int isvalidname(char *name, unsigned int length)
+{
+
+    unsigned int isdots = length <= 2 && buffer_match(name, "..", length);
+
+    return length && length <= MEMSRV_NAMESIZE && !isdots && buffer_findbyte(name, length, '/') == length;
+
+}
+
 static unsigned int create(unsigned int parent, unsigned int type, char *name, unsigned int length)
 {
 
-    struct file *file;
+    if (isdirectory(parent) && (type == RECORD_TYPE_NORMAL || type == RECORD_TYPE_DIRECTORY) && isvalidname(name, length) && !findfile(parent, name, length))
+    {
 
-    if (!isdirectory(parent) || (type != RECORD_TYPE_NORMAL && type != RECORD_TYPE_DIRECTORY) || !length || length > MEMSRV_NAMESIZE || buffer_findbyte(name, length, '/') < length || (length <= 2 && buffer_match(name, "..", length)) || findfile(parent, name, length))
-        return 0;
+        struct file *file = pickfile(0);
 
-    file = pickfile(0);
+        if (file)
+        {
 
-    if (!file)
-        return 0;
+            file->linked = 1;
+            file->parent = parent;
+            file->type = type;
+            file->length = length;
 
-    file->linked = 1;
-    file->parent = parent;
-    file->type = type;
-    file->length = length;
+            buffer_copy(file->name, name, length);
 
-    buffer_copy(file->name, name, length);
+            return getid(file);
 
-    return getid(file);
+        }
+
+    }
+
+    return 0;
 
 }
 
@@ -489,77 +453,131 @@ static unsigned int createanon(unsigned int size, unsigned int growsdown)
 
     struct file *file = pickfile(growsdown);
 
-    if (!file)
-        return 0;
-
-    if (!grow(file, size))
+    if (file)
     {
 
-        release(file);
+        if (grow(file, size))
+        {
 
-        return 0;
+            file->ntasks = 1;
+
+            return getid(file);
+
+        }
+
+        releaseunused(file);
 
     }
 
-    file->ntasks = 1;
-
-    return getid(file);
+    return 0;
 
 }
 
 static unsigned int remove(unsigned int parent, unsigned int id)
 {
 
-    struct file *file = getfile(id);
+    struct file *file = getlinked(id);
 
-    if (!file || file->parent != parent || (file->type == RECORD_TYPE_DIRECTORY && haschildren(id)))
-        return 0;
+    if (file && file->parent == parent && !haschildren(id))
+    {
 
-    file->linked = 0;
+        file->linked = 0;
 
-    release(file);
+        releaseunused(file);
 
-    return 1;
+        return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int pin(struct file *file)
+{
+
+    if (!file->pinned && file->size && !file->ntasks)
+    {
+
+        unsigned int count = countpages(file->size);
+        unsigned int first = frame_gather(file->first, count);
+
+        if (first != FRAME_NONE)
+        {
+
+            file->first = first;
+            file->last = first + count - 1;
+            file->cacheframe = FRAME_NONE;
+            file->pinned = 1;
+
+        }
+
+    }
+
+    return file->pinned;
+
+}
+
+static struct mmap_entry *findmapping(struct mmap_header *header, unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < header->nentries; i++)
+    {
+
+        struct mmap_entry *entry = &header->entries[i];
+
+        if (entry->type == MMAP_TYPE_MEM && entry->paddress == id)
+            return entry;
+
+    }
+
+    return 0;
+
+}
+
+static struct mmap_entry *addmapping(struct mmap_header *header, unsigned int id, unsigned int size)
+{
+
+    unsigned long vaddress = mmap_findgap(header, KERNEL_VMEM, KERNEL_VMEMEND, size);
+
+    return (vaddress) ? mmap_allocate(header, MMAP_TYPE_MEM, id, vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE) : 0;
 
 }
 
 static unsigned long map(unsigned int source, unsigned int id, unsigned int size)
 {
 
-    struct file *file = getdata(id);
+    struct file *file = getnormal(id);
     struct task *task = pool_gettask(kernel_getinodetask(source));
 
-    if (!file || !task)
-        return 0;
-
-    if (!size)
-        size = file->size;
-
-    if (size && size <= MEMSRV_FILESIZE)
+    if (file && task)
     {
 
-        struct mmap_header *header;
-        struct mmap_entry *entry;
-        unsigned long vaddress;
+        unsigned int length = (size) ? size : file->size;
 
-        if (size > file->size && !grow(file, size))
-            return 0;
+        if (length && (length <= file->size || grow(file, length)))
+        {
 
-        size = countpages(size) * MEMSRV_PAGESIZE;
-        header = (struct mmap_header *)task->mmap;
-        entry = findmapping(header, id);
+            struct mmap_header *header = (struct mmap_header *)task->mmap;
+            struct mmap_entry *entry = findmapping(header, id);
+            unsigned int span = countpages(length) * MEMSRV_PAGESIZE;
 
-        if (entry)
-            return (entry->size >= size) ? entry->vaddress : 0;
+            if (!entry)
+            {
 
-        vaddress = mmap_findgap(header, KERNEL_VMEM, KERNEL_VMEMEND, size);
+                entry = addmapping(header, id, span);
 
-        if (!vaddress || !mmap_allocate(header, MMAP_TYPE_MEM, id, vaddress, size, MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE))
-            return 0;
+                if (entry)
+                    file->ntasks++;
 
-        file->ntasks++;
+            }
 
-        return vaddress;
+            if (entry && entry->size >= span)
+                return entry->vaddress;
+
+        }
 
     }
 
@@ -582,140 +600,13 @@ static unsigned int unmap(unsigned int source, unsigned int id)
 
         file->ntasks--;
 
-        release(file);
+        releaseunused(file);
 
         return 1;
 
     }
 
     return 0;
-
-}
-
-static unsigned int iscontiguous(struct file *file)
-{
-
-    unsigned int count = countpages(file->size);
-    unsigned int page = file->first;
-    unsigned int i;
-
-    for (i = 1; i < count; i++, page = next[page])
-    {
-
-        if (next[page] != page + 1)
-            return 0;
-
-    }
-
-    return 1;
-
-}
-
-static unsigned int findrun(unsigned int count)
-{
-
-    unsigned int run = 0;
-    unsigned int i;
-
-    for (i = 0; i < npages; i++)
-    {
-
-        run = (freemap[i]) ? run + 1 : 0;
-
-        if (run == count)
-            return i + 1 - count;
-
-    }
-
-    return NONE;
-
-}
-
-static void markfree(void)
-{
-
-    unsigned int page;
-
-    buffer_clear(freemap, npages);
-
-    for (page = freepages; page != NONE; page = next[page])
-        freemap[page] = 1;
-
-}
-
-static void rebuildfree(void)
-{
-
-    unsigned int i;
-
-    freepages = NONE;
-    nfree = 0;
-
-    for (i = npages; i > 0; i--)
-    {
-
-        if (freemap[i - 1])
-        {
-
-            next[i - 1] = freepages;
-            freepages = i - 1;
-            nfree++;
-
-        }
-
-    }
-
-}
-
-static unsigned int pin(struct file *file)
-{
-
-    unsigned int count = countpages(file->size);
-
-    if (file->pinned)
-        return 1;
-
-    if (!count || file->ntasks)
-        return 0;
-
-    if (!iscontiguous(file))
-    {
-
-        unsigned int start;
-        unsigned int page;
-        unsigned int i;
-
-        markfree();
-
-        start = findrun(count);
-
-        if (start == NONE)
-            return 0;
-
-        for (i = 0, page = file->first; i < count; i++, page = next[page])
-        {
-
-            buffer_copy((void *)getaddress(start + i), (void *)getaddress(page), MEMSRV_PAGESIZE);
-
-            freemap[page] = 1;
-            freemap[start + i] = 0;
-
-        }
-
-        for (i = 0; i < count; i++)
-            next[start + i] = (i + 1 < count) ? start + i + 1 : NONE;
-
-        file->first = start;
-        file->last = start + count - 1;
-        file->cachepage = NONE;
-
-        rebuildfree();
-
-    }
-
-    file->pinned = 1;
-
-    return 1;
 
 }
 
@@ -747,9 +638,9 @@ static unsigned int onmaprequest(struct message *message)
     if (request)
     {
 
-        struct file *file = getdata(request->id);
+        struct file *file = getnormal(request->id);
 
-        response.address = (file && pin(file)) ? getaddress(file->first) : 0;
+        response.address = (file && pin(file)) ? frame_getaddress(file->first) : 0;
 
         return node_place(server.inode, message->source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
 
@@ -806,19 +697,21 @@ static unsigned int onreadrequest(struct message *message)
     {
 
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        struct file *file = getfile(request->id);
+        struct file *file = getlinked(request->id);
         void *borrowed = page_borrow(message->source, request->page);
         unsigned int total = 0;
 
-        if (!borrowed)
-            return MESSAGE_FAILED;
+        if (borrowed)
+        {
 
-        if (isdirectory(request->id))
-            total = readrecords(request->id, borrowed, length, request->offset);
-        else if (file)
-            total = readdata(file, borrowed, length, request->offset);
+            if (isdirectory(request->id))
+                total = readrecords(request->id, borrowed, length, request->offset);
+            else if (file)
+                total = readdata(file, borrowed, length, request->offset);
 
-        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+            return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+
+        }
 
     }
 
@@ -893,10 +786,11 @@ static unsigned int onwriterequest(struct message *message)
     if (request)
     {
 
-        struct file *file = getdata(request->id);
+        struct file *file = getnormal(request->id);
+        unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
         void *borrowed = page_borrow(message->source, request->page);
 
-        response.count = (file && borrowed) ? writedata(file, borrowed, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, request->offset) : 0;
+        response.count = (file && borrowed) ? writedata(file, borrowed, length, request->offset) : 0;
 
         if (borrowed)
         {
@@ -1005,7 +899,7 @@ unsigned long memsrv_getbase(unsigned int target, unsigned int id)
 
     spinlock_acquire(&spinlock);
 
-    paddress = (target == server.inode) ? findpage(getdata(id), 0) : 0;
+    paddress = (target == server.inode) ? findpage(getnormal(id), 0) : 0;
 
     spinlock_release(&spinlock);
 
@@ -1024,7 +918,7 @@ unsigned long memsrv_locate(unsigned int target, unsigned int id)
     file = getused(id);
 
     if (target == server.inode && file && file->pinned)
-        address = getaddress(file->first);
+        address = frame_getaddress(file->first);
 
     spinlock_release(&spinlock);
 
@@ -1076,10 +970,10 @@ unsigned int memsrv_copy(unsigned int target, unsigned int source, unsigned int 
     spinlock_acquire(&spinlock);
 
     tfile = getused(target);
-    sfile = getdata(source);
+    sfile = getnormal(source);
 
     if (tfile && sfile)
-        done = copyfile(tfile, sfile, count, toffset, soffset);
+        done = copydata(tfile, sfile, count, toffset, soffset);
 
     spinlock_release(&spinlock);
 
@@ -1094,8 +988,8 @@ void memsrv_getusage(struct memsrv_usage *usage)
 
     spinlock_acquire(&spinlock);
 
-    usage->free = nfree;
-    usage->total = nfree;
+    usage->free = frame_getfree();
+    usage->total = usage->free;
 
     for (i = 0; i < MEMSRV_FILES; i++)
     {
@@ -1112,81 +1006,41 @@ void memsrv_getusage(struct memsrv_usage *usage)
 void memsrv_untask(struct mmap_header *header)
 {
 
-    unsigned int i;
-
-    if (!header)
-        return;
-
-    spinlock_acquire(&spinlock);
-
-    for (i = 0; i < header->nentries; i++)
+    if (header)
     {
 
-        struct mmap_entry *entry = &header->entries[i];
-        struct file *file = (entry->type == MMAP_TYPE_MEM) ? getused(entry->paddress) : 0;
+        unsigned int i;
 
-        if (file && file->ntasks)
+        spinlock_acquire(&spinlock);
+
+        for (i = 0; i < header->nentries; i++)
         {
 
-            file->ntasks--;
+            struct mmap_entry *entry = &header->entries[i];
+            struct file *file = (entry->type == MMAP_TYPE_MEM) ? getused(entry->paddress) : 0;
 
-            release(file);
+            if (file && file->ntasks)
+            {
+
+                file->ntasks--;
+
+                releaseunused(file);
+
+            }
 
         }
 
-    }
+        spinlock_release(&spinlock);
 
-    spinlock_release(&spinlock);
+    }
 
 }
 
 void memsrv_addmemory(unsigned long address, unsigned long size)
 {
 
-    unsigned long end = address + size;
-
     spinlock_acquire(&spinlock);
-
-    if (address < base)
-        address = base;
-
-    if (end > getaddress(npages))
-        end = getaddress(npages);
-
-    if (!next && end > address)
-    {
-
-        unsigned long need = (unsigned long)npages * (sizeof (unsigned int) + 1);
-
-        need = (need + MEMSRV_PAGESIZE - 1) & ~(unsigned long)(MEMSRV_PAGESIZE - 1);
-
-        if (end - address > need)
-        {
-
-            next = (unsigned int *)address;
-            freemap = (unsigned char *)(address + (unsigned long)npages * sizeof (unsigned int));
-            address += need;
-
-            buffer_clear(freemap, npages);
-
-        }
-
-    }
-
-    if (next && end > address)
-    {
-
-        unsigned int page;
-
-        markfree();
-
-        for (page = (address - base) / MEMSRV_PAGESIZE; page < (end - base) / MEMSRV_PAGESIZE; page++)
-            freemap[page] = 1;
-
-        rebuildfree();
-
-    }
-
+    frame_addmemory(address, size);
     spinlock_release(&spinlock);
 
 }
@@ -1195,16 +1049,11 @@ void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned
 {
 
     spinlock_init(&spinlock);
+    frame_setup(start, end);
     node_init(&server, NODE_SERVER, 0, operands_place);
     service_init(&service, "mem");
     service_register(&service, node_attach(&server));
 
-    base = start;
-    npages = (end - start) / MEMSRV_PAGESIZE;
-    next = 0;
-    freemap = 0;
-    freepages = NONE;
-    nfree = 0;
     unmapcallback = unmap;
 
 }
