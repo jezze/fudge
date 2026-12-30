@@ -12,7 +12,9 @@
 #define PAGESIZE                        0x1000
 #define RINGSIZE                        (PAGESIZE / sizeof (struct trb))
 #define CONTROLLERS                     2
-#define DEVICES                         8
+#define DEVICES                         16
+#define HUBPORTS                        15
+#define HUBDEPTH                        5
 #define SCRATCHPADS                     72
 #define INTERFACES                      4
 #define DEVICEPAGES                     (7 + BULKPAGES + INTERFACES)
@@ -22,6 +24,7 @@
 #define RECEIVESIZE                     (PAGESIZE / RECEIVES)
 #define CONFIGURATIONS                  4
 #define CONFIGURATIONSIZE               256
+#define CLASS_HUB                       0x09
 #define CLASS_VENDOR                    0xFF
 #define PROTOCOL_VENDOR                 0xFF
 #define CONTROLLERPAGES                 (CONTROLLERS * 4 + SCRATCHPADS)
@@ -29,6 +32,8 @@
 #define LIMIT_POLL                      1000000
 #define TIMERIRQ                        0
 #define DEBOUNCETICKS                   6
+#define RESETTICKS                      3
+#define RESETTRIES                      20
 #define MMIOSIZE                        0x10000
 #define CAP_LENGTH                      0x00
 #define CAP_HCSPARAMS1                  0x04
@@ -99,6 +104,7 @@
 #define SPEED_FULL                      1
 #define SPEED_LOW                       2
 #define SPEED_HIGH                      3
+#define SPEED_SUPER                     4
 #define REQUEST_GETDESCRIPTOR           6
 #define REQUEST_SETCONFIGURATION        9
 #define DESCRIPTOR_DEVICE               1
@@ -106,6 +112,23 @@
 #define DESCRIPTOR_INTERFACE            4
 #define DESCRIPTOR_ENDPOINT             5
 #define DESCRIPTOR_HID                  0x21
+#define DESCRIPTOR_HUB                  0x29
+#define DESCRIPTOR_SUPERHUB             0x2A
+#define HUBDESCRIPTORSIZE               12
+#define HUB_GETSTATUS                   0
+#define HUB_CLEARFEATURE                1
+#define HUB_SETFEATURE                  3
+#define HUB_SETDEPTH                    12
+#define HUB_PORT                        0x03
+#define HUB_FEATURE_RESET               4
+#define HUB_FEATURE_POWER               8
+#define HUB_CHANGES                     8
+#define HUB_STATUS_CONNECTED            (1 << 0)
+#define HUB_STATUS_ENABLED              (1 << 1)
+#define HUB_STATUS_RESET                (1 << 4)
+#define HUB_STATUS_LOWSPEED             (1 << 9)
+#define HUB_STATUS_HIGHSPEED            (1 << 10)
+#define SLOT_HUB                        (1 << 26)
 
 struct trb
 {
@@ -145,10 +168,28 @@ struct interface
 
 };
 
+struct hubport
+{
+
+    unsigned int pending;
+    unsigned int due;
+
+};
+
 struct device
 {
 
     struct controller *controller;
+    struct device *parent;
+    unsigned int parentport;
+    unsigned int depth;
+    unsigned int route;
+    unsigned int translatorslot;
+    unsigned int translatorport;
+    unsigned int nhubports;
+    unsigned int thinktime;
+    unsigned int powerticks;
+    struct hubport hubports[HUBPORTS + 1];
     unsigned int slot;
     unsigned int port;
     unsigned int speed;
@@ -219,8 +260,11 @@ static struct controller controllers[CONTROLLERS];
 static unsigned int ncontrollers;
 static unsigned int controllerpages;
 static struct device devices[DEVICES];
+static struct {struct device *hub; unsigned int port; unsigned int tries;} resetting;
 static unsigned int hotplugging;
 static unsigned int ticks;
+/* the features that clear the bits of a port's changes, the last three are only on usb 3 hubs */
+static unsigned char changefeatures[HUB_CHANGES] = {16, 17, 18, 19, 20, 29, 25, 26};
 
 static unsigned int gethigh(void *address)
 {
@@ -321,6 +365,15 @@ static struct device *finddevice(struct controller *controller, unsigned int slo
     }
 
     return 0;
+
+}
+
+static struct device *getdevice(unsigned int id)
+{
+
+    unsigned int index = id / 4 - 1;
+
+    return (id >= 4 && index < DEVICES && devices[index].slot) ? &devices[index] : 0;
 
 }
 
@@ -741,8 +794,9 @@ static unsigned int addressdevice(struct device *device)
     volatile unsigned int *ep0 = getinputcontext(device, 2);
 
     control[1] = (1 << 0) | (1 << 1);
-    slot[0] = (device->speed << 20) | (1 << 27);
+    slot[0] = device->route | (device->speed << 20) | (1 << 27);
     slot[1] = device->port << 16;
+    slot[2] = device->translatorslot | (device->translatorport << 8);
     ep0[1] = (3 << 1) | (EP_CONTROL << 3) | (device->maxpacket << 16);
     ep0[2] = (unsigned long)device->control.trbs | 1;
     ep0[3] = gethigh((void *)device->control.trbs);
@@ -942,6 +996,15 @@ static unsigned int configureendpoints(struct device *device)
 
     slot[0] = (slot[0] & ~(0x1F << 27)) | (last << 27);
 
+    if (device->nhubports)
+    {
+
+        slot[0] |= SLOT_HUB;
+        slot[1] |= device->nhubports << 24;
+        slot[2] |= device->thinktime << 16;
+
+    }
+
     return runcommand(device->controller, device->input, TRB_TYPE(TRB_CONFIGUREENDPOINT) | (device->slot << 24));
 
 }
@@ -980,6 +1043,28 @@ static unsigned int isvendor(unsigned char *configuration, unsigned int length)
             return descriptor[5] == CLASS_VENDOR || descriptor[7] == PROTOCOL_VENDOR;
 
         offset += descriptor[0];
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int readhub(struct device *device)
+{
+
+    unsigned int super = device->speed >= SPEED_SUPER;
+    unsigned int ready = !super || runcontrol(device, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_DEVICE, HUB_SETDEPTH, device->depth, 0, 0, 0);
+    unsigned char descriptor[HUBDESCRIPTORSIZE];
+
+    if (ready && runcontrol(device, USB_REQUEST_IN | USB_REQUEST_CLASS | USB_REQUEST_DEVICE, REQUEST_GETDESCRIPTOR, ((super) ? DESCRIPTOR_SUPERHUB : DESCRIPTOR_HUB) << 8, 0, HUBDESCRIPTORSIZE, descriptor))
+    {
+
+        device->nhubports = (descriptor[2] > HUBPORTS) ? HUBPORTS : descriptor[2];
+        device->thinktime = (device->speed == SPEED_HIGH) ? (descriptor[3] >> 5) & 3 : 0;
+        device->powerticks = descriptor[5] / 8 + 1;
+
+        return 1;
 
     }
 
@@ -1034,6 +1119,9 @@ static unsigned int setupdevice(struct device *device)
         parseconfiguration(device, configuration, length);
 
         if (!runcontrol(device, USB_REQUEST_OUT, REQUEST_SETCONFIGURATION, configuration[5], 0, 0, 0))
+            return 0;
+
+        if (device->interfaces[0].class == CLASS_HUB && !readhub(device))
             return 0;
 
         return configureendpoints(device);
@@ -1093,8 +1181,147 @@ static struct device *findport(struct controller *controller, unsigned int port)
     for (i = 0; i < DEVICES; i++)
     {
 
-        if (devices[i].slot && devices[i].controller == controller && devices[i].port == port)
+        if (devices[i].slot && !devices[i].parent && devices[i].controller == controller && devices[i].port == port)
             return &devices[i];
+
+    }
+
+    return 0;
+
+}
+
+static void schedulehubport(struct device *hub, unsigned int port, unsigned int delay)
+{
+
+    struct hubport *hubport = &hub->hubports[port];
+
+    if (!hubport->pending)
+    {
+
+        hubport->pending = 1;
+        hubport->due = ticks + delay;
+
+    }
+
+}
+
+static void onhubreport(unsigned int id, void *data, unsigned int count)
+{
+
+    struct device *hub = getdevice(id);
+    unsigned char *changes = data;
+    unsigned int port;
+
+    spinlock_acquire(&spinlock);
+
+    for (port = 1; hub && port <= hub->nhubports && port < count * 8; port++)
+    {
+
+        if (changes[port >> 3] & (1 << (port & 7)))
+            schedulehubport(hub, port, DEBOUNCETICKS);
+
+    }
+
+    spinlock_release(&spinlock);
+
+}
+
+static void starthub(struct device *hub)
+{
+
+    unsigned int port;
+
+    if (hub->interfaces[0].endpoint)
+    {
+
+        hub->interfaces[0].callback = onhubreport;
+
+        queueinterrupt(hub, 0);
+
+    }
+
+    for (port = 1; port <= hub->nhubports; port++)
+    {
+
+        runcontrol(hub, USB_REQUEST_OUT | USB_REQUEST_CLASS | HUB_PORT, HUB_SETFEATURE, HUB_FEATURE_POWER, port, 0, 0);
+        schedulehubport(hub, port, hub->powerticks + DEBOUNCETICKS);
+
+    }
+
+}
+
+static void setparent(struct device *device, struct device *hub, unsigned int port)
+{
+
+    device->parent = hub;
+    device->parentport = port;
+    device->depth = hub->depth + 1;
+    device->route = hub->route | (port << (hub->depth * 4));
+
+    if (device->speed == SPEED_FULL || device->speed == SPEED_LOW)
+    {
+
+        device->translatorslot = (hub->speed == SPEED_HIGH) ? hub->slot : hub->translatorslot;
+        device->translatorport = (hub->speed == SPEED_HIGH) ? port : hub->translatorport;
+
+    }
+
+}
+
+static struct device *createdevice(struct controller *controller, struct device *hub, unsigned int port, unsigned int speed)
+{
+
+    unsigned int index;
+
+    for (index = 0; index < DEVICES && devices[index].slot; index++);
+
+    if (index < DEVICES && runcommand(controller, 0, TRB_TYPE(TRB_ENABLESLOT)))
+    {
+
+        struct device *device = &devices[index];
+        unsigned int page = CONTROLLERPAGES + index * DEVICEPAGES;
+        unsigned int i;
+
+        buffer_clear(device, sizeof (struct device));
+
+        device->controller = controller;
+        device->port = (hub) ? hub->port : port;
+        device->speed = speed;
+        device->maxpacket = getdefaultpacket(speed);
+        device->input = getpage(page + 0);
+        device->output = getpage(page + 1);
+        device->buffer = getpage(page + 3);
+        device->bulkbuffer = getpage(page + 6);
+        device->receivebuffer = getpage(page + 6 + BULKPAGES + INTERFACES);
+
+        for (i = 1; i < BULKPAGES; i++)
+            getpage(page + 6 + i);
+
+        initring(&device->control, getpage(page + 2));
+        initring(&device->bulkinring, getpage(page + 4));
+        initring(&device->bulkoutring, getpage(page + 5));
+
+        for (i = 0; i < INTERFACES; i++)
+            initring(&device->interfaces[i].interrupt, getpage(page + 6 + BULKPAGES + i));
+
+        if (hub)
+            setparent(device, hub, port);
+
+        device->slot = controller->commandresult.slot;
+
+        if (setupdevice(device))
+        {
+
+            if (device->nhubports)
+                starthub(device);
+
+            return device;
+
+        }
+
+        disableslot(controller, device->slot);
+
+        device->slot = 0;
 
     }
 
@@ -1107,62 +1334,7 @@ static struct device *enumerateport(struct controller *controller, unsigned int 
 
     unsigned int speed = resetport(controller, port);
 
-    if (speed)
-    {
-
-        unsigned int index;
-        unsigned int i;
-
-        for (index = 0; index < DEVICES; index++)
-        {
-
-            struct device *device = &devices[index];
-            unsigned int page = CONTROLLERPAGES + index * DEVICEPAGES;
-
-            if (device->slot)
-                continue;
-
-            if (!runcommand(controller, 0, TRB_TYPE(TRB_ENABLESLOT)))
-                return 0;
-
-            buffer_clear(device, sizeof (struct device));
-
-            device->controller = controller;
-            device->port = port;
-            device->speed = speed;
-            device->maxpacket = getdefaultpacket(speed);
-            device->input = getpage(page + 0);
-            device->output = getpage(page + 1);
-            device->buffer = getpage(page + 3);
-            device->bulkbuffer = getpage(page + 6);
-            device->receivebuffer = getpage(page + 6 + BULKPAGES + INTERFACES);
-
-            for (i = 1; i < BULKPAGES; i++)
-                getpage(page + 6 + i);
-
-            initring(&device->control, getpage(page + 2));
-            initring(&device->bulkinring, getpage(page + 4));
-            initring(&device->bulkoutring, getpage(page + 5));
-
-            for (i = 0; i < INTERFACES; i++)
-                initring(&device->interfaces[i].interrupt, getpage(page + 6 + BULKPAGES + i));
-
-            device->slot = controller->commandresult.slot;
-
-            if (setupdevice(device))
-                return device;
-
-            disableslot(controller, device->slot);
-
-            device->slot = 0;
-
-            return 0;
-
-        }
-
-    }
-
-    return 0;
+    return (speed) ? createdevice(controller, 0, port, speed) : 0;
 
 }
 
@@ -1176,101 +1348,259 @@ static void enumerate(struct controller *controller)
 
 }
 
+static void attachdevice(struct device *device)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < device->ninterfaces; i++)
+        base_attachdevice(USB_BUS, getid(device, i));
+
+}
+
+static void removedevice(struct device *device)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < DEVICES; i++)
+    {
+
+        if (devices[i].slot && devices[i].parent == device)
+            removedevice(&devices[i]);
+
+    }
+
+    spinlock_acquire(&spinlock);
+
+    if (resetting.hub == device)
+        resetting.hub = 0;
+
+    for (i = 0; i < device->ninterfaces; i++)
+        device->interfaces[i].callback = 0;
+
+    spinlock_release(&spinlock);
+
+    for (i = 0; i < device->ninterfaces; i++)
+        base_detachdevice(USB_BUS, getid(device, i));
+
+    spinlock_acquire(&spinlock);
+    disableslot(device->controller, device->slot);
+
+    device->slot = 0;
+
+    spinlock_release(&spinlock);
+
+}
+
 static void hotplugport(struct controller *controller, unsigned int port)
 {
 
     unsigned long portsc = controller->op + OP_PORTSC + (port - 1) * 0x10;
-    struct device *device;
-    unsigned int slot = 0;
-    unsigned int i;
+    struct device *removed = 0;
+    struct device *added = 0;
 
     spinlock_acquire(&spinlock);
 
     if (controller->portchanges[port])
     {
 
-        device = findport(controller, port);
+        struct device *device = findport(controller, port);
+        unsigned int connected = read32(portsc) & PORTSC_CCS;
 
-        if (!device && (read32(portsc) & PORTSC_CCS) && ticks - controller->porttimes[port] < DEBOUNCETICKS)
+        if (device || !connected || ticks - controller->porttimes[port] >= DEBOUNCETICKS)
         {
 
-            spinlock_release(&spinlock);
+            controller->portchanges[port] = 0;
 
-            return;
+            if (device && !connected)
+                removed = device;
+
+            if (!device && connected)
+                added = enumerateport(controller, port);
+
+            write32(portsc, (read32(portsc) & PORTSC_NEUTRAL) | PORTSC_CHANGES);
 
         }
 
-        controller->portchanges[port] = 0;
+    }
 
-        if (device && !(read32(portsc) & PORTSC_CCS))
+    spinlock_release(&spinlock);
+
+    if (removed)
+        removedevice(removed);
+
+    if (added)
+        attachdevice(added);
+
+}
+
+static struct device *findhubport(struct device *hub, unsigned int port)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < DEVICES; i++)
+    {
+
+        if (devices[i].slot && devices[i].parent == hub && devices[i].parentport == port)
+            return &devices[i];
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int getchildspeed(struct device *hub, unsigned int state)
+{
+
+    if (hub->speed >= SPEED_SUPER)
+        return SPEED_SUPER;
+
+    if (state & HUB_STATUS_LOWSPEED)
+        return SPEED_LOW;
+
+    return (state & HUB_STATUS_HIGHSPEED) ? SPEED_HIGH : SPEED_FULL;
+
+}
+
+static void clearchanges(struct device *hub, unsigned int port, unsigned int changes)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < HUB_CHANGES; i++)
+    {
+
+        if (changes & (1 << i))
+            runcontrol(hub, USB_REQUEST_OUT | USB_REQUEST_CLASS | HUB_PORT, HUB_CLEARFEATURE, changefeatures[i], port, 0, 0);
+
+    }
+
+}
+
+/* a device answers address 0 between its reset and its new address, so only one port is reset at a time */
+static struct device *resethubport(struct device *hub, unsigned int port, unsigned int state)
+{
+
+    if (resetting.hub == hub && resetting.port == port)
+    {
+
+        if ((state & HUB_STATUS_RESET) && resetting.tries < RESETTRIES)
         {
 
-            slot = device->slot;
+            resetting.tries++;
 
-            for (i = 0; i < device->ninterfaces; i++)
-                device->interfaces[i].callback = 0;
-
-        }
-
-        else if (!device && (read32(portsc) & PORTSC_CCS))
-        {
-
-            device = enumerateport(controller, port);
-
-            if (device)
-                slot = device->slot;
-
-            device = 0;
+            schedulehubport(hub, port, RESETTICKS);
 
         }
 
         else
         {
 
-            device = 0;
+            resetting.hub = 0;
+
+            if ((state & HUB_STATUS_ENABLED) && hub->depth < HUBDEPTH)
+                return createdevice(hub->controller, hub, port, getchildspeed(hub, state));
 
         }
 
-        write32(portsc, (read32(portsc) & PORTSC_NEUTRAL) | PORTSC_CHANGES);
+    }
+
+    else if (resetting.hub)
+    {
+
+        schedulehubport(hub, port, RESETTICKS);
 
     }
 
-    else
+    else if (runcontrol(hub, USB_REQUEST_OUT | USB_REQUEST_CLASS | HUB_PORT, HUB_SETFEATURE, HUB_FEATURE_RESET, port, 0, 0))
     {
 
-        device = 0;
+        resetting.hub = hub;
+        resetting.port = port;
+        resetting.tries = 0;
+
+        schedulehubport(hub, port, RESETTICKS);
+
+    }
+
+    return 0;
+
+}
+
+static void hotplughubport(struct device *hub, unsigned int port)
+{
+
+    struct hubport *hubport = &hub->hubports[port];
+    struct device *removed = 0;
+    struct device *added = 0;
+
+    spinlock_acquire(&spinlock);
+
+    if (hub->slot && hubport->pending && (int)(ticks - hubport->due) >= 0)
+    {
+
+        unsigned char status[4];
+
+        hubport->pending = 0;
+
+        if (runcontrol(hub, USB_REQUEST_IN | USB_REQUEST_CLASS | HUB_PORT, HUB_GETSTATUS, 0, port, 4, status))
+        {
+
+            struct device *device = findhubport(hub, port);
+            unsigned int state = status[0] | (status[1] << 8);
+            unsigned int changes = status[2] | (status[3] << 8);
+
+            clearchanges(hub, port, changes);
+
+            if (device)
+            {
+
+                if (!(state & HUB_STATUS_CONNECTED) || (changes & HUB_STATUS_CONNECTED))
+                {
+
+                    removed = device;
+
+                    schedulehubport(hub, port, DEBOUNCETICKS);
+
+                }
+
+            }
+
+            else if (state & HUB_STATUS_CONNECTED)
+            {
+
+                added = resethubport(hub, port, state);
+
+            }
+
+            else if (resetting.hub == hub && resetting.port == port)
+            {
+
+                resetting.hub = 0;
+
+            }
+
+        }
+
+        else if (resetting.hub == hub && resetting.port == port)
+        {
+
+            resetting.hub = 0;
+
+        }
 
     }
 
     spinlock_release(&spinlock);
 
-    if (!slot)
-        return;
+    if (removed)
+        removedevice(removed);
 
-    if (device)
-    {
-
-        for (i = 0; i < device->ninterfaces; i++)
-            base_detachdevice(USB_BUS, getid(device, i));
-
-        spinlock_acquire(&spinlock);
-        disableslot(controller, slot);
-
-        device->slot = 0;
-
-        spinlock_release(&spinlock);
-
-    }
-
-    else
-    {
-
-        device = finddevice(controller, slot);
-
-        for (i = 0; device && i < device->ninterfaces; i++)
-            base_attachdevice(USB_BUS, getid(device, i));
-
-    }
+    if (added)
+        attachdevice(added);
 
 }
 
@@ -1278,14 +1608,21 @@ static void hotplug(void)
 {
 
     unsigned int i;
+    unsigned int port;
 
     for (i = 0; i < ncontrollers; i++)
     {
 
-        unsigned int port;
-
         for (port = 1; port <= controllers[i].ports && port < 256; port++)
             hotplugport(&controllers[i], port);
+
+    }
+
+    for (i = 0; i < DEVICES; i++)
+    {
+
+        for (port = 1; devices[i].slot && port <= devices[i].nhubports; port++)
+            hotplughubport(&devices[i], port);
 
     }
 
@@ -1485,15 +1822,6 @@ static unsigned long getmmio(unsigned int id)
         return 0;
 
     return pci_getbar(id, 0);
-
-}
-
-static struct device *getdevice(unsigned int id)
-{
-
-    unsigned int index = id / 4 - 1;
-
-    return (id >= 4 && index < DEVICES && devices[index].slot) ? &devices[index] : 0;
 
 }
 
