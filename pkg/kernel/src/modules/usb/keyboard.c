@@ -19,12 +19,20 @@
 #define REPEATDELAY                     5
 #define EXTENDED                        0xE000
 #define SCANCODES                       102
+#define KEYBOARDS                       4
 
-static struct base_driver driver;
-static struct keyboard_interface keyboardinterface;
-static unsigned char previous[REPORTSIZE];
-static unsigned char repeatkey;
-static unsigned int repeatcount;
+struct keyboard
+{
+
+    struct base_driver driver;
+    struct keyboard_interface keyboardinterface;
+    unsigned char previous[REPORTSIZE];
+    unsigned char repeatkey;
+    unsigned int repeatcount;
+
+};
+
+static struct keyboard keyboards[KEYBOARDS];
 
 static unsigned short scancodes[SCANCODES] = {
     0x0000, 0x0000, 0x0000, 0x0000, 0x001E, 0x0030, 0x002E, 0x0020,
@@ -46,7 +54,24 @@ static unsigned short modifiers[] = {
     0x001D, 0x002A, 0x0038, 0xE05B, 0xE01D, 0x0036, 0xE038, 0xE05C
 };
 
-static unsigned int notify(unsigned short scancode, unsigned int pressed)
+static struct keyboard *getkeyboard(unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < KEYBOARDS; i++)
+    {
+
+        if (keyboards[i].driver.id == id)
+            return &keyboards[i];
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int notify(struct keyboard *keyboard, unsigned short scancode, unsigned int pressed)
 {
 
     if (!scancode)
@@ -56,9 +81,9 @@ static unsigned int notify(unsigned short scancode, unsigned int pressed)
     {
 
         if (scancode & EXTENDED)
-            keyboard_notifypress(&keyboardinterface, 0xE0);
+            keyboard_notifypress(&keyboard->keyboardinterface, 0xE0);
 
-        return keyboard_notifypress(&keyboardinterface, scancode & 0xFF);
+        return keyboard_notifypress(&keyboard->keyboardinterface, scancode & 0xFF);
 
     }
 
@@ -66,9 +91,9 @@ static unsigned int notify(unsigned short scancode, unsigned int pressed)
     {
 
         if (scancode & EXTENDED)
-            keyboard_notifyrelease(&keyboardinterface, 0xE0);
+            keyboard_notifyrelease(&keyboard->keyboardinterface, 0xE0);
 
-        keyboard_notifyrelease(&keyboardinterface, (scancode & 0xFF) | 0x80);
+        keyboard_notifyrelease(&keyboard->keyboardinterface, (scancode & 0xFF) | 0x80);
 
     }
 
@@ -100,18 +125,18 @@ static unsigned int haskey(unsigned char *report, unsigned char usage)
 
 }
 
-static void setleds(unsigned int id)
+static void setleds(struct keyboard *keyboard, unsigned int id)
 {
 
     unsigned char leds = 0;
 
-    if (keyboardinterface.locks & KEYS_LOCK_NUM)
+    if (keyboard->keyboardinterface.locks & KEYS_LOCK_NUM)
         leds |= LED_NUMLOCK;
 
-    if (keyboardinterface.locks & KEYS_LOCK_CAPS)
+    if (keyboard->keyboardinterface.locks & KEYS_LOCK_CAPS)
         leds |= LED_CAPSLOCK;
 
-    if (keyboardinterface.locks & KEYS_LOCK_SCROLL)
+    if (keyboard->keyboardinterface.locks & KEYS_LOCK_SCROLL)
         leds |= LED_SCROLLLOCK;
 
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETREPORT, REPORT_OUTPUT << 8, usb_getinterface(id), 1, &leds);
@@ -121,20 +146,20 @@ static void setleds(unsigned int id)
 static void onreport(unsigned int id, void *data, unsigned int count)
 {
 
-    if (count >= REPORTSIZE)
+    struct keyboard *keyboard = getkeyboard(id);
+    unsigned char *report = data;
+
+    if (keyboard && count >= REPORTSIZE && report[2] != 0x01)
     {
 
-        unsigned char *report = data;
+        unsigned char *previous = keyboard->previous;
         unsigned int i;
-
-        if (report[2] == 0x01)
-            return;
 
         if (buffer_match(report, previous, REPORTSIZE))
         {
 
-            if (repeatkey && ++repeatcount >= REPEATDELAY)
-                notify(getscancode(repeatkey), 1);
+            if (keyboard->repeatkey && ++keyboard->repeatcount >= REPEATDELAY)
+                notify(keyboard, getscancode(keyboard->repeatkey), 1);
 
             return;
 
@@ -146,7 +171,7 @@ static void onreport(unsigned int id, void *data, unsigned int count)
             unsigned int bit = 1 << i;
 
             if ((report[0] & bit) != (previous[0] & bit))
-                notify(modifiers[i], report[0] & bit);
+                notify(keyboard, modifiers[i], report[0] & bit);
 
         }
 
@@ -156,10 +181,10 @@ static void onreport(unsigned int id, void *data, unsigned int count)
             if (previous[i] && !haskey(report, previous[i]))
             {
 
-                notify(getscancode(previous[i]), 0);
+                notify(keyboard, getscancode(previous[i]), 0);
 
-                if (previous[i] == repeatkey)
-                    repeatkey = 0;
+                if (previous[i] == keyboard->repeatkey)
+                    keyboard->repeatkey = 0;
 
             }
 
@@ -171,11 +196,11 @@ static void onreport(unsigned int id, void *data, unsigned int count)
             if (report[i] && !haskey(previous, report[i]))
             {
 
-                if (notify(getscancode(report[i]), 1))
-                    setleds(id);
+                if (notify(keyboard, getscancode(report[i]), 1))
+                    setleds(keyboard, id);
 
-                repeatkey = report[i];
-                repeatcount = 0;
+                keyboard->repeatkey = report[i];
+                keyboard->repeatcount = 0;
 
             }
 
@@ -190,7 +215,7 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    keyboard_initinterface(&keyboardinterface);
+    keyboard_initinterface(&getkeyboard(id)->keyboardinterface);
 
 }
 
@@ -208,17 +233,19 @@ static void driver_reset(unsigned int id)
 
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPROTOCOL, 0, interface, 0, 0);
     usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETIDLE, IDLE << 8, interface, 0, 0);
-    setleds(id);
+    setleds(getkeyboard(id), id);
 
 }
 
 static void driver_attach(unsigned int id)
 {
 
-    repeatkey = 0;
+    struct keyboard *keyboard = getkeyboard(id);
 
-    buffer_clear(previous, REPORTSIZE);
-    keyboard_registerinterface(&keyboardinterface);
+    keyboard->repeatkey = 0;
+
+    buffer_clear(keyboard->previous, REPORTSIZE);
+    keyboard_registerinterface(&keyboard->keyboardinterface);
     usb_listen(id, onreport);
 
 }
@@ -227,28 +254,37 @@ static void driver_detach(unsigned int id)
 {
 
     usb_unlisten(id);
-    keyboard_unregisterinterface(&keyboardinterface);
+    keyboard_unregisterinterface(&getkeyboard(id)->keyboardinterface);
 
 }
 
 void module_init(void)
 {
 
-    base_initdriver(&driver, "usbkeyboard", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    unsigned int i;
+
+    for (i = 0; i < KEYBOARDS; i++)
+        base_initdriver(&keyboards[i].driver, "usbkeyboard", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < KEYBOARDS; i++)
+        base_registerdriver(&keyboards[i].driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < KEYBOARDS; i++)
+        base_unregisterdriver(&keyboards[i].driver);
 
 }
 

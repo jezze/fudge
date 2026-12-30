@@ -21,6 +21,7 @@
 #define CSW_OK                          0
 #define CSW_PHASEERROR                  2
 #define REQUEST_RESET                   0xFF
+#define DISKS                           4
 
 struct cbw
 {
@@ -45,14 +46,55 @@ struct csw
 
 } __attribute__((packed));
 
-static struct base_driver driver;
-static struct block_interface blockinterface;
-static struct spinlock spinlock;
-static unsigned int tag;
-static unsigned int ready;
-static unsigned int failures;
+struct disk
+{
 
-static unsigned int readstatus(unsigned int id, struct csw *csw)
+    struct base_driver driver;
+    struct block_interface blockinterface;
+    unsigned int tag;
+    unsigned int ready;
+    unsigned int failures;
+
+};
+
+static struct disk disks[DISKS];
+static struct spinlock spinlock;
+
+static struct disk *getdisk(unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < DISKS; i++)
+    {
+
+        if (disks[i].driver.id == id)
+            return &disks[i];
+
+    }
+
+    return 0;
+
+}
+
+static struct disk *getsessiondisk(struct block_session *session)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < DISKS; i++)
+    {
+
+        if (session == block_getsession(&disks[i].blockinterface))
+            return &disks[i];
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int readstatus(struct disk *disk, struct csw *csw)
 {
 
     unsigned int i;
@@ -60,8 +102,8 @@ static unsigned int readstatus(unsigned int id, struct csw *csw)
     for (i = 0; i < TRIES; i++)
     {
 
-        if (usb_bulk(id, 1, csw, sizeof (struct csw)) == sizeof (struct csw))
-            return csw->signature == CSW_SIGNATURE && csw->tag == tag && csw->status < CSW_PHASEERROR;
+        if (usb_bulk(disk->driver.id, 1, csw, sizeof (struct csw)) == sizeof (struct csw))
+            return csw->signature == CSW_SIGNATURE && csw->tag == disk->tag && csw->status < CSW_PHASEERROR;
 
     }
 
@@ -70,10 +112,10 @@ static unsigned int readstatus(unsigned int id, struct csw *csw)
 }
 
 /* the status follows the data even if there was less of it or an error, without it the next command would be out of step; a device that keeps failing is given up, since every timeout stops everything else */
-static unsigned int command(unsigned int id, unsigned char *cb, unsigned int cblength, unsigned int in, void *data, unsigned int length)
+static unsigned int command(struct disk *disk, unsigned char *cb, unsigned int cblength, unsigned int in, void *data, unsigned int length)
 {
 
-    if (failures < FAILURES)
+    if (disk->failures < FAILURES)
     {
 
         struct cbw cbw;
@@ -81,23 +123,23 @@ static unsigned int command(unsigned int id, unsigned char *cb, unsigned int cbl
         buffer_clear(&cbw, sizeof (struct cbw));
 
         cbw.signature = CBW_SIGNATURE;
-        cbw.tag = ++tag;
+        cbw.tag = ++disk->tag;
         cbw.length = length;
         cbw.flags = (in) ? 0x80 : 0x00;
         cbw.cblength = cblength;
 
         buffer_copy(cbw.cb, cb, cblength);
 
-        if (usb_bulk(id, 0, &cbw, sizeof (struct cbw)) == sizeof (struct cbw))
+        if (usb_bulk(disk->driver.id, 0, &cbw, sizeof (struct cbw)) == sizeof (struct cbw))
         {
 
-            unsigned int transferred = (length) ? usb_bulk(id, in, data, length) : 0;
+            unsigned int transferred = (length) ? usb_bulk(disk->driver.id, in, data, length) : 0;
             struct csw csw;
 
-            if (readstatus(id, &csw))
+            if (readstatus(disk, &csw))
             {
 
-                failures = 0;
+                disk->failures = 0;
 
                 return csw.status == CSW_OK && transferred == length;
 
@@ -105,10 +147,10 @@ static unsigned int command(unsigned int id, unsigned char *cb, unsigned int cbl
 
         }
 
-        failures++;
+        disk->failures++;
 
-        usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_RESET, 0, usb_getinterface(id), 0, 0);
-        usb_resetbulk(id);
+        usb_control(disk->driver.id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_RESET, 0, usb_getinterface(disk->driver.id), 0, 0);
+        usb_resetbulk(disk->driver.id);
 
     }
 
@@ -116,7 +158,7 @@ static unsigned int command(unsigned int id, unsigned char *cb, unsigned int cbl
 
 }
 
-static unsigned int testready(unsigned int id)
+static unsigned int testready(struct disk *disk)
 {
 
     unsigned int i;
@@ -128,10 +170,10 @@ static unsigned int testready(unsigned int id)
         unsigned char sense[18];
         unsigned char request[6] = {SCSI_REQUESTSENSE, 0, 0, 0, sizeof (sense), 0};
 
-        if (command(id, cb, sizeof (cb), 0, 0, 0))
+        if (command(disk, cb, sizeof (cb), 0, 0, 0))
             return 1;
 
-        command(id, request, sizeof (request), 1, sense, sizeof (sense));
+        command(disk, request, sizeof (request), 1, sense, sizeof (sense));
 
     }
 
@@ -139,25 +181,25 @@ static unsigned int testready(unsigned int id)
 
 }
 
-static unsigned int readcapacity(unsigned int id)
+static unsigned int readcapacity(struct disk *disk)
 {
 
     unsigned char cb[10] = {SCSI_READCAPACITY};
     unsigned char data[8];
 
-    if (!command(id, cb, sizeof (cb), 1, data, sizeof (data)))
+    if (!command(disk, cb, sizeof (cb), 1, data, sizeof (data)))
         return 0;
 
-    blockinterface.blockcount = (((unsigned int)data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3]) + 1;
+    disk->blockinterface.blockcount = (((unsigned int)data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3]) + 1;
 
     return ((unsigned int)data[4] << 24) | (data[5] << 16) | (data[6] << 8) | data[7];
 
 }
 
-static unsigned int transfer(unsigned int id, unsigned int write, unsigned int block, void *data, unsigned int count)
+static unsigned int transfer(struct disk *disk, unsigned int write, unsigned int block, void *data, unsigned int count)
 {
 
-    unsigned int blocks = count / blockinterface.blocksize;
+    unsigned int blocks = count / disk->blockinterface.blocksize;
     unsigned char cb[10];
 
     buffer_clear(cb, sizeof (cb));
@@ -170,11 +212,11 @@ static unsigned int transfer(unsigned int id, unsigned int write, unsigned int b
     cb[7] = blocks >> 8;
     cb[8] = blocks;
 
-    return command(id, cb, sizeof (cb), !write, data, count);
+    return command(disk, cb, sizeof (cb), !write, data, count);
 
 }
 
-static unsigned int trytransfer(unsigned int id, unsigned int write, unsigned int block, void *data, unsigned int count)
+static unsigned int trytransfer(struct disk *disk, unsigned int write, unsigned int block, void *data, unsigned int count)
 {
 
     unsigned int i;
@@ -182,7 +224,7 @@ static unsigned int trytransfer(unsigned int id, unsigned int write, unsigned in
     for (i = 0; i < TRIES; i++)
     {
 
-        if (transfer(id, write, block, data, count))
+        if (transfer(disk, write, block, data, count))
             return 1;
 
     }
@@ -194,8 +236,9 @@ static unsigned int trytransfer(unsigned int id, unsigned int write, unsigned in
 static unsigned int blockinterface_startsession(struct block_session *session)
 {
 
+    struct disk *disk = getsessiondisk(session);
     unsigned char *buffer = (unsigned char *)session->buffer;
-    unsigned int blocksize = blockinterface.blocksize;
+    unsigned int blocksize = disk->blockinterface.blocksize;
     unsigned int count = (session->count > PAGE_SIZE) ? PAGE_SIZE : session->count;
     unsigned int offset;
 
@@ -208,7 +251,7 @@ static unsigned int blockinterface_startsession(struct block_session *session)
 
         unsigned int length = (count - offset > TRANSFERSIZE) ? TRANSFERSIZE : count - offset;
 
-        if (!trytransfer(driver.id, session->type == BLOCK_TYPE_WRITE, session->sector / (blocksize / MESSAGE_SECTORSIZE) + offset / blocksize, buffer + offset, length))
+        if (!trytransfer(disk, session->type == BLOCK_TYPE_WRITE, session->sector / (blocksize / MESSAGE_SECTORSIZE) + offset / blocksize, buffer + offset, length))
             break;
 
     }
@@ -216,7 +259,7 @@ static unsigned int blockinterface_startsession(struct block_session *session)
     session->count = (offset < count) ? offset : count;
 
     spinlock_release(&spinlock);
-    block_session_done(&blockinterface, session);
+    block_session_done(&disk->blockinterface, session);
 
     return MESSAGE_OK;
 
@@ -225,7 +268,7 @@ static unsigned int blockinterface_startsession(struct block_session *session)
 static void driver_init(unsigned int id)
 {
 
-    block_initinterface(&blockinterface, 0, blockinterface_startsession);
+    block_initinterface(&getdisk(id)->blockinterface, 0, blockinterface_startsession);
 
 }
 
@@ -239,52 +282,65 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 static void driver_reset(unsigned int id)
 {
 
-    failures = 0;
-    ready = testready(id);
+    struct disk *disk = getdisk(id);
 
-    if (ready)
-        blockinterface.blocksize = readcapacity(id);
+    disk->failures = 0;
+    disk->ready = testready(disk);
 
-    ready = ready && blockinterface.blocksize >= MESSAGE_SECTORSIZE;
+    if (disk->ready)
+        disk->blockinterface.blocksize = readcapacity(disk);
+
+    disk->ready = disk->ready && disk->blockinterface.blocksize >= MESSAGE_SECTORSIZE;
 
 }
 
 static void driver_attach(unsigned int id)
 {
 
-    if (!ready)
-        return;
+    struct disk *disk = getdisk(id);
 
-    block_registerinterface(&blockinterface);
+    if (disk->ready)
+        block_registerinterface(&disk->blockinterface);
 
 }
 
 static void driver_detach(unsigned int id)
 {
 
-    if (ready)
-        block_unregisterinterface(&blockinterface);
+    struct disk *disk = getdisk(id);
+
+    if (disk->ready)
+        block_unregisterinterface(&disk->blockinterface);
 
 }
 
 void module_init(void)
 {
 
-    base_initdriver(&driver, "usbblock", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    unsigned int i;
+
+    for (i = 0; i < DISKS; i++)
+        base_initdriver(&disks[i].driver, "usbblock", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < DISKS; i++)
+        base_registerdriver(&disks[i].driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < DISKS; i++)
+        base_unregisterdriver(&disks[i].driver);
 
 }
 

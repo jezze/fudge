@@ -34,6 +34,7 @@
 #define HID_USAGE_X                     0x00010030
 #define HID_USAGE_HAT                   0x00010039
 #define HID_USAGE_BUTTON1               0x00090001
+#define PADS                            4
 #define AXES                            6
 #define AXIS_X                          0
 #define AXIS_Y                          1
@@ -69,6 +70,15 @@ struct hidpad
 
 };
 
+struct pad
+{
+
+    struct base_driver driver;
+    struct gamepad_interface gamepadinterface;
+    struct hidpad hidpad;
+
+};
+
 struct parser
 {
 
@@ -90,12 +100,28 @@ struct parser
 
 };
 
-static struct base_driver driver;
-static struct gamepad_interface gamepadinterface;
+static struct pad pads[PADS];
 static struct hidpad hidpad;
 static struct parser parser;
 static unsigned char descriptor[DESCRIPTORSIZE];
 static unsigned char hats[HATS] = {UP, UP | RIGHT, RIGHT, DOWN | RIGHT, DOWN, DOWN | LEFT, LEFT, UP | LEFT};
+
+static struct pad *getpad(unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+    {
+
+        if (pads[i].driver.id == id)
+            return &pads[i];
+
+    }
+
+    return 0;
+
+}
 
 static int getsigned(unsigned int value, unsigned int size)
 {
@@ -383,13 +409,15 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 {
 
     unsigned char *report = data;
-    unsigned int start = (hidpad.usesids) ? 1 : 0;
+    struct pad *pad = getpad(id);
+    unsigned int start = (pad && pad->hidpad.usesids) ? 1 : 0;
 
-    if (count > start && (!start || report[0] == hidpad.reportid))
+    if (pad && count > start && (!start || report[0] == pad->hidpad.reportid))
     {
 
         struct gamepad_frame frame;
-        struct field *axes = hidpad.axes;
+        struct hidpad *hidpad = &pad->hidpad;
+        struct field *axes = hidpad->axes;
         unsigned int swapped = isswapped(axes);
         unsigned int i;
 
@@ -405,12 +433,12 @@ static void onreport(unsigned int id, void *data, unsigned int count)
         frame.directions = 0;
         frame.buttons = 0;
 
-        if (hidpad.hat.found)
+        if (hidpad->hat.found)
         {
 
-            unsigned int hat = getvalue(report, count, &hidpad.hat);
+            unsigned int hat = getvalue(report, count, &hidpad->hat);
 
-            if (hat < HATS && hat <= hidpad.hat.range)
+            if (hat < HATS && hat <= hidpad->hat.range)
                 frame.directions = hats[hat];
 
         }
@@ -418,12 +446,12 @@ static void onreport(unsigned int id, void *data, unsigned int count)
         for (i = 0; i < GAMEPAD_BUTTONS; i++)
         {
 
-            if (hidpad.buttons[i].found && getvalue(report, count, &hidpad.buttons[i]))
+            if (hidpad->buttons[i].found && getvalue(report, count, &hidpad->buttons[i]))
                 frame.buttons |= 1 << i;
 
         }
 
-        gamepad_notifyframe(&gamepadinterface, &frame);
+        gamepad_notifyframe(&pad->gamepadinterface, &frame);
 
     }
 
@@ -432,7 +460,10 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    gamepad_initinterface(&gamepadinterface);
+    struct pad *pad = getpad(id);
+
+    gamepad_initinterface(&pad->gamepadinterface);
+    buffer_copy(&pad->hidpad, &hidpad, sizeof (struct hidpad));
 
 }
 
@@ -471,7 +502,7 @@ static void driver_reset(unsigned int id)
 static void driver_attach(unsigned int id)
 {
 
-    gamepad_registerinterface(&gamepadinterface);
+    gamepad_registerinterface(&getpad(id)->gamepadinterface);
     usb_listen(id, onreport);
 
 }
@@ -480,28 +511,37 @@ static void driver_detach(unsigned int id)
 {
 
     usb_unlisten(id);
-    gamepad_unregisterinterface(&gamepadinterface);
+    gamepad_unregisterinterface(&getpad(id)->gamepadinterface);
 
 }
 
 void module_init(void)
 {
 
-    base_initdriver(&driver, "usbgamepad", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+        base_initdriver(&pads[i].driver, "usbgamepad", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+        base_registerdriver(&pads[i].driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+        base_unregisterdriver(&pads[i].driver);
 
 }
 

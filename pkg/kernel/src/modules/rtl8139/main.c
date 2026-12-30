@@ -237,7 +237,7 @@ static void handleirq(unsigned int irq)
 
 }
 
-static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
+static unsigned int ethernetinterface_send(struct ethernet_interface *interface, void *buffer, unsigned int count)
 {
 
     unsigned int status = (0x3F << 16) | (count & 0x1FFF);

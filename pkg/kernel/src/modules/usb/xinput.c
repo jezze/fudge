@@ -10,11 +10,36 @@
 #define REPORT_INPUT                    0x00
 #define REPORTSIZE                      14
 #define BUTTONS                         11
+#define PADS                            4
 
-static struct base_driver driver;
-static struct gamepad_interface gamepadinterface;
+struct pad
+{
+
+    struct base_driver driver;
+    struct gamepad_interface gamepadinterface;
+
+};
+
+static struct pad pads[PADS];
 /* A, B, X, Y, left and right shoulder, back, start, left and right stick, guide */
 static unsigned char bits[BUTTONS] = {12, 13, 14, 15, 8, 9, 5, 4, 6, 7, 10};
+
+static struct pad *getpad(unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+    {
+
+        if (pads[i].driver.id == id)
+            return &pads[i];
+
+    }
+
+    return 0;
+
+}
 
 static int getaxis(unsigned char *report, unsigned int offset)
 {
@@ -28,9 +53,10 @@ static int getaxis(unsigned char *report, unsigned int offset)
 static void onreport(unsigned int id, void *data, unsigned int count)
 {
 
+    struct pad *pad = getpad(id);
     unsigned char *report = data;
 
-    if (count >= REPORTSIZE && report[0] == REPORT_INPUT)
+    if (pad && count >= REPORTSIZE && report[0] == REPORT_INPUT)
     {
 
         struct gamepad_frame frame;
@@ -49,7 +75,7 @@ static void onreport(unsigned int id, void *data, unsigned int count)
         for (i = 0; i < BUTTONS; i++)
             frame.buttons |= ((held >> bits[i]) & 1) << i;
 
-        gamepad_notifyframe(&gamepadinterface, &frame);
+        gamepad_notifyframe(&pad->gamepadinterface, &frame);
 
     }
 
@@ -58,7 +84,7 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 static void driver_init(unsigned int id)
 {
 
-    gamepad_initinterface(&gamepadinterface);
+    gamepad_initinterface(&getpad(id)->gamepadinterface);
 
 }
 
@@ -77,7 +103,7 @@ static void driver_reset(unsigned int id)
 static void driver_attach(unsigned int id)
 {
 
-    gamepad_registerinterface(&gamepadinterface);
+    gamepad_registerinterface(&getpad(id)->gamepadinterface);
     usb_listen(id, onreport);
 
 }
@@ -86,28 +112,37 @@ static void driver_detach(unsigned int id)
 {
 
     usb_unlisten(id);
-    gamepad_unregisterinterface(&gamepadinterface);
+    gamepad_unregisterinterface(&getpad(id)->gamepadinterface);
 
 }
 
 void module_init(void)
 {
 
-    base_initdriver(&driver, "usbxinput", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+        base_initdriver(&pads[i].driver, "usbxinput", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+        base_registerdriver(&pads[i].driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < PADS; i++)
+        base_unregisterdriver(&pads[i].driver);
 
 }
 

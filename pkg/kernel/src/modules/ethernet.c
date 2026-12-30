@@ -11,7 +11,7 @@ static unsigned int ondata(struct ethernet_interface *interface, struct message 
     if (interface->send)
     {
 
-        interface->send(message->data, message->length);
+        interface->send(interface, message->data, message->length);
 
         return MESSAGE_OK;
 
@@ -79,7 +79,7 @@ void ethernet_unregisterinterface(struct ethernet_interface *interface)
 
 }
 
-void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
+void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(struct ethernet_interface *interface, void *buffer, unsigned int count))
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, place);

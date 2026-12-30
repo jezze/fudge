@@ -33,6 +33,7 @@
 #define NOTIFICATION_TYPE               0xA1
 #define NOTIFICATION_CONNECTION         0x00
 #define NOTIFICATIONSIZE                8
+#define ADAPTERS                        2
 
 struct functions
 {
@@ -49,11 +50,52 @@ struct frame
 
 };
 
-static struct base_driver driver;
-static struct ethernet_interface ethernetinterface;
-static unsigned char txbuffer[FRAMESIZE + 1];
-static unsigned char mac[MACSIZE];
-static unsigned int ready;
+struct adapter
+{
+
+    struct base_driver driver;
+    struct ethernet_interface ethernetinterface;
+    unsigned char txbuffer[FRAMESIZE + 1];
+    unsigned char mac[MACSIZE];
+    unsigned int ready;
+
+};
+
+static struct adapter adapters[ADAPTERS];
+
+static struct adapter *getadapter(unsigned int id)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < ADAPTERS; i++)
+    {
+
+        if (adapters[i].driver.id == id)
+            return &adapters[i];
+
+    }
+
+    return 0;
+
+}
+
+static struct adapter *getinterfaceadapter(struct ethernet_interface *interface)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < ADAPTERS; i++)
+    {
+
+        if (interface == &adapters[i].ethernetinterface)
+            return &adapters[i];
+
+    }
+
+    return 0;
+
+}
 
 static unsigned int readconfiguration(unsigned int id, unsigned int index, unsigned char *configuration)
 {
@@ -155,7 +197,7 @@ static unsigned int gethex(unsigned char c)
 
 }
 
-static unsigned int readmac(unsigned int id, unsigned int index)
+static unsigned int readmac(unsigned int id, unsigned int index, unsigned char *mac)
 {
 
     unsigned char languages[LANGUAGESIZE];
@@ -191,49 +233,55 @@ static unsigned int readmac(unsigned int id, unsigned int index)
 static void onreceive(unsigned int id, void *data, unsigned int count)
 {
 
+    struct adapter *adapter = getadapter(id);
     struct frame *frame = data;
 
-    if (count < MACSIZE)
-        return;
-
-    if ((frame->destination[0] & 1) || buffer_match(frame->destination, mac, MACSIZE))
-        ethernet_notifydata(&ethernetinterface, data, count);
+    if (adapter && count >= MACSIZE && ((frame->destination[0] & 1) || buffer_match(frame->destination, adapter->mac, MACSIZE)))
+        ethernet_notifydata(&adapter->ethernetinterface, data, count);
 
 }
 
 static void onnotification(unsigned int id, void *data, unsigned int count)
 {
 
+    struct adapter *adapter = getadapter(id);
     unsigned char *notification = data;
 
-    if (count >= NOTIFICATIONSIZE && notification[0] == NOTIFICATION_TYPE && notification[1] == NOTIFICATION_CONNECTION)
-        ethernet_setconnected(&ethernetinterface, notification[2] & 1);
+    if (adapter && count >= NOTIFICATIONSIZE && notification[0] == NOTIFICATION_TYPE && notification[1] == NOTIFICATION_CONNECTION)
+        ethernet_setconnected(&adapter->ethernetinterface, notification[2] & 1);
 
 }
 
-static unsigned int ethernetinterface_send(void *buffer, unsigned int count)
+static unsigned int ethernetinterface_send(struct ethernet_interface *interface, void *buffer, unsigned int count)
 {
 
-    unsigned int length = count;
+    struct adapter *adapter = getinterfaceadapter(interface);
 
-    if (!ready || count > FRAMESIZE)
-        return 0;
-
-    buffer_copy(txbuffer, buffer, count);
-
-    if (length < MINFRAMESIZE)
+    if (adapter && adapter->ready && count <= FRAMESIZE)
     {
 
-        buffer_clear(txbuffer + length, MINFRAMESIZE - length);
+        unsigned char *txbuffer = adapter->txbuffer;
+        unsigned int length = count;
 
-        length = MINFRAMESIZE;
+        buffer_copy(txbuffer, buffer, count);
+
+        if (length < MINFRAMESIZE)
+        {
+
+            buffer_clear(txbuffer + length, MINFRAMESIZE - length);
+
+            length = MINFRAMESIZE;
+
+        }
+
+        if (length % PACKETMULTIPLE == 0)
+            txbuffer[length++] = 0;
+
+        return (usb_bulk(adapter->driver.id, 0, txbuffer, length) == length) ? count : 0;
 
     }
 
-    if (length % PACKETMULTIPLE == 0)
-        txbuffer[length++] = 0;
-
-    return (usb_bulk(driver.id, 0, txbuffer, length) == length) ? count : 0;
+    return 0;
 
 }
 
@@ -252,77 +300,80 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 static void driver_reset(unsigned int id)
 {
 
+    struct adapter *adapter = getadapter(id);
     struct functions functions = findfunctions(id);
 
-    ready = 0;
+    adapter->ready = functions.data && readmac(id, functions.macstring, adapter->mac) && usb_control(id, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_INTERFACE, REQUEST_SETINTERFACE, 1, functions.data, 0, 0);
 
-    if (!functions.data || !readmac(id, functions.macstring))
-        return;
-
-    if (!usb_control(id, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_INTERFACE, REQUEST_SETINTERFACE, 1, functions.data, 0, 0))
-        return;
-
-    if (!usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPACKETFILTER, FILTER_PROMISCUOUS | FILTER_ALLMULTICAST | FILTER_DIRECTED | FILTER_BROADCAST, usb_getinterface(id), 0, 0))
+    if (adapter->ready && !usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_SETPACKETFILTER, FILTER_PROMISCUOUS | FILTER_ALLMULTICAST | FILTER_DIRECTED | FILTER_BROADCAST, usb_getinterface(id), 0, 0))
         debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "usbnetwork: packet filter not set");
-
-    ready = 1;
 
 }
 
 static void driver_attach(unsigned int id)
 {
 
-    if (!ready)
-        return;
+    struct adapter *adapter = getadapter(id);
 
-    if (!usb_listenbulk(id, onreceive))
+    adapter->ready = adapter->ready && usb_listenbulk(id, onreceive);
+
+    if (adapter->ready)
     {
 
-        ready = 0;
-
-        return;
+        ethernet_initinterface(&adapter->ethernetinterface, ethernetinterface_send);
+        buffer_copy(adapter->ethernetinterface.state->address, adapter->mac, MACSIZE);
+        ethernet_registerinterface(&adapter->ethernetinterface);
+        usb_listen(id, onnotification);
 
     }
-
-    ethernet_initinterface(&ethernetinterface, ethernetinterface_send);
-    buffer_copy(ethernetinterface.state->address, mac, MACSIZE);
-    ethernet_registerinterface(&ethernetinterface);
-    usb_listen(id, onnotification);
 
 }
 
 static void driver_detach(unsigned int id)
 {
 
-    if (!ready)
-        return;
+    struct adapter *adapter = getadapter(id);
 
-    usb_unlisten(id);
-    ethernet_unregisterinterface(&ethernetinterface);
-    usb_unlistenbulk(id);
+    if (adapter->ready)
+    {
 
-    ready = 0;
+        usb_unlisten(id);
+        ethernet_unregisterinterface(&adapter->ethernetinterface);
+        usb_unlistenbulk(id);
+
+        adapter->ready = 0;
+
+    }
 
 }
 
 void module_init(void)
 {
 
-    base_initdriver(&driver, "usbnetwork", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    unsigned int i;
+
+    for (i = 0; i < ADAPTERS; i++)
+        base_initdriver(&adapters[i].driver, "usbnetwork", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < ADAPTERS; i++)
+        base_registerdriver(&adapters[i].driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    unsigned int i;
+
+    for (i = 0; i < ADAPTERS; i++)
+        base_unregisterdriver(&adapters[i].driver);
 
 }
 
