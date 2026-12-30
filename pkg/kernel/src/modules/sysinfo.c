@@ -523,7 +523,7 @@ static unsigned int onreadrequest(struct message *message)
     if (request)
     {
 
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
         unsigned int total;
 
         if (!borrowed)

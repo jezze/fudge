@@ -5,6 +5,9 @@
 #include "service.h"
 #include "unit.h"
 #include "mailbox.h"
+#include "task.h"
+#include "core.h"
+#include "pool.h"
 #include "page.h"
 #include "namesrv.h"
 
@@ -124,7 +127,7 @@ static unsigned int onreadrequest(struct message *message)
     {
 
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
 
         if (borrowed)
         {

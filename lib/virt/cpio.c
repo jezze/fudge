@@ -314,7 +314,7 @@ static unsigned int onreadrequest(struct message *message)
 
         struct cpio_header *header = (isheader(request->id)) ? getheader(request->id) : 0;
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
         unsigned int total = 0;
 
         if (!borrowed)
@@ -402,7 +402,7 @@ static unsigned int onwriterequest(struct message *message)
     {
 
         struct cpio_header *header = (isheader(request->id)) ? getheader(request->id) : 0;
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
 
         response.count = 0;
 

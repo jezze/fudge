@@ -65,7 +65,7 @@ static unsigned int onblockrequest(struct block_interface *interface, struct mes
     {
 
         struct block_session *session = &interface->sessions[0];
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
 
         if (!borrowed)
             return MESSAGE_FAILED;

@@ -167,7 +167,7 @@ static void unloadtask(unsigned int itask)
         inodes[i] = closechannel(itask, i);
 
     memsrv_untask((struct mmap_header *)task->mmap);
-    page_untask(itask);
+    page_untask(task);
     task_load(task, 0, 0, 0);
 
     for (i = 0; i < MESSAGE_CHANNELS; i++)

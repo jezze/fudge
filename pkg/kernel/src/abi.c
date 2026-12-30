@@ -160,7 +160,7 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
-static unsigned int placepage(unsigned int itask, unsigned int target, struct message *message)
+static unsigned int placepage(struct task *task, unsigned int target, struct message *message)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
@@ -169,22 +169,22 @@ static unsigned int placepage(unsigned int itask, unsigned int target, struct me
     if (mailbox)
     {
 
-        status = page_send(itask, message->page, mailbox, message->type, message->length, message->source);
+        status = page_send(task, message->page, mailbox, message->type, message->length, message->source);
 
         if (status != MESSAGE_OK)
-            page_free(itask, message->page);
+            page_free(task, message->page);
 
     }
 
     else
     {
 
-        void *borrowed = page_borrow(message->source, message->page);
+        void *borrowed = page_borrow(task, message->page);
 
         status = (borrowed) ? node_place(message->source, target, message->type, message->length, borrowed) : MESSAGE_FAILED;
 
         if (status != MESSAGE_RETRY)
-            page_free(itask, message->page);
+            page_free(task, message->page);
 
     }
 
@@ -192,17 +192,17 @@ static unsigned int placepage(unsigned int itask, unsigned int target, struct me
 
 }
 
-static unsigned int placedata(unsigned int itask, unsigned int target, struct message *message)
+static unsigned int placedata(struct task *task, unsigned int target, struct message *message)
 {
 
-    message->page = page_alloc(itask);
+    message->page = page_alloc(task);
 
     if (message->page)
     {
 
-        buffer_copy(page_borrow(message->source, message->page), message->data, message->length);
+        buffer_copy(page_borrow(task, message->page), message->data, message->length);
 
-        return placepage(itask, target, message);
+        return placepage(task, target, message);
 
     }
 
@@ -210,17 +210,17 @@ static unsigned int placedata(unsigned int itask, unsigned int target, struct me
 
 }
 
-static unsigned int placemessage(unsigned int itask, unsigned int target, struct message *message)
+static unsigned int placemessage(struct task *task, unsigned int target, struct message *message)
 {
 
     if (message->page)
-        return placepage(itask, target, message);
+        return placepage(task, target, message);
 
     if (message_isdata(message->type) && message->length > PAGE_SIZE)
         return MESSAGE_FAILED;
 
     if (message_isdata(message->type) && pool_getnodemailbox(target))
-        return placedata(itask, target, message);
+        return placedata(task, target, message);
 
     return node_place(message->source, target, message->type, message->length, message->data);
 
@@ -230,6 +230,7 @@ static unsigned int place(unsigned int itask, void *stack)
 {
 
     struct {void *caller; unsigned int ichannel; unsigned int target; unsigned int event; unsigned int count; void *data; unsigned int page;} *args = stack;
+    struct task *task = pool_gettask(itask);
 
     if ((args->page && args->count <= PAGE_SIZE) || (args->data && args->count && checkargs(args->data, args->count)) || (!args->data && !args->count))
     {
@@ -250,7 +251,7 @@ static unsigned int place(unsigned int itask, void *stack)
                 message_init(&message, args->event, mailbox->node.inode, args->count, args->data);
 
                 message.page = args->page;
-                status = placemessage(itask, args->target, &message);
+                status = placemessage(task, args->target, &message);
 
             }
 
@@ -258,7 +259,7 @@ static unsigned int place(unsigned int itask, void *stack)
                 mailbox_release(mailbox, args->target);
 
             if (status == MESSAGE_RETRY)
-                task_signal(pool_gettask(itask), TASK_SIGNAL_YIELD);
+                task_signal(task, TASK_SIGNAL_YIELD);
 
             return (targetbox || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
 
@@ -269,7 +270,7 @@ static unsigned int place(unsigned int itask, void *stack)
     else
         debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "place check failed");
 
-    page_free(itask, args->page);
+    page_free(task, args->page);
 
     return MESSAGE_FAILED;
 
@@ -310,7 +311,7 @@ static unsigned int announce(unsigned int itask, void *stack)
 static unsigned int pagealloc(unsigned int itask, void *stack)
 {
 
-    return page_alloc(itask);
+    return page_alloc(pool_gettask(itask));
 
 }
 
@@ -318,8 +319,10 @@ static unsigned int pagehand(unsigned int itask, void *stack)
 {
 
     struct {void *caller; unsigned int page; unsigned int target;} *args = stack;
+    struct task *task = pool_gettask(itask);
+    struct mailbox *mailbox = pool_getnodemailbox(args->target);
 
-    return page_hand(itask, args->page, args->target);
+    return page_hand(task, args->page, (mailbox) ? mailbox->task : task);
 
 }
 

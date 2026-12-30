@@ -698,7 +698,7 @@ static unsigned int onreadrequest(struct message *message)
 
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
         struct file *file = getlinked(request->id);
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
         unsigned int total = 0;
 
         if (borrowed)
@@ -788,7 +788,7 @@ static unsigned int onwriterequest(struct message *message)
 
         struct file *file = getnormal(request->id);
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        void *borrowed = page_borrow(message->source, request->page);
+        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
 
         response.count = (file && borrowed) ? writedata(file, borrowed, length, request->offset) : 0;
 

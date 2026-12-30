@@ -5,7 +5,6 @@
 #include "pool.h"
 #include "service.h"
 #include "mailbox.h"
-#include "kernel.h"
 #include "page.h"
 
 #if PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT
@@ -24,7 +23,7 @@ struct pagerow
 };
 
 static struct pagerow rows[PAGE_COUNT + 1];
-static unsigned char waiting[POOL_TASKS];
+static struct task *waiting[POOL_TASKS];
 static unsigned int charged[POOL_TASKS];
 static unsigned long base;
 static unsigned int freehead;
@@ -38,10 +37,10 @@ static unsigned int isvalid(unsigned int page)
 
 }
 
-static unsigned int isheld(unsigned int page, unsigned int itask)
+static unsigned int isheld(unsigned int page, struct task *task)
 {
 
-    return isvalid(page) && rows[page].info.owner == itask && !rows[page].info.queued;
+    return task && isvalid(page) && rows[page].info.owner == task->id && !rows[page].info.queued;
 
 }
 
@@ -59,19 +58,19 @@ static void *getaddress(unsigned int page)
 
 }
 
-static unsigned int allocpage(unsigned int itask)
+static unsigned int allocpage(struct task *task)
 {
 
-    unsigned int page = (charged[itask] < PAGE_TASKLIMIT) ? freehead : 0;
+    unsigned int page = (charged[task->id] < PAGE_TASKLIMIT) ? freehead : 0;
 
     if (page)
     {
 
         freehead = rows[page].next;
         nfree--;
-        charged[itask]++;
-        rows[page].info.origin = itask;
-        rows[page].info.owner = itask;
+        charged[task->id]++;
+        rows[page].info.origin = task->id;
+        rows[page].info.owner = task->id;
         rows[page].next = 0;
 
     }
@@ -96,7 +95,7 @@ static void freepage(unsigned int page)
 
 }
 
-static unsigned int freebox(unsigned int itask, unsigned long box)
+static unsigned int freebox(struct task *task, unsigned long box)
 {
 
     unsigned int released = 0;
@@ -105,7 +104,7 @@ static unsigned int freebox(unsigned int itask, unsigned long box)
     for (page = 1; page <= PAGE_COUNT; page++)
     {
 
-        if (isheld(page, itask) && rows[page].box == box)
+        if (isheld(page, task) && rows[page].box == box)
         {
 
             freepage(page);
@@ -123,17 +122,17 @@ static unsigned int freebox(unsigned int itask, unsigned long box)
 static void wakewaiting(void)
 {
 
-    unsigned int itask;
+    unsigned int i;
 
-    for (itask = 1; itask < POOL_TASKS; itask++)
+    for (i = 1; i < POOL_TASKS; i++)
     {
 
-        if (waiting[itask])
+        if (waiting[i])
         {
 
-            waiting[itask] = 0;
+            task_signal(waiting[i], TASK_SIGNAL_UNBLOCK);
 
-            task_signal(pool_gettask(itask), TASK_SIGNAL_UNBLOCK);
+            waiting[i] = 0;
 
         }
 
@@ -162,35 +161,35 @@ struct page_info *page_getinfo(unsigned int page)
 
 }
 
-unsigned int page_alloc(unsigned int itask)
+unsigned int page_alloc(struct task *task)
 {
 
     unsigned int page;
 
     spinlock_acquire(&spinlock);
 
-    page = allocpage(itask);
+    page = allocpage(task);
 
     if (!page)
-        waiting[itask] = 1;
+        waiting[task->id] = task;
 
     spinlock_release(&spinlock);
 
     if (!page)
-        task_signal(pool_gettask(itask), TASK_SIGNAL_BLOCK);
+        task_signal(task, TASK_SIGNAL_BLOCK);
 
     return page;
 
 }
 
-unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source)
+unsigned int page_send(struct task *task, unsigned int page, struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source)
 {
 
-    struct task *task = 0;
+    struct task *owner = 0;
 
     spinlock_acquire(&spinlock);
 
-    if (isheld(page, itask) && count <= PAGE_SIZE)
+    if (isheld(page, task) && count <= PAGE_SIZE)
     {
 
         message_init(&rows[page].message, event, source, count, getaddress(page));
@@ -199,12 +198,12 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
 
         list_inititem(&rows[page].item, &rows[page].message);
 
-        task = mailbox_queue(mailbox, &rows[page].item, source);
+        owner = mailbox_queue(mailbox, &rows[page].item, source);
 
-        if (task)
+        if (owner)
         {
 
-            rows[page].info.owner = task->id;
+            rows[page].info.owner = owner->id;
             rows[page].info.queued = 1;
             rows[page].box = 0;
 
@@ -214,7 +213,7 @@ unsigned int page_send(unsigned int itask, unsigned int page, struct mailbox *ma
 
     spinlock_release(&spinlock);
 
-    return (task) ? MESSAGE_OK : MESSAGE_FAILED;
+    return (owner) ? MESSAGE_OK : MESSAGE_FAILED;
 
 }
 
@@ -231,7 +230,7 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
         spinlock_acquire(&spinlock);
 
-        page = allocpage(task->id);
+        page = allocpage(task);
 
         spinlock_release(&spinlock);
 
@@ -240,10 +239,10 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
             buffer_copy(getdata(page), data, count);
 
-            status = page_send(task->id, page, mailbox, event, count, source);
+            status = page_send(task, page, mailbox, event, count, source);
 
             if (status != MESSAGE_OK)
-                page_free(task->id, page);
+                page_free(task, page);
 
         }
 
@@ -253,12 +252,12 @@ unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned 
 
 }
 
-void page_picked(unsigned int itask, unsigned int page, unsigned long box)
+void page_picked(struct task *task, unsigned int page, unsigned long box)
 {
 
     spinlock_acquire(&spinlock);
 
-    if (freebox(itask, box))
+    if (freebox(task, box))
         wakewaiting();
 
     if (isvalid(page))
@@ -273,14 +272,14 @@ void page_picked(unsigned int itask, unsigned int page, unsigned long box)
 
 }
 
-unsigned int page_free(unsigned int itask, unsigned int page)
+unsigned int page_free(struct task *task, unsigned int page)
 {
 
     unsigned int held;
 
     spinlock_acquire(&spinlock);
 
-    held = isheld(page, itask);
+    held = isheld(page, task);
 
     if (held)
     {
@@ -296,22 +295,20 @@ unsigned int page_free(unsigned int itask, unsigned int page)
 
 }
 
-unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int target)
+unsigned int page_hand(struct task *task, unsigned int page, struct task *owner)
 {
 
-    struct mailbox *mailbox = pool_getnodemailbox(target);
-    struct task *task = (mailbox) ? mailbox->task : pool_gettask(itask);
     unsigned int status = MESSAGE_FAILED;
 
     spinlock_acquire(&spinlock);
 
-    if (isheld(page, itask))
+    if (isheld(page, task))
     {
 
-        if (task && task->state != TASK_STATE_DEAD)
+        if (owner && owner->state != TASK_STATE_DEAD)
         {
 
-            rows[page].info.owner = task->id;
+            rows[page].info.owner = owner->id;
             rows[page].box = 0;
             status = MESSAGE_OK;
 
@@ -333,23 +330,17 @@ unsigned int page_hand(unsigned int itask, unsigned int page, unsigned int targe
 
 }
 
-void *page_borrow(unsigned int source, unsigned int page)
+void *page_borrow(struct task *task, unsigned int page)
 {
 
-    struct task *task = pool_getnodetask(source);
     void *data = 0;
 
-    if (task)
-    {
+    spinlock_acquire(&spinlock);
 
-        spinlock_acquire(&spinlock);
+    if (isheld(page, task))
+        data = getdata(page);
 
-        if (isheld(page, task->id))
-            data = getdata(page);
-
-        spinlock_release(&spinlock);
-
-    }
+    spinlock_release(&spinlock);
 
     return data;
 
@@ -361,11 +352,11 @@ unsigned int page_answer(unsigned int target, unsigned int page, unsigned int ev
     struct mailbox *mailbox = pool_getnodemailbox(target);
     struct task *task = pool_getnodetask(target);
 
-    return (task) ? page_send(task->id, page, mailbox, event, count, source) : MESSAGE_FAILED;
+    return (task) ? page_send(task, page, mailbox, event, count, source) : MESSAGE_FAILED;
 
 }
 
-void page_untask(unsigned int itask)
+void page_untask(struct task *task)
 {
 
     unsigned int page;
@@ -375,15 +366,15 @@ void page_untask(unsigned int itask)
     for (page = 1; page <= PAGE_COUNT; page++)
     {
 
-        if (rows[page].info.owner == itask)
+        if (rows[page].info.owner == task->id)
             freepage(page);
-        else if (rows[page].info.origin == itask)
+        else if (rows[page].info.origin == task->id)
             rows[page].info.origin = 0;
 
     }
 
-    charged[itask] = 0;
-    waiting[itask] = 0;
+    charged[task->id] = 0;
+    waiting[task->id] = 0;
 
     wakewaiting();
     spinlock_release(&spinlock);
