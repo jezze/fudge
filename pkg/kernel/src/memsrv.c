@@ -45,7 +45,7 @@ static void (*unmapcallback)(unsigned long vaddress, unsigned int size);
 static struct file *getused(unsigned int id)
 {
 
-    return (id > ROOT && id - ROOT - 1 < MEMSRV_FILES && files[id - ROOT - 1].used) ? &files[id - ROOT - 1] : 0;
+    return (id && id <= MEMSRV_FILES && files[id - 1].used) ? &files[id - 1] : 0;
 
 }
 
@@ -72,7 +72,7 @@ static unsigned int isdirectory(unsigned int id)
 
     struct file *file = getlinked(id);
 
-    return id == ROOT || (file && file->type == RECORD_TYPE_DIRECTORY);
+    return file && file->type == RECORD_TYPE_DIRECTORY;
 
 }
 
@@ -81,14 +81,14 @@ static unsigned int getparent(unsigned int id)
 
     struct file *file = getlinked(id);
 
-    return (file) ? file->parent : ROOT;
+    return (file && file->parent) ? file->parent : ROOT;
 
 }
 
 static unsigned int getid(struct file *file)
 {
 
-    return file - files + ROOT + 1;
+    return file - files + 1;
 
 }
 
@@ -362,12 +362,10 @@ static unsigned int stat(unsigned int id, struct record *record)
 
     struct file *file = getlinked(id);
 
-    if (id == ROOT)
-        record_init(record, ROOT, RECORD_TYPE_DIRECTORY, 0, 0, 1, ".");
-    else if (file)
+    if (file)
         record_init(record, id, file->type, file->size, 0, file->length, file->name);
 
-    return (id == ROOT || file) ? sizeof (struct record) : 0;
+    return (file) ? sizeof (struct record) : 0;
 
 }
 
@@ -421,29 +419,34 @@ static unsigned int isvalidname(char *name, unsigned int length)
 
 }
 
+static unsigned int createlinked(unsigned int parent, unsigned int type, char *name, unsigned int length)
+{
+
+    struct file *file = allocfile(0);
+
+    if (file)
+    {
+
+        file->linked = 1;
+        file->parent = parent;
+        file->type = type;
+        file->length = length;
+
+        buffer_copy(file->name, name, length);
+
+        return getid(file);
+
+    }
+
+    return 0;
+
+}
+
 static unsigned int create(unsigned int parent, unsigned int type, char *name, unsigned int length)
 {
 
     if (isdirectory(parent) && (type == RECORD_TYPE_NORMAL || type == RECORD_TYPE_DIRECTORY) && isvalidname(name, length) && !findfile(parent, name, length))
-    {
-
-        struct file *file = allocfile(0);
-
-        if (file)
-        {
-
-            file->linked = 1;
-            file->parent = parent;
-            file->type = type;
-            file->length = length;
-
-            buffer_copy(file->name, name, length);
-
-            return getid(file);
-
-        }
-
-    }
+        return createlinked(parent, type, name, length);
 
     return 0;
 
@@ -479,7 +482,7 @@ static unsigned int remove(unsigned int parent, unsigned int id)
 
     struct file *file = getlinked(id);
 
-    if (file && file->parent == parent && !haschildren(id))
+    if (file && id != ROOT && file->parent == parent && !haschildren(id))
     {
 
         file->linked = 0;
@@ -1050,6 +1053,7 @@ void memsrv_setup(unsigned long start, unsigned long end, void (*unmap)(unsigned
 
     spinlock_init(&spinlock);
     frame_setup(start, end);
+    createlinked(0, RECORD_TYPE_DIRECTORY, ".", 1);
     node_init(&server, NODE_SERVER, 0, place);
     service_init(&service, "mem");
     service_register(&service, node_attach(&server));
