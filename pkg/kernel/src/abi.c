@@ -136,7 +136,7 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
-static unsigned int placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
+static unsigned int placepage(unsigned int itask, unsigned int target, struct message *message)
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
@@ -145,22 +145,22 @@ static unsigned int placepage(unsigned int itask, unsigned int source, unsigned 
     if (mailbox)
     {
 
-        status = page_send(itask, page, mailbox, event, count, source);
+        status = page_send(itask, message->page, mailbox, message->type, message->length, message->source);
 
         if (status != MESSAGE_OK)
-            page_free(itask, page);
+            page_free(itask, message->page);
 
     }
 
     else
     {
 
-        void *borrowed = page_borrow(source, page);
+        void *borrowed = page_borrow(message->source, message->page);
 
-        status = (borrowed) ? node_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
+        status = (borrowed) ? node_place(message->source, target, message->type, message->length, borrowed) : MESSAGE_FAILED;
 
         if (status != MESSAGE_RETRY)
-            page_free(itask, page);
+            page_free(itask, message->page);
 
     }
 
@@ -168,17 +168,17 @@ static unsigned int placepage(unsigned int itask, unsigned int source, unsigned 
 
 }
 
-static unsigned int placedata(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
+static unsigned int placedata(unsigned int itask, unsigned int target, struct message *message)
 {
 
-    unsigned int page = page_alloc(itask);
+    message->page = page_alloc(itask);
 
-    if (page)
+    if (message->page)
     {
 
-        buffer_copy(page_borrow(source, page), data, count);
+        buffer_copy(page_borrow(message->source, message->page), message->data, message->length);
 
-        return placepage(itask, source, target, event, count, page);
+        return placepage(itask, target, message);
 
     }
 
@@ -186,19 +186,19 @@ static unsigned int placedata(unsigned int itask, unsigned int source, unsigned 
 
 }
 
-static unsigned int placemessage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
+static unsigned int placemessage(unsigned int itask, unsigned int target, struct message *message)
 {
 
-    if (page)
-        return placepage(itask, source, target, event, count, page);
+    if (message->page)
+        return placepage(itask, target, message);
 
-    if (message_isdata(event) && count > PAGE_SIZE)
+    if (message_isdata(message->type) && message->length > PAGE_SIZE)
         return MESSAGE_FAILED;
 
-    if (message_isdata(event) && pool_getnodemailbox(target))
-        return placedata(itask, source, target, event, count, data);
+    if (message_isdata(message->type) && pool_getnodemailbox(target))
+        return placedata(itask, target, message);
 
-    return node_place(source, target, event, count, data);
+    return node_place(message->source, target, message->type, message->length, message->data);
 
 }
 
@@ -219,7 +219,16 @@ static unsigned int place(unsigned int itask, void *stack)
             unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
             if (status == MESSAGE_OK)
-                status = placemessage(itask, mailbox->node.inode, args->target, args->event, args->count, args->data, args->page);
+            {
+
+                struct message message;
+
+                message_init(&message, args->event, mailbox->node.inode, args->count, args->data);
+
+                message.page = args->page;
+                status = placemessage(itask, args->target, &message);
+
+            }
 
             if (status != MESSAGE_OK)
                 mailbox_release(mailbox, args->target);
