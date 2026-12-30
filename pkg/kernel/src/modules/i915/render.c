@@ -105,7 +105,7 @@ static unsigned int batch[BATCHWORDS] = {
     RENDER_3D_PUSHPIXEL, 0x00180008,
     RENDER_3D_VERTEXBUFFERS, 0x02004000 | (RENDER_MOCS_FIELD << 16) | (RENDER_VERTEXWORDS * 4), RENDER_HEAPADDRESS + RENDER_HEAP_VERTICES, 0, RENDER_VERTICES * RENDER_VERTEXWORDS * 4,
     RENDER_3D_VERTEXELEMENTS, 0x02000000, 0x22220000, 0x02000000, 0x11110000, 0x02000010, 0x11110000,
-    RENDER_3D_VERTEXSTATISTICS,
+    RENDER_3D_VERTEXSTATISTICS | 1,
     RENDER_3D_SYSTEMVALUES, 0,
     RENDER_3D_SYSTEMVALUES2, 0, 0,
     RENDER_3D_INSTANCING, 0, 0,
@@ -130,11 +130,11 @@ static unsigned int batch[BATCHWORDS] = {
     RENDER_3D_DOMAINSHADER, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     RENDER_3D_STREAMOUT, 0, 0, 0, 0,
     RENDER_3D_GEOMETRYSHADER, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    RENDER_3D_CLIP, 0, 0x00000200, 0,
+    RENDER_3D_CLIP, 0x00000400, 0x00000200, 0,
     RENDER_3D_SETUP, 0, 0, 0,
     RENDER_3D_RASTER, 0x00010000, 0, 0, 0,
     RENDER_3D_SETUPOUTPUT, 0x30400820, 0, 0, 0xFFFFFFFF, 0xFFFFFFFF,
-    RENDER_3D_WINDOW, 0x00000800,
+    RENDER_3D_WINDOW, 0x80000800,
     RENDER_3D_PIXELSHADER, RENDER_HEAP_SHADER8, 0, 0x40040000, 0, 0, 0x1F800003, 0x00040006, RENDER_HEAP_SHADER8, 0, RENDER_HEAP_SHADER16, 0,
     RENDER_3D_PIXELEXTRA, 0x80000100,
     RENDER_3D_VIEWPORT, RENDER_HEAP_VIEWPORT,
@@ -152,8 +152,31 @@ static unsigned int batch[BATCHWORDS] = {
     RENDER_3D_DEPTHHIERARCHY, RENDER_MOCS_FIELD << 25, 0, 0, 0,
     RENDER_3D_CLEARPARAMS, 0, 0,
     RENDER_3D_DRAW, RENDER_3D_TRIANGLES, RENDER_VERTICES, 0, 1, 0, 0,
-    RENDER_CMD_PIPE, 0x00101021, 0, 0, 0, 0,
+    RENDER_CMD_PIPE, RENDER_CMD_PIPEWAIT, 0, 0, 0, 0,
     RENDER_CMD_BATCHEND
+};
+static unsigned int settings[RENDER_SETTINGS * 2] = {
+    RENDER_L3ALLOC, RENDER_L3ALLOC_VALUE,
+    RENDER_GTMODE, 0x04000400,
+    RENDER_CHICKEN_CACHE, 0x00100010,
+    RENDER_FFMODE2, RENDER_FFMODE2_TIMERS,
+    RENDER_CHICKEN_SLICE1, 0x40004000,
+    RENDER_CHICKEN_DEPTH, 0x20002000,
+    RENDER_CHICKEN_SLICE3, 0x02000200,
+    RENDER_CHICKEN_SLICE4, 0x00400040,
+    RENDER_COUNT_VERTICES, 0,
+    RENDER_COUNT_CLIPPER, 0,
+    RENDER_COUNT_CLIPPED, 0,
+    RENDER_COUNT_PIXELS, 0
+};
+/* from linux: hardware bugs to work around on every reset */
+static unsigned int fixes[RENDER_FIXES * 2] = {
+    RENDER_DEBUGMODE, 0x00020002,
+    RENDER_CHICKEN_ROW2, 0x41004100,
+    RENDER_CHICKEN_ROW4, 0x02000200,
+    RENDER_SAMPLERMODE, 0x80008000,
+    RENDER_POWERMESSAGES, 0x10801080,
+    RENDER_PREEMPTMODE, 0x40004000
 };
 static unsigned long mmio;
 static unsigned long window;
@@ -618,6 +641,7 @@ static unsigned int writetriangle(unsigned int block, unsigned int value)
 {
 
     unsigned int commands[RENDER_TRIANGLECOMMANDS];
+    unsigned int i;
 
     commands[0] = RENDER_CMD_PIPE;
     commands[1] = RENDER_CMD_PIPEINVALIDATE | RENDER_CMD_PIPEGLOBAL;
@@ -625,38 +649,22 @@ static unsigned int writetriangle(unsigned int block, unsigned int value)
     commands[3] = 0;
     commands[4] = 0;
     commands[5] = 0;
-    commands[6] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[7] = RENDER_L3ALLOC;
-    commands[8] = RENDER_L3ALLOC_VALUE;
-    commands[9] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[10] = RENDER_GTMODE;
-    commands[11] = 0x04000400;
-    commands[12] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[13] = RENDER_CHICKEN_CACHE;
-    commands[14] = 0x00100010;
-    commands[15] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[16] = RENDER_FFMODE2;
-    commands[17] = RENDER_FFMODE2_TIMERS;
-    commands[18] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[19] = RENDER_CHICKEN_SLICE1;
-    commands[20] = 0x40004000;
-    commands[21] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[22] = RENDER_CHICKEN_DEPTH;
-    commands[23] = 0x20002000;
-    commands[24] = RENDER_CMD_LOADREGISTERS | 1;
-    commands[25] = RENDER_CHICKEN_SLICE3;
-    commands[26] = 0x02000200;
-    commands[27] = 0;
-    commands[28] = RENDER_CMD_BATCH;
-    commands[29] = RENDER_HEAPADDRESS + RENDER_HEAP_BATCH;
-    commands[30] = 0;
-    commands[31] = 0;
-    commands[32] = RENDER_CMD_PIPE;
-    commands[33] = RENDER_CMD_PIPEFLUSH;
-    commands[34] = surface + block + RENDER_RESULT;
-    commands[35] = 0;
-    commands[36] = value;
-    commands[37] = 0;
+    commands[6] = RENDER_CMD_LOADREGISTERS | (RENDER_SETTINGS * 2 - 1);
+
+    for (i = 0; i < RENDER_SETTINGS * 2; i++)
+        commands[7 + i] = settings[i];
+
+    commands[7 + i] = 0;
+    commands[8 + i] = RENDER_CMD_BATCH;
+    commands[9 + i] = RENDER_HEAPADDRESS + RENDER_HEAP_BATCH;
+    commands[10 + i] = 0;
+    commands[11 + i] = 0;
+    commands[12 + i] = RENDER_CMD_PIPE;
+    commands[13 + i] = RENDER_CMD_PIPEFLUSH;
+    commands[14 + i] = surface + block + RENDER_RESULT;
+    commands[15 + i] = 0;
+    commands[16 + i] = value;
+    commands[17 + i] = 0;
 
     return writering(block, RENDER_TRIANGLECOMMANDS, commands);
 
@@ -692,7 +700,14 @@ static void start(struct engine *engine, unsigned int block)
 {
 
     unsigned int registers = engine->registers;
+    unsigned int i;
 
+    for (i = 0; i < RENDER_FIXES * 2; i += 2)
+        writereg(fixes[i], fixes[i + 1]);
+
+    writereg(RENDER_THREADMODE, readreg(RENDER_THREADMODE) | RENDER_THREADMODE_NOGATE);
+    writereg(RENDER_CHICKEN_RATIO, readreg(RENDER_CHICKEN_RATIO) | RENDER_CHICKEN_RATIOOFF);
+    writereg(RENDER_CLOCKGATE, readreg(RENDER_CLOCKGATE) & ~RENDER_CLOCKGATE_RENDER);
     writereg(RENDER_MOCS + RENDER_MOCS_UNCACHED * 4, RENDER_MOCS_UNCACHEDVALUE);
     writereg(RENDER_L3MOCS, RENDER_L3MOCS_UNCACHEDPAIR);
     writereg(RENDER_PAGETYPE + RENDER_PAGETYPE_UNCACHED * 4, 0);
@@ -731,6 +746,19 @@ static void dump(struct engine *engine)
     unsigned int high = readreg(registers + RENDER_ENGINE_EXECSTATUS + 4);
 
     debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: head %H8u tail %H8u ring %H8u control %H8u mode %H8u active %H8u header %H8u error %H8u fault %H8u at %H8u:%H8u exec %H8u:%H8u done %H8u %H8u", engine->name, &head, &tail, &ring, &control, &mode, &active, &header, &error, &fault, &faulthigh, &faultlow, &high, &low, &done, &slicedone);
+
+}
+
+static void dumpcounts(struct engine *engine)
+{
+
+    unsigned int vertices = readreg(RENDER_COUNT_VERTICES);
+    unsigned int clipper = readreg(RENDER_COUNT_CLIPPER);
+    unsigned int clipped = readreg(RENDER_COUNT_CLIPPED);
+    unsigned int pixels = readreg(RENDER_COUNT_PIXELS);
+    unsigned int rowdone = readreg(RENDER_ROWDONE);
+
+    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: vertices %u triangles in %u out %u pixels %u row %H8u", engine->name, &vertices, &clipper, &clipped, &pixels, &rowdone);
 
 }
 
@@ -866,7 +894,12 @@ static void triangle(unsigned int id, struct engine *engine, unsigned int block,
         debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: triangle %s, pixel %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &pixel, (done) ? "finished" : "never finished");
 
         if (!status)
+        {
+
             dump(engine);
+            dumpcounts(engine);
+
+        }
 
     }
 

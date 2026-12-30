@@ -47,7 +47,9 @@
 #define RENDER_STRIDEMASK               0x0FFF
 #define RENDER_NUMBERCOMMANDS           8
 #define RENDER_FILLCOMMANDS             18
-#define RENDER_TRIANGLECOMMANDS         38
+#define RENDER_SETTINGS                 12
+#define RENDER_FIXES                    6
+#define RENDER_TRIANGLECOMMANDS         (18 + RENDER_SETTINGS * 2)
 #define RENDER_VERTICES                 3
 #define RENDER_VERTEXWORDS              8
 #define RENDER_BLENDTARGETS             8
@@ -69,9 +71,27 @@
 #define RENDER_CHICKEN_DEPTH            0x7018
 #define RENDER_CHICKEN_SLICE3           0x7304
 #define RENDER_CHICKEN_CACHE            0x20D8
+#define RENDER_CHICKEN_SLICE4           0x7300
+#define RENDER_CHICKEN_ROW2             0xE4F4
+#define RENDER_CHICKEN_ROW4             0xE48C
+#define RENDER_CHICKEN_RATIO            0x9550
+#define RENDER_CHICKEN_RATIOOFF         (1 << 9)
+#define RENDER_CLOCKGATE                0x9424
+#define RENDER_CLOCKGATE_RENDER         (1 << 1)
+#define RENDER_DEBUGMODE                0x20EC
+#define RENDER_SAMPLERMODE              0xE18C
+#define RENDER_PREEMPTMODE              0x20E0
+#define RENDER_POWERMESSAGES            0x2050
+#define RENDER_THREADMODE               0x20A0
+#define RENDER_THREADMODE_NOGATE        (1 << 19)
 #define RENDER_FFMODE2                  0x6604
 #define RENDER_FFMODE2_TIMERS           0xE004E000
 #define RENDER_SLICEDONE                0x7100
+#define RENDER_ROWDONE                  0xE164
+#define RENDER_COUNT_VERTICES           0x2310
+#define RENDER_COUNT_CLIPPER            0x2338
+#define RENDER_COUNT_CLIPPED            0x2340
+#define RENDER_COUNT_PIXELS             0x2348
 #define RENDER_PAGETYPE                 0x4800
 #define RENDER_PAGETYPE_UNCACHED        3
 #define RENDER_FAULTLOW                 0xCEB8
@@ -137,7 +157,8 @@
 #define RENDER_CMD_BATCHEND             0x05000000
 #define RENDER_CMD_PIPE                 0x7A000204
 #define RENDER_CMD_PIPEINVALIDATE       0x20144C1C
-#define RENDER_CMD_PIPEFLUSH            0x111050A1
+#define RENDER_CMD_PIPEWAIT             0x00100002
+#define RENDER_CMD_PIPEFLUSH            0x111070A1
 #define RENDER_CMD_PIPEGLOBAL           (1 << 24)
 #define RENDER_CMD_SELECT3D             0x69041310
 #define RENDER_CMD_BASEADDRESS          0x61010014
