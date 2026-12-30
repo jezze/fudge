@@ -403,16 +403,8 @@ void M_ChangeMaxViewPitch(void)
 {
   int max_up, max_dn, angle_up, angle_dn;
   
-  if (V_GetMode() == VID_MODEGL)
-  {
-    max_up = movement_maxviewpitch;
-    max_dn = movement_maxviewpitch;
-  }
-  else
-  {
-    max_up = MIN(movement_maxviewpitch, 56);
-    max_dn = MIN(movement_maxviewpitch, 32);
-  }
+  max_up = MIN(movement_maxviewpitch, 56);
+  max_dn = MIN(movement_maxviewpitch, 32);
 
   angle_up = (int)((float)max_up / 45.0f * ANG45);
   angle_dn = (int)((float)max_dn / 45.0f * ANG45);

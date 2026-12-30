@@ -324,7 +324,7 @@ void D_Display (fixed_t frac)
       borderwillneedredraw = (borderwillneedredraw) || 
         (((automapmode & am_active) && !(automapmode & am_overlay)));
     }
-    if (redrawborderstuff || (V_GetMode() == VID_MODEGL))
+    if (redrawborderstuff)
       R_DrawViewBorder();
 
     /* e6y */
@@ -363,8 +363,7 @@ void D_Display (fixed_t frac)
         (menuactive == mnact_full));
 
     BorderNeedRefresh = false;
-    if (V_GetMode() != VID_MODEGL)
-      R_DrawViewBorder();
+    R_DrawViewBorder();
     HU_Drawer();
   }
 

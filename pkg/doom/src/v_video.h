@@ -174,7 +174,6 @@ typedef enum {
   VID_MODE15,
   VID_MODE16,
   VID_MODE32,
-  VID_MODEGL,
   VID_MODEMAX
 } video_mode_t;
 
@@ -223,7 +222,6 @@ extern V_DrawNumPatchPrecise_f V_DrawNumPatchPrecise;
 
 /* V_DrawNamePatch - Draws the patch from lump "name" */
 #define V_DrawNamePatch(x,y,s,n,t,f) V_DrawNumPatch(x,y,s,W_GetNumForName(n),t,f)
-#define V_DrawNamePatchPrecise(x,y,s,n,t,f) V_DrawNumPatchPrecise(x,y,s,W_GetNumForName(n),t,f)
 
 /* cph -
  * Functions to return width & height of a patch.
@@ -266,7 +264,6 @@ extern V_PlotPixel_f V_PlotPixel;
 typedef struct
 {
   int x, y;
-  float fx, fy;
 } fpoint_t;
 
 typedef struct

@@ -90,7 +90,6 @@ int map_grid_size;
 int map_scroll_speed;
 int map_wheel_zoom;
 int map_use_multisamling;
-int map_textured;
 int map_overlay_pos_x;
 int map_overlay_pos_y;
 int map_overlay_pos_width;
@@ -123,10 +122,6 @@ map_things_appearance_t map_things_appearance;
 /* translates between frame-buffer and map coordinates */
 #define CXMTOF(x)  (f_x + MTOF((x)-m_x))
 #define CYMTOF(y)  (f_y + (f_h - MTOF((y)-m_y)))
-/* precise versions */
-#define MTOF_F(x) (((float)(x)*scale_mtof)/(float)FRACUNIT/(float)FRACUNIT)
-#define CXMTOF_F(x)  ((float)f_x + MTOF_F((x)-m_x))
-#define CYMTOF_F(y)  ((float)f_y + (f_h - MTOF_F((y)-m_y)))
 
 typedef struct
 {
@@ -260,19 +255,6 @@ static dboolean stopped = true;
 am_frame_t am_frame;
 
 static void AM_rotate(fixed_t* x,  fixed_t* y, angle_t a);
-
-static void AM_SetMPointFloatValue(mpoint_t *p)
-{
-  if (am_frame.precise)
-  {
-    p->fx = (float)p->x;
-    p->fy = (float)p->y;
-  }
-}
-
-static void AM_SetFPointFloatValue(fpoint_t *p)
-{
-}
 
 
 /* AM_activateNewScale() */
@@ -865,18 +847,6 @@ void AM_rotatePoint(mpoint_t *p)
 {
   fixed_t tmpx;
 
-  if (am_frame.precise)
-  {
-    float f;
-
-    p->fx = (float)p->x - am_frame.centerx_f;
-    p->fy = (float)p->y - am_frame.centery_f;
-
-    f     = (p->fx * am_frame.cos_f) - (p->fy * am_frame.sin_f) + am_frame.centerx_f;
-    p->fy = (p->fx * am_frame.sin_f) + (p->fy * am_frame.cos_f) + am_frame.centery_f;
-    p->fx = f;
-  }
-
   p->x -= am_frame.centerx;
   p->y -= am_frame.centery;
 
@@ -986,7 +956,6 @@ static dboolean AM_clipMline
   fpoint_t  tmp;
   int   dx;
   int   dy;
-  float dx_f, dy_f;
 
 
 #define DOOUTCODE(oc, mx, my) \
@@ -1036,14 +1005,6 @@ static dboolean AM_clipMline
   if (outcode1 & outcode2)
   return false;
 
-  if (am_frame.precise)
-  {
-    fl->a.fx = CXMTOF_F(ml->a.fx);
-    fl->a.fy = CYMTOF_F(ml->a.fy);
-    fl->b.fx = CXMTOF_F(ml->b.fx);
-    fl->b.fy = CYMTOF_F(ml->b.fy);
-  }
-
   while (outcode1 | outcode2)
   {
     /* may be partially inside box */
@@ -1061,13 +1022,6 @@ static dboolean AM_clipMline
       /* 'int64' math to avoid overflows on long lines */
       tmp.x = fl->a.x + (fixed_t)(((int_64_t)dx*(fl->a.y-f_y))/dy);
       tmp.y = f_y;
-      if (am_frame.precise)
-      {
-        dy_f = fl->a.fy - fl->b.fy;
-        dx_f = fl->b.fx - fl->a.fx;
-        tmp.fx = fl->a.fx + (dx_f*(fl->a.fy-f_y))/dy_f;
-        tmp.fy = (float)f_y;
-      }
     }
     else if (outside & BOTTOM)
     {
@@ -1075,13 +1029,6 @@ static dboolean AM_clipMline
       dx = fl->b.x - fl->a.x;
       tmp.x = fl->a.x + (fixed_t)(((int_64_t)dx*(fl->a.y-(f_y+f_h)))/dy);
       tmp.y = f_y+f_h-1;
-      if (am_frame.precise)
-      {
-        dy_f = fl->a.fy - fl->b.fy;
-        dx_f = fl->b.fx - fl->a.fx;
-        tmp.fx = fl->a.fx + (dx_f*(fl->a.fy-(f_y+f_h)))/dy_f;
-        tmp.fy = (float)(f_y+f_h-1);
-      }
     }
     else if (outside & RIGHT)
     {
@@ -1089,13 +1036,6 @@ static dboolean AM_clipMline
       dx = fl->b.x - fl->a.x;
       tmp.y = fl->a.y + (fixed_t)(((int_64_t)dy*(f_x+f_w-1 - fl->a.x))/dx);
       tmp.x = f_x+f_w-1;
-      if (am_frame.precise)
-      {
-        dy_f = fl->b.fy - fl->a.fy;
-        dx_f = fl->b.fx - fl->a.fx;
-        tmp.fy = fl->a.fy + (dy_f*(f_x+f_w-1 - fl->a.fx))/dx_f;
-        tmp.fx = (float)(f_x+f_w-1);
-      }
     }
     else if (outside & LEFT)
     {
@@ -1103,13 +1043,6 @@ static dboolean AM_clipMline
       dx = fl->b.x - fl->a.x;
       tmp.y = fl->a.y + (fixed_t)(((int_64_t)dy*(f_x-fl->a.x))/dx);
       tmp.x = f_x;
-      if (am_frame.precise)
-      {
-        dy_f = fl->b.fy - fl->a.fy;
-        dx_f = fl->b.fx - fl->a.fx;
-        tmp.fy = fl->a.fy + (dy_f*(f_x-fl->a.fx))/dx_f;
-        tmp.fx = (float)f_x;
-      }
     }
 
     if (outside == outcode1)
@@ -1212,11 +1145,6 @@ static void AM_drawGrid(int color)
       AM_rotatePoint (&ml.a);
       AM_rotatePoint (&ml.b);
     }
-    else
-    {
-      AM_SetMPointFloatValue(&ml.a);
-      AM_SetMPointFloatValue(&ml.b);
-    }
     AM_drawMline(&ml, color);
   }
 
@@ -1237,11 +1165,6 @@ static void AM_drawGrid(int color)
     {
       AM_rotatePoint (&ml.a);
       AM_rotatePoint (&ml.b);
-    }
-    else
-    {
-      AM_SetMPointFloatValue(&ml.a);
-      AM_SetMPointFloatValue(&ml.b);
     }
     AM_drawMline(&ml, color);
   }
@@ -1328,11 +1251,6 @@ static void AM_drawWalls(void)
     {
       AM_rotatePoint(&l.a);
       AM_rotatePoint(&l.b);
-    }
-    else
-    {
-      AM_SetMPointFloatValue(&l.a);
-      AM_SetMPointFloatValue(&l.b);
     }
 
     /* if line has been seen or IDDT has been used */
@@ -1555,11 +1473,6 @@ static void AM_drawLineCharacter
     l.b.x += x;
     l.b.y += y;
 
-    l.a.fx = (float)l.a.x;
-    l.a.fy = (float)l.a.y;
-    l.b.fx = (float)l.b.x;
-    l.b.fy = (float)l.b.y;
-
     AM_drawMline(&l, color);
   }
 }
@@ -1613,8 +1526,6 @@ static void AM_drawPlayers(void)
     pt.y = viewy >> FRACTOMAPBITS;
     if (automapmode & am_rotate)
       AM_rotatePoint(&pt);
-    else
-      AM_SetMPointFloatValue(&pt);
 
     if (ddt_cheating)
       AM_drawLineCharacter(cheat_player_arrow, NUMCHEATPLYRLINES, scale, viewangle, mapcolor_sngl, pt.x, pt.y);
@@ -1635,8 +1546,6 @@ static void AM_drawPlayers(void)
 
       if (automapmode & am_rotate)
         AM_rotatePoint(&pt);
-      else
-        AM_SetMPointFloatValue(&pt);
 
       AM_drawLineCharacter (player_arrow, NUMPLYRLINES, scale, angle,
           p->powers[pw_invisibility] ? 246 /* *close* to black */
@@ -1710,8 +1619,6 @@ static void AM_drawThings(void)
 
       if (automapmode & am_rotate)
         AM_rotatePoint(&p);
-      else
-        AM_SetMPointFloatValue(&p);
 
       /*jff 1/5/98 case over doomednum of thing being drawn */
       if (mapcolor_rkey || mapcolor_ykey || mapcolor_bkey)
@@ -1780,20 +1687,11 @@ static void AM_drawMarks(void)
 
       if (automapmode & am_rotate)
         AM_rotatePoint(&p);
-      else
-        AM_SetMPointFloatValue(&p);
 
       p.x = CXMTOF(p.x) - markpoints[i].w * SCREENWIDTH / 320 / 2;
       p.y = CYMTOF(p.y) - markpoints[i].h * SCREENHEIGHT / 200 / 2;
-      if (am_frame.precise)
-      {
-        p.fx = CXMTOF_F(p.fx) - (float)markpoints[i].w * SCREENWIDTH / 320.0f / 2.0f;
-        p.fy = CYMTOF_F(p.fy) - (float)markpoints[i].h * SCREENHEIGHT / 200.0f / 2.0f;
-      }
 
-      if (V_GetMode() == VID_MODEGL ? 
-          p.y < f_y + f_h && p.y + markpoints[i].h * SCREENHEIGHT / 200 >= f_y :
-          p.y < f_y + f_h && p.y >= f_y)
+      if (p.y < f_y + f_h && p.y >= f_y)
       {
         w = 0;
         for (k = 0; k < (int)strlen(markpoints[i].label); k++)
@@ -1803,26 +1701,13 @@ static void AM_drawMarks(void)
           if (p.x < f_x + f_w &&
               p.x + markpoints[i].widths[k] * SCREENWIDTH / 320 >= f_x)
           {
-            if (am_frame.precise)
-            {
-              V_DrawNamePatchPrecise(
-                (float)p.fx * 320.0f / SCREENWIDTH, (float)p.fy * 200.0f / SCREENHEIGHT,
-                FB, namebuf, CR_DEFAULT, VPT_ALIGN_WIDE | VPT_STRETCH);
-            }
-            else
-            {
-              V_DrawNamePatch(
-                p.x * 320 / SCREENWIDTH, p.y * 200 / SCREENHEIGHT,
-                FB, namebuf, CR_DEFAULT, VPT_ALIGN_WIDE | VPT_STRETCH);
-            }
+            V_DrawNamePatch(
+              p.x * 320 / SCREENWIDTH, p.y * 200 / SCREENHEIGHT,
+              FB, namebuf, CR_DEFAULT, VPT_ALIGN_WIDE | VPT_STRETCH);
           }
 
           w += markpoints[i].widths[k] + 1;
           p.x += w * SCREENWIDTH / 320;
-          if (am_frame.precise)
-          {
-            p.fx += (float)w * SCREENWIDTH / 320.0f;
-          }
         }
       }
     }
@@ -1847,51 +1732,30 @@ static void AM_drawCrosshair(int color)
   line.a.y = f_y+(f_h/2);
   line.b.x = f_x+(f_w/2)+1;
   line.b.y = f_y+(f_h/2);
-  AM_SetFPointFloatValue(&line.a);
-  AM_SetFPointFloatValue(&line.b);
   V_DrawLine(&line, color);
 
   line.a.x = f_x+(f_w/2);
   line.a.y = f_y+(f_h/2)-1;
   line.b.x = f_x+(f_w/2);
   line.b.y = f_y+(f_h/2)+1;
-  AM_SetFPointFloatValue(&line.a);
-  AM_SetFPointFloatValue(&line.b);
   V_DrawLine(&line, color);
 }
 
 void M_ChangeMapMultisamling(void)
 {
-  if (map_use_multisamling && V_GetMode() != VID_MODEGL)
+  if (map_use_multisamling)
   {
     V_InitFlexTranTable();
   }
 }
 
-/*============================================================================= */
-
-/* AM_drawSubsectors */
-
-/*============================================================================= */
-
-void AM_drawSubsectors(void)
-{
-}
-
 static void AM_setFrameVariables(void)
 {
-  float angle;
-
-  angle = (float)(ANG90 - viewangle) / (float)(1u << 31) * (float)M_PI;
-  am_frame.sin_f = (float)sin(angle);
-  am_frame.cos_f = (float)cos(angle);
   am_frame.sin = finesine[(ANG90 - viewangle)>>ANGLETOFINESHIFT];
   am_frame.cos = finecosine[(ANG90 - viewangle)>>ANGLETOFINESHIFT];
 
   am_frame.centerx = m_x + m_w / 2;
   am_frame.centery = m_y + m_h / 2;
-  am_frame.centerx_f = (float)m_x + (float)m_w / 2.0f;
-  am_frame.centery_f = (float)m_y + (float)m_h / 2.0f;
 
   if (automapmode & am_rotate)
   {
@@ -1911,8 +1775,6 @@ static void AM_setFrameVariables(void)
     am_frame.bbox[BOXBOTTOM] = m_y;
     am_frame.bbox[BOXTOP] = m_y2;
   }
-
-  am_frame.precise = (V_GetMode() == VID_MODEGL);
 }
 
 
@@ -1945,11 +1807,6 @@ void AM_Drawer (void)
 
   if (!(automapmode & am_overlay)) /* cph - If not overlay mode, clear background for the automap */
     V_FillRect(FB, f_x, f_y, f_w, f_h, (byte)mapcolor_back); /*jff 1/5/98 background default color */
-
-  if (map_textured)
-  {
-    AM_drawSubsectors();
-  }
 
   if (automapmode & am_grid)
     AM_drawGrid(mapcolor_grid);      /*jff 1/7/98 grid default color */

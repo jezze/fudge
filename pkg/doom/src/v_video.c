@@ -712,17 +712,15 @@ void V_UpdateTrueColorPalette(video_mode_t mode) {
   byte r,g,b;
   int nr,ng,nb;
   float t;
-  int paletteNum = (V_GetMode() == VID_MODEGL ? 0 : currentPaletteIndex);
+  int paletteNum = currentPaletteIndex;
   static int usegammaOnLastPaletteGeneration = -1;
   
   int pplump = W_GetNumForName("PLAYPAL");
   int gtlump = (W_CheckNumForName)("GAMMATBL",ns_prboom);
   const byte *pal = W_CacheLumpNum(pplump);
-  /* opengl doesn't use the gamma */
   const byte *const gtable = 
     (const byte *)W_CacheLumpNum(gtlump) + 
-    (V_GetMode() == VID_MODEGL ? 0 : 256*(usegamma))
-  ;
+    256*(usegamma);
 
   int numPals = W_LumpLength(pplump) / (3*256);
   const float dontRoundAbove = 220;
@@ -871,15 +869,12 @@ void V_SetPalette(int pal)
 {
   currentPaletteIndex = pal;
 
-  if (V_GetMode() == VID_MODEGL) {
-  } else {
-    I_SetPalette(pal);
-    if (V_GetMode() == VID_MODE15 || V_GetMode() == VID_MODE16 || V_GetMode() == VID_MODE32) {
-      /* V_SetPalette can be called as part of the gamma setting before */
-      /* we've loaded any wads, which prevents us from reading the palette - POPE */
-      if (W_CheckNumForName("PLAYPAL") >= 0) {
-        V_UpdateTrueColorPalette(V_GetMode());
-      }
+  I_SetPalette(pal);
+  if (V_GetMode() == VID_MODE15 || V_GetMode() == VID_MODE16 || V_GetMode() == VID_MODE32) {
+    /* V_SetPalette can be called as part of the gamma setting before */
+    /* we've loaded any wads, which prevents us from reading the palette - POPE */
+    if (W_CheckNumForName("PLAYPAL") >= 0) {
+      V_UpdateTrueColorPalette(V_GetMode());
     }
   }
 }
@@ -980,8 +975,6 @@ V_DrawLineWu_f V_DrawLineWu = NULL_DrawLineWu;
 /* V_InitMode */
 
 void V_InitMode(video_mode_t mode) {
-  if (mode == VID_MODEGL)
-    mode = VID_MODE8;
   switch (mode) {
     case VID_MODE8:
       lprintf(LO_INFO, "V_InitMode: using 8 bit video mode\n");

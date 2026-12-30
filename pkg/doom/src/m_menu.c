@@ -2048,16 +2048,6 @@ static void M_DrawSetting(const setup_menu_t* s)
 static void M_DrawScreenItems(const setup_menu_t* src)
 {
   if (print_warning_about_changes > 0) { /* killough 8/15/98: print warning */
-  /*e6y */
-    if (warning_about_changes & S_CANT_GL_ARB_MULTITEXTURE) {
-  strcpy(menu_buffer, "Extension GL_ARB_multitexture not found");
-  M_DrawMenuString(30,176,CR_RED);
-  } else
-    if (warning_about_changes & S_CANT_GL_ARB_MULTISAMPLEFACTOR) {
-  strcpy(menu_buffer, "Mast be even number like 0-none, 2, 4, 6");
-  M_DrawMenuString(30,176,CR_RED);
-  } else
-
     if (warning_about_changes & S_BADVAL) {
   strcpy(menu_buffer, "Value out of Range");
   M_DrawMenuString(100,176,CR_RED);
@@ -3028,7 +3018,7 @@ extern int detect_voices, realtic_clock_rate, tran_filter_pct;
 
 setup_menu_t gen_settings1[], gen_settings2[], gen_settings3[];
 setup_menu_t gen_settings4[], gen_settings5[], gen_settings6[];
-setup_menu_t gen_settings7[], gen_settings8[];
+setup_menu_t gen_settings7[];
 
 setup_menu_t* gen_settings[] =
 {
@@ -3039,7 +3029,6 @@ setup_menu_t* gen_settings[] =
   gen_settings5,
   gen_settings6,
   gen_settings7,
-  gen_settings8,
   NULL
 };
 
@@ -3049,7 +3038,7 @@ setup_menu_t* gen_settings[] =
 #define G_X2 284
 
 static const char *videomodes[] = {
-  "8bit","15bit","16bit", "32bit", "OpenGL", NULL};
+  "8bit","15bit","16bit", "32bit", NULL};
 
 setup_menu_t gen_settings1[] = { /* General Settings screen1 */
 
@@ -3228,12 +3217,6 @@ setup_menu_t gen_settings7[] =
   {"ALLOW VERTICAL AIMING"             ,S_YESNO     ,m_null,G_X2,G_Y+7*8, {"comperr_freeaim"}},
 
   {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+21*8, {gen_settings6}},
-  {0,S_SKIP|S_END,m_null}
-};
-
-setup_menu_t gen_settings8[] = { /* General Settings screen4 */
-
-  {"<- PREV",S_SKIP|S_PREV,m_null,KB_PREV,KB_Y+21*8, {gen_settings7}},
   {0,S_SKIP|S_END,m_null}
 };
 
@@ -4785,11 +4768,6 @@ dboolean M_Responder (event_t* ev) {
 
       gather_buffer[gather_count] = 0;
       value = atoi(gather_buffer);  /* Integer value */
-
-      /*e6y */
-      if ((ptr1->m_flags&S_CANT_GL_ARB_MULTISAMPLEFACTOR) && value%2!=0)
-        warn_about_changes(ptr1->m_flags & S_CANT_GL_ARB_MULTISAMPLEFACTOR);
-      else
 
       if ((ptr1->var.def->minvalue != UL &&
            value < ptr1->var.def->minvalue) ||

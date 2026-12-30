@@ -642,11 +642,6 @@ void R_BuildModelViewMatrix(void)
   yaw = 270.0f - (float)(viewangle>>ANGLETOFINESHIFT) * 360.0f / FINEANGLES;
   yaw *= (float)M_PI / 180.0f;
   pitch = 0;
-  if (V_GetMode() == VID_MODEGL)
-  {
-    pitch = (float)(viewpitch>>ANGLETOFINESHIFT) * 360.0f / FINEANGLES;
-    pitch *= (float)M_PI / 180.0f;
-  }
 
   x =  (float)viewx / MAP_SCALE;
   z = -(float)viewy / MAP_SCALE;
@@ -865,29 +860,26 @@ subsector_t *R_PointInSubsector(fixed_t x, fixed_t y)
 
 void R_SetupFreelook(void)
 {
-  if (V_GetMode() != VID_MODEGL)
+  fixed_t InvZtoScale;
+  fixed_t dy;
+  int i;
+
+  centery = viewheight / 2;
+  if (GetMouseLook())
   {
-    fixed_t InvZtoScale;
-    fixed_t dy;
-    int i;
+    dy = FixedMul(focallengthy, finetangent[(ANG90-viewpitch)>>ANGLETOFINESHIFT]);
+    centery += dy >> FRACBITS;
+  }
+  centeryfrac = centery<<FRACBITS;
 
-    centery = viewheight / 2;
-    if (GetMouseLook())
-    {
-      dy = FixedMul(focallengthy, finetangent[(ANG90-viewpitch)>>ANGLETOFINESHIFT]);
-      centery += dy >> FRACBITS;
-    }
-    centeryfrac = centery<<FRACBITS;
-    
-    InvZtoScale = yaspectmul * centerx;
-    globaluclip = FixedDiv (-centeryfrac, InvZtoScale);
-    globaldclip = FixedDiv ((viewheight<<FRACBITS)-centeryfrac, InvZtoScale);
+  InvZtoScale = yaspectmul * centerx;
+  globaluclip = FixedDiv (-centeryfrac, InvZtoScale);
+  globaldclip = FixedDiv ((viewheight<<FRACBITS)-centeryfrac, InvZtoScale);
 
-    for (i=0; i<viewheight; i++)
-    {
-      dy = D_abs(((i-centery)<<FRACBITS)+FRACUNIT/2);
-      yslope[i] = FixedDiv(projectiony, dy);
-    }
+  for (i=0; i<viewheight; i++)
+  {
+    dy = D_abs(((i-centery)<<FRACBITS)+FRACUNIT/2);
+    yslope[i] = FixedDiv(projectiony, dy);
   }
 }
 
@@ -979,7 +971,7 @@ static void R_SetupFrame (player_t *player)
 
   R_SetClipPlanes();
 
-  if (V_GetMode() == VID_MODEGL || hudadd_crosshair)
+  if (hudadd_crosshair)
     R_SetupMatrix();
 
   validcount++;
@@ -1002,9 +994,7 @@ void R_ShowStats(void)
     renderer_fps = 1000 * FPS_FrameCount / (tick - FPS_SavedTick);
     if (rendering_stats)
     {
-      doom_printf((V_GetMode() == VID_MODEGL)
-                  ?"Frame rate %d fps\nWalls %d, Flats %d, Sprites %d"
-                  :"Frame rate %d fps\nSegs %d, Visplanes %d, Sprites %d",
+      doom_printf("Frame rate %d fps\nSegs %d, Visplanes %d, Sprites %d",
       renderer_fps, rendered_segs, rendered_visplanes, rendered_vissprites);
     }
     FPS_SavedTick = tick;
@@ -1036,15 +1026,11 @@ void R_RenderPlayerView (player_t* player)
   R_ClearPlanes ();
   R_ClearSprites ();
 
-  if (V_GetMode() == VID_MODEGL)
-  {
-  } else {
-    if (flashing_hom)
-    { /* killough 2/10/98: add flashing red HOM indicators */
-      unsigned char color=(gametic % 20) < 9 ? 0xb0 : 0;
-      V_FillRect(0, viewwindowx, viewwindowy, viewwidth, viewheight, color);
-      R_DrawViewBorder();
-    }
+  if (flashing_hom)
+  { /* killough 2/10/98: add flashing red HOM indicators */
+    unsigned char color=(gametic % 20) < 9 ? 0xb0 : 0;
+    V_FillRect(0, viewwindowx, viewwindowy, viewwidth, viewheight, color);
+    R_DrawViewBorder();
   }
 
   /* check for new console commands. */
@@ -1054,20 +1040,12 @@ void R_RenderPlayerView (player_t* player)
   R_RenderBSPNode (numnodes-1);
 
 
-  if (V_GetMode() != VID_MODEGL)
-    R_DrawPlanes();
+  R_DrawPlanes();
 
   R_ResetColumnBuffer();
 
   /* Check for new console commands. */
 
-  if (V_GetMode() != VID_MODEGL) {
-    R_DrawMasked ();
-    R_ResetColumnBuffer();
-  }
-
-  /* Check for new console commands. */
-
-  if (V_GetMode() == VID_MODEGL && !automap) {
-  }
+  R_DrawMasked ();
+  R_ResetColumnBuffer();
 }

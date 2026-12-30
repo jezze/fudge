@@ -87,7 +87,6 @@ void AM_SetResolution(void);
 typedef struct
 {
  fixed_t x,y;
- float fx,fy;
 } mpoint_t;
 
 typedef struct
@@ -142,7 +141,6 @@ extern int map_scroll_speed;
 extern int map_wheel_zoom;
 extern int map_use_multisamling;
 
-extern int map_textured;
 extern int map_overlay_pos_x;
 extern int map_overlay_pos_y;
 extern int map_overlay_pos_width;
@@ -154,12 +152,7 @@ typedef struct am_frame_s
   fixed_t centerx, centery;
   fixed_t sin, cos;
 
-  float centerx_f, centery_f;
-  float sin_f, cos_f;
-
   fixed_t bbox[4];
-
-  int precise;
 } am_frame_t;
 extern am_frame_t am_frame;
 

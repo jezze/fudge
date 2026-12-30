@@ -998,11 +998,7 @@ static void R_DrawPSprite (pspdef_t *psp)
     }
   }
 
-  /* proff 11/99: don't use software stuff in OpenGL */
-  if (V_GetMode() != VID_MODEGL)
-  {
-    R_DrawVisSprite(vis);
-  }
+  R_DrawVisSprite(vis);
 }
 
 
