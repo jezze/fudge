@@ -38,6 +38,18 @@ static void unannounce(struct mailbox *mailbox)
 
 }
 
+static void notifyexit(unsigned int inode, unsigned int code)
+{
+
+    struct message_taskexit taskexit;
+
+    taskexit.source = inode;
+    taskexit.code = code;
+
+    link_notify(&events, MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit);
+
+}
+
 struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
 {
 
@@ -66,17 +78,16 @@ struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
 
 }
 
-static unsigned int closechannel(unsigned int itask, unsigned int ichannel)
+static void closechannel(unsigned int itask, unsigned int ichannel)
 {
 
     struct task *task = pool_gettask(itask);
     struct mailbox *mailbox = pool_getmailbox(task->imailbox[ichannel]);
-    unsigned int inode = 0;
 
     if (mailbox)
     {
 
-        inode = mailbox->node.inode;
+        unsigned int inode = mailbox->node.inode;
 
         unannounce(mailbox);
         mailbox_disconnect(mailbox);
@@ -85,9 +96,9 @@ static unsigned int closechannel(unsigned int itask, unsigned int ichannel)
 
         task->imailbox[ichannel] = 0;
 
-    }
+        notifyexit(inode, task->code);
 
-    return inode;
+    }
 
 }
 
@@ -143,39 +154,18 @@ static unsigned int loadstack(struct mmap_header *header)
 
 }
 
-static void notifyexit(unsigned int inode, unsigned int code)
-{
-
-    struct message_taskexit taskexit;
-
-    taskexit.source = inode;
-    taskexit.code = code;
-
-    link_notify(&events, MESSAGE_TYPE_TASKEXIT, sizeof (struct message_taskexit), &taskexit);
-
-}
-
 static void unloadtask(unsigned int itask)
 {
 
     struct task *task = pool_gettask(itask);
-    unsigned int inodes[MESSAGE_CHANNELS];
     unsigned int i;
 
     for (i = 0; i < MESSAGE_CHANNELS; i++)
-        inodes[i] = closechannel(itask, i);
+        closechannel(itask, i);
 
     memsrv_untask((struct mmap_header *)task->mmap);
     page_untask(task);
     task_load(task, 0, 0, 0);
-
-    for (i = 0; i < MESSAGE_CHANNELS; i++)
-    {
-
-        if (inodes[i])
-            notifyexit(inodes[i], task->code);
-
-    }
 
 }
 
@@ -229,13 +219,6 @@ void kernel_starttask(unsigned int itask, unsigned int iparent)
 
 }
 
-static unsigned int stoptask(unsigned int itask, unsigned int from)
-{
-
-    return task_transition(pool_gettask(itask), from, TASK_STATE_DEAD);
-
-}
-
 static unsigned int reportexit(unsigned int itask)
 {
 
@@ -261,7 +244,7 @@ void kernel_freetask(unsigned int itask)
 void kernel_destroytask(unsigned int itask, unsigned int from)
 {
 
-    if (stoptask(itask, from))
+    if (task_transition(pool_gettask(itask), from, TASK_STATE_DEAD))
     {
 
         unloadtask(itask);
