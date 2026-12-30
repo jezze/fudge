@@ -2,7 +2,6 @@
 #include "resource.h"
 #include "pool.h"
 #include "kernel.h"
-#include "board.h"
 
 static struct list resources;
 
@@ -67,7 +66,6 @@ void resource_register(struct resource *resource)
 void resource_unregister(struct resource *resource)
 {
 
-    board_unreserve(resource->inode);
     list_remove(&resources, &resource->item);
     kernel_notify(resource, MESSAGE_TYPE_CHANGE, 0, 0);
     pool_detachnode(resource);

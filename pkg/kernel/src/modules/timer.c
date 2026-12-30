@@ -231,16 +231,14 @@ void timer_notifytick(struct timer_interface *interface)
 void timer_registerinterface(struct timer_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void timer_unregisterinterface(struct timer_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
@@ -249,7 +247,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     unsigned int i;
 
-    resource_init(&interface->resource, RESOURCE_TIMERINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
     spinlock_init(&interface->spinlock);
     list_init(&interface->free);
 
@@ -269,17 +267,10 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_TIMERINTERFACE, "timer");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "timer");
 
 }
 

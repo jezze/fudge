@@ -76,22 +76,6 @@ static struct unit *getunit(unsigned int id)
 
 }
 
-static struct resource *getdevice(struct unit *unit, unsigned int index)
-{
-
-    struct resource *resource = 0;
-    unsigned int i = 0;
-
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, unit->type)) && i++ < index);
-
-    resource_unlock();
-
-    return resource;
-
-}
-
 static struct resource *getrootentry(unsigned int index)
 {
 
@@ -133,7 +117,7 @@ static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
 
         char current[TEXTSIZE];
         unsigned int index = cstring_read_value(name, length, 10);
-        struct resource *device = (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? getdevice(unit, index) : 0;
+        struct resource *device = (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? unit_findinterface(unit, index) : 0;
 
         return (device) ? pool_attachnode(device) : 0;
 
@@ -231,7 +215,7 @@ static unsigned int onreadrequest(struct message *message)
                 record_init(&records[c++], request->id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
             else if (root && (resource = getrootentry(i - 2)))
                 initrootrecord(&records[c++], resource, i + 1);
-            else if (unit && (resource = getdevice(unit, i - 2)))
+            else if (unit && (resource = unit_findinterface(unit, i - 2)))
                 initdevicerecord(&records[c++], resource, i - 2, i + 1);
             else
                 break;

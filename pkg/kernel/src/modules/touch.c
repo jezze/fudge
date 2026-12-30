@@ -131,39 +131,30 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
 void touch_registerinterface(struct touch_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void touch_unregisterinterface(struct touch_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void touch_initinterface(struct touch_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_TOUCHINTERFACE, interface, kernel_placelink);
+    resource_init(&interface->resource, 0, interface, kernel_placelink);
 
     interface->state = board_reserve(&interface->resource);
-
-}
-
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_TOUCHINTERFACE, "touch");
 
 }
 
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "touch");
 
 }
 

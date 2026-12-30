@@ -173,23 +173,21 @@ void block_session_done(struct block_interface *interface, struct block_session 
 void block_registerinterface(struct block_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void block_unregisterinterface(struct block_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void block_initinterface(struct block_interface *interface, unsigned int blocksize, unsigned int (*startsession)(struct block_session *session))
 {
 
-    resource_init(&interface->resource, RESOURCE_BLOCKINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;
@@ -204,17 +202,10 @@ void block_initinterface(struct block_interface *interface, unsigned int blocksi
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_BLOCKINTERFACE, "block");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "block");
 
 }
 

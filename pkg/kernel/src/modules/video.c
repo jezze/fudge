@@ -210,23 +210,21 @@ void video_registerinterface(struct video_interface *interface)
 {
 
     updatemodes(interface);
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void video_unregisterinterface(struct video_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void video_initinterface(struct video_interface *interface, unsigned long framebuffer, unsigned int (*setcmap)(unsigned int count, void *data), void (*setmode)(unsigned int width, unsigned int height, unsigned int bpp))
 {
 
-    resource_init(&interface->resource, RESOURCE_VIDEOINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
 
     interface->state = board_reserve(&interface->resource);
     interface->state->framebuffer = framebuffer;
@@ -242,17 +240,10 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_VIDEOINTERFACE, "video");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "video");
 
 }
 

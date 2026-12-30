@@ -4,12 +4,13 @@ struct unit
 {
 
     struct resource resource;
+    struct list interfaces;
     char name[UNIT_NAMESIZE];
-    unsigned int type;
 
 };
 
-void unit_notify(struct unit *unit);
-void unit_register(struct unit *unit);
+void unit_addinterface(struct unit *unit, struct resource *interface);
+void unit_removeinterface(struct unit *unit, struct resource *interface);
+struct resource *unit_findinterface(struct unit *unit, unsigned int index);
+void unit_register(struct unit *unit, char *name);
 void unit_unregister(struct unit *unit);
-void unit_init(struct unit *unit, unsigned int type, char *name);

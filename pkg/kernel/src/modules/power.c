@@ -46,40 +46,31 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void power_registerinterface(struct power_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void power_unregisterinterface(struct power_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void power_initinterface(struct power_interface *interface, unsigned int (*poweroff)(void), unsigned int (*reboot)(void))
 {
 
-    resource_init(&interface->resource, RESOURCE_POWERINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
 
     interface->poweroff = poweroff;
     interface->reboot = reboot;
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_POWERINTERFACE, "power");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "power");
 
 }
 

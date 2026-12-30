@@ -67,23 +67,21 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (*send)(void *buffer, unsigned int count))
 {
 
-    resource_init(&interface->resource, RESOURCE_ETHERNETINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
 
     interface->state = board_reserve(&interface->resource);
     interface->state->connected = 1;
@@ -91,17 +89,10 @@ void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_ETHERNETINTERFACE, "ethernet");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "ethernet");
 
 }
 

@@ -73,23 +73,21 @@ void keyboard_notifyrelease(struct keyboard_interface *interface, unsigned char 
 void keyboard_registerinterface(struct keyboard_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void keyboard_unregisterinterface(struct keyboard_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void keyboard_initinterface(struct keyboard_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_KEYBOARDINTERFACE, interface, kernel_placelink);
+    resource_init(&interface->resource, 0, interface, kernel_placelink);
 
     interface->extended = 0;
     interface->held = 0;
@@ -97,17 +95,10 @@ void keyboard_initinterface(struct keyboard_interface *interface)
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_KEYBOARDINTERFACE, "keyboard");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "keyboard");
 
 }
 

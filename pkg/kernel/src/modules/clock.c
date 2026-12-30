@@ -40,39 +40,30 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void clock_registerinterface(struct clock_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void clock_unregisterinterface(struct clock_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void clock_initinterface(struct clock_interface *interface, void (*gettime)(struct message_clockinfo *clockinfo))
 {
 
-    resource_init(&interface->resource, RESOURCE_CLOCKINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
 
     interface->gettime = gettime;
-
-}
-
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_CLOCKINTERFACE, "clock");
 
 }
 
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "clock");
 
 }
 

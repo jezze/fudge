@@ -93,23 +93,21 @@ static unsigned int operands_place(unsigned int target, struct message *message)
 void audio_registerinterface(struct audio_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void audio_unregisterinterface(struct audio_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void audio_initinterface(struct audio_interface *interface, unsigned int (*setformat)(unsigned int rate, unsigned int channels, unsigned int bits), unsigned int (*write)(void *buffer, unsigned int count), unsigned int (*getqueued)(void))
 {
 
-    resource_init(&interface->resource, RESOURCE_AUDIOINTERFACE, interface, operands_place);
+    resource_init(&interface->resource, 0, interface, operands_place);
 
     interface->setformat = setformat;
     interface->write = write;
@@ -117,17 +115,10 @@ void audio_initinterface(struct audio_interface *interface, unsigned int (*setfo
 
 }
 
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_AUDIOINTERFACE, "audio");
-
-}
-
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "audio");
 
 }
 

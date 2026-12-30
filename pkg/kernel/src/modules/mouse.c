@@ -79,39 +79,30 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
 void mouse_registerinterface(struct mouse_interface *interface)
 {
 
-    resource_register(&interface->resource);
-    unit_notify(&unit);
+    unit_addinterface(&unit, &interface->resource);
 
 }
 
 void mouse_unregisterinterface(struct mouse_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
-    unit_notify(&unit);
+    unit_removeinterface(&unit, &interface->resource);
 
 }
 
 void mouse_initinterface(struct mouse_interface *interface)
 {
 
-    resource_init(&interface->resource, RESOURCE_MOUSEINTERFACE, interface, kernel_placelink);
+    resource_init(&interface->resource, 0, interface, kernel_placelink);
 
     interface->state = board_reserve(&interface->resource);
-
-}
-
-void module_init(void)
-{
-
-    unit_init(&unit, RESOURCE_MOUSEINTERFACE, "mouse");
 
 }
 
 void module_register(void)
 {
 
-    unit_register(&unit);
+    unit_register(&unit, "mouse");
 
 }
 
