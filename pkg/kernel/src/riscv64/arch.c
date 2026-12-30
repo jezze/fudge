@@ -180,7 +180,7 @@ static unsigned int createtask(unsigned int iparent, unsigned long base, unsigne
         unsigned long mmap = ARCH_MMAP_BASE + MMAP_SIZE * ntask;
         unsigned long directory = ARCH_MMU_TASKBASE + ARCH_MMU_TASKSIZE * ntask;
         struct mmap_header *header = (struct mmap_header *)mmap;
-        unsigned int inode = kernel_loadtask(ntask, base, id, mmap);
+        unsigned int inode = kernel_loadtask(pool_gettask(ntask), base, id, mmap);
 
         if (inode)
         {
@@ -194,7 +194,7 @@ static unsigned int createtask(unsigned int iparent, unsigned long base, unsigne
 
             mapentry(directory, mmap, mmap_alloc(header, MMAP_TYPE_NORMAL, mmap, KERNEL_VMMAP, MMAP_SIZE, MMAP_FLAG_WRITEABLE));
             resettask(ntask);
-            kernel_starttask(ntask, iparent);
+            kernel_starttask(pool_gettask(ntask), pool_gettask(iparent));
 
             return inode;
 

@@ -50,10 +50,9 @@ static void notifyexit(unsigned int inode, unsigned int code)
 
 }
 
-struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
+struct mailbox *kernel_openchannel(struct task *task, unsigned int ichannel)
 {
 
-    struct task *task = pool_gettask(itask);
     struct mailbox *mailbox = 0;
 
     if (task && ichannel < MESSAGE_CHANNELS)
@@ -78,10 +77,9 @@ struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel)
 
 }
 
-static void closechannel(unsigned int itask, unsigned int ichannel)
+static void closechannel(struct task *task, unsigned int ichannel)
 {
 
-    struct task *task = pool_gettask(itask);
     struct mailbox *mailbox = pool_getmailbox(task->imailbox[ichannel]);
 
     if (mailbox)
@@ -167,14 +165,13 @@ static unsigned int loadmemory(struct mmap_header *header, struct binary_format 
 
 }
 
-static void unloadtask(unsigned int itask)
+static void unloadtask(struct task *task)
 {
 
-    struct task *task = pool_gettask(itask);
     unsigned int i;
 
     for (i = 0; i < MESSAGE_CHANNELS; i++)
-        closechannel(itask, i);
+        closechannel(task, i);
 
     memsrv_untask((struct mmap_header *)task->mmap);
     page_untask(task);
@@ -182,10 +179,9 @@ static void unloadtask(unsigned int itask)
 
 }
 
-unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned int id, unsigned long mmap)
+unsigned int kernel_loadtask(struct task *task, unsigned long base, unsigned int id, unsigned long mmap)
 {
 
-    struct task *task = pool_gettask(itask);
     struct binary_format *format = binary_findformat(base);
     unsigned long ip = (format) ? format->findentry(base) : 0;
 
@@ -198,7 +194,7 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
         if (loadmemory((struct mmap_header *)mmap, format, base, id))
         {
 
-            struct mailbox *mailbox = kernel_openchannel(itask, 0);
+            struct mailbox *mailbox = kernel_openchannel(task, 0);
 
             if (mailbox)
                 task->source = mailbox->node.inode;
@@ -206,7 +202,7 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
         }
 
         if (!task->source)
-            unloadtask(itask);
+            unloadtask(task);
 
         return task->source;
 
@@ -216,23 +212,21 @@ unsigned int kernel_loadtask(unsigned int itask, unsigned long base, unsigned in
 
 }
 
-void kernel_starttask(unsigned int itask, unsigned int iparent)
+void kernel_starttask(struct task *task, struct task *parent)
 {
 
-    struct task *task = pool_gettask(itask);
-    struct mailbox *parent = kernel_openchannel(iparent, 0);
+    struct mailbox *mailbox = kernel_openchannel(parent, 0);
 
-    task->parent = (parent) ? parent->node.inode : 0;
+    task->parent = (mailbox) ? mailbox->node.inode : 0;
 
     task_signal(task, TASK_SIGNAL_UNBLOCK);
     task_transition(task, TASK_STATE_DEAD, TASK_STATE_BLOCKED);
 
 }
 
-static unsigned int reportexit(unsigned int itask)
+static unsigned int reportexit(struct task *task)
 {
 
-    struct task *task = pool_gettask(itask);
     struct message_status message;
 
     message.code = task->code;
@@ -241,42 +235,35 @@ static unsigned int reportexit(unsigned int itask)
 
 }
 
-void kernel_freetask(unsigned int itask)
+void kernel_freetask(struct task *task)
 {
 
-    if (reportexit(itask))
-        pool_freetask(itask);
+    if (reportexit(task))
+        pool_freetask(task->id);
     else
-        task_transition(pool_gettask(itask), TASK_STATE_DEAD, TASK_STATE_ZOMBIE);
+        task_transition(task, TASK_STATE_DEAD, TASK_STATE_ZOMBIE);
 
 }
 
-void kernel_destroytask(unsigned int itask, unsigned int from)
+void kernel_destroytask(struct task *task, unsigned int from)
 {
 
-    if (task_transition(pool_gettask(itask), from, TASK_STATE_DEAD))
+    if (task_transition(task, from, TASK_STATE_DEAD))
     {
 
-        unloadtask(itask);
-        kernel_freetask(itask);
+        unloadtask(task);
+        kernel_freetask(task);
 
     }
 
 }
 
-void kernel_despawn(unsigned int itask, unsigned int code)
+void kernel_despawn(struct task *task, unsigned int code)
 {
 
-    struct task *task = pool_gettask(itask);
+    task->code = code;
 
-    if (task)
-    {
-
-        task->code = code;
-
-        task_signal(task, TASK_SIGNAL_KILL);
-
-    }
+    task_signal(task, TASK_SIGNAL_KILL);
 
 }
 

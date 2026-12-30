@@ -134,7 +134,7 @@ static unsigned int despawn(unsigned int itask, void *stack)
 
     struct {void *caller; unsigned int code;} *args = stack;
 
-    kernel_despawn(itask, args->code);
+    kernel_despawn(pool_gettask(itask), args->code);
 
     return MESSAGE_OK;
 
@@ -148,7 +148,7 @@ static unsigned int pick(unsigned int itask, void *stack)
     if (args->box && checkargs(args->box, sizeof (struct message_box)))
     {
 
-        struct mailbox *mailbox = kernel_openchannel(itask, args->ichannel);
+        struct mailbox *mailbox = kernel_openchannel(pool_gettask(itask), args->ichannel);
 
         return (mailbox) ? mailbox_pick(mailbox, args->box, args->flags) : MESSAGE_FAILED;
 
@@ -237,7 +237,7 @@ static unsigned int place(unsigned int itask, void *stack)
     if ((args->page && args->count <= PAGE_SIZE) || (args->data && args->count && checkargs(args->data, args->count)) || (!args->data && !args->count))
     {
 
-        struct mailbox *mailbox = kernel_openchannel(itask, args->ichannel);
+        struct mailbox *mailbox = kernel_openchannel(task, args->ichannel);
 
         if (mailbox)
         {
@@ -286,7 +286,7 @@ static unsigned int announce(unsigned int itask, void *stack)
     if (args->name && args->length < SERVICE_NAMESIZE && checkargs(args->name, args->length))
     {
 
-        struct mailbox *mailbox = kernel_openchannel(itask, args->ichannel);
+        struct mailbox *mailbox = kernel_openchannel(pool_gettask(itask), args->ichannel);
         char name[SERVICE_NAMESIZE];
 
         if (mailbox)

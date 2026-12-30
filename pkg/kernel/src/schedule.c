@@ -50,7 +50,7 @@ static void unblocktasks(void)
 
         case TASK_STATE_BLOCKED:
             if (task->signals.kill)
-                kernel_destroytask(itask, TASK_STATE_BLOCKED);
+                kernel_destroytask(task, TASK_STATE_BLOCKED);
             else if (task->signals.unblock && task_transition(task, TASK_STATE_BLOCKED, TASK_STATE_ASSIGNED))
                 assigncorecallback(itask);
 
@@ -58,7 +58,7 @@ static void unblocktasks(void)
 
         case TASK_STATE_ZOMBIE:
             if (task_transition(task, TASK_STATE_ZOMBIE, TASK_STATE_DEAD))
-                kernel_freetask(itask);
+                kernel_freetask(task);
 
             break;
 
@@ -109,7 +109,7 @@ static void leavetask(struct core *core)
     struct task *task = pool_gettask(core->itask);
 
     if (task->signals.kill)
-        kernel_destroytask(core->itask, TASK_STATE_RUNNING);
+        kernel_destroytask(task, TASK_STATE_RUNNING);
     else if (task->signals.block)
         task_transition(task, TASK_STATE_RUNNING, TASK_STATE_BLOCKED);
     else if (task_transition(task, TASK_STATE_RUNNING, TASK_STATE_ASSIGNED))
@@ -132,7 +132,7 @@ static void entertask(struct core *core)
         if (!task->signals.kill)
             break;
 
-        kernel_destroytask(core->itask, TASK_STATE_RUNNING);
+        kernel_destroytask(task, TASK_STATE_RUNNING);
 
     }
 
