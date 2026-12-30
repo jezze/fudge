@@ -67,21 +67,6 @@ static unsigned int allocnode(struct node *node)
 
 }
 
-static unsigned int renewnode(struct noderow *noderow)
-{
-
-    unsigned int inode = encodenoderow(noderow);
-    unsigned int i;
-
-    for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
-        mailbox_fail(pool_getmailbox(i), inode);
-
-    noderow->generation = (noderow->generation + 1) % POOL_GENERATIONS;
-
-    return encodenoderow(noderow);
-
-}
-
 static void freenode(unsigned int inode)
 {
 
@@ -90,7 +75,13 @@ static void freenode(unsigned int inode)
     if (noderow)
     {
 
-        renewnode(noderow);
+        unsigned int i;
+
+        for (i = POOL_TASKS; i < POOL_MAILBOXES; i++)
+            mailbox_fail(pool_getmailbox(i), inode);
+
+        noderow->generation = (noderow->generation + 1) % POOL_GENERATIONS;
+
         list_add(&freenodes, &noderow->item);
 
     }
@@ -132,15 +123,6 @@ void node_detach(struct node *node)
         list_add(&freelinks, item);
 
     freenode(inode);
-
-}
-
-unsigned int node_renew(unsigned int inode)
-{
-
-    struct noderow *noderow = getnoderow(inode);
-
-    return (noderow) ? renewnode(noderow) : 0;
 
 }
 

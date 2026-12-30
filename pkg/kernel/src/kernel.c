@@ -94,11 +94,8 @@ static void retiretask(unsigned int itask)
             if (mailbox->service.inode)
                 named = 1;
 
-            mailbox_reset(mailbox);
             service_unregister(&mailbox->service);
-
-            mailbox->node.inode = node_renew(inode);
-
+            mailbox_disconnect(mailbox);
             pool_freemailbox(task->imailbox[i]);
 
             if (!i)

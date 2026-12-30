@@ -18,7 +18,6 @@ struct node
 struct node *node_get(unsigned int inode);
 unsigned int node_attach(struct node *node);
 void node_detach(struct node *node);
-unsigned int node_renew(unsigned int inode);
 void node_setroot(struct node *node);
 unsigned int node_islinked(struct node *node, unsigned int source);
 unsigned int node_place(unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data);

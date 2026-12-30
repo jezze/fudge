@@ -16,6 +16,27 @@ static unsigned int unpromised(struct mailbox *mailbox)
 
 }
 
+static void reset(struct mailbox *mailbox)
+{
+
+    unsigned int i;
+
+    spinlock_acquire(&mailbox->spinlock);
+
+    mailbox->itask = 0;
+    mailbox->ichannel = 0;
+    mailbox->pending = 0;
+
+    list_init(&mailbox->free);
+    list_init(&mailbox->queued);
+
+    for (i = 0; i < mailbox->slots; i++)
+        list_add_unsafe(&mailbox->free, mailbox->items + i);
+
+    spinlock_release(&mailbox->spinlock);
+
+}
+
 static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
 
@@ -216,32 +237,21 @@ void mailbox_fail(struct mailbox *mailbox, unsigned int target)
 
 }
 
-void mailbox_reset(struct mailbox *mailbox)
-{
-
-    unsigned int i;
-
-    spinlock_acquire(&mailbox->spinlock);
-
-    mailbox->itask = 0;
-    mailbox->ichannel = 0;
-    mailbox->pending = 0;
-
-    list_init(&mailbox->free);
-    list_init(&mailbox->queued);
-
-    for (i = 0; i < mailbox->slots; i++)
-        list_add_unsafe(&mailbox->free, mailbox->items + i);
-
-    spinlock_release(&mailbox->spinlock);
-
-}
-
 void mailbox_connect(struct mailbox *mailbox, unsigned int itask, unsigned int ichannel)
 {
 
+    node_attach(&mailbox->node);
+
     mailbox->itask = itask;
     mailbox->ichannel = ichannel;
+
+}
+
+void mailbox_disconnect(struct mailbox *mailbox)
+{
+
+    reset(mailbox);
+    node_detach(&mailbox->node);
 
 }
 
@@ -267,9 +277,7 @@ void mailbox_init(struct mailbox *mailbox, struct message_box *boxes, struct lis
 
     }
 
-    mailbox_reset(mailbox);
-
-    node_attach(&mailbox->node);
+    reset(mailbox);
 
 }
 
