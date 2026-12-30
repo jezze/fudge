@@ -275,7 +275,7 @@ void node_notify(struct node *node, unsigned int event, unsigned int count, void
         {
 
             struct mailbox *mailbox = pool_getnodemailbox(target);
-            struct task *task = (mailbox) ? pool_gettask(mailbox->itask) : 0;
+            struct task *task = pool_getnodetask(target);
 
             if (task && event == MESSAGE_TYPE_CHANGE)
                 task_signal(task, TASK_SIGNAL_UNBLOCK);

@@ -550,7 +550,7 @@ static unsigned long map(unsigned int source, unsigned int id, unsigned int size
 {
 
     struct file *file = getnormal(id);
-    struct task *task = pool_gettask(kernel_getinodetask(source));
+    struct task *task = pool_getnodetask(source);
 
     if (file && task)
     {
@@ -589,7 +589,7 @@ static unsigned int unmap(unsigned int source, unsigned int id)
 {
 
     struct file *file = getused(id);
-    struct task *task = pool_gettask(kernel_getinodetask(source));
+    struct task *task = pool_getnodetask(source);
     struct mmap_entry *entry = (file && task) ? findmapping((struct mmap_header *)task->mmap, id) : 0;
 
     if (entry)

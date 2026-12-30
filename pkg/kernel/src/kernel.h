@@ -8,7 +8,6 @@
 #define KERNEL_VMMAP                    0xC0000000
 
 struct mailbox *kernel_openchannel(unsigned int itask, unsigned int ichannel);
-unsigned int kernel_getinodetask(unsigned int inode);
 void kernel_despawn(unsigned int itask, unsigned int code);
 void kernel_announce(struct mailbox *mailbox, char *name);
 void kernel_starttask(unsigned int itask, unsigned int iparent);

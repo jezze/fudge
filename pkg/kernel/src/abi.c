@@ -41,12 +41,12 @@ static unsigned int kill(unsigned int itask, void *stack)
 {
 
     struct {void *caller; unsigned int target;} *args = stack;
-    unsigned int itarget = kernel_getinodetask(args->target);
+    struct task *task = pool_getnodetask(args->target);
 
-    if (itarget)
+    if (task)
     {
 
-        task_signal(pool_gettask(itarget), TASK_SIGNAL_KILL);
+        task_signal(task, TASK_SIGNAL_KILL);
 
         return MESSAGE_OK;
 

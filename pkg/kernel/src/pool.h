@@ -12,6 +12,7 @@ struct core *pool_getcore(unsigned int icore);
 struct mailbox *pool_getmailbox(unsigned int imailbox);
 struct mailbox *pool_getnodemailbox(unsigned int inode);
 struct task *pool_gettask(unsigned int itask);
+struct task *pool_getnodetask(unsigned int inode);
 unsigned int pool_pickcorefrom(struct list *list);
 unsigned int pool_allocmailbox(unsigned int ichannel);
 unsigned int pool_alloctask(void);

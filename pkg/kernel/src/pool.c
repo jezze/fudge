@@ -101,6 +101,15 @@ struct task *pool_gettask(unsigned int itask)
 
 }
 
+struct task *pool_getnodetask(unsigned int inode)
+{
+
+    struct mailbox *mailbox = pool_getnodemailbox(inode);
+
+    return (mailbox) ? pool_gettask(mailbox->itask) : 0;
+
+}
+
 unsigned int pool_pickcorefrom(struct list *list)
 {
 

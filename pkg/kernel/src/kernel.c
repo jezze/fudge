@@ -14,15 +14,6 @@
 static struct node events;
 static struct service eventservice;
 
-unsigned int kernel_getinodetask(unsigned int inode)
-{
-
-    struct mailbox *mailbox = pool_getnodemailbox(inode);
-
-    return (mailbox) ? mailbox->itask : 0;
-
-}
-
 void kernel_announce(struct mailbox *mailbox, char *name)
 {
 
