@@ -53,8 +53,8 @@ audio driver (pipewire, alsa, or wav to record to fudge.wav).
 mouse with virtio ones (the wm only takes the first keyboard and mouse). The wm's framebuffer
 then lives in guest RAM at ARCH_FRAMEBUFFER_BASE and is copied to the host on every update.
 
--g virgl is the same with 3D: the host's GPU draws what cube3d submits. It needs a qemu built with
-virglrenderer and its gtk display.
+-g virgl is a virtio VGA card with 3D: the host's GPU draws what cube3d submits. It keeps the PS/2
+keyboard and mouse, and needs a qemu built with virglrenderer and its gtk display.
 
 ## Real hardware
 
