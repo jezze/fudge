@@ -9,6 +9,14 @@
 #define ROOTRECORDS                     10
 #define OUTPUTSIZE                      0x4000
 
+struct taskmemory
+{
+
+    unsigned int own;
+    unsigned int mapped;
+
+};
+
 static struct node server;
 static struct service service;
 static struct record rootrecords[ROOTRECORDS];
@@ -74,14 +82,6 @@ static unsigned int writecores(void)
 
 }
 
-struct taskmemory
-{
-
-    unsigned int own;
-    unsigned int mapped;
-
-};
-
 static unsigned int getrunning(unsigned int itask, unsigned int now)
 {
 
@@ -101,15 +101,14 @@ static unsigned int getrunning(unsigned int itask, unsigned int now)
 
 }
 
-static struct taskmemory getmemory(struct task *task)
+static void getmemory(struct taskmemory *memory, struct task *task)
 {
 
     struct mmap_header *header = (struct mmap_header *)task->mmap;
-    struct taskmemory memory;
     unsigned int i;
 
-    memory.own = 0;
-    memory.mapped = 0;
+    memory->own = 0;
+    memory->mapped = 0;
 
     for (i = 0; header && i < header->nentries && i < MMAP_SLOTS; i++)
     {
@@ -117,13 +116,11 @@ static struct taskmemory getmemory(struct task *task)
         struct mmap_entry *entry = &header->entries[i];
 
         if (entry->type == MMAP_TYPE_MEM)
-            memory.mapped += entry->size / 1024;
+            memory->mapped += entry->size / 1024;
         else if ((entry->flags & MMAP_FLAG_USERMODE) && entry->vaddress != PAGE_VBASE)
-            memory.own += entry->size / 1024;
+            memory->own += entry->size / 1024;
 
     }
-
-    return memory;
 
 }
 
@@ -156,7 +153,8 @@ static unsigned int writetasks(void)
         if (task->state == TASK_STATE_DEAD)
             continue;
 
-        memory = getmemory(task);
+        getmemory(&memory, task);
+
         busy = task->busy + getrunning(i, now);
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
