@@ -27,15 +27,7 @@ static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
     struct unit *unit;
 
     if (id == MESSAGE_ROOT)
-    {
-
-        unsigned int inode = service_find(name, length);
-
-        unit = (inode) ? 0 : unit_find(name, length);
-
-        return (unit) ? node_attach(&unit->node) : inode;
-
-    }
+        return service_find(name, length);
 
     unit = getunit(id);
 
@@ -82,18 +74,10 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 
 }
 
-static unsigned int initrootrecord(struct record *record, unsigned int index, unsigned int offset)
+static void initrootrecord(struct record *record, struct service *service, unsigned int offset)
 {
 
-    struct service *service = service_get(index);
-    struct unit *unit = (service) ? 0 : unit_get(index - service_count());
-
-    if (service)
-        record_init(record, service->inode, RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(service->name), service->name);
-    else if (unit)
-        record_init(record, node_attach(&unit->node), RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(unit->name), unit->name);
-
-    return service || unit;
+    record_init(record, service->inode, RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(service->name), service->name);
 
 }
 
@@ -128,12 +112,13 @@ static unsigned int onreadrequest(struct message *message)
         for (i = request->offset; (root || unit) && c < LISTRECORDS && (c + 1) * sizeof (struct record) <= length; i++)
         {
 
+            struct service *service;
             struct node *node;
 
             if (i < 2)
                 record_init(&records[c++], request->id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
-            else if (root && initrootrecord(&records[c], i - 2, i + 1))
-                c++;
+            else if (root && (service = service_get(i - 2)))
+                initrootrecord(&records[c++], service, i + 1);
             else if (unit && (node = unit_findinterface(unit, i - 2)))
                 initdevicerecord(&records[c++], node, i - 2, i + 1);
             else
@@ -167,7 +152,7 @@ static unsigned int onstatrequest(struct message *message)
         if (request->id == MESSAGE_ROOT)
             record_init(record, MESSAGE_ROOT, RECORD_TYPE_DIRECTORY, 0, 1, 1, ".");
         else if (unit)
-            record_init(record, request->id, RECORD_TYPE_DIRECTORY, 0, 0, cstring_length(unit->name), unit->name);
+            record_init(record, request->id, RECORD_TYPE_DIRECTORY, 0, 0, cstring_length(unit->service.name), unit->service.name);
         else
             response->count = 0;
 

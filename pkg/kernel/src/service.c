@@ -36,13 +36,6 @@ struct service *service_get(unsigned int index)
 
 }
 
-unsigned int service_count(void)
-{
-
-    return services.count;
-
-}
-
 void service_register(struct service *service, unsigned int inode)
 {
 
