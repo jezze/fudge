@@ -15,6 +15,20 @@
 
 static unsigned int (*calls[CALLS])(unsigned int itask, void *stack);
 
+static void touch(void *address, unsigned int count)
+{
+
+    volatile unsigned char *bytes = address;
+    unsigned int offset;
+
+    for (offset = 0; offset < count; offset += PAGE_SIZE)
+        bytes[offset];
+
+    if (count)
+        bytes[count - 1];
+
+}
+
 static unsigned int checkargs(void *address, unsigned int count)
 {
 
@@ -22,7 +36,17 @@ static unsigned int checkargs(void *address, unsigned int count)
     struct mmap_header *header = (struct mmap_header *)KERNEL_VMMAP;
     struct mmap_entry *entry = mmap_find(header, vaddress);
 
-    return (entry && (entry->flags & MMAP_FLAG_USERMODE) && (vaddress >= entry->vaddress) && (count <= entry->size) && ((vaddress - entry->vaddress) <= (entry->size - count)));
+    if (entry && (entry->flags & MMAP_FLAG_USERMODE) && (vaddress >= entry->vaddress) && (count <= entry->size) && ((vaddress - entry->vaddress) <= (entry->size - count)))
+    {
+
+        /* a page fault while a lock is held can deadlock, so everything is mapped before any lock is taken */
+        touch(address, count);
+
+        return 1;
+
+    }
+
+    return 0;
 
 }
 
