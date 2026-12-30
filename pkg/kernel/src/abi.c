@@ -173,68 +173,64 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
-static unsigned int placepage(struct task *task, unsigned int target, struct message *message)
-{
-
-    struct mailbox *mailbox = pool_getnodemailbox(target);
-    unsigned int status;
-
-    if (mailbox)
-    {
-
-        status = mailbox_send(mailbox, task, message->page, message->type, message->length, message->source);
-
-        if (status != MESSAGE_OK)
-            page_free(task, message->page);
-
-    }
-
-    else
-    {
-
-        void *borrowed = page_borrow(task, message->page);
-
-        status = (borrowed) ? node_place(message->source, target, message->type, message->length, borrowed) : MESSAGE_FAILED;
-
-        if (status != MESSAGE_RETRY)
-            page_free(task, message->page);
-
-    }
-
-    return status;
-
-}
-
-static unsigned int placedata(struct task *task, unsigned int target, struct message *message)
+static unsigned int fillpage(struct task *task, struct message *message)
 {
 
     message->page = page_alloc(task);
 
     if (message->page)
+        buffer_copy(page_borrow(task, message->page), message->data, message->length);
+    else
+        page_wait(task);
+
+    return message->page;
+
+}
+
+static unsigned int placetask(struct task *task, struct mailbox *mailbox, struct message *message)
+{
+
+    if (message_isdata(message->type) && !message->page && !fillpage(task, message))
+        return MESSAGE_RETRY | MESSAGE_KERNEL;
+
+    if (message->page)
     {
 
-        buffer_copy(page_borrow(task, message->page), message->data, message->length);
+        unsigned int status = mailbox_send(mailbox, task, message->page, message->type, message->length, message->source);
 
-        return placepage(task, target, message);
+        if (status != MESSAGE_OK)
+            page_free(task, message->page);
+
+        return status;
 
     }
 
-    page_wait(task);
+    return mailbox_place(mailbox, 0, message->source, message->type, message->length, message->data);
 
-    return MESSAGE_RETRY | MESSAGE_KERNEL;
+}
+
+static unsigned int placekernel(struct task *task, unsigned int target, struct message *message)
+{
+
+    void *data = (message->page) ? page_borrow(task, message->page) : message->data;
+    unsigned int status = node_place(message->source, target, message->type, message->length, data);
+
+    if (status == MESSAGE_RETRY)
+        return MESSAGE_RETRY | MESSAGE_KERNEL;
+
+    if (message->page)
+        page_free(task, message->page);
+
+    return status;
 
 }
 
 static unsigned int placemessage(struct task *task, unsigned int target, struct message *message)
 {
 
-    if (message->page)
-        return placepage(task, target, message);
+    struct mailbox *mailbox = pool_getnodemailbox(target);
 
-    if (message_isdata(message->type) && pool_getnodemailbox(target))
-        return placedata(task, target, message);
-
-    return node_place(message->source, target, message->type, message->length, message->data);
+    return (mailbox) ? placetask(task, mailbox, message) : placekernel(task, target, message);
 
 }
 
@@ -271,7 +267,6 @@ static unsigned int place(unsigned int itask, void *stack)
         if (mailbox)
         {
 
-            struct mailbox *targetbox = pool_getnodemailbox(args->target);
             struct message message;
             unsigned int status;
 
@@ -280,10 +275,10 @@ static unsigned int place(unsigned int itask, void *stack)
             message.page = args->page;
             status = placefrom(mailbox, args->target, &message);
 
-            if (status == MESSAGE_RETRY)
+            if ((status & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
                 task_signal(task, TASK_SIGNAL_YIELD);
 
-            return (targetbox || status == MESSAGE_FAILED) ? status : status | MESSAGE_KERNEL;
+            return status;
 
         }
 

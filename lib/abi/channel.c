@@ -265,7 +265,7 @@ static unsigned int deliver(unsigned int ichannel, unsigned int target, unsigned
 
     }
 
-    return ((status & ~MESSAGE_KERNEL) == MESSAGE_OK) ? status : 0;
+    return (status == MESSAGE_OK) ? status : 0;
 
 }
 
