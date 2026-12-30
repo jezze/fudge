@@ -187,7 +187,7 @@ static void setdirectory(unsigned long directory)
 static void schedule(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask)
     {
@@ -203,7 +203,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
     }
 
-    kernel_schedule(core, arch_getcounter());
+    schedule_switch(core, arch_getcounter());
 
     if (core->itask)
     {
@@ -236,7 +236,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 static void fault(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask && (interrupt->cpsr.value & CPU_MODE_MASK) == CPU_MODE_USR)
     {
@@ -388,7 +388,7 @@ void arch_irq(struct cpu_general *general, struct cpu_interrupt *interrupt)
 void arch_syscall(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     general->r0.value = abi_call(general->r12.value, core->itask, interrupt->sp.reference);
 
@@ -433,7 +433,7 @@ void arch_setup1(void)
     udebug_setup();
     buffer_clear((void *)ARCH_MMU_KERNELBASE, MMU_PDSIZE);
     setupmmap();
-    kernel_setup();
+    schedule_setup();
     abi_setup();
     abi_setcallback(0x03, spawn);
 
@@ -459,7 +459,7 @@ void arch_setup2(void)
 void arch_runinit(unsigned int address)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int target = createtask(0, address, 0);
 
     if (core)

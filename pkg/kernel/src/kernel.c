@@ -7,80 +7,12 @@
 #include "task.h"
 #include "memsrv.h"
 #include "page.h"
-#include "core.h"
 #include "pool.h"
 #include "kernel.h"
 #include "namesrv.h"
 
-static struct core *(*getcorecallback)(void);
-static void (*assigncorecallback)(unsigned int itask);
 static struct node events;
 static struct service eventservice;
-
-static struct core *getcore0(void)
-{
-
-    return pool_getcore(0);
-
-}
-
-static void assign0(unsigned int itask)
-{
-
-    struct core *core = pool_getcore(0);
-
-    if (core)
-        pool_placetask(itask, &core->tasks);
-
-}
-
-static unsigned int transition(unsigned int itask, unsigned int from, unsigned int to)
-{
-
-    struct task *task = pool_gettask(itask);
-    unsigned int changed;
-
-    spinlock_acquire(&task->spinlock);
-
-    changed = task->state == from;
-
-    if (changed)
-    {
-
-        task->state = to;
-
-        switch (to)
-        {
-
-        case TASK_STATE_BLOCKED:
-            task->signals.block = 0;
-
-            break;
-
-        case TASK_STATE_ASSIGNED:
-            if (from == TASK_STATE_BLOCKED)
-                task->signals.unblock = 0;
-
-            task->signals.yield = 0;
-
-            break;
-
-        }
-
-    }
-
-    spinlock_release(&task->spinlock);
-
-    return changed;
-
-}
-
-struct core *kernel_getcore(void)
-{
-
-    return getcorecallback();
-
-}
 
 unsigned int kernel_getinodetask(unsigned int inode)
 {
@@ -301,14 +233,14 @@ void kernel_starttask(unsigned int itask, unsigned int iparent)
     task->parent = (parent) ? parent->node.inode : 0;
 
     kernel_signal(itask, TASK_SIGNAL_UNBLOCK);
-    transition(itask, TASK_STATE_DEAD, TASK_STATE_BLOCKED);
+    task_transition(task, TASK_STATE_DEAD, TASK_STATE_BLOCKED);
 
 }
 
 static unsigned int stoptask(unsigned int itask, unsigned int from)
 {
 
-    return transition(itask, from, TASK_STATE_DEAD);
+    return task_transition(pool_gettask(itask), from, TASK_STATE_DEAD);
 
 }
 
@@ -324,177 +256,26 @@ static unsigned int reportexit(unsigned int itask)
 
 }
 
-static void freetask(unsigned int itask)
+void kernel_freetask(unsigned int itask)
 {
 
     if (reportexit(itask))
         pool_freetask(itask);
     else
-        transition(itask, TASK_STATE_DEAD, TASK_STATE_ZOMBIE);
+        task_transition(pool_gettask(itask), TASK_STATE_DEAD, TASK_STATE_ZOMBIE);
 
 }
 
-static void destroytask(unsigned int itask, unsigned int from)
+void kernel_destroytask(unsigned int itask, unsigned int from)
 {
 
     if (stoptask(itask, from))
     {
 
         unloadtask(itask);
-        freetask(itask);
+        kernel_freetask(itask);
 
     }
-
-}
-
-static void unblocktasks(void)
-{
-
-    unsigned int itask;
-
-    for (itask = 1; itask < POOL_TASKS; itask++)
-    {
-
-        struct task *task = pool_gettask(itask);
-
-        switch (task->state)
-        {
-
-        case TASK_STATE_BLOCKED:
-            if (task->signals.kill)
-                destroytask(itask, TASK_STATE_BLOCKED);
-            else if (task->signals.unblock && transition(itask, TASK_STATE_BLOCKED, TASK_STATE_ASSIGNED))
-                assigncorecallback(itask);
-
-            break;
-
-        case TASK_STATE_ZOMBIE:
-            if (transition(itask, TASK_STATE_ZOMBIE, TASK_STATE_DEAD))
-                freetask(itask);
-
-            break;
-
-        }
-
-    }
-
-}
-
-static unsigned int steal(struct core *core)
-{
-
-    unsigned int icore;
-
-    for (icore = 0; icore < POOL_CORES; icore++)
-    {
-
-        struct core *other = pool_getcore(icore);
-
-        if (other && other != core && other->state == CORE_STATE_ACTIVE)
-        {
-
-            unsigned int itask = pool_picktaskfrom(&other->tasks);
-
-            if (itask)
-                return itask;
-
-        }
-
-    }
-
-    return 0;
-
-}
-
-static unsigned int nexttask(struct core *core)
-{
-
-    unsigned int itask = pool_picktaskfrom(&core->tasks);
-
-    return (itask) ? itask : steal(core);
-
-}
-
-static void leavetask(struct core *core)
-{
-
-    struct task *task = pool_gettask(core->itask);
-
-    if (task->signals.kill)
-        destroytask(core->itask, TASK_STATE_RUNNING);
-    else if (task->signals.block)
-        transition(core->itask, TASK_STATE_RUNNING, TASK_STATE_BLOCKED);
-    else if (transition(core->itask, TASK_STATE_RUNNING, TASK_STATE_ASSIGNED))
-        pool_placetask(core->itask, &core->tasks);
-
-    core->itask = 0;
-
-}
-
-static void entertask(struct core *core)
-{
-
-    while ((core->itask = nexttask(core)))
-    {
-
-        struct task *task = pool_gettask(core->itask);
-
-        transition(core->itask, TASK_STATE_ASSIGNED, TASK_STATE_RUNNING);
-
-        if (!task->signals.kill)
-            break;
-
-        destroytask(core->itask, TASK_STATE_RUNNING);
-
-    }
-
-}
-
-static void handovertasks(struct core *core)
-{
-
-    unsigned int itask;
-
-    while ((itask = pool_picktaskfrom(&core->tasks)))
-        assigncorecallback(itask);
-
-}
-
-unsigned int kernel_continue(struct core *core)
-{
-
-    struct task *task = pool_gettask(core->itask);
-
-    if (task && core->state == CORE_STATE_ACTIVE && !task->signals.kill && !task->signals.block && !task->signals.yield)
-    {
-
-        unblocktasks();
-
-        return 1;
-
-    }
-
-    return 0;
-
-}
-
-void kernel_schedule(struct core *core, unsigned int counter)
-{
-
-    if (core->itask)
-        pool_gettask(core->itask)->busy += counter - core->since;
-
-    core_count(core, counter);
-
-    if (core->itask)
-        leavetask(core);
-
-    unblocktasks();
-
-    if (core->state == CORE_STATE_ACTIVE)
-        entertask(core);
-    else
-        handovertasks(core);
 
 }
 
@@ -531,93 +312,12 @@ void kernel_signal(unsigned int itask, unsigned int signal)
 
 }
 
-static unsigned int placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
-{
-
-    struct mailbox *mailbox = pool_getnodemailbox(target);
-    unsigned int status;
-
-    if (mailbox)
-    {
-
-        status = page_send(itask, page, mailbox, event, count, source);
-
-        if (status != MESSAGE_OK)
-            page_free(itask, page);
-
-    }
-
-    else
-    {
-
-        void *borrowed = page_borrow(source, page);
-
-        status = (borrowed) ? node_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
-
-        if (status != MESSAGE_RETRY)
-            page_free(itask, page);
-
-    }
-
-    return status;
-
-}
-
-static unsigned int placedata(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
-{
-
-    unsigned int page = page_alloc(itask);
-
-    if (page)
-    {
-
-        buffer_copy(page_borrow(source, page), data, count);
-
-        return placepage(itask, source, target, event, count, page);
-
-    }
-
-    return MESSAGE_RETRY | MESSAGE_KERNEL;
-
-}
-
-unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
-{
-
-    if (page)
-        return placepage(itask, source, target, event, count, page);
-
-    if (message_isdata(event) && count > PAGE_SIZE)
-        return MESSAGE_FAILED;
-
-    if (message_isdata(event) && pool_getnodemailbox(target))
-        return placedata(itask, source, target, event, count, data);
-
-    return node_place(source, target, event, count, data);
-
-}
-
-void kernel_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsigned int itask))
-{
-
-    getcorecallback = getcore;
-    assigncorecallback = assigncore;
-
-}
-
 void kernel_setupevents(void)
 {
 
     node_init(&events, NODE_SERVER, 0, node_placelink);
     service_init(&eventservice, "kernel");
     service_register(&eventservice, node_attach(&events));
-
-}
-
-void kernel_setup(void)
-{
-
-    kernel_setcallback(getcore0, assign0);
 
 }
 

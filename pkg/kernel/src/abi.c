@@ -136,6 +136,72 @@ static unsigned int pick(unsigned int itask, void *stack)
 
 }
 
+static unsigned int placepage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, unsigned int page)
+{
+
+    struct mailbox *mailbox = pool_getnodemailbox(target);
+    unsigned int status;
+
+    if (mailbox)
+    {
+
+        status = page_send(itask, page, mailbox, event, count, source);
+
+        if (status != MESSAGE_OK)
+            page_free(itask, page);
+
+    }
+
+    else
+    {
+
+        void *borrowed = page_borrow(source, page);
+
+        status = (borrowed) ? node_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
+
+        if (status != MESSAGE_RETRY)
+            page_free(itask, page);
+
+    }
+
+    return status;
+
+}
+
+static unsigned int placedata(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
+{
+
+    unsigned int page = page_alloc(itask);
+
+    if (page)
+    {
+
+        buffer_copy(page_borrow(source, page), data, count);
+
+        return placepage(itask, source, target, event, count, page);
+
+    }
+
+    return MESSAGE_RETRY | MESSAGE_KERNEL;
+
+}
+
+static unsigned int placemessage(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data, unsigned int page)
+{
+
+    if (page)
+        return placepage(itask, source, target, event, count, page);
+
+    if (message_isdata(event) && count > PAGE_SIZE)
+        return MESSAGE_FAILED;
+
+    if (message_isdata(event) && pool_getnodemailbox(target))
+        return placedata(itask, source, target, event, count, data);
+
+    return node_place(source, target, event, count, data);
+
+}
+
 static unsigned int place(unsigned int itask, void *stack)
 {
 
@@ -153,7 +219,7 @@ static unsigned int place(unsigned int itask, void *stack)
             unsigned int status = (mailbox->ichannel) ? mailbox_reserve(mailbox, args->target) : MESSAGE_OK;
 
             if (status == MESSAGE_OK)
-                status = kernel_placetask(itask, mailbox->node.inode, args->target, args->event, args->count, args->data, args->page);
+                status = placemessage(itask, mailbox->node.inode, args->target, args->event, args->count, args->data, args->page);
 
             if (status != MESSAGE_OK)
                 mailbox_release(mailbox, args->target);

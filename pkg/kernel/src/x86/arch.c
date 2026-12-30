@@ -221,7 +221,7 @@ static unsigned int spawn(unsigned int itask, void *stack)
 static void schedule(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask)
     {
@@ -239,7 +239,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
     }
 
-    kernel_schedule(core, arch_getcounter());
+    schedule_switch(core, arch_getcounter());
 
     if (core->itask)
     {
@@ -404,7 +404,7 @@ unsigned short arch_resume(struct cpu_general *general, struct cpu_interrupt *in
 static unsigned short fault(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask && interrupt->cs.value == gdt_getselector(gdt, ARCH_UCODE))
     {
@@ -503,7 +503,7 @@ unsigned short arch_opcode(struct cpu_general general, struct cpu_interrupt inte
 unsigned short arch_device(struct cpu_general general, struct cpu_interrupt interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask && interrupt.cs.value == gdt_getselector(gdt, ARCH_UCODE))
     {
@@ -613,11 +613,11 @@ unsigned short arch_pagefault(struct cpu_general general, unsigned int error, st
 unsigned short arch_syscall(struct cpu_general general, struct cpu_interrupt interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     general.eax.value = abi_call(general.eax.value, core->itask, interrupt.esp.reference);
 
-    return (kernel_continue(core)) ? interrupt.ss.value : arch_resume(&general, &interrupt);
+    return (schedule_continue(core)) ? interrupt.ss.value : arch_resume(&general, &interrupt);
 
 }
 
@@ -779,7 +779,7 @@ void arch_setup1(unsigned int ramkb)
     buffer_clear((void *)ARCH_MMU_KERNELBASE, MMU_PDSIZE);
     buffer_clear((void *)ARCH_FIRMWARE_BASE, ARCH_FIRMWARE_SIZE);
     setupmmap();
-    kernel_setup();
+    schedule_setup();
     abi_setup();
     abi_setcallback(0x03, spawn);
 
@@ -806,7 +806,7 @@ void arch_setup2(void)
 void arch_runinit(unsigned int address)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int target = createtask(0, address, 0);
 
     if (core)

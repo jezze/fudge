@@ -31,6 +31,46 @@ void task_signal(struct task *task, unsigned int signal)
 
 }
 
+unsigned int task_transition(struct task *task, unsigned int from, unsigned int to)
+{
+
+    unsigned int changed;
+
+    spinlock_acquire(&task->spinlock);
+
+    changed = task->state == from;
+
+    if (changed)
+    {
+
+        task->state = to;
+
+        switch (to)
+        {
+
+        case TASK_STATE_BLOCKED:
+            task->signals.block = 0;
+
+            break;
+
+        case TASK_STATE_ASSIGNED:
+            if (from == TASK_STATE_BLOCKED)
+                task->signals.unblock = 0;
+
+            task->signals.yield = 0;
+
+            break;
+
+        }
+
+    }
+
+    spinlock_release(&task->spinlock);
+
+    return changed;
+
+}
+
 void task_load(struct task *task, unsigned long mmap, unsigned long ip, unsigned long sp)
 {
 

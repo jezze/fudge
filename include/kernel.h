@@ -13,4 +13,5 @@
 #include <kernel/src/unit.h>
 #include <kernel/src/memsrv.h>
 #include <kernel/src/kernel.h>
+#include <kernel/src/schedule.h>
 #include <kernel/src/abi.h>

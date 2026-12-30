@@ -223,7 +223,7 @@ void module_init(void)
         service_init(&service, "smp");
         list_init(&usedcores);
         apic_setup_bp();
-        kernel_setcallback(coreget, coreassign);
+        schedule_setcallback(coreget, coreassign);
         arch_kmap(SMP_BASE16, SMP_BASE16, 0x00001000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
         buffer_copy((void *)SMP_BASE16, (void *)(unsigned long)smp_begin16, (unsigned long)smp_end16 - (unsigned long)smp_begin16);
         buffer_copy((void *)SMP_BASE32, (void *)(unsigned long)smp_begin32, (unsigned long)smp_end32 - (unsigned long)smp_begin32);

@@ -215,7 +215,7 @@ static void setroot(unsigned long root)
 static unsigned int schedule(struct cpu_frame *frame)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int previous = core->itask;
 
     if (core->itask)
@@ -231,7 +231,7 @@ static unsigned int schedule(struct cpu_frame *frame)
 
     }
 
-    kernel_schedule(core, arch_getcounter());
+    schedule_switch(core, arch_getcounter());
 
     if (previous && previous != core->itask)
         cpu_savefpu(getfpustate(previous));
@@ -271,7 +271,7 @@ static unsigned int schedule(struct cpu_frame *frame)
 static unsigned int fault(struct cpu_frame *frame)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask && !(frame->sr & CPU_SR_SUPERVISOR))
     {
@@ -485,7 +485,7 @@ unsigned int arch_fault(struct cpu_frame *frame)
 unsigned int arch_interrupt(struct cpu_frame *frame)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int level = (frame->format & CPU_FORMAT_VECTOR) / 4 - 24;
 
     if (level < ARCH_INTERRUPTS && routines[level])
@@ -501,7 +501,7 @@ unsigned int arch_interrupt(struct cpu_frame *frame)
 unsigned int arch_syscall(struct cpu_frame *frame)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int index = frame->general.d0.value;
 
     frame->general.d0.value = abi_call(index, core->itask, frame->usp.reference);
@@ -540,7 +540,7 @@ void arch_setup1(void)
     udebug_setup();
     buffer_clear((void *)ARCH_MMU_KERNELBASE, MMU_ROOTSIZE);
     setupmmap();
-    kernel_setup();
+    schedule_setup();
     abi_setup();
     abi_setcallback(0x03, spawn);
 
@@ -584,7 +584,7 @@ void arch_setup2(void)
 void arch_runinit(unsigned int address)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int target = createtask(0, address, 0);
 
     if (core)

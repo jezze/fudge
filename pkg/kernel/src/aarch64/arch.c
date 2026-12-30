@@ -226,7 +226,7 @@ static unsigned int spawn(unsigned int itask, void *stack)
 static void schedule(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask)
     {
@@ -252,7 +252,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
     }
 
-    kernel_schedule(core, arch_getcounter());
+    schedule_switch(core, arch_getcounter());
 
     if (core->itask)
     {
@@ -285,7 +285,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 static void fault(struct cpu_general *general, struct cpu_interrupt *interrupt)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
 
     if (core->itask && (interrupt->status.value & CPU_STATUS_MODEMASK) == CPU_STATUS_EL0)
     {
@@ -455,17 +455,17 @@ void arch_trap(struct cpu_general *general, struct cpu_interrupt *interrupt, uns
     {
 
     case CPU_CLASS_SVC:
-        general->x0.value = abi_call(general->x8.value, kernel_getcore()->itask, interrupt->sp.reference);
+        general->x0.value = abi_call(general->x8.value, schedule_getcore()->itask, interrupt->sp.reference);
 
         arch_resume(general, interrupt);
 
         break;
 
     case CPU_CLASS_FPU:
-        if (kernel_getcore()->itask && (interrupt->status.value & CPU_STATUS_MODEMASK) == CPU_STATUS_EL0 && !fpuactive)
+        if (schedule_getcore()->itask && (interrupt->status.value & CPU_STATUS_MODEMASK) == CPU_STATUS_EL0 && !fpuactive)
         {
 
-            cpu_loadfpu(getfpustate(kernel_getcore()->itask));
+            cpu_loadfpu(getfpustate(schedule_getcore()->itask));
 
             fpuactive = 1;
 
@@ -519,7 +519,7 @@ void arch_setup1(void)
     udebug_setup();
     buffer_clear((void *)ARCH_MMU_KERNELBASE, MMU_TABLESIZE);
     setupmmap();
-    kernel_setup();
+    schedule_setup();
     abi_setup();
     abi_setcallback(0x03, spawn);
 
@@ -545,7 +545,7 @@ void arch_setup2(void)
 void arch_runinit(unsigned long address)
 {
 
-    struct core *core = kernel_getcore();
+    struct core *core = schedule_getcore();
     unsigned int target = createtask(0, address, 0);
 
     if (core)
