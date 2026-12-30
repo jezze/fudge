@@ -406,7 +406,6 @@ static unsigned int placepage(unsigned int itask, unsigned int source, unsigned 
 {
 
     struct mailbox *mailbox = pool_getnodemailbox(target);
-    void *borrowed;
     unsigned int status;
 
     if (mailbox)
@@ -417,15 +416,19 @@ static unsigned int placepage(unsigned int itask, unsigned int source, unsigned 
         if (status != MESSAGE_OK)
             page_free(itask, page);
 
-        return status;
-
     }
 
-    borrowed = page_borrow(source, page);
-    status = (borrowed) ? node_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
+    else
+    {
 
-    if (status != MESSAGE_RETRY)
-        page_free(itask, page);
+        void *borrowed = page_borrow(source, page);
+
+        status = (borrowed) ? node_place(source, target, event, count, borrowed) : MESSAGE_FAILED;
+
+        if (status != MESSAGE_RETRY)
+            page_free(itask, page);
+
+    }
 
     return status;
 
@@ -434,22 +437,18 @@ static unsigned int placepage(unsigned int itask, unsigned int source, unsigned 
 static unsigned int placedata(unsigned int itask, unsigned int source, unsigned int target, unsigned int event, unsigned int count, void *data)
 {
 
-    unsigned int page;
+    unsigned int page = page_alloc(itask);
 
-    if (count > PAGE_SIZE)
-        return MESSAGE_FAILED;
+    if (page)
+    {
 
-    if (!pool_getnodemailbox(target))
-        return node_place(source, target, event, count, data);
+        buffer_copy(page_borrow(source, page), data, count);
 
-    page = page_alloc(itask);
+        return placepage(itask, source, target, event, count, page);
 
-    if (!page)
-        return MESSAGE_RETRY | MESSAGE_KERNEL;
+    }
 
-    buffer_copy(page_borrow(source, page), data, count);
-
-    return placepage(itask, source, target, event, count, page);
+    return MESSAGE_RETRY | MESSAGE_KERNEL;
 
 }
 
@@ -459,7 +458,10 @@ unsigned int kernel_placetask(unsigned int itask, unsigned int source, unsigned 
     if (page)
         return placepage(itask, source, target, event, count, page);
 
-    if (message_isdata(event))
+    if (message_isdata(event) && count > PAGE_SIZE)
+        return MESSAGE_FAILED;
+
+    if (message_isdata(event) && pool_getnodemailbox(target))
         return placedata(itask, source, target, event, count, data);
 
     return node_place(source, target, event, count, data);
@@ -476,6 +478,27 @@ void kernel_announce(struct mailbox *mailbox, char *name)
 
 }
 
+static unsigned int loadsegment(struct mmap_entry *entry, unsigned long base, unsigned int id)
+{
+
+    unsigned int head = entry->vaddress % MEMSRV_PAGESIZE;
+    unsigned int span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
+    unsigned int count = 0;
+
+    entry->type = MMAP_TYPE_MEM;
+    entry->paddress = memsrv_create(span, 0);
+    entry->vaddress -= head;
+    entry->size = span;
+
+    if (entry->paddress && id)
+        count = memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset);
+    else if (entry->paddress)
+        count = memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
+
+    return entry->paddress && count == entry->fsize;
+
+}
+
 static unsigned int loadbinary(struct mmap_header *header, unsigned long base, unsigned int id)
 {
 
@@ -485,33 +508,9 @@ static unsigned int loadbinary(struct mmap_header *header, unsigned long base, u
     {
 
         struct mmap_entry *entry = &header->entries[i];
-        unsigned int head;
-        unsigned int span;
-        unsigned int count;
 
-        if (entry->type == MMAP_TYPE_BINARY)
-        {
-
-            head = entry->vaddress % MEMSRV_PAGESIZE;
-            span = (head + entry->size + MEMSRV_PAGESIZE - 1) & ~(MEMSRV_PAGESIZE - 1);
-
-            entry->type = MMAP_TYPE_MEM;
-            entry->paddress = memsrv_create(span, 0);
-            entry->vaddress -= head;
-            entry->size = span;
-
-            if (!entry->paddress)
-                return 0;
-
-            if (id)
-                count = memsrv_copy(entry->paddress, id, entry->fsize, head, entry->foffset);
-            else
-                count = memsrv_write(entry->paddress, (void *)(base + entry->foffset), entry->fsize, head);
-
-            if (count != entry->fsize)
-                return 0;
-
-        }
+        if (entry->type == MMAP_TYPE_BINARY && !loadsegment(entry, base, id))
+            return 0;
 
     }
 

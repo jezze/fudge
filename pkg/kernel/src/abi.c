@@ -43,12 +43,16 @@ static unsigned int kill(unsigned int itask, void *stack)
     struct {void *caller; unsigned int target;} *args = stack;
     unsigned int itarget = kernel_getinodetask(args->target);
 
-    if (!itarget)
-        return MESSAGE_FAILED;
+    if (itarget)
+    {
 
-    kernel_signal(itarget, TASK_SIGNAL_KILL);
+        kernel_signal(itarget, TASK_SIGNAL_KILL);
 
-    return MESSAGE_OK;
+        return MESSAGE_OK;
+
+    }
+
+    return MESSAGE_FAILED;
 
 }
 

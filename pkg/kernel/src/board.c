@@ -43,14 +43,18 @@ void *board_reserve(struct node *node)
 
     spinlock_release(&spinlock);
 
-    if (page == BOARD_PAGES)
-        return 0;
+    if (page < BOARD_PAGES)
+    {
 
-    buffer_clear(getdata(page), PAGE_SIZE);
+        buffer_clear(getdata(page), PAGE_SIZE);
 
-    board[node_attach(node) % BOARD_SIZE].page = page;
+        board[node_attach(node) % BOARD_SIZE].page = page;
 
-    return getdata(page);
+        return getdata(page);
+
+    }
+
+    return 0;
 
 }
 

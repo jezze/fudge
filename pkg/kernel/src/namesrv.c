@@ -21,28 +21,26 @@ static struct unit *getunit(unsigned int id)
 
 }
 
+static struct node *finddevice(struct unit *unit, char *name, unsigned int length)
+{
+
+    char current[TEXTSIZE];
+    unsigned int index = cstring_read_value(name, length, 10);
+
+    return (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? unit_findinterface(unit, index) : 0;
+
+}
+
 static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
 {
 
-    struct unit *unit;
+    struct unit *unit = getunit(id);
+    struct node *device = (unit) ? finddevice(unit, name, length) : 0;
 
     if (id == MESSAGE_ROOT)
         return service_find(name, length);
 
-    unit = getunit(id);
-
-    if (unit)
-    {
-
-        char current[TEXTSIZE];
-        unsigned int index = cstring_read_value(name, length, 10);
-        struct node *device = (cstring_write_value(current, TEXTSIZE, index, 10, 0, 0) == length && buffer_match(current, name, length)) ? unit_findinterface(unit, index) : 0;
-
-        return (device) ? node_attach(device) : 0;
-
-    }
-
-    return 0;
+    return (device) ? node_attach(device) : 0;
 
 }
 
@@ -52,7 +50,7 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
     unsigned int id = (parent) ? parent : MESSAGE_ROOT;
     unsigned int offset = 0;
 
-    while (offset < length)
+    while (id && offset < length)
     {
 
         char *cp = path + offset;
@@ -62,9 +60,6 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
             id = MESSAGE_ROOT;
         else if (cl && (cl != 1 || !buffer_match(cp, ".", 1)))
             id = walkchild(id, cp, cl);
-
-        if (!id)
-            return 0;
 
         offset += cl + 1;
 
@@ -90,6 +85,34 @@ static void initdevicerecord(struct record *record, struct node *device, unsigne
 
 }
 
+static unsigned int readrecords(unsigned int id, struct record *records, unsigned int count, unsigned int offset)
+{
+
+    struct unit *unit = getunit(id);
+    unsigned int n;
+
+    for (n = 0; n < LISTRECORDS && n < count / sizeof (struct record); n++)
+    {
+
+        unsigned int i = offset + n;
+        struct service *service;
+        struct node *device;
+
+        if (i < 2)
+            record_init(&records[n], id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
+        else if (id == MESSAGE_ROOT && (service = service_get(i - 2)))
+            initrootrecord(&records[n], service, i + 1);
+        else if (unit && (device = unit_findinterface(unit, i - 2)))
+            initdevicerecord(&records[n], device, i - 2, i + 1);
+        else
+            break;
+
+    }
+
+    return n * sizeof (struct record);
+
+}
+
 static unsigned int onreadrequest(struct message *message)
 {
 
@@ -98,35 +121,17 @@ static unsigned int onreadrequest(struct message *message)
     if (request)
     {
 
-        void *borrowed = page_borrow(message->source, request->page);
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        unsigned int root = request->id == MESSAGE_ROOT;
-        struct unit *unit = getunit(request->id);
-        struct record *records = borrowed;
-        unsigned int c = 0;
-        unsigned int i;
+        void *borrowed = page_borrow(message->source, request->page);
 
-        if (!borrowed)
-            return MESSAGE_FAILED;
-
-        for (i = request->offset; (root || unit) && c < LISTRECORDS && (c + 1) * sizeof (struct record) <= length; i++)
+        if (borrowed)
         {
 
-            struct service *service;
-            struct node *node;
+            unsigned int total = (request->id == MESSAGE_ROOT || getunit(request->id)) ? readrecords(request->id, borrowed, length, request->offset) : 0;
 
-            if (i < 2)
-                record_init(&records[c++], request->id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
-            else if (root && (service = service_get(i - 2)))
-                initrootrecord(&records[c++], service, i + 1);
-            else if (unit && (node = unit_findinterface(unit, i - 2)))
-                initdevicerecord(&records[c++], node, i - 2, i + 1);
-            else
-                break;
+            return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, MESSAGE_ROOT);
 
         }
-
-        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, c * sizeof (struct record), MESSAGE_ROOT);
 
     }
 

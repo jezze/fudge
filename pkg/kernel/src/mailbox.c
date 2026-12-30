@@ -16,36 +16,10 @@ static unsigned int unpromised(struct mailbox *mailbox)
 
 }
 
-unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data)
+static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
 
-    unsigned int status;
-
-    if (!mailbox->itask)
-        return MESSAGE_FAILED;
-
-    if (message_isdata(event))
-    {
-
-        status = page_deliver(mailbox, event, count, source, data);
-
-        if (status != MESSAGE_OK)
-            mailbox_fail(mailbox, source);
-
-        return status;
-
-    }
-
-    if (count > MESSAGE_CONTROLSIZE)
-    {
-
-        debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
-
-        return MESSAGE_FAILED;
-
-    }
-
-    status = MESSAGE_RETRY;
+    unsigned int status = MESSAGE_RETRY;
 
     spinlock_acquire(&mailbox->spinlock);
 
@@ -75,6 +49,35 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned 
 
 }
 
+unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned int source, unsigned int event, unsigned int count, void *data)
+{
+
+    unsigned int status = MESSAGE_FAILED;
+
+    if (mailbox->itask)
+    {
+
+        if (message_isdata(event))
+        {
+
+            status = page_deliver(mailbox, event, count, source, data);
+
+            if (status != MESSAGE_OK)
+                mailbox_fail(mailbox, source);
+
+        }
+
+        else if (count <= MESSAGE_CONTROLSIZE)
+            status = placecontrol(mailbox, keep, source, event, count, data);
+        else
+            debug_fmt(DEBUG_ERROR, __FILE__, __LINE__, "Control message of %u bytes is too long", &count);
+
+    }
+
+    return status;
+
+}
+
 void mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source)
 {
 
@@ -93,48 +96,52 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
 {
 
     struct list_item *item;
-    struct message *message;
-    unsigned int page;
+    unsigned int page = 0;
 
     spinlock_acquire(&mailbox->spinlock);
 
     item = mailbox->queued.head;
 
-    if (!item)
+    if (item)
     {
 
-        spinlock_release(&mailbox->spinlock);
+        struct message *message = item->data;
 
-        if (flags & MESSAGE_FLAG_BLOCK)
-            kernel_signal(mailbox->itask, TASK_SIGNAL_BLOCK);
+        page = message->page;
 
-        return MESSAGE_RETRY;
+        list_remove_unsafe(&mailbox->queued, item);
+        buffer_copy(&box->message, message, sizeof (struct message));
 
-    }
+        if (!page)
+        {
 
-    message = item->data;
-    page = message->page;
+            struct message_box *mail = item->data;
 
-    list_remove_unsafe(&mailbox->queued, item);
-    buffer_copy(&box->message, message, sizeof (struct message));
+            buffer_copy(box->payload, mail->payload, message->length);
 
-    if (!message->page)
-    {
+            box->message.data = box->payload;
 
-        struct message_box *mail = item->data;
+            list_add_unsafe(&mailbox->free, item);
 
-        buffer_copy(box->payload, mail->payload, message->length);
-
-        box->message.data = box->payload;
-
-        list_add_unsafe(&mailbox->free, item);
+        }
 
     }
 
     spinlock_release(&mailbox->spinlock);
-    page_picked(mailbox->itask, page, (unsigned long)box);
 
-    return MESSAGE_OK;
+    if (item)
+    {
+
+        page_picked(mailbox->itask, page, (unsigned long)box);
+
+        return MESSAGE_OK;
+
+    }
+
+    if (flags & MESSAGE_FLAG_BLOCK)
+        kernel_signal(mailbox->itask, TASK_SIGNAL_BLOCK);
+
+    return MESSAGE_RETRY;
 
 }
 
