@@ -19,6 +19,17 @@ struct engine
 
 };
 
+struct area
+{
+
+    unsigned int x;
+    unsigned int y;
+    unsigned int width;
+    unsigned int height;
+    unsigned int pitch;
+
+};
+
 static struct engine engines[RENDER_ENGINES] = {
     {"blitter", 0x22000, 3, RENDER_GDRST_BLITTER, RENDER_WAKE_BLITTER, RENDER_WAKE_BLITTERACK, RENDER_LAYOUT_BLITTER},
     {"render", 0x02000, 0, RENDER_GDRST_RENDER, RENDER_WAKE_RENDER, RENDER_WAKE_RENDERACK, RENDER_LAYOUT_RENDER}
@@ -46,6 +57,8 @@ static unsigned long mmio;
 static unsigned long window;
 static unsigned int surface;
 static unsigned int physical;
+static unsigned int screen;
+static unsigned int screenphysical;
 
 static unsigned int readreg(unsigned int offset)
 {
@@ -159,6 +172,8 @@ static unsigned int mapmemory(unsigned int id)
     if (fbsize && base && !high && low >= base && start + RENDER_SIZE <= end)
     {
 
+        screen = first;
+        screenphysical = low;
         physical = start;
         surface = first + (start - low);
         window = arch_mapdevice(pci_getbar(id, 2) + surface, RENDER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
@@ -324,21 +339,95 @@ static void writecontext(struct engine *engine, unsigned int block, unsigned int
 
 }
 
-static unsigned int writering(struct engine *engine, unsigned int block, unsigned int value)
+static unsigned int writering(unsigned int block, unsigned int count, unsigned int *commands)
 {
 
-    unsigned int offset = block + RENDER_RING;
+    unsigned int i;
 
-    writemem(offset + 0, RENDER_CMD_LOADREGISTERS | 1);
-    writemem(offset + 4, engine->registers + RENDER_ENGINE_GENERAL0);
-    writemem(offset + 8, value);
-    writemem(offset + 12, RENDER_CMD_STORE);
-    writemem(offset + 16, surface + block + RENDER_RESULT);
-    writemem(offset + 20, 0);
-    writemem(offset + 24, value);
-    writemem(offset + 28, 0);
+    for (i = 0; i < count; i++)
+        writemem(block + RENDER_RING + i * 4, commands[i]);
 
-    return 32;
+    return count * 4;
+
+}
+
+static unsigned int writenumber(struct engine *engine, unsigned int block, unsigned int value)
+{
+
+    unsigned int commands[RENDER_NUMBERCOMMANDS];
+
+    commands[0] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[1] = engine->registers + RENDER_ENGINE_GENERAL0;
+    commands[2] = value;
+    commands[3] = RENDER_CMD_STORE;
+    commands[4] = surface + block + RENDER_RESULT;
+    commands[5] = 0;
+    commands[6] = value;
+    commands[7] = 0;
+
+    return writering(block, RENDER_NUMBERCOMMANDS, commands);
+
+}
+
+static unsigned int writefill(struct engine *engine, unsigned int block, struct area *area, unsigned int value)
+{
+
+    unsigned int commands[RENDER_FILLCOMMANDS];
+
+    commands[0] = RENDER_CMD_FLUSH | RENDER_CMD_FLUSHTABLES;
+    commands[1] = (surface + block + RENDER_SCRATCH) | RENDER_CMD_FLUSHGLOBAL;
+    commands[2] = 0;
+    commands[3] = 0;
+    commands[4] = RENDER_CMD_LOADREGISTERS | 1;
+    commands[5] = engine->registers + RENDER_ENGINE_BLITCACHE;
+    commands[6] = (RENDER_MOCS_UNCACHED << 9) | (RENDER_MOCS_UNCACHED << 1);
+    commands[7] = RENDER_CMD_FILL;
+    commands[8] = RENDER_CMD_FILL32BIT | RENDER_CMD_FILLCOPY | area->pitch;
+    commands[9] = (area->y << 16) | area->x;
+    commands[10] = ((area->y + area->height) << 16) | (area->x + area->width);
+    commands[11] = RENDER_SCREEN;
+    commands[12] = 0;
+    commands[13] = RENDER_COLOR;
+    commands[14] = RENDER_CMD_FLUSH;
+    commands[15] = (surface + block + RENDER_RESULT) | RENDER_CMD_FLUSHGLOBAL;
+    commands[16] = 0;
+    commands[17] = value;
+
+    return writering(block, RENDER_FILLCOMMANDS, commands);
+
+}
+
+static void writetable(unsigned int table, unsigned int index, unsigned int address, unsigned int flags)
+{
+
+    writemem(table + index * 8, address | flags);
+    writemem(table + index * 8 + 4, 0);
+
+}
+
+static unsigned int mapscreen(unsigned int block, unsigned int size)
+{
+
+    unsigned int pages = (size + I915_PAGESIZE - 1) / I915_PAGESIZE;
+    unsigned int i;
+
+    if (pages <= RENDER_TABLES_LOWCOUNT * RENDER_TABLES_ENTRIES)
+    {
+
+        writetable(block + RENDER_DIRECTORY, 0, physical + RENDER_TABLES, RENDER_TABLE_FLAGS);
+        writetable(RENDER_TABLES, RENDER_SCREEN_ENTRY, physical + RENDER_TABLES_MIDDLE, RENDER_TABLE_FLAGS);
+
+        for (i = 0; i < RENDER_TABLES_LOWCOUNT; i++)
+            writetable(RENDER_TABLES_MIDDLE, i, physical + RENDER_TABLES_LOW + i * I915_PAGESIZE, RENDER_TABLE_FLAGS);
+
+        for (i = 0; i < pages; i++)
+            writetable(RENDER_TABLES_LOW, i, screenphysical + i * I915_PAGESIZE, RENDER_PAGE_FLAGS);
+
+        return 1;
+
+    }
+
+    return 0;
 
 }
 
@@ -348,6 +437,7 @@ static void start(struct engine *engine, unsigned int block)
     unsigned int registers = engine->registers;
 
     writereg(RENDER_MOCS + RENDER_MOCS_UNCACHED * 4, RENDER_MOCS_UNCACHEDVALUE);
+    writereg(RENDER_PAGETYPE + RENDER_PAGETYPE_UNCACHED * 4, 0);
     writereg(registers + RENDER_ENGINE_CACHE, RENDER_ENGINE_CACHEMASK | (RENDER_MOCS_UNCACHED << 8) | (RENDER_MOCS_UNCACHED << 1));
     writereg(registers + RENDER_ENGINE_IRQMASK, 0xFFFFFFFF);
     writereg(registers + RENDER_ENGINE_MODE, RENDER_MASKED(RENDER_ENGINE_MODENOLEGACY));
@@ -375,10 +465,12 @@ static void dump(struct engine *engine)
     unsigned int header = readreg(registers + RENDER_ENGINE_HEADER);
     unsigned int error = readreg(registers + RENDER_ENGINE_ERROR);
     unsigned int fault = readreg(RENDER_FAULT);
+    unsigned int faultlow = readreg(RENDER_FAULTLOW);
+    unsigned int faulthigh = readreg(RENDER_FAULTHIGH);
     unsigned int low = readreg(registers + RENDER_ENGINE_EXECSTATUS);
     unsigned int high = readreg(registers + RENDER_ENGINE_EXECSTATUS + 4);
 
-    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: head %H8u tail %H8u ring %H8u control %H8u mode %H8u active %H8u header %H8u error %H8u fault %H8u exec %H8u:%H8u", engine->name, &head, &tail, &ring, &control, &mode, &active, &header, &error, &fault, &high, &low);
+    debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: head %H8u tail %H8u ring %H8u control %H8u mode %H8u active %H8u header %H8u error %H8u fault %H8u at %H8u:%H8u exec %H8u:%H8u", engine->name, &head, &tail, &ring, &control, &mode, &active, &header, &error, &fault, &faulthigh, &faultlow, &high, &low);
 
 }
 
@@ -400,7 +492,27 @@ static unsigned int check(struct engine *engine, unsigned int block, unsigned in
 
 }
 
-static void test(struct engine *engine, unsigned int block)
+static unsigned int submit(struct engine *engine, unsigned int block, unsigned int tail)
+{
+
+    if (reset(engine))
+    {
+
+        writecontext(engine, block, tail);
+        readmem(block + RENDER_RING);
+        start(engine, block);
+
+        return 1;
+
+    }
+
+    fail(engine, "reset");
+
+    return 0;
+
+}
+
+static unsigned int test(struct engine *engine, unsigned int block)
 {
 
     unsigned int value = RENDER_VALUE + engine->class;
@@ -411,50 +523,106 @@ static void test(struct engine *engine, unsigned int block)
     for (i = 0; i < RENDER_TIMEOUT && after == before; i++)
         after = readreg(engine->registers + RENDER_ENGINE_TIMESTAMP);
 
-    if (reset(engine))
+    if (submit(engine, block, writenumber(engine, block, value)) && check(engine, block, value, before, after))
+        return 1;
+
+    dump(engine);
+
+    return 0;
+
+}
+
+static unsigned int readpixel(unsigned int id, struct area *area)
+{
+
+    unsigned int offset = screen + (area->y + area->height / 2) * area->pitch + (area->x + area->width / 2) * 4;
+    unsigned int inpage = offset & (I915_PAGESIZE - 1);
+    unsigned long address = arch_mapdevice(pci_getbar(id, 2) + offset - inpage, I915_PAGESIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+
+    return (address) ? *(volatile unsigned int *)(address + inpage) & RENDER_COLORMASK : 0;
+
+}
+
+static void fill(unsigned int id, struct engine *engine, unsigned int block)
+{
+
+    unsigned int size = readreg(I915_PLANE_SIZE_1_A);
+    unsigned int width = (size & 0xFFFF) + 1;
+    unsigned int height = (size >> 16) + 1;
+    struct area area;
+
+    area.x = width / 8 * 5;
+    area.y = height / 8 * 5;
+    area.width = width / 4;
+    area.height = height / 4;
+    area.pitch = (readreg(I915_PLANE_STRIDE_1_A) & RENDER_STRIDEMASK) * 64;
+
+    if (mapscreen(block, area.pitch * height))
     {
 
-        writecontext(engine, block, writering(engine, block, value));
-        readmem(block + RENDER_RING);
-        start(engine, block);
+        if (submit(engine, block, writefill(engine, block, &area, RENDER_VALUE_FILL)))
+        {
 
-        if (!check(engine, block, value, before, after))
+            unsigned int done = waitmem(block + RENDER_RESULT, RENDER_VALUE_FILL);
+            unsigned int pixel = readpixel(id, &area);
+            unsigned int status = done && pixel == RENDER_COLOR;
+
+            debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "%s: fill %s, %ux%u at %u,%u pitch %u, pixel %H8u, %s", engine->name, (status) ? "OK" : "FAILED", &area.width, &area.height, &area.x, &area.y, &area.pitch, &pixel, (done) ? "finished" : "never finished");
+
+            if (!status)
+                dump(engine);
+
+        }
+
+        else
+        {
+
             dump(engine);
+
+        }
 
     }
 
     else
     {
 
-        fail(engine, "reset");
-        dump(engine);
+        fail(engine, "screen size");
 
     }
 
 }
 
-static void testall(void)
+/* log can lock up on a burst of 8 lines, so this stays at 4: fill only runs after two good tests */
+static void testall(unsigned int id)
 {
 
-    unsigned int awake = 1;
+    unsigned int good = 0;
+    unsigned int awake = 0;
     unsigned int i;
 
     for (i = 0; i < RENDER_ENGINES; i++)
     {
 
-        if (!wake(&engines[i]))
-        {
-
+        if (wake(&engines[i]))
+            awake++;
+        else
             fail(&engines[i], "wake");
-
-            awake = 0;
-
-        }
 
     }
 
-    for (i = 0; i < RENDER_ENGINES && awake; i++)
-        test(&engines[i], i * RENDER_BLOCKSIZE);
+    if (awake == RENDER_ENGINES)
+    {
+
+        for (i = 0; i < RENDER_SIZE; i += 4)
+            writemem(i, 0);
+
+        for (i = 0; i < RENDER_ENGINES; i++)
+            good += test(&engines[i], i * RENDER_BLOCKSIZE);
+
+        if (good == RENDER_ENGINES)
+            fill(id, &engines[0], 0);
+
+    }
 
     for (i = 0; i < RENDER_ENGINES; i++)
         unwake(&engines[i]);
@@ -474,14 +642,8 @@ void module_init(void)
         if (mmio && mapmemory(RENDER_PCIID))
         {
 
-            unsigned int i;
-
             pci_setmaster(RENDER_PCIID);
-
-            for (i = 0; i < RENDER_SIZE; i += 4)
-                writemem(i, 0);
-
-            testall();
+            testall(RENDER_PCIID);
 
         }
 
