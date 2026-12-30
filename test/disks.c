@@ -4,6 +4,7 @@
 #define FILES                           2
 #define SIZE                            40000
 #define WRITTEN                         9000
+#define WAITS                           50000
 
 struct block
 {
@@ -85,7 +86,7 @@ static unsigned int check(char *path)
 
 }
 
-static void onmain(struct message *message)
+static unsigned int countmounted(void)
 {
 
     unsigned int found = 0;
@@ -98,6 +99,19 @@ static void onmain(struct message *message)
             found++;
 
     }
+
+    return found;
+
+}
+
+static void onmain(struct message *message)
+{
+
+    unsigned int found = 0;
+    unsigned int i;
+
+    for (i = 0; i < WAITS && found < FILES; i++)
+        found = countmounted();
 
     if (!found)
     {
