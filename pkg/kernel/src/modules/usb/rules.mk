@@ -27,27 +27,13 @@ L:=\
 include $(DIR_MK)/kmod.mk
 
 M:=\
-    $(DIR_PKG)/kernel/src/modules/usb/usb-mouse.ko \
+    $(DIR_PKG)/kernel/src/modules/usb/usb-hid.ko \
 
 N:=\
-    $(DIR_PKG)/kernel/src/modules/usb/usb-mouse.ko.map \
+    $(DIR_PKG)/kernel/src/modules/usb/usb-hid.ko.map \
 
 O:=\
-    $(DIR_PKG)/kernel/src/modules/usb/mouse.o \
-
-L:=\
-    $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/kmod.mk
-
-M:=\
-    $(DIR_PKG)/kernel/src/modules/usb/usb-gamepad.ko \
-
-N:=\
-    $(DIR_PKG)/kernel/src/modules/usb/usb-gamepad.ko.map \
-
-O:=\
-    $(DIR_PKG)/kernel/src/modules/usb/gamepad.o \
+    $(DIR_PKG)/kernel/src/modules/usb/hid.o \
 
 L:=\
     $(DIR_LIB)/fudge/fudge.a \
