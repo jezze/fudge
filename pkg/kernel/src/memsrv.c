@@ -742,16 +742,15 @@ static unsigned int onremoverequest(struct message *message)
 static unsigned int onstatrequest(struct message *message)
 {
 
-    unsigned char buffer[MESSAGE_SIZE];
     struct message_statrequest *request = message_validate(message);
-    struct message_statresponse *response = (struct message_statresponse *)buffer;
+    struct {struct message_statresponse header; struct record record;} response;
 
     if (request)
     {
 
-        response->count = stat(request->id, (struct record *)(response + 1));
+        response.header.count = stat(request->id, &response.record);
 
-        return node_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response->count, response);
+        return node_place(server.inode, message->source, MESSAGE_TYPE_STATRESPONSE, sizeof (struct message_statresponse) + response.header.count, &response);
 
     }
 
