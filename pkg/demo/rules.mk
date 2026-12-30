@@ -29,6 +29,7 @@ B:=\
 O:=\
     $(DIR_PKG)/demo/src/cube3d.o \
     $(DIR_PKG)/demo/src/virgl.o \
+    $(DIR_PKG)/demo/src/i915.o \
 
 L:=\
     $(DIR_LIB)/abi/abi.a \
@@ -37,5 +38,6 @@ L:=\
 
 $(DIR_PKG)/demo/src/cube3d.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 $(DIR_PKG)/demo/src/virgl.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
+$(DIR_PKG)/demo/src/i915.s: CC_FLAGS:=$(filter-out $(CC_FLAGS_FLOAT), $(CC_FLAGS))
 
 include $(DIR_MK)/bin.mk

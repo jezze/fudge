@@ -252,6 +252,7 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
     interface->state = board_alloc(&interface->node);
     interface->state->framebuffer = framebuffer;
     interface->state->connected = 1;
+    interface->state->commands = VIDEO_COMMANDS_NONE;
     interface->preferredwidth = PREFERREDWIDTH;
     interface->preferredheight = PREFERREDHEIGHT;
     interface->setcmap = setcmap;

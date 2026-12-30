@@ -633,6 +633,7 @@ static void driver_attach(unsigned int id)
 
         videointerface.createresource = videointerface_createresource;
         videointerface.submit = videointerface_submit;
+        videointerface.state->commands = VIDEO_COMMANDS_VIRGL;
 
     }
 

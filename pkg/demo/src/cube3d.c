@@ -2,6 +2,7 @@
 #include <math.h>
 #include <abi.h>
 #include "virgl.h"
+#include "i915.h"
 
 #define RESOURCE_DEPTH                  (VIDEO_SCREEN + 1)
 #define RESOURCE_VERTICES               (VIDEO_SCREEN + 2)
@@ -64,10 +65,13 @@ static float colors[FACES][3] = {
     {0.9, 0.9, 0.2}
 };
 static unsigned int facevertices[FACEVERTICES] = {0, 1, 2, 0, 2, 3};
+static float background[3] = {0.0, 0.06, 0.12};
 static struct virgl_stream stream;
+static struct i915_stream i915stream;
 static struct keys keys;
 static unsigned int timer;
 static unsigned int video;
+static unsigned int commands;
 static unsigned int width;
 static unsigned int height;
 
@@ -125,7 +129,7 @@ static unsigned int createresources(void)
 
 }
 
-static unsigned int setup(void)
+static unsigned int setupvirgl(void)
 {
 
     if (createresources())
@@ -159,10 +163,9 @@ static unsigned int setup(void)
 
 }
 
-static void setmatrix(double angle)
+static void setmatrix(float *matrix, double angle)
 {
 
-    float matrix[MATRIXFLOATS];
     double sx = math_sin(TILT);
     double cx = math_cos(TILT);
     double sy = math_sin(angle);
@@ -187,7 +190,119 @@ static void setmatrix(double angle)
     matrix[14] = 2 * FAR * NEAR / (NEAR - FAR) - scalez * DISTANCE;
     matrix[15] = DISTANCE;
 
+}
+
+static void drawvirgl(float *matrix)
+{
+
+    virgl_init(&stream);
+    virgl_clear(&stream, background[0], background[1], background[2]);
     virgl_setconstants(&stream, VIRGL_SHADER_VERTEX, MATRIXFLOATS, matrix);
+    virgl_draw(&stream, 0, VERTICES);
+    virgl_submit(&stream, video);
+
+}
+
+static unsigned int setupi915(void)
+{
+
+    struct message_videoresource depth;
+
+    depth.id = RESOURCE_DEPTH;
+    depth.target = 0;
+    depth.format = 0;
+    depth.bind = 0;
+    depth.width = width;
+    depth.height = height;
+
+    return channel_send(video, MESSAGE_TYPE_VIDEORESOURCE, sizeof (struct message_videoresource), &depth);
+
+}
+
+static float transform(float *matrix, float *corner, unsigned int row)
+{
+
+    return corner[0] * matrix[row] + corner[1] * matrix[4 + row] + corner[2] * matrix[8 + row] + matrix[12 + row];
+
+}
+
+static void addvertices(float *matrix)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < VERTICES; i++)
+    {
+
+        unsigned int face = i / FACEVERTICES;
+        float *corner = corners[face][facevertices[i % FACEVERTICES]];
+        float w = transform(matrix, corner, 3);
+
+        i915_addvertex(&i915stream, (1 + transform(matrix, corner, 0) / w) * width / 2, (1 - transform(matrix, corner, 1) / w) * height / 2, (1 + transform(matrix, corner, 2) / w) / 2, colors[face]);
+
+    }
+
+    for (i = 0; i < FACEVERTICES; i++)
+    {
+
+        float *corner = corners[0][facevertices[i]];
+
+        i915_addvertex(&i915stream, (1 + corner[0]) * width / 2, (1 + corner[1]) * height / 2, 1.0, background);
+
+    }
+
+}
+
+/* this goes straight to the visible screen, so depth is settled first and then each pixel gets its color only once */
+static void drawi915(float *matrix)
+{
+
+    i915_init(&i915stream, width, height);
+    i915_setdepth(&i915stream, RESOURCE_DEPTH, width, height);
+    addvertices(matrix);
+    i915_drawdepth(&i915stream, VERTICES, FACEVERTICES, I915_COMPARE_ALWAYS);
+    i915_drawdepth(&i915stream, 0, VERTICES, I915_COMPARE_LESS);
+    i915_draw(&i915stream, 0, VERTICES, I915_COMPARE_LESSEQUAL);
+    i915_draw(&i915stream, VERTICES, FACEVERTICES, I915_COMPARE_LESSEQUAL);
+    i915_submit(&i915stream, video);
+
+}
+
+static unsigned int setup(void)
+{
+
+    switch (commands)
+    {
+
+    case VIDEO_COMMANDS_VIRGL:
+        return setupvirgl();
+
+    case VIDEO_COMMANDS_I915:
+        return setupi915();
+
+    }
+
+    return 0;
+
+}
+
+static void draw(float *matrix)
+{
+
+    switch (commands)
+    {
+
+    case VIDEO_COMMANDS_VIRGL:
+        drawvirgl(matrix);
+
+        break;
+
+    case VIDEO_COMMANDS_I915:
+        drawi915(matrix);
+
+        break;
+
+    }
 
 }
 
@@ -200,12 +315,10 @@ static void onchange(struct message *message)
     {
 
         unsigned int period = state->hz * SECONDSPERTURN;
+        float matrix[MATRIXFLOATS];
 
-        virgl_init(&stream);
-        virgl_clear(&stream, 0.0, 0.06, 0.12);
-        setmatrix(2 * MATH_PI * (state->counter % period) / period);
-        virgl_draw(&stream, 0, VERTICES);
-        virgl_submit(&stream, video);
+        setmatrix(matrix, 2 * MATH_PI * (state->counter % period) / period);
+        draw(matrix);
 
     }
 
@@ -240,6 +353,7 @@ static void run(unsigned int keyboard)
 
         width = state->width;
         height = state->height;
+        commands = state->commands;
 
     }
 

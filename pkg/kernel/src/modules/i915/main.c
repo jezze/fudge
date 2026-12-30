@@ -8,6 +8,7 @@
 #include <modules/apic/apic.h>
 #include <modules/pci/pci.h>
 #include "i915.h"
+#include "render.h"
 
 struct mode
 {
@@ -911,6 +912,10 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
 
         unsigned int surface = readreg(I915_PLANE_SURF_1_A);
 
+        spinlock_acquire(&spinlock);
+        render_disable();
+        spinlock_release(&spinlock);
+
         modifyreg(I915_PLANE_CTL_1_A, 0, I915_PLANE_CTL_ENABLE);
         setsource(&pipea, width, height, surface);
 
@@ -927,8 +932,42 @@ static void videointerface_disable(void)
     if (!mmio)
         return;
 
+    spinlock_acquire(&spinlock);
+    render_disable();
+    spinlock_release(&spinlock);
+
     modifyreg(I915_PLANE_CTL_1_A, I915_PLANE_CTL_ENABLE, 0);
     writereg(I915_PLANE_SURF_1_A, readreg(I915_PLANE_SURF_1_A));
+
+}
+
+static unsigned int videointerface_createresource(struct message_videoresource *videoresource)
+{
+
+    unsigned int status;
+
+    spinlock_acquire(&spinlock);
+
+    status = render_createresource(videoresource);
+
+    spinlock_release(&spinlock);
+
+    return status;
+
+}
+
+static unsigned int videointerface_submit(unsigned int count, void *data)
+{
+
+    unsigned int status;
+
+    spinlock_acquire(&spinlock);
+
+    status = render_submit(count, data);
+
+    spinlock_release(&spinlock);
+
+    return status;
 
 }
 
@@ -1146,6 +1185,12 @@ static void driver_reset(unsigned int id)
         if (hdmi.connected && secondsize)
             enablehdmi();
 
+        render_init(id, mmio, secondsize);
+
+        videointerface.createresource = videointerface_createresource;
+        videointerface.submit = videointerface_submit;
+        videointerface.state->commands = VIDEO_COMMANDS_I915;
+
     }
 
     else
@@ -1176,6 +1221,9 @@ static void driver_detach(unsigned int id)
 {
 
     video_unregisterinterface(&videointerface);
+    spinlock_acquire(&spinlock);
+    render_disable();
+    spinlock_release(&spinlock);
 
     if (secondsize)
     {
