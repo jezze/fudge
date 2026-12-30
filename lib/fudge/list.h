@@ -26,6 +26,6 @@ void list_remove(struct list *list, struct list_item *item);
 void list_move_unsafe(struct list *to, struct list *from, struct list_item *item);
 void list_move(struct list *to, struct list *from, struct list_item *item);
 struct list_item *list_pickhead(struct list *list);
-struct list_item *list_next_unsafe(struct list *list, struct list_item *current);
+struct list_item *list_get(struct list *list, unsigned int index);
 void list_inititem(struct list_item *item, void *data);
 void list_init(struct list *list);

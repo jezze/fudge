@@ -8,7 +8,7 @@
 struct debug_interface
 {
 
-    struct resource resource;
+    struct list_item item;
     void (*write)(unsigned int level, unsigned int count, char *string, char *file, unsigned int line);
 
 };

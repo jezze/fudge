@@ -148,10 +148,19 @@ struct list_item *list_pickhead(struct list *list)
 
 }
 
-struct list_item *list_next_unsafe(struct list *list, struct list_item *current)
+struct list_item *list_get(struct list *list, unsigned int index)
 {
 
-    return (current) ? current->next : list->head;
+    struct list_item *item;
+
+    spinlock_acquire(&list->spinlock);
+
+    for (item = list->head; item && index; item = item->next)
+        index--;
+
+    spinlock_release(&list->spinlock);
+
+    return item;
 
 }
 

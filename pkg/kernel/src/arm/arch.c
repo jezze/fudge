@@ -430,7 +430,6 @@ static void setupvectors(void)
 void arch_setup1(void)
 {
 
-    resource_setup();
     udebug_setup();
     buffer_clear((void *)ARCH_MMU_KERNELBASE, MMU_PDSIZE);
     setupmmap();

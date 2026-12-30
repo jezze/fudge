@@ -760,7 +760,6 @@ void arch_setup1(unsigned int ramkb)
 
     unsigned int needkb = ARCH_END / 1024;
 
-    resource_setup();
     udebug_setup();
 
     if (ARCH_FIXED > ARCH_USER_BASE)

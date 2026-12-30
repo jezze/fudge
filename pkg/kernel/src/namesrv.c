@@ -14,84 +14,12 @@
 static struct resource server;
 static struct service service;
 
-static unsigned int findservice(char *name, unsigned int length)
-{
-
-    struct resource *resource = 0;
-    unsigned int inode = 0;
-
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_SERVICE)))
-    {
-
-        struct service *current = resource->data;
-
-        if (length < SERVICE_NAMESIZE && !current->name[length] && buffer_match(current->name, name, length))
-        {
-
-            inode = current->inode;
-
-            break;
-
-        }
-
-    }
-
-    resource_unlock();
-
-    return inode;
-
-}
-
-static struct resource *findunit(char *name, unsigned int length)
-{
-
-    struct resource *resource = 0;
-
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_UNIT)))
-    {
-
-        struct unit *current = resource->data;
-
-        if (length < UNIT_NAMESIZE && !current->name[length] && buffer_match(current->name, name, length))
-            break;
-
-    }
-
-    resource_unlock();
-
-    return resource;
-
-}
-
 static struct unit *getunit(unsigned int id)
 {
 
     struct resource *resource = pool_getnoderesource(id);
 
     return (resource && resource->type == RESOURCE_UNIT) ? resource->data : 0;
-
-}
-
-static struct resource *getrootentry(unsigned int index)
-{
-
-    struct resource *resource = 0;
-    unsigned int i = 0;
-
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_SERVICE)) && i++ < index);
-
-    if (!resource)
-        while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_UNIT)) && i++ < index);
-
-    resource_unlock();
-
-    return resource;
 
 }
 
@@ -103,10 +31,11 @@ static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
     if (id == MESSAGE_ROOT)
     {
 
-        unsigned int inode = findservice(name, length);
-        struct resource *resource = (inode) ? 0 : findunit(name, length);
+        unsigned int inode = service_find(name, length);
 
-        return (resource) ? pool_attachnode(resource) : inode;
+        unit = (inode) ? 0 : unit_find(name, length);
+
+        return (unit) ? pool_attachnode(&unit->resource) : inode;
 
     }
 
@@ -155,26 +84,18 @@ static unsigned int walk(unsigned int parent, unsigned int length, char *path)
 
 }
 
-static void initrootrecord(struct record *record, struct resource *resource, unsigned int offset)
+static unsigned int initrootrecord(struct record *record, unsigned int index, unsigned int offset)
 {
 
-    if (resource->type == RESOURCE_SERVICE)
-    {
+    struct service *service = service_get(index);
+    struct unit *unit = (service) ? 0 : unit_get(index - service_count());
 
-        struct service *current = resource->data;
+    if (service)
+        record_init(record, service->inode, RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(service->name), service->name);
+    else if (unit)
+        record_init(record, pool_attachnode(&unit->resource), RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(unit->name), unit->name);
 
-        record_init(record, current->inode, RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(current->name), current->name);
-
-    }
-
-    else
-    {
-
-        struct unit *current = resource->data;
-
-        record_init(record, pool_attachnode(resource), RECORD_TYPE_DIRECTORY, 0, offset, cstring_length(current->name), current->name);
-
-    }
+    return service || unit;
 
 }
 
@@ -213,8 +134,8 @@ static unsigned int onreadrequest(struct message *message)
 
             if (i < 2)
                 record_init(&records[c++], request->id, RECORD_TYPE_DIRECTORY, 0, i + 1, i + 1, "..");
-            else if (root && (resource = getrootentry(i - 2)))
-                initrootrecord(&records[c++], resource, i + 1);
+            else if (root && initrootrecord(&records[c], i - 2, i + 1))
+                c++;
             else if (unit && (resource = unit_findinterface(unit, i - 2)))
                 initdevicerecord(&records[c++], resource, i - 2, i + 1);
             else

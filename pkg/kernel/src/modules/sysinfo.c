@@ -219,26 +219,21 @@ static unsigned int writemailboxes(void)
 static unsigned int writebuses(void)
 {
 
-    struct resource *resource = 0;
+    struct base_bus *bus;
     unsigned int c = 0;
+    unsigned int i;
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  buses [\n");
 
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_BUS)))
+    for (i = 0; (bus = base_getbus(i)); i++)
     {
-
-        struct base_bus *bus = resource->data;
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      name \"%s\"\n", bus->name);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    }\n");
 
     }
-
-    resource_unlock();
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  ]\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "}\n");
@@ -250,26 +245,21 @@ static unsigned int writebuses(void)
 static unsigned int writedrivers(void)
 {
 
-    struct resource *resource = 0;
+    struct base_driver *driver;
     unsigned int c = 0;
+    unsigned int i;
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  drivers [\n");
 
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_DRIVER)))
+    for (i = 0; (driver = base_getdriver(i)); i++)
     {
-
-        struct base_driver *driver = resource->data;
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      name \"%s\"\n", driver->name);
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    }\n");
 
     }
-
-    resource_unlock();
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  ]\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "}\n");
@@ -281,18 +271,15 @@ static unsigned int writedrivers(void)
 static unsigned int writeservices(void)
 {
 
-    struct resource *resource = 0;
+    struct service *service;
     unsigned int c = 0;
+    unsigned int i;
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  services [\n");
 
-    resource_lock();
-
-    while ((resource = resource_foreachtype_unsafe(resource, RESOURCE_SERVICE)))
+    for (i = 0; (service = service_get(i)); i++)
     {
-
-        struct service *service = resource->data;
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "      name \"%s\"\n", service->name);
@@ -300,8 +287,6 @@ static unsigned int writeservices(void)
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    }\n");
 
     }
-
-    resource_unlock();
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  ]\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "}\n");

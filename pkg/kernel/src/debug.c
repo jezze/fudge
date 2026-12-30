@@ -1,16 +1,18 @@
 #include <fudge.h>
-#include "resource.h"
 #include "debug.h"
+
+static struct list interfaces;
 
 static void debug(unsigned int level, unsigned int count, char *string, char *file, unsigned int line)
 {
 
-    struct resource *current = 0;
+    struct list_item *item;
+    unsigned int i;
 
-    while ((current = resource_foreachtype(current, RESOURCE_DEBUGLOG)))
+    for (i = 0; (item = list_get(&interfaces, i)); i++)
     {
 
-        struct debug_interface *interface = current->data;
+        struct debug_interface *interface = item->data;
 
         interface->write(level, count, string, file, line);
 
@@ -30,21 +32,21 @@ void debug_fmtv(unsigned int level, char *file, unsigned int line, char *fmt, vo
 void debug_registerinterface(struct debug_interface *interface)
 {
 
-    resource_register(&interface->resource);
+    list_add(&interfaces, &interface->item);
 
 }
 
 void debug_unregisterinterface(struct debug_interface *interface)
 {
 
-    resource_unregister(&interface->resource);
+    list_remove(&interfaces, &interface->item);
 
 }
 
 void debug_initinterface(struct debug_interface *interface, void (*write)(unsigned int level, unsigned int count, char *string, char *file, unsigned int line))
 {
 
-    resource_init(&interface->resource, RESOURCE_DEBUGLOG, interface, 0);
+    list_inititem(&interface->item, interface);
 
     interface->write = write;
 

@@ -1,17 +1,19 @@
 #include <fudge.h>
-#include "resource.h"
 #include "mmap.h"
 #include "binary.h"
+
+static struct list formats;
 
 struct binary_format *binary_findformat(unsigned long base)
 {
 
-    struct resource *current = 0;
+    struct list_item *item;
+    unsigned int i;
 
-    while ((current = resource_foreachtype(current, RESOURCE_BINARYFORMAT)))
+    for (i = 0; (item = list_get(&formats, i)); i++)
     {
 
-        struct binary_format *format = current->data;
+        struct binary_format *format = item->data;
 
         if (format->match(base))
             return format;
@@ -22,15 +24,17 @@ struct binary_format *binary_findformat(unsigned long base)
 
 }
 
-void binary_initformat(struct binary_format *format, unsigned int (*match)(unsigned long base), unsigned long (*findsymbol)(unsigned long base, unsigned int count, char *symbol), unsigned long (*findentry)(unsigned long base), unsigned int (*map)(unsigned long base, unsigned int count, struct mmap_header *mheader))
+void binary_registerformat(struct binary_format *format, unsigned int (*match)(unsigned long base), unsigned long (*findsymbol)(unsigned long base, unsigned int count, char *symbol), unsigned long (*findentry)(unsigned long base), unsigned int (*map)(unsigned long base, unsigned int count, struct mmap_header *mheader))
 {
 
-    resource_init(&format->resource, RESOURCE_BINARYFORMAT, format, 0);
+    list_inititem(&format->item, format);
 
     format->match = match;
     format->findsymbol = findsymbol;
     format->findentry = findentry;
     format->map = map;
+
+    list_add(&formats, &format->item);
 
 }
 

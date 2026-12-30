@@ -1,7 +1,7 @@
 struct base_driver
 {
 
-    struct resource resource;
+    struct list_item item;
     char *name;
     unsigned int type;
     unsigned int id;
@@ -13,6 +13,7 @@ struct base_driver
 
 };
 
+struct base_driver *base_getdriver(unsigned int index);
 void base_registerdriver(struct base_driver *driver);
 void base_unregisterdriver(struct base_driver *driver);
 void base_attachdevice(unsigned int type, unsigned int id);

@@ -123,8 +123,7 @@ static unsigned int format_map(unsigned long base, unsigned int count, struct mm
 void elf_setup(void)
 {
 
-    binary_initformat(&format, format_match, format_findsymbol, format_findentry, format_map);
-    resource_register(&format.resource);
+    binary_registerformat(&format, format_match, format_findsymbol, format_findentry, format_map);
 
 }
 
