@@ -30,6 +30,11 @@
 #define CONTROLLERPAGES                 (CONTROLLERS * 4 + SCRATCHPADS)
 #define PAGES                           (CONTROLLERPAGES + DEVICES * DEVICEPAGES)
 #define LIMIT_POLL                      1000000
+#define LIMIT_WAIT                      4000000
+#define TIMEOUT_COMMAND                 500
+#define TIMEOUT_CONTROL                 500
+#define TIMEOUT_BULK                    2000
+#define ERRORS                          5
 #define TIMERIRQ                        0
 #define DEBOUNCETICKS                   6
 #define RESETTICKS                      3
@@ -60,6 +65,9 @@
 #define PORTSC_PRC                      (1 << 21)
 #define PORTSC_CHANGES                  (0x7F << 17)
 #define PORTSC_NEUTRAL                  ((1 << 0) | (1 << 3) | (0xF << 10) | (1 << 30) | (0xF << 5) | (1 << 9) | (0x3 << 14) | (0x7 << 25))
+#define RT_MFINDEX                      0x00
+#define RT_MFINDEX_MASK                 0x3FFF
+#define RT_MFINDEX_MS                   8
 #define IR_IMAN                         0x20
 #define IR_IMAN_IP                      (1 << 0)
 #define IR_IMAN_IE                      (1 << 1)
@@ -92,11 +100,16 @@
 #define TRB_ADDRESSDEVICE               11
 #define TRB_CONFIGUREENDPOINT           12
 #define TRB_EVALUATECONTEXT             13
+#define TRB_RESETENDPOINT               14
+#define TRB_STOPENDPOINT                15
+#define TRB_SETDEQUEUE                  16
 #define TRB_TRANSFEREVENT               32
 #define TRB_COMMANDEVENT                33
 #define TRB_PORTEVENT                   34
 #define COMPLETION_SUCCESS              1
 #define COMPLETION_SHORTPACKET          13
+#define EP_STATE                        0x07
+#define EP_STATE_HALTED                 2
 #define EP_CONTROL                      4
 #define EP_BULKOUT                      2
 #define EP_BULKIN                       6
@@ -105,6 +118,8 @@
 #define SPEED_LOW                       2
 #define SPEED_HIGH                      3
 #define SPEED_SUPER                     4
+#define REQUEST_CLEARFEATURE            1
+#define FEATURE_ENDPOINTHALT            0
 #define REQUEST_GETDESCRIPTOR           6
 #define REQUEST_SETCONFIGURATION        9
 #define DESCRIPTOR_DEVICE               1
@@ -165,6 +180,8 @@ struct interface
     unsigned char report[64];
     unsigned int reportcount;
     unsigned int pending;
+    unsigned int halted;
+    unsigned int errors;
 
 };
 
@@ -215,6 +232,9 @@ struct device
     unsigned int receivenext;
     unsigned int receivecount[RECEIVES];
     unsigned int receivedone[RECEIVES];
+    unsigned int receivequeued[RECEIVES];
+    unsigned int receivehalted;
+    unsigned int receiveerrors;
 
 };
 
@@ -407,6 +427,8 @@ static void queuereceive(struct device *device, unsigned int index)
 
     unsigned char *buffer = device->receivebuffer + index * RECEIVESIZE;
 
+    device->receivequeued[index] = 1;
+
     enqueue(&device->bulkinring, (unsigned long)buffer, gethigh(buffer), RECEIVESIZE, TRB_TYPE(TRB_NORMAL) | TRB_CHAIN);
     enqueue(&device->bulkinring, index, 0, 0, TRB_TYPE(TRB_EVENTDATA) | TRB_IOC);
     ringdoorbell(device->controller, device->slot, device->bulkin);
@@ -420,6 +442,7 @@ static void handletransfer(struct controller *controller, volatile struct trb *t
     unsigned int endpoint = (trb->control >> 16) & 0x1F;
     unsigned int code = trb->status >> 24;
     unsigned int remaining = trb->status & 0xFFFFFF;
+    unsigned int ok = code == COMPLETION_SUCCESS || code == COMPLETION_SHORTPACKET;
     struct device *device = finddevice(controller, slot);
     unsigned int i;
 
@@ -428,9 +451,18 @@ static void handletransfer(struct controller *controller, volatile struct trb *t
 
         unsigned int index = trb->parameter0 % RECEIVES;
 
-        if ((trb->control & TRB_ED) && (code == COMPLETION_SUCCESS || code == COMPLETION_SHORTPACKET))
+        if (!ok)
         {
 
+            device->receivehalted = 1;
+
+        }
+
+        else if (trb->control & TRB_ED)
+        {
+
+            device->receivequeued[index] = 0;
+            device->receiveerrors = 0;
             device->receivecount[index] = (remaining > RECEIVESIZE) ? RECEIVESIZE : remaining;
             device->receivedone[index] = 1;
 
@@ -448,7 +480,7 @@ static void handletransfer(struct controller *controller, volatile struct trb *t
         if (interface->endpoint && endpoint == interface->endpoint)
         {
 
-            if ((code == COMPLETION_SUCCESS || code == COMPLETION_SHORTPACKET) && interface->callback)
+            if (ok && interface->callback)
             {
 
                 unsigned int count = interface->endpointsize - remaining;
@@ -460,7 +492,21 @@ static void handletransfer(struct controller *controller, volatile struct trb *t
 
             }
 
-            queueinterrupt(device, i);
+            if (ok)
+            {
+
+                interface->errors = 0;
+
+                queueinterrupt(device, i);
+
+            }
+
+            else
+            {
+
+                interface->halted = 1;
+
+            }
 
             return;
 
@@ -536,6 +582,7 @@ static void process(struct controller *controller)
 
 }
 
+static void recover(void);
 static void hotplug(void);
 
 static void deliverreceives(struct device *device)
@@ -646,6 +693,7 @@ static void runhotplug(void)
     if (!run)
         return;
 
+    recover();
     hotplug();
     spinlock_acquire(&spinlock);
 
@@ -692,18 +740,26 @@ static void handletick(unsigned int irq)
 
 }
 
-static unsigned int waitresult(struct controller *controller, struct result *result)
+/* the controller's own clock counts in eighths of a millisecond, the loop limit is for a controller that stopped */
+static unsigned int waitresult(struct controller *controller, struct result *result, unsigned int timeout)
 {
 
+    unsigned int last = read32(controller->rt + RT_MFINDEX);
+    unsigned int elapsed = 0;
     unsigned int i;
 
-    for (i = 0; i < LIMIT_POLL; i++)
+    for (i = 0; i < LIMIT_WAIT && elapsed < timeout * RT_MFINDEX_MS; i++)
     {
+
+        unsigned int now = read32(controller->rt + RT_MFINDEX);
 
         process(controller);
 
         if (result->done)
             return 1;
+
+        elapsed += (now - last) & RT_MFINDEX_MASK;
+        last = now;
 
     }
 
@@ -719,9 +775,11 @@ static unsigned int runcommand(struct controller *controller, void *parameter, u
     enqueue(&controller->command, (unsigned long)parameter, gethigh(parameter), 0, control);
     ringdoorbell(controller, 0, 0);
 
-    return waitresult(controller, &controller->commandresult) && controller->commandresult.code == COMPLETION_SUCCESS;
+    return waitresult(controller, &controller->commandresult, TIMEOUT_COMMAND) && controller->commandresult.code == COMPLETION_SUCCESS;
 
 }
+
+static void recoverendpoint(struct device *device, unsigned int dci, struct trbring *ring);
 
 static unsigned int runcontrol(struct device *device, unsigned char type, unsigned char request, unsigned short value, unsigned short index, unsigned short length, void *data)
 {
@@ -745,17 +803,129 @@ static unsigned int runcontrol(struct device *device, unsigned char type, unsign
         enqueue(&device->control, 0, 0, 0, TRB_TYPE(TRB_STATUS) | TRB_IOC | ((length && in) ? 0 : TRB_DIR_IN));
         ringdoorbell(device->controller, device->slot, 1);
 
-        if (!waitresult(device->controller, result) || result->code != COMPLETION_SUCCESS)
-            return 0;
+        if (waitresult(device->controller, result, TIMEOUT_CONTROL) && result->code == COMPLETION_SUCCESS)
+        {
 
-        if (data && in)
-            buffer_copy(data, device->buffer, length);
+            if (data && in)
+                buffer_copy(data, device->buffer, length);
 
-        return 1;
+            return 1;
+
+        }
+
+        recoverendpoint(device, 1, &device->control);
 
     }
 
     return 0;
+
+}
+
+static unsigned int getendpointstate(struct device *device, unsigned int dci)
+{
+
+    volatile unsigned int *endpoint = (volatile unsigned int *)(device->output + dci * device->controller->contextsize);
+
+    return endpoint[0] & EP_STATE;
+
+}
+
+/* an endpoint is halted by an error, or still running after a timeout; what was queued is skipped, and the device has to forget the error too */
+static void recoverendpoint(struct device *device, unsigned int dci, struct trbring *ring)
+{
+
+    unsigned int halted = getendpointstate(device, dci) == EP_STATE_HALTED;
+    unsigned int target = (device->slot << 24) | (dci << 16);
+    unsigned long dequeue = (unsigned long)&ring->trbs[ring->index] | ring->cycle;
+
+    runcommand(device->controller, 0, TRB_TYPE((halted) ? TRB_RESETENDPOINT : TRB_STOPENDPOINT) | target);
+    runcommand(device->controller, (void *)dequeue, TRB_TYPE(TRB_SETDEQUEUE) | target);
+
+    if (halted && dci > 1)
+        runcontrol(device, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_ENDPOINT, REQUEST_CLEARFEATURE, FEATURE_ENDPOINTHALT, (dci >> 1) | ((dci & 1) ? 0x80 : 0), 0, 0);
+
+}
+
+static void recoverinterrupt(struct device *device, unsigned int index)
+{
+
+    struct interface *interface = &device->interfaces[index];
+
+    spinlock_acquire(&spinlock);
+
+    if (device->slot && interface->halted)
+    {
+
+        interface->halted = 0;
+
+        if (interface->errors < ERRORS)
+        {
+
+            interface->errors++;
+
+            recoverendpoint(device, interface->endpoint, &interface->interrupt);
+            queueinterrupt(device, index);
+
+        }
+
+    }
+
+    spinlock_release(&spinlock);
+
+}
+
+static void recoverreceive(struct device *device)
+{
+
+    spinlock_acquire(&spinlock);
+
+    if (device->slot && device->receivehalted)
+    {
+
+        device->receivehalted = 0;
+
+        if (device->receiveerrors < ERRORS)
+        {
+
+            unsigned int i;
+
+            device->receiveerrors++;
+
+            recoverendpoint(device, device->bulkin, &device->bulkinring);
+
+            for (i = 0; i < RECEIVES; i++)
+            {
+
+                unsigned int index = (device->receivenext + i) % RECEIVES;
+
+                if (device->receivequeued[index])
+                    queuereceive(device, index);
+
+            }
+
+        }
+
+    }
+
+    spinlock_release(&spinlock);
+
+}
+
+static void recover(void)
+{
+
+    unsigned int i;
+    unsigned int k;
+
+    for (i = 0; i < DEVICES; i++)
+    {
+
+        for (k = 0; k < INTERFACES; k++)
+            recoverinterrupt(&devices[i], k);
+
+        recoverreceive(&devices[i]);
+
+    }
 
 }
 
@@ -1967,13 +2137,20 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
 
         ringdoorbell(device->controller, device->slot, dci);
 
-        if (waitresult(device->controller, result) && result->ed && (result->code == COMPLETION_SUCCESS || result->code == COMPLETION_SHORTPACKET))
+        if (waitresult(device->controller, result, TIMEOUT_BULK) && result->ed && (result->code == COMPLETION_SUCCESS || result->code == COMPLETION_SHORTPACKET))
         {
 
             status = (result->length > count) ? count : result->length;
 
             if (in)
                 buffer_copy(data, device->bulkbuffer, status);
+
+        }
+
+        else
+        {
+
+            recoverendpoint(device, dci, ring);
 
         }
 
@@ -1984,6 +2161,39 @@ unsigned int usb_bulk(unsigned int id, unsigned int in, void *data, unsigned int
     }
 
     return 0;
+
+}
+
+/* the bulk endpoints are dropped and added again, which starts them over as after the device was configured */
+unsigned int usb_resetbulk(unsigned int id)
+{
+
+    struct device *device = getdevice(id);
+    unsigned int status = 0;
+
+    if (device && device->bulkin && device->bulkout && !device->receiving)
+    {
+
+        volatile unsigned int *control = getinputcontext(device, 0);
+        unsigned int endpoints = (1 << device->bulkin) | (1 << device->bulkout);
+
+        spinlock_acquire(&spinlock);
+        buffer_clear((void *)device->bulkinring.trbs, PAGESIZE);
+        buffer_clear((void *)device->bulkoutring.trbs, PAGESIZE);
+        initring(&device->bulkinring, (void *)device->bulkinring.trbs);
+        initring(&device->bulkoutring, (void *)device->bulkoutring.trbs);
+        runcontrol(device, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_ENDPOINT, REQUEST_CLEARFEATURE, FEATURE_ENDPOINTHALT, (device->bulkin >> 1) | 0x80, 0, 0);
+        runcontrol(device, USB_REQUEST_OUT | USB_REQUEST_STANDARD | USB_REQUEST_ENDPOINT, REQUEST_CLEARFEATURE, FEATURE_ENDPOINTHALT, device->bulkout >> 1, 0, 0);
+
+        control[0] = endpoints;
+        control[1] = endpoints | (1 << 0);
+        status = runcommand(device->controller, device->input, TRB_TYPE(TRB_CONFIGUREENDPOINT) | (device->slot << 24));
+
+        spinlock_release(&spinlock);
+
+    }
+
+    return status;
 
 }
 

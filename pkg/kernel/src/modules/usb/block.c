@@ -16,6 +16,11 @@
 #define SCSI_WRITE                      0x2A
 #define TRANSFERSIZE                    0x4000
 #define RETRIES                         8
+#define TRIES                           2
+#define FAILURES                        3
+#define CSW_OK                          0
+#define CSW_PHASEERROR                  2
+#define REQUEST_RESET                   0xFF
 
 struct cbw
 {
@@ -45,34 +50,65 @@ static struct block_interface blockinterface;
 static struct spinlock spinlock;
 static unsigned int tag;
 static unsigned int ready;
+static unsigned int failures;
 
+static unsigned int readstatus(unsigned int id, struct csw *csw)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < TRIES; i++)
+    {
+
+        if (usb_bulk(id, 1, csw, sizeof (struct csw)) == sizeof (struct csw))
+            return csw->signature == CSW_SIGNATURE && csw->tag == tag && csw->status < CSW_PHASEERROR;
+
+    }
+
+    return 0;
+
+}
+
+/* the status follows the data even if there was less of it or an error, without it the next command would be out of step; a device that keeps failing is given up, since every timeout stops everything else */
 static unsigned int command(unsigned int id, unsigned char *cb, unsigned int cblength, unsigned int in, void *data, unsigned int length)
 {
 
-    struct cbw cbw;
-
-    buffer_clear(&cbw, sizeof (struct cbw));
-
-    cbw.signature = CBW_SIGNATURE;
-    cbw.tag = ++tag;
-    cbw.length = length;
-    cbw.flags = (in) ? 0x80 : 0x00;
-    cbw.cblength = cblength;
-
-    buffer_copy(cbw.cb, cb, cblength);
-
-    if (usb_bulk(id, 0, &cbw, sizeof (struct cbw)) != sizeof (struct cbw))
-        return 0;
-
-    if (!length || usb_bulk(id, in, data, length) == length)
+    if (failures < FAILURES)
     {
 
-        struct csw csw;
+        struct cbw cbw;
 
-        if (usb_bulk(id, 1, &csw, sizeof (struct csw)) != sizeof (struct csw))
-            return 0;
+        buffer_clear(&cbw, sizeof (struct cbw));
 
-        return csw.signature == CSW_SIGNATURE && csw.tag == cbw.tag && csw.status == 0;
+        cbw.signature = CBW_SIGNATURE;
+        cbw.tag = ++tag;
+        cbw.length = length;
+        cbw.flags = (in) ? 0x80 : 0x00;
+        cbw.cblength = cblength;
+
+        buffer_copy(cbw.cb, cb, cblength);
+
+        if (usb_bulk(id, 0, &cbw, sizeof (struct cbw)) == sizeof (struct cbw))
+        {
+
+            unsigned int transferred = (length) ? usb_bulk(id, in, data, length) : 0;
+            struct csw csw;
+
+            if (readstatus(id, &csw))
+            {
+
+                failures = 0;
+
+                return csw.status == CSW_OK && transferred == length;
+
+            }
+
+        }
+
+        failures++;
+
+        usb_control(id, USB_REQUEST_OUT | USB_REQUEST_CLASS | USB_REQUEST_INTERFACE, REQUEST_RESET, 0, usb_getinterface(id), 0, 0);
+        usb_resetbulk(id);
 
     }
 
@@ -138,6 +174,23 @@ static unsigned int transfer(unsigned int id, unsigned int write, unsigned int b
 
 }
 
+static unsigned int trytransfer(unsigned int id, unsigned int write, unsigned int block, void *data, unsigned int count)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < TRIES; i++)
+    {
+
+        if (transfer(id, write, block, data, count))
+            return 1;
+
+    }
+
+    return 0;
+
+}
+
 static unsigned int blockinterface_startsession(struct block_session *session)
 {
 
@@ -155,7 +208,7 @@ static unsigned int blockinterface_startsession(struct block_session *session)
 
         unsigned int length = (count - offset > TRANSFERSIZE) ? TRANSFERSIZE : count - offset;
 
-        if (!transfer(driver.id, session->type == BLOCK_TYPE_WRITE, session->sector / (blocksize / MESSAGE_SECTORSIZE) + offset / blocksize, buffer + offset, length))
+        if (!trytransfer(driver.id, session->type == BLOCK_TYPE_WRITE, session->sector / (blocksize / MESSAGE_SECTORSIZE) + offset / blocksize, buffer + offset, length))
             break;
 
     }
@@ -186,6 +239,7 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 static void driver_reset(unsigned int id)
 {
 
+    failures = 0;
     ready = testready(id);
 
     if (ready)
