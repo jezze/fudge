@@ -134,7 +134,7 @@ static unsigned int onreadrequest(struct message *message)
 
             unsigned int total = (request->id == MESSAGE_ROOT || getunit(request->id)) ? readrecords(request->id, borrowed, length, request->offset) : 0;
 
-            return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, MESSAGE_ROOT);
+            return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_DATA, total, MESSAGE_ROOT);
 
         }
 

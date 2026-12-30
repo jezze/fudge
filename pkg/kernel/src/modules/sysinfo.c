@@ -535,7 +535,7 @@ static unsigned int onreadrequest(struct message *message)
 
         spinlock_release(&spinlock);
 
-        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+        return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 

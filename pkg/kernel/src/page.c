@@ -1,10 +1,6 @@
 #include <fudge.h>
-#include "node.h"
 #include "task.h"
-#include "mmap.h"
 #include "pool.h"
-#include "service.h"
-#include "mailbox.h"
 #include "page.h"
 
 #if PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT
@@ -58,10 +54,17 @@ static void *getaddress(unsigned int page)
 
 }
 
+static unsigned int canalloc(struct task *task)
+{
+
+    return freehead && charged[task->id] < PAGE_TASKLIMIT;
+
+}
+
 static unsigned int allocpage(struct task *task)
 {
 
-    unsigned int page = (charged[task->id] < PAGE_TASKLIMIT) ? freehead : 0;
+    unsigned int page = (canalloc(task)) ? freehead : 0;
 
     if (page)
     {
@@ -154,6 +157,13 @@ unsigned int page_getfree(void)
 
 }
 
+struct list_item *page_getitem(unsigned int page)
+{
+
+    return &rows[page].item;
+
+}
+
 struct page_info *page_getinfo(unsigned int page)
 {
 
@@ -170,85 +180,51 @@ unsigned int page_alloc(struct task *task)
 
     page = allocpage(task);
 
-    if (!page)
-        waiting[task->id] = task;
-
     spinlock_release(&spinlock);
-
-    if (!page)
-        task_signal(task, TASK_SIGNAL_BLOCK);
 
     return page;
 
 }
 
-unsigned int page_send(struct task *task, unsigned int page, struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source)
+void page_wait(struct task *task)
 {
-
-    struct task *owner = 0;
 
     spinlock_acquire(&spinlock);
 
-    if (isheld(page, task) && count <= PAGE_SIZE)
+    if (!canalloc(task))
     {
 
-        message_init(&rows[page].message, event, source, count, getaddress(page));
+        waiting[task->id] = task;
 
-        rows[page].message.page = page;
-
-        list_inititem(&rows[page].item, &rows[page].message);
-
-        owner = mailbox_queue(mailbox, &rows[page].item, source);
-
-        if (owner)
-        {
-
-            rows[page].info.owner = owner->id;
-            rows[page].info.queued = 1;
-            rows[page].box = 0;
-
-        }
+        task_signal(task, TASK_SIGNAL_BLOCK);
 
     }
 
     spinlock_release(&spinlock);
 
-    return (owner) ? MESSAGE_OK : MESSAGE_FAILED;
-
 }
 
-unsigned int page_deliver(struct mailbox *mailbox, unsigned int event, unsigned int count, unsigned int source, void *data)
+unsigned int page_give(struct task *task, unsigned int page, struct task *owner)
 {
 
-    struct task *task = mailbox->task;
-    unsigned int status = MESSAGE_FAILED;
+    unsigned int held;
 
-    if (task && count <= PAGE_SIZE)
+    spinlock_acquire(&spinlock);
+
+    held = isheld(page, task);
+
+    if (held)
     {
 
-        unsigned int page;
-
-        spinlock_acquire(&spinlock);
-
-        page = allocpage(task);
-
-        spinlock_release(&spinlock);
-
-        if (page)
-        {
-
-            buffer_copy(getdata(page), data, count);
-
-            status = page_send(task, page, mailbox, event, count, source);
-
-            if (status != MESSAGE_OK)
-                page_free(task, page);
-
-        }
+        rows[page].info.owner = owner->id;
+        rows[page].info.queued = 1;
+        rows[page].box = 0;
 
     }
 
-    return status;
+    spinlock_release(&spinlock);
+
+    return held;
 
 }
 
@@ -346,16 +322,6 @@ void *page_borrow(struct task *task, unsigned int page)
 
 }
 
-unsigned int page_answer(unsigned int target, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
-{
-
-    struct mailbox *mailbox = pool_getnodemailbox(target);
-    struct task *task = pool_getnodetask(target);
-
-    return (task) ? page_send(task, page, mailbox, event, count, source) : MESSAGE_FAILED;
-
-}
-
 void page_untask(struct task *task)
 {
 
@@ -393,7 +359,16 @@ void page_setup(unsigned long address)
     nfree = 0;
 
     for (page = PAGE_COUNT; page; page--)
+    {
+
+        message_init(&rows[page].message, 0, 0, 0, getaddress(page));
+
+        rows[page].message.page = page;
+
+        list_inititem(&rows[page].item, &rows[page].message);
         freepage(page);
+
+    }
 
 }
 

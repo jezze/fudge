@@ -2,6 +2,7 @@
 #include "node.h"
 #include "mmap.h"
 #include "service.h"
+#include "mailbox.h"
 #include "task.h"
 #include "pool.h"
 #include "kernel.h"
@@ -709,7 +710,7 @@ static unsigned int onreadrequest(struct message *message)
             else if (file)
                 total = readdata(file, borrowed, length, request->offset);
 
-            return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+            return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
         }
 
@@ -797,7 +798,7 @@ static unsigned int onwriterequest(struct message *message)
 
             buffer_copy(borrowed, &response, sizeof (struct message_writeresponse));
 
-            return page_answer(message->source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
+            return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
 
         }
 

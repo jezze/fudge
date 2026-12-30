@@ -324,7 +324,7 @@ static unsigned int onreadrequest(struct message *message)
 
         }
 
-        return page_answer(message->source, request->page, MESSAGE_TYPE_DATA, total, server.inode);
+        return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
     }
 
@@ -415,7 +415,7 @@ static unsigned int onwriterequest(struct message *message)
 
             buffer_copy(borrowed, &response, sizeof (struct message_writeresponse));
 
-            return page_answer(message->source, request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
+            return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_WRITERESPONSE, sizeof (struct message_writeresponse), server.inode);
 
         }
 

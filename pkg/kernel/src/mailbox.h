@@ -17,7 +17,8 @@ struct mailbox
 
 };
 
-struct task *mailbox_queue(struct mailbox *mailbox, struct list_item *item, unsigned int source);
+unsigned int mailbox_send(struct mailbox *mailbox, struct task *task, unsigned int page, unsigned int event, unsigned int count, unsigned int source);
+unsigned int mailbox_answer(struct mailbox *mailbox, unsigned int page, unsigned int event, unsigned int count, unsigned int source);
 unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsigned int flags);
 unsigned int mailbox_reserve(struct mailbox *mailbox, unsigned int target);
 void mailbox_release(struct mailbox *mailbox, unsigned int target);

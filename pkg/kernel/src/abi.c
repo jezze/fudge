@@ -169,7 +169,7 @@ static unsigned int placepage(struct task *task, unsigned int target, struct mes
     if (mailbox)
     {
 
-        status = page_send(task, message->page, mailbox, message->type, message->length, message->source);
+        status = mailbox_send(mailbox, task, message->page, message->type, message->length, message->source);
 
         if (status != MESSAGE_OK)
             page_free(task, message->page);
@@ -205,6 +205,8 @@ static unsigned int placedata(struct task *task, unsigned int target, struct mes
         return placepage(task, target, message);
 
     }
+
+    page_wait(task);
 
     return MESSAGE_RETRY | MESSAGE_KERNEL;
 
@@ -311,7 +313,13 @@ static unsigned int announce(unsigned int itask, void *stack)
 static unsigned int pagealloc(unsigned int itask, void *stack)
 {
 
-    return page_alloc(pool_gettask(itask));
+    struct task *task = pool_gettask(itask);
+    unsigned int page = page_alloc(task);
+
+    if (!page)
+        page_wait(task);
+
+    return page;
 
 }
 
