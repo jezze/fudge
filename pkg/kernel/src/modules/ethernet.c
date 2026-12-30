@@ -74,6 +74,7 @@ void ethernet_registerinterface(struct ethernet_interface *interface)
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
 
+    board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
 
 }
@@ -83,7 +84,7 @@ void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (
 
     node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
-    interface->state = board_reserve(&interface->node);
+    interface->state = board_alloc(&interface->node);
     interface->state->connected = 1;
     interface->send = send;
 

@@ -86,6 +86,7 @@ void mouse_registerinterface(struct mouse_interface *interface)
 void mouse_unregisterinterface(struct mouse_interface *interface)
 {
 
+    board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
 
 }
@@ -95,7 +96,7 @@ void mouse_initinterface(struct mouse_interface *interface)
 
     node_init(&interface->node, NODE_INTERFACE, interface, node_placelink);
 
-    interface->state = board_reserve(&interface->node);
+    interface->state = board_alloc(&interface->node);
 
 }
 

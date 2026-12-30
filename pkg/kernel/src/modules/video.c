@@ -217,6 +217,7 @@ void video_registerinterface(struct video_interface *interface)
 void video_unregisterinterface(struct video_interface *interface)
 {
 
+    board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
 
 }
@@ -226,7 +227,7 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
 
     node_init(&interface->node, NODE_INTERFACE, interface, operands_place);
 
-    interface->state = board_reserve(&interface->node);
+    interface->state = board_alloc(&interface->node);
     interface->state->framebuffer = framebuffer;
     interface->state->connected = 1;
     interface->preferredwidth = PREFERREDWIDTH;

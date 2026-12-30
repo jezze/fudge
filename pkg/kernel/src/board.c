@@ -29,7 +29,7 @@ void board_raise(unsigned int inode)
 
 }
 
-void *board_reserve(struct node *node)
+void *board_alloc(struct node *node)
 {
 
     unsigned int page;
@@ -58,12 +58,13 @@ void *board_reserve(struct node *node)
 
 }
 
-void board_unreserve(unsigned int inode)
+void board_free(struct node *node)
 {
 
-    unsigned int page = board[inode % BOARD_SIZE].page;
+    struct board_entry *entry = &board[node->inode % BOARD_SIZE];
+    unsigned int page = entry->page;
 
-    board[inode % BOARD_SIZE].page = 0;
+    entry->page = 0;
     used[page] = 0;
 
 }

@@ -238,6 +238,7 @@ void timer_registerinterface(struct timer_interface *interface)
 void timer_unregisterinterface(struct timer_interface *interface)
 {
 
+    board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
 
 }
@@ -262,7 +263,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     }
 
-    interface->state = board_reserve(&interface->node);
+    interface->state = board_alloc(&interface->node);
     interface->state->hz = hz;
 
 }

@@ -2,11 +2,11 @@
 #include "node.h"
 #include "service.h"
 #include "unit.h"
-#include "board.h"
 
 void unit_addinterface(struct unit *unit, struct node *interface)
 {
 
+    node_attach(interface);
     list_add(&unit->interfaces, &interface->item);
     node_notify(&unit->node, MESSAGE_TYPE_CHANGE, 0, 0);
 
@@ -15,7 +15,6 @@ void unit_addinterface(struct unit *unit, struct node *interface)
 void unit_removeinterface(struct unit *unit, struct node *interface)
 {
 
-    board_unreserve(interface->inode);
     list_remove(&unit->interfaces, &interface->item);
     node_notify(interface, MESSAGE_TYPE_CHANGE, 0, 0);
     node_detach(interface);

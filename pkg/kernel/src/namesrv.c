@@ -40,7 +40,7 @@ static unsigned int walkchild(unsigned int id, char *name, unsigned int length)
     if (id == MESSAGE_ROOT)
         return service_find(name, length);
 
-    return (device) ? node_attach(device) : 0;
+    return (device) ? device->inode : 0;
 
 }
 
@@ -81,7 +81,7 @@ static void initdevicerecord(struct record *record, struct node *device, unsigne
 
     char name[TEXTSIZE];
 
-    record_init(record, node_attach(device), RECORD_TYPE_NORMAL, 0, offset, cstring_write_value(name, TEXTSIZE, index, 10, 0, 0), name);
+    record_init(record, device->inode, RECORD_TYPE_NORMAL, 0, offset, cstring_write_value(name, TEXTSIZE, index, 10, 0, 0), name);
 
 }
 
