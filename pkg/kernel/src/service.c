@@ -71,5 +71,7 @@ void service_init(struct service *service, char *name)
     buffer_clear(service->name, SERVICE_NAMESIZE);
     buffer_copy(service->name, name, cstring_length_zero(name));
 
+    service->inode = 0;
+
 }
 
