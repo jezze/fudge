@@ -90,6 +90,7 @@
 #define HEADER_MAR                      (1 << 15)
 #define RXSIZE                          8192
 #define RXFRAMES                        256
+#define LIMIT_POLL                      100000
 
 struct header
 {
@@ -107,6 +108,7 @@ static unsigned char tx0[0x800];
 static unsigned char tx1[0x800];
 static unsigned char tx2[0x800];
 static unsigned char tx3[0x800];
+static unsigned int ready;
 static unsigned short rxp;
 static unsigned short txp;
 
@@ -117,12 +119,16 @@ static void poweron(void)
 
 }
 
-static void resetcard(void)
+static unsigned int resetcard(void)
 {
+
+    unsigned int i;
 
     io_outb(io + REG_CR, REG_CR_RESET);
 
-    while (io_inb(io + REG_CR) & REG_CR_RESET);
+    for (i = 0; i < LIMIT_POLL && (io_inb(io + REG_CR) & REG_CR_RESET); i++);
+
+    return i < LIMIT_POLL;
 
 }
 
@@ -298,42 +304,65 @@ static void reset(unsigned int id)
     io = pci_getbar(id, 0);
 
     poweron();
-    resetcard();
-    setintflags(REG_ISR_ROK | REG_ISR_RER | REG_ISR_TOK | REG_ISR_TER | REG_ISR_RXO | REG_ISR_PUN | REG_ISR_RXU);
-    setrx();
-    settx();
-    enable();
-    pci_setmaster(id);
 
-    ethernetinterface.state->address[0] = io_inb(io + REG_IDR0);
-    ethernetinterface.state->address[1] = io_inb(io + REG_IDR1);
-    ethernetinterface.state->address[2] = io_inb(io + REG_IDR2);
-    ethernetinterface.state->address[3] = io_inb(io + REG_IDR3);
-    ethernetinterface.state->address[4] = io_inb(io + REG_IDR4);
-    ethernetinterface.state->address[5] = io_inb(io + REG_IDR5);
-    ethernetinterface.state->connected = islinked();
+    ready = resetcard();
+
+    if (ready)
+    {
+
+        unsigned int i;
+
+        setintflags(REG_ISR_ROK | REG_ISR_RER | REG_ISR_TOK | REG_ISR_TER | REG_ISR_RXO | REG_ISR_PUN | REG_ISR_RXU);
+        setrx();
+        settx();
+        enable();
+        pci_setmaster(id);
+
+        for (i = 0; i < ETHERNET_ADDRESSSIZE; i++)
+            ethernetinterface.state->address[i] = io_inb(io + REG_IDR0 + i);
+
+        ethernetinterface.state->connected = islinked();
+
+    }
+
+    else
+    {
+
+        debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "Card does not come out of reset");
+
+    }
 
 }
 
 static void attach(unsigned int id)
 {
 
-    unsigned short irq = pci_getirq(id);
+    if (ready)
+    {
 
-    ethernet_registerinterface(&ethernetinterface);
-    pic_setroutine(irq, handleirq);
-    apic_setroutine(irq, handleirq);
+        unsigned short irq = pci_getirq(id);
+
+        ethernet_registerinterface(&ethernetinterface);
+        pic_setroutine(irq, handleirq);
+        apic_setroutine(irq, handleirq);
+
+    }
 
 }
 
 static void detach(unsigned int id)
 {
 
-    unsigned short irq = pci_getirq(id);
+    if (ready)
+    {
 
-    pic_unsetroutine(irq, handleirq);
-    apic_unsetroutine(irq, handleirq);
-    ethernet_unregisterinterface(&ethernetinterface);
+        unsigned short irq = pci_getirq(id);
+
+        pic_unsetroutine(irq, handleirq);
+        apic_unsetroutine(irq, handleirq);
+        ethernet_unregisterinterface(&ethernetinterface);
+
+    }
 
 }
 
