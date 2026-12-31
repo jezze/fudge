@@ -21,10 +21,7 @@ static struct core *getcore0(void)
 static void assign0(unsigned int itask)
 {
 
-    struct core *core = pool_getcore(0);
-
-    if (core)
-        pool_placetask(itask, &core->tasks);
+    pool_placetask(itask, &pool_getcore(0)->tasks);
 
 }
 
@@ -35,7 +32,7 @@ struct core *schedule_getcore(void)
 
 }
 
-static void unblocktasks(void)
+static void checktasks(void)
 {
 
     unsigned int itask;
@@ -156,7 +153,7 @@ unsigned int schedule_continue(struct core *core)
     if (task && core->state == CORE_STATE_ACTIVE && !task->signals.kill && !task->signals.block && !task->signals.yield)
     {
 
-        unblocktasks();
+        checktasks();
 
         return 1;
 
@@ -177,7 +174,7 @@ void schedule_switch(struct core *core, unsigned int counter)
     if (core->itask)
         leavetask(core);
 
-    unblocktasks();
+    checktasks();
 
     if (core->state == CORE_STATE_ACTIVE)
         entertask(core);

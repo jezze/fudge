@@ -30,6 +30,7 @@ void task_signal(struct task *task, unsigned int signal)
         break;
 
     }
+
     spinlock_release(&task->spinlock);
 
 }
