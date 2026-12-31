@@ -424,6 +424,27 @@ static unsigned int readrecords(unsigned int id, struct record *records, unsigne
 
 }
 
+static unsigned int read(unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+{
+
+    struct file *file = getlinked(id);
+
+    if (isdirectory(id))
+        return readrecords(id, buffer, count, offset);
+
+    return (file) ? readdata(file, buffer, count, offset) : 0;
+
+}
+
+static unsigned int write(unsigned int id, void *buffer, unsigned int count, unsigned int offset)
+{
+
+    struct file *file = getnormal(id);
+
+    return (file) ? writedata(file, buffer, count, offset) : 0;
+
+}
+
 static unsigned int isvalidname(char *name, unsigned int length)
 {
 
@@ -511,10 +532,12 @@ static unsigned int remove(unsigned int parent, unsigned int id)
 
 }
 
-static unsigned int pin(struct file *file)
+static unsigned long pin(unsigned int id)
 {
 
-    if (!file->pinned && file->size && !file->ntasks)
+    struct file *file = getnormal(id);
+
+    if (file && !file->pinned && file->size && !file->ntasks)
     {
 
         unsigned int count = countpages(file->size);
@@ -532,7 +555,7 @@ static unsigned int pin(struct file *file)
 
     }
 
-    return file->pinned;
+    return (file && file->pinned) ? frame_getaddress(file->first) : 0;
 
 }
 
@@ -664,9 +687,7 @@ static unsigned int onmaprequest(struct message *message)
     if (request)
     {
 
-        struct file *file = getnormal(request->id);
-
-        response.address = (file && pin(file)) ? frame_getaddress(file->first) : 0;
+        response.address = pin(request->id);
 
         return node_place(server.inode, message->source, MESSAGE_TYPE_MAPRESPONSE, sizeof (struct message_mapresponse), &response);
 
@@ -723,17 +744,12 @@ static unsigned int onreadrequest(struct message *message)
     {
 
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
-        struct file *file = getlinked(request->id);
         void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
-        unsigned int total = 0;
 
         if (borrowed)
         {
 
-            if (isdirectory(request->id))
-                total = readrecords(request->id, borrowed, length, request->offset);
-            else if (file)
-                total = readdata(file, borrowed, length, request->offset);
+            unsigned int total = read(request->id, borrowed, length, request->offset);
 
             return mailbox_answer(pool_getnodemailbox(message->source), request->page, MESSAGE_TYPE_DATA, total, server.inode);
 
@@ -811,11 +827,10 @@ static unsigned int onwriterequest(struct message *message)
     if (request)
     {
 
-        struct file *file = getnormal(request->id);
         unsigned int length = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
         void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
 
-        response.count = (file && borrowed) ? writedata(file, borrowed, length, request->offset) : 0;
+        response.count = (borrowed) ? write(request->id, borrowed, length, request->offset) : 0;
 
         if (borrowed)
         {
