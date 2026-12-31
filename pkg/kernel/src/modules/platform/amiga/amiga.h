@@ -9,5 +9,5 @@
 #define AMIGA_CIA_TA                    0
 #define AMIGA_CIA_SP                    3
 
-unsigned int amiga_setciaroutine(unsigned int irq, void (*routine)(unsigned int irq));
-unsigned int amiga_unsetciaroutine(unsigned int irq, void (*routine)(unsigned int irq));
+unsigned int platform_setciaroutine(unsigned int irq, void (*routine)(unsigned int irq));
+unsigned int platform_unsetciaroutine(unsigned int irq, void (*routine)(unsigned int irq));

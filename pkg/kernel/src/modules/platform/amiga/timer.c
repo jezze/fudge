@@ -57,7 +57,7 @@ static void attach(unsigned int id)
     cia[REG_TAHI] = INTERVAL >> 8;
     cia[REG_CRA] = REG_CRA_START | REG_CRA_LOAD;
 
-    amiga_setciaroutine(AMIGA_CIA_TA, handleirq);
+    platform_setciaroutine(AMIGA_CIA_TA, handleirq);
 
 }
 
@@ -66,7 +66,7 @@ static void detach(unsigned int id)
 
     cia[REG_CRA] = 0;
 
-    amiga_unsetciaroutine(AMIGA_CIA_TA, handleirq);
+    platform_unsetciaroutine(AMIGA_CIA_TA, handleirq);
     timer_unregisterinterface(&timerinterface);
 
 }

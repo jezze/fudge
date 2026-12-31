@@ -177,7 +177,7 @@ static void handleports(unsigned int irq)
 
 }
 
-unsigned int amiga_setciaroutine(unsigned int irq, void (*routine)(unsigned int irq))
+unsigned int platform_setciaroutine(unsigned int irq, void (*routine)(unsigned int irq))
 {
 
     if (irq >= CIAROUTINES || ciaroutines[irq])
@@ -190,7 +190,7 @@ unsigned int amiga_setciaroutine(unsigned int irq, void (*routine)(unsigned int 
 
 }
 
-unsigned int amiga_unsetciaroutine(unsigned int irq, void (*routine)(unsigned int irq))
+unsigned int platform_unsetciaroutine(unsigned int irq, void (*routine)(unsigned int irq))
 {
 
     if (irq < CIAROUTINES && ciaroutines[irq] == routine)

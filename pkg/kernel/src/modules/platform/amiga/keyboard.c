@@ -126,7 +126,7 @@ static void attach(unsigned int id)
 {
 
     keyboard_registerinterface(&keyboardinterface);
-    amiga_setciaroutine(AMIGA_CIA_SP, handleirq);
+    platform_setciaroutine(AMIGA_CIA_SP, handleirq);
 
 }
 
@@ -134,7 +134,7 @@ static void detach(unsigned int id)
 {
 
     keyboard_unregisterinterface(&keyboardinterface);
-    amiga_unsetciaroutine(AMIGA_CIA_SP, handleirq);
+    platform_unsetciaroutine(AMIGA_CIA_SP, handleirq);
 
 }
 
