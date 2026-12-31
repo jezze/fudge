@@ -31,7 +31,7 @@ static unsigned int isvalid(unsigned int page)
 
 }
 
-static unsigned int isheld(unsigned int page, struct task *task)
+static unsigned int isheld(struct task *task, unsigned int page)
 {
 
     return task && isvalid(page) && rows[page].info.owner == task->id && !rows[page].info.queued;
@@ -136,7 +136,7 @@ static void freebox(struct task *task, unsigned long box)
     for (page = 1; page <= PAGE_COUNT; page++)
     {
 
-        if (isheld(page, task) && rows[page].box == box)
+        if (isheld(task, page) && rows[page].box == box)
             freepage(page);
 
     }
@@ -204,14 +204,14 @@ void page_wait(struct task *task)
 
 }
 
-unsigned int page_give(struct task *task, unsigned int page, struct task *owner)
+unsigned int page_place(struct task *task, unsigned int page, struct task *owner)
 {
 
     unsigned int held;
 
     spinlock_acquire(&spinlock);
 
-    held = isheld(page, task);
+    held = isheld(task, page);
 
     if (held)
         setowner(page, owner, 1);
@@ -222,7 +222,7 @@ unsigned int page_give(struct task *task, unsigned int page, struct task *owner)
 
 }
 
-void page_picked(struct task *task, unsigned int page, unsigned long box)
+void page_pick(struct task *task, unsigned int page, unsigned long box)
 {
 
     spinlock_acquire(&spinlock);
@@ -248,7 +248,7 @@ unsigned int page_free(struct task *task, unsigned int page)
 
     spinlock_acquire(&spinlock);
 
-    held = isheld(page, task);
+    held = isheld(task, page);
 
     if (held)
         freepage(page);
@@ -266,7 +266,7 @@ unsigned int page_hand(struct task *task, unsigned int page, struct task *owner)
 
     spinlock_acquire(&spinlock);
 
-    held = isheld(page, task) && owner && owner->state != TASK_STATE_DEAD;
+    held = isheld(task, page) && owner && owner->state != TASK_STATE_DEAD;
 
     if (held)
         setowner(page, owner, 0);
@@ -284,7 +284,7 @@ void *page_borrow(struct task *task, unsigned int page)
 
     spinlock_acquire(&spinlock);
 
-    if (isheld(page, task))
+    if (isheld(task, page))
         data = getdata(page);
 
     spinlock_release(&spinlock);

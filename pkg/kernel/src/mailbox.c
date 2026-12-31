@@ -83,7 +83,7 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
 static unsigned int queuepage(struct mailbox *mailbox, struct task *sender, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
 {
 
-    if (mailbox->task && count <= PAGE_SIZE && page_give(sender, page, mailbox->task))
+    if (mailbox->task && count <= PAGE_SIZE && page_place(sender, page, mailbox->task))
     {
 
         struct list_item *item = page_getitem(page);
@@ -207,7 +207,7 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
     if (item)
     {
 
-        page_picked(mailbox->task, box->message.page, (unsigned long)box);
+        page_pick(mailbox->task, box->message.page, (unsigned long)box);
 
         return MESSAGE_OK;
 
