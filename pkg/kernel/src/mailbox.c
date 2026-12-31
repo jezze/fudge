@@ -113,7 +113,8 @@ static unsigned int placedata(struct mailbox *mailbox, unsigned int source, unsi
 
     spinlock_acquire(&mailbox->spinlock);
 
-    page = (mailbox->task && count <= PAGE_SIZE) ? page_alloc(mailbox->task) : 0;
+    /* one page is kept, or a task whose pages are all queued can never answer and so never empty the queue */
+    page = (mailbox->task && count <= PAGE_SIZE) ? page_alloc(mailbox->task, 1) : 0;
 
     if (page)
     {

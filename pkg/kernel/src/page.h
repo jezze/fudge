@@ -11,7 +11,7 @@ unsigned long page_getbase(void);
 unsigned int page_getfree(void);
 struct list_item *page_getitem(unsigned int page);
 struct page_info *page_getinfo(unsigned int page);
-unsigned int page_alloc(struct task *task);
+unsigned int page_alloc(struct task *task, unsigned int keep);
 void page_wait(struct task *task);
 unsigned int page_place(struct task *task, unsigned int page, struct task *owner);
 void page_pick(struct task *task, unsigned int page, unsigned long box);

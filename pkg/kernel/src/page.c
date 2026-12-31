@@ -52,17 +52,17 @@ static void *getaddress(unsigned int page)
 
 }
 
-static unsigned int canalloc(struct task *task)
+static unsigned int canalloc(struct task *task, unsigned int keep)
 {
 
-    return free.count && charged[task->id] < PAGE_TASKLIMIT;
+    return free.count && charged[task->id] + keep < PAGE_TASKLIMIT;
 
 }
 
-static unsigned int allocpage(struct task *task)
+static unsigned int allocpage(struct task *task, unsigned int keep)
 {
 
-    if (canalloc(task))
+    if (canalloc(task, keep))
     {
 
         struct list_item *item = free.head;
@@ -171,14 +171,14 @@ struct page_info *page_getinfo(unsigned int page)
 
 }
 
-unsigned int page_alloc(struct task *task)
+unsigned int page_alloc(struct task *task, unsigned int keep)
 {
 
     unsigned int page;
 
     spinlock_acquire(&spinlock);
 
-    page = allocpage(task);
+    page = allocpage(task, keep);
 
     spinlock_release(&spinlock);
 
@@ -191,7 +191,7 @@ void page_wait(struct task *task)
 
     spinlock_acquire(&spinlock);
 
-    if (!canalloc(task))
+    if (!canalloc(task, 0))
     {
 
         waiting[task->id] = task;

@@ -176,7 +176,7 @@ static unsigned int pick(unsigned int itask, void *stack)
 static unsigned int fillpage(struct task *task, struct message *message)
 {
 
-    message->page = page_alloc(task);
+    message->page = page_alloc(task, 0);
 
     if (message->page)
         buffer_copy(page_borrow(task, message->page), message->data, message->length);
@@ -329,7 +329,7 @@ static unsigned int pagealloc(unsigned int itask, void *stack)
 {
 
     struct task *task = pool_gettask(itask);
-    unsigned int page = page_alloc(task);
+    unsigned int page = page_alloc(task, 0);
 
     if (!page)
         page_wait(task);
