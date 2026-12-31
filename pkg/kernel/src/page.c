@@ -11,7 +11,6 @@ struct pagerow
 {
 
     struct page_info info;
-    unsigned int next;
     unsigned long box;
     struct message message;
     struct list_item item;
@@ -22,8 +21,7 @@ static struct pagerow rows[PAGE_COUNT + 1];
 static struct task *waiting[POOL_TASKS];
 static unsigned int charged[POOL_TASKS];
 static unsigned long base;
-static unsigned int freehead;
-static unsigned int nfree;
+static struct list free;
 static struct spinlock spinlock;
 
 static unsigned int isvalid(unsigned int page)
@@ -57,28 +55,30 @@ static void *getaddress(unsigned int page)
 static unsigned int canalloc(struct task *task)
 {
 
-    return freehead && charged[task->id] < PAGE_TASKLIMIT;
+    return free.count && charged[task->id] < PAGE_TASKLIMIT;
 
 }
 
 static unsigned int allocpage(struct task *task)
 {
 
-    unsigned int page = (canalloc(task)) ? freehead : 0;
-
-    if (page)
+    if (canalloc(task))
     {
 
-        freehead = rows[page].next;
-        nfree--;
+        struct list_item *item = free.head;
+        struct message *message = item->data;
+
+        list_remove_unsafe(&free, item);
+
         charged[task->id]++;
-        rows[page].info.origin = task->id;
-        rows[page].info.owner = task->id;
-        rows[page].next = 0;
+        rows[message->page].info.origin = task->id;
+        rows[message->page].info.owner = task->id;
+
+        return message->page;
 
     }
 
-    return page;
+    return 0;
 
 }
 
@@ -122,10 +122,8 @@ static void freepage(unsigned int page)
     rows[page].info.owner = 0;
     rows[page].info.queued = 0;
     rows[page].box = 0;
-    rows[page].next = freehead;
-    freehead = page;
-    nfree++;
 
+    list_add_unsafe(&free, &rows[page].item);
     wakewaiting();
 
 }
@@ -155,7 +153,7 @@ unsigned long page_getbase(void)
 unsigned int page_getfree(void)
 {
 
-    return nfree;
+    return free.count;
 
 }
 
@@ -326,12 +324,11 @@ void page_setup(unsigned long address)
     unsigned int page;
 
     spinlock_init(&spinlock);
+    list_init(&free);
 
     base = address;
-    freehead = 0;
-    nfree = 0;
 
-    for (page = PAGE_COUNT; page; page--)
+    for (page = 1; page <= PAGE_COUNT; page++)
     {
 
         message_init(&rows[page].message, 0, 0, 0, getaddress(page));
