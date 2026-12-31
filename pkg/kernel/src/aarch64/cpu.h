@@ -1,6 +1,7 @@
 #define CPU_STATUS_EL0                  0x00
 #define CPU_STATUS_EL1                  0x05
 #define CPU_STATUS_MODEMASK             0x0F
+#define CPU_STATUS_NZCV                 0xF0000000
 #define CPU_EXCEPTION_SYNC              0
 #define CPU_EXCEPTION_IRQ               1
 #define CPU_EXCEPTION_FIQ               2

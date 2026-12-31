@@ -7,6 +7,7 @@
 #include "arch.h"
 
 static struct cpu_general registers[POOL_TASKS];
+static unsigned int flags[POOL_TASKS];
 static void (*routines[ARCH_INTERRUPTS])(void);
 static unsigned char fpustates[POOL_TASKS * ARCH_FPUSTATESIZE + 16];
 static unsigned int fpuactive;
@@ -168,6 +169,8 @@ static void resettask(unsigned int itask)
     buffer_clear(&registers[itask], sizeof (struct cpu_general));
     buffer_clear(getfpustate(itask), ARCH_FPUSTATESIZE);
 
+    flags[itask] = 0;
+
 }
 
 static unsigned int createtask(unsigned int iparent, unsigned long base, unsigned int id)
@@ -238,6 +241,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
         if (fpuactive)
             cpu_savefpu(getfpustate(core->itask));
 
+        flags[core->itask] = interrupt->status.value & CPU_STATUS_NZCV;
         task->thread.ip = interrupt->pc.value;
         task->thread.sp = interrupt->sp.value;
 
@@ -261,7 +265,7 @@ static void schedule(struct cpu_general *general, struct cpu_interrupt *interrup
 
         buffer_copy(general, &registers[core->itask], sizeof (struct cpu_general));
 
-        interrupt->status.value = CPU_STATUS_EL0;
+        interrupt->status.value = flags[core->itask] | CPU_STATUS_EL0;
         interrupt->pc.value = task->thread.ip;
         interrupt->sp.value = task->thread.sp;
 
