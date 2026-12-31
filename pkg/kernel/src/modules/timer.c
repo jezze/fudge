@@ -231,12 +231,16 @@ void timer_notifytick(struct timer_interface *interface)
 void timer_registerinterface(struct timer_interface *interface)
 {
 
+    interface->state = board_alloc(&interface->node, &interface->local, sizeof (struct timer_state));
+
     unit_addinterface(&unit, &interface->node);
 
 }
 
 void timer_unregisterinterface(struct timer_interface *interface)
 {
+
+    interface->state = &interface->local;
 
     board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
@@ -249,6 +253,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
     unsigned int i;
 
     node_init(&interface->node, NODE_INTERFACE, interface, place);
+    buffer_clear(&interface->local, sizeof (struct timer_state));
     spinlock_init(&interface->spinlock);
     list_init(&interface->free);
 
@@ -263,7 +268,7 @@ void timer_initinterface(struct timer_interface *interface, unsigned int hz)
 
     }
 
-    interface->state = board_alloc(&interface->node);
+    interface->state = &interface->local;
     interface->state->hz = hz;
 
 }

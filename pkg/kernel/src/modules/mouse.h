@@ -3,6 +3,7 @@ struct mouse_interface
 
     struct node node;
     struct mouse_state *state;
+    struct mouse_state local;
 
 };
 

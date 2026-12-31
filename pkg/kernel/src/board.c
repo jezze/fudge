@@ -35,7 +35,7 @@ void board_raise(struct node *node)
 
 }
 
-void *board_alloc(struct node *node)
+void *board_alloc(struct node *node, void *state, unsigned int count)
 {
 
     unsigned int page;
@@ -53,6 +53,7 @@ void *board_alloc(struct node *node)
     {
 
         buffer_clear(getdata(page), PAGE_SIZE);
+        buffer_copy(getdata(page), state, count);
 
         board[node_attach(node) % BOARD_SIZE].page = page;
 
@@ -60,7 +61,7 @@ void *board_alloc(struct node *node)
 
     }
 
-    return 0;
+    return state;
 
 }
 

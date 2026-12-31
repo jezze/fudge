@@ -24,6 +24,7 @@ struct touch_interface
 
     struct node node;
     struct touch_state *state;
+    struct touch_state local;
     unsigned int ids[TOUCH_FINGERS];
 
 };

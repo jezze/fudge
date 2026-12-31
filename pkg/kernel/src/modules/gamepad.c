@@ -51,12 +51,16 @@ void gamepad_notifyframe(struct gamepad_interface *interface, struct gamepad_fra
 void gamepad_registerinterface(struct gamepad_interface *interface)
 {
 
+    interface->state = board_alloc(&interface->node, &interface->local, sizeof (struct gamepad_state));
+
     unit_addinterface(&unit, &interface->node);
 
 }
 
 void gamepad_unregisterinterface(struct gamepad_interface *interface)
 {
+
+    interface->state = &interface->local;
 
     board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
@@ -67,9 +71,10 @@ void gamepad_initinterface(struct gamepad_interface *interface)
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, link_place);
+    buffer_clear(&interface->local, sizeof (struct gamepad_state));
     buffer_clear(&interface->frame, sizeof (struct gamepad_frame));
 
-    interface->state = board_alloc(&interface->node);
+    interface->state = &interface->local;
 
 }
 

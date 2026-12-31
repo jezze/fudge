@@ -79,12 +79,16 @@ void mouse_notifybuttons(struct mouse_interface *interface, unsigned int buttons
 void mouse_registerinterface(struct mouse_interface *interface)
 {
 
+    interface->state = board_alloc(&interface->node, &interface->local, sizeof (struct mouse_state));
+
     unit_addinterface(&unit, &interface->node);
 
 }
 
 void mouse_unregisterinterface(struct mouse_interface *interface)
 {
+
+    interface->state = &interface->local;
 
     board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
@@ -95,8 +99,9 @@ void mouse_initinterface(struct mouse_interface *interface)
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, link_place);
+    buffer_clear(&interface->local, sizeof (struct mouse_state));
 
-    interface->state = board_alloc(&interface->node);
+    interface->state = &interface->local;
 
 }
 

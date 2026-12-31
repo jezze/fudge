@@ -67,12 +67,16 @@ void ethernet_setconnected(struct ethernet_interface *interface, unsigned int co
 void ethernet_registerinterface(struct ethernet_interface *interface)
 {
 
+    interface->state = board_alloc(&interface->node, &interface->local, sizeof (struct ethernet_state));
+
     unit_addinterface(&unit, &interface->node);
 
 }
 
 void ethernet_unregisterinterface(struct ethernet_interface *interface)
 {
+
+    interface->state = &interface->local;
 
     board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
@@ -83,8 +87,9 @@ void ethernet_initinterface(struct ethernet_interface *interface, unsigned int (
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, place);
+    buffer_clear(&interface->local, sizeof (struct ethernet_state));
 
-    interface->state = board_alloc(&interface->node);
+    interface->state = &interface->local;
     interface->state->connected = 1;
     interface->send = send;
 

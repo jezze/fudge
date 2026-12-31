@@ -3,6 +3,7 @@ struct ethernet_interface
 
     struct node node;
     struct ethernet_state *state;
+    struct ethernet_state local;
     unsigned int (*send)(struct ethernet_interface *interface, void *buffer, unsigned int count);
 
 };

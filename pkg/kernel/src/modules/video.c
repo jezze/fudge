@@ -232,12 +232,17 @@ void video_registerinterface(struct video_interface *interface)
 {
 
     updatemodes(interface);
+
+    interface->state = board_alloc(&interface->node, &interface->local, sizeof (struct video_state));
+
     unit_addinterface(&unit, &interface->node);
 
 }
 
 void video_unregisterinterface(struct video_interface *interface)
 {
+
+    interface->state = &interface->local;
 
     board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
@@ -248,8 +253,9 @@ void video_initinterface(struct video_interface *interface, unsigned long frameb
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, place);
+    buffer_clear(&interface->local, sizeof (struct video_state));
 
-    interface->state = board_alloc(&interface->node);
+    interface->state = &interface->local;
     interface->state->framebuffer = framebuffer;
     interface->state->connected = 1;
     interface->state->commands = VIDEO_COMMANDS_NONE;

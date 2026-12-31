@@ -17,6 +17,7 @@ struct timer_interface
 
     struct node node;
     struct timer_state *state;
+    struct timer_state local;
     struct spinlock spinlock;
     struct list slots[TIMER_SLOTS];
     struct list free;

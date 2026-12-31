@@ -131,12 +131,16 @@ void touch_notifyframe(struct touch_interface *interface, struct touch_frame *fr
 void touch_registerinterface(struct touch_interface *interface)
 {
 
+    interface->state = board_alloc(&interface->node, &interface->local, sizeof (struct touch_state));
+
     unit_addinterface(&unit, &interface->node);
 
 }
 
 void touch_unregisterinterface(struct touch_interface *interface)
 {
+
+    interface->state = &interface->local;
 
     board_free(&interface->node);
     unit_removeinterface(&unit, &interface->node);
@@ -147,8 +151,9 @@ void touch_initinterface(struct touch_interface *interface)
 {
 
     node_init(&interface->node, NODE_INTERFACE, interface, link_place);
+    buffer_clear(&interface->local, sizeof (struct touch_state));
 
-    interface->state = board_alloc(&interface->node);
+    interface->state = &interface->local;
 
 }
 

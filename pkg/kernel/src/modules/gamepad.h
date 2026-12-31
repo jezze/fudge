@@ -13,6 +13,7 @@ struct gamepad_interface
 
     struct node node;
     struct gamepad_state *state;
+    struct gamepad_state local;
     struct gamepad_frame frame;
 
 };

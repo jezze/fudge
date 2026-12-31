@@ -3,6 +3,7 @@ struct video_interface
 
     struct node node;
     struct video_state *state;
+    struct video_state local;
     unsigned int preferredwidth;
     unsigned int preferredheight;
     unsigned int (*setcmap)(unsigned int count, void *data);
