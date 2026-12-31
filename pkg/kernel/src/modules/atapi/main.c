@@ -19,7 +19,7 @@
 #define ID_CAPABILITIES_DMA             (1 << 8)
 #define BOUNCESIZE                      (PAGE_SIZE + BLOCKSIZE)
 
-static struct base_driver driver;
+static struct driver driver;
 static struct block_interface blockinterface;
 static struct spinlock spinlock;
 static unsigned short identity[256];
@@ -275,14 +275,14 @@ static unsigned int readcapacity(void)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     block_initinterface(&blockinterface, BLOCKSIZE, blockinterface_startsession);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     unsigned int found;
@@ -307,7 +307,7 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     device = id;
@@ -328,7 +328,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     unsigned short irq = ide_getirq(id);
@@ -339,7 +339,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     unsigned short irq = ide_getirq(id);
@@ -353,21 +353,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "atapi", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "atapi", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

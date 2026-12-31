@@ -272,7 +272,7 @@ struct controller
 
 };
 
-static struct base_bus bus;
+static struct bus bus;
 static struct spinlock spinlock;
 static unsigned char memory[(PAGES + 1) * PAGESIZE];
 static unsigned char *pages;
@@ -1524,7 +1524,7 @@ static void attachdevice(struct device *device)
     unsigned int i;
 
     for (i = 0; i < device->ninterfaces; i++)
-        base_attachdevice(USB_BUS, getid(device, i));
+        driver_attachdevice(USB_BUS, getid(device, i));
 
 }
 
@@ -1552,7 +1552,7 @@ static void removedevice(struct device *device)
     spinlock_release(&spinlock);
 
     for (i = 0; i < device->ninterfaces; i++)
-        base_detachdevice(USB_BUS, getid(device, i));
+        driver_detachdevice(USB_BUS, getid(device, i));
 
     spinlock_acquire(&spinlock);
     disableslot(device->controller, device->slot);
@@ -2247,7 +2247,7 @@ void usb_unlisten(unsigned int id)
 
 }
 
-static void bus_setup(void)
+static void setup(void)
 {
 
     unsigned int id = 0;
@@ -2301,7 +2301,7 @@ static void bus_setup(void)
 
 }
 
-static unsigned int bus_next(unsigned int id)
+static unsigned int next(unsigned int id)
 {
 
     unsigned int next = 0;
@@ -2330,21 +2330,21 @@ static unsigned int bus_next(unsigned int id)
 void module_init(void)
 {
 
-    base_initbus(&bus, USB_BUS, "usb", bus_setup, bus_next);
+    bus_init(&bus, USB_BUS, "usb", setup, next);
 
 }
 
 void module_register(void)
 {
 
-    base_registerbus(&bus);
+    bus_register(&bus);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterbus(&bus);
+    bus_unregister(&bus);
 
 }
 

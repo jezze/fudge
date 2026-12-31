@@ -13,21 +13,6 @@ L:=\
 include $(DIR_MK)/kmod.mk
 
 M:=\
-    $(DIR_PKG)/kernel/src/modules/base.ko \
-
-N:=\
-    $(DIR_PKG)/kernel/src/modules/base.ko.map \
-
-O:=\
-    $(DIR_PKG)/kernel/src/modules/bus.o \
-    $(DIR_PKG)/kernel/src/modules/driver.o \
-
-L:=\
-    $(DIR_LIB)/fudge/fudge.a \
-
-include $(DIR_MK)/kmod.mk
-
-M:=\
     $(DIR_PKG)/kernel/src/modules/block.ko \
 
 N:=\
@@ -35,6 +20,20 @@ N:=\
 
 O:=\
     $(DIR_PKG)/kernel/src/modules/block.o \
+
+L:=\
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/kmod.mk
+
+M:=\
+    $(DIR_PKG)/kernel/src/modules/bus.ko \
+
+N:=\
+    $(DIR_PKG)/kernel/src/modules/bus.ko.map \
+
+O:=\
+    $(DIR_PKG)/kernel/src/modules/bus.o \
 
 L:=\
     $(DIR_LIB)/fudge/fudge.a \
@@ -63,6 +62,20 @@ N:=\
 
 O:=\
     $(DIR_PKG)/kernel/src/modules/console.o \
+
+L:=\
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/kmod.mk
+
+M:=\
+    $(DIR_PKG)/kernel/src/modules/driver.ko \
+
+N:=\
+    $(DIR_PKG)/kernel/src/modules/driver.ko.map \
+
+O:=\
+    $(DIR_PKG)/kernel/src/modules/driver.o \
 
 L:=\
     $(DIR_LIB)/fudge/fudge.a \

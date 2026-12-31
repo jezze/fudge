@@ -53,7 +53,7 @@ struct pipe
 
 };
 
-static struct base_driver driver;
+static struct driver driver;
 static struct video_interface videointerface;
 static struct video_interface secondinterface;
 static unsigned int secondsurface;
@@ -1137,7 +1137,7 @@ static void allocatesecond(unsigned int id)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     video_initinterface(&videointerface, arch_mapdevice(framebuffer->address, framebuffer->pitch * framebuffer->height, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
@@ -1150,7 +1150,7 @@ static void driver_init(unsigned int id)
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     if (type != PCI_BUS || !framebuffer->address || framebuffer->bpp != 32 || framebuffer->pitch != framebuffer->width * 4)
@@ -1160,7 +1160,7 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     mmio = pci_getbar(id, 0);
@@ -1204,7 +1204,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     video_registerinterface(&videointerface);
@@ -1219,7 +1219,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     video_unregisterinterface(&videointerface);
@@ -1242,21 +1242,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "i915", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "i915", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

@@ -145,7 +145,7 @@ struct parser
 
 };
 
-static struct base_driver driver;
+static struct driver driver;
 static struct mouse_interface mouseinterface;
 static struct touch_interface touchinterface;
 static unsigned int remaining;
@@ -1037,26 +1037,26 @@ static void probe(unsigned int id, unsigned int known)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == I2C_BUS && i2c_ishid(id);
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     probe(id, i2c_gethidregister(id));
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     if (hidmouse.found || padmode || screenmode)
@@ -1097,7 +1097,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     if (hidmouse.found || padmode || screenmode)
@@ -1124,21 +1124,21 @@ void module_init(void)
 {
 
     spinlock_init(&spinlock);
-    base_initdriver(&driver, "i2c-hid", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "i2c-hid", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

@@ -206,14 +206,14 @@ static unsigned int writemailboxes(void)
 static unsigned int writebuses(void)
 {
 
-    struct base_bus *bus;
+    struct bus *bus;
     unsigned int c = 0;
     unsigned int i;
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  buses [\n");
 
-    for (i = 0; (bus = base_getbus(i)); i++)
+    for (i = 0; (bus = bus_get(i)); i++)
     {
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");
@@ -232,14 +232,14 @@ static unsigned int writebuses(void)
 static unsigned int writedrivers(void)
 {
 
-    struct base_driver *driver;
+    struct driver *driver;
     unsigned int c = 0;
     unsigned int i;
 
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "{\n");
     c += cstring_write_fmt(output, OUTPUTSIZE, c, "  drivers [\n");
 
-    for (i = 0; (driver = base_getdriver(i)); i++)
+    for (i = 0; (driver = driver_get(i)); i++)
     {
 
         c += cstring_write_fmt(output, OUTPUTSIZE, c, "    {\n");

@@ -54,7 +54,7 @@
 #define SD_OCR_HIGHCAPACITY             (1 << 30)
 #define SD_OCR_REQUEST                  0x40FF8000
 
-static struct base_driver driver;
+static struct driver driver;
 static struct block_interface blockinterface;
 static volatile unsigned int *regs;
 static unsigned int highcapacity;
@@ -267,21 +267,21 @@ static void setupcard(void)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     block_initinterface(&blockinterface, BLOCKSIZE, blockinterface_startsession);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == ICP_MMCI;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     regs = (volatile unsigned int *)platform_getbase(id);
@@ -295,7 +295,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     if (rca)
@@ -303,7 +303,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     if (rca)
@@ -314,21 +314,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "pl181", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "pl181", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

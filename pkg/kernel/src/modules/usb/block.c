@@ -49,7 +49,7 @@ struct csw
 struct disk
 {
 
-    struct base_driver driver;
+    struct driver driver;
     struct block_interface blockinterface;
     unsigned int tag;
     unsigned int ready;
@@ -265,21 +265,21 @@ static unsigned int blockinterface_startsession(struct block_session *session)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     block_initinterface(&getdisk(id)->blockinterface, 0, blockinterface_startsession);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == USB_BUS && usb_getclass(id) == CLASS_STORAGE && usb_getsubclass(id) == SUBCLASS_SCSI && usb_getprotocol(id) == PROTOCOL_BULKONLY;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     struct disk *disk = getdisk(id);
@@ -294,7 +294,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     struct disk *disk = getdisk(id);
@@ -304,7 +304,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     struct disk *disk = getdisk(id);
@@ -320,7 +320,7 @@ void module_init(void)
     unsigned int i;
 
     for (i = 0; i < DISKS; i++)
-        base_initdriver(&disks[i].driver, "usbblock", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+        driver_init(&disks[i].driver, "usbblock", init, match, reset, attach, detach);
 
 }
 
@@ -330,7 +330,7 @@ void module_register(void)
     unsigned int i;
 
     for (i = 0; i < DISKS; i++)
-        base_registerdriver(&disks[i].driver);
+        driver_register(&disks[i].driver);
 
 }
 
@@ -340,7 +340,7 @@ void module_unregister(void)
     unsigned int i;
 
     for (i = 0; i < DISKS; i++)
-        base_unregisterdriver(&disks[i].driver);
+        driver_unregister(&disks[i].driver);
 
 }
 

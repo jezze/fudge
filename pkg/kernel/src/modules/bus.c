@@ -4,7 +4,7 @@
 
 static struct list buses;
 
-struct base_bus *base_getbus(unsigned int index)
+struct bus *bus_get(unsigned int index)
 {
 
     struct list_item *item = list_get(&buses, index);
@@ -13,7 +13,7 @@ struct base_bus *base_getbus(unsigned int index)
 
 }
 
-void base_registerbus(struct base_bus *bus)
+void bus_register(struct bus *bus)
 {
 
     list_add(&buses, &bus->item);
@@ -22,14 +22,14 @@ void base_registerbus(struct base_bus *bus)
 
 }
 
-void base_unregisterbus(struct base_bus *bus)
+void bus_unregister(struct bus *bus)
 {
 
     list_remove(&buses, &bus->item);
 
 }
 
-void base_initbus(struct base_bus *bus, unsigned int type, char *name, void (*setup)(void), unsigned int (*next)(unsigned int id))
+void bus_init(struct bus *bus, unsigned int type, char *name, void (*setup)(void), unsigned int (*next)(unsigned int id))
 {
 
     list_inititem(&bus->item, bus);

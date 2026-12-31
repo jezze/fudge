@@ -24,7 +24,7 @@
 struct keyboard
 {
 
-    struct base_driver driver;
+    struct driver driver;
     struct keyboard_interface keyboardinterface;
     unsigned char previous[REPORTSIZE];
     unsigned char repeatkey;
@@ -212,21 +212,21 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     keyboard_initinterface(&getkeyboard(id)->keyboardinterface);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == USB_BUS && usb_getclass(id) == CLASS_HID && usb_getsubclass(id) == SUBCLASS_BOOT && usb_getprotocol(id) == PROTOCOL_KEYBOARD;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     unsigned int interface = usb_getinterface(id);
@@ -237,7 +237,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     struct keyboard *keyboard = getkeyboard(id);
@@ -250,7 +250,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     usb_unlisten(id);
@@ -264,7 +264,7 @@ void module_init(void)
     unsigned int i;
 
     for (i = 0; i < KEYBOARDS; i++)
-        base_initdriver(&keyboards[i].driver, "usbkeyboard", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+        driver_init(&keyboards[i].driver, "usbkeyboard", init, match, reset, attach, detach);
 
 }
 
@@ -274,7 +274,7 @@ void module_register(void)
     unsigned int i;
 
     for (i = 0; i < KEYBOARDS; i++)
-        base_registerdriver(&keyboards[i].driver);
+        driver_register(&keyboards[i].driver);
 
 }
 
@@ -284,7 +284,7 @@ void module_unregister(void)
     unsigned int i;
 
     for (i = 0; i < KEYBOARDS; i++)
-        base_unregisterdriver(&keyboards[i].driver);
+        driver_unregister(&keyboards[i].driver);
 
 }
 

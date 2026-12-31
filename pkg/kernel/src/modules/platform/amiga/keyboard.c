@@ -18,7 +18,7 @@
 #define REG_CRA                         0xE01
 #define REG_CRA_SPMODE                  0x40
 
-static struct base_driver driver;
+static struct driver driver;
 static struct keyboard_interface keyboardinterface;
 static volatile unsigned short *custom = (volatile unsigned short *)REG_CUSTOM;
 static volatile unsigned char *cia = (volatile unsigned char *)REG_CIAA;
@@ -103,26 +103,26 @@ static void handleirq(unsigned int irq)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     keyboard_initinterface(&keyboardinterface);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == AMIGA_KEYBOARD;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     keyboard_registerinterface(&keyboardinterface);
@@ -130,7 +130,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     keyboard_unregisterinterface(&keyboardinterface);
@@ -141,21 +141,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "amiga-keyboard", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "amiga-keyboard", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

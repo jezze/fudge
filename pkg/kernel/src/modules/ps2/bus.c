@@ -73,7 +73,7 @@ struct device
 
 };
 
-static struct base_bus bus;
+static struct bus bus;
 
 static struct device devices[] = {
     {0},
@@ -305,7 +305,7 @@ void ps2_setleds(unsigned int id, unsigned char leds)
 
 }
 
-static void bus_setup(void)
+static void setup(void)
 {
 
     if (!flushdata())
@@ -339,7 +339,7 @@ static void bus_setup(void)
 
 }
 
-static unsigned int bus_next(unsigned int id)
+static unsigned int next(unsigned int id)
 {
 
     for (id = id + 1; id < 3; id++)
@@ -357,21 +357,21 @@ static unsigned int bus_next(unsigned int id)
 void module_init(void)
 {
 
-    base_initbus(&bus, PS2_BUS, "ps2", bus_setup, bus_next);
+    bus_init(&bus, PS2_BUS, "ps2", setup, next);
 
 }
 
 void module_register(void)
 {
 
-    base_registerbus(&bus);
+    bus_register(&bus);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterbus(&bus);
+    bus_unregister(&bus);
 
 }
 

@@ -141,7 +141,7 @@ struct layout
 struct hid
 {
 
-    struct base_driver driver;
+    struct driver driver;
     struct keyboard_interface keyboardinterface;
     struct mouse_interface mouseinterface;
     struct gamepad_interface gamepadinterface;
@@ -881,7 +881,7 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     struct hid *hid = gethid(id);
@@ -900,7 +900,7 @@ static void driver_init(unsigned int id)
 }
 
 /* the report descriptor tells what a device is, and one can be several things; a boot keyboard is for the keyboard driver */
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     if (type == USB_BUS && usb_getclass(id) == CLASS_HID)
@@ -933,7 +933,7 @@ static unsigned int driver_match(unsigned int type, unsigned int id)
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     if (gethid(id)->layout.boot)
@@ -941,7 +941,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     struct hid *hid = gethid(id);
@@ -959,7 +959,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     struct hid *hid = gethid(id);
@@ -983,7 +983,7 @@ void module_init(void)
     unsigned int i;
 
     for (i = 0; i < HIDS; i++)
-        base_initdriver(&hids[i].driver, "usbhid", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+        driver_init(&hids[i].driver, "usbhid", init, match, reset, attach, detach);
 
 }
 
@@ -993,7 +993,7 @@ void module_register(void)
     unsigned int i;
 
     for (i = 0; i < HIDS; i++)
-        base_registerdriver(&hids[i].driver);
+        driver_register(&hids[i].driver);
 
 }
 
@@ -1003,7 +1003,7 @@ void module_unregister(void)
     unsigned int i;
 
     for (i = 0; i < HIDS; i++)
-        base_unregisterdriver(&hids[i].driver);
+        driver_unregister(&hids[i].driver);
 
 }
 

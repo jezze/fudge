@@ -22,7 +22,7 @@
 #define REG_CIAA_ICR_SET                0x80
 #define REG_CIAA_ICR_ALL                0x7F
 
-static struct base_bus bus;
+static struct bus bus;
 static void (*routines[ROUTINES][SHARED])(unsigned int irq);
 static void (*ciaroutines[CIAROUTINES])(unsigned int irq);
 static volatile unsigned short *custom = (volatile unsigned short *)REG_CUSTOM;
@@ -217,12 +217,12 @@ unsigned int amiga_unsetciaroutine(unsigned int irq, void (*routine)(unsigned in
 
 }
 
-static void bus_setup(void)
+static void setup(void)
 {
 
 }
 
-static unsigned int bus_next(unsigned int id)
+static unsigned int next(unsigned int id)
 {
 
     return (id + 1) % DEVICES;
@@ -242,21 +242,21 @@ void module_init(void)
     for (i = 1; i <= 6; i++)
         arch_setinterrupt(i, handleirq);
 
-    base_initbus(&bus, PLATFORM_BUS, "platform", bus_setup, bus_next);
+    bus_init(&bus, PLATFORM_BUS, "platform", setup, next);
 
 }
 
 void module_register(void)
 {
 
-    base_registerbus(&bus);
+    bus_register(&bus);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterbus(&bus);
+    bus_unregister(&bus);
 
 }
 

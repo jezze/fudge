@@ -31,7 +31,7 @@
 #define REG_COMMAND_CHANNEL2            0x80
 #define REG_COMMAND_READBACK            0xC0
 
-static struct base_driver driver;
+static struct driver driver;
 static struct timer_interface timerinterface;
 static unsigned short io;
 static unsigned short divisor;
@@ -61,7 +61,7 @@ static void handleirq(unsigned int irq)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     divisor = FREQUENCY / 60;
@@ -70,14 +70,14 @@ static void driver_init(unsigned int id)
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == PC_PIT;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     io = platform_getbase(id);
@@ -88,7 +88,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     unsigned short irq = platform_getirq(id);
@@ -99,7 +99,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     unsigned short irq = platform_getirq(id);
@@ -113,21 +113,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "pit", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "pit", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

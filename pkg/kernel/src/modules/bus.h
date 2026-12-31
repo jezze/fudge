@@ -1,4 +1,4 @@
-struct base_bus
+struct bus
 {
 
     struct list_item item;
@@ -9,7 +9,7 @@ struct base_bus
 
 };
 
-struct base_bus *base_getbus(unsigned int index);
-void base_registerbus(struct base_bus *bus);
-void base_unregisterbus(struct base_bus *bus);
-void base_initbus(struct base_bus *bus, unsigned int type, char *name, void (*setup)(void), unsigned int (*next)(unsigned int id));
+struct bus *bus_get(unsigned int index);
+void bus_register(struct bus *bus);
+void bus_unregister(struct bus *bus);
+void bus_init(struct bus *bus, unsigned int type, char *name, void (*setup)(void), unsigned int (*next)(unsigned int id));

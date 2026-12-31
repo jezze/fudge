@@ -21,7 +21,7 @@
 #define REG_CONTROL_BGR                 (1 << 8)
 #define REG_CONTROL_POWER               (1 << 11)
 
-static struct base_driver driver;
+static struct driver driver;
 static struct video_interface videointerface;
 static volatile unsigned int *regs;
 
@@ -77,7 +77,7 @@ static void videointerface_disable(void)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     video_initinterface(&videointerface, arch_mapdevice(ARCH_FRAMEBUFFER_BASE, MAXWIDTH * MAXHEIGHT * BPP, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE | MMAP_FLAG_USERMODE | MMAP_FLAG_WRITETHROUGH), 0, videointerface_setmode);
@@ -87,28 +87,28 @@ static void driver_init(unsigned int id)
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == ICP_LCD;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     regs = (volatile unsigned int *)arch_mapdevice(platform_getbase(id), 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     video_registerinterface(&videointerface);
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     video_unregisterinterface(&videointerface);
@@ -118,21 +118,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "pl110", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "pl110", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

@@ -5,7 +5,7 @@
 
 static struct list drivers;
 
-struct base_driver *base_getdriver(unsigned int index)
+struct driver *driver_get(unsigned int index)
 {
 
     struct list_item *item = list_get(&drivers, index);
@@ -17,10 +17,10 @@ struct base_driver *base_getdriver(unsigned int index)
 static unsigned int isowned(unsigned int type, unsigned int id)
 {
 
-    struct base_driver *driver;
+    struct driver *driver;
     unsigned int i;
 
-    for (i = 0; (driver = base_getdriver(i)); i++)
+    for (i = 0; (driver = driver_get(i)); i++)
     {
 
         if (driver->type == type && driver->id == id)
@@ -32,7 +32,7 @@ static unsigned int isowned(unsigned int type, unsigned int id)
 
 }
 
-static void attach(struct base_driver *driver, unsigned int type, unsigned int id)
+static void attach(struct driver *driver, unsigned int type, unsigned int id)
 {
 
     driver->type = type;
@@ -44,7 +44,7 @@ static void attach(struct base_driver *driver, unsigned int type, unsigned int i
 
 }
 
-static void detach(struct base_driver *driver)
+static void detach(struct driver *driver)
 {
 
     driver->detach(driver->id);
@@ -54,13 +54,13 @@ static void detach(struct base_driver *driver)
 
 }
 
-void base_registerdriver(struct base_driver *driver)
+void driver_register(struct driver *driver)
 {
 
-    struct base_bus *bus;
+    struct bus *bus;
     unsigned int i;
 
-    for (i = 0; !driver->id && (bus = base_getbus(i)); i++)
+    for (i = 0; !driver->id && (bus = bus_get(i)); i++)
     {
 
         unsigned int id = 0;
@@ -79,7 +79,7 @@ void base_registerdriver(struct base_driver *driver)
 
 }
 
-void base_unregisterdriver(struct base_driver *driver)
+void driver_unregister(struct driver *driver)
 {
 
     if (driver->id)
@@ -89,16 +89,16 @@ void base_unregisterdriver(struct base_driver *driver)
 
 }
 
-void base_attachdevice(unsigned int type, unsigned int id)
+void driver_attachdevice(unsigned int type, unsigned int id)
 {
 
     if (!isowned(type, id))
     {
 
-        struct base_driver *driver;
+        struct driver *driver;
         unsigned int i;
 
-        for (i = 0; (driver = base_getdriver(i)); i++)
+        for (i = 0; (driver = driver_get(i)); i++)
         {
 
             if (!driver->id && driver->match(type, id))
@@ -116,13 +116,13 @@ void base_attachdevice(unsigned int type, unsigned int id)
 
 }
 
-void base_detachdevice(unsigned int type, unsigned int id)
+void driver_detachdevice(unsigned int type, unsigned int id)
 {
 
-    struct base_driver *driver;
+    struct driver *driver;
     unsigned int i;
 
-    for (i = 0; (driver = base_getdriver(i)); i++)
+    for (i = 0; (driver = driver_get(i)); i++)
     {
 
         if (driver->type == type && driver->id == id)
@@ -132,7 +132,7 @@ void base_detachdevice(unsigned int type, unsigned int id)
 
 }
 
-void base_initdriver(struct base_driver *driver, char *name, void (*init)(unsigned int id), unsigned int (*match)(unsigned int type, unsigned int id), void (*reset)(unsigned int id), void (*attach)(unsigned int id), void (*detach)(unsigned int id))
+void driver_init(struct driver *driver, char *name, void (*init)(unsigned int id), unsigned int (*match)(unsigned int type, unsigned int id), void (*reset)(unsigned int id), void (*attach)(unsigned int id), void (*detach)(unsigned int id))
 {
 
     list_inititem(&driver->item, driver);

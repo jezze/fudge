@@ -9,7 +9,7 @@
 
 #define FREQUENCY                       10000000
 
-static struct base_driver driver;
+static struct driver driver;
 static struct timer_interface timerinterface;
 
 static void handleirq(void)
@@ -21,26 +21,26 @@ static void handleirq(void)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     timer_initinterface(&timerinterface, 60);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == VIRT_TIMER;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     timer_registerinterface(&timerinterface);
@@ -49,7 +49,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     arch_setinterrupt(CPU_CAUSE_TIMER, 0);
@@ -60,21 +60,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "virt-timer", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "virt-timer", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

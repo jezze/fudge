@@ -188,7 +188,7 @@ struct submission
 
 };
 
-static struct base_driver driver;
+static struct driver driver;
 static struct video_interface videointerface;
 static struct spinlock spinlock;
 static struct virtio_queue queue;
@@ -298,7 +298,7 @@ static unsigned int create(unsigned int width, unsigned int height)
 
 }
 
-static unsigned int attach(unsigned long address, unsigned int length)
+static unsigned int attachmemory(unsigned long address, unsigned int length)
 {
 
     struct attach request;
@@ -448,7 +448,7 @@ static unsigned int submit(unsigned int count, void *data)
 static void enable(unsigned int width, unsigned int height)
 {
 
-    created = create(width, height) && attach(ARCH_FRAMEBUFFER_BASE, width * height * BPP) && setscanout(width, height, VIDEO_SCREEN);
+    created = create(width, height) && attachmemory(ARCH_FRAMEBUFFER_BASE, width * height * BPP) && setscanout(width, height, VIDEO_SCREEN);
 
     if (created && virgl)
         context = createcontext() && attachresource(VIDEO_SCREEN);
@@ -587,19 +587,19 @@ static unsigned int videointerface_submit(unsigned int count, void *data)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return virtio_match(type, id, VIRTIO_TYPE_GPU);
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     if (!virtio_setup(&device, id))
@@ -616,7 +616,7 @@ static void driver_reset(unsigned int id)
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     if (!ready)
@@ -643,7 +643,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     if (!ready)
@@ -660,21 +660,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "virtio-gpu", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "virtio-gpu", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

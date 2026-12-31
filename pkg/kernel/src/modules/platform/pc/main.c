@@ -34,7 +34,7 @@ struct device
 
 };
 
-static struct base_bus bus;
+static struct bus bus;
 static struct power_interface powerinterface;
 
 static struct device devices[] = {
@@ -121,12 +121,12 @@ static unsigned int reboot(void)
 
 }
 
-static void bus_setup(void)
+static void setup(void)
 {
 
 }
 
-static unsigned int bus_next(unsigned int id)
+static unsigned int next(unsigned int id)
 {
 
     return (id + 1) % 7;
@@ -136,7 +136,7 @@ static unsigned int bus_next(unsigned int id)
 void module_init(void)
 {
 
-    base_initbus(&bus, PLATFORM_BUS, "platform", bus_setup, bus_next);
+    bus_init(&bus, PLATFORM_BUS, "platform", setup, next);
     power_initinterface(&powerinterface, poweroff, reboot);
 
 }
@@ -144,7 +144,7 @@ void module_init(void)
 void module_register(void)
 {
 
-    base_registerbus(&bus);
+    bus_register(&bus);
     power_registerinterface(&powerinterface);
 
 }
@@ -153,7 +153,7 @@ void module_unregister(void)
 {
 
     power_unregisterinterface(&powerinterface);
-    base_unregisterbus(&bus);
+    bus_unregister(&bus);
 
 }
 

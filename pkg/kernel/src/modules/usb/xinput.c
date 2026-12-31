@@ -15,7 +15,7 @@
 struct pad
 {
 
-    struct base_driver driver;
+    struct driver driver;
     struct gamepad_interface gamepadinterface;
 
 };
@@ -81,26 +81,26 @@ static void onreport(unsigned int id, void *data, unsigned int count)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     gamepad_initinterface(&getpad(id)->gamepadinterface);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == USB_BUS && usb_getclass(id) == CLASS_VENDOR && usb_getsubclass(id) == SUBCLASS_XINPUT && usb_getprotocol(id) == PROTOCOL_GAMEPAD;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     gamepad_registerinterface(&getpad(id)->gamepadinterface);
@@ -108,7 +108,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     usb_unlisten(id);
@@ -122,7 +122,7 @@ void module_init(void)
     unsigned int i;
 
     for (i = 0; i < PADS; i++)
-        base_initdriver(&pads[i].driver, "usbxinput", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+        driver_init(&pads[i].driver, "usbxinput", init, match, reset, attach, detach);
 
 }
 
@@ -132,7 +132,7 @@ void module_register(void)
     unsigned int i;
 
     for (i = 0; i < PADS; i++)
-        base_registerdriver(&pads[i].driver);
+        driver_register(&pads[i].driver);
 
 }
 
@@ -142,7 +142,7 @@ void module_unregister(void)
     unsigned int i;
 
     for (i = 0; i < PADS; i++)
-        base_unregisterdriver(&pads[i].driver);
+        driver_unregister(&pads[i].driver);
 
 }
 

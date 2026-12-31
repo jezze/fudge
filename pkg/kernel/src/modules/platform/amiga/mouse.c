@@ -18,7 +18,7 @@
 #define REG_PRA                         0x001
 #define REG_PRA_LEFT                    0x40
 
-static struct base_driver driver;
+static struct driver driver;
 static struct mouse_interface mouseinterface;
 static volatile unsigned short *custom = (volatile unsigned short *)REG_CUSTOM;
 static volatile unsigned char *cia = (volatile unsigned char *)REG_CIAA;
@@ -51,26 +51,26 @@ static void handleirq(unsigned int irq)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     mouse_initinterface(&mouseinterface);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == AMIGA_MOUSE;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     custom[REG_POTGO / 2] = REG_POTGO_OUTPUT;
@@ -81,7 +81,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     platform_unsetroutine(AMIGA_IRQ_VERTB, handleirq);
@@ -92,21 +92,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "amiga-mouse", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "amiga-mouse", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

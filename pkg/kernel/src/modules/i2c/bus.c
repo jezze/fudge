@@ -220,7 +220,7 @@ struct setting
 
 };
 
-static struct base_bus bus;
+static struct bus bus;
 static struct client clients[DEVICES];
 static unsigned int nclients;
 
@@ -1193,7 +1193,7 @@ static void choosemode(struct controller *controller, unsigned int index, unsign
 
 }
 
-static unsigned int setup(struct controller *controller)
+static unsigned int setupcontroller(struct controller *controller)
 {
 
     if (!disable(controller))
@@ -1773,7 +1773,7 @@ static void reset(unsigned int id)
 
     choosemode(controller, index, getspeed(index));
 
-    if (!setup(controller))
+    if (!setupcontroller(controller))
     {
 
         debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i2c: controller does not disable");
@@ -1821,7 +1821,7 @@ static void releasetouchpad(void)
 
 }
 
-static void bus_setup(void)
+static void setup(void)
 {
 
     unsigned int id = 0;
@@ -1873,7 +1873,7 @@ static void bus_setup(void)
 
 }
 
-static unsigned int bus_next(unsigned int id)
+static unsigned int next(unsigned int id)
 {
 
     unsigned int i;
@@ -1901,14 +1901,14 @@ void module_init(void)
     if ((readsettings() || scantables()) && !nclients)
         debug_fmt(DEBUG_WARNING, __FILE__, __LINE__, "i2c: PNP0C50 device without a static I2C address");
 
-    base_initbus(&bus, I2C_BUS, "i2c", bus_setup, bus_next);
+    bus_init(&bus, I2C_BUS, "i2c", setup, next);
 
 }
 
 void module_register(void)
 {
 
-    base_registerbus(&bus);
+    bus_register(&bus);
 
 }
 
@@ -1917,7 +1917,7 @@ void module_unregister(void)
 
     unsigned int i;
 
-    base_unregisterbus(&bus);
+    bus_unregister(&bus);
 
     for (i = 0; i < CONTROLLERS; i++)
     {

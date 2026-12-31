@@ -11,7 +11,7 @@
 #define REG_DATA                        0x0CFC
 #define DEVICES                         64
 
-static struct base_bus bus;
+static struct bus bus;
 static struct {unsigned int address[DEVICES]; unsigned int count;} devices;
 
 unsigned int pci_ind(unsigned int id, unsigned short offset)
@@ -310,14 +310,14 @@ static void detect(unsigned int num)
 
 }
 
-static void bus_setup(void)
+static void setup(void)
 {
 
     detect(0);
 
 }
 
-static unsigned int bus_next(unsigned int id)
+static unsigned int next(unsigned int id)
 {
 
     if (id)
@@ -344,28 +344,28 @@ static unsigned int bus_next(unsigned int id)
 unsigned int pci_next(unsigned int id)
 {
 
-    return bus_next(id);
+    return next(id);
 
 }
 
 void module_init(void)
 {
 
-    base_initbus(&bus, PCI_BUS, "pci", bus_setup, bus_next);
+    bus_init(&bus, PCI_BUS, "pci", setup, next);
 
 }
 
 void module_register(void)
 {
 
-    base_registerbus(&bus);
+    bus_register(&bus);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterbus(&bus);
+    bus_unregister(&bus);
 
 }
 

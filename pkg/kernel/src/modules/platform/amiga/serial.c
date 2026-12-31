@@ -16,7 +16,7 @@
 #define REG_SERPER_115200               30
 #define TIMEOUT                         0x1000000
 
-static struct base_driver driver;
+static struct driver driver;
 static struct console_interface consoleinterface;
 static volatile unsigned short *custom = (volatile unsigned short *)REG_CUSTOM;
 
@@ -74,28 +74,28 @@ static unsigned int consoleinterface_send(void *buffer, unsigned int count)
 
 }
 
-static void driver_init(unsigned int id)
+static void init(unsigned int id)
 {
 
     console_initinterface(&consoleinterface, consoleinterface_send);
 
 }
 
-static unsigned int driver_match(unsigned int type, unsigned int id)
+static unsigned int match(unsigned int type, unsigned int id)
 {
 
     return type == PLATFORM_BUS && id == AMIGA_SERIAL;
 
 }
 
-static void driver_reset(unsigned int id)
+static void reset(unsigned int id)
 {
 
     arch_kmap(REG_CUSTOM, REG_CUSTOM, 0x1000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
 }
 
-static void driver_attach(unsigned int id)
+static void attach(unsigned int id)
 {
 
     custom[REG_SERPER / 2] = REG_SERPER_115200;
@@ -105,7 +105,7 @@ static void driver_attach(unsigned int id)
 
 }
 
-static void driver_detach(unsigned int id)
+static void detach(unsigned int id)
 {
 
     console_unregisterinterface(&consoleinterface);
@@ -116,21 +116,21 @@ static void driver_detach(unsigned int id)
 void module_init(void)
 {
 
-    base_initdriver(&driver, "amiga-serial", driver_init, driver_match, driver_reset, driver_attach, driver_detach);
+    driver_init(&driver, "amiga-serial", init, match, reset, attach, detach);
 
 }
 
 void module_register(void)
 {
 
-    base_registerdriver(&driver);
+    driver_register(&driver);
 
 }
 
 void module_unregister(void)
 {
 
-    base_unregisterdriver(&driver);
+    driver_unregister(&driver);
 
 }
 

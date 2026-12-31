@@ -1,6 +1,7 @@
 {
   modules [
-    { path "initrd:kernel/base.ko" }
+    { path "initrd:kernel/bus.ko" }
+    { path "initrd:kernel/driver.ko" }
     { path "initrd:kernel/syslog.ko" }
     { path "initrd:kernel/block.ko" }
     { path "initrd:kernel/clock.ko" }
