@@ -4,7 +4,7 @@
 #include "i915.h"
 #include "shader.h"
 
-#define SHADERS                         5
+#define SHADERS                         12
 #define SECONDS                         8
 #define VERTICES                        6
 #define VERTEXFLOATS                    8
@@ -30,6 +30,13 @@ static char *vertexshader =
     "MOV OUT[1], IN[1]\n"
     "END\n";
 static struct shader *shaders[SHADERS] = {
+    &shader_seascape,
+    &shader_cubelines,
+    &shader_flame,
+    &shader_proteanclouds,
+    &shader_cineshader,
+    &shader_starnest,
+    &shader_basewarp,
     &shader_waves,
     &shader_tunnel,
     &shader_julia,

@@ -10,7 +10,7 @@
 #define CONTEXT                         1
 #define CONTEXTNAMESIZE                 64
 #define FEATURE_VIRGL                   (1 << 0)
-#define POLLS                           0x1000000
+#define POLLS                           0x10000000
 #define SCANOUTS                        16
 #define CMD_GETDISPLAYINFO              0x0100
 #define CMD_RESOURCECREATE2D            0x0101
@@ -200,6 +200,7 @@ static unsigned int resources[VIDEO_RESOURCES];
 static unsigned int virgl;
 static unsigned int context;
 static unsigned int ready;
+static unsigned int busy;
 static unsigned int created;
 
 static void setheader(struct header *header, unsigned int type)
@@ -221,26 +222,55 @@ static void setrect(struct rect *rect, unsigned int x, unsigned int y, unsigned 
 
 }
 
-static unsigned int exchange(void *request, unsigned int count, unsigned int size)
+static unsigned int settle(void)
+{
+
+    if (busy && virtio_pending(&queue))
+    {
+
+        virtio_pop(&queue);
+
+        busy = 0;
+
+    }
+
+    return !busy;
+
+}
+
+static unsigned int send(unsigned int count, unsigned int size)
 {
 
     unsigned int i;
 
     response.header.type = 0;
+    busy = 1;
 
-    virtio_setdesc(&queue, 0, request, count, VIRTIO_DESC_NEXT, 1);
+    virtio_setdesc(&queue, 0, &submission, count, VIRTIO_DESC_NEXT, 1);
     virtio_setdesc(&queue, 1, &response, size, VIRTIO_DESC_WRITE, 0);
     virtio_push(&queue, 0);
     virtio_notify(&queue);
 
-    for (i = 0; i < POLLS && !virtio_pending(&queue); i++);
+    for (i = 0; i < POLLS && !settle(); i++);
 
-    if (!virtio_pending(&queue))
-        return 0;
+    return (busy) ? 0 : virtio_le32(response.header.type);
 
-    virtio_pop(&queue);
+}
 
-    return virtio_le32(response.header.type);
+/* the device may answer after we gave up, until then it owns the request and nothing new can be sent */
+static unsigned int exchange(void *request, unsigned int count, unsigned int size)
+{
+
+    if (settle())
+    {
+
+        buffer_copy(&submission, request, count);
+
+        return send(count, size);
+
+    }
+
+    return 0;
 
 }
 
@@ -434,14 +464,21 @@ static unsigned int create3d(struct message_videoresource *videoresource)
 static unsigned int submit(unsigned int count, void *data)
 {
 
-    setheader(&submission.submit.header, CMD_SUBMIT3D);
-    buffer_copy(submission.data, data, count);
+    if (settle())
+    {
 
-    submission.submit.header.context = virtio_le32(CONTEXT);
-    submission.submit.length = virtio_le32(count);
-    submission.submit.padding = 0;
+        setheader(&submission.submit.header, CMD_SUBMIT3D);
+        buffer_copy(submission.data, data, count);
 
-    return command(&submission, sizeof (struct submit) + count);
+        submission.submit.header.context = virtio_le32(CONTEXT);
+        submission.submit.length = virtio_le32(count);
+        submission.submit.padding = 0;
+
+        return send(sizeof (struct submit) + count, sizeof (struct header)) == RESPONSE_OKNODATA;
+
+    }
+
+    return 0;
 
 }
 
@@ -612,6 +649,7 @@ static void reset(unsigned int id)
 
     virtio_nointerrupt(&queue);
 
+    busy = 0;
     ready = 1;
 
 }

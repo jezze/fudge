@@ -97,6 +97,8 @@
 #define SHADER_LAYOUT                   0x40040000
 #define SHADER_THREADS                  0x1F800003
 #define SHADER_REGISTERS                0x00040006
+#define SHADER_NARROWTHREADS            0x1F800001
+#define SHADER_NARROWREGISTERS          0x00040000
 #define SHADER8_WORDS                   28
 #define SHADER16_WORDS                  44
 #define STATE_WORDS                     246
@@ -343,6 +345,7 @@ void i915_cleardepth(struct i915_stream *stream)
 
 }
 
+/* a shader that needs too many registers to run 16 pixels wide has no wide part and runs 8 */
 void i915_setshader(struct i915_stream *stream, unsigned int resource, unsigned int offset, unsigned int wide)
 {
 
@@ -353,8 +356,8 @@ void i915_setshader(struct i915_stream *stream, unsigned int resource, unsigned 
     put(stream, 0);
     put(stream, SHADER_LAYOUT);
     putzeros(stream, 2);
-    put(stream, SHADER_THREADS);
-    put(stream, SHADER_REGISTERS);
+    put(stream, (wide) ? SHADER_THREADS : SHADER_NARROWTHREADS);
+    put(stream, (wide) ? SHADER_REGISTERS : SHADER_NARROWREGISTERS);
     put(stream, address);
     put(stream, 0);
     put(stream, address + wide);

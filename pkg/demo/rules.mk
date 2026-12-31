@@ -49,6 +49,13 @@ O:=\
     $(DIR_PKG)/demo/src/shaders.o \
     $(DIR_PKG)/demo/src/virgl.o \
     $(DIR_PKG)/demo/src/i915.o \
+    $(DIR_PKG)/demo/src/shader/seascape.o \
+    $(DIR_PKG)/demo/src/shader/cubelines.o \
+    $(DIR_PKG)/demo/src/shader/flame.o \
+    $(DIR_PKG)/demo/src/shader/proteanclouds.o \
+    $(DIR_PKG)/demo/src/shader/cineshader.o \
+    $(DIR_PKG)/demo/src/shader/starnest.o \
+    $(DIR_PKG)/demo/src/shader/basewarp.o \
     $(DIR_PKG)/demo/src/shader/waves.o \
     $(DIR_PKG)/demo/src/shader/tunnel.o \
     $(DIR_PKG)/demo/src/shader/julia.o \
