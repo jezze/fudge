@@ -59,6 +59,8 @@ static unsigned int memoryend;
 static unsigned int tables;
 static unsigned int enabled;
 static unsigned int sequence;
+static unsigned int running;
+static unsigned int busy;
 static unsigned int resources[VIDEO_RESOURCES];
 
 static unsigned int readreg(unsigned int offset)
@@ -111,7 +113,7 @@ static unsigned int waitmem(unsigned int offset, unsigned int value)
 
     unsigned int i;
 
-    for (i = 0; i < RENDER_FRAMETIMEOUT; i++)
+    for (i = 0; i < RENDER_BUSYTIMEOUT; i++)
     {
 
         if (readmem(offset) == value)
@@ -523,36 +525,55 @@ unsigned int render_createresource(struct message_videoresource *videoresource)
 
 }
 
+/* interrupts are off in here, so this starts a frame but never waits for it to finish */
 unsigned int render_submit(unsigned int count, void *data)
 {
 
     if (enabled && count && count <= RENDER_HEAPSIZE)
     {
 
-        unsigned int *words = data;
-        unsigned int i;
+        if (running && waitmem(RENDER_RESULT, sequence))
+            running = 0;
 
-        for (i = 0; i < count / 4; i++)
-            writemem(RENDER_HEAP + i * 4, words[i]);
-
-        sequence++;
-
-        if (reset())
+        if (!running)
         {
 
-            writecontext(writering(sequence));
-            readmem(RENDER_RING);
-            start();
+            unsigned int *words = data;
+            unsigned int i;
 
-            if (waitmem(RENDER_RESULT, sequence))
+            for (i = 0; i < count / 4; i++)
+                writemem(RENDER_HEAP + i * 4, words[i]);
+
+            sequence++;
+
+            if (reset())
+            {
+
+                writecontext(writering(sequence));
+                readmem(RENDER_RING);
+                start();
+
+                running = 1;
+                busy = 0;
+
                 return 1;
+
+            }
+
+            fail("reset");
+            render_disable();
 
         }
 
-        /* stays off until the next mode change, so a broken frame is logged once */
-        dump();
-        dumpcounts();
-        render_disable();
+        else if (++busy == RENDER_BUSYFRAMES)
+        {
+
+            /* stays off until the next mode change, so a broken frame is logged once */
+            dump();
+            dumpcounts();
+            render_disable();
+
+        }
 
     }
 
@@ -568,6 +589,9 @@ void render_disable(void)
     if (enabled)
     {
 
+        if (running)
+            reset();
+
         writereg(RENDER_WAKE_RENDER, RENDER_WAKE << 16);
         writereg(RENDER_WAKE_GT, RENDER_WAKE << 16);
 
@@ -577,6 +601,8 @@ void render_disable(void)
         resources[i] = 0;
 
     enabled = 0;
+    running = 0;
+    busy = 0;
 
 }
 

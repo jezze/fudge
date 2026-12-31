@@ -9,7 +9,6 @@
 #define VERTICES                        6
 #define VERTEXFLOATS                    8
 #define FLOATS                          (VERTICES * VERTEXFLOATS)
-#define PACKEDHEIGHT                    4096.0
 #define RESOURCE_CODE                   (VIDEO_SCREEN + 1)
 #define RESOURCE_VERTICES               (VIDEO_SCREEN + 2)
 #define CODEWIDTH                       1024
@@ -38,7 +37,7 @@ static struct shader *shaders[SHADERS] = {
     &shader_spheres
 };
 static unsigned int offsets[SHADERS];
-/* two triangles that cover the screen, from the bottom left as shaders expect */
+/* two triangles that cover the screen */
 static float corners[VERTICES][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
 static struct virgl_stream stream;
 static struct i915_stream i915stream;
@@ -66,14 +65,14 @@ static unsigned int createresource(unsigned int id, unsigned int target, unsigne
 
 }
 
-/* what a shader needs to know comes with the corners: the pixel, the time and the screen size packed in one float */
-static void setvalues(float *values, unsigned int index, float time)
+/* what a shader needs to know, the same in every corner so it stays the same in every pixel */
+static void setvalues(float *values, float time)
 {
 
-    values[0] = corners[index][0] * width;
-    values[1] = corners[index][1] * height;
+    values[0] = width;
+    values[1] = height;
     values[2] = time;
-    values[3] = width + height / PACKEDHEIGHT;
+    values[3] = 1;
 
 }
 
@@ -131,7 +130,7 @@ static void drawvirgl(unsigned int index, float time)
         vertex[2] = 0;
         vertex[3] = 1;
 
-        setvalues(&vertex[4], i, time);
+        setvalues(&vertex[4], time);
 
     }
 
@@ -179,21 +178,16 @@ static unsigned int setupi915(void)
 static void drawi915(unsigned int index, float time)
 {
 
+    float values[4];
     unsigned int i;
 
+    setvalues(values, time);
     i915_init(&i915stream, width, height);
     i915_cleardepth(&i915stream);
     i915_setshader(&i915stream, RESOURCE_CODE, offsets[index], shaders[index]->wide);
 
     for (i = 0; i < VERTICES; i++)
-    {
-
-        float values[4];
-
-        setvalues(values, i, time);
-        i915_addvertex(&i915stream, corners[i][0] * width, (1 - corners[i][1]) * height, 0, values);
-
-    }
+        i915_addvertex(&i915stream, corners[i][0] * width, corners[i][1] * height, 0, values);
 
     i915_draw(&i915stream, 0, VERTICES, I915_COMPARE_ALWAYS);
     i915_submit(&i915stream, video);

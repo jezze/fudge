@@ -15,6 +15,7 @@
 #define COMMAND_BATCHEND                0x05000000
 #define COMMAND_STORE                   0x10000002
 #define STORE_WORDS                     4
+#define STORE_TRIES                     100
 #define COMMAND_BASEADDRESS             0x61010014
 #define COMMAND_VERTEXSTATISTICS        0x680B0000
 #define COMMAND_SELECT3D                0x69041310
@@ -452,7 +453,10 @@ unsigned int i915_write(struct i915_stream *stream, unsigned int target, unsigne
 
         stream->words[stream->count++] = COMMAND_BATCHEND;
 
-        if (!channel_send(target, MESSAGE_TYPE_VIDEOSUBMIT, stream->count * 4, stream->words))
+        /* refused for as long as the last one is running */
+        for (j = 0; j < STORE_TRIES && !channel_send(target, MESSAGE_TYPE_VIDEOSUBMIT, stream->count * 4, stream->words); j++);
+
+        if (j == STORE_TRIES)
             return 0;
 
     }

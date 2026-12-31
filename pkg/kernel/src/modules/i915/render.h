@@ -1,5 +1,6 @@
 #define RENDER_TIMEOUT                  100000
-#define RENDER_FRAMETIMEOUT             4000000
+#define RENDER_BUSYTIMEOUT              2000
+#define RENDER_BUSYFRAMES               500
 #define RENDER_STOPTIMEOUT              1000
 #define RENDER_RESETS                   2
 #define RENDER_STATUS                   0x00000
