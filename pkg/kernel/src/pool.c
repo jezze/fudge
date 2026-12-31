@@ -157,10 +157,7 @@ void pool_freemailbox(unsigned int imailbox)
 void pool_freetask(unsigned int itask)
 {
 
-    struct taskrow *taskrow = gettaskrow(itask);
-
-    if (taskrow)
-        list_add(&freetasks, &taskrow->item);
+    pool_placetask(itask, &freetasks);
 
 }
 
