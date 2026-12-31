@@ -30,27 +30,44 @@
 #define REG_COMMAND_CHANNEL1            0x40
 #define REG_COMMAND_CHANNEL2            0x80
 #define REG_COMMAND_READBACK            0xC0
+#define REG_COMMAND_READBACK_NOCOUNT    0x20
+#define REG_COMMAND_READBACK_CHANNEL0   0x02
+#define STATUS_OUTPUT                   (1 << 7)
+#define LIMIT_POLL                      16000
 
 static struct driver driver;
 static struct timer_interface timerinterface;
 static unsigned short io;
 static unsigned short divisor;
 
+static void setcount(unsigned int mode, unsigned int count)
+{
+
+    io_outb(io + REG_COMMAND, REG_COMMAND_CHANNEL0 | REG_COMMAND_BOTH | mode);
+    io_outb(io + REG_CHANNEL0, count);
+    io_outb(io + REG_CHANNEL0, count >> 8);
+
+}
+
+static unsigned int isdone(void)
+{
+
+    io_outb(io + REG_COMMAND, REG_COMMAND_READBACK | REG_COMMAND_READBACK_NOCOUNT | REG_COMMAND_READBACK_CHANNEL0);
+
+    return io_inb(io + REG_CHANNEL0) & STATUS_OUTPUT;
+
+}
+
 void pit_wait(unsigned int ms)
 {
 
-    unsigned short d = ms * (FREQUENCY / 1000);
+    unsigned int i;
 
-    io_outb(io + REG_COMMAND, REG_COMMAND_CHANNEL0 | REG_COMMAND_BOTH | REG_COMMAND_MODE0);
-    io_outb(io + REG_CHANNEL0, d >> 8);
-    io_outb(io + REG_CHANNEL0, d);
-    io_outb(io + REG_COMMAND, REG_COMMAND_READBACK | 0x22);
+    setcount(REG_COMMAND_MODE0, ms * (FREQUENCY / 1000));
 
-    while (!(io_inb(io + REG_CHANNEL0) & (1 << 7)));
+    for (i = 0; i < ms * LIMIT_POLL && !isdone(); i++);
 
-    io_outb(io + REG_COMMAND, REG_COMMAND_CHANNEL0 | REG_COMMAND_BOTH | REG_COMMAND_MODE3);
-    io_outb(io + REG_CHANNEL0, divisor);
-    io_outb(io + REG_CHANNEL0, divisor >> 8);
+    setcount(REG_COMMAND_MODE3, divisor);
 
 }
 
@@ -82,9 +99,7 @@ static void reset(unsigned int id)
 
     io = platform_getbase(id);
 
-    io_outb(io + REG_COMMAND, REG_COMMAND_CHANNEL0 | REG_COMMAND_BOTH | REG_COMMAND_MODE3);
-    io_outb(io + REG_CHANNEL0, divisor);
-    io_outb(io + REG_CHANNEL0, divisor >> 8);
+    setcount(REG_COMMAND_MODE3, divisor);
 
 }
 
