@@ -28,6 +28,7 @@
 #define MSIBASE                         0x80
 #define MSIS                            16
 #define LAPICS                          256
+#define LIMIT_POLL                      100000
 
 static struct {unsigned int detected;} lapics[LAPICS];
 static struct {unsigned int detected; unsigned int address; unsigned int gsibase;} ioapics[256];
@@ -602,10 +603,12 @@ void apic_sendint(unsigned int id, unsigned int value)
     else
     {
 
+        unsigned int i;
+
         apic_outd(APIC_REG_ICR1, id << 24);
         apic_outd(APIC_REG_ICR0, value);
 
-        while (apic_ind(APIC_REG_ICR0) & APIC_REG_ICR_STATUS_PENDING);
+        for (i = 0; i < LIMIT_POLL && (apic_ind(APIC_REG_ICR0) & APIC_REG_ICR_STATUS_PENDING); i++);
 
     }
 
