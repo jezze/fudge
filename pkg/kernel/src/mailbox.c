@@ -80,24 +80,51 @@ static unsigned int placecontrol(struct mailbox *mailbox, unsigned int keep, uns
 
 }
 
+static unsigned int queuepage(struct mailbox *mailbox, struct task *sender, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
+{
+
+    if (mailbox->task && count <= PAGE_SIZE && page_give(sender, page, mailbox->task))
+    {
+
+        struct list_item *item = page_getitem(page);
+        struct message *message = item->data;
+
+        message->type = event;
+        message->source = source;
+        message->length = count;
+
+        list_add_unsafe(&mailbox->queued, item);
+        release(mailbox, source);
+        task_signal(mailbox->task, TASK_SIGNAL_UNBLOCK);
+
+        return MESSAGE_OK;
+
+    }
+
+    return MESSAGE_FAILED;
+
+}
+
 static unsigned int placedata(struct mailbox *mailbox, unsigned int source, unsigned int event, unsigned int count, void *data)
 {
 
-    struct task *task = mailbox->task;
-    unsigned int page = (task && count <= PAGE_SIZE) ? page_alloc(task) : 0;
     unsigned int status = MESSAGE_FAILED;
+    unsigned int page;
+
+    spinlock_acquire(&mailbox->spinlock);
+
+    page = (mailbox->task && count <= PAGE_SIZE) ? page_alloc(mailbox->task) : 0;
 
     if (page)
     {
 
-        buffer_copy(page_borrow(task, page), data, count);
+        buffer_copy(page_borrow(mailbox->task, page), data, count);
 
-        status = mailbox_send(mailbox, task, page, event, count, source);
-
-        if (status != MESSAGE_OK)
-            page_free(task, page);
+        status = queuepage(mailbox, mailbox->task, page, event, count, source);
 
     }
+
+    spinlock_release(&mailbox->spinlock);
 
     if (status != MESSAGE_OK)
         mailbox_fail(mailbox, source);
@@ -124,34 +151,13 @@ unsigned int mailbox_place(struct mailbox *mailbox, unsigned int keep, unsigned 
 unsigned int mailbox_send(struct mailbox *mailbox, struct task *sender, unsigned int page, unsigned int event, unsigned int count, unsigned int source)
 {
 
-    unsigned int status = MESSAGE_FAILED;
-    struct task *task;
+    unsigned int status;
 
     spinlock_acquire(&mailbox->spinlock);
 
-    task = mailbox->task;
-
-    if (task && count <= PAGE_SIZE && page_give(sender, page, task))
-    {
-
-        struct list_item *item = page_getitem(page);
-        struct message *message = item->data;
-
-        message->type = event;
-        message->source = source;
-        message->length = count;
-
-        list_add_unsafe(&mailbox->queued, item);
-        release(mailbox, source);
-
-        status = MESSAGE_OK;
-
-    }
+    status = queuepage(mailbox, sender, page, event, count, source);
 
     spinlock_release(&mailbox->spinlock);
-
-    if (status == MESSAGE_OK)
-        task_signal(task, TASK_SIGNAL_UNBLOCK);
 
     return status;
 
