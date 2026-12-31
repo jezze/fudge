@@ -61,6 +61,13 @@ static unsigned int enabled;
 static unsigned int sequence;
 static unsigned int running;
 static unsigned int busy;
+static unsigned int clock;
+static unsigned int clockcontrol;
+static unsigned int screensize;
+static struct buffer {unsigned int surface; unsigned int table;} buffers[RENDER_BUFFERS];
+static unsigned int nbuffers;
+static unsigned int front;
+static unsigned int target;
 static unsigned int resources[VIDEO_RESOURCES];
 
 static unsigned int readreg(unsigned int offset)
@@ -140,42 +147,87 @@ static void writetable(unsigned int table, unsigned int index, unsigned int addr
 
 }
 
-static volatile unsigned int *maptable(unsigned int offset)
+static volatile unsigned int *maptable(unsigned int offset, unsigned int size)
 {
 
     unsigned long address = pci_getbar(device, 0) + I915_GSM + (offset / I915_PAGESIZE) * 8;
     unsigned long inpage = address & (I915_PAGESIZE - 1);
-    unsigned long table = arch_mapdevice(address - inpage, I915_PAGESIZE * 2, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
+    unsigned long table = arch_mapdevice(address - inpage, size / I915_PAGESIZE * 8 + I915_PAGESIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
 
     return (table) ? (volatile unsigned int *)(table + inpage) : 0;
+
+}
+
+static unsigned int counttables(unsigned int size)
+{
+
+    return (size + I915_PAGESIZE * RENDER_TABLEENTRIES - 1) / (I915_PAGESIZE * RENDER_TABLEENTRIES);
+
+}
+
+static unsigned int writepages(unsigned int address, unsigned int size)
+{
+
+    unsigned int count = counttables(size);
+
+    if (count <= RENDER_RESOURCETABLES && tables + count <= RENDER_TABLECOUNT)
+    {
+
+        unsigned int table = RENDER_TABLES + tables * I915_PAGESIZE;
+        unsigned int i;
+
+        for (i = 0; i < size; i += I915_PAGESIZE)
+            writetable(table, i / I915_PAGESIZE, address + i, RENDER_PAGE_FLAGS);
+
+        tables += count;
+
+        return table;
+
+    }
+
+    return 0;
+
+}
+
+static void settables(unsigned int id, unsigned int table, unsigned int size)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < counttables(size); i++)
+        writetable(RENDER_MIDDLE, id * RENDER_RESOURCETABLES + i, physical + table + i * I915_PAGESIZE, RENDER_TABLE_FLAGS);
 
 }
 
 static unsigned int mapresource(unsigned int id, unsigned int address, unsigned int size)
 {
 
-    unsigned int pages = (size + I915_PAGESIZE - 1) / I915_PAGESIZE;
-    unsigned int count = (pages + RENDER_TABLEENTRIES - 1) / RENDER_TABLEENTRIES;
+    unsigned int table = writepages(address, size);
+
+    if (table)
+        settables(id, table, size);
+
+    return table;
+
+}
+
+static void mapsurface(volatile unsigned int *entries, unsigned int address, unsigned int size)
+{
+
     unsigned int i;
 
-    if (count <= RENDER_RESOURCETABLES && tables + count <= RENDER_TABLECOUNT)
+    for (i = 0; i < size / I915_PAGESIZE; i++)
     {
 
-        unsigned int table = RENDER_TABLES + tables * I915_PAGESIZE;
-
-        for (i = 0; i < pages; i++)
-            writetable(table, i, address + i * I915_PAGESIZE, RENDER_PAGE_FLAGS);
-
-        for (i = 0; i < count; i++)
-            writetable(RENDER_MIDDLE, id * RENDER_RESOURCETABLES + i, physical + table + i * I915_PAGESIZE, RENDER_TABLE_FLAGS);
-
-        tables += count;
-
-        return 1;
+        entries[i * 2 + 1] = 0;
+        entries[i * 2] = (address + i * I915_PAGESIZE) | I915_PTE_PRESENT;
 
     }
 
-    return 0;
+    /* reading back makes sure the entries have landed */
+    i = entries[0];
+
+    writereg(I915_GFX_FLSH_CNTL, 1);
 
 }
 
@@ -187,7 +239,7 @@ static unsigned int mapmemory(void)
     unsigned int fbsize = (framebuffer->pitch * framebuffer->height + I915_SECONDALIGN - 1) & ~(I915_SECONDALIGN - 1);
     unsigned int base = pci_ind(device, I915_BDSM) & I915_BDSM_MASK;
     unsigned int gms = (pci_inw(device, I915_GMCH_CTRL) >> 8) & 0xFF;
-    volatile unsigned int *entries = maptable(first);
+    volatile unsigned int *entries = maptable(first, RENDER_SIZE);
 
     memoryend = base + ((gms < 0xF0) ? gms * 0x2000000 : (gms - 0xF0 + 1) * 0x400000) - I915_STOLENRESERVE;
 
@@ -205,24 +257,14 @@ static unsigned int mapmemory(void)
         {
 
             window = arch_mapdevice(pci_getbar(device, 2) + surface, RENDER_SIZE, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
-            entries = maptable(surface);
+            entries = maptable(surface, RENDER_SIZE);
 
             if (window && entries)
             {
 
                 unsigned int i;
 
-                for (i = 0; i < RENDER_SIZE / I915_PAGESIZE; i++)
-                {
-
-                    entries[i * 2 + 1] = 0;
-                    entries[i * 2] = (physical + i * I915_PAGESIZE) | I915_PTE_PRESENT;
-
-                }
-
-                low = entries[i * 2 - 2];
-
-                writereg(I915_GFX_FLSH_CNTL, 1);
+                mapsurface(entries, physical, RENDER_SIZE);
 
                 for (i = 0; i < RENDER_SIZE; i += 4)
                     writemem(i, 0);
@@ -232,7 +274,14 @@ static unsigned int mapmemory(void)
                 writetable(RENDER_DIRECTORY, 0, physical + RENDER_UPPER, RENDER_TABLE_FLAGS);
                 writetable(RENDER_UPPER, RENDER_UPPERENTRY, physical + RENDER_MIDDLE, RENDER_TABLE_FLAGS);
 
-                return mapresource(RENDER_COMMANDS, physical + RENDER_HEAP, RENDER_HEAPSIZE) && mapresource(VIDEO_SCREEN, physical - fbsize - skipped, fbsize);
+                screensize = fbsize;
+                buffers[0].surface = first;
+                buffers[0].table = mapresource(VIDEO_SCREEN, physical - fbsize - skipped, fbsize);
+                nbuffers = 1;
+                front = 0;
+                target = 0;
+
+                return buffers[0].table && mapresource(RENDER_COMMANDS, physical + RENDER_HEAP, RENDER_HEAPSIZE);
 
             }
 
@@ -468,6 +517,88 @@ static void dumpcounts(void)
 
 }
 
+/* hidden screens to draw to, with what memory the resources left, without any it draws to the visible one */
+static void addbuffers(void)
+{
+
+    unsigned int offset = (memory - physical + I915_SECONDALIGN - 1) & ~(I915_SECONDALIGN - 1);
+
+    while (nbuffers < RENDER_BUFFERS && physical + offset + screensize <= memoryend)
+    {
+
+        volatile unsigned int *entries = maptable(surface + offset, screensize);
+        unsigned int table = (entries) ? writepages(physical + offset, screensize) : 0;
+
+        if (!table)
+            break;
+
+        mapsurface(entries, physical + offset, screensize);
+
+        buffers[nbuffers].surface = surface + offset;
+        buffers[nbuffers].table = table;
+        offset += screensize;
+        memory = physical + offset;
+        nbuffers++;
+
+    }
+
+}
+
+/* one that is neither shown nor about to be, or if there is none the number of buffers */
+static unsigned int findbuffer(void)
+{
+
+    unsigned int live = readreg(I915_PLANE_SURFLIVE_1_A) & ~(I915_PAGESIZE - 1);
+    unsigned int i;
+
+    for (i = 0; i < nbuffers; i++)
+    {
+
+        if (nbuffers == 1 || (i != front && buffers[i].surface != live))
+            break;
+
+    }
+
+    return i;
+
+}
+
+static void show(unsigned int buffer)
+{
+
+    if (front != buffer)
+        writereg(I915_PLANE_SURF_1_A, buffers[buffer].surface);
+
+    front = buffer;
+
+}
+
+static void raiseclock(void)
+{
+
+    unsigned int max = readreg(RENDER_CLOCKLIMITS) & RENDER_CLOCKLIMITS_MAX;
+
+    clock = readreg(RENDER_CLOCK);
+    clockcontrol = readreg(RENDER_CLOCKCONTROL);
+
+    if (max)
+    {
+
+        writereg(RENDER_CLOCKCONTROL, RENDER_CLOCKCONTROL_ENABLE);
+        writereg(RENDER_CLOCK, (max * RENDER_CLOCKLIMITS_SCALE) << RENDER_CLOCK_SHIFT);
+
+    }
+
+}
+
+static void restoreclock(void)
+{
+
+    writereg(RENDER_CLOCK, clock);
+    writereg(RENDER_CLOCKCONTROL, clockcontrol);
+
+}
+
 static unsigned int enable(void)
 {
 
@@ -478,7 +609,13 @@ static unsigned int enable(void)
         writereg(RENDER_WAKE_GT, RENDER_MASKED(RENDER_WAKE));
 
         if (waitreg(RENDER_WAKE_RENDERACK, RENDER_WAKE, RENDER_WAKE) && waitreg(RENDER_WAKE_GTACK, RENDER_WAKE, RENDER_WAKE))
+        {
+
+            raiseclock();
+
             return 1;
+
+        }
 
         writereg(RENDER_WAKE_RENDER, RENDER_WAKE << 16);
         writereg(RENDER_WAKE_GT, RENDER_WAKE << 16);
@@ -533,16 +670,48 @@ unsigned int render_submit(unsigned int count, void *data)
     {
 
         if (running && waitmem(RENDER_RESULT, sequence))
+        {
+
             running = 0;
+
+            show(target);
+
+        }
 
         if (!running)
         {
 
             unsigned int *words = data;
+            unsigned int draws = 0;
             unsigned int i;
 
             for (i = 0; i < count / 4; i++)
+            {
+
                 writemem(RENDER_HEAP + i * 4, words[i]);
+
+                if (words[i] == RENDER_CMD_DRAW)
+                    draws++;
+
+            }
+
+            if (draws)
+            {
+
+                unsigned int buffer;
+
+                addbuffers();
+
+                buffer = findbuffer();
+
+                if (buffer == nbuffers)
+                    return 0;
+
+                target = buffer;
+
+                settables(VIDEO_SCREEN, buffers[target].table, screensize);
+
+            }
 
             sequence++;
 
@@ -592,6 +761,8 @@ void render_disable(void)
         if (running)
             reset();
 
+        show(0);
+        restoreclock();
         writereg(RENDER_WAKE_RENDER, RENDER_WAKE << 16);
         writereg(RENDER_WAKE_GT, RENDER_WAKE << 16);
 

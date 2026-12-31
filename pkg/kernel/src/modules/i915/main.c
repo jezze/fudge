@@ -910,11 +910,13 @@ static void videointerface_setmode(unsigned int width, unsigned int height, unsi
     if (videointerface_checkmode(width, height, bpp))
     {
 
-        unsigned int surface = readreg(I915_PLANE_SURF_1_A);
+        unsigned int surface;
 
         spinlock_acquire(&spinlock);
         render_disable();
         spinlock_release(&spinlock);
+
+        surface = readreg(I915_PLANE_SURF_1_A);
 
         modifyreg(I915_PLANE_CTL_1_A, 0, I915_PLANE_CTL_ENABLE);
         setsource(&pipea, width, height, surface);

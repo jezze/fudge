@@ -150,6 +150,7 @@
 #define I915_PLANE_STRIDE_1_A           0x70188
 #define I915_PLANE_SIZE_1_A             0x70190
 #define I915_PLANE_SURF_1_A             0x7019C
+#define I915_PLANE_SURFLIVE_1_A         0x701AC
 
 #define I915_PIPEDSL_LINE               0xFFFFFu
 #define I915_CHILD_TYPE_INTERNAL        (0x01u << 12)

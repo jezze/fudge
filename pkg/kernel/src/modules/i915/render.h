@@ -20,6 +20,7 @@
 #define RENDER_TABLEENTRIES             512
 #define RENDER_RESOURCETABLES           32
 #define RENDER_SIZE                     (RENDER_TABLES + RENDER_TABLECOUNT * I915_PAGESIZE)
+#define RENDER_BUFFERS                  3
 #define RENDER_COMMANDS                 0
 #define RENDER_COMMANDSADDRESS          0x40000000
 #define RENDER_TILEWIDTH                128
@@ -75,6 +76,13 @@
 #define RENDER_FAULTLOW                 0xCEB8
 #define RENDER_FAULTHIGH                0xCEBC
 #define RENDER_FAULT                    0xCEC4
+#define RENDER_CLOCK                    0xA008
+#define RENDER_CLOCK_SHIFT              23
+#define RENDER_CLOCKCONTROL             0xA024
+#define RENDER_CLOCKCONTROL_ENABLE      0x0592
+#define RENDER_CLOCKLIMITS              0x145998
+#define RENDER_CLOCKLIMITS_MAX          0xFF
+#define RENDER_CLOCKLIMITS_SCALE        3
 #define RENDER_WAKE                     (1 << 0)
 #define RENDER_WAKE_RENDER              0xA278
 #define RENDER_WAKE_RENDERACK           0x0D84
@@ -131,6 +139,7 @@
 #define RENDER_LAYOUT_TYPE              0xF000
 #define RENDER_LAYOUT_COUNT             0x00FF
 #define RENDER_LAYOUT_RENDER            86
+#define RENDER_CMD_DRAW                 0x7B000005
 
 unsigned int render_createresource(struct message_videoresource *videoresource);
 unsigned int render_submit(unsigned int count, void *data);
