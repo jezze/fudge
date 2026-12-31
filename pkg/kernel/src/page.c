@@ -82,46 +82,6 @@ static unsigned int allocpage(struct task *task)
 
 }
 
-static void freepage(unsigned int page)
-{
-
-    if (rows[page].info.origin)
-        charged[rows[page].info.origin]--;
-
-    rows[page].info.origin = 0;
-    rows[page].info.owner = 0;
-    rows[page].info.queued = 0;
-    rows[page].box = 0;
-    rows[page].next = freehead;
-    freehead = page;
-    nfree++;
-
-}
-
-static unsigned int freebox(struct task *task, unsigned long box)
-{
-
-    unsigned int released = 0;
-    unsigned int page;
-
-    for (page = 1; page <= PAGE_COUNT; page++)
-    {
-
-        if (isheld(page, task) && rows[page].box == box)
-        {
-
-            freepage(page);
-
-            released = 1;
-
-        }
-
-    }
-
-    return released;
-
-}
-
 static void wakewaiting(void)
 {
 
@@ -138,6 +98,39 @@ static void wakewaiting(void)
             waiting[i] = 0;
 
         }
+
+    }
+
+}
+
+static void freepage(unsigned int page)
+{
+
+    if (rows[page].info.origin)
+        charged[rows[page].info.origin]--;
+
+    rows[page].info.origin = 0;
+    rows[page].info.owner = 0;
+    rows[page].info.queued = 0;
+    rows[page].box = 0;
+    rows[page].next = freehead;
+    freehead = page;
+    nfree++;
+
+    wakewaiting();
+
+}
+
+static void freebox(struct task *task, unsigned long box)
+{
+
+    unsigned int page;
+
+    for (page = 1; page <= PAGE_COUNT; page++)
+    {
+
+        if (isheld(page, task) && rows[page].box == box)
+            freepage(page);
 
     }
 
@@ -233,8 +226,7 @@ void page_picked(struct task *task, unsigned int page, unsigned long box)
 
     spinlock_acquire(&spinlock);
 
-    if (freebox(task, box))
-        wakewaiting();
+    freebox(task, box);
 
     if (isvalid(page))
     {
@@ -258,12 +250,7 @@ unsigned int page_free(struct task *task, unsigned int page)
     held = isheld(page, task);
 
     if (held)
-    {
-
         freepage(page);
-        wakewaiting();
-
-    }
 
     spinlock_release(&spinlock);
 
@@ -294,7 +281,6 @@ unsigned int page_hand(struct task *task, unsigned int page, struct task *owner)
         {
 
             freepage(page);
-            wakewaiting();
 
         }
 
@@ -329,6 +315,8 @@ void page_untask(struct task *task)
 
     spinlock_acquire(&spinlock);
 
+    waiting[task->id] = 0;
+
     for (page = 1; page <= PAGE_COUNT; page++)
     {
 
@@ -340,9 +328,7 @@ void page_untask(struct task *task)
     }
 
     charged[task->id] = 0;
-    waiting[task->id] = 0;
 
-    wakewaiting();
     spinlock_release(&spinlock);
 
 }
