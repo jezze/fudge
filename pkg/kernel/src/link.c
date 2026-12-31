@@ -38,21 +38,20 @@ static unsigned int link(struct node *node, unsigned int source)
 
 }
 
-static unsigned int unlink(struct node *node, unsigned int source)
+static void droplinks(struct list *links, unsigned int source)
 {
 
-    struct list *links = &node->links;
     struct list_item *current;
     struct list_item *next;
-
-    spinlock_acquire(&links->spinlock);
 
     for (current = links->head; current; current = next)
     {
 
+        unsigned int target = getlinktarget(current);
+
         next = current->next;
 
-        if (getlinktarget(current) == source)
+        if (target == source || !node_get(target))
         {
 
             list_remove_unsafe(links, current);
@@ -61,33 +60,17 @@ static unsigned int unlink(struct node *node, unsigned int source)
         }
 
     }
-
-    spinlock_release(&links->spinlock);
-
-    return MESSAGE_OK;
 
 }
 
-static void prunelinks(struct list *links)
+static unsigned int unlink(struct node *node, unsigned int source)
 {
 
-    struct list_item *current;
-    struct list_item *next;
+    spinlock_acquire(&node->links.spinlock);
+    droplinks(&node->links, source);
+    spinlock_release(&node->links.spinlock);
 
-    for (current = links->head; current; current = next)
-    {
-
-        next = current->next;
-
-        if (!node_get(getlinktarget(current)))
-        {
-
-            list_remove_unsafe(links, current);
-            list_add(&freelinks, current);
-
-        }
-
-    }
+    return MESSAGE_OK;
 
 }
 
@@ -146,18 +129,15 @@ void link_notify(struct node *node, unsigned int event, unsigned int count, void
     struct list_item *current;
 
     spinlock_acquire(&links->spinlock);
-    prunelinks(links);
+    droplinks(links, 0);
 
     for (current = links->head; current; current = current->next)
     {
 
-        unsigned int target = getlinktarget(current);
-        struct mailbox *mailbox = pool_getnodemailbox(target);
+        struct mailbox *mailbox = pool_getnodemailbox(getlinktarget(current));
 
         if (mailbox)
             mailbox_place(mailbox, MAILBOX_KEEP, node->inode, event, count, data);
-        else
-            node_place(node->inode, target, event, count, data);
 
     }
 
@@ -172,7 +152,7 @@ void link_wake(struct node *node)
     struct list_item *current;
 
     spinlock_acquire(&links->spinlock);
-    prunelinks(links);
+    droplinks(links, 0);
 
     for (current = links->head; current; current = current->next)
     {
