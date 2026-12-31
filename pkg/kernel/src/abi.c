@@ -345,7 +345,12 @@ static unsigned int pagehand(unsigned int itask, void *stack)
     struct task *task = pool_gettask(itask);
     struct mailbox *mailbox = pool_getnodemailbox(args->target);
 
-    return page_hand(task, args->page, (mailbox) ? mailbox->task : task);
+    if (page_hand(task, args->page, (mailbox) ? mailbox->task : task))
+        return MESSAGE_OK;
+
+    page_free(task, args->page);
+
+    return MESSAGE_FAILED;
 
 }
 

@@ -82,6 +82,15 @@ static unsigned int allocpage(struct task *task)
 
 }
 
+static void setowner(unsigned int page, struct task *owner, unsigned int queued)
+{
+
+    rows[page].info.owner = owner->id;
+    rows[page].info.queued = queued;
+    rows[page].box = 0;
+
+}
+
 static void wakewaiting(void)
 {
 
@@ -207,13 +216,7 @@ unsigned int page_give(struct task *task, unsigned int page, struct task *owner)
     held = isheld(page, task);
 
     if (held)
-    {
-
-        rows[page].info.owner = owner->id;
-        rows[page].info.queued = 1;
-        rows[page].box = 0;
-
-    }
+        setowner(page, owner, 1);
 
     spinlock_release(&spinlock);
 
@@ -261,34 +264,18 @@ unsigned int page_free(struct task *task, unsigned int page)
 unsigned int page_hand(struct task *task, unsigned int page, struct task *owner)
 {
 
-    unsigned int status = MESSAGE_FAILED;
+    unsigned int held;
 
     spinlock_acquire(&spinlock);
 
-    if (isheld(page, task))
-    {
+    held = isheld(page, task) && owner && owner->state != TASK_STATE_DEAD;
 
-        if (owner && owner->state != TASK_STATE_DEAD)
-        {
-
-            rows[page].info.owner = owner->id;
-            rows[page].box = 0;
-            status = MESSAGE_OK;
-
-        }
-
-        else
-        {
-
-            freepage(page);
-
-        }
-
-    }
+    if (held)
+        setowner(page, owner, 0);
 
     spinlock_release(&spinlock);
 
-    return status;
+    return held;
 
 }
 
