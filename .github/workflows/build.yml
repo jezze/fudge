@@ -53,11 +53,38 @@ jobs:
 
       - name: Collect
         run: |
-          mkdir -p out/bin
+          mkdir -p out/bin out/pkg
           cp fudge fudge.cpio out
           cp pkg/utils/src/init out/bin
+          cp build/pkg/*.pkg out/pkg
           if [ -f fudge.iso ]; then cp fudge.iso out; fi
           if [ -f fs-uae/hd/fudgeboot ]; then cp fs-uae/hd/fudgeboot out; fi
+
+      - name: Index
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: |
+          version=$(echo "$GITHUB_SHA" | cut -c1-9)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=$GITHUB_REF_NAME; fi
+          cd out
+          {
+              echo "{"
+              echo "  version \"$version\""
+              echo "  config \"$CONFIG\""
+              echo "  files ["
+              for file in fudge fudge.cpio bin/init pkg/*.pkg
+              do
+                  size=$(stat -c %s "$file")
+                  sha256=$(sha256sum "$file" | cut -d ' ' -f 1)
+                  echo "    {"
+                  echo "      path \"$file\""
+                  echo "      size \"$size\""
+                  echo "      sha256 \"$sha256\""
+                  echo "    }"
+              done
+              echo "  ]"
+              echo "}"
+          } > index.mq
 
       - name: Upload
         uses: actions/upload-artifact@v7
