@@ -131,10 +131,30 @@ static unsigned int installfile(char *from, char *name)
 
 }
 
+static void removerelease(void)
+{
+
+    char path[PATHSIZE];
+    unsigned int target;
+    unsigned int parent;
+    unsigned int id;
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s:fudge.release\\0", volumes[volume]);
+
+    target = fs_auth(path);
+    parent = (target) ? fs_walkparent(target, path) : 0;
+    id = (parent) ? fs_walk(target, 0, path) : 0;
+
+    if (id)
+        fs_remove(target, parent, id);
+
+}
+
 static void install(unsigned int wm)
 {
 
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"disabled\"\n");
+    removerelease();
 
     if (installfile(config_getstring("kernel"), "fudge") && installfile(config_getstring("ramdisk"), "fudge.cpio") && installdirectory("bin") && installfile(config_getstring("init"), "bin/init"))
         channel_notify(0, MESSAGE_NOTIFY_INFO, "Installed to %s:\n", volumes[volume]);
