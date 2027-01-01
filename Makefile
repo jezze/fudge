@@ -198,6 +198,8 @@ $(DIR_BUILDROOT): $(INITRD_PKG) $(ROOT_PKG) $(LIB) $(DIR_BUILDSRC)/$(BUILDFILE) 
 	@rm -rf $@
 	@mkdir -p $@
 	@for pkg in $(ROOT_PKG); do tar -xzf $$pkg -C $@ || exit 1; done
+	@mkdir -p $@/data/pkg
+	@touch $(addprefix $@/data/pkg/,$(basename $(notdir $(ROOT_PKG))))
 	@mkdir -p $@/pkg
 	@cp $(INITRD_PKG) $(ROOT_PKG) $@/pkg
 	@mkdir -p $@/boot

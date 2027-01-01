@@ -26,6 +26,43 @@ static void removefile(char *path)
 
 }
 
+static unsigned int create(char *path, unsigned int type)
+{
+
+    char *name = path + fs_dirlength(path);
+    unsigned int target = fs_auth(path);
+    unsigned int parent = (target) ? fs_walkparent(target, path) : 0;
+
+    return (parent) ? fs_create(target, parent, type, name, cstring_length(name)) : 0;
+
+}
+
+static void createdirectory(char *path)
+{
+
+    if (!exists(path, RECORD_TYPE_DIRECTORY))
+        create(path, RECORD_TYPE_DIRECTORY);
+
+}
+
+static void addrecord(unsigned int source, char *name, unsigned int base, char *volume)
+{
+
+    unsigned int length = cstring_length(volume);
+    char *separator = (fs_dirlength(volume) == length) ? "" : "/";
+    char path[MESSAGE_PATHSIZE];
+
+    cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "%s%sdata\\0", volume, separator);
+    createdirectory(path);
+    cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "%s%sdata/pkg\\0", volume, separator);
+    createdirectory(path);
+    cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "%s%sdata/pkg/%w\\0", volume, separator, name, &base);
+
+    if (!exists(path, RECORD_TYPE_NORMAL) && !create(path, RECORD_TYPE_NORMAL))
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+
+}
+
 static unsigned int getbase(char *name)
 {
 
@@ -54,9 +91,19 @@ static void install(unsigned int source, char *package, char *volume)
             system_run(0, "zip \"%s\" mem:", package);
 
             if (exists(temp, RECORD_TYPE_NORMAL))
-                system_run(source, "tar \"%s\" \"%s\"", temp, volume);
+            {
+
+                if (system_run(source, "tar \"%s\" \"%s\"", temp, volume))
+                    addrecord(source, name, base, volume);
+
+            }
+
             else
+            {
+
                 channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package could not be unpacked: %s\n", package);
+
+            }
 
             removefile(temp);
 
