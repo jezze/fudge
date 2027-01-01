@@ -2,5 +2,8 @@
   defaults {
     install ""
     volume "root:"
+    repository "https://packages.fudgeos.com"
+    release ""
+    version "initrd:data/mq/version.mq"
   }
 }

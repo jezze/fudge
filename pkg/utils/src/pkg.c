@@ -1,6 +1,8 @@
 #include <fudge.h>
 #include <abi.h>
 
+#define LINESIZE                        256
+
 static unsigned int exists(char *path, unsigned int type)
 {
 
@@ -24,50 +26,46 @@ static void removefile(char *path)
 
 }
 
+static unsigned int getbase(char *name)
+{
+
+    unsigned int length = cstring_length(name);
+
+    return (length > 4 && cstring_match(name + length - 4, ".pkg")) ? length - 4 : 0;
+
+}
+
 static void install(unsigned int source, char *package, char *volume)
 {
 
     char *name = package + fs_dirlength(package);
-    unsigned int length = cstring_length(name);
-    unsigned int base = (length > 4) ? length - 4 : 0;
+    unsigned int base = getbase(name);
 
-    if (base && cstring_match(name + base, ".pkg"))
+    if (exists(package, RECORD_TYPE_NORMAL))
     {
 
-        if (exists(package, RECORD_TYPE_NORMAL))
+        if (exists(volume, RECORD_TYPE_DIRECTORY))
         {
 
-            if (exists(volume, RECORD_TYPE_DIRECTORY))
-            {
+            char temp[MESSAGE_PATHSIZE];
 
-                char temp[MESSAGE_PATHSIZE];
+            cstring_write_fmt(temp, MESSAGE_PATHSIZE, 0, "mem:%w.tar\\0", name, &base);
+            removefile(temp);
+            system_run(0, "zip \"%s\" mem:", package);
 
-                cstring_write_fmt(temp, MESSAGE_PATHSIZE, 0, "mem:%w.tar\\0", name, &base);
-                removefile(temp);
-                system_run(0, "zip \"%s\" mem:", package);
-
-                if (exists(temp, RECORD_TYPE_NORMAL))
-                    system_run(source, "tar \"%s\" \"%s\"", temp, volume);
-                else
-                    channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package could not be unpacked: %s\n", package);
-
-                removefile(temp);
-
-            }
-
+            if (exists(temp, RECORD_TYPE_NORMAL))
+                system_run(source, "tar \"%s\" \"%s\"", temp, volume);
             else
-            {
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package could not be unpacked: %s\n", package);
 
-                channel_notify(source, MESSAGE_NOTIFY_ERROR, "Volume not found: %s\n", volume);
-
-            }
+            removefile(temp);
 
         }
 
         else
         {
 
-            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package not found: %s\n", package);
+            channel_notify(source, MESSAGE_NOTIFY_ERROR, "Volume not found: %s\n", volume);
 
         }
 
@@ -76,7 +74,82 @@ static void install(unsigned int source, char *package, char *volume)
     else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Name does not end with .pkg: %s\n", package);
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package not found: %s\n", package);
+
+    }
+
+}
+
+static void terminate(char *line, unsigned int count)
+{
+
+    unsigned int length = buffer_findbyte(line, count, '\n');
+
+    line[(length < LINESIZE) ? length : LINESIZE - 1] = '\0';
+
+}
+
+static void getrelease(char *release)
+{
+
+    char *option = config_getstring("release");
+
+    if (cstring_length(option))
+        cstring_write_fmt(release, LINESIZE, 0, "%s\\0", option);
+    else
+        terminate(release, system_feed(0, 0, release, LINESIZE, "mq -query . -format \"{version}/{config}\" \"%s\"", config_getstring("version")));
+
+}
+
+static void installname(unsigned int source, char *name, char *volume)
+{
+
+    char *repository = config_getstring("repository");
+    char release[LINESIZE];
+
+    getrelease(release);
+
+    if (cstring_length(release) && release[0] != '/')
+    {
+
+        if (system_run(source, "fetch -url \"%s/files/%s/index.mq\" -output mem:pkg-index.mq", repository, release))
+        {
+
+            char check[LINESIZE];
+
+            terminate(check, system_feed(0, 0, check, LINESIZE, "mq -query \".files[path=pkg/%s.pkg]\" -format \"-size {size} -sha256 {sha256}\" mem:pkg-index.mq", name));
+
+            if (cstring_length(check))
+            {
+
+                char package[MESSAGE_PATHSIZE];
+
+                cstring_write_fmt(package, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
+
+                if (system_run(source, "fetch -url \"%s/files/%s/pkg/%s.pkg\" -output \"%s\" %s", repository, release, name, package, check))
+                    install(source, package, volume);
+
+                removefile(package);
+
+            }
+
+            else
+            {
+
+                channel_notify(source, MESSAGE_NOTIFY_ERROR, "No package %s in %s\n", name, release);
+
+            }
+
+            removefile("mem:pkg-index.mq");
+
+        }
+
+    }
+
+    else
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "This build has no release, choose one with -release <version>/<config>\n");
 
     }
 
@@ -97,7 +170,10 @@ static void onmain(struct message *message)
             if (buffer_findbyte(package, cstring_length(package), '"') >= cstring_length(package) && buffer_findbyte(volume, cstring_length(volume), '"') >= cstring_length(volume))
             {
 
-                install(message->source, package, volume);
+                if (getbase(package))
+                    install(message->source, package, volume);
+                else
+                    installname(message->source, config_getstring("install"), volume);
 
             }
 
@@ -122,7 +198,7 @@ static void onmain(struct message *message)
     else
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: pkg -install <package>.pkg [-volume <volume>]\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: pkg -install <name>|<package>.pkg [-volume <volume>] [-release <version>/<config>]\n");
 
     }
 
