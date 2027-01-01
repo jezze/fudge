@@ -3,6 +3,8 @@
 #include <net.h>
 #include "socket.h"
 
+static unsigned char synoptions[SOCKET_OPTIONSIZE] = {2, SOCKET_OPTIONSIZE, SOCKET_TCPMAXSEGMENT >> 8, SOCKET_TCPMAXSEGMENT & 0xFF};
+
 static unsigned int convert(unsigned char address[IPV4_ADDRSIZE], char *buffer)
 {
 
@@ -72,18 +74,23 @@ static unsigned int buildicmp(void *odata, unsigned int ocount, struct socket *l
 
 }
 
-static unsigned int buildtcp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *gateway, unsigned short flags, unsigned int window, unsigned int count, void *buffer)
+static unsigned int buildtcp(void *odata, unsigned int ocount, struct socket *local, struct socket *remote, struct socket *gateway, unsigned short flags, unsigned int count, void *buffer)
 {
 
     unsigned char *data = odata;
     struct ethernet_header *eheader = ethernet_putheader(data, ETHERNET_TYPE_IPV4, local->haddress, gateway->haddress);
     struct ipv4_header *iheader = ipv4_putheader(data + ethernet_hlen(eheader), local->paddress, remote->paddress, IPV4_PROTOCOL_TCP, sizeof (struct tcp_header) + count);
-    struct tcp_header *theader = tcp_putheader(data + ethernet_hlen(eheader) + ipv4_hlen(iheader), local->info.tcp.port, remote->info.tcp.port, flags, remote->info.tcp.seq, remote->info.tcp.ack, window);
+    struct tcp_header *theader = tcp_putheader(data + ethernet_hlen(eheader) + ipv4_hlen(iheader), local->info.tcp.port, remote->info.tcp.port, flags, remote->info.tcp.seq, remote->info.tcp.ack, local->info.tcp.window);
+    unsigned int tlength = tcp_hlen(theader) + count;
     unsigned int length = ethernet_hlen(eheader) + ipv4_hlen(iheader) + tcp_hlen(theader);
     unsigned short checksum;
 
+    /* what follows the header of a SYN is options */
+    if (flags & TCP_FLAGS1_SYN)
+        theader->flags[0] = (tlength / 4) << 4;
+
     length += buffer_write(odata, ocount, buffer, count, length);
-    checksum = tcp_checksum(theader, local->paddress, remote->paddress, tcp_hlen(theader) + count);
+    checksum = tcp_checksum(theader, local->paddress, remote->paddress, tlength);
 
     net_save16(theader->checksum, checksum);
 
@@ -195,7 +202,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.state = TCP_STATE_SYNRECEIVED;
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK | TCP_FLAGS1_SYN, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK | TCP_FLAGS1_SYN, SOCKET_OPTIONSIZE, synoptions));
 
         }
 
@@ -209,7 +216,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.seq = net_load32(header->ack);
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 0, 0));
 
         }
 
@@ -219,7 +226,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.state = TCP_STATE_SYNRECEIVED;
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 0, 0));
 
         }
 
@@ -240,7 +247,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
         if ((psize || (header->flags[1] & TCP_FLAGS1_FIN)) && net_load32(header->seq) != remote->info.tcp.ack)
         {
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 0, 0));
 
             return 0;
 
@@ -253,7 +260,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.ack = net_load32(header->seq) + psize;
 
             if (psize)
-                send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
+                send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 0, 0));
 
         }
 
@@ -264,7 +271,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.seq = net_load32(header->ack);
             remote->info.tcp.ack = net_load32(header->seq) + psize + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_FIN | TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_FIN | TCP_FLAGS1_ACK, 0, 0));
 
             remote->info.tcp.seq += 1;
 
@@ -287,7 +294,7 @@ static unsigned int handletcp(unsigned int target, struct socket *local, struct 
             remote->info.tcp.state = TCP_STATE_CLOSING;
             remote->info.tcp.ack = net_load32(header->seq) + 1;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 4096, 0, 0));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_ACK, 0, 0));
 
         }
 
@@ -499,7 +506,7 @@ unsigned int socket_send_tcp(unsigned int target, struct socket *local, struct s
 
             unsigned int count = (psize - offset < SOCKET_TCPSEGMENTSIZE) ? psize - offset : SOCKET_TCPSEGMENTSIZE;
 
-            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_PSH | TCP_FLAGS1_ACK, 4096, count, payload + offset));
+            send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_PSH | TCP_FLAGS1_ACK, count, payload + offset));
 
             remote->info.tcp.seq += count;
 
@@ -759,7 +766,7 @@ void socket_connect_tcp(unsigned int target, struct socket *local, struct socket
     remote->info.tcp.state = TCP_STATE_SYNSENT;
     remote->info.tcp.ack = 0;
 
-    send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_SYN, MESSAGE_SIZE, 0, 0));
+    send(target, data, buildtcp(data, SOCKET_MTUSIZE, local, remote, gateway, TCP_FLAGS1_SYN, SOCKET_OPTIONSIZE, synoptions));
 
     while ((message = channel_poll(target, MESSAGE_TYPE_DATA)))
     {
@@ -841,6 +848,7 @@ void socket_bind_tcp(struct socket *socket, unsigned char port[TCP_PORTSIZE], un
     socket->info.tcp.state = TCP_STATE_CLOSED;
     socket->info.tcp.seq = seq;
     socket->info.tcp.ack = ack;
+    socket->info.tcp.window = SOCKET_TCPWINDOW;
 
 }
 

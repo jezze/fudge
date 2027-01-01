@@ -1,5 +1,8 @@
 #define SOCKET_MTUSIZE                  1518
 #define SOCKET_TCPSEGMENTSIZE           1400
+#define SOCKET_TCPMAXSEGMENT            1460
+#define SOCKET_TCPWINDOW                4096
+#define SOCKET_OPTIONSIZE               4
 
 struct socket_tcp
 {
@@ -7,6 +10,7 @@ struct socket_tcp
     unsigned int state;
     unsigned int seq;
     unsigned int ack;
+    unsigned int window;
     unsigned char port[TCP_PORTSIZE];
 
 };
