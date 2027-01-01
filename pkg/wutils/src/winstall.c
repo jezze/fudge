@@ -5,11 +5,18 @@
 #define VOLUMENAMESIZE                  32
 #define VOLUMELISTSIZE                  1024
 #define PATHSIZE                        256
+#define PACKAGES                        32
+#define PACKAGELISTSIZE                 2048
 #define CHUNKSIZE                       0x1000
 
 static char volumes[VOLUMES][VOLUMENAMESIZE];
 static unsigned int nvolumes;
-static unsigned int volume;
+static unsigned int bootvolume;
+static unsigned int rootvolume;
+static char packages[PACKAGES][RECORD_NAMESIZE + 1];
+static unsigned int selected[PACKAGES];
+static unsigned int npackages;
+static unsigned int busy;
 static unsigned char chunk[CHUNKSIZE];
 
 static unsigned int createfile(unsigned int target, char *path)
@@ -98,7 +105,7 @@ static unsigned int installdirectory(char *name)
     unsigned int parent;
     unsigned int id;
 
-    cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[volume], name);
+    cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[bootvolume], name);
 
     target = fs_auth(path);
     parent = (target) ? fs_walkparent(target, path) : 0;
@@ -120,7 +127,7 @@ static unsigned int installfile(char *from, char *name)
     char path[PATHSIZE];
     char *failed;
 
-    cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[volume], name);
+    cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[bootvolume], name);
 
     failed = copyfile(from, path);
 
@@ -139,7 +146,7 @@ static void removerelease(void)
     unsigned int parent;
     unsigned int id;
 
-    cstring_write_fmt(path, PATHSIZE, 0, "%s:fudge.release\\0", volumes[volume]);
+    cstring_write_fmt(path, PATHSIZE, 0, "%s:fudge.release\\0", volumes[bootvolume]);
 
     target = fs_auth(path);
     parent = (target) ? fs_walkparent(target, path) : 0;
@@ -150,16 +157,68 @@ static void removerelease(void)
 
 }
 
+static void setmode(unsigned int wm, char *id, unsigned int enabled)
+{
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s mode \"%s\"\n", id, (enabled) ? "normal" : "disabled");
+
+}
+
+static unsigned int installboot(unsigned int wm)
+{
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"Installing boot files\"\n");
+    removerelease();
+
+    return installfile(config_getstring("kernel"), "fudge") && installfile(config_getstring("ramdisk"), "fudge.cpio") && installdirectory("bin") && installfile(config_getstring("init"), "bin/init");
+
+}
+
+static unsigned int installpackages(unsigned int wm)
+{
+
+    unsigned int ok = 1;
+    unsigned int i;
+
+    for (i = 0; ok && i < npackages; i++)
+    {
+
+        if (selected[i])
+        {
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"Installing %s\"\n", packages[i]);
+
+            ok = system_run(0, "pkg -install \"%s/%s.pkg\" -volume \"%s:\"", config_getstring("packages"), packages[i], volumes[rootvolume]);
+
+        }
+
+    }
+
+    return ok;
+
+}
+
 static void install(unsigned int wm)
 {
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"disabled\"\n");
-    removerelease();
+    unsigned int ok;
 
-    if (installfile(config_getstring("kernel"), "fudge") && installfile(config_getstring("ramdisk"), "fudge.cpio") && installdirectory("bin") && installfile(config_getstring("init"), "bin/init"))
-        channel_notify(0, MESSAGE_NOTIFY_INFO, "Installed to %s:\n", volumes[volume]);
+    busy = 1;
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"normal\"\n");
+    setmode(wm, "install", 0);
+    setmode(wm, "update", 0);
+    setmode(wm, "bootvolume", 0);
+    setmode(wm, "rootvolume", 0);
+
+    ok = installboot(wm) && installpackages(wm);
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"%s\"\n", (ok) ? "Installed" : "Not installed");
+    setmode(wm, "install", 1);
+    setmode(wm, "update", ok);
+    setmode(wm, "bootvolume", 1);
+    setmode(wm, "rootvolume", 1);
+
+    busy = 0;
 
 }
 
@@ -211,17 +270,55 @@ static void sendvolumes(unsigned int wm)
         cstring_write_fmt(volumes[nvolumes], VOLUMENAMESIZE, 0, "%s\\0", name);
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ volumes %u label \"%s:\"\n", &nvolumes, name);
 
-        if (!nvolumes)
-            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= target label \"%s:\"\n", name);
+        if (cstring_match(name, "boot"))
+            bootvolume = nvolumes;
+
+        if (cstring_match(name, "root"))
+            rootvolume = nvolumes;
 
         nvolumes++;
 
     }
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"%s\"\n", (nvolumes) ? "normal" : "disabled");
-
-    if (!nvolumes)
+    if (nvolumes)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= bootvolume label \"%s:\"\n= rootvolume label \"%s:\"\n", volumes[bootvolume], volumes[rootvolume]);
+    else
         channel_notify(0, MESSAGE_NOTIFY_WARNING, "No mounted volumes to install to\n");
+
+}
+
+static void sendpackage(unsigned int wm, unsigned int index)
+{
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ packages %u mark \"%s\" name \"%s\"\n", &index, (selected[index]) ? "[x]" : "[ ]", packages[index]);
+
+}
+
+static void sendpackages(unsigned int wm)
+{
+
+    char list[PACKAGELISTSIZE];
+    unsigned int count = system_feed(0, 0, list, PACKAGELISTSIZE, "ls \"%s\"", config_getstring("package-list"));
+    unsigned int i;
+
+    for (i = 0; npackages < PACKAGES && getline(list, count, i, packages[npackages], RECORD_NAMESIZE + 1); i++)
+    {
+
+        unsigned int length = cstring_length(packages[npackages]);
+
+        /* ls lists directories too, with a slash */
+        if (length && packages[npackages][length - 1] != '/')
+        {
+
+            selected[npackages] = 1;
+
+            sendpackage(wm, npackages);
+
+            npackages++;
+
+        }
+
+    }
 
 }
 
@@ -237,6 +334,8 @@ static void onmain(struct message *message)
 
         channel_send(wm, MESSAGE_TYPE_WMRENDERFILE, cstring_length_zero(alfi), alfi);
         sendvolumes(wm);
+        sendpackages(wm);
+        setmode(wm, "install", nvolumes);
         channel_hold();
         channel_send(wm, MESSAGE_TYPE_WMUNMAP, 0, 0);
 
@@ -255,21 +354,51 @@ static void onwmevent(struct message *message)
         char *data = (char *)(event + 1);
         unsigned int length = buffer_findbyte(data, event->length - 1, '\n');
         struct line_value key = line_getvalue(data, length, "key");
-        unsigned int index = (key.length) ? cstring_read_value(key.start, key.length, 10) : VOLUMES;
+        unsigned int index = (key.length) ? cstring_read_value(key.start, key.length, 10) : VOLUMES + PACKAGES;
 
-        if (line_iskind(data, length, "target"))
+        if (line_iskind(data, length, "bootvolume"))
         {
 
-            if (index < nvolumes)
-                volume = index;
+            if (!busy && index < nvolumes)
+                bootvolume = index;
+
+        }
+
+        else if (line_iskind(data, length, "rootvolume"))
+        {
+
+            if (!busy && index < nvolumes)
+                rootvolume = index;
+
+        }
+
+        else if (line_iskind(data, length, "package"))
+        {
+
+            if (!busy && index < npackages)
+            {
+
+                selected[index] = !selected[index];
+
+                sendpackage(message->source, index);
+
+            }
 
         }
 
         else if (line_iskind(data, length, "install"))
         {
 
-            if (nvolumes)
+            if (!busy && nvolumes)
                 install(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "update"))
+        {
+
+            if (!busy && nvolumes)
+                system_run(0, "initrd:bin/wupdate -boot \"%s:\" -volume \"%s:\" &", volumes[bootvolume], volumes[rootvolume]);
 
         }
 
