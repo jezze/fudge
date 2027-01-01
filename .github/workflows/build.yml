@@ -42,6 +42,15 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends grub-common grub-pc-bin grub-efi-amd64-bin mtools xorriso
 
+      - name: Version
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: |
+          version=$(echo "$GITHUB_SHA" | cut -c1-9)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=$GITHUB_REF_NAME; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          printf '{\n  version "%s"\n  config "%s"\n}\n' "$version" "$CONFIG" > pkg/volume-initrd/data/mq/version.mq
+
       - name: Build
         run: |
           make ${{ matrix.config }}
@@ -64,12 +73,10 @@ jobs:
         env:
           CONFIG: ${{ matrix.config }}
         run: |
-          version=$(echo "$GITHUB_SHA" | cut -c1-9)
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version=$GITHUB_REF_NAME; fi
           cd out
           {
               echo "{"
-              echo "  version \"$version\""
+              echo "  version \"$VERSION\""
               echo "  config \"$CONFIG\""
               echo "  files ["
               for file in fudge fudge.cpio bin/init pkg/*.pkg
