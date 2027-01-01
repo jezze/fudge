@@ -1,0 +1,8 @@
+{
+  defaults {
+    url ""
+    output ""
+    size ""
+    sha256 ""
+  }
+}

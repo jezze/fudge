@@ -223,6 +223,21 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
+    $(DIR_PKG)/utils/src/fetch \
+
+O:=\
+    $(DIR_PKG)/utils/src/fetch.o \
+
+L:=\
+    $(DIR_LIB)/ssl/ssl.a \
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+$(DIR_PKG)/utils/src/fetch.s: PP_FLAGS:=$(PP_FLAGS) $(SSL_FLAGS)
+
+include $(DIR_MK)/bin.mk
+
+B:=\
     $(DIR_PKG)/utils/src/grep \
 
 O:=\

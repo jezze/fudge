@@ -53,6 +53,7 @@ pkg/utils/src/elflink
 pkg/utils/src/elfload
 pkg/utils/src/elfunload
 pkg/utils/src/exit
+pkg/utils/src/fetch
 pkg/utils/src/grep
 pkg/utils/src/head
 pkg/utils/src/hello

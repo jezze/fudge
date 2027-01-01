@@ -17,6 +17,7 @@ UTILS_BIN:=\
     $(DIR_PKG)/utils/src/elflink \
     $(DIR_PKG)/utils/src/elfunload \
     $(DIR_PKG)/utils/src/exit \
+    $(DIR_PKG)/utils/src/fetch \
     $(DIR_PKG)/utils/src/grep \
     $(DIR_PKG)/utils/src/head \
     $(DIR_PKG)/utils/src/mapimage \
@@ -82,6 +83,7 @@ UTILS_MQ:=\
     $(DIR_PKG)/utils/mq/elflink.mqs \
     $(DIR_PKG)/utils/mq/elfunload.mqs \
     $(DIR_PKG)/utils/mq/exit.mqs \
+    $(DIR_PKG)/utils/mq/fetch.mqs \
     $(DIR_PKG)/utils/mq/grep.mqs \
     $(DIR_PKG)/utils/mq/head.mqs \
     $(DIR_PKG)/utils/mq/mapimage.mqs \
