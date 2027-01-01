@@ -1,5 +1,7 @@
 {
   defaults {
+    boot "boot:"
+    volume "root:"
     version "initrd:data/mq/version.mq"
     wm-service "wm"
   }

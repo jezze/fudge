@@ -99,7 +99,7 @@ static void update(unsigned int wm)
 
         setmode(wm, "disabled");
         channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= channel mode \"disabled\"\n");
-        channel_send_fmt(pkg, MESSAGE_TYPE_CONFIG, "{ update \"%s\" }", channels[channel]);
+        channel_send_fmt(pkg, MESSAGE_TYPE_CONFIG, "{ update \"%s\" boot \"%s\" volume \"%s\" }", channels[channel], config_getstring("boot"), config_getstring("volume"));
         channel_send(pkg, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(pkg, MESSAGE_TYPE_TERM, 0, 0);
 
