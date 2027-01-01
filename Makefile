@@ -227,6 +227,8 @@ $(DIR_BUILDISO): $(KERNEL) $(RAMDISK) $(DIR_PKG)/utils/src/$(INIT) $(INITRD_PKG)
 	@cp $(RAMDISK) $@
 	@cp $(DIR_PKG)/utils/src/$(INIT) $@/bin
 	@cp $(INITRD_PKG) $(ROOT_PKG) $@/pkg
+	@mkdir -p $@/data/pkg
+	@touch $(addprefix $@/data/pkg/,$(basename $(notdir $(ROOT_PKG))))
 	@cp grub/$(PLATFORM).cfg $@/boot/grub/grub.cfg
 
 $(KERNEL): $(DIR_PKG)/kernel/src/$(KERNEL)
