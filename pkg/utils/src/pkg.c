@@ -2,6 +2,16 @@
 #include <abi.h>
 
 #define LINESIZE                        256
+#define LISTSIZE                        2048
+#define BOOTFILES                       3
+#define INDEX                           "mem:pkg-index.mq"
+
+static struct bootfile {char *name; char *temp;} bootfiles[BOOTFILES] = {
+    {"fudge", "mem:pkg-fudge"},
+    {"fudge.cpio", "mem:pkg-fudge.cpio"},
+    {"bin/init", "mem:pkg-init"}
+};
+static char list[LISTSIZE];
 
 static unsigned int exists(char *path, unsigned int type)
 {
@@ -45,7 +55,7 @@ static void createdirectory(char *path)
 
 }
 
-static void addrecord(unsigned int source, char *name, unsigned int base, char *volume)
+static unsigned int addrecord(unsigned int source, char *name, unsigned int base, char *volume)
 {
 
     unsigned int length = cstring_length(volume);
@@ -58,8 +68,12 @@ static void addrecord(unsigned int source, char *name, unsigned int base, char *
     createdirectory(path);
     cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "%s%sdata/pkg/%w\\0", volume, separator, name, &base);
 
-    if (!exists(path, RECORD_TYPE_NORMAL) && !create(path, RECORD_TYPE_NORMAL))
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+    if (exists(path, RECORD_TYPE_NORMAL) || create(path, RECORD_TYPE_NORMAL))
+        return 1;
+
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be created: %s\n", path);
+
+    return 0;
 
 }
 
@@ -72,11 +86,12 @@ static unsigned int getbase(char *name)
 
 }
 
-static void install(unsigned int source, char *package, char *volume)
+static unsigned int install(unsigned int source, char *package, char *volume)
 {
 
     char *name = package + fs_dirlength(package);
     unsigned int base = getbase(name);
+    unsigned int ok = 0;
 
     if (exists(package, RECORD_TYPE_NORMAL))
     {
@@ -91,19 +106,9 @@ static void install(unsigned int source, char *package, char *volume)
             system_run(0, "zip \"%s\" mem:", package);
 
             if (exists(temp, RECORD_TYPE_NORMAL))
-            {
-
-                if (system_run(source, "tar \"%s\" \"%s\"", temp, volume))
-                    addrecord(source, name, base, volume);
-
-            }
-
+                ok = system_run(source, "tar \"%s\" \"%s\"", temp, volume) && addrecord(source, name, base, volume);
             else
-            {
-
                 channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package could not be unpacked: %s\n", package);
-
-            }
 
             removefile(temp);
 
@@ -124,6 +129,8 @@ static void install(unsigned int source, char *package, char *volume)
         channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package not found: %s\n", package);
 
     }
+
+    return ok;
 
 }
 
@@ -148,55 +155,293 @@ static void getrelease(char *release)
 
 }
 
+static unsigned int hasrelease(unsigned int source, char *release)
+{
+
+    if (cstring_length(release) && release[0] != '/')
+        return 1;
+
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "This build has no release, choose one with -release <version>/<config>\n");
+
+    return 0;
+
+}
+
+static unsigned int fetchindex(unsigned int source, char *directory, char *name)
+{
+
+    return system_run(source, "fetch -url \"%s/%s/%s/index.mq\" -output " INDEX, config_getstring("repository"), directory, name);
+
+}
+
+static unsigned int fetchfile(unsigned int source, char *release, char *name, char *path)
+{
+
+    char check[LINESIZE];
+
+    terminate(check, system_feed(0, 0, check, LINESIZE, "mq -query \".files[path=%s]\" -format \"-size {size} -sha256 {sha256}\" " INDEX, name));
+
+    if (cstring_length(check))
+        return system_run(source, "fetch -url \"%s/files/%s/%s\" -output \"%s\" %s", config_getstring("repository"), release, name, path, check);
+
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "No %s in %s\n", name, release);
+
+    return 0;
+
+}
+
+static unsigned int fetchpackage(unsigned int source, char *release, char *name, char *path)
+{
+
+    char file[MESSAGE_PATHSIZE];
+
+    cstring_write_fmt(file, MESSAGE_PATHSIZE, 0, "pkg/%s.pkg\\0", name);
+    cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
+
+    return fetchfile(source, release, file, path);
+
+}
+
 static void installname(unsigned int source, char *name, char *volume)
 {
 
-    char *repository = config_getstring("repository");
     char release[LINESIZE];
 
     getrelease(release);
 
-    if (cstring_length(release) && release[0] != '/')
+    if (hasrelease(source, release))
     {
 
-        if (system_run(source, "fetch -url \"%s/files/%s/index.mq\" -output mem:pkg-index.mq", repository, release))
+        char package[MESSAGE_PATHSIZE];
+
+        if (fetchindex(source, "files", release) && fetchpackage(source, release, name, package))
         {
 
-            char check[LINESIZE];
+            install(source, package, volume);
+            removefile(package);
 
-            terminate(check, system_feed(0, 0, check, LINESIZE, "mq -query \".files[path=pkg/%s.pkg]\" -format \"-size {size} -sha256 {sha256}\" mem:pkg-index.mq", name));
+        }
 
-            if (cstring_length(check))
-            {
+        removefile(INDEX);
 
-                char package[MESSAGE_PATHSIZE];
+    }
 
-                cstring_write_fmt(package, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
+}
 
-                if (system_run(source, "fetch -url \"%s/files/%s/pkg/%s.pkg\" -output \"%s\" %s", repository, release, name, package, check))
-                    install(source, package, volume);
+static unsigned int getname(unsigned int count, unsigned int index, char *name)
+{
 
-                removefile(package);
+    char *line = buffer_tindex(list, count, '\n', index);
 
-            }
+    if (line && line < list + count)
+    {
 
-            else
-            {
+        unsigned int length = buffer_findbyte(line, list + count - line, '\n');
 
-                channel_notify(source, MESSAGE_NOTIFY_ERROR, "No package %s in %s\n", name, release);
+        name[buffer_write(name, RECORD_NAMESIZE, line, length, 0)] = '\0';
 
-            }
+        return length;
 
-            removefile("mem:pkg-index.mq");
+    }
+
+    return 0;
+
+}
+
+static unsigned int listpackages(char *volume)
+{
+
+    unsigned int count = system_feed(0, 0, list, LISTSIZE, "ls \"%sdata/pkg\"", volume);
+    unsigned int total = 0;
+    unsigned int offset;
+    unsigned int length;
+
+    /* ls lists directories too, with a slash */
+    for (offset = 0; offset < count; offset += length)
+    {
+
+        length = buffer_findbyte(list + offset, count - offset, '\n') + 1;
+
+        if (length > 1 && offset + length <= count && list[offset + length - 2] != '/')
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < length; i++)
+                list[total++] = list[offset + i];
 
         }
 
     }
 
-    else
+    return total;
+
+}
+
+static unsigned int fetchall(unsigned int source, char *release, unsigned int count)
+{
+
+    char name[RECORD_NAMESIZE + 1];
+    unsigned int ok = 1;
+    unsigned int i;
+
+    for (i = 0; ok && i < BOOTFILES; i++)
+        ok = fetchfile(source, release, bootfiles[i].name, bootfiles[i].temp);
+
+    for (i = 0; ok && getname(count, i, name); i++)
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "This build has no release, choose one with -release <version>/<config>\n");
+        char package[MESSAGE_PATHSIZE];
+
+        ok = fetchpackage(source, release, name, package);
+
+    }
+
+    return ok;
+
+}
+
+static void removeall(unsigned int count)
+{
+
+    char name[RECORD_NAMESIZE + 1];
+    unsigned int i;
+
+    for (i = 0; i < BOOTFILES; i++)
+        removefile(bootfiles[i].temp);
+
+    for (i = 0; getname(count, i, name); i++)
+    {
+
+        char package[MESSAGE_PATHSIZE];
+
+        cstring_write_fmt(package, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
+        removefile(package);
+
+    }
+
+}
+
+static unsigned int writerelease(unsigned int source, char *path, char *release)
+{
+
+    unsigned int length = cstring_length(release);
+    unsigned int id;
+
+    removefile(path);
+
+    id = create(path, RECORD_TYPE_NORMAL);
+
+    if (id && fs_write(fs_auth(path), id, release, length, 0) == length)
+        return 1;
+
+    channel_notify(source, MESSAGE_NOTIFY_ERROR, "File could not be written: %s\n", path);
+
+    return 0;
+
+}
+
+static unsigned int keepbootfiles(unsigned int source, char *boot)
+{
+
+    unsigned int ok = 1;
+    unsigned int i;
+
+    for (i = 0; ok && i < BOOTFILES; i++)
+        ok = system_run(source, "cp \"%s%s\" \"%s%s.old\"", boot, bootfiles[i].name, boot, bootfiles[i].name);
+
+    return ok;
+
+}
+
+static unsigned int replacebootfiles(unsigned int source, char *boot)
+{
+
+    unsigned int ok = 1;
+    unsigned int i;
+
+    for (i = 0; ok && i < BOOTFILES; i++)
+        ok = system_run(source, "cp \"%s\" \"%s%s\"", bootfiles[i].temp, boot, bootfiles[i].name);
+
+    return ok;
+
+}
+
+static unsigned int installall(unsigned int source, unsigned int count, char *volume)
+{
+
+    char name[RECORD_NAMESIZE + 1];
+    unsigned int ok = 1;
+    unsigned int i;
+
+    for (i = 0; ok && getname(count, i, name); i++)
+    {
+
+        char package[MESSAGE_PATHSIZE];
+
+        cstring_write_fmt(package, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
+
+        ok = install(source, package, volume);
+
+    }
+
+    return ok;
+
+}
+
+static void update(unsigned int source, char *channel, char *volume)
+{
+
+    char *boot = config_getstring("boot");
+    char running[LINESIZE];
+    char installed[LINESIZE];
+    char latest[LINESIZE];
+    char path[MESSAGE_PATHSIZE];
+    char old[MESSAGE_PATHSIZE];
+
+    getrelease(running);
+    cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "%sfudge.release\\0", boot);
+    cstring_write_fmt(old, MESSAGE_PATHSIZE, 0, "%sfudge.old\\0", boot);
+
+    /* without the file the disk is taken to hold what is running, an empty one is from an update that was cut off */
+    if (exists(path, RECORD_TYPE_NORMAL))
+        terminate(installed, fs_read_path(path, installed, LINESIZE));
+    else
+        cstring_write_fmt(installed, LINESIZE, 0, "%s\\0", running);
+
+    if (!exists(boot, RECORD_TYPE_DIRECTORY))
+    {
+
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Volume not found: %s\n", boot);
+
+    }
+
+    else if (hasrelease(source, running) && fetchindex(source, channel, running + buffer_findbyte(running, cstring_length(running), '/') + 1))
+    {
+
+        terminate(latest, system_feed(0, 0, latest, LINESIZE, "mq -query . -format \"{version}/{config}\" " INDEX));
+
+        if (cstring_match(latest, installed))
+        {
+
+            channel_notify(source, MESSAGE_NOTIFY_INFO, (cstring_match(latest, running)) ? "Already at %s\n" : "%s is installed, restart to use it\n", latest);
+
+        }
+
+        else
+        {
+
+            unsigned int count = listpackages(volume);
+            unsigned int keep = cstring_match(installed, running) || (cstring_length(installed) && !exists(old, RECORD_TYPE_NORMAL));
+
+            if (fetchall(source, latest, count) && (!keep || keepbootfiles(source, boot)) && writerelease(source, path, "") && replacebootfiles(source, boot) && installall(source, count, volume) && writerelease(source, path, latest))
+                channel_notify(source, MESSAGE_NOTIFY_INFO, "Updated to %s, restart to use it\n", latest);
+
+            removeall(count);
+
+        }
+
+        removefile(INDEX);
 
     }
 
@@ -242,10 +487,17 @@ static void onmain(struct message *message)
 
     }
 
+    else if (cstring_length(config_getstring("update")))
+    {
+
+        update(message->source, config_getstring("update"), config_getstring("volume"));
+
+    }
+
     else
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: pkg -install <name>|<package>.pkg [-volume <volume>] [-release <version>/<config>]\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: pkg -install <name>|<package>.pkg [-volume <volume>] [-release <version>/<config>] or pkg -update stable|nightly\n");
 
     }
 

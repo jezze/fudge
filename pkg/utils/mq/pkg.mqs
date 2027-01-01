@@ -1,7 +1,9 @@
 {
   defaults {
     install ""
+    update ""
     volume "root:"
+    boot "boot:"
     repository "https://packages.fudgeos.com"
     release ""
     version "initrd:data/mq/version.mq"
