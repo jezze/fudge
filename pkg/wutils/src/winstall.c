@@ -90,37 +90,54 @@ static char *copyfile(char *from, char *to)
 
 }
 
+static unsigned int installdirectory(char *name)
+{
+
+    char path[PATHSIZE];
+    unsigned int target;
+    unsigned int parent;
+    unsigned int id;
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[volume], name);
+
+    target = fs_auth(path);
+    parent = (target) ? fs_walkparent(target, path) : 0;
+    id = (parent) ? fs_walk(target, 0, path) : 0;
+
+    if (parent && !id)
+        id = fs_create(target, parent, RECORD_TYPE_DIRECTORY, name, cstring_length(name));
+
+    if (!id)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not create %s\n", path);
+
+    return id;
+
+}
+
+static unsigned int installfile(char *from, char *name)
+{
+
+    char path[PATHSIZE];
+    char *failed;
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[volume], name);
+
+    failed = copyfile(from, path);
+
+    if (failed)
+        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not install %s from %s (%s)\n", path, from, failed);
+
+    return !failed;
+
+}
+
 static void install(unsigned int wm)
 {
 
-    char kernel[PATHSIZE];
-    char ramdisk[PATHSIZE];
-    char *failed;
-
-    cstring_write_fmt(kernel, PATHSIZE, 0, "%s:fudge\\0", volumes[volume]);
-    cstring_write_fmt(ramdisk, PATHSIZE, 0, "%s:fudge.cpio\\0", volumes[volume]);
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"disabled\"\n");
 
-    failed = copyfile(config_getstring("kernel"), kernel);
-
-    if (failed)
-    {
-
-        channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not install %s from %s (%s)\n", kernel, config_getstring("kernel"), failed);
-
-    }
-
-    else
-    {
-
-        failed = copyfile(config_getstring("ramdisk"), ramdisk);
-
-        if (failed)
-            channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not install %s from %s (%s)\n", ramdisk, config_getstring("ramdisk"), failed);
-        else
-            channel_notify(0, MESSAGE_NOTIFY_INFO, "Installed to %s:\n", volumes[volume]);
-
-    }
+    if (installfile(config_getstring("kernel"), "fudge") && installfile(config_getstring("ramdisk"), "fudge.cpio") && installdirectory("bin") && installfile(config_getstring("init"), "bin/init"))
+        channel_notify(0, MESSAGE_NOTIFY_INFO, "Installed to %s:\n", volumes[volume]);
 
     channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= install mode \"normal\"\n");
 
