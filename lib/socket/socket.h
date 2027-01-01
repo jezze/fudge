@@ -1,7 +1,7 @@
 #define SOCKET_MTUSIZE                  1518
 #define SOCKET_TCPSEGMENTSIZE           1400
 #define SOCKET_TCPMAXSEGMENT            1460
-#define SOCKET_TCPWINDOW                4096
+#define SOCKET_TCPWINDOW                ((PAGE_TASKLIMIT - 3) * SOCKET_TCPMAXSEGMENT)
 #define SOCKET_OPTIONSIZE               4
 
 struct socket_tcp
