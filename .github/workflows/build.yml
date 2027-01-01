@@ -124,3 +124,51 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "Fudge $GITHUB_REF_NAME" \
               --generate-notes
+
+  nightly:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: nightly
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+
+      - name: Package
+        run: |
+          mkdir release
+          cd artifacts
+          for dir in fudge-*
+          do
+              config=${dir#fudge-}
+              tar -czf "../release/fudge-nightly-$config.tar.gz" -C "$dir" .
+          done
+
+      - name: Update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          head=$(gh api "repos/$GH_REPO/commits/master" --jq .sha)
+          if [ "$head" != "$GITHUB_SHA" ]
+          then
+              echo "master has moved on to $head"
+              exit 0
+          fi
+          if gh release view nightly > /dev/null 2>&1
+          then
+              gh release upload nightly release/* --clobber
+              gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$GITHUB_SHA" -F force=true
+              gh release edit nightly --notes "Built from $GITHUB_SHA"
+          else
+              gh release create nightly release/* \
+                  --target "$GITHUB_SHA" \
+                  --prerelease \
+                  --title "Fudge nightly" \
+                  --notes "Built from $GITHUB_SHA"
+          fi
