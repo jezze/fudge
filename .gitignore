@@ -106,6 +106,7 @@ pkg/wutils/src/wdisk
 pkg/wutils/src/wedit
 pkg/wutils/src/wmonitor
 pkg/wutils/src/winstall
+pkg/wutils/src/wupdate
 pkg/wutils/src/wfile
 pkg/wutils/src/wconnect
 pkg/wutils/src/wsettings

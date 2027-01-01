@@ -49,6 +49,18 @@ L:=\
 include $(DIR_MK)/bin.mk
 
 B:=\
+    $(DIR_PKG)/wutils/src/wupdate \
+
+O:=\
+    $(DIR_PKG)/wutils/src/wupdate.o \
+
+L:=\
+    $(DIR_LIB)/abi/abi.a \
+    $(DIR_LIB)/fudge/fudge.a \
+
+include $(DIR_MK)/bin.mk
+
+B:=\
     $(DIR_PKG)/wutils/src/wedit \
 
 O:=\

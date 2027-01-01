@@ -3,6 +3,7 @@ WUTILS_BIN:=\
     $(DIR_PKG)/wutils/src/wdisk \
     $(DIR_PKG)/wutils/src/wmonitor \
     $(DIR_PKG)/wutils/src/winstall \
+    $(DIR_PKG)/wutils/src/wupdate \
     $(DIR_PKG)/wutils/src/wedit \
     $(DIR_PKG)/wutils/src/wcalc \
     $(DIR_PKG)/wutils/src/wfile \
@@ -20,6 +21,7 @@ WUTILS_MQ:=\
     $(DIR_PKG)/wutils/mq/wdisk.mqs \
     $(DIR_PKG)/wutils/mq/wmonitor.mqs \
     $(DIR_PKG)/wutils/mq/winstall.mqs \
+    $(DIR_PKG)/wutils/mq/wupdate.mqs \
     $(DIR_PKG)/wutils/mq/wedit.mqs \
     $(DIR_PKG)/wutils/mq/wcalc.mqs \
     $(DIR_PKG)/wutils/mq/wfile.mqs \
@@ -43,6 +45,7 @@ WUTILS_ALFI:=\
     $(DIR_PKG)/wutils/alfi/wfile.alfi \
     $(DIR_PKG)/wutils/alfi/wimage.alfi \
     $(DIR_PKG)/wutils/alfi/winstall.alfi \
+    $(DIR_PKG)/wutils/alfi/wupdate.alfi \
     $(DIR_PKG)/wutils/alfi/wmonitor.alfi \
     $(DIR_PKG)/wutils/alfi/wsettings.alfi \
     $(DIR_PKG)/wutils/alfi/wshell.alfi \

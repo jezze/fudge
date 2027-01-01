@@ -1,0 +1,6 @@
+{
+  defaults {
+    version "initrd:data/mq/version.mq"
+    wm-service "wm"
+  }
+}

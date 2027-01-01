@@ -35,5 +35,6 @@
 @ apps disks run "initrd:bin/wdisk" label "Disk Manager"
 @ apps monitor run "initrd:bin/wmonitor" label "System Monitor"
 @ apps install run "initrd:bin/winstall" label "Install"
+@ apps update run "initrd:bin/wupdate" label "Update"
 @ hosts connect run "initrd:bin/wconnect" label "Connect..."
 @ hosts hello run "initrd:bin/wconnect -url http://tools.fudgeos.com/hello.alfi" label "Hello World (fudgeos.com)"
