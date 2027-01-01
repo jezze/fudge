@@ -182,7 +182,16 @@ static unsigned int fetchfile(unsigned int source, char *release, char *name, ch
     terminate(check, system_feed(0, 0, check, LINESIZE, "mq -query \".files[path=%s]\" -format \"-size {size} -sha256 {sha256}\" " INDEX, name));
 
     if (cstring_length(check))
+    {
+
+        char *digits = check + cstring_length("-size ");
+        unsigned int size = (cstring_read_value(digits, buffer_findbyte(digits, cstring_length(digits), ' '), 10) + 1023) / 1024;
+
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "Fetching %s (%u KB)\n", name, &size);
+
         return system_run(source, "fetch -url \"%s/files/%s/%s\" -output \"%s\" %s", config_getstring("repository"), release, name, path, check);
+
+    }
 
     channel_notify(source, MESSAGE_NOTIFY_ERROR, "No %s in %s\n", name, release);
 
@@ -434,8 +443,15 @@ static void update(unsigned int source, char *channel, char *volume)
             unsigned int count = listpackages(volume);
             unsigned int keep = cstring_match(installed, running) || (cstring_length(installed) && !exists(old, RECORD_TYPE_NORMAL));
 
-            if (fetchall(source, latest, count) && (!keep || keepbootfiles(source, boot)) && writerelease(source, path, "") && replacebootfiles(source, boot) && installall(source, count, volume) && writerelease(source, path, latest))
-                channel_notify(source, MESSAGE_NOTIFY_INFO, "Updated to %s, restart to use it\n", latest);
+            if (fetchall(source, latest, count))
+            {
+
+                channel_send_fmt(source, MESSAGE_TYPE_DATA, "Installing %s, do not turn off\n", latest);
+
+                if ((!keep || keepbootfiles(source, boot)) && writerelease(source, path, "") && replacebootfiles(source, boot) && installall(source, count, volume) && writerelease(source, path, latest))
+                    channel_notify(source, MESSAGE_NOTIFY_INFO, "Updated to %s, restart to use it\n", latest);
+
+            }
 
             removeall(count);
 
