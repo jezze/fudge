@@ -53,8 +53,9 @@ jobs:
 
       - name: Collect
         run: |
-          mkdir out
+          mkdir -p out/bin
           cp fudge fudge.cpio out
+          cp pkg/utils/src/init out/bin
           if [ -f fudge.iso ]; then cp fudge.iso out; fi
           if [ -f fs-uae/hd/fudgeboot ]; then cp fs-uae/hd/fudgeboot out; fi
 
