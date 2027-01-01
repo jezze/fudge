@@ -2,6 +2,7 @@
   defaults {
     install ""
     update ""
+    latest ""
     volume "root:"
     boot "boot:"
     repository "https://packages.fudgeos.com"

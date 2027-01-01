@@ -398,6 +398,40 @@ static unsigned int installall(unsigned int source, unsigned int count, char *vo
 
 }
 
+static unsigned int fetchlatest(unsigned int source, char *channel, char *running, char *latest)
+{
+
+    if (hasrelease(source, running) && fetchindex(source, channel, running + buffer_findbyte(running, cstring_length(running), '/') + 1))
+    {
+
+        terminate(latest, system_feed(0, 0, latest, LINESIZE, "mq -query . -format \"{version}/{config}\" " INDEX));
+
+        return 1;
+
+    }
+
+    return 0;
+
+}
+
+static void showlatest(unsigned int source, char *channel)
+{
+
+    char running[LINESIZE];
+    char latest[LINESIZE];
+
+    getrelease(running);
+
+    if (fetchlatest(source, channel, running, latest))
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", latest);
+        removefile(INDEX);
+
+    }
+
+}
+
 static void update(unsigned int source, char *channel, char *volume)
 {
 
@@ -425,10 +459,8 @@ static void update(unsigned int source, char *channel, char *volume)
 
     }
 
-    else if (hasrelease(source, running) && fetchindex(source, channel, running + buffer_findbyte(running, cstring_length(running), '/') + 1))
+    else if (fetchlatest(source, channel, running, latest))
     {
-
-        terminate(latest, system_feed(0, 0, latest, LINESIZE, "mq -query . -format \"{version}/{config}\" " INDEX));
 
         if (cstring_match(latest, installed))
         {
@@ -510,10 +542,17 @@ static void onmain(struct message *message)
 
     }
 
+    else if (cstring_length(config_getstring("latest")))
+    {
+
+        showlatest(message->source, config_getstring("latest"));
+
+    }
+
     else
     {
 
-        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: pkg -install <name>|<package>.pkg [-volume <volume>] [-release <version>/<config>] or pkg -update stable|nightly\n");
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Usage: pkg -install <name>|<package>.pkg [-volume <volume>] [-release <version>/<config>] or pkg -update|-latest stable|nightly\n");
 
     }
 
