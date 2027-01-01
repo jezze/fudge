@@ -3,7 +3,7 @@
 #include "pool.h"
 #include "page.h"
 
-#if PAGE_TASKLIMIT * (POOL_TASKS - 1) > PAGE_COUNT
+#if PAGE_TASKLIMIT * PAGE_ACCOUNTS * (POOL_TASKS - 1) > PAGE_COUNT
 #error "The page pool is smaller than every task at its limit"
 #endif
 
@@ -19,7 +19,7 @@ struct pagerow
 
 static struct pagerow rows[PAGE_COUNT + 1];
 static struct task *waiting[POOL_TASKS];
-static unsigned int charged[POOL_TASKS];
+static unsigned int charged[PAGE_ACCOUNTS][POOL_TASKS];
 static unsigned long base;
 static struct list free;
 static struct spinlock spinlock;
@@ -52,17 +52,17 @@ static void *getaddress(unsigned int page)
 
 }
 
-static unsigned int canalloc(struct task *task, unsigned int keep)
+static unsigned int canalloc(struct task *task, unsigned int account)
 {
 
-    return free.count && charged[task->id] + keep < PAGE_TASKLIMIT;
+    return free.count && charged[account][task->id] < PAGE_TASKLIMIT;
 
 }
 
-static unsigned int allocpage(struct task *task, unsigned int keep)
+static unsigned int allocpage(struct task *task, unsigned int account)
 {
 
-    if (canalloc(task, keep))
+    if (canalloc(task, account))
     {
 
         struct list_item *item = free.head;
@@ -70,8 +70,9 @@ static unsigned int allocpage(struct task *task, unsigned int keep)
 
         list_remove_unsafe(&free, item);
 
-        charged[task->id]++;
+        charged[account][task->id]++;
         rows[message->page].info.origin = task->id;
+        rows[message->page].info.account = account;
         rows[message->page].info.owner = task->id;
 
         return message->page;
@@ -116,9 +117,10 @@ static void freepage(unsigned int page)
 {
 
     if (rows[page].info.origin)
-        charged[rows[page].info.origin]--;
+        charged[rows[page].info.account][rows[page].info.origin]--;
 
     rows[page].info.origin = 0;
+    rows[page].info.account = 0;
     rows[page].info.owner = 0;
     rows[page].info.queued = 0;
     rows[page].box = 0;
@@ -171,14 +173,14 @@ struct page_info *page_getinfo(unsigned int page)
 
 }
 
-unsigned int page_alloc(struct task *task, unsigned int keep)
+unsigned int page_alloc(struct task *task, unsigned int account)
 {
 
     unsigned int page;
 
     spinlock_acquire(&spinlock);
 
-    page = allocpage(task, keep);
+    page = allocpage(task, account);
 
     spinlock_release(&spinlock);
 
@@ -191,7 +193,7 @@ void page_wait(struct task *task)
 
     spinlock_acquire(&spinlock);
 
-    if (!canalloc(task, 0))
+    if (!canalloc(task, PAGE_SENT))
     {
 
         waiting[task->id] = task;
@@ -312,7 +314,8 @@ void page_untask(struct task *task)
 
     }
 
-    charged[task->id] = 0;
+    charged[PAGE_SENT][task->id] = 0;
+    charged[PAGE_RECEIVED][task->id] = 0;
 
     spinlock_release(&spinlock);
 
