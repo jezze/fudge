@@ -148,8 +148,18 @@ then
     exit 2
 fi
 
-count=$(tr -d '\r\003' < "${log}" | grep -ac "^\(not \)\?ok " || true)
-failed=$(tr -d '\r\003' < "${log}" | grep -a "^not ok " | grep -avc " # TODO " || true)
+# the kernel can write in the middle of a result, so what counts is what the runner says at the end
+count=$(tr -d '\r\003' < "${log}" | sed -n 's/^1\.\.\([0-9][0-9]*\)$/\1/p' | tail -n 1)
+failed=$(tr -d '\r\003' < "${log}" | sed -n 's/^# \([0-9][0-9]*\) failed$/\1/p' | tail -n 1)
+printed=$(tr -d '\r\003' < "${log}" | grep -ac "^\(not \)\?ok " || true)
+
+if test -z "${count}" || test -z "${failed}"
+then
+    echo "Bail out! No result from the runner on ${arch}-${platform} smp ${smp}"
+    exit 2
+fi
+
+test "${printed}" -eq "${count}" || echo "# results not shown, mixed with other output: $((count - printed))"
 
 # the host's own checks follow the runner's tests
 check() {

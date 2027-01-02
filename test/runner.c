@@ -193,6 +193,7 @@ static unsigned int run(unsigned int id, char *name)
 static void onmain(struct message *message)
 {
 
+    unsigned int failed = 0;
     unsigned int i;
 
     output = channel_lookup("console/0");
@@ -215,6 +216,8 @@ static void onmain(struct message *message)
             if (tests[i].known)
             {
 
+                failed++;
+
                 channel_send_fmt(output, MESSAGE_TYPE_DATA, "not ok %u - %s\n", &number, tests[i].name);
                 channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s passed, take it off the known list\n", tests[i].name);
 
@@ -233,9 +236,20 @@ static void onmain(struct message *message)
         {
 
             if (tests[i].known)
+            {
+
                 channel_send_fmt(output, MESSAGE_TYPE_DATA, "not ok %u - %s # TODO %s\n", &number, tests[i].name, tests[i].known);
+
+            }
+
             else
+            {
+
+                failed++;
+
                 channel_send_fmt(output, MESSAGE_TYPE_DATA, "not ok %u - %s\n", &number, tests[i].name);
+
+            }
 
             if (result == RESULT_HANG)
                 channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %s hung\n", tests[i].name);
@@ -244,6 +258,7 @@ static void onmain(struct message *message)
 
     }
 
+    channel_send_fmt(output, MESSAGE_TYPE_DATA, "# %u failed\n", &failed);
     channel_send_fmt(output, MESSAGE_TYPE_DATA, "1..%u\n", &i);
 
 }
