@@ -10,8 +10,10 @@ O:=\
     $(DIR_PKG)/asm/src/input.o \
     $(DIR_PKG)/asm/src/line.o \
     $(DIR_PKG)/asm/src/num.o \
+    $(DIR_PKG)/asm/src/riscv.o \
     $(DIR_PKG)/asm/src/section.o \
     $(DIR_PKG)/asm/src/symbol.o \
+    $(DIR_PKG)/asm/src/template.o \
     $(DIR_PKG)/asm/src/x86.o \
 
 L:=\
