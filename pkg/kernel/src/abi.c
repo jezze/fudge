@@ -253,6 +253,15 @@ static unsigned int placefrom(struct mailbox *mailbox, unsigned int target, stru
 
 }
 
+static void staynear(struct task *task, struct mailbox *mailbox, struct mailbox *target)
+{
+
+    /* a task that asks waits for the answer, and one that has answered its last message waits for the next */
+    if (target && target->task)
+        target->task->near = (mailbox->ichannel || (target->ichannel && !mailbox->queued.count)) ? task->id : 0;
+
+}
+
 static unsigned int place(unsigned int itask, void *stack)
 {
 
@@ -274,6 +283,9 @@ static unsigned int place(unsigned int itask, void *stack)
 
             message.page = args->page;
             status = placefrom(mailbox, args->target, &message);
+
+            if (status == MESSAGE_OK)
+                staynear(task, mailbox, pool_getnodemailbox(args->target));
 
             if ((status & ~MESSAGE_KERNEL) == MESSAGE_RETRY)
                 task_signal(task, TASK_SIGNAL_YIELD);

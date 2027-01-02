@@ -113,8 +113,23 @@ static void corekick(unsigned int icore)
 static void coreassign(unsigned int itask)
 {
 
-    unsigned int icore = findidle();
-    struct core *core;
+    struct task *task = pool_gettask(itask);
+    unsigned int near = task->near;
+    struct core *core = coreget();
+    unsigned int icore;
+
+    task->near = 0;
+
+    if (near && near == core->itask && core->state == CORE_STATE_ACTIVE)
+    {
+
+        pool_placetaskfirst(itask, &core->fresh);
+
+        return;
+
+    }
+
+    icore = findidle();
 
     if (icore == POOL_CORES)
         icore = findworn();

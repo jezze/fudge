@@ -40,6 +40,7 @@ struct task
     unsigned int code;
     unsigned int busy;
     unsigned int ticks;
+    unsigned int near;
     unsigned int imailbox[MESSAGE_CHANNELS];
 
 };
