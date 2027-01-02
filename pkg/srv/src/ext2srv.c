@@ -724,6 +724,24 @@ static unsigned int opennodes(struct ext2_blockgroup *bg, unsigned int igroup)
 
 }
 
+static unsigned int markunused(unsigned char *bitmap, unsigned int count)
+{
+
+    unsigned int i = 0;
+
+    while (i < count && bitmap[i / 8] == 0xFF)
+        i += 8;
+
+    while (i < count && (bitmap[i / 8] & (1 << (i % 8))))
+        i++;
+
+    if (i < count)
+        bitmap[i / 8] |= 1 << (i % 8);
+
+    return i;
+
+}
+
 static unsigned int allocblockgroup(unsigned int blockgroup)
 {
 
@@ -739,31 +757,23 @@ static unsigned int allocblockgroup(unsigned int blockgroup)
 
         copymeta(bg.blockUsageAddress);
 
-        for (i = 0; i < sb.blockCountGroup; i++)
+        i = markunused(bitmap, sb.blockCountGroup);
+
+        if (i < sb.blockCountGroup)
         {
 
-            unsigned int index = i / 8;
-            unsigned int bit = 1 << (i % 8);
+            writemeta(bg.blockUsageAddress);
+            setblockusagechecksum(&bg, bitmap);
 
-            if (!(bitmap[index] & bit))
-            {
+            bg.blockCountUnalloc--;
 
-                bitmap[index] |= bit;
+            writeblockgroup(&bg, blockgroup);
 
-                writemeta(bg.blockUsageAddress);
-                setblockusagechecksum(&bg, bitmap);
+            sb.blockCountUnalloc--;
 
-                bg.blockCountUnalloc--;
+            writesuperblock();
 
-                writeblockgroup(&bg, blockgroup);
-
-                sb.blockCountUnalloc--;
-
-                writesuperblock();
-
-                return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
-
-            }
+            return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
 
         }
 
@@ -788,34 +798,26 @@ static unsigned int allocnodegroup(unsigned int igroup)
 
         copymeta(bg.nodeUsageAddress);
 
-        for (i = 0; i < sb.nodeCountGroup; i++)
+        i = markunused(bitmap, sb.nodeCountGroup);
+
+        if (i < sb.nodeCountGroup)
         {
 
-            unsigned int index = i / 8;
-            unsigned int bit = 1 << (i % 8);
+            writemeta(bg.nodeUsageAddress);
+            setnodeusagechecksum(&bg, bitmap);
 
-            if (!(bitmap[index] & bit))
-            {
+            bg.nodeCountUnalloc--;
 
-                bitmap[index] |= bit;
+            if (hasgroupchecksums() && i >= sb.nodeCountGroup - bg.nodeCountUnused)
+                bg.nodeCountUnused = sb.nodeCountGroup - i - 1;
 
-                writemeta(bg.nodeUsageAddress);
-                setnodeusagechecksum(&bg, bitmap);
+            writeblockgroup(&bg, igroup);
 
-                bg.nodeCountUnalloc--;
+            sb.nodeCountUnalloc--;
 
-                if (hasgroupchecksums() && i >= sb.nodeCountGroup - bg.nodeCountUnused)
-                    bg.nodeCountUnused = sb.nodeCountGroup - i - 1;
+            writesuperblock();
 
-                writeblockgroup(&bg, igroup);
-
-                sb.nodeCountUnalloc--;
-
-                writesuperblock();
-
-                return igroup * sb.nodeCountGroup + i + 1;
-
-            }
+            return igroup * sb.nodeCountGroup + i + 1;
 
         }
 
