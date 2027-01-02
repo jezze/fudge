@@ -2555,22 +2555,37 @@ static void freeindirect(unsigned int block, unsigned int depth)
 {
 
     unsigned int table[EXT2_MAXBLOCKSIZE / 4];
+    unsigned int count;
     unsigned int i;
 
     buffer_copy(table, readmeta(block), blocksize);
 
-    for (i = 0; i < blocksize / 4; i++)
+    for (i = 0; i < blocksize / 4; i += count)
     {
 
         unsigned int entry = ext2_read32(&table[i]);
+
+        count = 1;
 
         if (!entry)
             continue;
 
         if (depth > 1)
+        {
+
             freeindirect(entry, depth - 1);
+
+        }
+
         else
-            freeblocks(entry, 1);
+        {
+
+            while (i + count < blocksize / 4 && ext2_read32(&table[i + count]) == entry + count)
+                count++;
+
+            freeblocks(entry, count);
+
+        }
 
     }
 
