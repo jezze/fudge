@@ -5,9 +5,27 @@
 #define ROOT                            1
 #define NAMESIZE                        768
 #define UNITSIZE                        260
+#define CACHESLOTS                      32
+#define SYNCDELAY                       100
+
+struct cacheslot
+{
+
+    unsigned int sector;
+    unsigned int count;
+    unsigned int used;
+    unsigned int dirty;
+    unsigned char data[PAGE_SIZE];
+
+};
 
 static struct message_blockinfo blockinfo;
+static struct cacheslot cache[CACHESLOTS];
+static unsigned int cacheclock;
+static unsigned int dirty;
+static unsigned int armed;
 static char *blockbuffer;
+static char *syncbuffer;
 static unsigned int block;
 static unsigned int partsector;
 static unsigned int sectorsize;
@@ -21,15 +39,17 @@ static unsigned int fattype;
 static unsigned int fatcount;
 static unsigned int fatsize;
 static unsigned int clustercount;
+static unsigned int sectorcount;
 static unsigned int fsinfo;
 static unsigned int cachefirst;
 static unsigned int cacheindex;
 static unsigned int cachecluster;
 static unsigned int nextfree;
 static unsigned int clock;
+static unsigned int timer;
 static unsigned int failed;
 
-static void sendblockrequest(unsigned int event, unsigned int reply, unsigned int sector, unsigned int count)
+static void sendblockrequest(unsigned int event, unsigned int reply, void *buffer, unsigned int sector, unsigned int count)
 {
 
     if (!failed)
@@ -40,7 +60,7 @@ static void sendblockrequest(unsigned int event, unsigned int reply, unsigned in
 
         request.sector = partsector + sector * (sectorsize / MESSAGE_SECTORSIZE);
         request.count = count * sectorsize;
-        request.page = page_number(blockbuffer);
+        request.page = page_number(buffer);
 
         if (!channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response) || response.count < request.count)
             failed = 1;
@@ -52,7 +72,7 @@ static void sendblockrequest(unsigned int event, unsigned int reply, unsigned in
 static void *readsectors(unsigned int sector, unsigned int count)
 {
 
-    sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, sector, count);
+    sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, blockbuffer, sector, count);
 
     if (failed)
         buffer_clear(blockbuffer, PAGE_SIZE);
@@ -61,24 +81,194 @@ static void *readsectors(unsigned int sector, unsigned int count)
 
 }
 
+static void updatecache(unsigned int sector, unsigned int count)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CACHESLOTS; i++)
+    {
+
+        struct cacheslot *slot = &cache[i];
+        unsigned int first = (slot->sector > sector) ? slot->sector : sector;
+        unsigned int last = (slot->sector + slot->count < sector + count) ? slot->sector + slot->count : sector + count;
+
+        if (first < last)
+            buffer_copy(slot->data + (first - slot->sector) * sectorsize, blockbuffer + (first - sector) * sectorsize, (last - first) * sectorsize);
+
+    }
+
+}
+
 static void writesectors(unsigned int sector, unsigned int count)
 {
 
-    sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, sector, count);
+    sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, blockbuffer, sector, count);
+
+    if (!failed)
+        updatecache(sector, count);
+
+}
+
+static void sync(void)
+{
+
+    while (dirty && !failed)
+    {
+
+        struct cacheslot *next = 0;
+        unsigned int i;
+
+        /* lowest first, so that the table is written before the directories */
+        for (i = 0; i < CACHESLOTS; i++)
+        {
+
+            if (cache[i].dirty && (!next || cache[i].sector < next->sector))
+                next = &cache[i];
+
+        }
+
+        if (next)
+        {
+
+            buffer_copy(syncbuffer, next->data, next->count * sectorsize);
+            sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, syncbuffer, next->sector, next->count);
+
+            next->dirty = failed;
+
+        }
+
+        else
+        {
+
+            dirty = 0;
+
+        }
+
+    }
+
+}
+
+static void delaysync(void)
+{
+
+    if (dirty && !armed)
+    {
+
+        struct message_timerrequest request;
+
+        request.id = 0;
+        request.ms = SYNCDELAY;
+        request.repeat = 0;
+        armed = timer && channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request);
+
+        if (!armed)
+            sync();
+
+    }
+
+}
+
+static struct cacheslot *findslot(unsigned int sector)
+{
+
+    unsigned int i;
+
+    for (i = 0; i < CACHESLOTS; i++)
+    {
+
+        struct cacheslot *slot = &cache[i];
+
+        if (sector >= slot->sector && sector < slot->sector + slot->count)
+        {
+
+            slot->used = ++cacheclock;
+
+            return slot;
+
+        }
+
+    }
+
+    return 0;
+
+}
+
+static struct cacheslot *takeslot(void)
+{
+
+    struct cacheslot *slot = &cache[0];
+    unsigned int i;
+
+    for (i = 1; i < CACHESLOTS; i++)
+    {
+
+        if (cache[i].used < slot->used)
+            slot = &cache[i];
+
+    }
+
+    if (slot->dirty)
+        sync();
+
+    return slot;
 
 }
 
 static void *readsector(unsigned int sector)
 {
 
-    return readsectors(sector, 1);
+    struct cacheslot *slot = findslot(sector);
+
+    if (!slot)
+    {
+
+        unsigned int count = PAGE_SIZE / sectorsize;
+        unsigned int first = sector - sector % count;
+
+        if (sector >= sectorcount)
+        {
+
+            buffer_clear(blockbuffer, PAGE_SIZE);
+
+            return blockbuffer;
+
+        }
+
+        if (count > sectorcount - first)
+            count = sectorcount - first;
+
+        slot = takeslot();
+
+        readsectors(first, count);
+
+        if (failed)
+            return blockbuffer;
+
+        buffer_copy(slot->data, blockbuffer, count * sectorsize);
+
+        slot->sector = first;
+        slot->count = count;
+        slot->used = ++cacheclock;
+
+    }
+
+    return slot->data + (sector - slot->sector) * sectorsize;
 
 }
 
 static void writesector(unsigned int sector)
 {
 
-    writesectors(sector, 1);
+    struct cacheslot *slot = findslot(sector);
+
+    if (slot && !failed)
+    {
+
+        slot->dirty = 1;
+        dirty = 1;
+
+    }
 
 }
 
@@ -258,17 +448,10 @@ static unsigned int allocate(void)
         if (!used)
         {
 
-            unsigned int chunk = PAGE_SIZE / sectorsize;
-            unsigned int i;
-
             nextfree = cluster - 1;
 
             setcluster(cluster, FAT_CLUSTER_MASK);
             addfree(0, 1);
-            buffer_clear(blockbuffer, (clustersize < PAGE_SIZE) ? clustersize : PAGE_SIZE);
-
-            for (i = 0; i < clustersize / sectorsize; i += chunk)
-                writesectors(clustersector(cluster) + i, (clustersize / sectorsize - i < chunk) ? clustersize / sectorsize - i : chunk);
 
             return cluster;
 
@@ -277,6 +460,19 @@ static unsigned int allocate(void)
     }
 
     return 0;
+
+}
+
+static void clearcluster(unsigned int cluster)
+{
+
+    unsigned int chunk = PAGE_SIZE / sectorsize;
+    unsigned int i;
+
+    buffer_clear(blockbuffer, PAGE_SIZE);
+
+    for (i = 0; i < clustersize / sectorsize; i += chunk)
+        writesectors(clustersector(cluster) + i, (clustersize / sectorsize - i < chunk) ? clustersize / sectorsize - i : chunk);
 
 }
 
@@ -977,8 +1173,19 @@ static unsigned int getdirsector(unsigned int first, unsigned int offset)
 
     unsigned int sector = findsector(first, offset);
 
-    if (!sector && findcluster(first, offset / clustersize, 1))
+    if (!sector)
+    {
+
+        unsigned int cluster = findcluster(first, offset / clustersize, 1);
+
+        if (!cluster)
+            return 0;
+
+        clearcluster(cluster);
+
         sector = findsector(first, offset);
+
+    }
 
     return sector;
 
@@ -1360,6 +1567,8 @@ static unsigned int createfile(unsigned int parent, unsigned int type, char *nam
                 if (!cluster)
                     return 0;
 
+                clearcluster(cluster);
+
                 entry.attributes = FAT_ATTRIBUTE_DIRECTORY;
 
                 fat_write16(&entry.clusterhigh, cluster >> 16);
@@ -1651,6 +1860,21 @@ static void recover(void)
     if (failed)
     {
 
+        unsigned int i;
+
+        failed = 0;
+
+        sync();
+
+        for (i = 0; i < CACHESLOTS; i++)
+        {
+
+            cache[i].count = 0;
+            cache[i].dirty = 0;
+
+        }
+
+        dirty = 0;
         failed = 0;
 
         resetcache();
@@ -1668,6 +1892,8 @@ static void oncreaterequest(struct message *message)
     recover();
 
     response.id = (request) ? createfile((request->parent) ? request->parent : ROOT, request->type, (char *)(request + 1), request->count) : 0;
+
+    delaysync();
 
     if (failed)
         response.id = 0;
@@ -1714,6 +1940,8 @@ static void onremoverequest(struct message *message)
     recover();
 
     response.status = (request) ? removenode(request->parent, request->id) : 0;
+
+    delaysync();
 
     if (failed)
         response.status = 0;
@@ -1768,6 +1996,8 @@ static void onwriterequest(struct message *message)
 
     response.count = (data) ? writefile(request->id, request->offset, (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE, data) : 0;
 
+    delaysync();
+
     if (failed)
         response.count = 0;
 
@@ -1798,6 +2028,16 @@ static void oninfo(struct message *message)
 
 }
 
+static void ontimerexpire(struct message *message)
+{
+
+    armed = 0;
+
+    recover();
+    sync();
+
+}
+
 static void onchange(struct message *message)
 {
 
@@ -1811,6 +2051,7 @@ static void onmain(struct message *message)
 
     block = channel_lookup(config_getstring("block-service"));
     clock = channel_lookup(config_getstring("clock-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
     partsector = config_getdecimal("partsector");
 
     if (block)
@@ -1825,7 +2066,7 @@ static void onmain(struct message *message)
 
             sectorsize = 512;
 
-            buffer_copy(&fat, readsector(0), sizeof (struct fat));
+            buffer_copy(&fat, readsectors(0, 1), sizeof (struct fat));
 
             if (fat_validate(&fat))
             {
@@ -1844,6 +2085,7 @@ static void onmain(struct message *message)
                 datastart = rootstart + rootsectors;
                 clusters = (total - datastart) / fat.sectors_per_cluster;
                 clustercount = clusters + 2;
+                sectorcount = total;
                 fattype = (!fat_read16(&fat.table_size_16)) ? 32 : (clusters < 4085) ? 12 : 16;
                 rootcluster = (fattype == 32) ? fat_read32(&fat32->root_cluster) : 0;
                 fsinfo = (fattype == 32) ? fat_read16(&fat32->fat_info) : 0;
@@ -1855,6 +2097,7 @@ static void onmain(struct message *message)
                     {
 
                         channel_hold();
+                        sync();
 
                     }
 
@@ -1888,6 +2131,7 @@ void init(void)
 {
 
     blockbuffer = page_alloc();
+    syncbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
@@ -1897,6 +2141,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);
     channel_bind(MESSAGE_TYPE_WALKREQUEST, onwalkrequest);
     channel_bind(MESSAGE_TYPE_WRITEREQUEST, onwriterequest);
+    channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 
 }
 

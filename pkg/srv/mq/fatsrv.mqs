@@ -3,6 +3,7 @@
     service "fat"
     block-service "block/0"
     clock-service "clock/0"
+    timer-service "timer/0"
     partsector "0"
   }
 }
