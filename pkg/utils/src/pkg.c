@@ -12,6 +12,7 @@ static struct bootfile {char *name; char *temp;} bootfiles[BOOTFILES] = {
     {"bin/init", "mem:pkg-init"}
 };
 static char list[LISTSIZE];
+static struct step {unsigned int number; unsigned int total;} step;
 
 static unsigned int exists(char *path, unsigned int type)
 {
@@ -52,6 +53,33 @@ static void createdirectory(char *path)
 
     if (!exists(path, RECORD_TYPE_DIRECTORY))
         create(path, RECORD_TYPE_DIRECTORY);
+
+}
+
+static char *getprogress(void)
+{
+
+    return (cstring_length(config_getstring("progress"))) ? "-progress 1" : "";
+
+}
+
+static void showstep(unsigned int source, char *action, char *name, unsigned int size)
+{
+
+    unsigned int kilobytes = (size + 1023) / 1024;
+
+    channel_send_fmt(source, MESSAGE_TYPE_DATA, "step action \"%s\" name \"%s\" size \"%u\" number \"%u\" total \"%u\"\n", action, name, &kilobytes, &step.number, &step.total);
+
+}
+
+static unsigned int getsize(char *path)
+{
+
+    unsigned int target = fs_auth(path);
+    unsigned int id = (target) ? fs_walk(target, 0, path) : 0;
+    struct record record;
+
+    return (id && fs_stat(target, id, &record)) ? record.size : 0;
 
 }
 
@@ -106,7 +134,7 @@ static unsigned int install(unsigned int source, char *package, char *volume)
             system_run(0, "zip \"%s\" mem:", package);
 
             if (exists(temp, RECORD_TYPE_NORMAL))
-                ok = system_run(source, "tar \"%s\" \"%s\"", temp, volume) && addrecord(source, name, base, volume);
+                ok = system_run(source, "tar \"%s\" \"%s\" %s", temp, volume, getprogress()) && addrecord(source, name, base, volume);
             else
                 channel_notify(source, MESSAGE_NOTIFY_ERROR, "Package could not be unpacked: %s\n", package);
 
@@ -174,7 +202,7 @@ static unsigned int fetchindex(unsigned int source, char *directory, char *name)
 
 }
 
-static unsigned int fetchfile(unsigned int source, char *release, char *name, char *path)
+static unsigned int fetchfile(unsigned int source, char *release, char *name, char *label, char *path)
 {
 
     char check[LINESIZE];
@@ -185,11 +213,25 @@ static unsigned int fetchfile(unsigned int source, char *release, char *name, ch
     {
 
         char *digits = check + cstring_length("-size ");
-        unsigned int size = (cstring_read_value(digits, buffer_findbyte(digits, cstring_length(digits), ' '), 10) + 1023) / 1024;
+        unsigned int size = cstring_read_value(digits, buffer_findbyte(digits, cstring_length(digits), ' '), 10);
 
-        channel_send_fmt(source, MESSAGE_TYPE_DATA, "Fetching %s (%u KB)\n", name, &size);
+        if (cstring_length(getprogress()))
+        {
 
-        return system_run(source, "fetch -url \"%s/files/%s/%s\" -output \"%s\" %s", config_getstring("repository"), release, name, path, check);
+            showstep(source, "Downloading", label, size);
+
+        }
+
+        else
+        {
+
+            size = (size + 1023) / 1024;
+
+            channel_send_fmt(source, MESSAGE_TYPE_DATA, "Fetching %s (%u KB)\n", name, &size);
+
+        }
+
+        return system_run(source, "fetch -url \"%s/files/%s/%s\" -output \"%s\" %s %s", config_getstring("repository"), release, name, path, check, getprogress());
 
     }
 
@@ -207,7 +249,7 @@ static unsigned int fetchpackage(unsigned int source, char *release, char *name,
     cstring_write_fmt(file, MESSAGE_PATHSIZE, 0, "pkg/%s.pkg\\0", name);
     cstring_write_fmt(path, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
 
-    return fetchfile(source, release, file, path);
+    return fetchfile(source, release, file, name, path);
 
 }
 
@@ -287,6 +329,17 @@ static unsigned int listpackages(char *volume)
 
 }
 
+static void startsteps(unsigned int count)
+{
+
+    char name[RECORD_NAMESIZE + 1];
+
+    step.number = 0;
+
+    for (step.total = 0; getname(count, step.total, name); step.total++);
+
+}
+
 static unsigned int fetchall(unsigned int source, char *release, unsigned int count)
 {
 
@@ -294,13 +347,17 @@ static unsigned int fetchall(unsigned int source, char *release, unsigned int co
     unsigned int ok = 1;
     unsigned int i;
 
+    startsteps(count);
+
     for (i = 0; ok && i < BOOTFILES; i++)
-        ok = fetchfile(source, release, bootfiles[i].name, bootfiles[i].temp);
+        ok = fetchfile(source, release, bootfiles[i].name, bootfiles[i].name, bootfiles[i].temp);
 
     for (i = 0; ok && getname(count, i, name); i++)
     {
 
         char package[MESSAGE_PATHSIZE];
+
+        step.number++;
 
         ok = fetchpackage(source, release, name, package);
 
@@ -383,12 +440,19 @@ static unsigned int installall(unsigned int source, unsigned int count, char *vo
     unsigned int ok = 1;
     unsigned int i;
 
+    startsteps(count);
+
     for (i = 0; ok && getname(count, i, name); i++)
     {
 
         char package[MESSAGE_PATHSIZE];
 
         cstring_write_fmt(package, MESSAGE_PATHSIZE, 0, "mem:%s.pkg\\0", name);
+
+        step.number++;
+
+        if (cstring_length(getprogress()))
+            showstep(source, "Installing", name, getsize(package));
 
         ok = install(source, package, volume);
 
@@ -478,7 +542,12 @@ static void update(unsigned int source, char *channel, char *volume)
             if (fetchall(source, latest, count))
             {
 
-                channel_send_fmt(source, MESSAGE_TYPE_DATA, "Installing %s, do not turn off\n", latest);
+                startsteps(count);
+
+                if (cstring_length(getprogress()))
+                    showstep(source, "Installing", "Boot files", 0);
+                else
+                    channel_send_fmt(source, MESSAGE_TYPE_DATA, "Installing %s, do not turn off\n", latest);
 
                 if ((!keep || keepbootfiles(source, boot)) && writerelease(source, path, "") && replacebootfiles(source, boot) && installall(source, count, volume) && writerelease(source, path, latest))
                     channel_notify(source, MESSAGE_NOTIFY_INFO, "Updated to %s, restart to use it\n", latest);

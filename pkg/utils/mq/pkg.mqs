@@ -3,6 +3,7 @@
     install ""
     update ""
     latest ""
+    progress ""
     volume "root:"
     boot "boot:"
     repository "https://packages.fudgeos.com"
