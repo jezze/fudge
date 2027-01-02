@@ -15,6 +15,7 @@
 + item id "row" in "rows" padding "1" spacing "2" onclick "package"
 + text in "row" valign "middle" label "{mark}"
 + text in "row" valign "middle" span "1" label "{name}"
++ text in "row" valign "middle" label "{size}"
 + layout id "bottom" in "base" flow "horizontal" spacing "2"
 + button id "install" in "bottom" mode "disabled" label "Install" onclick "install"
 + button id "update" in "bottom" mode "disabled" label "Update..." onclick "update"

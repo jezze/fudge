@@ -15,6 +15,7 @@ static unsigned int bootvolume;
 static unsigned int rootvolume;
 static char packages[PACKAGES][RECORD_NAMESIZE + 1];
 static unsigned int selected[PACKAGES];
+static unsigned int sizes[PACKAGES];
 static unsigned int npackages;
 static unsigned int busy;
 static unsigned char chunk[CHUNKSIZE];
@@ -290,7 +291,24 @@ static void sendvolumes(unsigned int wm)
 static void sendpackage(unsigned int wm, unsigned int index)
 {
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ packages %u mark \"%s\" name \"%s\"\n", &index, (selected[index]) ? "[x]" : "[ ]", packages[index]);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "@ packages %u mark \"%s\" name \"%s\" size \"%u KB\"\n", &index, (selected[index]) ? "[x]" : "[ ]", packages[index], &sizes[index]);
+
+}
+
+static unsigned int getsize(char *name)
+{
+
+    char path[PATHSIZE];
+    struct record record;
+    unsigned int target;
+    unsigned int id;
+
+    cstring_write_fmt(path, PATHSIZE, 0, "%s/%s.pkg\\0", config_getstring("packages"), name);
+
+    target = fs_auth(path);
+    id = (target) ? fs_walk(target, 0, path) : 0;
+
+    return (id && fs_stat(target, id, &record)) ? (record.size + 1023) / 1024 : 0;
 
 }
 
@@ -311,6 +329,7 @@ static void sendpackages(unsigned int wm)
         {
 
             selected[npackages] = 1;
+            sizes[npackages] = getsize(packages[npackages]);
 
             sendpackage(wm, npackages);
 
