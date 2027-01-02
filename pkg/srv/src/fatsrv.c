@@ -7,6 +7,7 @@
 #define UNITSIZE                        260
 #define CACHESLOTS                      32
 #define SYNCDELAY                       100
+#define AHEADPAGES                      4
 
 struct cacheslot
 {
@@ -26,6 +27,10 @@ static unsigned int dirty;
 static unsigned int armed;
 static char *blockbuffer;
 static char *syncbuffer;
+static char *aheadbuffer;
+static unsigned int aheadlimit;
+static unsigned int aheadsector;
+static unsigned int aheadcount;
 static unsigned int block;
 static unsigned int partsector;
 static unsigned int sectorsize;
@@ -107,6 +112,9 @@ static void writesectors(unsigned int sector, unsigned int count)
 
     if (!failed)
         updatecache(sector, count);
+
+    if (sector < aheadsector + aheadcount && sector + count > aheadsector)
+        aheadcount = 0;
 
 }
 
@@ -1101,6 +1109,35 @@ static unsigned int readdirectory(unsigned int root, unsigned int first, unsigne
 
 }
 
+static char *readahead(unsigned int cluster, unsigned int sector, unsigned int count, unsigned int left)
+{
+
+    if (sector < aheadsector || sector + count > aheadsector + aheadcount)
+    {
+
+        unsigned int length = (left + sectorsize - 1) / sectorsize;
+        unsigned int end;
+
+        if (length > aheadlimit / sectorsize)
+            length = aheadlimit / sectorsize;
+
+        for (end = clustersector(cluster + 1); end < sector + length && nextcluster(cluster) == cluster + 1; end += clustersize / sectorsize)
+            cluster++;
+
+        if (length > end - sector)
+            length = end - sector;
+
+        sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, aheadbuffer, sector, length);
+
+        aheadsector = sector;
+        aheadcount = (failed) ? 0 : length;
+
+    }
+
+    return aheadbuffer + (sector - aheadsector) * sectorsize;
+
+}
+
 static unsigned int readfile(unsigned int first, unsigned int size, unsigned int offset, unsigned int count, unsigned int capacity, void *data)
 {
 
@@ -1124,6 +1161,7 @@ static unsigned int readfile(unsigned int first, unsigned int size, unsigned int
         if (cluster)
         {
 
+            unsigned int sector = clustersector(cluster) + (offset % clustersize) / sectorsize;
             unsigned int length;
 
             for (length = clustersize - offset % clustersize; length < count; length += clustersize)
@@ -1140,7 +1178,7 @@ static unsigned int readfile(unsigned int first, unsigned int size, unsigned int
             if (count > length)
                 count = length;
 
-            return buffer_write(data, capacity, (char *)readsectors(clustersector(cluster) + (offset % clustersize) / sectorsize, (skip + count + sectorsize - 1) / sectorsize) + skip, count, 0);
+            return buffer_write(data, capacity, readahead(cluster, sector, (skip + count + sectorsize - 1) / sectorsize, skip + size - offset) + skip, count, 0);
 
         }
 
@@ -2064,6 +2102,9 @@ static void onmain(struct message *message)
 
             struct fat fat;
 
+            if (aheadlimit > blockinfo.limit)
+                aheadlimit = blockinfo.limit;
+
             sectorsize = 512;
 
             buffer_copy(&fat, readsectors(0, 1), sizeof (struct fat));
@@ -2132,6 +2173,17 @@ void init(void)
 
     blockbuffer = page_alloc();
     syncbuffer = page_alloc();
+    aheadlimit = AHEADPAGES * PAGE_SIZE;
+    aheadbuffer = page_allocrow(AHEADPAGES);
+
+    if (!aheadbuffer)
+    {
+
+        aheadlimit = PAGE_SIZE;
+        aheadbuffer = page_alloc();
+
+    }
+
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);

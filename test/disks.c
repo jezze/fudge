@@ -47,6 +47,24 @@ static unsigned int matches(unsigned int target, unsigned int id, unsigned int s
 
 }
 
+static unsigned int rewrite(unsigned int target, unsigned int id)
+{
+
+    /* what follows has been read ahead by now */
+    if (!fs_read(target, id, buffer.bytes, PAGE_SIZE, 0))
+        return 0;
+
+    buffer.bytes[0] = '!';
+
+    if (!fs_write(target, id, buffer.bytes, 1, PAGE_SIZE))
+        return 0;
+
+    buffer.bytes[0] = '\0';
+
+    return fs_read(target, id, buffer.bytes, PAGE_SIZE, PAGE_SIZE) && buffer.bytes[0] == '!';
+
+}
+
 static unsigned int writeback(char *path)
 {
 
@@ -72,7 +90,7 @@ static unsigned int writeback(char *path)
 
     }
 
-    return matches(target, id, WRITTEN);
+    return matches(target, id, WRITTEN) && rewrite(target, id);
 
 }
 
