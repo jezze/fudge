@@ -8,6 +8,7 @@
 #define PACKAGES                        32
 #define PACKAGELISTSIZE                 2048
 #define DIALOGSIZE                      2048
+#define PROGRESSSTEPS                   32
 #define CHUNKSIZE                       0x1000
 
 static char volumes[VOLUMES][VOLUMENAMESIZE];
@@ -51,7 +52,57 @@ static unsigned int createfile(unsigned int target, char *path)
 
 }
 
-static char *copyfile(char *from, char *to)
+static void openprogress(unsigned int wm)
+{
+
+    char dialog[DIALOGSIZE];
+    unsigned int count = 0;
+
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"progress-window\" label \"Installing\" onclose \"progressclose\"\n+ panel id \"progress-base\" in \"progress-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"number-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"number-left\" in \"number-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text id \"number-label\" in \"number-left\" valign \"middle\" label \"Package\"\n+ panel id \"number-right\" in \"number-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"number\" in \"number-right\" valign \"middle\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"current-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"current-left\" in \"current-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text id \"current-label\" in \"current-left\" valign \"middle\" label \"Installing\"\n+ panel id \"current-right\" in \"current-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"current\" in \"current-right\" valign \"middle\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"written-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"written-left\" in \"written-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text id \"written-label\" in \"written-left\" valign \"middle\" label \"Written\"\n+ panel id \"written-right\" in \"written-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"written\" in \"written-right\" valign \"middle\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"note-row\" in \"progress-base\" flow \"vertical-stretch\" padding \"3\" span \"1\"\n+ text id \"note\" in \"note-row\" label \"Do not turn off the computer\"\n+ layout id \"progress-bottom\" in \"progress-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"progress-close\" in \"progress-bottom\" mode \"disabled\" label \"Close\" onclick \"progressclose\"\n");
+
+    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
+
+    showing = 1;
+
+}
+
+static void closeprogress(unsigned int wm)
+{
+
+    if (showing)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- progress-window\n");
+
+    showing = 0;
+
+}
+
+static void showwritten(unsigned int wm, unsigned int count, unsigned int total)
+{
+
+    unsigned int written = count / 1024;
+    unsigned int size = (total + 1023) / 1024;
+
+    if (count == total)
+        written = size;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= written label \"%u of %u KB\"\n", &written, &size);
+
+}
+
+static unsigned int getdecimal(char *line, unsigned int length, char *key)
+{
+
+    struct line_value value = line_getvalue(line, length, key);
+
+    return (value.length) ? cstring_read_value(value.start, value.length, 10) : 0;
+
+}
+
+static char *copyfile(unsigned int wm, char *from, char *to)
 {
 
     unsigned int source = fs_auth(from);
@@ -59,13 +110,15 @@ static char *copyfile(char *from, char *to)
     unsigned int target = fs_auth(to);
     unsigned int targetid = (target && sourceid) ? createfile(target, to) : 0;
     unsigned int offset = 0;
+    struct record record;
 
-    if (sourceid)
+    if (sourceid && fs_stat(source, sourceid, &record))
     {
 
         if (targetid)
         {
 
+            unsigned int next = 0;
             unsigned int count;
 
             while ((count = fs_read(source, sourceid, chunk, CHUNKSIZE, offset)))
@@ -75,6 +128,15 @@ static char *copyfile(char *from, char *to)
                     return "write failed";
 
                 offset += count;
+
+                if (offset >= next || offset == record.size)
+                {
+
+                    showwritten(wm, offset, record.size);
+
+                    next = offset + record.size / PROGRESSSTEPS;
+
+                }
 
             }
 
@@ -124,7 +186,7 @@ static unsigned int installdirectory(char *name)
 
 }
 
-static unsigned int installfile(char *from, char *name)
+static unsigned int installfile(unsigned int wm, char *from, char *name)
 {
 
     char path[PATHSIZE];
@@ -132,7 +194,9 @@ static unsigned int installfile(char *from, char *name)
 
     cstring_write_fmt(path, PATHSIZE, 0, "%s:%s\\0", volumes[bootvolume], name);
 
-    failed = copyfile(from, path);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= current label \"%s\"\n= written label \"\"\n", name);
+
+    failed = copyfile(wm, from, path);
 
     if (failed)
         channel_notify(0, MESSAGE_NOTIFY_ERROR, "Could not install %s from %s (%s)\n", path, from, failed);
@@ -167,59 +231,67 @@ static void setmode(unsigned int wm, char *id, unsigned int enabled)
 
 }
 
-static void openprogress(unsigned int wm)
-{
-
-    char dialog[DIALOGSIZE];
-    unsigned int count = 0;
-
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"progress-window\" label \"Installing\" onclose \"progressclose\"\n+ panel id \"progress-base\" in \"progress-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"current-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"current-label\" in \"current-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"current-label\" valign \"middle\" label \"Installing\"\n+ panel id \"current-value\" in \"current-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"current\" in \"current-value\" valign \"middle\"\n");
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"done-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"done-label\" in \"done-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"done-label\" valign \"middle\" label \"Packages installed\"\n+ panel id \"done-value\" in \"done-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"done\" in \"done-value\" valign \"middle\"\n");
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"left-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"left-label\" in \"left-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text in \"left-label\" valign \"middle\" label \"Packages left\"\n+ panel id \"left-value\" in \"left-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"left\" in \"left-value\" valign \"middle\"\n");
-    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"progress-space\" in \"progress-base\" span \"1\"\n+ layout id \"progress-bottom\" in \"progress-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"progress-close\" in \"progress-bottom\" mode \"disabled\" label \"Close\" onclick \"progressclose\"\n");
-
-    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
-
-    showing = 1;
-
-}
-
-static void closeprogress(unsigned int wm)
-{
-
-    if (showing)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- progress-window\n");
-
-    showing = 0;
-
-}
-
-static void showcount(unsigned int wm, unsigned int done, unsigned int total)
-{
-
-    unsigned int left = total - done;
-
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= done label \"%u of %u\"\n= left label \"%u\"\n", &done, &total, &left);
-
-}
-
 static unsigned int installboot(unsigned int wm)
 {
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= current label \"Boot files\"\n");
     removerelease();
 
-    return installfile(config_getstring("kernel"), "fudge") && installfile(config_getstring("ramdisk"), "fudge.cpio") && installdirectory("bin") && installfile(config_getstring("init"), "bin/init");
+    return installfile(wm, config_getstring("kernel"), "fudge") && installfile(wm, config_getstring("ramdisk"), "fudge.cpio") && installdirectory("bin") && installfile(wm, config_getstring("init"), "bin/init");
 
 }
 
 static unsigned int installpackage(unsigned int wm, unsigned int index)
 {
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= current label \"%s (%u KB)\"\n", packages[index], &sizes[index]);
+    unsigned int pkg = config_spawn("initrd:bin/pkg");
 
-    return system_run(0, "pkg -install \"%s/%s.pkg\" -volume \"%s:\"", config_getstring("packages"), packages[index], volumes[rootvolume]);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= current label \"%s (%u KB)\"\n= written label \"\"\n", packages[index], &sizes[index]);
+
+    if (pkg)
+    {
+
+        struct message *message;
+        struct message_status *status;
+
+        channel_send_fmt(pkg, MESSAGE_TYPE_CONFIG, "{ install \"%s/%s.pkg\" volume \"%s:\" progress \"1\" }", config_getstring("packages"), packages[index], volumes[rootvolume]);
+        channel_send(pkg, MESSAGE_TYPE_MAIN, 0, 0);
+        channel_send(pkg, MESSAGE_TYPE_TERM, 0, 0);
+
+        while ((message = channel_poll(pkg, 0)))
+        {
+
+            char *line = message->data;
+            struct message_notify *notify;
+
+            switch (message->type)
+            {
+
+            case MESSAGE_TYPE_DATA:
+                if (line_iskind(line, message->length, "written"))
+                    showwritten(wm, getdecimal(line, message->length, "count"), getdecimal(line, message->length, "total"));
+
+                break;
+
+            case MESSAGE_TYPE_NOTIFY:
+                notify = message_validate(message);
+
+                if (notify)
+                    channel_notify(0, notify->level, "%s", notify->text);
+
+                break;
+
+            case MESSAGE_TYPE_STATUS:
+                status = message_validate(message);
+
+                return status && status->code == MESSAGE_STATUS_OK;
+
+            }
+
+        }
+
+    }
+
+    return 0;
 
 }
 
@@ -241,15 +313,22 @@ static unsigned int countselected(void)
 
 }
 
+static void shownumber(unsigned int wm, unsigned int number, unsigned int total)
+{
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= number label \"%u of %u\"\n", &number, &total);
+
+}
+
 static unsigned int installall(unsigned int wm)
 {
 
     unsigned int total = countselected();
-    unsigned int done = 0;
+    unsigned int number = 0;
     unsigned int ok;
     unsigned int i;
 
-    showcount(wm, done, total);
+    shownumber(wm, number, total);
 
     ok = installboot(wm);
 
@@ -259,10 +338,9 @@ static unsigned int installall(unsigned int wm)
         if (selected[i])
         {
 
-            ok = installpackage(wm, i);
+            shownumber(wm, ++number, total);
 
-            if (ok)
-                showcount(wm, ++done, total);
+            ok = installpackage(wm, i);
 
         }
 
@@ -290,9 +368,9 @@ static void install(unsigned int wm)
 
     /* what failed is still shown as the current one */
     if (ok)
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-window label \"Installed\"\n= current label \"Done\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-window label \"Installed\"\n= current label \"Done\"\n= written label \"\"\n= note label \"\"\n");
     else
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-window label \"Installation failed\"\n");
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-window label \"Installation failed\"\n= note label \"\"\n");
 
     setmode(wm, "progress-close", 1);
     setmode(wm, "install", 1);
