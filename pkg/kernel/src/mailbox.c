@@ -208,7 +208,9 @@ unsigned int mailbox_pick(struct mailbox *mailbox, struct message_box *box, unsi
     if (item)
     {
 
-        page_pick(mailbox->task, box->message.page, (unsigned long)box);
+        page_pick(mailbox->task, box->message.page, box->held, (unsigned long)box);
+
+        box->held = box->message.page;
 
         return MESSAGE_OK;
 

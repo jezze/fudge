@@ -182,21 +182,6 @@ static void freepage(unsigned int page)
 
 }
 
-static void freebox(struct task *task, unsigned long box)
-{
-
-    unsigned int page;
-
-    for (page = 1; page <= PAGE_COUNT; page++)
-    {
-
-        if (isheld(task, page) && rows[page].box == box)
-            freepage(page);
-
-    }
-
-}
-
 unsigned long page_getbase(void)
 {
 
@@ -291,12 +276,14 @@ unsigned int page_place(struct task *task, unsigned int page, struct task *owner
 
 }
 
-void page_pick(struct task *task, unsigned int page, unsigned long box)
+void page_pick(struct task *task, unsigned int page, unsigned int held, unsigned long box)
 {
 
     spinlock_acquire(&spinlock);
 
-    freebox(task, box);
+    /* held is what the task says the box had, it may have given the page away since */
+    if (isheld(task, held) && rows[held].box == box)
+        freepage(held);
 
     if (isvalid(page))
     {

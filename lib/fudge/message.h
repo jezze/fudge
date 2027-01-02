@@ -123,6 +123,7 @@ struct message_box
 
     struct message message;
     unsigned char payload[MESSAGE_CONTROLSIZE];
+    unsigned int held;
 
 };
 
