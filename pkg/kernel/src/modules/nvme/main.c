@@ -388,11 +388,10 @@ static unsigned int blockinterface_startsession(struct block_session *session)
 
     struct disk *disk = getdisk(session);
     unsigned long buffer = session->buffer;
-    unsigned int count = (session->count > PAGE_SIZE) ? PAGE_SIZE : session->count;
 
     spinlock_acquire(&spinlock);
 
-    session->count = issue(disk, buffer, session->type == BLOCK_TYPE_WRITE, session->sector / (disk->blockinterface.blocksize / MESSAGE_SECTORSIZE), count);
+    session->count = issue(disk, buffer, session->type == BLOCK_TYPE_WRITE, session->sector / (disk->blockinterface.blocksize / MESSAGE_SECTORSIZE), session->count);
 
     if (!session->count)
         block_session_done(&disk->blockinterface, session);
@@ -411,7 +410,13 @@ static void init(unsigned int id)
     unsigned int i;
 
     for (i = 0; i < DISKS; i++)
+    {
+
         block_initinterface(&disks[i].blockinterface, 0, blockinterface_startsession);
+
+        disks[i].blockinterface.limit = BLOCK_LIMIT;
+
+    }
 
 }
 
