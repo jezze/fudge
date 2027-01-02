@@ -5,6 +5,10 @@
 static struct message_blockinfo blockinfo;
 static char *blockbuffer;
 static char *syncbuffer;
+static char *aheadbuffer;
+static unsigned int aheadlimit;
+static unsigned int aheadsector;
+static unsigned int aheadblocks;
 
 static unsigned int block;
 static unsigned int timer;
@@ -16,6 +20,7 @@ static unsigned int failed;
 #define SUPERBLOCKSIZE 1024
 #define EXTENTROOTSIZE 60
 #define SYNCDELAY 100
+#define AHEADPAGES 4
 
 struct cacheslot
 {
@@ -142,6 +147,9 @@ static unsigned int sendblockwriterequest(unsigned int count, unsigned int secto
     unsigned int written = sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, blockbuffer, count, sector, blocksize);
 
     updatecache(getdisksector(sector, blocksize), written);
+
+    if (sector >= aheadsector && sector < aheadsector + aheadblocks)
+        aheadblocks = 0;
 
     return written;
 
@@ -1968,6 +1976,31 @@ static struct span getspan(struct ext2_node *node, unsigned int roffset, unsigne
 
 }
 
+static char *readahead(struct ext2_node *node, unsigned int roffset, struct span *span)
+{
+
+    if (span->sector < aheadsector || span->sector + span->blocks > aheadsector + aheadblocks)
+    {
+
+        unsigned int blocks = (getfilesize(node) - roffset + roffset % blocksize + blocksize - 1) / blocksize;
+        struct run run;
+
+        if (blocks > aheadlimit / blocksize)
+            blocks = aheadlimit / blocksize;
+
+        run = getrun(node, roffset, blocks);
+
+        sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, aheadbuffer, run.blocks * blocksize, run.sector, blocksize);
+
+        aheadsector = run.sector;
+        aheadblocks = (failed) ? 0 : run.blocks;
+
+    }
+
+    return aheadbuffer + (span->sector - aheadsector) * blocksize + roffset % blocksize;
+
+}
+
 static unsigned int readfile(struct ext2_node *node, unsigned int roffset, unsigned int rcount, unsigned int capacity, void *data)
 {
 
@@ -1988,9 +2021,7 @@ static unsigned int readfile(struct ext2_node *node, unsigned int roffset, unsig
         else
         {
 
-            sendblockreadrequest(span.blocks * blocksize, span.sector, blocksize);
-
-            return buffer_write(data, capacity, blockbuffer + roffset % blocksize, span.count, 0);
+            return buffer_write(data, capacity, readahead(node, roffset, &span), span.count, 0);
 
         }
 
@@ -2808,6 +2839,9 @@ static void onmain(struct message *message)
         if (channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
         {
 
+            if (aheadlimit > blockinfo.limit)
+                aheadlimit = blockinfo.limit;
+
             readsuperblock();
 
             mode = ext2_validate((struct ext2_superblock *)blockbuffer);
@@ -2857,6 +2891,17 @@ void init(void)
 
     blockbuffer = page_alloc();
     syncbuffer = page_alloc();
+    aheadlimit = AHEADPAGES * PAGE_SIZE;
+    aheadbuffer = page_allocrow(AHEADPAGES);
+
+    if (!aheadbuffer)
+    {
+
+        aheadlimit = PAGE_SIZE;
+        aheadbuffer = page_alloc();
+
+    }
+
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
