@@ -7,7 +7,7 @@
 #define UNITSIZE                        260
 #define CACHESLOTS                      32
 #define SYNCDELAY                       100
-#define AHEADPAGES                      4
+#define ROWPAGES                        4
 #define CHAINS                          8
 
 struct cacheslot
@@ -38,11 +38,14 @@ static unsigned int cacheclock;
 static unsigned int dirty;
 static unsigned int armed;
 static char *blockbuffer;
-static char *syncbuffer;
-static char *aheadbuffer;
-static unsigned int aheadlimit;
+static char *rowbuffer;
+static unsigned int rowlimit;
+static char ahead[ROWPAGES * PAGE_SIZE];
 static unsigned int aheadsector;
 static unsigned int aheadcount;
+static char gather[ROWPAGES * PAGE_SIZE];
+static unsigned int gathersector;
+static unsigned int gathercount;
 static unsigned int block;
 static unsigned int partsector;
 static unsigned int sectorsize;
@@ -83,8 +86,43 @@ static void sendblockrequest(unsigned int event, unsigned int reply, void *buffe
 
 }
 
+static void flushgather(void)
+{
+
+    if (gathercount && !failed)
+    {
+
+        buffer_copy(rowbuffer, gather, gathercount * sectorsize);
+        sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, rowbuffer, gathersector, gathercount);
+
+        if (!failed)
+            gathercount = 0;
+
+    }
+
+}
+
+static unsigned int ingather(unsigned int sector, unsigned int count)
+{
+
+    return sector < gathersector + gathercount && sector + count > gathersector;
+
+}
+
 static void *readsectors(unsigned int sector, unsigned int count)
 {
+
+    if (sector >= gathersector && sector + count <= gathersector + gathercount)
+    {
+
+        buffer_copy(blockbuffer, gather + (sector - gathersector) * sectorsize, count * sectorsize);
+
+        return blockbuffer;
+
+    }
+
+    if (ingather(sector, count))
+        flushgather();
 
     sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, blockbuffer, sector, count);
 
@@ -117,18 +155,36 @@ static void updatecache(unsigned int sector, unsigned int count)
 static void writesectors(unsigned int sector, unsigned int count)
 {
 
-    sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, blockbuffer, sector, count);
+    if (sector < gathersector || sector > gathersector + gathercount || sector + count > gathersector + rowlimit / sectorsize)
+        flushgather();
 
     if (!failed)
+    {
+
+        if (!gathercount)
+            gathersector = sector;
+
+        buffer_copy(gather + (sector - gathersector) * sectorsize, blockbuffer, count * sectorsize);
+
+        if (gathercount < sector + count - gathersector)
+            gathercount = sector + count - gathersector;
+
+        if (sector < aheadsector + aheadcount && sector + count > aheadsector)
+            aheadcount = 0;
+
         updatecache(sector, count);
 
-    if (sector < aheadsector + aheadcount && sector + count > aheadsector)
-        aheadcount = 0;
+        dirty = 1;
+
+    }
 
 }
 
 static void sync(void)
 {
+
+    /* what is in the files goes before what refers to it */
+    flushgather();
 
     while (dirty && !failed)
     {
@@ -148,8 +204,8 @@ static void sync(void)
         if (next)
         {
 
-            buffer_copy(syncbuffer, next->data, next->count * sectorsize);
-            sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, syncbuffer, next->sector, next->count);
+            buffer_copy(rowbuffer, next->data, next->count * sectorsize);
+            sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, rowbuffer, next->sector, next->count);
 
             next->dirty = failed;
 
@@ -1145,8 +1201,8 @@ static char *readahead(unsigned int cluster, unsigned int sector, unsigned int c
         unsigned int length = (left + sectorsize - 1) / sectorsize;
         unsigned int end;
 
-        if (length > aheadlimit / sectorsize)
-            length = aheadlimit / sectorsize;
+        if (length > rowlimit / sectorsize)
+            length = rowlimit / sectorsize;
 
         for (end = clustersector(cluster + 1); end < sector + length && nextcluster(cluster) == cluster + 1; end += clustersize / sectorsize)
             cluster++;
@@ -1154,14 +1210,18 @@ static char *readahead(unsigned int cluster, unsigned int sector, unsigned int c
         if (length > end - sector)
             length = end - sector;
 
-        sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, aheadbuffer, sector, length);
+        if (ingather(sector, length))
+            flushgather();
+
+        sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, rowbuffer, sector, length);
+        buffer_copy(ahead, rowbuffer, length * sectorsize);
 
         aheadsector = sector;
         aheadcount = (failed) ? 0 : length;
 
     }
 
-    return aheadbuffer + (sector - aheadsector) * sectorsize;
+    return ahead + (sector - aheadsector) * sectorsize;
 
 }
 
@@ -1939,6 +1999,8 @@ static void recover(void)
 
         }
 
+        aheadcount = 0;
+        gathercount = 0;
         dirty = 0;
         failed = 0;
 
@@ -2129,8 +2191,8 @@ static void onmain(struct message *message)
 
             struct fat fat;
 
-            if (aheadlimit > blockinfo.limit)
-                aheadlimit = blockinfo.limit;
+            if (rowlimit > blockinfo.limit)
+                rowlimit = blockinfo.limit;
 
             sectorsize = 512;
 
@@ -2199,15 +2261,14 @@ void init(void)
 {
 
     blockbuffer = page_alloc();
-    syncbuffer = page_alloc();
-    aheadlimit = AHEADPAGES * PAGE_SIZE;
-    aheadbuffer = page_allocrow(AHEADPAGES);
+    rowlimit = ROWPAGES * PAGE_SIZE;
+    rowbuffer = page_allocrow(ROWPAGES);
 
-    if (!aheadbuffer)
+    if (!rowbuffer)
     {
 
-        aheadlimit = PAGE_SIZE;
-        aheadbuffer = page_alloc();
+        rowlimit = PAGE_SIZE;
+        rowbuffer = page_alloc();
 
     }
 
