@@ -34,7 +34,7 @@ static struct core *coreget(void)
 static unsigned int isidle(struct core *core)
 {
 
-    return core && core->state == CORE_STATE_ACTIVE && !core->itask && !core->tasks.count;
+    return core && core->state == CORE_STATE_ACTIVE && !core->itask && !core->fresh.count && !core->tasks.count;
 
 }
 
@@ -51,6 +51,26 @@ static unsigned int findidle(void)
     {
 
         if (isidle(pool_getcore(icore)))
+            return icore;
+
+    }
+
+    return POOL_CORES;
+
+}
+
+static unsigned int findworn(void)
+{
+
+    unsigned int icore;
+
+    for (icore = 0; icore < POOL_CORES; icore++)
+    {
+
+        struct core *core = pool_getcore(icore);
+        struct task *task = pool_gettask(core->itask);
+
+        if (core->state == CORE_STATE_ACTIVE && task && task->ticks >= SCHEDULE_FRESHTICKS && !core->fresh.count)
             return icore;
 
     }
@@ -83,11 +103,21 @@ static unsigned int findnext(void)
 
 }
 
+static void corekick(unsigned int icore)
+{
+
+    apic_sendint(icore, APIC_REG_ICR_LEVEL_ASSERT | 0xFE);
+
+}
+
 static void coreassign(unsigned int itask)
 {
 
     unsigned int icore = findidle();
     struct core *core;
+
+    if (icore == POOL_CORES)
+        icore = findworn();
 
     if (icore == POOL_CORES)
         icore = findnext();
@@ -97,10 +127,10 @@ static void coreassign(unsigned int itask)
     if (core)
     {
 
-        pool_placetask(itask, &core->tasks);
+        pool_placetaskfirst(itask, &core->fresh);
 
         if (icore != apic_getid())
-            apic_sendint(icore, APIC_REG_ICR_LEVEL_ASSERT | 0xFE);
+            corekick(icore);
 
     }
 
@@ -109,7 +139,7 @@ static void coreassign(unsigned int itask)
 
         struct core *self = coreget();
 
-        pool_placetask(itask, &self->tasks);
+        pool_placetaskfirst(itask, &self->fresh);
 
     }
 
@@ -223,7 +253,7 @@ void module_init(void)
         service_init(&service, "smp");
         list_init(&usedcores);
         apic_setup_bp();
-        schedule_setcallback(coreget, coreassign);
+        schedule_setcallback(coreget, coreassign, corekick);
         arch_kmap(SMP_BASE16, SMP_BASE16, 0x00001000, MMAP_FLAG_GLOBAL | MMAP_FLAG_WRITEABLE);
         buffer_copy((void *)SMP_BASE16, (void *)(unsigned long)smp_begin16, (unsigned long)smp_end16 - (unsigned long)smp_begin16);
         buffer_copy((void *)SMP_BASE32, (void *)(unsigned long)smp_begin32, (unsigned long)smp_end32 - (unsigned long)smp_begin32);

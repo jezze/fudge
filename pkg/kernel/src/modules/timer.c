@@ -225,6 +225,7 @@ void timer_notifytick(struct timer_interface *interface)
 
     board_raise(&interface->node);
     expire(interface, interface->state->counter);
+    schedule_tick();
 
 }
 

@@ -191,6 +191,22 @@ void pool_placetask(unsigned int itask, struct list *list)
 
 }
 
+void pool_placetaskfirst(unsigned int itask, struct list *list)
+{
+
+    struct taskrow *taskrow = gettaskrow(itask);
+
+    if (taskrow)
+    {
+
+        spinlock_acquire(&list->spinlock);
+        list_insert_unsafe(list, &taskrow->item, list->head);
+        spinlock_release(&list->spinlock);
+
+    }
+
+}
+
 void pool_setup(void)
 {
 

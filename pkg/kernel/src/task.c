@@ -94,6 +94,7 @@ void task_reset(struct task *task)
     task->source = 0;
     task->code = MESSAGE_STATUS_ABORTED;
     task->busy = 0;
+    task->ticks = 0;
     task->signals.kill = 0;
     task->signals.block = 0;
     task->signals.unblock = 0;

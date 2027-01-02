@@ -6,8 +6,11 @@ struct core
 {
 
     unsigned int state;
+    struct list fresh;
     struct list tasks;
     unsigned int itask;
+    unsigned int ticks;
+    unsigned int turn;
     unsigned int busy;
     unsigned int idle;
     unsigned int since;

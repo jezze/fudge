@@ -22,4 +22,5 @@ void pool_freetask(unsigned int itask);
 void pool_failmailboxes(unsigned int inode);
 void pool_placecore(unsigned int icore, struct list *list);
 void pool_placetask(unsigned int itask, struct list *list);
+void pool_placetaskfirst(unsigned int itask, struct list *list);
 void pool_setup(void);

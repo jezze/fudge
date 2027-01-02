@@ -8,8 +8,11 @@
 #include "kernel.h"
 #include "schedule.h"
 
+#define TURNTICKS                       4
+
 static struct core *(*getcorecallback)(void);
 static void (*assigncorecallback)(unsigned int itask);
+static void (*kickcorecallback)(unsigned int icore);
 
 static struct core *getcore0(void)
 {
@@ -21,7 +24,12 @@ static struct core *getcore0(void)
 static void assign0(unsigned int itask)
 {
 
-    pool_placetask(itask, &pool_getcore(0)->tasks);
+    pool_placetaskfirst(itask, &pool_getcore(0)->fresh);
+
+}
+
+static void kick0(unsigned int icore)
+{
 
 }
 
@@ -49,7 +57,13 @@ static void checktasks(void)
             if (task->signals.kill)
                 kernel_destroytask(task, TASK_STATE_BLOCKED);
             else if (task->signals.unblock && task_transition(task, TASK_STATE_BLOCKED, TASK_STATE_ASSIGNED))
+            {
+
+                task->ticks = 0;
+
                 assigncorecallback(itask);
+
+            }
 
             break;
 
@@ -62,6 +76,15 @@ static void checktasks(void)
         }
 
     }
+
+}
+
+static unsigned int picktask(struct core *core)
+{
+
+    unsigned int itask = pool_picktaskfrom(&core->fresh);
+
+    return (itask) ? itask : pool_picktaskfrom(&core->tasks);
 
 }
 
@@ -78,7 +101,7 @@ static unsigned int steal(struct core *core)
         if (other && other != core && other->state == CORE_STATE_ACTIVE)
         {
 
-            unsigned int itask = pool_picktaskfrom(&other->tasks);
+            unsigned int itask = picktask(other);
 
             if (itask)
                 return itask;
@@ -94,7 +117,22 @@ static unsigned int steal(struct core *core)
 static unsigned int nexttask(struct core *core)
 {
 
-    unsigned int itask = pool_picktaskfrom(&core->tasks);
+    unsigned int itask;
+
+    /* now and then one that has been running for long gets a place among the others */
+    if (core->turn)
+    {
+
+        itask = pool_picktaskfrom(&core->tasks);
+
+        if (itask)
+            pool_placetask(itask, &core->fresh);
+
+        core->turn = 0;
+
+    }
+
+    itask = picktask(core);
 
     return (itask) ? itask : steal(core);
 
@@ -104,13 +142,14 @@ static void leavetask(struct core *core)
 {
 
     struct task *task = pool_gettask(core->itask);
+    unsigned int fresh = task->ticks < SCHEDULE_FRESHTICKS && !task->signals.yield;
 
     if (task->signals.kill)
         kernel_destroytask(task, TASK_STATE_RUNNING);
     else if (task->signals.block)
         task_transition(task, TASK_STATE_RUNNING, TASK_STATE_BLOCKED);
     else if (task_transition(task, TASK_STATE_RUNNING, TASK_STATE_ASSIGNED))
-        pool_placetask(core->itask, &core->tasks);
+        pool_placetask(core->itask, (fresh) ? &core->fresh : &core->tasks);
 
     core->itask = 0;
 
@@ -140,7 +179,7 @@ static void handovertasks(struct core *core)
 
     unsigned int itask;
 
-    while ((itask = pool_picktaskfrom(&core->tasks)))
+    while ((itask = picktask(core)))
         assigncorecallback(itask);
 
 }
@@ -183,18 +222,64 @@ void schedule_switch(struct core *core, unsigned int counter)
 
 }
 
-void schedule_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsigned int itask))
+static unsigned int countwaiting(struct core *core)
+{
+
+    return core->fresh.count + core->tasks.count;
+
+}
+
+void schedule_tick(void)
+{
+
+    struct core *self = schedule_getcore();
+    unsigned int waiting = 0;
+    unsigned int icore;
+
+    for (icore = 0; icore < POOL_CORES; icore++)
+        waiting += countwaiting(pool_getcore(icore));
+
+    for (icore = 0; icore < POOL_CORES; icore++)
+    {
+
+        struct core *core = pool_getcore(icore);
+
+        if (core->state == CORE_STATE_ACTIVE)
+        {
+
+            struct task *task = pool_gettask(core->itask);
+
+            core->ticks++;
+
+            if (core->ticks % TURNTICKS == 0)
+                core->turn = 1;
+
+            if (task)
+                task->ticks++;
+
+            /* only one core gets the timer, the others must be told */
+            if (core != self && ((task) ? countwaiting(core) : waiting))
+                kickcorecallback(icore);
+
+        }
+
+    }
+
+}
+
+void schedule_setcallback(struct core *(*getcore)(void), void (*assigncore)(unsigned int itask), void (*kickcore)(unsigned int icore))
 {
 
     getcorecallback = getcore;
     assigncorecallback = assigncore;
+    kickcorecallback = kickcore;
 
 }
 
 void schedule_setup(void)
 {
 
-    schedule_setcallback(getcore0, assign0);
+    schedule_setcallback(getcore0, assign0, kick0);
 
 }
 
