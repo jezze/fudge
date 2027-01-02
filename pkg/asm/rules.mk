@@ -2,6 +2,7 @@ B:=\
     $(DIR_PKG)/asm/src/asm \
 
 O:=\
+    $(DIR_PKG)/asm/src/aarch64.o \
     $(DIR_PKG)/asm/src/asm.o \
     $(DIR_PKG)/asm/src/core.o \
     $(DIR_PKG)/asm/src/directive.o \
@@ -9,6 +10,7 @@ O:=\
     $(DIR_PKG)/asm/src/expr.o \
     $(DIR_PKG)/asm/src/input.o \
     $(DIR_PKG)/asm/src/line.o \
+    $(DIR_PKG)/asm/src/literal.o \
     $(DIR_PKG)/asm/src/num.o \
     $(DIR_PKG)/asm/src/riscv.o \
     $(DIR_PKG)/asm/src/section.o \

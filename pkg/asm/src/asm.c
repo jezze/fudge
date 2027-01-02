@@ -3,10 +3,11 @@
 #include "num.h"
 #include "line.h"
 #include "core.h"
+#include "aarch64.h"
 #include "riscv.h"
 #include "x86.h"
 
-#define ARCHS                           4
+#define ARCHS                           5
 
 struct file
 {
@@ -23,7 +24,7 @@ static unsigned int paths;
 static unsigned int source;
 static struct file infile;
 static struct file outfile;
-static struct arch *(*archs[ARCHS])(void) = {riscv_arch32, riscv_arch64, x86_arch32, x86_arch64};
+static struct arch *(*archs[ARCHS])(void) = {aarch64_arch, riscv_arch32, riscv_arch64, x86_arch32, x86_arch64};
 
 unsigned int io_read(void *buffer, unsigned int count, unsigned int offset)
 {
@@ -215,7 +216,7 @@ static void onterm(struct message *message)
     else
     {
 
-        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: asm [-arch riscv32|riscv64|x86|x86_64] -output <file> <input>\n");
+        channel_notify(source, MESSAGE_NOTIFY_ERROR, "Usage: asm [-arch aarch64|riscv32|riscv64|x86|x86_64] -output <file> <input>\n");
 
     }
 
