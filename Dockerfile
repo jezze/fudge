@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# Fudge cross compilers for every architecture, built with crosstool-ng as in
-# README.md and the README.<arch>.md files. Each toolchain is its own stage, so
+# Fudge cross compilers for every architecture, built with crosstool-ng as in the
+# Fudge Handbook (https://www.fudgeos.com/docs/). Each toolchain is its own stage, so
 # BuildKit builds them in parallel and caches them separately. The final image
 # has all of them in /opt/x-tools/<tuple>/bin, already on $PATH.
 #
