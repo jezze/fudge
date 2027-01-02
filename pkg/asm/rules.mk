@@ -3,6 +3,7 @@ B:=\
 
 O:=\
     $(DIR_PKG)/asm/src/aarch64.o \
+    $(DIR_PKG)/asm/src/arm.o \
     $(DIR_PKG)/asm/src/asm.o \
     $(DIR_PKG)/asm/src/core.o \
     $(DIR_PKG)/asm/src/directive.o \
