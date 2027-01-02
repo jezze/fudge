@@ -182,6 +182,15 @@ static char *readmeta(unsigned int sector)
 
 }
 
+static char *copymeta(unsigned int sector)
+{
+
+    buffer_copy(blockbuffer, readmeta(sector), blocksize);
+
+    return blockbuffer;
+
+}
+
 static void readsuperblock(void)
 {
 
@@ -1282,9 +1291,7 @@ static struct ext2_entry *getentry(struct ext2_node *node, unsigned int offset)
     if (sector)
     {
 
-        struct ext2_entry *entry = (struct ext2_entry *)(blockbuffer + (offset % blocksize));
-
-        sendblockreadrequest(blocksize, sector, blocksize);
+        struct ext2_entry *entry = (struct ext2_entry *)(readmeta(sector) + offset % blocksize);
 
         if (ext2_read16(&entry->size))
             return entry;
@@ -1369,7 +1376,6 @@ static unsigned int spliceentry(struct ext2_node *node, unsigned int parentid, u
     while (offset < node->sizeLow)
     {
 
-        unsigned int sector = getsector(node, offset);
         struct ext2_entry *entry = getentry(node, offset);
         unsigned int used;
         unsigned int size;
@@ -1382,8 +1388,12 @@ static unsigned int spliceentry(struct ext2_node *node, unsigned int parentid, u
         size = ext2_read16(&entry->size) - used;
         reserved = hasmetadatachecksums() && istail(entry);
 
-        if (size >= realsize && !reserved && hastail(blockbuffer))
+        if (size >= realsize && !reserved && hastail((char *)entry - offset % blocksize))
         {
+
+            unsigned int sector = getsector(node, offset);
+
+            entry = (struct ext2_entry *)(copymeta(sector) + offset % blocksize);
 
             if (used)
                 ext2_write16(&entry->size, used);
