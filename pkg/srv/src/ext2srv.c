@@ -18,6 +18,7 @@ static unsigned int failed;
 #define EXTENTROOTSIZE 60
 #define SYNCDELAY 100
 #define ROWPAGES 4
+#define RESERVEBLOCKS 64
 
 struct cacheslot
 {
@@ -35,6 +36,15 @@ struct run
 
     unsigned int sector;
     unsigned int blocks;
+
+};
+
+struct reserve
+{
+
+    unsigned int igroup;
+    unsigned int block;
+    unsigned int count;
 
 };
 
@@ -74,6 +84,7 @@ static unsigned int aheadblocks;
 static char gather[ROWPAGES * PAGE_SIZE];
 static unsigned int gathersector;
 static unsigned int gatherblocks;
+static struct reserve reserve;
 
 static void updatecache(unsigned int sector, unsigned int count)
 {
@@ -281,26 +292,6 @@ static void sync(void)
             dirty = failed;
 
         }
-
-    }
-
-}
-
-static void delaysync(void)
-{
-
-    if (dirty && !armed)
-    {
-
-        struct message_timerrequest request;
-
-        request.id = 0;
-        request.ms = SYNCDELAY;
-        request.repeat = 0;
-        armed = timer && channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request);
-
-        if (!armed)
-            sync();
 
     }
 
@@ -807,7 +798,66 @@ static unsigned int markunused(unsigned char *bitmap, unsigned int count)
 
 }
 
-static unsigned int allocblockgroup(unsigned int blockgroup)
+static void freegroupblocks(unsigned int igroup, unsigned int first, unsigned int count)
+{
+
+    unsigned char *bitmap = (unsigned char *)blockbuffer;
+    struct ext2_blockgroup bg;
+    unsigned int i;
+
+    readblockgroup(&bg, igroup);
+    copymeta(bg.blockUsageAddress);
+
+    for (i = first; i < first + count; i++)
+        bitmap[i / 8] &= ~(1 << (i % 8));
+
+    writemeta(bg.blockUsageAddress);
+    setblockusagechecksum(&bg, bitmap);
+
+    bg.blockCountUnalloc += count;
+
+    writeblockgroup(&bg, igroup);
+
+    sb.blockCountUnalloc += count;
+
+    writesuperblock();
+
+}
+
+static void freeblocks(unsigned int block, unsigned int count)
+{
+
+    while (count)
+    {
+
+        unsigned int igroup = (block - sb.superblockIndex) / sb.blockCountGroup;
+        unsigned int first = (block - sb.superblockIndex) % sb.blockCountGroup;
+        unsigned int length = (count < sb.blockCountGroup - first) ? count : sb.blockCountGroup - first;
+
+        freegroupblocks(igroup, first, length);
+
+        block += length;
+        count -= length;
+
+    }
+
+}
+
+static void freereserve(void)
+{
+
+    if (reserve.count && !failed)
+    {
+
+        freeblocks(reserve.block, reserve.count);
+
+        reserve.count = 0;
+
+    }
+
+}
+
+static void reserveblocks(unsigned int blockgroup)
 {
 
     struct ext2_blockgroup bg;
@@ -827,24 +877,29 @@ static unsigned int allocblockgroup(unsigned int blockgroup)
         if (i < sb.blockCountGroup)
         {
 
+            unsigned int max = (bg.blockCountUnalloc < RESERVEBLOCKS) ? bg.blockCountUnalloc : RESERVEBLOCKS;
+            unsigned int count;
+
+            for (count = 1; count < max && i + count < sb.blockCountGroup && !(bitmap[(i + count) / 8] & (1 << ((i + count) % 8))); count++)
+                bitmap[(i + count) / 8] |= 1 << ((i + count) % 8);
+
             writemeta(bg.blockUsageAddress);
             setblockusagechecksum(&bg, bitmap);
 
-            bg.blockCountUnalloc--;
+            bg.blockCountUnalloc -= count;
 
             writeblockgroup(&bg, blockgroup);
 
-            sb.blockCountUnalloc--;
+            sb.blockCountUnalloc -= count;
 
             writesuperblock();
 
-            return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
+            reserve.block = sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
+            reserve.count = count;
 
         }
 
     }
-
-    return 0;
 
 }
 
@@ -898,13 +953,20 @@ static unsigned int allocblock(unsigned int blockgroup)
     unsigned int count = getgroupcount();
     unsigned int i;
 
-    for (i = 0; i < count; i++)
+    if (reserve.igroup != blockgroup)
+        freereserve();
+
+    reserve.igroup = blockgroup;
+
+    for (i = 0; i < count && !reserve.count; i++)
+        reserveblocks((blockgroup + i) % count);
+
+    if (reserve.count)
     {
 
-        unsigned int block = allocblockgroup((blockgroup + i) % count);
+        reserve.count--;
 
-        if (block)
-            return block;
+        return reserve.block++;
 
     }
 
@@ -929,32 +991,6 @@ static unsigned int allocnode(unsigned int igroup)
     }
 
     return 0;
-
-}
-
-static void freeblock(unsigned int block)
-{
-
-    unsigned int igroup = (block - sb.superblockIndex) / sb.blockCountGroup;
-    unsigned int i = (block - sb.superblockIndex) % sb.blockCountGroup;
-    unsigned char *bitmap = (unsigned char *)blockbuffer;
-    struct ext2_blockgroup bg;
-
-    readblockgroup(&bg, igroup);
-    copymeta(bg.blockUsageAddress);
-
-    bitmap[i / 8] &= ~(1 << (i % 8));
-
-    writemeta(bg.blockUsageAddress);
-    setblockusagechecksum(&bg, bitmap);
-
-    bg.blockCountUnalloc++;
-
-    writeblockgroup(&bg, igroup);
-
-    sb.blockCountUnalloc++;
-
-    writesuperblock();
 
 }
 
@@ -1289,7 +1325,7 @@ static unsigned int allocextent(struct ext2_node *node, unsigned int index, unsi
             else
             {
 
-                freeblock(sector);
+                freeblocks(sector, 1);
 
                 return 0;
 
@@ -2272,7 +2308,7 @@ static void dropnode(struct ext2_node *node, unsigned int id)
 {
 
     if (node->pointer[0])
-        freeblock(node->pointer[0]);
+        freeblocks(node->pointer[0], 1);
 
     buffer_clear(node, sizeof (struct ext2_node));
     simplewrite(node, id, 0);
@@ -2397,6 +2433,31 @@ static unsigned int createnode(unsigned int parentid, unsigned int type, char *n
 
 }
 
+static void delaysync(void)
+{
+
+    if ((dirty || reserve.count) && !armed)
+    {
+
+        struct message_timerrequest request;
+
+        request.id = 0;
+        request.ms = SYNCDELAY;
+        request.repeat = 0;
+        armed = timer && channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request);
+
+        if (!armed)
+        {
+
+            freereserve();
+            sync();
+
+        }
+
+    }
+
+}
+
 static void recover(void)
 {
 
@@ -2407,6 +2468,7 @@ static void recover(void)
 
         failed = 0;
 
+        freereserve();
         sync();
 
         for (i = 0; i < CACHESLOTS; i++)
@@ -2419,6 +2481,7 @@ static void recover(void)
 
         aheadblocks = 0;
         gatherblocks = 0;
+        reserve.count = 0;
         dirtysuperblock = 0;
         dirty = 0;
         failed = 0;
@@ -2507,11 +2570,11 @@ static void freeindirect(unsigned int block, unsigned int depth)
         if (depth > 1)
             freeindirect(entry, depth - 1);
         else
-            freeblock(entry);
+            freeblocks(entry, 1);
 
     }
 
-    freeblock(block);
+    freeblocks(block, 1);
 
 }
 
@@ -2541,7 +2604,7 @@ static void freeextents(struct ext2_extentheader *header, unsigned int size, uns
 
                 buffer_copy(data, readmeta(leaf), blocksize);
                 freeextents((struct ext2_extentheader *)data, blocksize, level + 1);
-                freeblock(leaf);
+                freeblocks(leaf, 1);
 
             }
 
@@ -2557,13 +2620,11 @@ static void freeextents(struct ext2_extentheader *header, unsigned int size, uns
 
                 unsigned int start = ext2_read32(&extent->start);
                 unsigned int length = getextentlength(extent);
-                unsigned int j;
 
                 if (ext2_read16(&extent->startHigh))
                     continue;
 
-                for (j = 0; j < length; j++)
-                    freeblock(start + j);
+                freeblocks(start, length);
 
             }
 
@@ -2607,7 +2668,7 @@ static void freeattributes(unsigned int block)
         else
         {
 
-            freeblock(block);
+            freeblocks(block, 1);
 
         }
 
@@ -2695,7 +2756,7 @@ static unsigned int removenode(unsigned int parentid, unsigned int id)
                     {
 
                         if (node.pointer[i])
-                            freeblock(node.pointer[i]);
+                            freeblocks(node.pointer[i], 1);
 
                     }
 
@@ -2875,6 +2936,7 @@ static void ontimerexpire(struct message *message)
     armed = 0;
 
     recover();
+    freereserve();
     sync();
 
 }
@@ -2919,6 +2981,7 @@ static void onmain(struct message *message)
                     {
 
                         channel_hold();
+                        freereserve();
                         sync();
 
                     }
