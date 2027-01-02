@@ -3,6 +3,7 @@
 #include <bearssl.h>
 
 #define HEADSIZE                        0x2000
+#define PROGRESSSTEPS                   32
 #define HEXSIZE                         (br_sha256_SIZE * 2)
 
 static char head[HEADSIZE];
@@ -13,6 +14,8 @@ static unsigned int target;
 static unsigned int parent;
 static unsigned int id;
 static unsigned int offset;
+static unsigned int requester;
+static unsigned int progressnext;
 
 static unsigned int matchname(char *line, char *name)
 {
@@ -124,6 +127,22 @@ static char *createfile(char *path)
 
 }
 
+static void showprogress(void)
+{
+
+    unsigned int total = config_getdecimal("size");
+
+    if (cstring_length(config_getstring("progress")) && (offset >= progressnext || offset == total))
+    {
+
+        channel_send_fmt(requester, MESSAGE_TYPE_DATA, "written count \"%u\" total \"%u\"\n", &offset, &total);
+
+        progressnext = offset + total / PROGRESSSTEPS;
+
+    }
+
+}
+
 static char *store(void *data, unsigned int count)
 {
 
@@ -132,6 +151,8 @@ static char *store(void *data, unsigned int count)
     br_sha256_update(&sum, data, count);
 
     offset += written;
+
+    showprogress();
 
     return (written == count) ? 0 : "file could not be written";
 
@@ -250,7 +271,10 @@ static void onmain(struct message *message)
         if (fs_absolute(path, MESSAGE_PATHSIZE, fs_getpwd(), output) < MESSAGE_PATHSIZE - 1)
         {
 
-            char *failed = fetch(url, path);
+            char *failed;
+
+            requester = message->source;
+            failed = fetch(url, path);
 
             if (failed)
                 channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "Could not fetch %s (%s)\n", url, failed);

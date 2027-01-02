@@ -9,6 +9,7 @@
 #define PREFIXSIZE                      155
 #define CHECKSUMOFFSET                  148
 #define CHECKSUMSIZE                    8
+#define PROGRESSSTEPS                   32
 
 static struct message_path paths[PATHS];
 static unsigned int npaths;
@@ -18,6 +19,8 @@ static unsigned int archiveid;
 static unsigned int archiveoffset;
 static char name[PATHSIZE];
 static char copybuffer[COPYSIZE];
+static unsigned int progress;
+static unsigned int progressnext;
 
 static unsigned int fieldlength(char *field, unsigned int size)
 {
@@ -515,7 +518,21 @@ static void readname(struct tar_header *header, char *out)
 
 }
 
-static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned int offset, unsigned int size, unsigned int target, unsigned int id)
+static void showprogress(unsigned int count, unsigned int total)
+{
+
+    if (progress && count >= progressnext)
+    {
+
+        channel_send_fmt(source, MESSAGE_TYPE_DATA, "written count \"%u\" total \"%u\"\n", &count, &total);
+
+        progressnext = count + total / PROGRESSSTEPS;
+
+    }
+
+}
+
+static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned int offset, unsigned int size, unsigned int target, unsigned int id, unsigned int asize)
 {
 
     unsigned int total = 0;
@@ -529,6 +546,8 @@ static unsigned int copyfile(unsigned int starget, unsigned int sid, unsigned in
             return 0;
 
         total += count;
+
+        showprogress(offset + total, asize);
 
     }
 
@@ -580,7 +599,7 @@ static unsigned int makedirectories(unsigned int target, unsigned int directory,
 
 }
 
-static void writefile(unsigned int starget, unsigned int sid, unsigned int offset, unsigned int size, unsigned int target, unsigned int directory, char *path)
+static void writefile(unsigned int starget, unsigned int sid, unsigned int offset, unsigned int size, unsigned int target, unsigned int directory, char *path, unsigned int asize)
 {
 
     unsigned int length = fs_dirlength(path);
@@ -629,10 +648,11 @@ static void writefile(unsigned int starget, unsigned int sid, unsigned int offse
         if (id)
         {
 
-            if (copyfile(starget, sid, offset, size, target, id))
+            if (copyfile(starget, sid, offset, size, target, id, asize))
             {
 
-                channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", path);
+                if (!progress)
+                    channel_send_fmt(source, MESSAGE_TYPE_DATA, "%s\n", path);
 
             }
 
@@ -686,7 +706,15 @@ static void extract(char *archive, unsigned int starget, unsigned int sid, unsig
         }
 
         if (!header.name[0])
+        {
+
+            progressnext = 0;
+
+            showprogress(size, size);
+
             return;
+
+        }
 
         fsize = tar_readvalue(header.size, sizeof (header.size));
 
@@ -736,7 +764,7 @@ static void extract(char *archive, unsigned int starget, unsigned int sid, unsig
 
             case TAR_TYPEFLAG_REGULAR:
             case '\0':
-                writefile(starget, sid, offset + TAR_BLOCK_SIZE, fsize, dtarget, did, path);
+                writefile(starget, sid, offset + TAR_BLOCK_SIZE, fsize, dtarget, did, path, size);
 
                 break;
 
@@ -821,6 +849,7 @@ static void onterm(struct message *message)
     unsigned int creating = cstring_length(config_getstring("output"));
 
     source = message->source;
+    progress = cstring_length(config_getstring("progress"));
 
     if (npaths >= 1 && npaths <= PATHS && (creating || npaths <= 2))
     {

@@ -2,6 +2,7 @@
   defaults {
     url ""
     output ""
+    progress ""
     size ""
     sha256 ""
   }
