@@ -1,4 +1,4 @@
-+ window id "window" label "Install"
++ window id "window" label "Install" onclose "close"
 + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
 + layout id "bootvolume-row" in "base" flow "horizontal-stretch" spacing "2"
 + panel id "bootvolume-label" in "bootvolume-row" flow "stretch" padding "3" span "1"
@@ -19,5 +19,3 @@
 + layout id "bottom" in "base" flow "horizontal" spacing "2"
 + button id "install" in "bottom" mode "disabled" label "Install" onclick "install"
 + button id "update" in "bottom" mode "disabled" label "Update..." onclick "update"
-+ layout id "status-value" in "bottom" flow "stretch" padding "3" span "1"
-+ text id "status" in "status-value" valign "middle"
