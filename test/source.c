@@ -19,7 +19,7 @@ static void onmain(struct message *message)
     while (sent < total)
     {
 
-        struct block *block = page_address(call_pagealloc());
+        struct block *block = page_address(call_pagealloc(1));
         unsigned int count = (total - sent < PAGE_SIZE) ? total - sent : PAGE_SIZE;
         unsigned int i;
 

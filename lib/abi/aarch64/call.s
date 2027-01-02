@@ -43,6 +43,7 @@ call_load:
 .global call_pagealloc
 call_pagealloc:
     sub sp, sp, #CALL_FRAME
+    str w0, [sp, #8]
     callindex CALL_INDEX_PAGEALLOC
 
 .global call_pagehand

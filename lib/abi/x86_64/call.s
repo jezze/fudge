@@ -44,6 +44,7 @@ call_load:
 .global call_pagealloc
 call_pagealloc:
     subq $CALL_FRAME, %rsp
+    movl %edi, 8(%rsp)
     callindex CALL_INDEX_PAGEALLOC
 
 .global call_pagehand

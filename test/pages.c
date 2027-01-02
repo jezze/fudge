@@ -8,6 +8,8 @@ struct block
 
 };
 
+#define ROW                             4
+
 static unsigned int held[PAGE_TASKLIMIT];
 
 static unsigned int allocall(void)
@@ -15,10 +17,33 @@ static unsigned int allocall(void)
 
     unsigned int count = 0;
 
-    while (count < PAGE_TASKLIMIT && (held[count] = call_pagealloc()))
+    while (count < PAGE_TASKLIMIT && (held[count] = call_pagealloc(1)))
         count++;
 
     return count;
+
+}
+
+static unsigned int checkrow(unsigned int target)
+{
+
+    unsigned int page = call_pagealloc(ROW);
+    unsigned int freed = 0;
+    unsigned int i;
+
+    if (call_pagealloc(PAGE_TASKLIMIT - ROW + 1))
+        return 0;
+
+    /* too much for a page is refused, which frees it */
+    for (i = 0; i < ROW; i++)
+    {
+
+        if (page && page_hand(page_address(page + i), 0) && call_place(0, target, MESSAGE_TYPE_DATA, PAGE_SIZE + 1, 0, page + i) != MESSAGE_OK)
+            freed++;
+
+    }
+
+    return freed == ROW;
 
 }
 
@@ -67,6 +92,9 @@ static void onmain(struct message *message)
 
     if (!first || !second)
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "peer spawn failed\n");
+
+    if (!checkrow(message->source))
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "pages in a row could not be used\n");
 
     count = allocall();
 

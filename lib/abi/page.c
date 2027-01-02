@@ -45,9 +45,16 @@ void *page_alloc(void)
 
     unsigned int page;
 
-    while (!(page = call_pagealloc()));
+    while (!(page = call_pagealloc(1)));
 
     return page_address(page);
+
+}
+
+void *page_allocrow(unsigned int count)
+{
+
+    return page_address(call_pagealloc(count));
 
 }
 

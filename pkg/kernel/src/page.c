@@ -59,23 +59,75 @@ static unsigned int canalloc(struct task *task, unsigned int account)
 
 }
 
+static void takepage(struct task *task, unsigned int account, unsigned int page)
+{
+
+    list_remove_unsafe(&free, &rows[page].item);
+
+    charged[account][task->id]++;
+    rows[page].info.origin = task->id;
+    rows[page].info.account = account;
+    rows[page].info.owner = task->id;
+
+}
+
 static unsigned int allocpage(struct task *task, unsigned int account)
 {
 
     if (canalloc(task, account))
     {
 
-        struct list_item *item = free.head;
-        struct message *message = item->data;
+        struct message *message = free.head->data;
 
-        list_remove_unsafe(&free, item);
-
-        charged[account][task->id]++;
-        rows[message->page].info.origin = task->id;
-        rows[message->page].info.account = account;
-        rows[message->page].info.owner = task->id;
+        takepage(task, account, message->page);
 
         return message->page;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int findrow(unsigned int count)
+{
+
+    unsigned int length = 0;
+    unsigned int page;
+
+    for (page = 1; page <= PAGE_COUNT; page++)
+    {
+
+        length = (rows[page].info.owner) ? 0 : length + 1;
+
+        if (length == count)
+            return page - count + 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int allocrow(struct task *task, unsigned int account, unsigned int count)
+{
+
+    if (count && count <= PAGE_TASKLIMIT - charged[account][task->id])
+    {
+
+        unsigned int first = findrow(count);
+
+        if (first)
+        {
+
+            unsigned int i;
+
+            for (i = 0; i < count; i++)
+                takepage(task, account, first + i);
+
+        }
+
+        return first;
 
     }
 
@@ -181,6 +233,21 @@ unsigned int page_alloc(struct task *task, unsigned int account)
     spinlock_acquire(&spinlock);
 
     page = allocpage(task, account);
+
+    spinlock_release(&spinlock);
+
+    return page;
+
+}
+
+unsigned int page_allocrow(struct task *task, unsigned int account, unsigned int count)
+{
+
+    unsigned int page;
+
+    spinlock_acquire(&spinlock);
+
+    page = allocrow(task, account, count);
 
     spinlock_release(&spinlock);
 

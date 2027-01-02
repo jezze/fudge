@@ -328,10 +328,12 @@ static unsigned int announce(unsigned int itask, void *stack)
 static unsigned int pagealloc(unsigned int itask, void *stack)
 {
 
+    struct {void *caller; unsigned int count;} *args = stack;
     struct task *task = pool_gettask(itask);
-    unsigned int page = page_alloc(task, PAGE_SENT);
+    unsigned int single = args->count == 1;
+    unsigned int page = (single) ? page_alloc(task, PAGE_SENT) : page_allocrow(task, PAGE_SENT, args->count);
 
-    if (!page)
+    if (!page && single)
         page_wait(task);
 
     return page;
