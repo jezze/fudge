@@ -8,6 +8,7 @@
 #define CACHESLOTS                      32
 #define SYNCDELAY                       100
 #define AHEADPAGES                      4
+#define CHAINS                          8
 
 struct cacheslot
 {
@@ -20,8 +21,19 @@ struct cacheslot
 
 };
 
+struct chain
+{
+
+    unsigned int first;
+    unsigned int index;
+    unsigned int cluster;
+    unsigned int used;
+
+};
+
 static struct message_blockinfo blockinfo;
 static struct cacheslot cache[CACHESLOTS];
+static struct chain chains[CHAINS];
 static unsigned int cacheclock;
 static unsigned int dirty;
 static unsigned int armed;
@@ -46,9 +58,6 @@ static unsigned int fatsize;
 static unsigned int clustercount;
 static unsigned int sectorcount;
 static unsigned int fsinfo;
-static unsigned int cachefirst;
-static unsigned int cacheindex;
-static unsigned int cachecluster;
 static unsigned int nextfree;
 static unsigned int clock;
 static unsigned int timer;
@@ -484,36 +493,65 @@ static void clearcluster(unsigned int cluster)
 
 }
 
-static void resetcache(void)
+static void resetchains(void)
 {
 
-    cachefirst = 0;
-    cacheindex = 0;
-    cachecluster = 0;
+    unsigned int i;
+
+    for (i = 0; i < CHAINS; i++)
+        chains[i].first = 0;
+
+}
+
+static struct chain *getchain(unsigned int first)
+{
+
+    struct chain *chain = &chains[0];
+    unsigned int i;
+
+    for (i = 0; i < CHAINS && chain->first != first; i++)
+    {
+
+        if (chains[i].first == first || chains[i].used < chain->used)
+            chain = &chains[i];
+
+    }
+
+    if (chain->first != first)
+    {
+
+        chain->first = first;
+        chain->index = 0;
+        chain->cluster = first;
+
+    }
+
+    chain->used = ++cacheclock;
+
+    return chain;
 
 }
 
 static unsigned int findcluster(unsigned int first, unsigned int index, unsigned int grow)
 {
 
-    unsigned int cluster = first;
-    unsigned int i = 0;
-
-    if (cachefirst == first && cacheindex <= index)
+    if (first >= 2 && first < FAT_CLUSTER_END)
     {
 
-        cluster = cachecluster;
-        i = cacheindex;
+        struct chain *chain = getchain(first);
 
-    }
-
-    if (cluster >= 2 && cluster < FAT_CLUSTER_END)
-    {
-
-        for (; i < index; i++)
+        if (chain->index > index)
         {
 
-            unsigned int next = nextcluster(cluster);
+            chain->index = 0;
+            chain->cluster = first;
+
+        }
+
+        while (chain->index < index)
+        {
+
+            unsigned int next = nextcluster(chain->cluster);
 
             if (next < 2 || next >= FAT_CLUSTER_END)
             {
@@ -521,31 +559,20 @@ static unsigned int findcluster(unsigned int first, unsigned int index, unsigned
                 if (!grow || failed || !(next = allocate()))
                     return 0;
 
-                setcluster(cluster, next);
+                setcluster(chain->cluster, next);
 
             }
 
-            cluster = next;
-            cachefirst = first;
-            cacheindex = i + 1;
-            cachecluster = cluster;
+            chain->cluster = next;
+            chain->index++;
 
         }
 
-        cachefirst = first;
-        cacheindex = index;
-        cachecluster = cluster;
+        return chain->cluster;
 
     }
 
-    else
-    {
-
-        return 0;
-
-    }
-
-    return cluster;
+    return 0;
 
 }
 
@@ -1162,16 +1189,16 @@ static unsigned int readfile(unsigned int first, unsigned int size, unsigned int
         {
 
             unsigned int sector = clustersector(cluster) + (offset % clustersize) / sectorsize;
+            unsigned int last = cluster;
             unsigned int length;
 
             for (length = clustersize - offset % clustersize; length < count; length += clustersize)
             {
 
-                if (nextcluster(cachecluster) != cachecluster + 1)
+                if (nextcluster(last) != last + 1)
                     break;
 
-                cachecluster++;
-                cacheindex++;
+                last++;
 
             }
 
@@ -1880,7 +1907,7 @@ static unsigned int removenode(unsigned int parent, unsigned int id)
 
             putnode(id, &entry);
 
-            resetcache();
+            resetchains();
 
             return 1;
 
@@ -1915,7 +1942,7 @@ static void recover(void)
         dirty = 0;
         failed = 0;
 
-        resetcache();
+        resetchains();
 
     }
 
