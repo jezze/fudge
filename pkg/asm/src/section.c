@@ -370,6 +370,180 @@ static void addreloc(unsigned int place, unsigned int symbolindex, unsigned int 
 
 }
 
+static unsigned int isexternal(unsigned int index)
+{
+
+    struct symbol *symbol = symbol_get(index);
+
+    if (!(symbol->flags & SYMBOL_FLAG_DEFINED) && symbol_istemporary(index))
+        core_errorlatesymbol("Undefined local symbol: ", index);
+
+    return symbol_isexternal(index) || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section == SYMBOL_SECTION_COMMON;
+
+}
+
+static void relocate(unsigned int place, struct expr *expr, unsigned int type, unsigned int external, unsigned int whole)
+{
+
+    struct symbol *symbol = symbol_get(expr->add);
+    unsigned int symbolindex = symbol->index;
+
+    if (!external)
+    {
+
+        struct section *target = &sections[symbol->section];
+
+        if (!whole)
+        {
+
+            target->used = 1;
+            symbolindex = target->symbolindex;
+            expr->value = num_add(expr->value, symbol->value);
+
+        }
+
+        else
+        {
+
+            symbol->flags |= SYMBOL_FLAG_RELOC;
+
+        }
+
+    }
+
+    if (!type)
+        core_errorlate("Unsupported relocation");
+
+    addreloc(place, symbolindex, type, expr->value);
+
+}
+
+static unsigned int ismerged(unsigned int index)
+{
+
+    struct symbol *symbol = symbol_get(index);
+
+    return symbol->section < SECTION_MAX && (sections[symbol->section].flags & SECTION_FLAG_MERGE);
+
+}
+
+static void relocatedifference(unsigned int place, struct expr *expr, unsigned int size)
+{
+
+    struct arch *arch = core_arch();
+    struct expr sub;
+    unsigned int external;
+
+    buffer_copy(&sub, expr, sizeof (struct expr));
+
+    sub.add = expr->sub;
+    sub.value = num_make(0);
+    external = isexternal(expr->add);
+
+    relocate(place, expr, arch->reloctype(CORE_RELOC_ADD, size, expr->modifier, external), external, 0);
+
+    external = isexternal(sub.add);
+
+    relocate(place, &sub, arch->reloctype(CORE_RELOC_SUB, size, sub.modifier, external), external, 1);
+
+}
+
+void section_emitreloc(struct expr *expr, unsigned int type, unsigned int whole)
+{
+
+    unsigned int place = sections[current].size;
+
+    expr_reduce(expr);
+
+    if (expr->sub)
+        core_errorlate("Invalid symbol difference");
+
+    if (expr->add)
+        relocate(place, expr, type, isexternal(expr->add), whole || (ismerged(expr->add) && !num_iszero(expr->value)));
+    else
+        addreloc(place, 0, type, expr->value);
+
+}
+
+unsigned int section_islocal(struct expr *target)
+{
+
+    struct symbol *symbol;
+
+    if (target->add && !target->sub && target->modifier == EXPR_MODIFIER_NONE)
+    {
+
+        symbol = symbol_get(target->add);
+
+        if (symbol->flags & SYMBOL_FLAG_WEAK)
+            return 0;
+
+    }
+
+    else
+    {
+
+        return 0;
+
+    }
+
+    return (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == current;
+
+}
+
+static unsigned int alignsbetween(unsigned int from, unsigned int to)
+{
+
+    if (to <= SECTION_ALIGNS)
+    {
+
+        unsigned int i;
+
+        for (i = from; i < to; i++)
+        {
+
+            if (alignsection[i] == current)
+                return 1;
+
+        }
+
+    }
+
+    else
+    {
+
+        return 1;
+
+    }
+
+    return 0;
+
+}
+
+unsigned int section_isnear(struct expr *target, unsigned int address, int lowest, int highest)
+{
+
+    struct symbol *symbol = symbol_get(target->add);
+    struct num value = num_add(symbol->value, target->value);
+    int stretch = sections[current].stretch;
+    struct num aim;
+
+    if (symbol->pass != core_pass() && stretch)
+    {
+
+        if (stretch < 0 || !alignsbetween(naligns, symbol->alignseq))
+            value = num_add(value, num_makesigned(stretch));
+        else if (num_lessu(value, num_make(address)))
+            return 1;
+
+    }
+
+    aim = num_sub(value, num_make(address));
+
+    return !num_less(aim, num_makesigned(lowest)) && !num_less(num_makesigned(highest), aim);
+
+}
+
 void section_emitexpr(struct expr *source, unsigned int size, unsigned int kind)
 {
 
@@ -388,6 +562,16 @@ void section_emitexpr(struct expr *source, unsigned int size, unsigned int kind)
     {
 
         struct symbol *sub = symbol_get(expr.sub);
+
+        if (!pcrel && expr.add && arch->reloctype(CORE_RELOC_ADD, size, expr.modifier, 0))
+        {
+
+            relocatedifference(place, &expr, size);
+            section_emitnum(num_make(0), size);
+
+            return;
+
+        }
 
         if (!pcrel && expr.add && (sub->flags & SYMBOL_FLAG_DEFINED) && sub->section == current)
         {
@@ -414,14 +598,9 @@ void section_emitexpr(struct expr *source, unsigned int size, unsigned int kind)
     if (expr.add)
     {
 
-        unsigned int external;
+        unsigned int external = isexternal(expr.add);
 
         symbol = symbol_get(expr.add);
-
-        if (!(symbol->flags & SYMBOL_FLAG_DEFINED) && symbol_istemporary(expr.add))
-            core_errorlatesymbol("Undefined local symbol: ", expr.add);
-
-        external = symbol_isexternal(expr.add) || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section == SYMBOL_SECTION_COMMON;
 
         if (!pcrel || external || symbol->section != current || expr.modifier != EXPR_MODIFIER_NONE)
         {
@@ -429,41 +608,7 @@ void section_emitexpr(struct expr *source, unsigned int size, unsigned int kind)
             if (!pcrel || kind != CORE_RELOC_BRANCH || !(symbol->flags & SYMBOL_FLAG_DEFINED) || symbol->section != current || (symbol->flags & SYMBOL_FLAG_WEAK) || expr.modifier != EXPR_MODIFIER_NONE)
             {
 
-                unsigned int symbolindex;
-                unsigned int type;
-
-                if (external)
-                {
-
-                    symbolindex = symbol->index;
-
-                }
-
-                else if ((sections[symbol->section].flags & SECTION_FLAG_MERGE) && !num_iszero(offset))
-                {
-
-                    symbol->flags |= SYMBOL_FLAG_RELOC;
-                    symbolindex = symbol->index;
-
-                }
-
-                else
-                {
-
-                    struct section *target = &sections[symbol->section];
-
-                    target->used = 1;
-                    symbolindex = target->symbolindex;
-                    expr.value = num_add(expr.value, symbol->value);
-
-                }
-
-                type = arch->reloctype(kind, size, expr.modifier, external);
-
-                if (!type)
-                    core_errorlate("Unsupported relocation");
-
-                addreloc(place, symbolindex, type, expr.value);
+                relocate(place, &expr, arch->reloctype(kind, size, expr.modifier, external), external, ismerged(expr.add) && !num_iszero(offset));
                 section_emitnum((arch->rela) ? num_make(0) : expr.value, size);
 
             }
@@ -568,35 +713,6 @@ unsigned int section_alignseq(void)
 
 }
 
-unsigned int section_alignsbetween(unsigned int from, unsigned int to)
-{
-
-    if (to <= SECTION_ALIGNS)
-    {
-
-        unsigned int i;
-
-        for (i = from; i < to; i++)
-        {
-
-            if (alignsection[i] == current)
-                return 1;
-
-        }
-
-    }
-
-    else
-    {
-
-        return 1;
-
-    }
-
-    return 0;
-
-}
-
 int section_stretch(void)
 {
 
@@ -611,7 +727,29 @@ void section_setstretch(int stretch)
 
 }
 
-void section_align(unsigned int alignment, unsigned int fill, unsigned int hasfill, unsigned int max)
+static void fillwith(unsigned int count, unsigned int value, unsigned int size)
+{
+
+    if (size == 2)
+    {
+
+        section_fill(count % 2, 0);
+
+        for (count = count / 2; count; count--)
+            section_emitnum(num_make(value), 2);
+
+    }
+
+    else
+    {
+
+        section_fill(count, value);
+
+    }
+
+}
+
+void section_align(unsigned int alignment, unsigned int fill, unsigned int fillsize, unsigned int max)
 {
 
     struct section *section = &sections[current];
@@ -642,10 +780,10 @@ void section_align(unsigned int alignment, unsigned int fill, unsigned int hasfi
             if (pad)
             {
 
-                if (!hasfill && (section->flags & SECTION_FLAG_EXEC))
-                    core_arch()->padding(pad, section->normal);
+                if (fillsize || !(section->flags & SECTION_FLAG_EXEC))
+                    fillwith(pad, fill, fillsize);
                 else
-                    section_fill(pad, fill);
+                    core_arch()->padding(pad, section->normal);
 
             }
 

@@ -354,7 +354,7 @@ static void clean(struct line *source, struct line *line)
 
         }
 
-        if (c == comment || (c == '/' && blank))
+        if (c == comment || ((c == '/' || c == '#') && blank) || (c == '/' && n == '/'))
             break;
 
         if (c == '"')

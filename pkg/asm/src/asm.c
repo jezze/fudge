@@ -5,6 +5,8 @@
 #include "core.h"
 #include "x86.h"
 
+#define ARCHS                           2
+
 struct file
 {
 
@@ -20,6 +22,7 @@ static unsigned int paths;
 static unsigned int source;
 static struct file infile;
 static struct file outfile;
+static struct arch *(*archs[ARCHS])(void) = {x86_arch32, x86_arch64};
 
 unsigned int io_read(void *buffer, unsigned int count, unsigned int offset)
 {
@@ -108,18 +111,15 @@ static unsigned int resolveoutput(struct message_path *path)
 static struct arch *findarch(char *name)
 {
 
-    if (!cstring_match(name, x86_arch32()->name))
+    unsigned int i;
+
+    for (i = 0; i < ARCHS; i++)
     {
 
-        if (cstring_match(name, x86_arch64()->name))
-            return x86_arch64();
+        struct arch *arch = archs[i]();
 
-    }
-
-    else
-    {
-
-        return x86_arch32();
+        if (cstring_match(name, arch->name))
+            return arch;
 
     }
 

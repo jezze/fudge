@@ -3,19 +3,25 @@
 #define CORE_RELOC_PCREL                3
 #define CORE_RELOC_BRANCH               4
 #define CORE_RELOC_CALL                 5
+#define CORE_RELOC_ADD                  6
+#define CORE_RELOC_SUB                  7
 
 struct arch
 {
 
     char *name;
     unsigned int machine;
+    unsigned int flags;
     unsigned int is64;
     unsigned int rela;
     unsigned int bigendian;
     unsigned int alignpower;
+    unsigned int wordsize;
     unsigned int comment;
     unsigned int separator;
     void (*start)(void);
+    void (*finish)(void);
+    void (*label)(void);
     unsigned int (*directive)(struct line *line, struct token name);
     void (*instruction)(struct line *line, struct token name);
     void (*padding)(unsigned int count, unsigned int normal);
@@ -37,4 +43,5 @@ void core_define(unsigned int index, unsigned int section, struct num value, uns
 unsigned int core_relaxnext(void);
 unsigned int core_relaxislong(unsigned int index);
 void core_relaxsetlong(unsigned int index);
+void core_nothing(void);
 unsigned int core_run(struct arch *arch);

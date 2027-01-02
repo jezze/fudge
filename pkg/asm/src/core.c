@@ -218,6 +218,8 @@ static void labels(struct line *line, unsigned int skipping)
         if (skipping)
             continue;
 
+        arch->label();
+
         if (alldigits(line, token))
         {
 
@@ -316,7 +318,7 @@ static void statement(struct line *line)
                 else
                 {
 
-                    if (!directive_handle(line, name) && !arch->directive(line, name))
+                    if (!arch->directive(line, name) && !directive_handle(line, name))
                         core_errortoken("Unknown directive: ", line, name);
 
                 }
@@ -363,8 +365,14 @@ static void runpass(void)
 
     }
 
+    arch->finish();
     directive_endpass();
     section_endpass();
+
+}
+
+void core_nothing(void)
+{
 
 }
 

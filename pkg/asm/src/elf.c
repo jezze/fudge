@@ -530,7 +530,7 @@ static void writeheader(void)
     offset = putword(offset, num_make(0));
     offset = putword(offset, num_make(0));
     offset = putword(offset, num_make(layout.shoff));
-    offset = put(offset, 0, 4);
+    offset = put(offset, arch->flags, 4);
     offset = put(offset, (arch->is64) ? 64 : 52, 2);
     offset = put(offset, 0, 2);
     offset = put(offset, 0, 2);

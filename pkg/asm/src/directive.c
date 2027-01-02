@@ -14,7 +14,11 @@
 #define IF_DONE                         2
 #define IF_PARENT                       4
 #define DIRECTIVEHASH                   256
-#define DIRECTIVES                      68
+#define DIRECTIVES                      72
+#define ALIGN_BYTES                     0
+#define ALIGN_POWER                     1
+#define ALIGN_ARCH                      2
+#define ALIGN_WORDS                     3
 
 struct directive
 {
@@ -562,10 +566,11 @@ static void fill(struct line *line, unsigned int arg)
 
 }
 
-static void align(struct line *line, unsigned int power)
+static void align(struct line *line, unsigned int mode)
 {
 
     unsigned int alignment = constant(line);
+    unsigned int power = (mode == ALIGN_ARCH) ? core_arch()->alignpower : mode == ALIGN_POWER;
     unsigned int value = 0;
     unsigned int hasfill = 0;
     unsigned int max = 0;
@@ -588,9 +593,6 @@ static void align(struct line *line, unsigned int power)
 
     }
 
-    if (power == 2)
-        power = core_arch()->alignpower;
-
     if (power)
     {
 
@@ -610,7 +612,7 @@ static void align(struct line *line, unsigned int power)
     if (!(alignment & (alignment - 1)))
     {
 
-        section_align(alignment, value, hasfill, max);
+        section_align(alignment, value, (hasfill) ? ((mode == ALIGN_WORDS) ? 2 : 1) : 0, max);
         directive_checkend(line);
 
     }
@@ -627,7 +629,7 @@ static void align(struct line *line, unsigned int power)
 static void handledata(struct line *line, unsigned int size)
 {
 
-    data(line, size);
+    data(line, (size) ? size : core_arch()->wordsize);
 
 }
 
@@ -1441,14 +1443,17 @@ static struct directive directives[DIRECTIVES] = {
     {".byte", handledata, 1, 0},
     {".short", handledata, 2, 0},
     {".value", handledata, 2, 0},
-    {".word", handledata, 2, 0},
+    {".word", handledata, 0, 0},
     {".hword", handledata, 2, 0},
+    {".half", handledata, 2, 0},
     {".2byte", handledata, 2, 0},
     {".long", handledata, 4, 0},
     {".int", handledata, 4, 0},
     {".4byte", handledata, 4, 0},
     {".quad", handledata, 8, 0},
     {".8byte", handledata, 8, 0},
+    {".dword", handledata, 8, 0},
+    {".xword", handledata, 8, 0},
     {".ascii", handlestring, 0, 0},
     {".asciz", handlestring, 1, 0},
     {".string", handlestring, 1, 0},
@@ -1457,9 +1462,10 @@ static struct directive directives[DIRECTIVES] = {
     {".skip", skip, 0, 0},
     {".space", skip, 0, 0},
     {".fill", fill, 0, 0},
-    {".p2align", align, 1, 0},
-    {".balign", align, 0, 0},
-    {".align", align, 2, 0},
+    {".p2align", align, ALIGN_POWER, 0},
+    {".balign", align, ALIGN_BYTES, 0},
+    {".balignw", align, ALIGN_WORDS, 0},
+    {".align", align, ALIGN_ARCH, 0},
     {".globl", binding, SYMBOL_FLAG_GLOBAL, 0},
     {".global", binding, SYMBOL_FLAG_GLOBAL, 0},
     {".weak", binding, SYMBOL_FLAG_WEAK, 0},

@@ -2577,56 +2577,6 @@ static void makefield(struct field *field, unsigned int class, struct operand *o
 
 }
 
-static unsigned int islocaltarget(struct expr *target)
-{
-
-    struct symbol *symbol;
-
-    if (target->add && !target->sub && target->modifier == EXPR_MODIFIER_NONE)
-    {
-
-        symbol = symbol_get(target->add);
-
-        if (symbol->flags & SYMBOL_FLAG_WEAK)
-            return 0;
-
-    }
-
-    else
-    {
-
-        return 0;
-
-    }
-
-    return (symbol->flags & SYMBOL_FLAG_DEFINED) && symbol->section == section_current();
-
-}
-
-static unsigned int fitsshort(struct expr *target, unsigned int address)
-{
-
-    struct symbol *symbol = symbol_get(target->add);
-    struct num value = num_add(symbol->value, target->value);
-    int stretch = section_stretch();
-    struct num aim;
-
-    if (symbol->pass != core_pass() && stretch)
-    {
-
-        if (stretch < 0 || !section_alignsbetween(section_alignseq(), symbol->alignseq))
-            value = num_add(value, num_makesigned(stretch));
-        else if (num_lessu(value, num_make(address)))
-            return 1;
-
-    }
-
-    aim = num_sub(value, num_make(address));
-
-    return !num_less(aim, num_makesigned(-127)) && !num_less(num_make(128), aim);
-
-}
-
 static void emitrel8(struct expr *target)
 {
 
@@ -2663,7 +2613,7 @@ static void encodejump(struct template *template)
     if (core_pass() <= 2)
     {
 
-        isshort = islocaltarget(&target);
+        isshort = section_islocal(&target);
 
         if (!isshort && core_pass() == 2)
             core_relaxsetlong(index);
@@ -2673,7 +2623,7 @@ static void encodejump(struct template *template)
     else if (!core_relaxislong(index))
     {
 
-        isshort = islocaltarget(&target) && fitsshort(&target, start + 1);
+        isshort = section_islocal(&target) && section_isnear(&target, start + 1, -127, 128);
 
         if (!isshort)
         {
@@ -3455,8 +3405,8 @@ static unsigned int reloctype64(unsigned int kind, unsigned int size, unsigned i
 
 }
 
-static struct arch arch32 = {"x86", 3, 0, 0, 0, 0, '#', ';', start32, directive, assemble, padding, reloctype32};
-static struct arch arch64 = {"x86_64", 62, 1, 1, 0, 0, '#', ';', start64, directive, assemble, padding, reloctype64};
+static struct arch arch32 = {"x86", 3, 0, 0, 0, 0, 0, 2, '#', ';', start32, core_nothing, core_nothing, directive, assemble, padding, reloctype32};
+static struct arch arch64 = {"x86_64", 62, 0, 1, 1, 0, 0, 2, '#', ';', start64, core_nothing, core_nothing, directive, assemble, padding, reloctype64};
 
 struct arch *x86_arch32(void)
 {
