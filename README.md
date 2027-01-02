@@ -28,93 +28,19 @@ be dropped. It is also possible to poll messages manually from the channel.
 
 ## Architectures
 
-Fudge runs on several architectures. Each one has a README with its cross
-compiler, configurations and how to run it:
+| Architecture | Runs on                                                         |
+|--------------|-----------------------------------------------------------------|
+| x86          | 32-bit PCs and QEMU, BIOS or UEFI                               |
+| x86_64       | 64-bit PCs and QEMU, BIOS or UEFI                               |
+| aarch64      | QEMU's virt machine (Cortex-A53)                                |
+| arm          | the Integrator/CP board (ARM926EJ-S) in QEMU                    |
+| riscv32      | QEMU's virt machine                                             |
+| riscv64      | QEMU's virt machine                                             |
+| m68k         | QEMU's virt machine (68040) and Amigas (only tried in FS-UAE)   |
 
-| Architecture | Configurations         | Cross compiler      | Notes              |
-|--------------|------------------------|---------------------|--------------------|
-| x86          | x86-mboot, x86-mboot2  | i386-unknown-elf    | README.x86.md      |
-| x86_64       | x86_64-mboot2          | x86_64-unknown-elf  | README.x86_64.md   |
-| arm          | arm-integratorcp       | arm-unknown-eabi    | README.arm.md      |
-| riscv32      | riscv32-virt           | riscv32-unknown-elf | README.riscv32.md  |
-| riscv64      | riscv64-virt           | riscv64-unknown-elf | README.riscv64.md  |
-| m68k         | m68k-m68kvirt          | m68k-unknown-elf    | README.m68k.md     |
+## Building and installing
 
-## Getting the source
-
-```sh
-$ git clone https://github.com/jezze/fudge.git
-$ cd fudge
-```
-
-## Building a cross compiler (crosstool-ng)
-
-Fudge is always built with a cross compiler for its target, also for x86 and
-x86_64 on an x86 host. Building one can be a tedious task but luckily there is
-a tool called crosstool-ng that automates the entire process.
-
-Download and install crosstool-ng. The recommended version is 1.29.0.
-
-```sh
-$ wget http://crosstool-ng.org/download/crosstool-ng/crosstool-ng-1.29.0.tar.bz2
-$ tar xjf crosstool-ng-1.29.0.tar.bz2
-$ cd crosstool-ng-1.29.0
-$ ./configure
-$ make
-$ sudo make install
-```
-
-Create a folder for the toolchain in your home directory and cd to it:
-
-```sh
-$ mkdir -p ~/temp/<cross compiler>
-$ cd ~/temp/<cross compiler>
-```
-
-Configure the toolchain by running:
-
-```sh
-$ ct-ng menuconfig
-```
-
-This starts the configuration tool. Choose the settings your architecture's
-README lists. The resulting name (the tuple) must match the cross compiler in
-the table above, since that is what the build calls. Exit the configuration
-tool by pressing exit a few times and save the settings when asked.
-
-Start building the cross compiler:
-
-```sh
-$ ct-ng build
-```
-
-Depending on your system this may take some time, usually around 10-15 minutes.
-By default it is installed in ~/x-tools/<cross compiler>/. Please refer to the
-crosstool-ng website for more information on how to customize your setup.
-
-Before building Fudge, add the cross compiler to your $PATH. Unless you changed
-the install path, this should work:
-
-```sh
-$ export PATH=~/x-tools/<cross compiler>/bin:$PATH
-```
-
-The change to $PATH disappears when you leave the current session, so you will
-need to set it again from time to time.
-
-## Building Fudge
-
-First set the configuration, which is written to mk/config.mk, then build.
-make help lists the configurations.
-
-```sh
-$ make <configuration>
-$ make
-```
-
-You should now have a kernel called fudge and a ramdisk image called fudge.cpio
-in the top directory of your source tree. make clean removes the build of the
-current configuration, so run it before switching to another one.
+Please read the Fudge Handbook: https://www.fudgeos.com/docs/
 
 ## Running Fudge in QEMU with vmctrl
 
@@ -125,10 +51,13 @@ machine in QEMU. -x picks the architecture (x86 if left out).
 $ ./vmctrl run -x <architecture>
 ```
 
-This will start an instance of Fudge called node1. Some configurations can not
-be loaded by QEMU directly and need a disk or an ISO; their README says so.
-vmctrl help lists all options. Which storage, network and sound devices an
-architecture has is in its README.
+This will start an instance of Fudge called node1. vmctrl help lists all
+options, and which storage, network and sound devices an architecture has.
+
+QEMU can not load the multiboot2 configurations (x86-mboot2 and x86_64-mboot2)
+directly. They boot from a disk image (-S, see Disk images) or from an ISO made
+with make fudge.iso (-i fudge.iso). -u boots the disk through UEFI instead of
+the BIOS.
 
 The node will not have any networking abilities by default. The simplest way to
 enable networking is the -N flag, which adds a network card on QEMU's user mode
@@ -223,6 +152,9 @@ instead of an MBR) and usually requires root privileges:
 $ sudo ./vmctrl disk_setup fudge.qcow2
 ```
 
+On arm the disk is an SD card, and QEMU only takes those whose size is a power of
+2, so create it with for example ./vmctrl disk_create -s 4G.
+
 -S attaches fudge.qcow2 and -d <disk> another image. Partitions are mounted by
 filesystem label, not by position (data/mq/mount.mq): FUDGE_EFI as efi:,
 FUDGE_BOOT as boot:, FUDGE_ROOT as root:, FUDGE_HOME as home: and an ISO with the
@@ -231,6 +163,15 @@ these labels are left alone. GRUB loads the kernel, ramdisk and bin/init from
 the boot partition.
 An image made before labels were added can be labelled in place with e2label and
 fatlabel (on the partitions after ./vmctrl disk_connect).
+
+For an Amiga, build m68k-amiga and make a bootable card or disk (needs amitools).
+This has not been tried on real hardware yet:
+
+```sh
+$ ./vmctrl disk_create -f raw -s 16M -n fudge-amiga
+$ ./vmctrl disk_setup_amiga fudge-amiga.raw
+$ sudo dd if=fudge-amiga.raw of=/dev/<card> bs=1M conv=fsync
+```
 
 ## Community
 
