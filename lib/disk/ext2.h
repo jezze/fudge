@@ -79,7 +79,7 @@ struct ext2_superblock
     unsigned int algorithm;
     unsigned char filePreallocBlocks;
     unsigned char directoryPreallocBlocks;
-    unsigned short unused;
+    unsigned short reservedDescBlocks;
     unsigned char journal[16];
     unsigned int journalNode;
     unsigned int journalDevice;

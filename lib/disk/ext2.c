@@ -75,7 +75,7 @@ void ext2_convertsuperblock(struct ext2_superblock *superblock)
     superblock->requiredFeatures = ext2_read32(&superblock->requiredFeatures);
     superblock->unsupportedFeatures = ext2_read32(&superblock->unsupportedFeatures);
     superblock->algorithm = ext2_read32(&superblock->algorithm);
-    superblock->unused = ext2_read16(&superblock->unused);
+    superblock->reservedDescBlocks = ext2_read16(&superblock->reservedDescBlocks);
     superblock->journalNode = ext2_read32(&superblock->journalNode);
     superblock->journalDevice = ext2_read32(&superblock->journalDevice);
     superblock->firstOrphan = ext2_read32(&superblock->firstOrphan);

@@ -438,6 +438,145 @@ static void setnodeusagechecksum(struct ext2_blockgroup *bg, unsigned char *bitm
 
 }
 
+static unsigned int getgroupcount(void)
+{
+
+    return (sb.blockCount - sb.superblockIndex + sb.blockCountGroup - 1) / sb.blockCountGroup;
+
+}
+
+static unsigned int getgroupstart(unsigned int igroup)
+{
+
+    return sb.superblockIndex + igroup * sb.blockCountGroup;
+
+}
+
+static unsigned int getgroupsize(unsigned int igroup)
+{
+
+    unsigned int left = sb.blockCount - getgroupstart(igroup);
+
+    return (left < sb.blockCountGroup) ? left : sb.blockCountGroup;
+
+}
+
+static unsigned int ispower(unsigned int value, unsigned int base)
+{
+
+    while (value % base == 0)
+        value /= base;
+
+    return value == 1;
+
+}
+
+static unsigned int hassuperblock(unsigned int igroup)
+{
+
+    return !(sb.unsupportedFeatures & EXT2_ROCOMPAT_SPARSESUPER) || igroup < 2 || ispower(igroup, 3) || ispower(igroup, 5) || ispower(igroup, 7);
+
+}
+
+static void markused(unsigned char *bitmap, unsigned int first, unsigned int count)
+{
+
+    unsigned int i;
+
+    for (i = first; i < first + count; i++)
+        bitmap[i / 8] |= 1 << (i % 8);
+
+}
+
+static void markblocks(unsigned char *bitmap, unsigned int igroup, unsigned int block, unsigned int count)
+{
+
+    unsigned int start = getgroupstart(igroup);
+
+    if (block >= start && block - start + count <= getgroupsize(igroup))
+        markused(bitmap, block - start, count);
+
+}
+
+static unsigned int countfree(unsigned char *bitmap, unsigned int count)
+{
+
+    unsigned int total = 0;
+    unsigned int i;
+
+    for (i = 0; i < count; i++)
+    {
+
+        if (!(bitmap[i / 8] & (1 << (i % 8))))
+            total++;
+
+    }
+
+    return total;
+
+}
+
+static unsigned int openblocks(struct ext2_blockgroup *bg, unsigned int igroup)
+{
+
+    if (hasgroupchecksums() && (bg->flags & EXT2_GROUP_BLOCKUNINIT))
+    {
+
+        unsigned char *bitmap = (unsigned char *)blockbuffer;
+        unsigned int size = getgroupsize(igroup);
+        unsigned int descblocks = (getgroupcount() * descsize + blocksize - 1) / blocksize;
+
+        buffer_clear(bitmap, blocksize);
+
+        if (hassuperblock(igroup))
+            markblocks(bitmap, igroup, getgroupstart(igroup), 1 + descblocks + sb.reservedDescBlocks);
+
+        markblocks(bitmap, igroup, bg->blockUsageAddress, 1);
+        markblocks(bitmap, igroup, bg->nodeUsageAddress, 1);
+        markblocks(bitmap, igroup, bg->blockTableAddress, (sb.nodeCountGroup * sb.nodeSize + blocksize - 1) / blocksize);
+        markused(bitmap, size, blocksize * 8 - size);
+
+        /* there is something in the group that is not known here */
+        if (countfree(bitmap, size) != bg->blockCountUnalloc)
+            return 0;
+
+        sendblockwriterequest(blocksize, bg->blockUsageAddress, blocksize);
+        setblockusagechecksum(bg, bitmap);
+
+        bg->flags &= ~EXT2_GROUP_BLOCKUNINIT;
+
+    }
+
+    return 1;
+
+}
+
+static unsigned int opennodes(struct ext2_blockgroup *bg, unsigned int igroup)
+{
+
+    if (hasgroupchecksums() && (bg->flags & EXT2_GROUP_NODEUNINIT))
+    {
+
+        unsigned char *bitmap = (unsigned char *)blockbuffer;
+
+        /* blocks can not be unused in a group with nodes */
+        if (bg->nodeCountUnalloc != sb.nodeCountGroup || !openblocks(bg, igroup))
+            return 0;
+
+        buffer_clear(bitmap, blocksize);
+        markused(bitmap, sb.nodeCountGroup, blocksize * 8 - sb.nodeCountGroup);
+        sendblockwriterequest(blocksize, bg->nodeUsageAddress, blocksize);
+        setnodeusagechecksum(bg, bitmap);
+
+        bg->nodeCountUnused = sb.nodeCountGroup;
+        bg->flags &= ~EXT2_GROUP_NODEUNINIT;
+
+    }
+
+    return 1;
+
+}
+
 static unsigned int allocblockgroup(unsigned int blockgroup)
 {
 
@@ -445,42 +584,37 @@ static unsigned int allocblockgroup(unsigned int blockgroup)
 
     readblockgroup(&bg, blockgroup);
 
-    if (!hasgroupchecksums() || !(bg.flags & EXT2_GROUP_BLOCKUNINIT))
+    if (bg.blockCountUnalloc && openblocks(&bg, blockgroup))
     {
 
-        if (bg.blockCountUnalloc)
+        unsigned char *bitmap = (unsigned char *)blockbuffer;
+        unsigned int i;
+
+        copymeta(bg.blockUsageAddress);
+
+        for (i = 0; i < sb.blockCountGroup; i++)
         {
 
-            unsigned char *bitmap = (unsigned char *)blockbuffer;
-            unsigned int i;
+            unsigned int index = i / 8;
+            unsigned int bit = 1 << (i % 8);
 
-            copymeta(bg.blockUsageAddress);
-
-            for (i = 0; i < sb.blockCountGroup; i++)
+            if (!(bitmap[index] & bit))
             {
 
-                unsigned int index = i / 8;
-                unsigned int bit = 1 << (i % 8);
+                bitmap[index] |= bit;
 
-                if (!(bitmap[index] & bit))
-                {
+                sendblockwriterequest(blocksize, bg.blockUsageAddress, blocksize);
+                setblockusagechecksum(&bg, bitmap);
 
-                    bitmap[index] |= bit;
+                bg.blockCountUnalloc--;
 
-                    sendblockwriterequest(blocksize, bg.blockUsageAddress, blocksize);
-                    setblockusagechecksum(&bg, bitmap);
+                writeblockgroup(&bg, blockgroup);
 
-                    bg.blockCountUnalloc--;
+                sb.blockCountUnalloc--;
 
-                    writeblockgroup(&bg, blockgroup);
+                writesuperblock();
 
-                    sb.blockCountUnalloc--;
-
-                    writesuperblock();
-
-                    return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
-
-                }
+                return sb.superblockIndex + blockgroup * sb.blockCountGroup + i;
 
             }
 
@@ -499,45 +633,40 @@ static unsigned int allocnodegroup(unsigned int igroup)
 
     readblockgroup(&bg, igroup);
 
-    if (!hasgroupchecksums() || !(bg.flags & EXT2_GROUP_NODEUNINIT))
+    if (bg.nodeCountUnalloc && opennodes(&bg, igroup))
     {
 
-        if (bg.nodeCountUnalloc)
+        unsigned char *bitmap = (unsigned char *)blockbuffer;
+        unsigned int i;
+
+        copymeta(bg.nodeUsageAddress);
+
+        for (i = 0; i < sb.nodeCountGroup; i++)
         {
 
-            unsigned char *bitmap = (unsigned char *)blockbuffer;
-            unsigned int i;
+            unsigned int index = i / 8;
+            unsigned int bit = 1 << (i % 8);
 
-            copymeta(bg.nodeUsageAddress);
-
-            for (i = 0; i < sb.nodeCountGroup; i++)
+            if (!(bitmap[index] & bit))
             {
 
-                unsigned int index = i / 8;
-                unsigned int bit = 1 << (i % 8);
+                bitmap[index] |= bit;
 
-                if (!(bitmap[index] & bit))
-                {
+                sendblockwriterequest(blocksize, bg.nodeUsageAddress, blocksize);
+                setnodeusagechecksum(&bg, bitmap);
 
-                    bitmap[index] |= bit;
+                bg.nodeCountUnalloc--;
 
-                    sendblockwriterequest(blocksize, bg.nodeUsageAddress, blocksize);
-                    setnodeusagechecksum(&bg, bitmap);
+                if (hasgroupchecksums() && i >= sb.nodeCountGroup - bg.nodeCountUnused)
+                    bg.nodeCountUnused = sb.nodeCountGroup - i - 1;
 
-                    bg.nodeCountUnalloc--;
+                writeblockgroup(&bg, igroup);
 
-                    if (hasgroupchecksums() && i >= sb.nodeCountGroup - bg.nodeCountUnused)
-                        bg.nodeCountUnused = sb.nodeCountGroup - i - 1;
+                sb.nodeCountUnalloc--;
 
-                    writeblockgroup(&bg, igroup);
+                writesuperblock();
 
-                    sb.nodeCountUnalloc--;
-
-                    writesuperblock();
-
-                    return igroup * sb.nodeCountGroup + i + 1;
-
-                }
+                return igroup * sb.nodeCountGroup + i + 1;
 
             }
 
@@ -546,13 +675,6 @@ static unsigned int allocnodegroup(unsigned int igroup)
     }
 
     return 0;
-
-}
-
-static unsigned int getgroupcount(void)
-{
-
-    return (sb.blockCount - sb.superblockIndex + sb.blockCountGroup - 1) / sb.blockCountGroup;
 
 }
 
