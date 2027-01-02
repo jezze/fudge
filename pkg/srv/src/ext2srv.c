@@ -10,7 +10,8 @@ static unsigned int partsector;
 static unsigned int mode;
 static unsigned int failed;
 
-#define CACHESLOTS 4
+#define CACHESLOTS 16
+#define SUPERBLOCKSIZE 1024
 #define EXTENTROOTSIZE 60
 
 struct cacheslot
@@ -137,6 +138,7 @@ static unsigned int sendblockwriterequest(unsigned int count, unsigned int secto
 }
 
 static struct ext2_superblock sb;
+static char superblock[SUPERBLOCKSIZE];
 static unsigned int blocksize;
 static unsigned int descsize;
 static unsigned int csumseed;
@@ -194,7 +196,8 @@ static char *copymeta(unsigned int sector)
 static void readsuperblock(void)
 {
 
-    sendblockreadrequest(1024, 1, 1024);
+    sendblockreadrequest(SUPERBLOCKSIZE, 1, SUPERBLOCKSIZE);
+    buffer_copy(superblock, blockbuffer, SUPERBLOCKSIZE);
     buffer_copy(&sb, blockbuffer, sizeof (struct ext2_superblock));
     ext2_convertsuperblock(&sb);
 
@@ -237,14 +240,14 @@ static unsigned int getnodeseed(unsigned int id, unsigned int generation)
 static void writesuperblock(void)
 {
 
-    sendblockreadrequest(1024, 1, 1024);
+    buffer_copy(blockbuffer, superblock, SUPERBLOCKSIZE);
     buffer_copy(blockbuffer, &sb, sizeof (struct ext2_superblock));
     ext2_convertsuperblock((struct ext2_superblock *)blockbuffer);
 
     if (hasmetadatachecksums())
         ext2_write32(blockbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, blockbuffer, EXT2_SUPERBLOCK_CHECKSUM));
 
-    sendblockwriterequest(1024, 1, 1024);
+    sendblockwriterequest(SUPERBLOCKSIZE, 1, SUPERBLOCKSIZE);
 
 }
 
@@ -272,7 +275,7 @@ static void writeblockgroup(struct ext2_blockgroup *bg, unsigned int index)
 
     buffer_copy(&raw, bg, sizeof (struct ext2_blockgroup));
     ext2_convertblockgroup(&raw);
-    sendblockreadrequest(blocksize, sector, blocksize);
+    copymeta(sector);
     buffer_copy(descriptor, &raw, descsize);
 
     if (hasgroupchecksums())
@@ -359,7 +362,7 @@ static void writenode(struct ext2_node *node, unsigned int start, unsigned int i
     unsigned int sector = start + index / slots;
     char *raw = blockbuffer + (index % slots) * sb.nodeSize;
 
-    sendblockreadrequest(blocksize, sector, blocksize);
+    copymeta(sector);
 
     if (fresh)
     {
@@ -451,7 +454,7 @@ static unsigned int allocblockgroup(unsigned int blockgroup)
             unsigned char *bitmap = (unsigned char *)blockbuffer;
             unsigned int i;
 
-            sendblockreadrequest(blocksize, bg.blockUsageAddress, blocksize);
+            copymeta(bg.blockUsageAddress);
 
             for (i = 0; i < sb.blockCountGroup; i++)
             {
@@ -505,7 +508,7 @@ static unsigned int allocnodegroup(unsigned int igroup)
             unsigned char *bitmap = (unsigned char *)blockbuffer;
             unsigned int i;
 
-            sendblockreadrequest(blocksize, bg.nodeUsageAddress, blocksize);
+            copymeta(bg.nodeUsageAddress);
 
             for (i = 0; i < sb.nodeCountGroup; i++)
             {
@@ -602,7 +605,7 @@ static void freeblock(unsigned int block)
     struct ext2_blockgroup bg;
 
     readblockgroup(&bg, igroup);
-    sendblockreadrequest(blocksize, bg.blockUsageAddress, blocksize);
+    copymeta(bg.blockUsageAddress);
 
     bitmap[i / 8] &= ~(1 << (i % 8));
 
@@ -628,7 +631,7 @@ static void freenode(unsigned int id, unsigned int directory)
     struct ext2_blockgroup bg;
 
     readblockgroup(&bg, igroup);
-    sendblockreadrequest(blocksize, bg.nodeUsageAddress, blocksize);
+    copymeta(bg.nodeUsageAddress);
 
     bitmap[i / 8] &= ~(1 << (i % 8));
 
@@ -1103,7 +1106,7 @@ static unsigned int allocentry(struct ext2_node *node, unsigned int table, unsig
 
     unsigned int *entries = (unsigned int *)blockbuffer;
 
-    sendblockreadrequest(blocksize, table, blocksize);
+    copymeta(table);
 
     if (!ext2_read32(&entries[index]))
     {
@@ -1130,7 +1133,7 @@ static unsigned int allocentry(struct ext2_node *node, unsigned int table, unsig
         if (block)
         {
 
-            sendblockreadrequest(blocksize, table, blocksize);
+            copymeta(table);
 
             ext2_write32(&entries[index], block);
 
@@ -1480,7 +1483,7 @@ static unsigned int removeentry(struct ext2_node *parent, unsigned int parentid,
         if (!sector)
             return 0;
 
-        sendblockreadrequest(blocksize, sector, blocksize);
+        copymeta(sector);
 
         while (position < blocksize)
         {
