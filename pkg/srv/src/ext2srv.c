@@ -4,11 +4,8 @@
 
 static struct message_blockinfo blockinfo;
 static char *blockbuffer;
-static char *syncbuffer;
-static char *aheadbuffer;
-static unsigned int aheadlimit;
-static unsigned int aheadsector;
-static unsigned int aheadblocks;
+static char *rowbuffer;
+static unsigned int rowlimit;
 
 static unsigned int block;
 static unsigned int timer;
@@ -20,7 +17,7 @@ static unsigned int failed;
 #define SUPERBLOCKSIZE 1024
 #define EXTENTROOTSIZE 60
 #define SYNCDELAY 100
-#define AHEADPAGES 4
+#define ROWPAGES 4
 
 struct cacheslot
 {
@@ -71,6 +68,12 @@ static unsigned int cacheclock;
 static unsigned int dirty;
 static unsigned int dirtysuperblock;
 static unsigned int armed;
+static char ahead[ROWPAGES * PAGE_SIZE];
+static unsigned int aheadsector;
+static unsigned int aheadblocks;
+static char gather[ROWPAGES * PAGE_SIZE];
+static unsigned int gathersector;
+static unsigned int gatherblocks;
 
 static void updatecache(unsigned int sector, unsigned int count)
 {
@@ -141,20 +144,6 @@ static unsigned int sendblockreadrequest(unsigned int count, unsigned int sector
 
 }
 
-static unsigned int sendblockwriterequest(unsigned int count, unsigned int sector, unsigned int blocksize)
-{
-
-    unsigned int written = sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, blockbuffer, count, sector, blocksize);
-
-    updatecache(getdisksector(sector, blocksize), written);
-
-    if (sector >= aheadsector && sector < aheadsector + aheadblocks)
-        aheadblocks = 0;
-
-    return written;
-
-}
-
 static struct ext2_superblock sb;
 static char superblock[SUPERBLOCKSIZE];
 static unsigned int blocksize;
@@ -171,19 +160,81 @@ static unsigned int hasmetadatachecksums(void)
 static void writesync(unsigned int count, unsigned int sector, unsigned int blocksize)
 {
 
-    sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, syncbuffer, count, sector, blocksize);
+    sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, rowbuffer, count, sector, blocksize);
+
+}
+
+static unsigned int ingather(unsigned int sector, unsigned int blocks)
+{
+
+    return sector < gathersector + gatherblocks && sector + blocks > gathersector;
+
+}
+
+static void flushgather(void)
+{
+
+    if (gatherblocks && !failed)
+    {
+
+        buffer_copy(rowbuffer, gather, gatherblocks * blocksize);
+        writesync(gatherblocks * blocksize, gathersector, blocksize);
+
+        if (!failed)
+            gatherblocks = 0;
+
+    }
+
+}
+
+static void readblock(unsigned int sector)
+{
+
+    if (ingather(sector, 1))
+        buffer_copy(blockbuffer, gather + (sector - gathersector) * blocksize, blocksize);
+    else
+        sendblockreadrequest(blocksize, sector, blocksize);
+
+}
+
+static void writeblock(unsigned int sector)
+{
+
+    /* a full row waits for the next block, more can come to the last one */
+    if (sector < gathersector || sector > gathersector + gatherblocks || sector >= gathersector + rowlimit / blocksize)
+        flushgather();
+
+    if (!failed)
+    {
+
+        if (!gatherblocks)
+            gathersector = sector;
+
+        buffer_copy(gather + (sector - gathersector) * blocksize, blockbuffer, blocksize);
+
+        if (sector == gathersector + gatherblocks)
+            gatherblocks++;
+
+        if (sector >= aheadsector && sector < aheadsector + aheadblocks)
+            aheadblocks = 0;
+
+        updatecache(getdisksector(sector, blocksize), blocksize);
+
+        dirty = 1;
+
+    }
 
 }
 
 static void syncsuperblock(void)
 {
 
-    buffer_copy(syncbuffer, superblock, SUPERBLOCKSIZE);
-    buffer_copy(syncbuffer, &sb, sizeof (struct ext2_superblock));
-    ext2_convertsuperblock((struct ext2_superblock *)syncbuffer);
+    buffer_copy(rowbuffer, superblock, SUPERBLOCKSIZE);
+    buffer_copy(rowbuffer, &sb, sizeof (struct ext2_superblock));
+    ext2_convertsuperblock((struct ext2_superblock *)rowbuffer);
 
     if (hasmetadatachecksums())
-        ext2_write32(syncbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, syncbuffer, EXT2_SUPERBLOCK_CHECKSUM));
+        ext2_write32(rowbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, rowbuffer, EXT2_SUPERBLOCK_CHECKSUM));
 
     writesync(SUPERBLOCKSIZE, 1, SUPERBLOCKSIZE);
 
@@ -191,6 +242,9 @@ static void syncsuperblock(void)
 
 static void sync(void)
 {
+
+    /* what is in the files goes before what refers to it */
+    flushgather();
 
     while (dirty && !failed)
     {
@@ -210,7 +264,7 @@ static void sync(void)
         if (next)
         {
 
-            buffer_copy(syncbuffer, next->data, next->count);
+            buffer_copy(rowbuffer, next->data, next->count);
             writesync(next->count, next->sector, MESSAGE_SECTORSIZE);
 
             next->dirty = failed;
@@ -320,6 +374,9 @@ static char *readmeta(unsigned int sector)
     {
 
         slot = takeslot();
+
+        if (ingather(sector, 1))
+            flushgather();
 
         if (sendblockreadrequest(blocksize, sector, blocksize) != blocksize)
             return blockbuffer;
@@ -1985,19 +2042,23 @@ static char *readahead(struct ext2_node *node, unsigned int roffset, struct span
         unsigned int blocks = (getfilesize(node) - roffset + roffset % blocksize + blocksize - 1) / blocksize;
         struct run run;
 
-        if (blocks > aheadlimit / blocksize)
-            blocks = aheadlimit / blocksize;
+        if (blocks > rowlimit / blocksize)
+            blocks = rowlimit / blocksize;
 
         run = getrun(node, roffset, blocks);
 
-        sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, aheadbuffer, run.blocks * blocksize, run.sector, blocksize);
+        if (ingather(run.sector, run.blocks))
+            flushgather();
+
+        sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, rowbuffer, run.blocks * blocksize, run.sector, blocksize);
+        buffer_copy(ahead, rowbuffer, run.blocks * blocksize);
 
         aheadsector = run.sector;
         aheadblocks = (failed) ? 0 : run.blocks;
 
     }
 
-    return aheadbuffer + (span->sector - aheadsector) * blocksize + roffset % blocksize;
+    return ahead + (span->sector - aheadsector) * blocksize + roffset % blocksize;
 
 }
 
@@ -2044,9 +2105,9 @@ static void cleartail(struct ext2_node *node, unsigned int roffset)
         if (count > roffset - node->sizeLow)
             count = roffset - node->sizeLow;
 
-        sendblockreadrequest(blocksize, sector, blocksize);
+        readblock(sector);
         buffer_clear(blockbuffer + blockoffset, count);
-        sendblockwriterequest(blocksize, sector, blocksize);
+        writeblock(sector);
 
     }
 
@@ -2080,7 +2141,7 @@ static unsigned int writefile(struct ext2_node *node, unsigned int roffset, unsi
             {
 
                 if (count < blocksize)
-                    sendblockreadrequest(blocksize, sector, blocksize);
+                    readblock(sector);
 
             }
 
@@ -2098,7 +2159,7 @@ static unsigned int writefile(struct ext2_node *node, unsigned int roffset, unsi
             }
 
             buffer_copy(blockbuffer + blockoffset, (char *)data + total, count);
-            sendblockwriterequest(blocksize, sector, blocksize);
+            writeblock(sector);
 
             total += count;
 
@@ -2356,6 +2417,8 @@ static void recover(void)
 
         }
 
+        aheadblocks = 0;
+        gatherblocks = 0;
         dirtysuperblock = 0;
         dirty = 0;
         failed = 0;
@@ -2839,8 +2902,8 @@ static void onmain(struct message *message)
         if (channel_request(block, MESSAGE_TYPE_INFO, 0, 0, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo))
         {
 
-            if (aheadlimit > blockinfo.limit)
-                aheadlimit = blockinfo.limit;
+            if (rowlimit > blockinfo.limit)
+                rowlimit = blockinfo.limit;
 
             readsuperblock();
 
@@ -2890,15 +2953,14 @@ void init(void)
 {
 
     blockbuffer = page_alloc();
-    syncbuffer = page_alloc();
-    aheadlimit = AHEADPAGES * PAGE_SIZE;
-    aheadbuffer = page_allocrow(AHEADPAGES);
+    rowlimit = ROWPAGES * PAGE_SIZE;
+    rowbuffer = page_allocrow(ROWPAGES);
 
-    if (!aheadbuffer)
+    if (!rowbuffer)
     {
 
-        aheadlimit = PAGE_SIZE;
-        aheadbuffer = page_alloc();
+        rowlimit = PAGE_SIZE;
+        rowbuffer = page_alloc();
 
     }
 

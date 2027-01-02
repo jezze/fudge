@@ -151,6 +151,9 @@ static void onmain(struct message *message)
     if (!writeback("tfat:written.txt"))
         channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "tfat:written.txt did not read back\n");
 
+    if (!writeback("text2:written.txt"))
+        channel_notify(message->source, MESSAGE_NOTIFY_ERROR, "text2:written.txt did not read back\n");
+
 }
 
 void init(void)
