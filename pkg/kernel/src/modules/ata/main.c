@@ -164,9 +164,6 @@ static unsigned int blockinterface_startsession(struct block_session *session)
     active = 1;
     blockbuffer = buffer;
 
-    if (session->count > PAGE_SIZE)
-        session->count = PAGE_SIZE;
-
     if (dma)
     {
 
@@ -245,6 +242,7 @@ static void init(unsigned int id)
 
     block_initinterface(&blockinterface, BLOCKSIZE, blockinterface_startsession);
 
+    blockinterface.limit = BLOCK_LIMIT;
     blockinterface.blockcount = (identity[83] & (1 << 10)) ? (identity[100] | ((unsigned int)identity[101] << 16)) : (identity[60] | ((unsigned int)identity[61] << 16));
 
 }
