@@ -1,6 +1,6 @@
 @ channels 0 label "stable"
 @ channels 1 label "nightly"
-+ window id "window" label "Update"
++ window id "window" label "Update" onclose "close"
 + panel id "base" in "window" flow "vertical-stretch" padding "2" spacing "2" span "1"
 + layout id "running-row" in "base" flow "horizontal-stretch" spacing "2"
 + panel id "running-label" in "running-row" flow "stretch" padding "3" span "1"

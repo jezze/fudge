@@ -3,12 +3,14 @@
 
 #define CHANNELS                        2
 #define RELEASESIZE                     128
+#define DIALOGSIZE                      2048
 
 static char *channels[CHANNELS] = {"stable", "nightly"};
 static unsigned int channel;
 static unsigned int busy;
+static unsigned int showing;
 
-static void showstatus(unsigned int wm, char *text, unsigned int count)
+static void showstatus(unsigned int wm, char *id, char *text, unsigned int count)
 {
 
     char line[MESSAGE_TEXTSIZE];
@@ -30,7 +32,7 @@ static void showstatus(unsigned int wm, char *text, unsigned int count)
 
     }
 
-    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"%w\"\n", line, &length);
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= %s label \"%w\"\n", id, line, &length);
 
 }
 
@@ -83,6 +85,77 @@ static void check(unsigned int wm)
 
 }
 
+static void openprogress(unsigned int wm)
+{
+
+    char dialog[DIALOGSIZE];
+    unsigned int count = 0;
+
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ window id \"progress-window\" label \"Updating\" onclose \"progressclose\"\n+ panel id \"progress-base\" in \"progress-window\" flow \"vertical-stretch\" padding \"2\" spacing \"2\" span \"1\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"number-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"number-left\" in \"number-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text id \"number-label\" in \"number-left\" valign \"middle\" label \"Package\"\n+ panel id \"number-right\" in \"number-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"number\" in \"number-right\" valign \"middle\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"current-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"current-left\" in \"current-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text id \"current-label\" in \"current-left\" valign \"middle\" label \"Downloading\"\n+ panel id \"current-right\" in \"current-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"current\" in \"current-right\" valign \"middle\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"written-row\" in \"progress-base\" flow \"horizontal-stretch\" spacing \"2\"\n+ panel id \"written-left\" in \"written-row\" flow \"stretch\" padding \"3\" span \"1\"\n+ text id \"written-label\" in \"written-left\" valign \"middle\" label \"Written\"\n+ panel id \"written-right\" in \"written-row\" flow \"stretch\" padding \"3\" span \"2\"\n+ text id \"written\" in \"written-right\" valign \"middle\"\n");
+    count += cstring_write_fmt(dialog, DIALOGSIZE, count, "+ layout id \"note-row\" in \"progress-base\" flow \"vertical-stretch\" padding \"3\" span \"1\"\n+ text id \"note\" in \"note-row\" label \"Do not turn off the computer\"\n+ layout id \"progress-bottom\" in \"progress-base\" flow \"horizontal\" spacing \"2\"\n+ button id \"progress-close\" in \"progress-bottom\" mode \"disabled\" label \"Close\" onclick \"progressclose\"\n");
+
+    channel_send(wm, MESSAGE_TYPE_DATA, count, dialog);
+
+    showing = 1;
+
+}
+
+static void closeprogress(unsigned int wm)
+{
+
+    if (showing)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "- progress-window\n");
+
+    showing = 0;
+
+}
+
+static void showwritten(unsigned int wm, unsigned int count, unsigned int total)
+{
+
+    unsigned int written = count / 1024;
+    unsigned int size = (total + 1023) / 1024;
+
+    if (count == total)
+        written = size;
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= written label \"%u of %u KB\"\n", &written, &size);
+
+}
+
+static unsigned int getdecimal(char *line, unsigned int length, char *key)
+{
+
+    struct line_value value = line_getvalue(line, length, key);
+
+    return (value.length) ? cstring_read_value(value.start, value.length, 10) : 0;
+
+}
+
+static void showstep(unsigned int wm, char *line, unsigned int length)
+{
+
+    struct line_value action = line_getvalue(line, length, "action");
+    struct line_value name = line_getvalue(line, length, "name");
+    unsigned int size = getdecimal(line, length, "size");
+    unsigned int number = getdecimal(line, length, "number");
+    unsigned int total = getdecimal(line, length, "total");
+
+    if (!showing)
+        openprogress(wm);
+
+    channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= number label \"%u of %u\"\n= current-label label \"%w\"\n= written label \"\"\n", &number, &total, action.start, &action.length);
+
+    if (size)
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= current label \"%w (%u KB)\"\n", name.start, &name.length, &size);
+    else
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= current label \"%w\"\n", name.start, &name.length);
+
+}
+
 static void update(unsigned int wm)
 {
 
@@ -93,24 +166,32 @@ static void update(unsigned int wm)
 
         struct message *message;
         struct message_notify *notify;
+        struct message_status *status;
         unsigned int running = 1;
+        unsigned int ok = 0;
 
         busy = 1;
 
         setmode(wm, "disabled");
-        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= channel mode \"disabled\"\n");
-        channel_send_fmt(pkg, MESSAGE_TYPE_CONFIG, "{ update \"%s\" boot \"%s\" volume \"%s\" }", channels[channel], config_getstring("boot"), config_getstring("volume"));
+        closeprogress(wm);
+        channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= status label \"\"\n= channel mode \"disabled\"\n");
+        channel_send_fmt(pkg, MESSAGE_TYPE_CONFIG, "{ update \"%s\" boot \"%s\" volume \"%s\" progress \"1\" }", channels[channel], config_getstring("boot"), config_getstring("volume"));
         channel_send(pkg, MESSAGE_TYPE_MAIN, 0, 0);
         channel_send(pkg, MESSAGE_TYPE_TERM, 0, 0);
 
         while (running && (message = channel_poll(pkg, 0)))
         {
 
+            char *line = message->data;
+
             switch (message->type)
             {
 
             case MESSAGE_TYPE_DATA:
-                showstatus(wm, message->data, message->length);
+                if (line_iskind(line, message->length, "step"))
+                    showstep(wm, line, message->length);
+                else if (line_iskind(line, message->length, "written"))
+                    showwritten(wm, getdecimal(line, message->length, "count"), getdecimal(line, message->length, "total"));
 
                 break;
 
@@ -118,16 +199,31 @@ static void update(unsigned int wm)
                 notify = message_validate(message);
 
                 if (notify)
-                    showstatus(wm, notify->text, cstring_length(notify->text));
+                    showstatus(wm, (showing) ? "note" : "status", notify->text, cstring_length(notify->text));
 
                 break;
 
             case MESSAGE_TYPE_STATUS:
+                status = message_validate(message);
+                ok = status && status->code == MESSAGE_STATUS_OK;
                 running = 0;
 
                 break;
 
             }
+
+        }
+
+        if (showing)
+        {
+
+            /* what failed is still shown as the current one */
+            if (ok)
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-window label \"Updated\"\n= current label \"Done\"\n= written label \"\"\n");
+            else
+                channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-window label \"Update failed\"\n");
+
+            channel_send_fmt(wm, MESSAGE_TYPE_DATA, "= progress-close mode \"normal\"\n");
 
         }
 
@@ -186,6 +282,22 @@ static void onwmevent(struct message *message)
                     check(message->source);
 
             }
+
+        }
+
+        else if (line_iskind(data, length, "progressclose"))
+        {
+
+            if (!busy)
+                closeprogress(message->source);
+
+        }
+
+        else if (line_iskind(data, length, "close"))
+        {
+
+            if (!busy || !showing)
+                channel_close();
 
         }
 
