@@ -66,9 +66,7 @@ static unsigned int blockinterface_startsession(struct block_session *session)
 {
 
     void *buffer = (void *)session->buffer;
-    unsigned int count = (session->count > PAGE_SIZE) ? PAGE_SIZE : session->count;
-
-    count -= count % BLOCKSIZE;
+    unsigned int count = session->count - session->count % BLOCKSIZE;
 
     if (!buffer || !count || (readonly && session->type == BLOCK_TYPE_WRITE))
     {
@@ -104,6 +102,8 @@ static void init(unsigned int id)
 {
 
     block_initinterface(&blockinterface, BLOCKSIZE, blockinterface_startsession);
+
+    blockinterface.limit = BLOCK_LIMIT;
 
 }
 

@@ -1,5 +1,6 @@
 #define BLOCK_TYPE_READ                 1
 #define BLOCK_TYPE_WRITE                2
+#define BLOCK_LIMIT                     (4 * PAGE_SIZE)
 
 struct block_session
 {
@@ -21,6 +22,7 @@ struct block_interface
     struct block_session sessions[8];
     unsigned int blocksize;
     unsigned int blockcount;
+    unsigned int limit;
     unsigned int busy;
     unsigned int idle;
     unsigned int since;

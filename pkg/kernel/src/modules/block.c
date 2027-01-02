@@ -47,6 +47,7 @@ static unsigned int oninfo(struct block_interface *interface, struct message *me
         blockinfo.writes = interface->writes;
         blockinfo.readbytes = interface->readbytes;
         blockinfo.writebytes = interface->writebytes;
+        blockinfo.limit = interface->limit;
 
         return node_place(interface->node.inode, message->source, MESSAGE_TYPE_BLOCKINFO, sizeof (struct message_blockinfo), &blockinfo);
 
@@ -74,6 +75,23 @@ static unsigned int claimsession(struct block_interface *interface, struct block
 
 }
 
+static void *borrow(struct task *task, unsigned int page, unsigned int count)
+{
+
+    unsigned int offset;
+
+    for (offset = PAGE_SIZE; offset < count; offset += PAGE_SIZE)
+    {
+
+        if (!page_borrow(task, page + offset / PAGE_SIZE))
+            return 0;
+
+    }
+
+    return page_borrow(task, page);
+
+}
+
 static unsigned int onblockrequest(struct block_interface *interface, struct message *message, unsigned int type)
 {
 
@@ -83,7 +101,8 @@ static unsigned int onblockrequest(struct block_interface *interface, struct mes
     {
 
         struct block_session *session = &interface->sessions[0];
-        void *borrowed = page_borrow(pool_getnodetask(message->source), request->page);
+        unsigned int count = (request->count < interface->limit) ? request->count : interface->limit;
+        void *borrowed = borrow(pool_getnodetask(message->source), request->page, count);
 
         if (!borrowed)
             return MESSAGE_FAILED;
@@ -96,7 +115,7 @@ static unsigned int onblockrequest(struct block_interface *interface, struct mes
             session->type = type;
             session->buffer = (unsigned long)borrowed;
             session->sector = request->sector;
-            session->count = (request->count < PAGE_SIZE) ? request->count : PAGE_SIZE;
+            session->count = count;
             session->offset = 0;
 
             account(interface, 0);
@@ -209,6 +228,7 @@ void block_initinterface(struct block_interface *interface, unsigned int blocksi
 
     interface->blocksize = blocksize;
     interface->blockcount = 0;
+    interface->limit = PAGE_SIZE;
     interface->busy = 0;
     interface->idle = 0;
     interface->since = arch_getcounter();

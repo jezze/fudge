@@ -303,6 +303,7 @@ struct message_blockinfo
     unsigned int writes;
     unsigned int readbytes;
     unsigned int writebytes;
+    unsigned int limit;
 
 };
 
