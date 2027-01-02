@@ -4,8 +4,10 @@
 
 static struct message_blockinfo blockinfo;
 static char *blockbuffer;
+static char *syncbuffer;
 
 static unsigned int block;
+static unsigned int timer;
 static unsigned int partsector;
 static unsigned int mode;
 static unsigned int failed;
@@ -13,12 +15,15 @@ static unsigned int failed;
 #define CACHESLOTS 16
 #define SUPERBLOCKSIZE 1024
 #define EXTENTROOTSIZE 60
+#define SYNCDELAY 100
 
 struct cacheslot
 {
 
     unsigned int sector;
     unsigned int count;
+    unsigned int used;
+    unsigned int dirty;
     char data[EXT2_MAXBLOCKSIZE];
 
 };
@@ -57,7 +62,10 @@ struct span
 };
 
 static struct cacheslot cache[CACHESLOTS];
-static unsigned int cachenext;
+static unsigned int cacheclock;
+static unsigned int dirty;
+static unsigned int dirtysuperblock;
+static unsigned int armed;
 
 static void updatecache(unsigned int sector, unsigned int count)
 {
@@ -79,6 +87,8 @@ static void updatecache(unsigned int sector, unsigned int count)
         else
             slot->count = 0;
 
+        slot->dirty = 0;
+
     }
 
 }
@@ -90,7 +100,7 @@ static unsigned int getdisksector(unsigned int sector, unsigned int blocksize)
 
 }
 
-static unsigned int sendblockrequest(unsigned int event, unsigned int reply, unsigned int count, unsigned int sector, unsigned int blocksize)
+static unsigned int sendblockrequest(unsigned int event, unsigned int reply, void *buffer, unsigned int count, unsigned int sector, unsigned int blocksize)
 {
 
     if (!failed)
@@ -101,7 +111,7 @@ static unsigned int sendblockrequest(unsigned int event, unsigned int reply, uns
 
         request.sector = partsector + getdisksector(sector, blocksize);
         request.count = count;
-        request.page = page_number(blockbuffer);
+        request.page = page_number(buffer);
 
         if (channel_request(block, event, sizeof (struct message_blockrequest), &request, reply, sizeof (struct message_blockresponse), &response) && response.count >= count)
             return response.count;
@@ -117,7 +127,7 @@ static unsigned int sendblockrequest(unsigned int event, unsigned int reply, uns
 static unsigned int sendblockreadrequest(unsigned int count, unsigned int sector, unsigned int blocksize)
 {
 
-    unsigned int total = sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, count, sector, blocksize);
+    unsigned int total = sendblockrequest(MESSAGE_TYPE_BLOCKREADREQUEST, MESSAGE_TYPE_BLOCKREADRESPONSE, blockbuffer, count, sector, blocksize);
 
     if (failed)
         buffer_clear(blockbuffer, PAGE_SIZE);
@@ -129,7 +139,7 @@ static unsigned int sendblockreadrequest(unsigned int count, unsigned int sector
 static unsigned int sendblockwriterequest(unsigned int count, unsigned int sector, unsigned int blocksize)
 {
 
-    unsigned int written = sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, count, sector, blocksize);
+    unsigned int written = sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, blockbuffer, count, sector, blocksize);
 
     updatecache(getdisksector(sector, blocksize), written);
 
@@ -143,44 +153,194 @@ static unsigned int blocksize;
 static unsigned int descsize;
 static unsigned int csumseed;
 
-static char *readmeta(unsigned int sector)
+static unsigned int hasmetadatachecksums(void)
 {
 
-    unsigned int first = getdisksector(sector, blocksize);
-    struct cacheslot *slot;
+    return sb.unsupportedFeatures & EXT2_ROCOMPAT_METADATACSUM;
+
+}
+
+static void writesync(unsigned int count, unsigned int sector, unsigned int blocksize)
+{
+
+    sendblockrequest(MESSAGE_TYPE_BLOCKWRITEREQUEST, MESSAGE_TYPE_BLOCKWRITERESPONSE, syncbuffer, count, sector, blocksize);
+
+}
+
+static void syncsuperblock(void)
+{
+
+    buffer_copy(syncbuffer, superblock, SUPERBLOCKSIZE);
+    buffer_copy(syncbuffer, &sb, sizeof (struct ext2_superblock));
+    ext2_convertsuperblock((struct ext2_superblock *)syncbuffer);
+
+    if (hasmetadatachecksums())
+        ext2_write32(syncbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, syncbuffer, EXT2_SUPERBLOCK_CHECKSUM));
+
+    writesync(SUPERBLOCKSIZE, 1, SUPERBLOCKSIZE);
+
+}
+
+static void sync(void)
+{
+
+    while (dirty && !failed)
+    {
+
+        struct cacheslot *next = 0;
+        unsigned int i;
+
+        /* lowest first, so that what is in use is marked before something refers to it */
+        for (i = 0; i < CACHESLOTS; i++)
+        {
+
+            if (cache[i].dirty && (!next || cache[i].sector < next->sector))
+                next = &cache[i];
+
+        }
+
+        if (next)
+        {
+
+            buffer_copy(syncbuffer, next->data, next->count);
+            writesync(next->count, next->sector, MESSAGE_SECTORSIZE);
+
+            next->dirty = failed;
+
+        }
+
+        else
+        {
+
+            if (dirtysuperblock)
+                syncsuperblock();
+
+            dirtysuperblock = failed;
+            dirty = failed;
+
+        }
+
+    }
+
+}
+
+static void delaysync(void)
+{
+
+    if (dirty && !armed)
+    {
+
+        struct message_timerrequest request;
+
+        request.id = 0;
+        request.ms = SYNCDELAY;
+        request.repeat = 0;
+        armed = timer && channel_send(timer, MESSAGE_TYPE_TIMERREQUEST, sizeof (struct message_timerrequest), &request);
+
+        if (!armed)
+            sync();
+
+    }
+
+}
+
+static struct cacheslot *findslot(unsigned int first)
+{
+
     unsigned int i;
 
     for (i = 0; i < CACHESLOTS; i++)
     {
 
-        slot = &cache[i];
+        struct cacheslot *slot = &cache[i];
 
         if (slot->count == blocksize && slot->sector == first)
-            return slot->data;
+        {
+
+            slot->used = ++cacheclock;
+
+            return slot;
+
+        }
 
     }
 
-    if (sendblockreadrequest(blocksize, sector, blocksize) == blocksize && blocksize <= EXT2_MAXBLOCKSIZE)
+    return 0;
+
+}
+
+static struct cacheslot *takeslot(void)
+{
+
+    struct cacheslot *slot = &cache[0];
+    unsigned int i;
+
+    for (i = 1; i < CACHESLOTS; i++)
     {
 
-        slot = &cache[cachenext];
-        cachenext = (cachenext + 1) % CACHESLOTS;
-
-        buffer_copy(slot->data, blockbuffer, blocksize);
-
-        slot->sector = first;
-        slot->count = blocksize;
+        if (cache[i].used < slot->used)
+            slot = &cache[i];
 
     }
 
-    else
+    if (slot->dirty)
+        sync();
+
+    return slot;
+
+}
+
+static void fillslot(struct cacheslot *slot, unsigned int first, unsigned int dirty)
+{
+
+    buffer_copy(slot->data, blockbuffer, blocksize);
+
+    slot->sector = first;
+    slot->count = blocksize;
+    slot->used = ++cacheclock;
+    slot->dirty = dirty;
+
+}
+
+static char *readmeta(unsigned int sector)
+{
+
+    unsigned int first = getdisksector(sector, blocksize);
+    struct cacheslot *slot = findslot(first);
+
+    if (!slot)
     {
 
-        return blockbuffer;
+        slot = takeslot();
+
+        if (sendblockreadrequest(blocksize, sector, blocksize) != blocksize)
+            return blockbuffer;
+
+        fillslot(slot, first, 0);
 
     }
 
     return slot->data;
+
+}
+
+static void writemeta(unsigned int sector)
+{
+
+    unsigned int first = getdisksector(sector, blocksize);
+    struct cacheslot *slot = findslot(first);
+
+    if (!slot)
+        slot = takeslot();
+
+    if (!failed)
+    {
+
+        fillslot(slot, first, 1);
+
+        dirty = 1;
+
+    }
 
 }
 
@@ -204,13 +364,6 @@ static void readsuperblock(void)
     blocksize = (1024 << sb.blockSize);
     descsize = (sb.requiredFeatures & EXT2_INCOMPAT_64BIT) ? sb.descSize : 32;
     csumseed = (sb.requiredFeatures & EXT2_INCOMPAT_CSUMSEED) ? ext2_read32(blockbuffer + EXT2_SUPERBLOCK_SEED) : ext2_crc32c(0xFFFFFFFF, sb.system, 16);
-
-}
-
-static unsigned int hasmetadatachecksums(void)
-{
-
-    return sb.unsupportedFeatures & EXT2_ROCOMPAT_METADATACSUM;
 
 }
 
@@ -240,14 +393,8 @@ static unsigned int getnodeseed(unsigned int id, unsigned int generation)
 static void writesuperblock(void)
 {
 
-    buffer_copy(blockbuffer, superblock, SUPERBLOCKSIZE);
-    buffer_copy(blockbuffer, &sb, sizeof (struct ext2_superblock));
-    ext2_convertsuperblock((struct ext2_superblock *)blockbuffer);
-
-    if (hasmetadatachecksums())
-        ext2_write32(blockbuffer + EXT2_SUPERBLOCK_CHECKSUM, ext2_crc32c(0xFFFFFFFF, blockbuffer, EXT2_SUPERBLOCK_CHECKSUM));
-
-    sendblockwriterequest(SUPERBLOCKSIZE, 1, SUPERBLOCKSIZE);
+    dirtysuperblock = 1;
+    dirty = 1;
 
 }
 
@@ -307,7 +454,7 @@ static void writeblockgroup(struct ext2_blockgroup *bg, unsigned int index)
 
     }
 
-    sendblockwriterequest(blocksize, sector, blocksize);
+    writemeta(sector);
 
 }
 
@@ -380,7 +527,7 @@ static void writenode(struct ext2_node *node, unsigned int start, unsigned int i
     if (hasmetadatachecksums())
         setnodechecksum(raw, id);
 
-    sendblockwriterequest(blocksize, sector, blocksize);
+    writemeta(sector);
 
 }
 
@@ -540,7 +687,7 @@ static unsigned int openblocks(struct ext2_blockgroup *bg, unsigned int igroup)
         if (countfree(bitmap, size) != bg->blockCountUnalloc)
             return 0;
 
-        sendblockwriterequest(blocksize, bg->blockUsageAddress, blocksize);
+        writemeta(bg->blockUsageAddress);
         setblockusagechecksum(bg, bitmap);
 
         bg->flags &= ~EXT2_GROUP_BLOCKUNINIT;
@@ -565,7 +712,7 @@ static unsigned int opennodes(struct ext2_blockgroup *bg, unsigned int igroup)
 
         buffer_clear(bitmap, blocksize);
         markused(bitmap, sb.nodeCountGroup, blocksize * 8 - sb.nodeCountGroup);
-        sendblockwriterequest(blocksize, bg->nodeUsageAddress, blocksize);
+        writemeta(bg->nodeUsageAddress);
         setnodeusagechecksum(bg, bitmap);
 
         bg->nodeCountUnused = sb.nodeCountGroup;
@@ -603,7 +750,7 @@ static unsigned int allocblockgroup(unsigned int blockgroup)
 
                 bitmap[index] |= bit;
 
-                sendblockwriterequest(blocksize, bg.blockUsageAddress, blocksize);
+                writemeta(bg.blockUsageAddress);
                 setblockusagechecksum(&bg, bitmap);
 
                 bg.blockCountUnalloc--;
@@ -652,7 +799,7 @@ static unsigned int allocnodegroup(unsigned int igroup)
 
                 bitmap[index] |= bit;
 
-                sendblockwriterequest(blocksize, bg.nodeUsageAddress, blocksize);
+                writemeta(bg.nodeUsageAddress);
                 setnodeusagechecksum(&bg, bitmap);
 
                 bg.nodeCountUnalloc--;
@@ -731,7 +878,7 @@ static void freeblock(unsigned int block)
 
     bitmap[i / 8] &= ~(1 << (i % 8));
 
-    sendblockwriterequest(blocksize, bg.blockUsageAddress, blocksize);
+    writemeta(bg.blockUsageAddress);
     setblockusagechecksum(&bg, bitmap);
 
     bg.blockCountUnalloc++;
@@ -757,7 +904,7 @@ static void freenode(unsigned int id, unsigned int directory)
 
     bitmap[i / 8] &= ~(1 << (i % 8));
 
-    sendblockwriterequest(blocksize, bg.nodeUsageAddress, blocksize);
+    writemeta(bg.nodeUsageAddress);
     setnodeusagechecksum(&bg, bitmap);
 
     bg.nodeCountUnalloc++;
@@ -1057,7 +1204,7 @@ static unsigned int allocextent(struct ext2_node *node, unsigned int index, unsi
 
                     buffer_copy(blockbuffer, data, blocksize);
                     setextentchecksum(blockbuffer, node, id);
-                    sendblockwriterequest(blocksize, leaf.block, blocksize);
+                    writemeta(leaf.block);
 
                 }
 
@@ -1213,7 +1360,7 @@ static unsigned int alloctable(struct ext2_node *node, unsigned int igroup)
     {
 
         buffer_clear(blockbuffer, blocksize);
-        sendblockwriterequest(blocksize, block, blocksize);
+        writemeta(block);
 
         node->sectorCount += blocksize / 512;
 
@@ -1259,7 +1406,7 @@ static unsigned int allocentry(struct ext2_node *node, unsigned int table, unsig
 
             ext2_write32(&entries[index], block);
 
-            sendblockwriterequest(blocksize, table, blocksize);
+            writemeta(table);
 
         }
 
@@ -1525,7 +1672,7 @@ static unsigned int spliceentry(struct ext2_node *node, unsigned int parentid, u
 
             writeentry((struct ext2_entry *)((char *)entry + used), id, size, length, type, name);
             setentrychecksum(blockbuffer, node, parentid);
-            sendblockwriterequest(blocksize, sector, blocksize);
+            writemeta(sector);
 
             return 1;
 
@@ -1567,7 +1714,7 @@ static unsigned int growentry(struct ext2_node *node, unsigned int parentid, uns
 
         }
 
-        sendblockwriterequest(blocksize, sector, blocksize);
+        writemeta(sector);
 
         node->sizeLow += blocksize;
 
@@ -1629,7 +1776,7 @@ static unsigned int removeentry(struct ext2_node *parent, unsigned int parentid,
                     ext2_write16(&before->size, ext2_read16(&before->size) + ext2_read16(&entry->size));
 
                 setentrychecksum(block, parent, parentid);
-                sendblockwriterequest(blocksize, sector, blocksize);
+                writemeta(sector);
 
                 return 1;
 
@@ -1699,7 +1846,7 @@ static unsigned int removeindex(struct ext2_node *node, unsigned int id)
                 return 0;
 
             setentrychecksum(blockbuffer, node, id);
-            sendblockwriterequest(blocksize, sector, blocksize);
+            writemeta(sector);
 
         }
 
@@ -2166,8 +2313,19 @@ static void recover(void)
 
         failed = 0;
 
+        sync();
+
         for (i = 0; i < CACHESLOTS; i++)
+        {
+
             cache[i].count = 0;
+            cache[i].dirty = 0;
+
+        }
+
+        dirtysuperblock = 0;
+        dirty = 0;
+        failed = 0;
 
         if (sendblockreadrequest(1024, 1, 1024) == 1024)
             readsuperblock();
@@ -2185,6 +2343,8 @@ static void oncreaterequest(struct message *message)
     recover();
 
     response.id = (request && mode == EXT2_MOUNT_WRITE) ? createnode(request->parent, request->type, (char *)(request + 1), request->count) : 0;
+
+    delaysync();
 
     if (failed)
         response.id = 0;
@@ -2238,8 +2398,7 @@ static void freeindirect(unsigned int block, unsigned int depth)
     unsigned int table[EXT2_MAXBLOCKSIZE / 4];
     unsigned int i;
 
-    sendblockreadrequest(blocksize, block, blocksize);
-    buffer_copy(table, blockbuffer, blocksize);
+    buffer_copy(table, readmeta(block), blocksize);
 
     for (i = 0; i < blocksize / 4; i++)
     {
@@ -2281,10 +2440,10 @@ static void freeextents(struct ext2_extentheader *header, unsigned int size, uns
                 unsigned int leaf = ext2_read32(&entry->leaf);
                 char data[EXT2_MAXBLOCKSIZE];
 
-                if (ext2_read16(&entry->leafHigh) || sendblockreadrequest(blocksize, leaf, blocksize) != blocksize)
+                if (ext2_read16(&entry->leafHigh))
                     continue;
 
-                buffer_copy(data, blockbuffer, blocksize);
+                buffer_copy(data, readmeta(leaf), blocksize);
                 freeextents((struct ext2_extentheader *)data, blocksize, level + 1);
                 freeblock(leaf);
 
@@ -2345,7 +2504,7 @@ static void freeattributes(unsigned int block)
 
             }
 
-            sendblockwriterequest(blocksize, block, blocksize);
+            writemeta(block);
 
         }
 
@@ -2503,6 +2662,8 @@ static void onremoverequest(struct message *message)
 
     response.status = (request && mode == EXT2_MOUNT_WRITE) ? removenode(request->parent, request->id) : 0;
 
+    delaysync();
+
     if (failed)
         response.status = 0;
 
@@ -2580,6 +2741,8 @@ static void onwriterequest(struct message *message)
 
     }
 
+    delaysync();
+
     if (failed)
         response.count = 0;
 
@@ -2610,6 +2773,16 @@ static void oninfo(struct message *message)
 
 }
 
+static void ontimerexpire(struct message *message)
+{
+
+    armed = 0;
+
+    recover();
+    sync();
+
+}
+
 static void onchange(struct message *message)
 {
 
@@ -2622,6 +2795,7 @@ static void onmain(struct message *message)
 {
 
     block = channel_lookup(config_getstring("block-service"));
+    timer = channel_lookup(config_getstring("timer-service"));
     partsector = config_getdecimal("partsector");
 
     if (block)
@@ -2646,6 +2820,7 @@ static void onmain(struct message *message)
                     {
 
                         channel_hold();
+                        sync();
 
                     }
 
@@ -2679,6 +2854,7 @@ void init(void)
 {
 
     blockbuffer = page_alloc();
+    syncbuffer = page_alloc();
     channel_bind(MESSAGE_TYPE_CHANGE, onchange);
     channel_bind(MESSAGE_TYPE_INFO, oninfo);
     channel_bind(MESSAGE_TYPE_MAIN, onmain);
@@ -2688,6 +2864,7 @@ void init(void)
     channel_bind(MESSAGE_TYPE_STATREQUEST, onstatrequest);
     channel_bind(MESSAGE_TYPE_WALKREQUEST, onwalkrequest);
     channel_bind(MESSAGE_TYPE_WRITEREQUEST, onwriterequest);
+    channel_bind(MESSAGE_TYPE_TIMEREXPIRE, ontimerexpire);
 
 }
 

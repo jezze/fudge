@@ -2,6 +2,7 @@
   defaults {
     service "ext2"
     block-service "block/0"
+    timer-service "timer/0"
     partsector "0"
   }
 }
