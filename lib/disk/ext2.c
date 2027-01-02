@@ -1,5 +1,14 @@
 #include "ext2.h"
 
+#define CRC32CTABLE                     16
+
+static unsigned int crc32ctable[CRC32CTABLE] = {
+    0x00000000, 0x105EC76F, 0x20BD8EDE, 0x30E349B1,
+    0x417B1DBC, 0x5125DAD3, 0x61C69362, 0x7198540D,
+    0x82F63B78, 0x92A8FC17, 0xA24BB5A6, 0xB21572C9,
+    0xC38D26C4, 0xD3D3E1AB, 0xE330A81A, 0xF36E6F75
+};
+
 unsigned int ext2_read16(void *data)
 {
 
@@ -186,12 +195,9 @@ unsigned int ext2_crc32c(unsigned int crc, void *data, unsigned int count)
     for (i = 0; i < count; i++)
     {
 
-        unsigned int bit;
-
         crc ^= bytes[i];
-
-        for (bit = 0; bit < 8; bit++)
-            crc = (crc >> 1) ^ ((crc & 1) ? 0x82F63B78 : 0);
+        crc = (crc >> 4) ^ crc32ctable[crc & 0x0F];
+        crc = (crc >> 4) ^ crc32ctable[crc & 0x0F];
 
     }
 
