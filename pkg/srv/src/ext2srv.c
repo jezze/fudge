@@ -1646,6 +1646,73 @@ static unsigned int removeentry(struct ext2_node *parent, unsigned int parentid,
 
 }
 
+static unsigned int addtail(char *block)
+{
+
+    struct ext2_entry *entry = (struct ext2_entry *)block;
+    unsigned int position = 0;
+    unsigned int size;
+    unsigned int used;
+
+    while ((size = ext2_read16(&entry->size)) && position + size < blocksize)
+    {
+
+        position += size;
+        entry = (struct ext2_entry *)(block + position);
+
+    }
+
+    used = ext2_read32(&entry->node) ? entrysize(entry->length) : entrysize(0);
+
+    if (position + size == blocksize && size >= used + EXT2_ENTRY_TAILSIZE)
+    {
+
+        ext2_write16(&entry->size, size - EXT2_ENTRY_TAILSIZE);
+        writeentry((struct ext2_entry *)(block + blocksize - EXT2_ENTRY_TAILSIZE), 0, EXT2_ENTRY_TAILSIZE, 0, EXT2_ENTRY_TAILTYPE, "");
+
+        return 1;
+
+    }
+
+    return 0;
+
+}
+
+static unsigned int removeindex(struct ext2_node *node, unsigned int id)
+{
+
+    unsigned int offset;
+
+    /* the index is in blocks that look like entries with a lot of space after them, only the checksum is not where it should be */
+    for (offset = 0; offset < node->sizeLow; offset += blocksize)
+    {
+
+        unsigned int sector = getsector(node, offset);
+
+        if (!sector)
+            return 0;
+
+        if (!hastail(copymeta(sector)))
+        {
+
+            if (!addtail(blockbuffer))
+                return 0;
+
+            setentrychecksum(blockbuffer, node, id);
+            sendblockwriterequest(blocksize, sector, blocksize);
+
+        }
+
+    }
+
+    node->flags &= ~EXT2_NODE_INDEX;
+
+    simplewrite(node, id, 0);
+
+    return 1;
+
+}
+
 static unsigned int isempty(struct ext2_node *node)
 {
 
@@ -1991,7 +2058,7 @@ static unsigned int createnode(unsigned int parentid, unsigned int type, char *n
         if (!id)
         {
 
-            if (!(parent.flags & EXT2_NODE_INDEX))
+            if (!(parent.flags & EXT2_NODE_INDEX) || removeindex(&parent, parentid))
             {
 
                 id = allocnode((parentid - 1) / sb.nodeCountGroup);
